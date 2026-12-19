@@ -299,7 +299,7 @@ describe('session new', () => {
     expect(log(h.item(3).ticketId)).toEqual([['new-session', 'operator', { type: 'session-opened' }]]);
   });
 
-  it("titles it with the title given, on one line and cut at 72 characters, which the harness's own title does not replace and a name given in the harness does", () => {
+  it("titles it with the title given, on one line and cut at 72 characters, which its session's title line does not replace and a name given in the harness does", () => {
     const h = new Rig();
     const [triage] = h.poll(issue('1'));
     const parent = h.started(h.triaged(triage, 'support:defect')[0]);
@@ -309,7 +309,7 @@ describe('session new', () => {
     expect(title()).toBe('Port the importer');
     expect(h.item(2).titleOrigin).toBe('session');
 
-    h.send({ type: 'conversation-title', workItemId: 2, sessionId: 's2', text: 'Importer port plan', origin: 'harness-auto' });
+    h.send({ type: 'conversation-title', workItemId: 2, sessionId: 's2', text: 'Importer port plan', origin: 'reply' });
     expect(title()).toBe('Port the importer');
     h.send({ type: 'conversation-title', workItemId: 2, sessionId: 's2', text: 'Importer v2', origin: 'harness-manual' });
     expect(title()).toBe('Importer v2');
@@ -321,10 +321,10 @@ describe('session new', () => {
     expect(h.store.work.ticket(h.item(4).ticketId)!.title).toBe('Port the importer');
     expect(h.item(4).titleOrigin).toBe('generated');
 
-    // A title given that reads as New session's placeholder stays through the operator's next message and the harness's title.
+    // A title given that reads as New session's placeholder stays through the operator's next message and its session's title line.
     made(h, parent, { title: 'New session' });
     h.send({ type: 'conversation-title', workItemId: 5, text: 'Check the importer logs.' });
-    h.send({ type: 'conversation-title', workItemId: 5, sessionId: 's5', text: 'Importer logs', origin: 'harness-auto' });
+    h.send({ type: 'conversation-title', workItemId: 5, sessionId: 's5', text: 'Importer logs', origin: 'reply' });
     expect([h.store.work.ticket(h.item(5).ticketId)!.title, h.item(5).titleOrigin]).toEqual(['New session', 'session']);
   });
 

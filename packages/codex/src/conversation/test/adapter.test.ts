@@ -29,7 +29,6 @@ function setup(sessions: Session[] = [thread()]) {
   const written: string[] = [];
   const logs: string[] = [];
   const warnings: string[] = [];
-  const titles: string[] = [];
   let changed = 0;
   let now = 1_000;
   let receive = (_event: Json): void => {};
@@ -78,7 +77,6 @@ function setup(sessions: Session[] = [thread()]) {
     log: (line, level) => (logs.push(line), level === 'warn' && warnings.push(line)),
     viewChanged: () => changed++,
     permissionEnded: (sessionId, request, end) => ended.push([sessionId, request, end]),
-    harnessTitle: (_workItemId, title) => titles.push(title),
     modelSwitched: (...args) => switched.push(args),
   });
   const message = (id: string, patch: Partial<ConversationMessage> = {}): ConversationMessage => {
@@ -105,7 +103,7 @@ function setup(sessions: Session[] = [thread()]) {
     appServer.connection = next;
   };
 
-  return { adapter, permissions: adapter.permissions, appServer, runner, stored, messages, written, logs, warnings, titles, message, send, ended, switched, reconnect, changed: () => changed, emit: (event: Json) => receive(event), turns: (value: Json[]) => (turns = value), advance: (ms: number) => (now += ms) };
+  return { adapter, permissions: adapter.permissions, appServer, runner, stored, messages, written, logs, warnings, message, send, ended, switched, reconnect, changed: () => changed, emit: (event: Json) => receive(event), turns: (value: Json[]) => (turns = value), advance: (ms: number) => (now += ms) };
 }
 
 const userItem = (recorded.user['params'] as Json)['item'] as Json;
@@ -123,7 +121,7 @@ describe("Codex's conversation adapter", () => {
     expect(c.adapter.commands(thread())).toEqual([{ name: 'compact', description: 'Compact the conversation' }, { name: 'review', description: 'Review the change' }]);
   });
 
-  it("imports a followed thread's history once through its sink, a commentary message as an aside, forwards its name, and skips a thread that is starting, ended, releasing or has none", async () => {
+  it("imports a followed thread's history once through its sink, a commentary message as an aside, and skips a thread that is starting, ended, releasing or has none", async () => {
     const c = setup([thread(), thread({ id: 's2', nativeSessionId: null }), thread({ id: 's3', nativeSessionId: 'thread-3', state: 'starting' }), thread({ id: 's4', nativeSessionId: 'thread-4', state: 'ended' }), thread({ id: 's5', nativeSessionId: 'thread-5', releasing: true })]);
 
     c.runner.follow.mockResolvedValue({ name: 'Investigate startup failure', status: { type: 'idle' } });
@@ -133,7 +131,6 @@ describe("Codex's conversation adapter", () => {
 
     expect(c.runner.follow).toHaveBeenCalledTimes(1);
     expect(c.written).toEqual(['s1 message native-message client-1 Run Start-Sleep -Seconds 12 in the shell, then reply OSPREY. Do not read any files.', 's1 aside native-progress Running the sleep.', 's1 reply native-reply OSPREY HERON']);
-    expect(c.titles).toEqual(['Investigate startup failure']);
     expect(c.runner.restoreInstructions).toHaveBeenCalledTimes(1);
   });
 

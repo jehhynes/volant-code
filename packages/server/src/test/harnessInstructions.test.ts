@@ -9,7 +9,7 @@ import type { Exec, HarnessInstructions } from '@volant/domain/contract/harness'
 const exec: Exec = async () => ({ code: 0, stdout: '', stderr: '', missing: false, timedOut: false });
 const INSTRUCTIONS: Record<string, HarnessInstructions> = {
   claude: claudeHarness({ conversation: { projectsDir: '', claudeConfig: '' }, exec, settingsPath: '', held: {} as HeldResumePorts, stops: {} as ClaudeStopPorts, signals: { onHolderGone: () => {} } as unknown as ClaudeSignalPorts, markers: {} as Omit<MarkerWatchPorts, 'read'>, reports: {} as ClaudeReportPorts, runners: { held: {}, background: {} } as unknown as ClaudeRunnerPorts }).instructions,
-  codex: codexHarness({ conversation: {} as never, exec, appServer: { request: async () => ({}), close: () => {} }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops: {} as Omit<CodexStopPorts, 'consoles'>, reads: {} as CodexReadPorts, consoles: { ensure: async () => {}, end: async () => {}, close: async () => {}, unended: () => [] }, runners: { thread: {}, exec: {} } as unknown as CodexRunnerPorts, titles: { title: () => null } }).instructions,
+  codex: codexHarness({ conversation: {} as never, exec, appServer: { request: async () => ({}), close: () => {} }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops: {} as Omit<CodexStopPorts, 'consoles'>, reads: {} as CodexReadPorts, consoles: { ensure: async () => {}, end: async () => {}, close: async () => {}, unended: () => [] }, runners: { thread: {}, exec: {} } as unknown as CodexRunnerPorts }).instructions,
 };
 
 describe("the harnesses' instructions", () => {

@@ -36,7 +36,7 @@ describe('codexHarness', () => {
       two: { data: [{ id: 'gpt-mini', model: '', displayName: '' }], nextCursor: null },
     };
     const request = async (method: string, params: Record<string, unknown> = {}) => (asked.push([method, params]), (method === 'model/list' ? pages[(params['cursor'] as string | undefined) ?? 'first'] : { data: [] }) as never);
-    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, runners: runners(), titles: { title: () => null } });
+    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, runners: runners() });
 
     expect(CODEX.label).toBe('Codex');
     expect(CODEX.icon).toMatch(/^M[0-9.]/);
@@ -44,7 +44,7 @@ describe('codexHarness', () => {
     expect((await harness.models(settings(''))).models.map((one) => [one.id, one.label, one.hidden])).toEqual([['gpt-6.2-sol', 'GPT-6.2 Sol', false], ['gpt-old', 'Old', true], ['gpt-mini', 'gpt-mini', false]]);
     await harness.models(settings(''));
     expect(asked.filter((entry) => (entry as [string])[0] === 'model/list')).toEqual([['model/list', { includeHidden: true }], ['model/list', { includeHidden: true, cursor: 'two' }], ['model/list', { includeHidden: true }], ['model/list', { includeHidden: true, cursor: 'two' }]]);
-    await expect(codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: async () => Promise.reject(new Error('unknown method')), close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, runners: runners(), titles: { title: () => null } }).models(settings(''))).rejects.toThrow('unknown method');
+    await expect(codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: async () => Promise.reject(new Error('unknown method')), close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, runners: runners() }).models(settings(''))).rejects.toThrow('unknown method');
   });
 
   it("runs one-shot calls with the launch detection found, its environment and Codex's config.toml", async () => {
@@ -56,7 +56,7 @@ describe('codexHarness', () => {
         writeFileSync(args[args.indexOf('--output-last-message') + 1]!, '{"playbook":"dev:build"}');
         return { code: 0, stdout: readFileSync(join(import.meta.dirname, 'fixtures/classifier-output.jsonl'), 'utf8'), stderr: '', missing: false, timedOut: false };
       });
-      const harness = codexHarness({ conversation: {} as never, exec, appServer: { request: vi.fn() as never, close: () => {} }, codexHome, env: { CODEX_HOME: codexHome }, threads, stops, reads, consoles, runners: runners(), titles: { title: () => null } });
+      const harness = codexHarness({ conversation: {} as never, exec, appServer: { request: vi.fn() as never, close: () => {} }, codexHome, env: { CODEX_HOME: codexHome }, threads, stops, reads, consoles, runners: runners() });
 
       expect(await harness.oneShot(INPUT, settings(''))).toMatchObject({ value: { playbook: 'dev:build' } });
       expect(exec.mock.calls[0]![0]).toBe('custom-codex');
@@ -75,7 +75,7 @@ describe('a restart', () => {
 
   it('settles each start a stopped server left through the thread runner, fails one an earlier server made with codex exec, and asks the runner nothing when no thread is starting', async () => {
     const thread = { reconcile: vi.fn(async (asked: Session[]) => asked.map((one) => ({ sessionId: one.id, failed: 'thread' }))) };
-    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, runners: runners({ thread }), titles: { title: () => null } });
+    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, runners: runners({ thread }) });
     const app = stored('s1', { harnessRecord: threadRecord(null) });
 
     expect(await harness.reconcile([app, stored('s3', { state: 'ended', harnessRecord: threadRecord(null) })])).toEqual([{ sessionId: 's1', failed: 'thread' }]);
@@ -92,7 +92,7 @@ describe("reading Codex sessions", () => {
 
   it("reads app-server threads through the thread runner and no session an earlier server ran with codex exec, which is then not listed", async () => {
     const thread = { observe: vi.fn(async (asked: Session[]) => ({ sessions: asked.map((one) => ({ sessionId: one.id, state: 'idle' as const, detail: null })) })) };
-    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads: { repeated: { warn: () => {}, recovered: () => {} } }, consoles, runners: runners({ thread }), titles: { title: () => null } });
+    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads: { repeated: { warn: () => {}, recovered: () => {} } }, consoles, runners: runners({ thread }) });
     const app = stored({ harnessRecord: threadRecord(null) });
     const old = stored({ id: 'old', harnessRecord: null });
 
@@ -103,7 +103,7 @@ describe("reading Codex sessions", () => {
   it('names the thread runner in the warning of a failed read, leaving its threads unobserved', async () => {
     const thread = { observe: vi.fn(async () => ({ error: 'The threads cannot be listed.' })) };
     const warnings: string[] = [];
-    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads: { repeated: { warn: (_key, line) => warnings.push(line), recovered: () => {} } }, consoles, runners: runners({ thread }), titles: { title: () => null } });
+    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads: { repeated: { warn: (_key, line) => warnings.push(line), recovered: () => {} } }, consoles, runners: runners({ thread }) });
 
     expect(await harness.observe([stored({ harnessRecord: threadRecord(null) })])).toMatchObject({ sessions: [], unobserved: ['s1'] });
     expect(warnings).toEqual(['sessions: could not list running Codex app-server sessions: The threads cannot be listed; trying again']);
@@ -112,7 +112,7 @@ describe("reading Codex sessions", () => {
 
 describe('a new Codex session', () => {
   it("runs as an app-server thread under a launch chosen before its start", () => {
-    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, runners: runners(), titles: { title: () => null } });
+    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, runners: runners() });
 
     expect(harness.prepare(settings(''), () => 'uuid-1', 'structured')).toEqual({ launchId: 'uuid-1', harnessRecord: threadRecord(null) });
     expect(codexLaunch(() => 'uuid-2')).toEqual({ launchId: 'uuid-2', harnessRecord: threadRecord(null) });
@@ -137,7 +137,7 @@ describe("a Codex session's operations", () => {
   const stored = (patch: Partial<Session>): Session => ({ id: 's1', harness: 'codex', state: 'ended', nativeSessionId: 'thread-1', ...patch }) as Session;
 
   it('offers an app-server thread a resume, and a codex exec run nothing', () => {
-    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, runners: runners(), titles: { title: () => null } });
+    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, runners: runners() });
     const ops = harness.session(stored({ harnessRecord: threadRecord(null) }));
 
     expect(ops.resume).toBeTypeOf('function');
@@ -146,7 +146,7 @@ describe("a Codex session's operations", () => {
 
   it("opens and closes an app-server session's Console terminal, a client of the thread, without the session", async () => {
     const terminals = { ensure: vi.fn(async () => {}), end: vi.fn(async () => {}), close: vi.fn(async () => {}), unended: vi.fn(() => []) };
-    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles: terminals, runners: runners(), titles: { title: () => null } });
+    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles: terminals, runners: runners() });
     const terminal = harness.session(stored({ state: 'idle', harnessRecord: threadRecord(null) })).terminal?.();
 
     if (terminal?.kind !== 'client') throw new Error(`A thread's Console terminal is a client, not ${JSON.stringify(terminal)}.`);

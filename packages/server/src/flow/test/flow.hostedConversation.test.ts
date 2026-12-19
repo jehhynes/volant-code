@@ -49,13 +49,13 @@ describe('empty standalone sessions', () => {
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Why does the build fail?');
     h.act({ type: 'conversation-title', workItemId: 1, text: 'volant · ad-hoc · adhoc 1', origin: 'harness-manual' });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Why does the build fail?');
-    h.act({ type: 'conversation-title', workItemId: 1, text: 'Build failure in test setup', origin: 'harness-auto' });
+    h.act({ type: 'conversation-title', workItemId: 1, text: 'Build failure in test setup', origin: 'reply' });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Build failure in test setup');
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Build failure in test setup', origin: 'harness-manual' });
-    h.act({ type: 'conversation-title', workItemId: 1, text: 'Unwanted later title', origin: 'harness-auto' });
+    h.act({ type: 'conversation-title', workItemId: 1, text: 'Unwanted later title', origin: 'reply' });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Build failure in test setup');
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Test setup fails', origin: 'harness-manual' });
-    h.act({ type: 'conversation-title', workItemId: 1, text: 'Later automatic title', origin: 'harness-auto' });
+    h.act({ type: 'conversation-title', workItemId: 1, text: 'Later title line', origin: 'reply' });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Test setup fails');
 
     const other = new Rig();

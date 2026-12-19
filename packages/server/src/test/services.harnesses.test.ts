@@ -217,14 +217,14 @@ describe('Codex app-server resume', () => {
     sendLegacyPrompt(h.store, h.services.flow, { prompt: 'Other', repoRoot: 'D:/repo' }, T0);
     const other = h.store.work.workItemsForTicket(h.store.work.tickets('adhoc').at(-1)!.id)[0]!;
     h.store.sessions.insertSession({ ...thread, id: 'claude-1', workItemId: other.id, harness: 'claude', harnessRecord: null, startedAt: T0 + 1 });
-    const titles: Array<[number, string]> = [];
+    const noted: string[] = [];
     const unexpected = () => { throw new Error('Unexpected call'); };
 
-    h.services.harnesses.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: unexpected, sessionLog: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', harnessTitle: (workItemId, title) => titles.push([workItemId, title]), viewChanged: () => {}, permissionEnded: unexpected, delivery: unexpected, undelivered: unexpected, modelSwitched: unexpected, log: () => {} });
-    for (const [listener] of listen.mock.calls) listener({ method: 'thread/name/updated', params: { threadId: thread.nativeSessionId!, threadName: 'Named in Codex' } });
+    h.services.harnesses.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: (session) => ({ message: unexpected, reply: unexpected, note: () => void noted.push(session.id) }), sessionLog: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', harnessTitle: unexpected, viewChanged: () => {}, permissionEnded: unexpected, delivery: unexpected, undelivered: unexpected, modelSwitched: unexpected, log: () => {} });
+    for (const [listener] of listen.mock.calls) listener({ method: 'warning', params: { threadId: thread.nativeSessionId!, message: 'Disk is slow' } });
 
     expect(h.store.sessions.sessionByNativeId(thread.nativeSessionId!)!.id).toBe('claude-1');
-    expect(titles).toEqual([[thread.workItemId, 'Named in Codex']]);
+    expect(noted).toEqual([thread.id]);
     h.services.stop(); h.store.close();
   });
 
@@ -264,27 +264,6 @@ describe('Codex app-server resume', () => {
     expect(await resume(h, 's1')).toBeNull();
     expect(resumes).toEqual([expect.objectContaining({ threadId: h.started.nativeSessionId })]);
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', endedAt: null });
-    h.services.stop(); h.store.close();
-  });
-
-  it("names no work item after a child thread's Codex name", async () => {
-    const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
-    const listen = vi.spyOn(appServer, 'listen');
-    const h = setup(config({ harness: 'codex' }), () => T0, { appServer });
-    h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: 'D:/repo' });
-    await h.activity.settled();
-    const thread = h.store.sessions.session('s1')!;
-    const { currentAt: _currentAt, currents: _currents, ...row } = thread;
-    h.store.sessions.insertSession({ ...row, id: 'p1', nativeSessionId: 'thread-p1', startedAt: T0 + 1 });
-    h.store.sessions.updateSession('s1', { kind: 'child', parentId: 'p1' });
-    const titles: Array<[number, string]> = [];
-    const unexpected = () => { throw new Error('Unexpected call'); };
-
-    h.services.harnesses.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: unexpected, sessionLog: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', harnessTitle: (workItemId, title) => titles.push([workItemId, title]), viewChanged: () => {}, permissionEnded: unexpected, delivery: unexpected, undelivered: unexpected, modelSwitched: unexpected, log: () => {} });
-    for (const [listener] of listen.mock.calls) listener({ method: 'thread/name/updated', params: { threadId: thread.nativeSessionId!, threadName: 'volant · child · adhoc 1' } });
-    for (const [listener] of listen.mock.calls) listener({ method: 'thread/name/updated', params: { threadId: 'thread-p1', threadName: 'Named in Codex' } });
-
-    expect(titles).toEqual([[thread.workItemId, 'Named in Codex']]);
     h.services.stop(); h.store.close();
   });
 

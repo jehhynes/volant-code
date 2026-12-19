@@ -439,7 +439,7 @@ function claimReleaseRun(): Run {
   run.send({ type: 'worktree-found', source: 'github', sourceKey: '77', path: 'D:/git/app.worktrees/other', branch: 'other' });
   run.send({ type: 'mark-done', workItemId: 1 });
   run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
-  run.send({ type: 'conversation-title', workItemId: 3, text: 'Badge counts', origin: 'harness-auto' });
+  run.send({ type: 'conversation-title', workItemId: 3, text: 'Badge counts', origin: 'reply' });
   run.send({ type: 'item-session', workItemId: 3, prompt: 'And the inbox?' });
 
   return run;
@@ -493,7 +493,7 @@ describe('History of recorded runs', () => {
     run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
     run.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
-    run.send({ type: 'conversation-title', workItemId: 1, text: 'Badge counts', origin: 'harness-auto' });
+    run.send({ type: 'conversation-title', workItemId: 1, text: 'Badge counts', origin: 'reply' });
     run.send({ type: 'item-session', workItemId: 1, prompt: 'And the inbox?' });
     run.send({ type: 'item-session', workItemId: 1, prompt: ' ' });
     // A resume's launch, and a release asked or cancelled, change nothing History shows, so they store no event.

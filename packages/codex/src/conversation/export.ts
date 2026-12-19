@@ -5,7 +5,17 @@ import { join } from 'node:path';
 import { toolError, toolLine, toolTarget } from '@volant/domain/conversation/handoff';
 import type { CarriedEntry, CarriedTool } from '@volant/domain/conversation/handoff';
 import type { Session } from '@volant/domain/model';
-import { jsonObject } from './fileTail.js';
+
+/** A JSON line as an object; null for a line that is not one. */
+function jsonObject(line: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(line);
+
+    return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The folders under Codex's home that hold rollouts, by date folders: live threads', then archived ones'. */
 const ROLLOUT_FOLDERS = ['sessions', 'archived_sessions'];

@@ -19,4 +19,3 @@ export * from './sessions/terminal.js';
 export * from './sessions/console.js';
 export * from './sessions/record.js';
 export * from './conversation/adapter.js';
-export * from './conversation/titles.js';

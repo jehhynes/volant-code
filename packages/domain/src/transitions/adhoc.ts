@@ -22,7 +22,7 @@ export type NewSessionEvent = { type: 'new-session'; project?: string; repoRoot:
  * A title for a session work item: session `sessionId`'s name from its harness or its reply's `[title: …]` line (`reply`), as `origin` says, or
  * its first message's when absent.
  */
-export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'harness-manual' | 'harness-auto' | 'reply'; sessionId?: string };
+export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'harness-manual' | 'reply'; sessionId?: string };
 
 /** A short label while the harness has not named the conversation, or for a session that has no title of its own. */
 export function summarizeMessage(message: string): string {
@@ -159,8 +159,7 @@ export interface TitleChanges {
 /**
  * Names a session work item after the session that names it (`namingSession`), whose own name is, by precedence, a name given in its harness,
  * then its reply's `[title: …]` line; a title the session whose `session new` made the work item gave it outlasts that line. Its first message
- * titles it only while it has the new session's title and no name yet. A harness's own automatic title never replaces a given name or a
- * reply's. Null when the title stays.
+ * titles it only while it has the new session's title and no name yet. Null when the title stays.
  */
 export function conversationTitle({ item, ticket, sessionName, naming }: TitleRecords, event: ConversationTitleEvent): TitleChanges | null {
   if (item === null || ticket === null || !isSession(item, ticket) || naming === false) return null;
@@ -173,9 +172,9 @@ export function conversationTitle({ item, ticket, sessionName, naming }: TitleRe
   } else if (origin === 'reply') {
     // A name given in the harness, or by the session whose `session new` made the work item, outlasts a title line.
     if (item.titleOrigin === 'harness-manual' || item.titleOrigin === 'session' || (title === ticket.title && item.titleOrigin === 'reply')) return null;
-  } else if ((title === item.lastHarnessName && origin === item.titleOrigin) || title === sessionName || (origin === 'harness-auto' && (item.titleOrigin === 'harness-manual' || item.titleOrigin === 'session' || item.titleOrigin === 'reply'))) {
+  } else if ((title === item.lastHarnessName && origin === item.titleOrigin) || title === sessionName) {
     return null;
   }
 
-  return { ticket: { id: ticket.id, title }, workItem: { id: item.id, patch: { titleOrigin: origin ?? 'generated', ...(origin === 'harness-manual' || origin === 'harness-auto' ? { lastHarnessName: title } : {}) } } };
+  return { ticket: { id: ticket.id, title }, workItem: { id: item.id, patch: { titleOrigin: origin ?? 'generated', ...(origin === 'harness-manual' ? { lastHarnessName: title } : {}) } } };
 }

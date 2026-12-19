@@ -558,7 +558,7 @@ export interface ExecOptions {
 /** Runs a CLI without a shell, so a prompt's leading slash command reaches it unchanged. */
 export type Exec = (file: string, args: string[], options: ExecOptions) => Promise<ExecResult>;
 
-/** Reads the name a harness's CLI gives its sessions, from the files the CLI keeps; null while it has named a session nothing. */
+/** Reads the name the operator gave a session in its harness's CLI, from the files the CLI keeps; null while it has none. */
 export interface TitleReader {
   title(session: Pick<Session, 'nativeSessionId' | 'retiredIds' | 'cwd'>): string | null;
 }
@@ -678,9 +678,9 @@ export interface HarnessPorts<Holder> {
   log(line: string, level?: LogLevel): void;
 }
 
-/** A registered harness as it runs: its operations, its conversation adapter, and the reader of the titles its CLI gives sessions. */
+/** A registered harness as it runs: its operations, its conversation adapter, and, for a CLI where the operator can name a session, the reader of those names. */
 export interface HarnessRuntime extends Omit<HarnessKind, keyof HarnessDeclaration>, ConversationHarness {
-  titles: TitleReader;
+  titles?: TitleReader;
 }
 
 /** A harness as the composition root registers it: its declaration, and what builds it from the server's ports. */

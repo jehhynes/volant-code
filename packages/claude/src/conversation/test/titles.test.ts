@@ -27,15 +27,13 @@ function transcript(id: string, text: string): string {
   return path;
 }
 
-describe('the name Claude Code gives a session', () => {
-  it('uses the latest custom title when a Claude transcript has custom and AI titles', () => {
+describe('the name given a session in Claude Code', () => {
+  it("uses the latest custom title and never Claude Code's own AI titles", () => {
     const path = transcript('n1', lines({ type: 'user', message: 'hi' }, { type: 'ai-title', aiTitle: 'First guess' }));
     const names = titles();
 
-    expect(names.title(claude('s1', 'n1'))).toBe('First guess');
-    // A later ai-title replaces the earlier one; a custom-title, as /rename or a launch's --name writes, wins over any ai-title, earlier or later.
-    appendFileSync(path, lines({ type: 'ai-title', aiTitle: 'Second guess' }));
-    expect(names.title(claude('s1', 'n1'))).toBe('Second guess');
+    expect(names.title(claude('s1', 'n1'))).toBeNull();
+    // A custom-title, as /rename or a launch's --name writes, names it; an ai-title before or after it does not.
     appendFileSync(path, lines({ type: 'custom-title', customTitle: 'Chosen' }, { type: 'ai-title', aiTitle: 'Third guess' }));
     expect(names.title(claude('s1', 'n1'))).toBe('Chosen');
     appendFileSync(path, lines({ type: 'custom-title', customTitle: 'Renamed' }));
@@ -43,7 +41,7 @@ describe('the name Claude Code gives a session', () => {
   });
 
   it('reads a partial last transcript line once it is whole', () => {
-    const path = transcript('n1', lines({ type: 'ai-title', aiTitle: 'Whole' }) + '{"type":"custom-title","customTitle":"Ha');
+    const path = transcript('n1', lines({ type: 'custom-title', customTitle: 'Whole' }) + '{"type":"custom-title","customTitle":"Ha');
     const names = titles();
 
     expect(names.title(claude('s1', 'n1'))).toBe('Whole');
@@ -57,7 +55,7 @@ describe('the name Claude Code gives a session', () => {
 
     expect(names.title(claude('s1', 'n1'))).toBe('A long name for the old file');
     truncateSync(path, 0);
-    writeFileSync(path, lines({ type: 'ai-title', aiTitle: 'New' }));
+    writeFileSync(path, lines({ type: 'custom-title', customTitle: 'New' }));
     expect(names.title(claude('s1', 'n1'))).toBe('New');
   });
 
@@ -72,7 +70,7 @@ describe('the name Claude Code gives a session', () => {
     expect(names.title(claude('s1', 'n1'))).toBe('New');
     // Longer, with no custom-title: the old one is gone with its file.
     writeFileSync(path, lines({ type: 'ai-title', aiTitle: 'Automatic, in a longer file' }));
-    expect(names.title(claude('s1', 'n1'))).toBe('Automatic, in a longer file');
+    expect(names.title(claude('s1', 'n1'))).toBeNull();
   });
 
   it('reads a Claude transcript swapped for one of the same size and time from its start', () => {
@@ -95,7 +93,7 @@ describe('the name Claude Code gives a session', () => {
 
     expect(names.title(claude('s1', null))).toBeNull();
     expect(names.title(claude('s1', 'n1'))).toBeNull();
-    transcript('n1', lines({ type: 'ai-title', aiTitle: 'Found' }));
+    transcript('n1', lines({ type: 'custom-title', customTitle: 'Found' }));
     // A transcript not found is looked for again only after a while.
     expect(names.title(claude('s1', 'n1'))).toBeNull();
     now += TRANSCRIPT_RETRY_MS;

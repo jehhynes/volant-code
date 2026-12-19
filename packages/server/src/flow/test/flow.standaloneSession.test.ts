@@ -44,10 +44,10 @@ describe('standalone sessions', () => {
     expect(item).toMatchObject({ playbook: null, status: 'running', taskPrompt: 'Please find why the inbox badge counts archived threads. Then fix it.', titleOrigin: 'generated' });
     expect(h.store.work.ticket(item.ticketId)?.title).toBe('find why the inbox badge counts archived threads');
     expect(h.store.sessions.session(action.sessionId)).toMatchObject({ promptless: false });
-    // The first send's summary does not replace it; the harness's name does.
+    // The first send's summary does not replace it; the session's title line does.
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Something else entirely' });
     expect(h.store.work.ticket(item.ticketId)?.title).toBe('find why the inbox badge counts archived threads');
-    h.act({ type: 'conversation-title', workItemId: 1, text: 'Inbox badge fix', origin: 'harness-auto' });
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: action.sessionId, text: 'Inbox badge fix', origin: 'reply' });
     expect(h.store.work.ticket(item.ticketId)?.title).toBe('Inbox badge fix');
   });
 
@@ -131,7 +131,7 @@ describe('standalone sessions', () => {
     h.now += 60_000;
     const second = h.started(only(h.act({ type: 'retry', workItemId: 1 })));
 
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Repository tour', origin: 'harness-auto' });
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Repository tour', origin: 'reply' });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Repository tour');
   });
 

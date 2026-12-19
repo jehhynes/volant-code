@@ -35,7 +35,7 @@ describe('standalone sessions on the page', () => {
     const projects = join(dir, 'projects');
     const held = new FakeHeld();
     let id = 0;
-    const titles: Array<{ workItemId: number; title: string; origin: string }> = [];
+    const titles: Array<{ workItemId: number; title: string }> = [];
     const pageEvents = pageEventsOf(scopes);
     const service = declaredAnswers(claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),
       activity: new Activity(),
@@ -49,7 +49,7 @@ describe('standalone sessions on the page', () => {
       input: held,
       now: () => NOW,
       newId: () => String(++id),
-      harnessTitle: (workItemId, title, origin) => titles.push({ workItemId, title, origin }),
+      harnessTitle: (workItemId, title) => titles.push({ workItemId, title }),
       // A title line names the work item through the flow's own transition.
       sessionTitled: conversationTitles(store.work, (event) => {
         if (event.type === 'conversation-title') applyConversationTitle(store.work, store.sessions, (sessionId) => store.conversations.answered(sessionId), event);
@@ -89,26 +89,18 @@ describe('standalone sessions on the page', () => {
     return { store, view, scopes, service, pageEvents, standalone, open, transcript, titles, logs };
   }
 
-  it('reads Claude automatic and manual titles from the transcript', async () => {
+  it("hears a name given in Claude Code from the transcript, with no page open, and never Claude Code's automatic titles", async () => {
     const context = setup();
     const id = context.standalone('titles');
     context.transcript('n-titles', [JSON.stringify({ type: 'ai-title', aiTitle: 'Investigate build failure' })]);
     await context.service.poll();
-    expect(context.titles).toEqual([{ workItemId: id, title: 'Investigate build failure', origin: 'harness-auto' }]);
+    expect(context.titles).toEqual([]);
     context.transcript('n-titles', [JSON.stringify({ type: 'ai-title', aiTitle: 'Investigate build failure' }), JSON.stringify({ type: 'custom-title', customTitle: 'Investigate build failure' })]);
     await context.service.poll();
-    expect(context.titles.at(-1)).toEqual({ workItemId: id, title: 'Investigate build failure', origin: 'harness-manual' });
-    context.transcript('n-titles', [JSON.stringify({ type: 'ai-title', aiTitle: 'Investigate build failure' }), JSON.stringify({ type: 'custom-title', customTitle: 'Build regression' })]);
+    expect(context.titles).toEqual([{ workItemId: id, title: 'Investigate build failure' }]);
+    context.transcript('n-titles', [JSON.stringify({ type: 'ai-title', aiTitle: 'Investigate build failure' }), JSON.stringify({ type: 'custom-title', customTitle: 'Build regression' }), JSON.stringify({ type: 'ai-title', aiTitle: 'Later guess' })]);
     await context.service.poll();
-    expect(context.titles.at(-1)).toEqual({ workItemId: id, title: 'Build regression', origin: 'harness-manual' });
-  });
-
-  it('sends the manual title when one read sees a /rename and then an automatic title', async () => {
-    const context = setup();
-    const id = context.standalone('renamed');
-    context.transcript('n-renamed', [JSON.stringify({ type: 'custom-title', customTitle: 'Build regression' }), JSON.stringify({ type: 'ai-title', aiTitle: 'Investigate build failure' })]);
-    await context.service.poll();
-    expect(context.titles).toEqual([{ workItemId: id, title: 'Build regression', origin: 'harness-manual' }]);
+    expect(context.titles.at(-1)).toEqual({ workItemId: id, title: 'Build regression' });
   });
 
   it('reads the title of a transcript the conversation cannot store, several batches past the failure, and the sessions after it, logging the failure once', async () => {
@@ -116,8 +108,8 @@ describe('standalone sessions on the page', () => {
     const first = context.standalone('big');
     const second = context.standalone('small');
     const filler = Array.from({ length: 10 }, (_, n) => JSON.stringify({ type: 'system', subtype: 'informational', content: `Line ${n} `.padEnd(100, '.') }));
-    context.transcript('n-big', [...filler, JSON.stringify({ type: 'ai-title', aiTitle: 'Too big to read' })]);
-    context.transcript('n-small', [JSON.stringify({ type: 'ai-title', aiTitle: 'Read after it' })]);
+    context.transcript('n-big', [...filler, JSON.stringify({ type: 'custom-title', customTitle: 'Too big to read' })]);
+    context.transcript('n-small', [JSON.stringify({ type: 'custom-title', customTitle: 'Read after it' })]);
     const store = context.store.conversations;
     const setCheckpoint = store.setCheckpoint.bind(store);
     const spy = vi.spyOn(store, 'setCheckpoint').mockImplementation((checkpoint) => {
@@ -130,16 +122,16 @@ describe('standalone sessions on the page', () => {
       // Sessions are read side by side, so the first poll hears their titles in either order.
       expect(context.titles).toHaveLength(2);
       expect(context.titles).toEqual(expect.arrayContaining([
-        { workItemId: first, title: 'Too big to read', origin: 'harness-auto' },
-        { workItemId: second, title: 'Read after it', origin: 'harness-auto' },
+        { workItemId: first, title: 'Too big to read' },
+        { workItemId: second, title: 'Read after it' },
       ]));
-      context.transcript('n-big', [...filler, JSON.stringify({ type: 'ai-title', aiTitle: 'Too big to read' }), JSON.stringify({ type: 'custom-title', customTitle: 'Renamed' })]);
+      context.transcript('n-big', [...filler, JSON.stringify({ type: 'custom-title', customTitle: 'Too big to read' }), JSON.stringify({ type: 'custom-title', customTitle: 'Renamed' })]);
       await context.service.poll();
     } finally {
       spy.mockRestore();
     }
 
-    expect(context.titles.slice(2)).toEqual([{ workItemId: first, title: 'Renamed', origin: 'harness-manual' }]);
+    expect(context.titles.slice(2)).toEqual([{ workItemId: first, title: 'Renamed' }]);
     expect(context.logs.filter((line) => line.includes('conversation read failed'))).toEqual(['session big conversation read failed: Error: database disk image is malformed']);
   });
 

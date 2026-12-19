@@ -8,7 +8,7 @@ import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { Session as StoredSession } from '@volant/domain/model';
 import { BACKGROUND_DETAIL, ClaudeTitles, ClaudeTranscripts, PERMISSION_PROMPT, projectSlug, START_PROMPT, heldRecord } from '@volant/claude';
-import { CodexTitles, threadRecord } from '@volant/codex';
+import { threadRecord } from '@volant/codex';
 import { HolderClient } from '@volant/holder';
 import { Host } from '@volant/holder/host';
 import { sessionView, typedText } from '../conversation.js';
@@ -358,7 +358,6 @@ describe('the web page in the window scope rule', () => {
       projectsDir: join(dir, 'projects'),
       titles: new Map<string, TitleReader>([
         ['claude', new ClaudeTitles({ transcripts: new ClaudeTranscripts(join(dir, 'projects')), now: () => NOW })],
-        ['codex', new CodexTitles({ codexHome: join(dir, 'codex') })],
       ]),
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),
@@ -457,7 +456,8 @@ describe('the web page in the window scope rule', () => {
     // When it became the work item's session, where the earlier sessions' timelines end on the page.
     expect(entry().sessionSpans).toEqual([{ from: NOW - 1_000 }]);
 
-    // A Codex thread by its latest name in Codex's session index, once it has one; a rename reaches the page's dropdown on the next poll.
+    // A Codex thread's names in Codex's session index name no session, as Codex gives them itself; a Claude rename reaches the page's dropdown on
+    // the next poll.
     const codexIndex = join(dir, 'codex', 'session_index.jsonl');
     const named = () => page.frames.filter((frame) => frame.type === 'work-item').length;
 
@@ -467,16 +467,16 @@ describe('the web page in the window scope rule', () => {
     const before = named();
 
     await service.poll();
-    expect(named()).toBe(before + 1);
-    expect(entry()).toMatchObject({ sessionTitle: 'Badge fix', sessions: [{ sessionId: 's4', title: 'Fix the badge', harness: 'codex' }, { sessionId: 's3', title: 'Worktree setup session' }] });
+    expect(named()).toBe(before);
+    expect(entry()).toMatchObject({ sessionTitle: 'Badge fix', sessions: [{ sessionId: 's4', title: 'fix the badge count', harness: 'codex' }, { sessionId: 's3', title: 'Worktree setup session' }] });
     appendFileSync(transcript, JSON.stringify({ type: 'custom-title', customTitle: 'Badge count, renamed' }) + '\n');
     appendFileSync(codexIndex, JSON.stringify({ id: 'n-s4', thread_name: 'Badge, take two', updated_at: '' }) + '\n');
     await service.poll();
-    expect(named()).toBe(before + 2);
-    expect(page.frames.at(-1)).toMatchObject({ type: 'work-item', workItem: { sessionTitle: 'Badge count, renamed', sessions: [{ title: 'Badge, take two' }, { title: 'Worktree setup session' }] } });
+    expect(named()).toBe(before + 1);
+    expect(page.frames.at(-1)).toMatchObject({ type: 'work-item', workItem: { sessionTitle: 'Badge count, renamed', sessions: [{ title: 'fix the badge count' }, { title: 'Worktree setup session' }] } });
     // Nothing renamed, nothing sent.
     await service.poll();
-    expect(named()).toBe(before + 2);
+    expect(named()).toBe(before + 1);
 
     // The page opens the ended setup session read-only.
     expect(select(scopes, service, page.key, { workItemId: 3, sessionId: 's3' }).status).toBe(200);

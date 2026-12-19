@@ -43,12 +43,11 @@ const TURN_TAIL_BYTES = 256 * 1024;
  * 450 ms or more.
  */
 const POLL_READS = 4;
-/** Claude Code's titles of a session read since the last read ended, and the title last heard. */
+/** The name given in Claude Code (`/rename`) read since the last read ended, and the name last heard. */
 interface TitleRead {
   cursor: TranscriptCursor;
   manual: string | null;
-  auto: string | null;
-  last: { title: string; origin: 'harness-manual' | 'harness-auto' } | null;
+  last: string | null;
 }
 
 /** A session's reads: its conversation and, for its current Claude session ID, the transcript file, its titles and where its turn is. */
@@ -84,8 +83,8 @@ export interface ClaudeConversationDeps {
   /** Waits between screen reads while a message is typed; a timer by default. */
   sleep?(ms: number): Promise<void>;
   newId(): string;
-  /** Hears a title Claude Code gave the session. */
-  harnessTitle?(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto', sessionId: string): void;
+  /** Hears a name given the session in Claude Code. */
+  harnessTitle?(workItemId: number, title: string, sessionId: string): void;
   /** A message counted as sent that its structured leg dropped before Claude took it. */
   undelivered?(messageId: string, error: string): void;
   /** What a session's readers saw of a message the server sent, from which the server settles its delivery. */
@@ -559,7 +558,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     reader.conversation.follow(file);
 
     if (reader.title === undefined && this.#titled(session) !== null) {
-      const title: TitleRead = { cursor: file.cursor({ at: 0 }, (lines) => this.#titleLines(title, session, lines)), manual: null, auto: null, last: null };
+      const title: TitleRead = { cursor: file.cursor({ at: 0 }, (lines) => this.#titleLines(title, session, lines)), manual: null, last: null };
 
       reader.title = title;
     }
@@ -575,29 +574,27 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     return item === null || ticket === null || !isSession(item, ticket) ? null : { item, ticket };
   }
 
-  /** Keeps the latest manual and automatic title among the lines, other than the session's own name. */
+  /** Keeps the latest name given in Claude Code among the lines, other than the session's own name; its automatic titles are not read. */
   #titleLines(title: TitleRead, session: Session, lines: readonly TranscriptLine[]): void {
     for (const line of lines) {
-      if (!line.text.includes('-title"')) continue;
+      if (!line.text.includes('"custom-title"')) continue;
       const entry = line.json;
-      const text = entry?.['customTitle'] ?? entry?.['aiTitle'] ?? entry?.['title'];
+      const text = entry?.['customTitle'];
       const named = this.#titled(session);
-      if (entry === null || typeof text !== 'string' || text.trim() === '' || named === null || text === sessionName(session.kind, named.item, named.ticket)) continue;
-      if (entry['type'] === 'custom-title') title.manual = text.trim();
-      else if (entry['type'] === 'ai-title') title.auto = text.trim();
+      if (entry?.['type'] !== 'custom-title' || typeof text !== 'string' || text.trim() === '' || named === null || text === sessionName(session.kind, named.item, named.ticket)) continue;
+      title.manual = text.trim();
     }
   }
 
-  /** Hears the title the lines read since the last read ended give: the latest manual title, else the latest automatic one. */
+  /** Hears the latest name given in Claude Code that the lines read since the last read ended give. */
   #heardTitle(reader: Reader, session: Session): void {
     const title = reader.title;
     if (title === undefined || this.deps.harnessTitle === undefined) return;
-    const latest = title.manual !== null ? { title: title.manual, origin: 'harness-manual' as const } : title.auto !== null ? { title: title.auto, origin: 'harness-auto' as const } : null;
+    const latest = title.manual;
     title.manual = null;
-    title.auto = null;
-    if (latest !== null && (latest.title !== title.last?.title || latest.origin !== title.last.origin)) {
+    if (latest !== null && latest !== title.last) {
       title.last = latest;
-      this.deps.harnessTitle(session.workItemId, latest.title, latest.origin, session.id);
+      this.deps.harnessTitle(session.workItemId, latest, session.id);
     }
   }
 

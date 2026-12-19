@@ -247,7 +247,6 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
     instructions: AGY_INSTRUCTIONS,
     exportConversation: async (session) => exportAgy(session, (conversation) => transcriptPath(ports.osHome, conversation)),
     contextWindow: async (model) => agyWindow(model),
-    titles: { title: () => null },
     conversation: (conversationPorts) =>
       new AgyConversationAdapter(conversationPorts, { observer, home: ports.osHome, models: () => list, observed, messages: join(ports.volantFolder, 'messages') }),
   };

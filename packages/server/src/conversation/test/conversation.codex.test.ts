@@ -42,15 +42,15 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
   let turns:Json[]=[];
   let start:Json|null={model:null,approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'};
   const runner={startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async(_session:{id:string}):Promise<Json>=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
-  const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
+  const frames:Json[]=[];const others:Json[]=[];let adapter:CodexConversationAdapter;
   const pageEvents=pageEventsOf(scopes,()=>now);
   const questions=questionsOf({store,pageScopes:scopes,pageEvents,harnessView:(session)=>sessionViewOf(BUILT_IN_HARNESSES,session),now:()=>now});
-  const service=declaredAnswers(claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),activity:new Activity(),store,pageScopes:scopes,pageEvents,questions,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),...extra,adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},viewChanged:()=>service.sessionsChanged(),permissionEnded:(sessionId,request,end)=>service.permissionEnded(sessionId,request,end),harnessTitle:(_id,title)=>titles.push(title)})]])}));
+  const service=declaredAnswers(claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),activity:new Activity(),store,pageScopes:scopes,pageEvents,questions,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),...extra,adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},viewChanged:()=>service.sessionsChanged(),permissionEnded:(sessionId,request,end)=>service.permissionEnded(sessionId,request,end)})]])}));
   pageEvents.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   pageEvents.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{questions.stop();service.stop();store.close();});
   const body={pageKey:key,scopeGen:scopes.scope(key)!.scopeGen,sessionId:'s1',launch:'launch-1',opId:'op-1',text:'hello'};
-  return {store,service,pageEvents,scopes,adapter:()=>adapter,appServer,runner,key,other,body,frames,others,titles,emit:(event:Json)=>receive(event),turns:(value:Json[])=>{turns=value;},advance:(ms=6_000)=>{now+=ms;},start:(value:Json|null)=>{start=value;}};
+  return {store,service,pageEvents,scopes,adapter:()=>adapter,appServer,runner,key,other,body,frames,others,emit:(event:Json)=>receive(event),turns:(value:Json[])=>{turns=value;},advance:(ms=6_000)=>{now+=ms;},start:(value:Json|null)=>{start=value;}};
 }
 
 describe('Codex conversation adapter and shared service',()=>{
@@ -63,10 +63,13 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(p.runner.history).not.toHaveBeenCalled();
     expect(p.appServer.request).not.toHaveBeenCalled();
   });
-  it('forwards a native thread name update',()=>{
-    const p=setup();
+  it('names no session or work item after a thread name Codex gives',async()=>{
+    const named:string[]=[];
+    const p=setup(undefined,undefined,{sessionTitled:(_workItemId,_sessionId,title)=>void named.push(title)});
     p.emit({method:'thread/name/updated',params:{threadId:'thread-1',threadName:'Investigate startup failure'}});
-    expect(p.titles).toEqual(['Investigate startup failure']);
+    p.runner.follow.mockResolvedValue({name:'Investigate startup failure',status:{type:'idle'}});
+    await p.service.poll();
+    expect([named,p.store.sessions.session('s1')?.title]).toEqual([[],null]);
   });
   it('resumes an ended thread before sending a message typed to it, under its new launch, and gives the message back when it cannot',async()=>{
     let refuse:string|null=null;

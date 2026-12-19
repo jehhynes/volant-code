@@ -126,7 +126,6 @@ export interface CodexConversationDeps {
   viewChanged(): void;
   /** An approval ended (design §3.3): the server notes it and releases the messages it held. */
   permissionEnded?(sessionId: string, request: PermissionRequest, end: PermissionEnd): void;
-  harnessTitle?(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto', sessionId: string): void;
   /** A switch of the session's model, effort or speed went with its message's `turn/start`: the server records it. */
   modelSwitched?(sessionId: string, launchId: string | null, to: ModelSwitch, resolved: string | null): void;
 }
@@ -282,7 +281,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
       try {
         const thread = await this.deps.runner.follow(session);
         if (this.#closed) return;
-        if (typeof thread['name'] === 'string') this.#title(session, thread['name']);
         await this.#history(session);
         if (this.#closed) return;
         this.#followed.set(session.id, this.#revision(session));
@@ -325,15 +323,10 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
 
   /** Follows the session's thread and imports its history and the live items held for it now, as a poll does, so its last reply is stored. */
-  /** Hears the thread's name, which names the work item unless it is a child session's. */
-  #title(session: Session, name: string): void {
-    if (session.kind !== 'child') this.deps.harnessTitle?.(session.workItemId, name, 'harness-manual', session.id);
-  }
   async catchUp(session: Session): Promise<void> {
     if (!this.pending(session)) return;
     const thread = await this.deps.runner.follow(session);
     if (this.#closed) return;
-    if (typeof thread['name'] === 'string') this.#title(session, thread['name']);
     await this.#history(session);
     if (this.#closed) return;
     this.#followed.set(session.id, this.#revision(session));
@@ -373,7 +366,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
 
   #event(event: Json): void {
-    if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/tokenUsage/updated', 'thread/settings/updated', 'thread/name/updated', 'error', 'warning', 'guardianWarning'].includes(String(event['method'])) && event['id'] === undefined) return;
+    if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/tokenUsage/updated', 'thread/settings/updated', 'error', 'warning', 'guardianWarning'].includes(String(event['method'])) && event['id'] === undefined) return;
     const params = object(event['params']);
     const session = typeof params['threadId'] === 'string' ? this.deps.sessionByNativeId(params['threadId']) : null;
     if (session === null || !this.supports(session) || session.state === 'ended') {
@@ -397,10 +390,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
     if ((event['method'] === 'warning' || event['method'] === 'guardianWarning') && typeof params['message'] === 'string') {
       if (event['method'] === 'guardianWarning' && AUTO_APPROVED.test(params['message'])) return;
       this.#log(session).note(redactCredentials(`Codex warns: ${params['message']}`).slice(0, NOTE_CHARS), null, `${session.id}-${session.launchId ?? ''}-${createHash('sha256').update(params['message']).digest('hex').slice(0, 16)}`);
-      return;
-    }
-    if (event['method'] === 'thread/name/updated' && typeof params['threadName'] === 'string') {
-      this.#title(session, params['threadName']);
       return;
     }
     if (event['method'] === 'thread/settings/updated') {

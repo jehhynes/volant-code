@@ -828,7 +828,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         (error: unknown) => log(`explorer: could not learn the folder of ${real}: ${String(error)}`, 'debug'),
       );
     },
-    titles: new Map(registered.all().map(([id, kind]) => [id, kind.titles])),
+    titles: new Map(registered.all().flatMap(([id, kind]) => (kind.titles === undefined ? [] : [[id, kind.titles] as const]))),
     input,
     now,
     newId: randomUUID,
