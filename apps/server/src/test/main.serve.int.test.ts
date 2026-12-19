@@ -213,7 +213,8 @@ describe('server entry point', () => {
     await recorded();
 
     // A running Claude session s1 under launch L1, holding its current credential, as its start's confirmation leaves it.
-    const db = new DatabaseSync(join(volantFolderOf(home), 'volant.db'));
+    // The running server writes too, so this connection waits for its lock as the server's store does (store.ts).
+    const db = new DatabaseSync(join(volantFolderOf(home), 'volant.db'), { timeout: 5_000 });
 
     db.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'adhoc', 'k1', 'One', '', 1, '');
       INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1);
@@ -233,7 +234,7 @@ describe('server entry point', () => {
     await recorded();
     expect(await startWith(own, 'report', 'stage', 's1', 'Testing').exited).toMatchObject({ code: 0, stdout: 'recorded\n' });
     // The session's start gave it the ID the page shows, so it lists as started; set now, since the restart's roster read would end it.
-    const started = new DatabaseSync(join(volantFolderOf(home), 'volant.db'));
+    const started = new DatabaseSync(join(volantFolderOf(home), 'volant.db'), { timeout: 5_000 });
 
     started.exec("UPDATE sessions SET shortId = 'native-1' WHERE id = 's1'");
     started.close();
