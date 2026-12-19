@@ -89,7 +89,7 @@ describe('the server log levels', () => {
 });
 
 describe('the server log sheet', () => {
-  it('shows local times with a date line, colours warnings and errors, hides details until asked, and filters by level and area', async () => {
+  it('shows local times with a date line, colors warnings and errors, hides details until asked, and filters by level and area', async () => {
     const text = [
       '2026-11-25T10:00:00.000Z info  server: restarted on build b1',
       '2026-11-25T10:00:01.000Z debug voice: now for session s1',

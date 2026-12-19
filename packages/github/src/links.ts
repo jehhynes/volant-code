@@ -3,16 +3,16 @@ import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 
 // Browser-safe: the page and the extension bundle this entry, so it imports only types.
 
-// GitHub's mark colour, for each theme.
+// GitHub's mark color, for each theme.
 const GITHUB_COLOR = { dark: '#f0f6fc', light: '#1f2328' };
-// GitHub's (Primer's) state colours, for each theme: open green, done purple, closed red, neutral grey and attention amber.
+// GitHub's (Primer's) state colors, for each theme: open green, done purple, closed red, neutral grey and attention amber.
 const OPEN = { dark: '#3fb950', light: '#1a7f37' };
 const DONE = { dark: '#a371f7', light: '#8250df' };
 const CLOSED = { dark: '#f85149', light: '#d1242f' };
 const NEUTRAL = { dark: '#9198a1', light: '#59636e' };
 const ATTENTION = { dark: '#d29922', light: '#9a6700' };
 
-/** A pull request's codicon and colour in each state; without a state, the open glyph uncoloured. */
+/** A pull request's codicon and color in each state; without a state, the open glyph uncolored. */
 const PULL_REQUEST_LOOKS: Partial<Record<LinkState, { glyph: string; color: { dark: string; light: string } }>> = {
   open: { glyph: '\u{ea64}', color: OPEN },
   draft: { glyph: '\u{ebdb}', color: NEUTRAL },
@@ -22,7 +22,7 @@ const PULL_REQUEST_LOOKS: Partial<Record<LinkState, { glyph: string; color: { da
 };
 const PULL_REQUEST_GLYPH = PULL_REQUEST_LOOKS.open!.glyph;
 
-/** An issue's codicon and colour in each state; without a state, the open glyph uncoloured. */
+/** An issue's codicon and color in each state; without a state, the open glyph uncolored. */
 const ISSUE_LOOKS: Partial<Record<LinkState, { glyph: string; color: { dark: string; light: string } }>> = {
   open: { glyph: '\u{eb0c}', color: OPEN },
   completed: { glyph: '\u{eba4}', color: DONE },

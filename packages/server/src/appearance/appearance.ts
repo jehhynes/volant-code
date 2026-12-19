@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { join } from 'node:path';
 import { PAGE_THEMES } from '@volant/web';
 import { adaptTheme } from '@volant/domain/theme/adapter';
-import { CONTRAST_PAIRS, contrastFailures, hexColour } from '@volant/domain/theme/colour';
+import { CONTRAST_PAIRS, contrastFailures, hexColor } from '@volant/domain/theme/color';
 import { coverage, mergeThemes, parseThemeFile, themeLookup } from '@volant/domain/theme/themeFile';
 import type { ThemeFile } from '@volant/domain/theme/themeFile';
 import type { ThemeMap } from '@volant/domain/theme/themeMap';
@@ -184,7 +184,7 @@ export class Appearance {
     return name;
   }
 
-  /** What every page loads for the themes chosen now, and the side bar's colour each scheme paints first. */
+  /** What every page loads for the themes chosen now, and the side bar's color each scheme paints first. */
   current(): PageAppearance & { chrome: Record<BackgroundScheme, string | null> } {
     const { themes, failures } = this.#shown();
     const css = mergeThemes(this.#map, themes.light?.file.values ?? null, themes.dark?.file.values ?? null);
@@ -196,7 +196,7 @@ export class Appearance {
     const chrome = (scheme: BackgroundScheme): string | null => {
       const value = themes[scheme]?.file.values.get('--vc-chrome');
 
-      return value !== undefined && hexColour(value) !== null ? value : null;
+      return value !== undefined && hexColor(value) !== null ? value : null;
     };
 
     return {
@@ -213,14 +213,14 @@ export class Appearance {
   }
 
   /**
-   * index.html for the themes chosen now: its `{{appearance}}` the stylesheet's link, naming each scheme's token file, and its side bar colour,
+   * index.html for the themes chosen now: its `{{appearance}}` the stylesheet's link, naming each scheme's token file, and its side bar color,
    * the browser's bars and the first frame's, the themes'.
    */
   page(html: string): string {
     const { href, tokens, chrome } = this.current();
     const attribute = (scheme: BackgroundScheme): string => (tokens[scheme] === null ? '' : ` data-tokens-${scheme}="${tokens[scheme]}"`);
     const link = href === null && tokens.light === null && tokens.dark === null ? '' : `<link rel="stylesheet" id="appearance"${href === null ? '' : ` href="${href}"`}${attribute('light')}${attribute('dark')}>`;
-    const [light, dark] = (['light', 'dark'] as const).map((scheme) => this.#map.colours.find((variable) => variable.name === '--vc-chrome')![scheme]);
+    const [light, dark] = (['light', 'dark'] as const).map((scheme) => this.#map.colors.find((variable) => variable.name === '--vc-chrome')![scheme]);
     const [shownLight, shownDark] = [chrome.light ?? light!, chrome.dark ?? dark!];
 
     return html
@@ -245,7 +245,7 @@ export class Appearance {
 
   /**
    * Reads the VS Code theme file at `path`, its includes resolved, and writes it through the adapter into the folder as `<id>.css`, with its
-   * token file where it has token colours; `exists` names the file of its ID already there unless `replace`.
+   * token file where it has token colors; `exists` names the file of its ID already there unless `replace`.
    */
   importTheme(path: string, replace: boolean): { id: string; notes: string[] } | { id: string; exists: string } {
     const read = readVsCodeTheme(path);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { adaptTheme, placeColours } from '../adapter.js';
-import { contrast, contrastFailures, evaluate, hexColour, hexOf } from '../colour.js';
+import { adaptTheme, placeColors } from '../adapter.js';
+import { contrast, contrastFailures, evaluate, hexColor, hexOf } from '../color.js';
 import { coverage, mergeThemes, parseThemeFile } from '../themeFile.js';
 import { readThemeMap } from '../themeMap.js';
 
@@ -28,7 +28,7 @@ const map = readThemeMap(THEME_CSS, TOKENS_CSS);
 
 describe('the theme map', () => {
   it('reads each color variable with its keys, halves and kind, and the layout bases tokens.css sets', () => {
-    expect(map.colours.map(({ name, keys, kind }) => [name, keys, kind])).toEqual([
+    expect(map.colors.map(({ name, keys, kind }) => [name, keys, kind])).toEqual([
       ['--vc-accent', ['button.background'], 'mapped'],
       ['--vc-foreground', ['foreground', 'menu.foreground'], 'mapped'],
       ['--vc-content', ['editor.background'], 'mapped'],
@@ -41,7 +41,7 @@ describe('the theme map', () => {
       ['--vc-status-error', [], 'own'],
       ['--vc-status-turn', [], 'own'],
     ]);
-    expect(map.colours.find((one) => one.name === '--vc-link')).toMatchObject({ light: 'var(--vc-accent)', dark: 'oklch(from var(--vc-accent) calc(l + 0.18) c h)' });
+    expect(map.colors.find((one) => one.name === '--vc-link')).toMatchObject({ light: 'var(--vc-accent)', dark: 'oklch(from var(--vc-accent) calc(l + 0.18) c h)' });
     expect(map.layout).toMatchObject({ '--vc-font': 'system-ui, sans-serif', '--vc-font-size': '13px', '--vc-hairline': '' });
   });
 });
@@ -148,21 +148,21 @@ describe('the adapter', () => {
 
   it('places the status colors for 3:1 on its side bar, editor and rows, and the file it writes checks clean', () => {
     const parsed = parseThemeFile(adapted.css, map);
-    const surfaces = ['#272822', '#1e1f1c', '#75715e'].map((hex) => hexColour(hex)!);
+    const surfaces = ['#272822', '#1e1f1c', '#75715e'].map((hex) => hexColor(hex)!);
 
     expect(parsed).toMatchObject({ scheme: 'dark', problems: [], error: null });
     for (const name of ['--vc-status-warning', '--vc-status-error', '--vc-status-turn']) {
       for (const surface of surfaces) {
-        expect(contrast(hexColour(parsed.values.get(name)!)!, surface), `${name} on ${hexOf(surface)}`).toBeGreaterThanOrEqual(3);
+        expect(contrast(hexColor(parsed.values.get(name)!)!, surface), `${name} on ${hexOf(surface)}`).toBeGreaterThanOrEqual(3);
       }
     }
   });
 
   it('keeps colors that already show, and moves the others together', () => {
-    const [amber, red] = [hexColour('#F2CC0C')!, hexColour('#F14C4C')!];
+    const [amber, red] = [hexColor('#F2CC0C')!, hexColor('#F14C4C')!];
 
-    expect(placeColours([amber, red], [hexColour('#121314')!])).toEqual([amber, red]);
-    expect(placeColours([amber, red], [hexColour('#ffffff')!]).every((colour) => contrast(colour, hexColour('#ffffff')!) >= 3)).toBe(true);
+    expect(placeColors([amber, red], [hexColor('#121314')!])).toEqual([amber, red]);
+    expect(placeColors([amber, red], [hexColor('#ffffff')!]).every((color) => contrast(color, hexColor('#ffffff')!) >= 3)).toBe(true);
   });
 
   it("writes the token file with the theme's tokenColors and its editor's colors", () => {

@@ -83,7 +83,7 @@ function arc(value: number): string {
   return `M${x0.toFixed(2)} ${y0.toFixed(2)}A14.8 14.8 0 ${(244 * value) / 100 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
 }
 
-/** The gauge: its track; with a reading, the rim to RAM in use and the needle at CPU, each in its level's colour. */
+/** The gauge: its track; with a reading, the rim to RAM in use and the needle at CPU, each in its level's color. */
 export function Dial({ load }: { load: EnvironmentLoad | null }): VNode {
   const [nx, ny] = load === null ? [18, 19] : at(cpuOf(load), 10.6);
 
@@ -117,7 +117,7 @@ function Sparkline({ load }: { load: EnvironmentLoad }): VNode {
   );
 }
 
-/** A value in its level's colour, after its level's icon. */
+/** A value in its level's color, after its level's icon. */
 function Value({ level, text, form = '' }: { level: Level; text: string; form?: string }): VNode {
   return (
     <span class={`load-value ${level}${form === '' ? '' : ` ${form}`}`}>
@@ -353,7 +353,7 @@ export function loadMeter(slice: PluginSlice<ReadonlyMap<string, Kept>>, deps: L
     /** Takes an environment's reading. */
     reading: (address: string, sample: LoadSample): void => keep(address, { load: withSample(kept(address).load, sample) }),
     rows,
-    /** Server's environment picker's note for the environment at `address`: its level and values, in the warning colour while Busy or High. */
+    /** Server's environment picker's note for the environment at `address`: its level and values, in the warning color while Busy or High. */
     note: (address: string): VNode | undefined => {
       const row = rows().find((one) => one.address === address);
 

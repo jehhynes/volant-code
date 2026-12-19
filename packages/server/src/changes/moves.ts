@@ -1,6 +1,6 @@
 /**
  * Moved code: blocks of lines a range deletes in one place and adds in another, in the same file or another, found in one patch of the whole
- * range as git's `--color-moved=blocks` finds them, but knowing where each block came from and went, which git's colours do not say.
+ * range as git's `--color-moved=blocks` finds them, but knowing where each block came from and went, which git's colors do not say.
  */
 
 /** A moved block on one side of a row's diff, its first and last line, and the other end: the row it went to or came from and its lines there. */

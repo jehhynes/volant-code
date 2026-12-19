@@ -140,7 +140,7 @@ describe('the load meter', () => {
       ['nimbus', false, null],
       ['orbit', false, 'Load not reported: orbit runs an older Volant Code. Update Volant Code on orbit.'],
     ]);
-    // This computer is marked; kestrel's measures say its values, its CPU in the error colour, and Volant Code's own memory.
+    // This computer is marked; kestrel's measures say its values, its CPU in the error color, and Volant Code's own memory.
     expect(rows[0]!.querySelector('.load-row-this')?.textContent).toBe('This computer');
     expect([...rows[4]!.querySelectorAll('.load-value')].map((one) => [one.className, one.textContent])).toEqual([
       ['load-value high', '95%'],
@@ -257,7 +257,7 @@ describe('the load meter', () => {
     expect(drawn.innerHTML).toBe('<span class="load-note normal">Load meter is off</span>');
   });
 
-  it("gives Server's line Volant Code's parts, and its picker a note in the level's colour", () => {
+  it("gives Server's line Volant Code's parts, and its picker a note in the level's color", () => {
     const { meter, feed, host } = setup([ATLAS, KESTREL, ORBIT], { [ORBIT.address]: 'older' });
 
     feed(ATLAS, [20, 50]);

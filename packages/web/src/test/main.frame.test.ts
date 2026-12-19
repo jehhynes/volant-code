@@ -222,7 +222,7 @@ describe('the page in use', () => {
     expect(last()).toMatchObject({ holes: [{ left: 1420, top: 120, width: 480, height: 400 }] });
     page.close();
   });
-  it("shows the background image of the colour scheme the page shows, none and no translucent panes in a scheme without one, and follows a change of scheme at once", async () => {
+  it("shows the background image of the color scheme the page shows, none and no translucent panes in a scheme without one, and follows a change of scheme at once", async () => {
     const changes = new Set<() => void>();
     // As a browser's, a listener goes when its signal aborts.
     const scheme = {
@@ -272,7 +272,7 @@ describe('the page in use', () => {
     expect(changes.size).toBe(0);
   });
 
-  it('shows the colour scheme Appearance chose over the system\'s, with its background image and theme-color, keeps it for the next load, and follows the system live under System', async () => {
+  it('shows the color scheme Appearance chose over the system\'s, with its background image and theme-color, keeps it for the next load, and follows the system live under System', async () => {
     const changes = new Set<() => void>();
     const scheme = {
       matches: true,
@@ -379,7 +379,7 @@ describe('the page in use', () => {
     document.getElementById('appearance')?.remove();
   });
 
-  it("shows the colour scheme Settings' Appearance drafts while Settings is open, and the saved one again when the draft is discarded", async () => {
+  it("shows the color scheme Settings' Appearance drafts while Settings is open, and the saved one again when the draft is discarded", async () => {
     window.innerWidth = 1440;
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-color-scheme: light)', addEventListener: () => {}, removeEventListener: () => {} }));
     onTestFinished(() => {

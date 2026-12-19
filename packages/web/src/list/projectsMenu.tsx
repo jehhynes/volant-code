@@ -1,13 +1,13 @@
 // The search row's Projects button (docs/multi-environment.md § The web UI): "All projects" or "N of M projects", the amber dot while an
 // unchecked project the page reaches has work waiting on the operator, and a menu of the projects, where a click on a row checks or unchecks
-// that project and leaves the menu open; the projects' tiles and colours.
+// that project and leaves the menu open; the projects' tiles and colors.
 import type { VNode } from 'preact';
 import { isTileColor, TILE_COLORS } from '@volant/shared/list/workLook';
 import { MenuButton, MenuRow } from '../shell/menu.js';
 import type { ProjectChoice } from './listSlice.js';
 import type { ProjectLook } from './listState.js';
 
-/** A project's tile colour, hashed from its key, so every device draws it alike. */
+/** A project's tile color, hashed from its key, so every device draws it alike. */
 export function projectColor(key: string): (typeof TILE_COLORS)[number] {
   let hash = 0;
 
@@ -32,7 +32,7 @@ export function projectInitials(name: string): string {
 }
 
 /**
- * A project's tile: its abbreviation, else its initials, on its colour, else the one its key hashes to; `label` names it to screen readers.
+ * A project's tile: its abbreviation, else its initials, on its color, else the one its key hashes to; `label` names it to screen readers.
  */
 export function ProjectTile({ project, size, label }: { project: ProjectLook; size: 'menu' | 'row'; label?: string }): VNode {
   const color = project.color !== undefined && isTileColor(project.color) ? project.color : projectColor(project.key);

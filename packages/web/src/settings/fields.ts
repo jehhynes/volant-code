@@ -2,7 +2,7 @@ import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme'
 import { clone, type Field as Declared, type Json, type JsonObject } from '@volant/shared/routes/settingsRoutes';
 import type { EditorState } from './settingsModel.js';
 
-/** `color` is a tile colour's swatches, its placeholder the colour that applies while unset; `letter` a tile's one or two characters. */
+/** `color` is a tile color's swatches, its placeholder the color that applies while unset; `letter` a tile's one or two characters. */
 type FieldKind = 'text' | 'integer' | 'boolean' | 'select' | 'list' | 'prompt' | 'key' | 'model' | 'color' | 'letter';
 
 export interface FieldOption {

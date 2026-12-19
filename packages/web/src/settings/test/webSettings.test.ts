@@ -8,7 +8,7 @@ const APPEARANCE = { href: 'appearance-0123456789abcdef.css', tokens: { light: n
 const BACKGROUND = { light: { dim: 70, blur: 30, image: null }, dark: { dim: 60, blur: 24, image: 'v1' } };
 
 describe('the web settings slice', () => {
-  it('takes the settings of a hello, keeping the fold and message times a hello leaves out, the colour scheme, the background and the theme stylesheet, the hold-to-talk key, but not embedded link tabs or hold to talk, and all from a settings event', () => {
+  it('takes the settings of a hello, keeping the fold and message times a hello leaves out, the color scheme, the background and the theme stylesheet, the hold-to-talk key, but not embedded link tabs or hold to talk, and all from a settings event', () => {
     const shown = webSettings(new Store());
 
     expect(shown.get()).toEqual({ foldReplyDetails: false, messageTimes: false, iframeBrowser: false, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', scheme: null, background: null, appearance: null });

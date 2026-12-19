@@ -54,7 +54,7 @@ export interface FrameCover extends FrameLayers {
 
 const overlaps = (a: DOMRect, b: DOMRect): boolean => a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-/** A CSS colour's alpha, as getComputedStyle gives it; 1 for one it cannot read, so an unknown backdrop hides the frame. */
+/** A CSS color's alpha, as getComputedStyle gives it; 1 for one it cannot read, so an unknown backdrop hides the frame. */
 export function colorAlpha(color: string): number {
   if (color === 'transparent') return 0;
   const match = /^rgba?\(([^)]*)\)$/.exec(color.trim());

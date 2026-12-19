@@ -39,10 +39,10 @@ describe('requests as cards (§8)', () => {
   });
 
   it('asks several questions together, takes plain option strings, and cannot answer a question list it cannot read', () => {
-    const many = nativeRequest(asked('AskUserQuestion', { questions: [{ question: 'Colour?', options: ['Red', { label: 'Blue' }, { label: ' ' }, 7] }, { question: 'Size?' }, { options: ['no question'] }] }), null);
+    const many = nativeRequest(asked('AskUserQuestion', { questions: [{ question: 'Color?', options: ['Red', { label: 'Blue' }, { label: ' ' }, 7] }, { question: 'Size?' }, { options: ['no question'] }] }), null);
 
-    expect(many).toMatchObject({ title: 'Claude asks you some questions', kind: 'question', questions: [{ id: 'q0', question: 'Colour?', options: ['Red', 'Blue'] }, { id: 'q1', question: 'Size?', options: [] }] });
-    expect(nativeRequest(asked('AskUserQuestion', { questions: 'Colour?' }), null)).toMatchObject({ kind: 'unsupported', questions: [] });
+    expect(many).toMatchObject({ title: 'Claude asks you some questions', kind: 'question', questions: [{ id: 'q0', question: 'Color?', options: ['Red', 'Blue'] }, { id: 'q1', question: 'Size?', options: [] }] });
+    expect(nativeRequest(asked('AskUserQuestion', { questions: 'Color?' }), null)).toMatchObject({ kind: 'unsupported', questions: [] });
   });
 
   it('leaves every other tool to the permission card, so a page of an older build is told to reload', () => {

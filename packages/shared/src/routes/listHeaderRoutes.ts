@@ -27,7 +27,7 @@ export interface PageRow {
   title: string;
   /** The ticket's title while the work item has a name, which the row's tooltip and the header's show under it; left out otherwise. */
   sourceTitle?: string;
-  /** The work item's tile, while it has an icon, a letter or a colour chosen: its icon's shapes or its letter, null for none, and its colour. */
+  /** The work item's tile, while it has an icon, a letter or a color chosen: its icon's shapes or its letter, null for none, and its color. */
   tile?: { icon: IconShapes | null; letter: string | null; color: TileColor };
   /** When the work item was pinned to the side bar, which orders the pinned ones; left out while not pinned. */
   pinnedAt?: number;
@@ -51,14 +51,14 @@ export interface PageRow {
   /** `playbook` stands in for a playbook, so line 2 leaves it out; absent for a real playbook. */
   standIn?: true;
   /**
-   * Line 2: the ticket's links, each with its codicon glyph or SVG icon, its colour in each theme or none, and its state on its host when read;
+   * Line 2: the ticket's links, each with its codicon glyph or SVG icon, its color in each theme or none, and its state on its host when read;
    * then at the line's end the playbook, the comment icon and the Returned count.
    */
   links: Array<{ label: string; url: string; kind: 'pr' | 'issue' | 'url'; badge: string; glyph: string; icon?: SourceIcon; color: { dark: string; light: string } | null; state?: LinkState; mentioned: boolean }>;
   returned: number;
   /** The operator's comments, each under its time, oldest first, which line 2's comment icon marks and the row's card shows; null with none. */
   comment: { glyph: string; title: string } | null;
-  /** Line 3: the mark, then the details, each coloured by its tone. */
+  /** Line 3: the mark, then the details, each colored by its tone. */
   mark: { kind: Mark; glyph: string; title: string; icon?: string; tone?: IconTone } | null;
   details: Array<{ text: string; title: string | null; tone: 'warning' | 'error' | 'dim' | null }>;
   /** The work item's active error or warning, shown in the open work item above the composer; absent when none. */
@@ -213,7 +213,7 @@ export const projectEntrySchema = viewOf<ProjectEntry>({ key: stringSchema, name
 
 /**
  * An environment's project as its list header names it: its key, its name and the ID of the environment that manages it, null when left out;
- * and its tile's colour and abbreviation where settings set them, a colour as `TILE_COLORS` names it.
+ * and its tile's color and abbreviation where settings set them, a color as `TILE_COLORS` names it.
  */
 export interface PageProject {
   readonly key: string;
@@ -348,7 +348,7 @@ export const PAGE_LIST: Route<Record<string, never>, { groups: PageGroup[] }> = 
   timeoutMs: READ_MS,
 };
 
-/** A colour for each of the page's themes. */
+/** A color for each of the page's themes. */
 export interface ThemeColor {
   dark: string;
   light: string;
@@ -358,13 +358,13 @@ export interface ThemeColor {
 export interface SourceIcon {
   viewBox: string;
   path: string;
-  /** One colour for both themes, or one for each. */
+  /** One color for both themes, or one for each. */
   color?: string | ThemeColor;
   /** Width in pixels; height stays 16 pixels. */
   width?: number;
   fillRule?: 'nonzero' | 'evenodd';
   /** The path is drawn as a thin outline rather than filled. */
   outline?: true;
-  /** The colour of the kind's ticket key pills, their border and a tint of their fill; without it they are plain. */
+  /** The color of the kind's ticket key pills, their border and a tint of their fill; without it they are plain. */
   keyColor?: ThemeColor;
 }

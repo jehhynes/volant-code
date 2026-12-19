@@ -170,8 +170,8 @@ const picks = (row: ActionRow): boolean => mainOf(row) === 'start' && 'pool' in 
 
 /**
  * Customize…'s form: the work item's shown title in a one-line box, with the ticket's title under it while it has a name, its tile's icon or
- * letter, its colour and its pin; Reset while it has a name, an icon, a letter or a colour, but on a pinned work item only while it has a tile
- * and a name or colour, as Reset keeps a pin's tile. With `pins`, Pin…'s form: the tile, which it needs, and the colour, under the shown title.
+ * letter, its color and its pin; Reset while it has a name, an icon, a letter or a color, but on a pinned work item only while it has a tile
+ * and a name or color, as Reset keeps a pin's tile. With `pins`, Pin…'s form: the tile, which it needs, and the color, under the shown title.
  */
 function customizeForm(item: WorkItemView, pins = false): ActionForm {
   const named = item.name != null;
@@ -197,7 +197,7 @@ function customizeForm(item: WorkItemView, pins = false): ActionForm {
       });
 }
 
-/** What Customize… sends: each field the page sent, a blank name, no icon, no letter or no colour clearing it; a field left out stays as it is. */
+/** What Customize… sends: each field the page sent, a blank name, no icon, no letter or no color clearing it; a field left out stays as it is. */
 type Customized = Omit<Extract<RowOperatorEvent, { type: 'customize' }>, 'type' | 'workItemId'>;
 
 /** What Customize… and Pin… take from the page. */
@@ -212,7 +212,7 @@ const customized = (sent: RowControl): { value: Customized } => ({
 });
 
 /**
- * Unpin, or Pin on a work item's row: Pin… asks for the tile a pin needs and a colour when the work item has neither icon nor letter, else Pin
+ * Unpin, or Pin on a work item's row: Pin… asks for the tile a pin needs and a color when the work item has neither icon nor letter, else Pin
  * pins it at once.
  */
 const pinAction = (id: 'pin' | 'unpin'): WorkActionEntry =>
@@ -225,7 +225,7 @@ const pinAction = (id: 'pin' | 'unpin'): WorkActionEntry =>
 
       return item.icon == null && item.letter == null ? { label: 'Pin…', icon: 'pin', group: 'notes', main: false, form: customizeForm(item, true) } : { label: 'Pin', icon: 'pin', group: 'notes', main: false };
     },
-    // Pin… takes the tile and colour alone; Pin takes them too, so a Pin… form sent after another device gave the work item a tile keeps them.
+    // Pin… takes the tile and color alone; Pin takes them too, so a Pin… form sent after another device gave the work item a tile keeps them.
     input: ({ text: _name, pinned: _pinned, ...tile }) => (id === 'pin' ? customized(tile) : { value: {} }),
     run: (fields, row, ports) => ports.send({ type: 'customize', workItemId: itemOf(row)!.id, ...fields, pinned: id === 'pin' }),
   });
@@ -304,7 +304,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
   // Snooze… asks for the wake time; Unsnooze shows while snoozed, so a snoozed ticket can take a new wake time without waking first.
   flowAction('snooze', (row) => (snoozes(row) ? { label: 'Snooze…', icon: 'clockface', group: 'state', form: snoozeForm('item' in row ? shownTitle(row.item, row.item.ticket) : row.pool.ticket.title) } : null), (row) => ({ type: 'snooze', ticketId: ticketOf(row).id })),
   flowAction('unsnooze', (row) => (snoozes(row) && ticketOf(row).snoozed ? { label: 'Unsnooze', icon: 'debug-restart', group: 'state' } : null), (row) => ({ type: 'restore', ticketId: ticketOf(row).id })),
-  // The work item's name, which it shows in place of its ticket's title, its tile's icon or letter and colour, and its pin to the side bar.
+  // The work item's name, which it shows in place of its ticket's title, its tile's icon or letter and color, and its pin to the side bar.
   workAction<Customized>('customize', {
     offer: (row) => {
       const item = itemOf(row);

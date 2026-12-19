@@ -103,7 +103,7 @@ describe('the tab strips', () => {
       const tabs = [...strip.querySelectorAll<HTMLElement>('.link-tab .tab-open')];
 
       // A source without a logo of its own in the list, as a plugin's, shows the globe.
-      // A ticket's tab shows its source's logo; a link kind's glyph and its colour for its state in each theme come from its view.
+      // A ticket's tab shows its source's logo; a link kind's glyph and its color for its state in each theme come from its view.
       const icon = (tab: HTMLElement) => tab.querySelector<HTMLElement>('.codicon, .source-logo')!;
       expect(tabs.map((tab) => [icon(tab).getAttribute('class'), icon(tab).dataset['glyph'] ?? null, icon(tab).style.getPropertyValue('--link-dark') || null, icon(tab).style.getPropertyValue('--link-light') || null, tab.querySelector('.tab-label')!.textContent])).toEqual([
         ['source-logo source-color link-icon', null, null, null, '#21602'],
@@ -114,7 +114,7 @@ describe('the tab strips', () => {
       ]);
       expect(tabs.map((tab) => tab.dataset['tip'])).toEqual(['gh 21602', 'PR #22234', 'zoho 4521', 'plug 9', 'Docs'].map((name, index) => `${name} · ${links[index]!.url}`));
     }
-    // In the colours of the list's links, which the links' views give both.
+    // In the colors of the list's links, which the links' views give both.
     expect(css).toContain('.link-icon[data-glyph]::before { content: attr(data-glyph); }');
     expect(css).toContain('.link-icon.link-color { color: var(--link-color); }');
     expect(css).toContain('.row-line .row-link.link.link-color:not(.mentioned) > :not(.row-link-text) { color: var(--link-color); }');
@@ -203,17 +203,17 @@ describe('the tab strips', () => {
 });
 
 describe("Claude's harness mark", () => {
-  it('uses the declared mark colour, on a pressed button too', () => {
+  it('uses the declared mark color, on a pressed button too', () => {
     const host = document.createElement('div');
     mount(host, <HarnessMark harness="acme" mark={{ label: 'Acme', icon: 'M0 0', color: { light: '#112233', dark: '#aabbcc' } }} />);
     const property = /:is\(\.harness, \.harness-option-mark\)\[style\] \{ color: var\((--[\w-]+)\); \}/.exec(css)![1]!;
     expect(host.querySelector('span')!.style.getPropertyValue(property)).toBe('light-dark(#112233, #aabbcc)');
-    // A pressed harness option takes the selected tint, on which the mark keeps its own colour.
+    // A pressed harness option takes the selected tint, on which the mark keeps its own color.
     expect(css).not.toMatch(/\[aria-pressed="true"\] :is\(\.harness, \.harness-option-mark\)/);
   });
 
-  it('keeps the Claude mark\'s colour in a hovered or focused menu row', () => {
-    // No rule recolours a harness's mark on a hovered or focused row, so it stays orange in the dark theme, as Codex's mark keeps its colour.
+  it('keeps the Claude mark\'s color in a hovered or focused menu row', () => {
+    // No rule recolors a harness's mark on a hovered or focused row, so it stays orange in the dark theme, as Codex's mark keeps its color.
     const markRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector]) => selector!.replace(/\/\*[\s\S]*?\*\//g, '').trim()).filter((selector) => /\.harness/.test(selector));
     expect(markRules.length).toBeGreaterThan(3);
     expect(markRules.filter((selector) => /:hover|:focus/.test(selector) && /\.harness(-option-mark)?\b/.test(selector.split(/[ >+~]/).pop() ?? ''))).toEqual([]);

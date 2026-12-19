@@ -1002,7 +1002,7 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
-  it("draws each project's tile in the colour and abbreviation its environment lists, and Show project badge, kept on the device, takes them off the rows", async () => {
+  it("draws each project's tile in the color and abbreviation its environment lists, and Show project badge, kept on the device, takes them off the rows", async () => {
     const { page, own, laptop } = await start();
     const catalog = (key: string) => (key === 'acme' ? [{ key, name: 'ACME', managedBy: null, color: 'pink', abbreviation: 'A1', waiting: false }] : [{ key, name: 'Home lab', managedBy: null, waiting: false }]);
 

@@ -11,7 +11,7 @@ useTestHome();
 describe('server entry point', () => {
   it('drops NO_COLOR and FORCE_COLOR at startup, so the servers that server.js start, a restart and the supervisor start run without them', async () => {
     const seen = join(home, 'seen.jsonl');
-    const colour = { NO_COLOR: '1', FORCE_COLOR: '0' };
+    const color = { NO_COLOR: '1', FORCE_COLOR: '0' };
     const lines = (): { argv: string[]; NO_COLOR: string | null; FORCE_COLOR: string | null }[] => (existsSync(seen) ? readFileSync(seen, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
     const clean = (from: number): boolean => lines().slice(from).every((line) => line.NO_COLOR === null && line.FORCE_COLOR === null);
 
@@ -24,7 +24,7 @@ describe('server entry point', () => {
 
     try {
       // The supervisor's server, before any deliberate stop, after which the supervisor starts none.
-      const supervisor = startWith(colour, 'supervise', '--grace-ms=0', '--check-ms=200');
+      const supervisor = startWith(color, 'supervise', '--grace-ms=0', '--check-ms=200');
 
       await recorded();
       expect(lines().length).toBeGreaterThan(0);
@@ -37,17 +37,17 @@ describe('server entry point', () => {
       // Started from a shell that has them, the server sees them; everything it starts, its successor on server.js restart included, does not.
       let from = lines().length;
 
-      launch(serverBundlePath(home), colour, ['--idle-ms=60000']);
+      launch(serverBundlePath(home), color, ['--idle-ms=60000']);
       await recorded();
-      expect(lines()[from]).toMatchObject(colour);
-      expect((await startWith(colour, 'restart').exited).code).toBe(0);
+      expect(lines()[from]).toMatchObject(color);
+      expect((await startWith(color, 'restart').exited).code).toBe(0);
       expect(lines().slice(from).some((line) => line.argv.some((argument) => argument.startsWith('--takeover=')))).toBe(true);
       expect(clean(from + 1)).toBe(true);
       await stopAndWait();
       await until(() => (record() === null ? true : null));
 
       from = lines().length;
-      expect((await startWith(colour, 'start').exited).code).toBe(0);
+      expect((await startWith(color, 'start').exited).code).toBe(0);
       expect(lines().length).toBeGreaterThan(from);
       expect(clean(from)).toBe(true);
     } finally {

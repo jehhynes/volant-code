@@ -12,7 +12,7 @@ export function frameUrl(url: string): boolean {
 
 /**
  * A link tab: its URL; its label, which names the item rather than its kind; its full name, for its tooltip; and what its icon shows (`LinkIcon`
- * in header.tsx): its link kind's glyph in its colour, the ticket's source's mark (`source`), else (null) the globe for any other web page.
+ * in header.tsx): its link kind's glyph in its color, the ticket's source's mark (`source`), else (null) the globe for any other web page.
  */
 export interface FrameLink {
   readonly url: string;
@@ -25,13 +25,13 @@ export interface FrameLink {
     | null;
 }
 
-/** A tab reads only its link view's label, glyph and colour, which no row's repository key changes. */
+/** A tab reads only its link view's label, glyph and color, which no row's repository key changes. */
 const tabContext = (label: string, state?: LinkState): LinkContext => ({ label, repoKey: (repo, number) => ({ key: `${repo}#${number}`, defaultRepository: false }), ...(state === undefined ? {} : { state }) });
 
 /**
  * A link's tab from its URL and its own name, the site's host without one: a link of one of `kinds` is labelled as its view says, such as
  * `#<n>` for a GitHub issue or pull request; a ticket of another `source` its key without the source's prefix, `4521` for `zoho 4521`; any
- * other link its name. state, a pull request's or issue's state as its row last read it, colours its icon.
+ * other link its name. state, a pull request's or issue's state as its row last read it, colors its icon.
  */
 export function frameLink(kinds: LinkKinds, url: string, name: string, source?: { kind: string; ticket: string }, state?: LinkState): FrameLink {
   let named = name.trim();

@@ -4,7 +4,7 @@ import type { SnoozeChoice } from '@volant/shared/list/snooze';
 
 /**
  * A dialog: a control's form, with what is entered in each field (a text, the chosen value, a wake field's choice: a day's index or `date`
- * for the picked `day`, an icon's or a colour's name or a tile's letter or '' for none, or `true` or `false` for a check box) and the days a
+ * for the picked `day`, an icon's or a color's name or a tile's letter or '' for none, or `true` or `false` for a check box) and the days a
  * wake field offers.
  */
 export type FormDialog = {
@@ -40,7 +40,7 @@ function changed(field: PageForm['fields'][number], value: string): boolean {
   return field.kind === 'text' || field.kind === 'line' ? value.trim() !== givenValue(field).trim() : value !== givenValue(field);
 }
 
-/** Whether the form sets a work item's look (an icon, a letter, a colour or a check box), which goes ahead once any field changed. */
+/** Whether the form sets a work item's look (an icon, a letter, a color or a check box), which goes ahead once any field changed. */
 function setsLook(form: PageForm): boolean {
   return form.fields.some((field) => field.kind === 'icon' || field.kind === 'letter' || field.kind === 'color' || field.kind === 'check');
 }
@@ -121,7 +121,7 @@ export function formReady(dialog: FormDialog): boolean {
 
 /**
  * What a form sends, each field by its key: a trimmed text, a changed choice, a wake time, an icon, a letter or a
- * colour or null for none, and a check box, only those changed in a form that sets a look; null when a picked date is missing or before the
+ * color or null for none, and a check box, only those changed in a form that sets a look; null when a picked date is missing or before the
  * first day it can wake on.
  */
 export function formSent(dialog: FormDialog): RowControl | null {
@@ -162,7 +162,7 @@ export function formSent(dialog: FormDialog): RowControl | null {
 }
 
 /**
- * What a form's clear button sends (`PageForm.clear`): the text box empty and no icon, letter or colour, but a pinned work item's icon and letter
+ * What a form's clear button sends (`PageForm.clear`): the text box empty and no icon, letter or color, but a pinned work item's icon and letter
  * as they are, which its pin needs; a check box stays as it is.
  */
 export function formCleared(form: PageForm): RowControl {

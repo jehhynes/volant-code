@@ -129,7 +129,7 @@ afterEach(() => {
 });
 
 describe('the page console stream', () => {
-  it('sends the session harness’s terminal colours before its output', async () => {
+  it('sends the session harness’s terminal colors before its output', async () => {
     const descriptor = { lightColors: { text: { '#123456': '#654321' }, background: { '#112233': '#ccddee' } } };
     const t = setup(session => ({ ...sessionViewOf(BUILT_IN_HARNESSES, held()), displayId: session.id, console: descriptor }));
     t.sessions.set('s1', held({ harness: 'acme' }));

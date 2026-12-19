@@ -52,7 +52,7 @@ describe('work item icons', () => {
     expect(iconMatches(icons, 'kettle')).toEqual([]);
   });
 
-  it("draws an icon's shapes and nothing else they carry, and a tile in its colour, grey without one, with its letter or else the fallback while it has no icon", () => {
+  it("draws an icon's shapes and nothing else they carry, and a tile in its color, grey without one, with its letter or else the fallback while it has no icon", () => {
     const host = draw(
       <IconSvg
         shapes={[

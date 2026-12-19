@@ -1,7 +1,7 @@
 /**
- * The console's colours: xterm.js's theme read from the page's terminal variables (theme.css), which follow the
- * operating system's light or dark setting, and a rewrite using the terminal descriptor’s colour map for a
- * console drawn in light colours.
+ * The console's colors: xterm.js's theme read from the page's terminal variables (theme.css), which follow the
+ * operating system's light or dark setting, and a rewrite using the terminal descriptor’s color map for a
+ * console drawn in light colors.
  */
 
 import type { TerminalColorMap } from '@volant/shared/routes/sessionInputRoutes';
@@ -37,7 +37,7 @@ export const TERMINAL_VARIABLES: Readonly<Record<string, string>> = {
 /**
  * The contrast xterm.js keeps in the light scheme between a cell's text and its background, raising the text's lightness or darkness where it is
  * lower, as VS Code's terminal does by default (`terminal.integrated.minimumContrastRatio`); dim text gets half of it. The dark scheme keeps the
- * program's own colours, which it draws for a dark terminal.
+ * program's own colors, which it draws for a dark terminal.
  */
 export const MINIMUM_CONTRAST = 4.5;
 
@@ -64,12 +64,12 @@ export function terminalTheme(style: Pick<CSSStyleDeclaration, 'getPropertyValue
   return theme;
 }
 
-/** The SGR colour parameters: text, background and underline. */
+/** The SGR color parameters: text, background and underline. */
 const KINDS: Readonly<Record<string, 'text' | 'background'>> = { '38': 'text', '48': 'background', '58': 'text' };
 
 const hex = (rgb: readonly number[]): string => `#${rgb.map((part) => part.toString(16).padStart(2, '0')).join('')}`;
 
-/** The red, green and blue of xterm's 256-colour palette entry `index`, 16 to 255. */
+/** The red, green and blue of xterm's 256-color palette entry `index`, 16 to 255. */
 export function paletteRgb(index: number): [number, number, number] {
   if (index >= 232) {
     const grey = 8 + (index - 232) * 10;
@@ -84,8 +84,8 @@ export function paletteRgb(index: number): [number, number, number] {
 }
 
 /**
- * The colour a console drawn in light colours shows for `rgb`, which the program drew for a dark terminal: the harness's light theme colour for a
- * dark theme one, else white for black text and a dark background with its lightness inverted. Other text colours stay; the minimum contrast
+ * The color a console drawn in light colors shows for `rgb`, which the program drew for a dark terminal: the harness's light theme color for a
+ * dark theme one, else white for black text and a dark background with its lightness inverted. Other text colors stay; the minimum contrast
  * makes them readable.
  */
 export function lightColor(rgb: readonly [number, number, number], kind: 'text' | 'background', colors?: TerminalColorMap): [number, number, number] {
@@ -112,7 +112,7 @@ export function lightColor(rgb: readonly [number, number, number], kind: 'text' 
   return [r, g, b].map((part) => Math.round((part + 1 - max - min) * 255)) as [number, number, number];
 }
 
-/** WCAG 2's contrast between two opaque colours. */
+/** WCAG 2's contrast between two opaque colors. */
 export function contrast(one: readonly number[], other: readonly number[]): number {
   const luminance = (rgb: readonly number[]): number =>
     rgb
@@ -127,20 +127,20 @@ export function contrast(one: readonly number[], other: readonly number[]): numb
 /** The contrast dim text keeps in the light scheme: WCAG's for large text, below the 4.5:1 of other text so it still reads as dim. */
 export const DIM_CONTRAST = 3;
 
-const rgbOf = (colour: string): [number, number, number] | null =>
-  /^#[0-9a-f]{6}$/i.test(colour) ? ([1, 3, 5].map((at) => Number.parseInt(colour.slice(at, at + 2), 16)) as [number, number, number]) : null;
+const rgbOf = (color: string): [number, number, number] | null =>
+  /^#[0-9a-f]{6}$/i.test(color) ? ([1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16)) as [number, number, number]) : null;
 const mix = (one: readonly number[], other: readonly number[], share: number): number[] => one.map((part, at) => Math.round(part * (1 - share) + other[at]! * share));
 
 /**
- * The colour dim text in `colour` takes on `background`: the colour darkened until it has the minimum contrast, then faded towards the background
- * by up to half, as xterm.js fades it, while it keeps `DIM_CONTRAST`. xterm.js fades a named colour or the default by half after its minimum
+ * The color dim text in `color` takes on `background`: the color darkened until it has the minimum contrast, then faded towards the background
+ * by up to half, as xterm.js fades it, while it keeps `DIM_CONTRAST`. xterm.js fades a named color or the default by half after its minimum
  * contrast, which left dim text at 1.65:1 on the light background.
  */
-export function dimColor(colour: readonly number[], background: readonly number[]): string {
-  let base = [...colour];
+export function dimColor(color: readonly number[], background: readonly number[]): string {
+  let base = [...color];
 
   for (let step = 1; step <= 20 && contrast(base, background) < MINIMUM_CONTRAST; step++) {
-    base = mix(colour, [0, 0, 0], step / 20);
+    base = mix(color, [0, 0, 0], step / 20);
   }
 
   let share = 0;
@@ -153,9 +153,9 @@ export function dimColor(colour: readonly number[], background: readonly number[
 }
 
 /**
- * CSS for the light scheme's dim text in the default colour and each of the 256 colours, more specific than xterm.js's own rules; empty for a
- * theme whose colours are not all #rrggbb. 24-bit dim text is drawn undimmed by xterm.js's DOM renderer, and text the minimum contrast changed is
- * drawn in that colour.
+ * CSS for the light scheme's dim text in the default color and each of the 256 colors, more specific than xterm.js's own rules; empty for a
+ * theme whose colors are not all #rrggbb. 24-bit dim text is drawn undimmed by xterm.js's DOM renderer, and text the minimum contrast changed is
+ * drawn in that color.
  */
 export function dimCss(theme: Readonly<Record<string, string>>): string {
   const background = rgbOf(theme['background'] ?? '');
@@ -163,19 +163,19 @@ export function dimCss(theme: Readonly<Record<string, string>>): string {
   const named = [...names, ...names.map((name) => `bright${name[0]!.toUpperCase()}${name.slice(1)}`)].map((name) => rgbOf(theme[name] ?? ''));
   const foreground = rgbOf(theme['foreground'] ?? '');
 
-  if (background === null || foreground === null || named.some((colour) => colour === null)) {
+  if (background === null || foreground === null || named.some((color) => color === null)) {
     return '';
   }
 
   return [
     `.console .xterm .xterm-rows .xterm-dim:not([class*="xterm-fg-"]) { color: ${dimColor(foreground, background)}; }`,
     ...[...named, ...Array.from({ length: 240 }, (_unused, at) => paletteRgb(at + 16))].map(
-      (colour, index) => `.console .xterm .xterm-rows .xterm-fg-${index}.xterm-dim { color: ${dimColor(colour!, background)}; }`,
+      (color, index) => `.console .xterm .xterm-rows .xterm-fg-${index}.xterm-dim { color: ${dimColor(color!, background)}; }`,
     ),
   ].join('\n');
 }
 
-/** One SGR sequence's parameters with each 24-bit or 256-colour colour drawn for a dark terminal given its light colour. */
+/** One SGR sequence's parameters with each 24-bit or 256-color color drawn for a dark terminal given its light color. */
 export function lightParams(params: string, colors?: TerminalColorMap): string {
   const parts = params.split(';');
   const out: string[] = [];
@@ -185,7 +185,7 @@ export function lightParams(params: string, colors?: TerminalColorMap): string {
     const part = parts[at]!;
 
     if (part.includes(':')) {
-      // ITU T.416 form: 38:2:<colour space>:r:g:b, or 38:2:r:g:b, and 38:5:n.
+      // ITU T.416 form: 38:2:<color space>:r:g:b, or 38:2:r:g:b, and 38:5:n.
       const sub = part.split(':');
       const kind = KINDS[sub[0]!];
       const first = sub.length >= 6 ? 3 : 2;
@@ -211,7 +211,7 @@ export function lightParams(params: string, colors?: TerminalColorMap): string {
     } else if (kind !== undefined && parts[at + 1] === '5' && at + 2 < parts.length) {
       const index = Number(parts[at + 2]);
 
-      // The 16 named colours come from the theme, which has light ones; the others are fixed, so a dark background among them is turned light.
+      // The 16 named colors come from the theme, which has light ones; the others are fixed, so a dark background among them is turned light.
       if (kind === 'background' && index >= 16 && valid([index])) {
         out.push(part, '2', ...lightColor(paletteRgb(index), kind, colors).map(String));
       } else {
@@ -232,7 +232,7 @@ const SGR = /\u001b\[([0-9;:]*)m/g;
 const CUT = /\u001b(?:\[[0-9;:]*)?$/;
 
 /**
- * Rewrites the SGR colours of a stream drawn for a dark terminal into light ones, chunk by chunk. A sequence cut at a chunk's end is held until
+ * Rewrites the SGR colors of a stream drawn for a dark terminal into light ones, chunk by chunk. A sequence cut at a chunk's end is held until
  * the next chunk completes it.
  */
 export class LightColors {
@@ -259,7 +259,7 @@ export class LightColors {
   }
 }
 
-/** A terminal's colour map from the server, with only hex colours accepted. */
+/** A terminal's color map from the server, with only hex colors accepted. */
 export function readLightColors(value: unknown): TerminalColorMap | null {
   if (value === null || typeof value !== 'object') return null;
   const maps = value as Record<string, unknown>;

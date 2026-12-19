@@ -310,7 +310,7 @@ describe('frame cover', () => {
     return element;
   };
   const slot = box(1000, 120, 900, 880);
-  it('reads backdrop alphas, and an unreadable colour as opaque', () => {
+  it('reads backdrop alphas, and an unreadable color as opaque', () => {
     expect(colorAlpha('rgba(0, 0, 0, 0.45)')).toBe(0.45);
     expect(colorAlpha('rgb(0 0 0 / 40%)')).toBe(0.4);
     expect(colorAlpha('rgb(30, 30, 30)')).toBe(1);

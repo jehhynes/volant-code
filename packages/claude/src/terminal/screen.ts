@@ -15,7 +15,7 @@ export const SNAPSHOT_SCROLLBACK = 400;
 
 /**
  * Replays a holder snapshot into a headless terminal of its size and reads it: lines with inline code in backticks, and each line's first cell
- * colour, which tells a reply's bullet from a tool call's. `ansiTheme` says whether Claude Code draws in one of its ANSI themes.
+ * color, which tells a reply's bullet from a tool call's. `ansiTheme` says whether Claude Code draws in one of its ANSI themes.
  */
 export async function readSnapshot(snapshot: { data: string; cols: number; rows: number }, ansiTheme = false): Promise<ScreenRead> {
   const term = new headless.Terminal({ cols: snapshot.cols, rows: snapshot.rows, scrollback: SNAPSHOT_SCROLLBACK + snapshot.rows, allowProposedApi: true });

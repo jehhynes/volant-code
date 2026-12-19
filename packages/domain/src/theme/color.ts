@@ -1,5 +1,5 @@
-// The colours the page's theme variables hold, as theme.css and a theme file write them, evaluated to sRGB, and the contrast pairs the page's
-// text and marks keep: the build's adapter places the status colours with them, the server lists a theme's failures, theme.test.ts checks 2026's.
+// The colors the page's theme variables hold, as theme.css and a theme file write them, evaluated to sRGB, and the contrast pairs the page's
+// text and marks keep: the build's adapter places the status colors with them, the server lists a theme's failures, theme.test.ts checks 2026's.
 
 /** Red, green and blue from 0 to 255, and alpha from 0 to 1. */
 export type Rgba = readonly [number, number, number, number];
@@ -40,11 +40,11 @@ export function lightDark(value: string): [string, string] {
   return [text, text];
 }
 
-/** The colour functions a theme file may use, besides hex, `transparent` and `var(--vc-…)`. */
-const COLOUR_FUNCTIONS = new Set(['rgb', 'rgba', 'hsl', 'hsla', 'oklch', 'color-mix']);
+/** The color functions a theme file may use, besides hex, `transparent` and `var(--vc-…)`. */
+const COLOR_FUNCTIONS = new Set(['rgb', 'rgba', 'hsl', 'hsla', 'oklch', 'color-mix']);
 
-/** Whether `text` is written as one colour: hex, `transparent`, `var(--vc-…)` or one call of a colour function. */
-export function isColourText(text: string): boolean {
+/** Whether `text` is written as one color: hex, `transparent`, `var(--vc-…)` or one call of a color function. */
+export function isColorText(text: string): boolean {
   const value = text.trim();
 
   if (/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value) || value === 'transparent' || /^var\(--vc-[\w-]+\)$/.test(value)) {
@@ -53,7 +53,7 @@ export function isColourText(text: string): boolean {
 
   const name = /^([a-z-]+)\(/.exec(value)?.[1];
 
-  return name !== undefined && COLOUR_FUNCTIONS.has(name) && callArguments(value, name.length)?.end === value.length;
+  return name !== undefined && COLOR_FUNCTIONS.has(name) && callArguments(value, name.length)?.end === value.length;
 }
 
 /** The parts of `text` split at top-level spaces. */
@@ -119,7 +119,7 @@ const toLinear = (value: number): number => (value <= 0.04045 ? value / 12.92 : 
 const fromLinear = (value: number): number => (value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055);
 const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
 
-/** An sRGB colour in OKLCH: lightness 0 to 1, chroma, hue in degrees. */
+/** An sRGB color in OKLCH: lightness 0 to 1, chroma, hue in degrees. */
 export function toOklch([r, g, b]: Rgba): [number, number, number] {
   const [lr, lg, lb] = [r, g, b].map((part) => toLinear(part / 255)) as [number, number, number];
   const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
@@ -130,7 +130,7 @@ export function toOklch([r, g, b]: Rgba): [number, number, number] {
   return [lightness, Math.hypot(a, bb), ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360];
 }
 
-/** An OKLCH colour in sRGB, each channel clipped to its range. */
+/** An OKLCH color in sRGB, each channel clipped to its range. */
 export function fromOklch(lightness: number, chroma: number, hue: number, alpha = 1): Rgba {
   const [a, b] = [chroma * Math.cos((hue * Math.PI) / 180), chroma * Math.sin((hue * Math.PI) / 180)];
   const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
@@ -154,7 +154,7 @@ function hslToRgb(hue: number, saturation: number, lightness: number, alpha: num
 }
 
 /** `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`; null for another text. */
-export function hexColour(text: string): Rgba | null {
+export function hexColor(text: string): Rgba | null {
   const digits = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(text.trim())?.[1];
 
   if (digits === undefined) return null;
@@ -164,14 +164,14 @@ export function hexColour(text: string): Rgba | null {
   return [r, g, b, a / 255];
 }
 
-/** A colour as `#rrggbb`, or `#rrggbbaa` while it is translucent. */
+/** A color as `#rrggbb`, or `#rrggbbaa` while it is translucent. */
 export function hexOf([r, g, b, a]: Rgba): string {
   const part = (value: number): string => Math.round(clamp(value, 0, 255)).toString(16).padStart(2, '0');
 
   return `#${part(r)}${part(g)}${part(b)}${a < 1 ? part(a * 255) : ''}`;
 }
 
-/** The alpha after a relative colour's or a modern function's `/`, or `fallback` without one. */
+/** The alpha after a relative color's or a modern function's `/`, or `fallback` without one. */
 function alphaOf(parts: string[], lookup: Lookup, fallback: number, names: Readonly<Record<string, number>> = {}): number | null {
   const slash = parts.indexOf('/');
 
@@ -183,8 +183,8 @@ function alphaOf(parts: string[], lookup: Lookup, fallback: number, names: Reado
 }
 
 /**
- * The colour `text` computes to, its `var()`s read through `lookup`: hex, `transparent`, `rgb()`, `hsl()`, `oklch()`, `color-mix(in srgb, …)` and
- * the relative colours theme.css writes (`rgb(from <colour> r g b / <alpha>)`, `oklch(from <colour> <l> <c> <h>)`); null for what it cannot read.
+ * The color `text` computes to, its `var()`s read through `lookup`: hex, `transparent`, `rgb()`, `hsl()`, `oklch()`, `color-mix(in srgb, …)` and
+ * the relative colors theme.css writes (`rgb(from <color> r g b / <alpha>)`, `oklch(from <color> <l> <c> <h>)`); null for what it cannot read.
  */
 export function evaluate(text: string, lookup: Lookup, depth = 0): Rgba | null {
   const value = text.trim();
@@ -199,7 +199,7 @@ export function evaluate(text: string, lookup: Lookup, depth = 0): Rgba | null {
     return named === undefined ? null : evaluate(named, lookup, depth + 1);
   }
 
-  const hex = hexColour(value);
+  const hex = hexColor(value);
   const name = /^([a-z-]+)\(/.exec(value)?.[1];
   const call = name === undefined ? null : callArguments(value, name.length);
 
@@ -209,20 +209,20 @@ export function evaluate(text: string, lookup: Lookup, depth = 0): Rgba | null {
 
   if (name === 'color-mix') {
     const [space, first, second] = call.parts;
-    const side = (part: string | undefined): { colour: Rgba | null; share: number | null } => {
-      const [colour = '', share] = words(part ?? '');
+    const side = (part: string | undefined): { color: Rgba | null; share: number | null } => {
+      const [color = '', share] = words(part ?? '');
 
-      return { colour: inner(colour), share: share === undefined ? null : num(share) };
+      return { color: inner(color), share: share === undefined ? null : num(share) };
     };
     const [a, b] = [side(first), side(second)];
 
-    if (space !== 'in srgb' || a.colour === null || b.colour === null) return null;
+    if (space !== 'in srgb' || a.color === null || b.color === null) return null;
     const p = a.share ?? (b.share === null ? 50 : 100 - b.share);
     const q = b.share ?? 100 - p;
     const total = p + q;
     const [pa, qb] = [p / total, q / total];
-    const alpha = a.colour[3] * pa + b.colour[3] * qb;
-    const channel = (at: number): number => (alpha === 0 ? 0 : (a.colour![at]! * a.colour![3] * pa + b.colour![at]! * b.colour![3] * qb) / alpha);
+    const alpha = a.color[3] * pa + b.color[3] * qb;
+    const channel = (at: number): number => (alpha === 0 ? 0 : (a.color![at]! * a.color![3] * pa + b.color![at]! * b.color![3] * qb) / alpha);
 
     return [channel(0), channel(1), channel(2), alpha * Math.min(1, total / 100)];
   }
@@ -278,14 +278,14 @@ export function over(top: Rgba, under: Rgba): Rgba {
   return [r, g, b, 1];
 }
 
-/** WCAG 2's relative luminance of an opaque colour. */
-export function luminance(colour: Rgba): number {
-  const [r, g, b] = [0, 1, 2].map((at) => toLinear(clamp(colour[at]!, 0, 255) / 255)) as [number, number, number];
+/** WCAG 2's relative luminance of an opaque color. */
+export function luminance(color: Rgba): number {
+  const [r, g, b] = [0, 1, 2].map((at) => toLinear(clamp(color[at]!, 0, 255) / 255)) as [number, number, number];
 
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** WCAG 2's contrast between two opaque colours. */
+/** WCAG 2's contrast between two opaque colors. */
 export function contrast(one: Rgba, other: Rgba): number {
   const [high, low] = [luminance(one), luminance(other)].sort((a, b) => b - a) as [number, number];
 
@@ -293,7 +293,7 @@ export function contrast(one: Rgba, other: Rgba): number {
 }
 
 /**
- * A text or mark the page keeps readable: `text` on `background`, which lies on `under` (the editor's colour when left out) where it is
+ * A text or mark the page keeps readable: `text` on `background`, which lies on `under` (the editor's color when left out) where it is
  * translucent, at `min` or more.
  */
 export interface ContrastPair {
@@ -331,8 +331,8 @@ export interface ContrastFailure {
 }
 
 /**
- * The pairs under their minimum in one scheme, each colour read through `lookup` and laid over what it lies on, the scheme's page (white or
- * black) last; a pair with a colour it cannot read is left out.
+ * The pairs under their minimum in one scheme, each color read through `lookup` and laid over what it lies on, the scheme's page (white or
+ * black) last; a pair with a color it cannot read is left out.
  */
 export function contrastFailures(lookup: Lookup, scheme: 'light' | 'dark', pairs: readonly ContrastPair[] = CONTRAST_PAIRS): ContrastFailure[] {
   const page: Rgba = scheme === 'light' ? [255, 255, 255, 1] : [0, 0, 0, 1];

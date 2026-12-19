@@ -1,4 +1,4 @@
-// Work item tiles: a work item's tile, its chosen Lucide icon or its letter in white on its colour, and Customize's Tile field. A row carries
+// Work item tiles: a work item's tile, its chosen Lucide icon or its letter in white on its color, and Customize's Tile field. A row carries
 // its own icon's shapes, so the page draws tiles without the icon set, which loads only when the picker opens (`loadWorkIcons`).
 import { h } from 'preact';
 import type { VNode } from 'preact';
@@ -15,7 +15,7 @@ declare const __WORK_ICONS__: string | undefined;
 const SHAPE_TAGS = new Set(['path', 'rect', 'circle', 'line', 'ellipse', 'polyline', 'polygon']);
 const SHAPE_ATTRIBUTES = new Set(['d', 'x', 'y', 'width', 'height', 'rx', 'ry', 'cx', 'cy', 'r', 'x1', 'x2', 'y1', 'y2', 'fill', 'points']);
 
-/** An icon's shapes as an SVG drawn in the current colour. */
+/** An icon's shapes as an SVG drawn in the current color. */
 export function IconSvg({ shapes }: { shapes: IconShapes }): VNode {
   return (
     <svg class="work-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -42,8 +42,8 @@ export function WorkTile({ icon, letter = null, color, fallback = null, class: c
 }
 
 /**
- * A tile colour's swatches, one radio per colour, `chosen` marked, each marked `data-field` with `field`. With `auto`, they start with Auto, drawn
- * in the colour that applies while none is chosen, which `choose(null)` picks.
+ * A tile color's swatches, one radio per color, `chosen` marked, each marked `data-field` with `field`. With `auto`, they start with Auto, drawn
+ * in the color that applies while none is chosen, which `choose(null)` picks.
  */
 export function ColorSwatches({ chosen, choose, labelledBy, field, auto }: { chosen: string; choose: (color: TileColor | null) => void; labelledBy: string; field?: string; auto?: TileColor }): VNode {
   return (

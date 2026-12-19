@@ -46,7 +46,7 @@ export function Caption({ id, label, help, labelFor, required = false, inline = 
 }
 
 /**
- * A row of a value that is not typed in: its label and help, the value (monospace for a key, an ID or a path, in the warning colour where it
+ * A row of a value that is not typed in: its label and help, the value (monospace for a key, an ID or a path, in the warning color where it
  * asks for action), then the actions on it, such as Rename… or Copy, and its errors under both.
  */
 export function ValueRow({ id, label, help, value, mono = false, warning = false, errors = [], children }: { id: string; label: string; help: ComponentChildren; value: ComponentChildren; mono?: boolean; warning?: boolean; errors?: readonly string[]; children?: ComponentChildren }) {

@@ -93,7 +93,7 @@ export interface ProjectSettings {
   managedBy: ManagedBy | null;
   /** Whether work from triage or a schedule starts by itself while `sessions.autoStart` is on; left out, it does (`autoStartOf`). */
   autoStart?: boolean;
-  /** Its tile's colour; left out, the page hashes the key into one. */
+  /** Its tile's color; left out, the page hashes the key into one. */
   color?: TileColor;
   /** Its tile's one or two characters, in capitals; left out, the page takes the name's initials. */
   abbreviation?: string;
@@ -110,22 +110,22 @@ export interface ViewSettings {
   holdToTalk: boolean;
   /** The key held to talk (`web.holdToTalkKey`), such as `Ctrl+Space`. */
   holdToTalkKey: string;
-  /** The colour scheme the page shows (`web.appearance.scheme`). */
+  /** The color scheme the page shows (`web.appearance.scheme`). */
   scheme: SchemeChoice;
-  /** Each colour scheme's background image: its Dim and Blur (`web.background.<scheme>`), and its version, or null with none. */
+  /** Each color scheme's background image: its Dim and Blur (`web.background.<scheme>`), and its version, or null with none. */
   background: Record<BackgroundScheme, BackgroundLook & { image: string | null }>;
   /** The stylesheet the page links for the themes chosen, null for 2026's, each scheme's token file, and why a theme did not load. */
   appearance: { href: string | null; tokens: Record<BackgroundScheme, string | null>; failures: string[] };
 }
 
-/** How a background image shows: `dim` the percentage it fades towards the page's colour, `blur` its blur radius in pixels. */
+/** How a background image shows: `dim` the percentage it fades towards the page's color, `blur` its blur radius in pixels. */
 export interface BackgroundLook {
   dim: number;
   blur: number;
 }
 
 /**
- * `web.appearance`: `scheme` the colour scheme the page shows, `system` following the device's light or dark setting, and `theme` the theme
+ * `web.appearance`: `scheme` the color scheme the page shows, `system` following the device's light or dark setting, and `theme` the theme
  * each scheme shows by ID, a file in the config folder's `themes/` or a bundled one; empty for 2026 Light or 2026 Dark.
  */
 export interface AppearanceSettings {
@@ -133,7 +133,7 @@ export interface AppearanceSettings {
   theme: Record<BackgroundScheme, string>;
 }
 
-/** `web.background`: each colour scheme's Dim and Blur. */
+/** `web.background`: each color scheme's Dim and Blur. */
 export type BackgroundSettings = Record<BackgroundScheme, BackgroundLook>;
 
 /** The web page. */
@@ -164,9 +164,9 @@ export interface WebSettings {
   holdToTalk: boolean;
   /** The key held to talk, `Ctrl+Space` by default. */
   holdToTalkKey: string;
-  /** The colour scheme every device shows. */
+  /** The color scheme every device shows. */
   appearance: AppearanceSettings;
-  /** How each colour scheme's background image, when one is set, shows behind the page on every device. */
+  /** How each color scheme's background image, when one is set, shows behind the page on every device. */
   background: BackgroundSettings;
 }
 
@@ -927,7 +927,7 @@ export function environmentAddress(text: string): string | null {
   return REMOTE_HOST.test(host) ? `https://${host}` : null;
 }
 
-/** `projects`: each project's name, the environment that manages it, and its tile's colour and abbreviation. */
+/** `projects`: each project's name, the environment that manages it, and its tile's color and abbreviation. */
 function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSettings> {
   const projects: Record<string, ProjectSettings> = {};
 

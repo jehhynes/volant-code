@@ -42,7 +42,7 @@
   @media (hover: hover) { &:hover { text-decoration: underline; } }
 }
 /* A divider: its label centred between two rules that reach the column's edges, the only centred thing in the conversation (operator
-   decision 2026-12-19). A handoff's divider has its harness in the text colour and links to the session before it. */
+   decision 2026-12-19). A handoff's divider has its harness in the text color and links to the session before it. */
 :is(.day, .continued, .still-open-title) { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); color: var(--vc-muted); font-size: var(--vc-em-meta); text-align: center;
   &::before, &::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
 }
@@ -125,8 +125,8 @@
 .reply-more-text > .reply-details:last-child > :last-child { margin-bottom: 0; }
 /* The fade keeps the first two lines whole (--vc-fade-solid) and fades over the next three on an ease-out curve: the opacity drops fast at
    the start of the faded part, then holds a low tail that fades slowly through all three lines, so the faded lines are clearly dimmer than the
-   text above them yet still show that more follows. The stops are measured from the end of the solid lines. A mask reads only its colours'
-   alpha, so its black is no colour of the theme's. */
+   text above them yet still show that more follows. The stops are measured from the end of the solid lines. A mask reads only its colors'
+   alpha, so its black is no color of the theme's. */
 /* stylelint-disable-next-line color-no-hex, function-disallowed-list */
 .reply-fade { --vc-fade-from: var(--vc-fade-solid, 2lh); --vc-fade-curve: linear-gradient(to bottom, #000 var(--vc-fade-from), rgb(0 0 0 / 0.55) calc(var(--vc-fade-from) + 0.5lh), rgb(0 0 0 / 0.32) calc(var(--vc-fade-from) + 1lh), rgb(0 0 0 / 0.2) calc(var(--vc-fade-from) + 1.8lh), rgb(0 0 0 / 0.11) calc(var(--vc-fade-from) + 2.5lh), transparent calc(var(--vc-fade-from) + 3lh)); max-height: calc(var(--vc-fade-from) + 3lh); overflow: hidden; -webkit-mask-image: var(--vc-fade-curve); mask-image: var(--vc-fade-curve); }
 .reply-fade-text { user-select: none; }

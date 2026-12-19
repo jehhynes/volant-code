@@ -4,7 +4,7 @@
 .body { overflow-wrap: anywhere;
   & p { margin: 0.1em 0 0.2em; }
   & ul, & ol { margin: 1em 0; padding-inline-start: 2em; }
-  /* Every link in Markdown, a web page's, a file's or a place's in the text, is the theme's link colour, visited or not, always underlined, with the
+  /* Every link in Markdown, a web page's, a file's or a place's in the text, is the theme's link color, visited or not, always underlined, with the
      focus ring on keyboard focus. */
   & a, & a:visited { color: var(--vc-link); text-decoration: underline; }
   @media (hover: hover) { & a:hover { color: var(--vc-link-hover); } }
@@ -19,7 +19,7 @@
     & code { background: none; padding: 0; color: inherit; }
     &.mermaid { text-align: center; }
   }
-  /* Code in a link takes the link's colour, on a lighter ground so it keeps its contrast. */
+  /* Code in a link takes the link's color, on a lighter ground so it keeps its contrast. */
   & a code { color: inherit; background: color-mix(in srgb, var(--vc-inline-code-background) 50%, transparent); }
   & table { display: block; max-width: 100%; overflow-x: auto; touch-action: pan-x pan-y pinch-zoom; border-collapse: collapse; }
   /* A table's cells wrap only between words (break-word, not anywhere, which would let the table shrink a column to one character, splitting

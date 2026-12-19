@@ -77,9 +77,9 @@ export const MARK_ICONS: Record<Mark, string> = {
 };
 
 /**
- * How strongly a mark or a session icon is drawn: `muted`, in the secondary text colour, for every state that needs nothing of the operator;
- * `attention`, in the warning colour, for one that waits on the operator or on a usage limit; `error` for a failure. One rule for every place
- * the web page draws one, so colour means the same everywhere.
+ * How strongly a mark or a session icon is drawn: `muted`, in the secondary text color, for every state that needs nothing of the operator;
+ * `attention`, in the warning color, for one that waits on the operator or on a usage limit; `error` for a failure. One rule for every place
+ * the web page draws one, so color means the same everywhere.
  */
 export type IconTone = 'muted' | 'attention' | 'error';
 

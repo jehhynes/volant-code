@@ -1177,7 +1177,7 @@ describe('the page in use', () => {
     expect(shown(1)).toEqual(['source-logo source-color', '#1', '#1, gh 1', null]);
     expect(shown(3)).toEqual(['source-logo source-color', '#7', '#7, zoho 7', null]);
     expect(source(3).querySelector('svg path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
-    // Each kind's declared logo, in its colour and width, for a source such as Wiki.
+    // Each kind's declared logo, in its color and width, for a source such as Wiki.
     expect(shown(4)).toEqual(['source-logo source-color wide', 'T311', 'T311, wiki 311', null]);
     expect(source(4).querySelector('svg path')!.getAttribute('d')).toBe('M0 0h20v16H0z');
     // A source with no logo starts line 1 with the title, or with the priority dot alone; a row without a reference shows none.
@@ -1214,7 +1214,7 @@ describe('the page in use', () => {
     }
     const groups = [listGroup('progress', [listRow(1, { links: [{ kind: 'pr', badge: '21510', label: 'PR #21510', url: 'https://x/21510', glyph: '\u{ea64}', color: null, mentioned: false }, { kind: 'url', badge: 'Design notes', label: 'Design notes', url: 'https://x/notes', glyph: '\u{eb15}', color: null, mentioned: false }], returned: 2 })])];
 
-    // The key in its kind's declared colour, as the header the server sends with each list gives it.
+    // The key in its kind's declared color, as the header the server sends with each list gives it.
     const header = { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: '', sources: [] }], repos: [], schedules: [], autoStart: true, harnesses: [] };
 
     await hello(source, { groups, header });

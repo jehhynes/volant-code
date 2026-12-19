@@ -39,13 +39,13 @@ export function schemeVariables(css: string): { dark: Map<string, string>; light
   };
 }
 
-/** A #rrggbb colour's channels, 0 to 255. */
+/** A #rrggbb color's channels, 0 to 255. */
 const channels = (hex: string): number[] => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 const toLinear = (value: number): number => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
 const fromLinear = (value: number): number => (value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055);
 const hexOf = (rgb: readonly number[]): string => `#${rgb.map((part) => Math.round(Math.min(255, Math.max(0, part))).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
 
-/** A #rrggbb colour in OKLCH: lightness, chroma and hue in degrees. */
+/** A #rrggbb color in OKLCH: lightness, chroma and hue in degrees. */
 function toOklch(hex: string): [number, number, number] {
   const [r, g, b] = channels(hex).map((part) => toLinear(part / 255));
   const l = Math.cbrt(0.4122214708 * r! + 0.5363325363 * g! + 0.0514459929 * b!);
@@ -56,7 +56,7 @@ function toOklch(hex: string): [number, number, number] {
   return [lab[0]!, Math.hypot(lab[1]!, lab[2]!), ((Math.atan2(lab[2]!, lab[1]!) * 180) / Math.PI + 360) % 360];
 }
 
-/** An OKLCH colour as #rrggbb. */
+/** An OKLCH color as #rrggbb. */
 function fromOklch([lightness, chroma, hue]: readonly [number, number, number]): string {
   const [a, b] = [chroma * Math.cos((hue * Math.PI) / 180), chroma * Math.sin((hue * Math.PI) / 180)];
   const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
@@ -67,7 +67,7 @@ function fromOklch([lightness, chroma, hue]: readonly [number, number, number]):
   return hexOf(linear.map((part) => fromLinear(Math.min(1, Math.max(0, part))) * 255));
 }
 
-/** The arithmetic of a relative colour's channel: a literal number, `calc(<channel> <op> <number>)`, or the bare channel, applied to `value`. */
+/** The arithmetic of a relative color's channel: a literal number, `calc(<channel> <op> <number>)`, or the bare channel, applied to `value`. */
 function channel(text: string, name: string, value: number): number {
   const trimmed = text.trim();
 
@@ -83,10 +83,10 @@ function channel(text: string, name: string, value: number): number {
 
 /**
  * The custom properties a stylesheet sets, as each scheme computes them, with each var() of another of them written as its value and each
- * relative colour (`oklch(from <colour> calc(l + a) calc(c * k) calc(h + d))`, `rgb(from <colour> r g b / calc(n / m))`) computed, as #rrggbb
+ * relative color (`oklch(from <color> calc(l + a) calc(c * k) calc(h + d))`, `rgb(from <color> r g b / calc(n / m))`) computed, as #rrggbb
  * or #rrggbbaa. A value that is neither stays as written.
  */
-export function schemeColours(css: string): { dark: Map<string, string>; light: Map<string, string> } {
+export function schemeColors(css: string): { dark: Map<string, string>; light: Map<string, string> } {
   const resolve = (variables: Map<string, string>): Map<string, string> => {
     const value = (text: string, depth = 0): string => {
       if (depth > 20) throw new Error(`${text} refers to itself`);

@@ -89,7 +89,7 @@ describe('the dialogs over the page', () => {
     expect(host.querySelector('.dialog-foot .danger')).toBeNull();
   });
 
-  it('draws a confirmation as its question and detail, its button in the danger colour only when its form says so, starting none with an X', () => {
+  it('draws a confirmation as its question and detail, its button in the danger color only when its form says so, starting none with an X', () => {
     const action = (form: PageForm): PageAction => ({ id: 'acme-purge', label: 'Purge', icon: 'trash', group: 'state', form });
 
     for (const danger of [true, false]) {
@@ -111,7 +111,7 @@ describe('the dialogs over the page', () => {
     expect(host.querySelector('.dialog-close')).toBeNull();
   });
 
-  it("gives Customize… the name's box with its text selected, the ticket's title under it, an icon picker, the colours and the pin, and Reset", async () => {
+  it("gives Customize… the name's box with its text selected, the ticket's title under it, an icon picker, the colors and the pin, and Reset", async () => {
     const go = vi.fn();
     const enter = vi.fn();
     const icons = { rocket: [ROCKET, 'launch,ship'], bug: [ROCKET, 'issue,defect'], 'bug-off': [ROCKET, 'fixed'], users: [ROCKET, 'people,team'] };
@@ -126,7 +126,7 @@ describe('the dialogs over the page', () => {
 
     expect(host.querySelector('.dialog-title')?.textContent).toBe('Customize work item');
     expect([box.value, box.getAttribute('aria-label'), document.activeElement === box, box.selectionStart, box.selectionEnd]).toEqual(['Badge', 'Name', true, 0, 5]);
-    expect(texts('.dialog-label')).toEqual(['Name', 'Tile', 'Colour']);
+    expect(texts('.dialog-label')).toEqual(['Name', 'Tile', 'Color']);
     expect(texts('.dialog-hint')).toEqual(['Ticket title: Fix the inbox badge']);
     // The chosen icon draws from the form's shapes until the icon set loads.
     expect(host.querySelectorAll('.icon-chosen .work-tile.tile-green path')).toHaveLength(1);
@@ -179,7 +179,7 @@ describe('the dialogs over the page', () => {
     });
     expect(document.activeElement === search).toBe(true);
 
-    // The colours, the chosen one checked, and the pin.
+    // The colors, the chosen one checked, and the pin.
     expect([...host.querySelectorAll<HTMLElement>('.color-swatch')].map((one) => one.dataset['color'])).toEqual(['blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey']);
     expect(host.querySelector('.color-swatch[aria-checked="true"]')?.getAttribute('data-color')).toBe('green');
     act(() => host.querySelector<HTMLElement>('.color-swatch[data-color="teal"]')!.click());
@@ -205,7 +205,7 @@ describe('the dialogs over the page', () => {
     draw(renderDialog(dialog, false, actions));
     expect(host.querySelector<HTMLButtonElement>('[data-action="dialog-go"]')!.disabled).toBe(true);
 
-    // Without a name, an icon or a colour there is nothing to reset.
+    // Without a name, an icon or a color there is nothing to reset.
     const plain = customizeForm('Fix the inbox badge');
 
     dialog = formDialog('item:1', customizeAction(plain), plain, 0);
@@ -299,7 +299,7 @@ describe('the dialogs over the page', () => {
     unregister();
   });
 
-  it('asks Pin… for a tile and a colour under the title, with Pin disabled until an icon or a letter is chosen', async () => {
+  it('asks Pin… for a tile and a color under the title, with Pin disabled until an icon or a letter is chosen', async () => {
     const fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ license: 'ISC', icons: { rocket: [ROCKET, 'launch'] } }) }) as unknown as Response);
     const unregister = registerWorkIconLoader(fetch as unknown as typeof globalThis.fetch);
     const go = vi.fn();
@@ -322,16 +322,16 @@ describe('the dialogs over the page', () => {
     await act(async () => {
       await rendered();
     });
-    expect([texts('.dialog-title'), texts('.dialog-label'), texts('.dialog-foot button')]).toEqual([['Pin work item'], ['Tile', 'Colour'], ['Cancel', 'Pin']]);
+    expect([texts('.dialog-title'), texts('.dialog-label'), texts('.dialog-foot button')]).toEqual([['Pin work item'], ['Tile', 'Color'], ['Cancel', 'Pin']]);
     expect([host.querySelector('.dialog-line'), host.querySelector('.dialog-check')]).toEqual([null, null]);
     expect([pinButton().disabled, texts('.icon-chosen-name')]).toEqual([true, ['None: choose one to pin']]);
 
-    // A colour alone leaves Pin disabled.
+    // A color alone leaves Pin disabled.
     act(() => host.querySelector<HTMLElement>('.color-swatch[data-color="teal"]')!.click());
     redraw();
     expect([dialog.values, pinButton().disabled]).toEqual([['', '', 'teal'], true]);
 
-    // Letter starts on the title's first letter, which Enter pins with the colour; an empty letter does not.
+    // Letter starts on the title's first letter, which Enter pins with the color; an empty letter does not.
     act(() => host.querySelector<HTMLElement>('[data-tile-kind="letter"]')!.click());
     redraw();
     expect([box().value, pinButton().disabled, box().dataset['tip']]).toEqual(['R', false, 'One or two characters: a letter, digits or an emoji. A pin needs an icon or a letter.']);

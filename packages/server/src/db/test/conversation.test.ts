@@ -168,8 +168,8 @@ describe('ConversationQueries', () => {
   it('refuses a message or reply field the table has no column for', () => {
     conversations.addMessage(message('m1', 10));
 
-    expect(() => conversations.updateMessage('m1', { colour: 'red' } as Partial<ConversationMessage>)).toThrow('The messages table has no column colour.');
-    expect(() => conversations.updateReply('m1', { colour: 'red' } as Partial<ConversationReply>)).toThrow('The replies table has no column colour.');
+    expect(() => conversations.updateMessage('m1', { color: 'red' } as Partial<ConversationMessage>)).toThrow('The messages table has no column color.');
+    expect(() => conversations.updateReply('m1', { color: 'red' } as Partial<ConversationReply>)).toThrow('The replies table has no column color.');
   });
 
   it('fails reading a stored row that does not hold its field, rather than returning it', () => {

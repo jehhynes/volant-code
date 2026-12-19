@@ -4,14 +4,14 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS, PAGE_THEMES } from '@volant/web';
-import { contrastFailures } from '@volant/domain/theme/colour';
+import { contrastFailures } from '@volant/domain/theme/color';
 import { mergeThemes, parseThemeFile, themeLookup } from '@volant/domain/theme/themeFile';
 import { schemeVariables } from './schemes.js';
 
 const require = createRequire(import.meta.url);
 const { map, presets } = PAGE_THEMES;
 
-/** Every colour key VS Code's 2026 themes and the themes in @shikijs/themes set: the keys VS Code themes use. */
+/** Every color key VS Code's 2026 themes and the themes in @shikijs/themes set: the keys VS Code themes use. */
 async function knownKeys(): Promise<Set<string>> {
   const keys = new Set<string>();
   const dist = dirname(require.resolve('@shikijs/themes'));
@@ -27,14 +27,14 @@ async function knownKeys(): Promise<Set<string>> {
 
 describe('the theme map', () => {
   it("maps, derives or marks as the page's own every color variable in theme.css, and names only keys VS Code themes use", async () => {
-    expect(map.colours.filter((variable) => variable.kind === null).map((variable) => variable.name)).toEqual([]);
+    expect(map.colors.filter((variable) => variable.kind === null).map((variable) => variable.name)).toEqual([]);
     const known = await knownKeys();
 
-    expect(map.colours.flatMap((variable) => variable.keys).filter((key) => !known.has(key))).toEqual([]);
-    expect(map.colours.find((variable) => variable.name === '--vc-accent')?.keys).toEqual(['button.background']);
-    expect(map.colours.find((variable) => variable.name === '--vc-on-accent')?.keys).toEqual(['button.foreground']);
-    expect(map.colours.find((variable) => variable.name === '--vc-terminal-bright-red')?.keys).toEqual(['terminal.ansiBrightRed']);
-    expect(map.colours.find((variable) => variable.name === '--vc-diff-added-line')).toMatchObject({ keys: ['diffEditor.insertedLineBackground'], light: '#9bb955', dark: '#347d39' });
+    expect(map.colors.flatMap((variable) => variable.keys).filter((key) => !known.has(key))).toEqual([]);
+    expect(map.colors.find((variable) => variable.name === '--vc-accent')?.keys).toEqual(['button.background']);
+    expect(map.colors.find((variable) => variable.name === '--vc-on-accent')?.keys).toEqual(['button.foreground']);
+    expect(map.colors.find((variable) => variable.name === '--vc-terminal-bright-red')?.keys).toEqual(['terminal.ansiBrightRed']);
+    expect(map.colors.find((variable) => variable.name === '--vc-diff-added-line')).toMatchObject({ keys: ['diffEditor.insertedLineBackground'], light: '#9bb955', dark: '#347d39' });
   });
 
   it("round-trips 2026: its two theme files merged give theme.css's values in each scheme", () => {
@@ -53,7 +53,7 @@ describe('the theme map', () => {
   });
 });
 
-/** Each bundled theme's name, scheme, colours set and contrast failures, as measured when it was added; a change in a theme or a pair shows here. */
+/** Each bundled theme's name, scheme, colors set and contrast failures, as measured when it was added; a change in a theme or a pair shows here. */
 const RECORDED: Record<string, { label: string; scheme: 'light' | 'dark'; set: number; failures: string[] }> = {
   'github-dark-default': { label: 'GitHub Dark Default', scheme: 'dark', set: 68, failures: ['Placeholder'] },
   'github-light-default': { label: 'GitHub Light Default', scheme: 'light', set: 68, failures: [] },
@@ -99,7 +99,7 @@ describe('the bundled themes', () => {
       const preset = presets[id]!;
       const file = parseThemeFile(preset.css, map);
       const failures = contrastFailures(themeLookup(map, preset.scheme, file.values), preset.scheme).map(({ pair }) => pair.label);
-      const set = map.colours.filter((variable) => variable.kind === 'mapped' && file.values.has(variable.name)).length;
+      const set = map.colors.filter((variable) => variable.kind === 'mapped' && file.values.has(variable.name)).length;
 
       expect({ label: preset.label, scheme: file.scheme, set, failures, problems: file.problems, error: file.error }, id).toEqual({ ...recorded, problems: [], error: null });
       expect(JSON.parse(preset.tokens!).tokenColors.length, id).toBeGreaterThan(10);

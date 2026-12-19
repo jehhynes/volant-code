@@ -4,7 +4,7 @@ const placement = { type: 'volant-iframe', url: 'https://github.com/o/r', left: 
 import { IframeHostController } from '../iframeHostController.js';
 
 describe('extension host messages', () => {
-  it("passes on the colour scheme the page reports, and none for a page that reports none or another value", () => {
+  it("passes on the color scheme the page reports, and none for a page that reports none or another value", () => {
     const app = {};
     const scheme = vi.fn();
     const controller = new IframeHostController({ origin: 'http://localhost:4000', appWindow: () => app, now: () => 0, show: vi.fn(), reconcile: vi.fn(), title: vi.fn(), leave: vi.fn(), scheme, viewport: () => ({ width: 900, height: 700 }), linkOf: () => null, go: () => false });

@@ -24,7 +24,7 @@ export interface ConnectionView {
   readonly deviceOff?: boolean;
 }
 
-/** The dot's colour and words: none before the page first connected. */
+/** The dot's color and words: none before the page first connected. */
 export interface DotView {
   tone: 'live' | 'waiting' | 'off';
   label: string;

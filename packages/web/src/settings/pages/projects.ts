@@ -10,7 +10,7 @@ import { AUTO_START_HELD, autoStartAllowed } from './sessions.js';
 import { type PageButton, type SettingsPage, add, entryPages, item, named, newPage, settingsPage } from '../settingsPage.js';
 
 /**
- * A project another environment the page reaches runs, which a machine with no project may join: its key, its name, its tile's colour and
+ * A project another environment the page reaches runs, which a machine with no project may join: its key, its name, its tile's color and
  * abbreviation where set, its managing environment as `managedBy` names it (the address only while the page reaches it), and that
  * environment's machine name.
  */

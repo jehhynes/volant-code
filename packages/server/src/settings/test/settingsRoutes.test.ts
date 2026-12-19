@@ -168,7 +168,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
       web: { iframeBrowser: false, appearance: { scheme: 'dark' }, background: { dark: { dim: 70 } } },
     });
 
-    // A paired device sets the colour scheme and each scheme's background Dim and Blur as this computer does.
+    // A paired device sets the color scheme and each scheme's background Dim and Blur as this computer does.
     const saved = await save.answer({ value: { sessions: { concurrency: 5 }, web: { iframeBrowser: true, appearance: { scheme: 'light' }, background: { light: { dim: 80 }, dark: { dim: 40, blur: 12 } } } }, version }, { key: 'p2', remote: true });
 
     expect(saved).toMatchObject({ status: 200, body: { saved: true } });

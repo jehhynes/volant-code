@@ -687,7 +687,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a5', workItemId: 1, id: 'customize', icon: null, letter: 'b' })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();
     expect((await listed(other)).tile).toEqual({ icon: null, letter: 'B', color: 'green' });
-    // A pinned work item keeps a tile: clearing it is refused, and Reset clears the name and the colour, keeping the pin and the tile.
+    // A pinned work item keeps a tile: clearing it is refused, and Reset clears the name and the color, keeping the pin and the tile.
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a6', workItemId: 1, id: 'customize', text: '', icon: null, letter: null, color: null })).toMatchObject({ status: 409, body: { error: 'Choose an icon or a letter to pin a work item.' } });
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'customize', text: '', color: null })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();

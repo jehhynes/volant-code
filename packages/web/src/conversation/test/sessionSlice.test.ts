@@ -30,7 +30,7 @@ describe('the session slice', () => {
   it("keeps a card and an answer's link the server no longer sends for items the page still shows, as retention deleted them on the server", () => {
     const asked = reply('r1', 1, { opening: '1. Port? {#port}\n   - A) 1\n   - B) 2' });
     const answer = message('m1', 2, { text: '[answers]', answers: [{ replyId: 'r1', slug: 'port', letters: ['B'], other: '', via: 'card' }] });
-    const later = reply('r2', 3, { opening: '1. Colour? {#colour}\n   - A) Red\n   - B) Blue' });
+    const later = reply('r2', 3, { opening: '1. Color? {#color}\n   - A) Red\n   - B) Blue' });
     const shown = sessionSlice(new Store());
     const pruned = questionsOf([later]);
 

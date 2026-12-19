@@ -277,8 +277,8 @@ describe('built holder', () => {
     const printed = join(volantFolder, 'printed.txt');
     const number = (n: number) => String(n).padStart(6, '0');
     const last = SCROLLBACK_LINES + 1_999;
-    // Coloured, bold and underlined lines, 2,000 more than the scrollback keeps; the file says the program has written them all.
-    const program = `const line = (n) => '\\u001b[3' + (n % 8) + 'm' + String(n).padStart(6, '0') + ' ' + '\\u2588\\u2593 coloured output '.repeat(9) + '\\u001b[0m\\u001b[1;4m bold\\u001b[0m\\r\\n';
+    // Colored, bold and underlined lines, 2,000 more than the scrollback keeps; the file says the program has written them all.
+    const program = `const line = (n) => '\\u001b[3' + (n % 8) + 'm' + String(n).padStart(6, '0') + ' ' + '\\u2588\\u2593 colored output '.repeat(9) + '\\u001b[0m\\u001b[1;4m bold\\u001b[0m\\r\\n';
       for (let n = 0; n <= ${last}; n += 500) process.stdout.write(Array.from({ length: Math.min(500, ${last} + 1 - n) }, (_, k) => line(n + k)).join(''));
       process.stdout.write('', () => require('fs').writeFileSync(${JSON.stringify(printed)}, 'printed'));
       setInterval(() => {}, 1000);`;

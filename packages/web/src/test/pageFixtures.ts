@@ -57,7 +57,7 @@ export interface Shown {
 export const NOTHING: Shown = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], unread: 0, questions: null, foldReplyDetails: false, messageTimes: false };
 
 /** The server's harness descriptors, with stub marks. */
-/** Source kinds' logos as the server sends them in the header: a filled one with a key colour for each theme, and an outline in one colour. */
+/** Source kinds' logos as the server sends them in the header: a filled one with a key color for each theme, and an outline in one color. */
 export const GITHUB_ICON: SourceIcon = { viewBox: '0 0 24 24', path: 'M12 0a12 12 0 1 0 0 24Z', color: { dark: '#f0f6fc', light: '#1f2328' }, keyColor: { dark: '#f0f6fc', light: '#1f2328' } };
 /** A list header with GitHub's logo, so `listRow`'s rows draw it on line 1, where it links the ticket. */
 export const GITHUB_HEADER = { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: 'GitHub', sources: [] }], repos: [], schedules: [], autoStart: true, harnesses: [] };
@@ -101,15 +101,15 @@ export const mainText = (text: string | null = null): FormField => ({ kind: 'tex
 export const ROCKET: IconShapes = [['path', { d: 'M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2' }], ['circle', { cx: '12', cy: '12', r: '3' }]];
 /** What a work item's Customize… or Pin… form starts on. */
 type Look = { ticketTitle?: string; icon?: string; letter?: string; color?: TileColor; pinned?: boolean };
-/** The Tile and Colour fields of Customize… and Pin…, the tile `required` in Pin…'s. */
+/** The Tile and Color fields of Customize… and Pin…, the tile `required` in Pin…'s. */
 const tileFields = (look: Look, required: boolean): FormField[] => [
   { kind: 'icon', key: 'icon', label: 'Tile', value: look.icon ?? null, shapes: look.icon === undefined ? null : ROCKET, required },
   { kind: 'letter', key: 'letter', value: look.letter ?? null },
-  { kind: 'color', key: 'color', label: 'Colour', value: look.color ?? null },
+  { kind: 'color', key: 'color', label: 'Color', value: look.color ?? null },
 ];
 /**
  * Customize…'s form for a work item titled `title`, as the server sends it (builtInActions.ts): the ticket's title under the name and Reset
- * while it has a name, an icon, a letter or a colour, but pinned only while it has a tile and a name or colour.
+ * while it has a name, an icon, a letter or a color, but pinned only while it has a tile and a name or color.
  */
 export const customizeForm = (title: string, look: Look = {}): PageForm =>
   pageForm('Customize work item', 'Save', {

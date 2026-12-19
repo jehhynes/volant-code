@@ -76,7 +76,7 @@ interface Sent {
   readonly projects: readonly ProjectEntry[] | null;
 }
 
-/** A project the page reaches: its key, its name, its tile's colour and abbreviation, and whether a row of it is the operator's turn. */
+/** A project the page reaches: its key, its name, its tile's color and abbreviation, and whether a row of it is the operator's turn. */
 export interface ProjectChoice extends ProjectLook {
   readonly waiting: boolean;
 }
@@ -161,7 +161,7 @@ export function projectOf(environment: Pick<Environment, 'address'>, list: Pick<
   return (list.projects?.length ?? 0) > 0 ? null : { key: `@${environment.address}`, name: environmentName(environment) };
 }
 
-/** A project as an environment names it, as its tile draws it: its key, its name, and its colour and abbreviation where set. */
+/** A project as an environment names it, as its tile draws it: its key, its name, and its color and abbreviation where set. */
 function look(project: ProjectLook): ProjectLook {
   return { key: project.key, name: project.name, ...(project.color === undefined ? {} : { color: project.color }), ...(project.abbreviation === undefined ? {} : { abbreviation: project.abbreviation }) };
 }

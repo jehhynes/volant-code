@@ -16,7 +16,7 @@ export interface DialogActions {
   current(): { readonly dialog: FormDialog | null; readonly acting: boolean };
   cancel(): void;
   go(sent: RowControl): void;
-  /** The field at `index` holds `value`: a text, the chosen value, a wake field's day index or `date`, an icon or a colour, or a check box's `true` or `false`. */
+  /** The field at `index` holds `value`: a text, the chosen value, a wake field's day index or `date`, an icon or a color, or a check box's `true` or `false`. */
   enter(index: number, value: string): void;
   /** A wake field's date picked, as `yyyy-mm-dd`, or cleared with ''. */
   pick(index: number, day: string): void;
@@ -101,7 +101,7 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
 
 /**
  * A form's field, each input marked with its index: a choice's list, the main text box, a one-line main text box, which Enter sends with `go`,
- * with its label and note where it has them, the Tile field with the icon picker and the letter's box, a colour's swatches, a check box, or a wake time's days, a picked date and the
+ * with its label and note where it has them, the Tile field with the icon picker and the letter's box, a color's swatches, a check box, or a wake time's days, a picked date and the
  * choice without one.
  */
 function formField(dialog: FormDialog, field: PageForm['fields'][number], index: number, actions: DialogActions, go: () => void): VNode | null {

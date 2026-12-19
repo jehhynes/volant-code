@@ -1,6 +1,6 @@
 // An environment's icon, which each environment chooses for itself in Settings › This environment and every device shows beside its name: the
 // Windows, macOS and Linux marks from Font Awesome Free's brands (CC BY 4.0), or one of Lucide's (ISC licence) drawn from its shapes, all in the
-// current colour except Tux's yellow beak and feet, and credited in the page's CSS with the extra icons (packages/core/icons/LICENSE.txt).
+// current color except Tux's yellow beak and feet, and credited in the page's CSS with the extra icons (packages/core/icons/LICENSE.txt).
 import { h } from 'preact';
 import type { VNode } from 'preact';
 import { ENVIRONMENT_ICONS } from '@volant/shared/routes/pageRoutes';
@@ -122,7 +122,7 @@ const LUCIDE: Readonly<Record<Exclude<EnvironmentIcon, Brand>, ReadonlyArray<rea
   ],
 };
 
-/** The icon at a codicon's size, in the current colour; decorative, since the machine's name always goes with it. */
+/** The icon at a codicon's size, in the current color; decorative, since the machine's name always goes with it. */
 export function MachineIcon({ icon }: { icon: EnvironmentIcon }): VNode {
   if (icon in BRANDS) {
     const brand = BRANDS[icon as Brand];

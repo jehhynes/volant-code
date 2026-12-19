@@ -1,6 +1,6 @@
 // The diff viewer, built as its own ES modules (build.mjs) that the page imports the first time a diff
 // or a file shows, so nothing of it slows the page's first load: @pierre/diffs' CodeView over git's patch with both whole sides, so folded
-// unchanged regions expand, highlighted by Shiki in a pool of workers with VS Code's 2026 Dark and 2026 Light colours (themes/, each theme resolved
+// unchanged regions expand, highlighted by Shiki in a pool of workers with VS Code's 2026 Dark and 2026 Light colors (themes/, each theme resolved
 // with the themes it includes), or the chosen themes' token files.
 import { CodeView, processFile, registerCustomTheme } from '@pierre/diffs';
 import type { CodeViewDiffItem, CodeViewItem, CodeViewOptions, FileDiffMetadata } from '@pierre/diffs';
@@ -19,8 +19,8 @@ const BUILT_IN = { dark: 'vc-dark-2026', light: 'vc-light-2026' } as const;
 const registered = new Set<string>();
 
 /**
- * The token themes Shiki colours code with: each scheme's chosen theme's token file (shell/appearance.ts), registered once under a name of its
- * hash, else 2026's. A token file that does not load colours code with 2026's.
+ * The token themes Shiki colors code with: each scheme's chosen theme's token file (shell/appearance.ts), registered once under a name of its
+ * hash, else 2026's. A token file that does not load colors code with 2026's.
  */
 export function codeThemes(): { dark: string; light: string } {
   const tokens = themeTokens();
@@ -51,11 +51,11 @@ export function codeThemes(): { dark: string; light: string } {
  */
 const BACKGROUND_CSS =
   // Pierre gives its host color-scheme: light dark, which would follow the device's setting over a scheme chosen in Appearance
-  // (shell/scheme.ts); inherited, its light-dark() colours take the page's scheme.
+  // (shell/scheme.ts); inherited, its light-dark() colors take the page's scheme.
   ':host { color-scheme: inherit; --diffs-light-bg: var(--vc-content); --diffs-dark-bg: var(--vc-content); }' +
   // VS Code's diff editor tints a changed line and its line number with diffEditor.insertedLineBackground or removedLineBackground over the
   // editor: #347d3926 and #c93c3726 (15%) in 2026 Dark, VS Code's defaults #9bb95533 and #ff000033 (20%) in 2026 Light. Pierre mixes a solid
-  // colour into the line's background, 12 to 20 percent of it, so each scheme takes the theme's line colour (--vc-diff-added-line,
+  // color into the line's background, 12 to 20 percent of it, so each scheme takes the theme's line color (--vc-diff-added-line,
   // --vc-diff-deleted-line) without its alpha at its own share.
   ' :is([data-line], [data-no-newline], [data-column-number], [data-gutter-buffer]):is([data-line-type="change-addition"], [data-line-type="change-deletion"]) { --mix-light: 80%; --mix-dark: 85%; }' +
   ' :is([data-line], [data-no-newline], [data-column-number], [data-gutter-buffer])[data-line-type="change-addition"] { --diffs-diff-line-mix-target: rgb(from var(--vc-diff-added-line) r g b / 1); }' +
@@ -63,7 +63,7 @@ const BACKGROUND_CSS =
   // A stuck file header paints its fill a hairline above itself, as every box stuck to a scroller's top does (shell.css): at 125% Chrome
   // snapped it a device pixel below the scroller's top, and the diff showed through under the Changes bar.
   ' [data-diffs-header][data-sticky]::before { content: ""; position: absolute; inset: auto 0 100% 0; height: 1px; background: inherit; pointer-events: none; }';
-/** Files longer than this many lines show uncoloured (`tokenizeMaxLength` counts lines), so a lock file never ties up the workers. */
+/** Files longer than this many lines show uncolored (`tokenizeMaxLength` counts lines), so a lock file never ties up the workers. */
 export const TOKENIZE_MAX_LINES = 10_000;
 
 let pool: WorkerPoolManager | undefined;
@@ -94,7 +94,7 @@ export function keepAtTop(view: object): void {
   };
 }
 
-// A new theme recolours code: the workers first, then each view (its listener, added after this one).
+// A new theme recolors code: the workers first, then each view (its listener, added after this one).
 onThemeChange(() => void pool?.setRenderOptions({ theme: codeThemes() }));
 
 function workers(): WorkerPoolManager {
@@ -159,7 +159,7 @@ function metricsKey(metrics: { lineHeight: number; diffHeaderHeight: number; spa
 function options(host: HTMLElement, layout: 'split' | 'stacked', wrap: boolean, itemMetrics = hostMetrics(host)): CodeViewOptions<undefined, undefined> {
   return {
     theme: codeThemes(),
-    // Pierre's colours are light-dark() pairs, which follow the page's scheme (BACKGROUND_CSS); the two themes' font styles, which Pierre
+    // Pierre's colors are light-dark() pairs, which follow the page's scheme (BACKGROUND_CSS); the two themes' font styles, which Pierre
     // picks by prefers-color-scheme, are the same.
     themeType: 'system',
     diffStyle: layout === 'split' ? 'split' : 'unified',
@@ -506,7 +506,7 @@ let lastVersion = 0;
 
 /**
  * Each read diff's cache key, kept while the page holds its `DiffData`, so a view mounted again, as when the tab is chosen again, draws it with
- * the workers' highlighted lines rather than colouring it again; a new read is a new object and gets a new key. The item's own version is
+ * the workers' highlighted lines rather than coloring it again; a new read is a new object and gets a new key. The item's own version is
  * still new at each `setRow`, since Pierre's `updateItem` skips an item whose version it already has.
  */
 const cacheKeys = new WeakMap<DiffData, string>();
@@ -865,7 +865,7 @@ export function mountIntents(host: HTMLElement, intents: readonly Intent[], moun
   };
 }
 
-/** A Medium or High intent's badge in its heading, in the warning or error colour. */
+/** A Medium or High intent's badge in its heading, in the warning or error color. */
 function riskBadge(risk: 'medium' | 'high'): HTMLElement {
   const badge = document.createElement('span');
 

@@ -4,7 +4,7 @@
   & .iframe-slot { flex: 1; min-height: 0; width: 100%; }
 }
 .scroll:has(> .pane-box > .iframe-browser.hosted) { padding: 0; overflow: hidden; }
-/* The address bar over a link tab's website (browserPane.tsx), in the head bar files and artifacts have: the host in the text colour, the
+/* The address bar over a link tab's website (browserPane.tsx), in the head bar files and artifacts have: the host in the text color, the
    rest of the address muted and cut at its end, selected whole by a click. */
 .address-bar { container-type: inline-size;
   & > .codicon { flex: none; font-size: var(--vc-icon); }

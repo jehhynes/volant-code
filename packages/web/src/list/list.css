@@ -24,7 +24,7 @@
 .list-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .header-sources { display: flex; flex: none; }
 .source-logo { display: block; width: var(--vc-icon-large); height: var(--vc-icon-large); }
-/* A source kind's declared logo colour comes with it as --source-dark and --source-light, its width as --source-icon-width (listHeader.tsx, SourceLogo). */
+/* A source kind's declared logo color comes with it as --source-dark and --source-light, its width as --source-icon-width (listHeader.tsx, SourceLogo). */
 .source-color { --source-color: light-dark(var(--source-light), var(--source-dark)); }
 svg.source-logo.source-color { color: var(--source-color); }
 svg.source-logo.wide { width: var(--source-icon-width); }
@@ -38,7 +38,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .auto-start:disabled { opacity: 0.5; }
 .auto-start-track { position: relative; display: block; box-sizing: border-box; width: 34px; height: 18px; border-radius: var(--vc-radius-capsule); background: var(--vc-selected); }
 .auto-start-knob.codicon { position: absolute; top: 2px; left: 18px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--vc-on-accent); color: var(--vc-button); font-size: var(--vc-text-badge); line-height: 1; }
-/* The knob slides and the track's colour fades as it turns; at once where motion is reduced. */
+/* The knob slides and the track's color fades as it turns; at once where motion is reduced. */
 .auto-start-track { transition: background-color 0.15s ease-out, box-shadow 0.15s ease-out; }
 .auto-start-knob.codicon { transition: left 0.15s ease-out, background-color 0.15s ease-out, color 0.15s ease-out; }
 @media (prefers-reduced-motion: reduce) { .auto-start-track, .auto-start-knob.codicon { transition: none; } }
@@ -46,7 +46,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & .auto-start-track { background: color-mix(in srgb, var(--vc-status-warning) 16%, transparent); box-shadow: inset 0 0 0 1px var(--vc-status-warning); }
   & .auto-start-knob.codicon { left: 2px; background: var(--vc-status-warning); color: var(--vc-content); }
 }
-/* Mixed: on for some checked projects, off for others; the knob sits in the middle, in the off colour. */
+/* Mixed: on for some checked projects, off for others; the knob sits in the middle, in the off color. */
 .auto-start[aria-checked="mixed"] {
   & .auto-start-track { box-shadow: inset 0 0 0 1px var(--vc-status-warning); }
   & .auto-start-knob.codicon { left: 10px; background: var(--vc-status-warning); color: var(--vc-content); }
@@ -148,7 +148,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 }
 .group-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-strong); }
 /* A count's pill, the same for a group's count and a worktree's or a commit group's (worktreeRow.tsx, worktreeBrowser.tsx, changesTree.tsx): a
-   neutral grey chip, muted at zero; Blocked on you's stands out in the warning text colour, whose 4.5:1 against the editor background holds
+   neutral grey chip, muted at zero; Blocked on you's stands out in the warning text color, whose 4.5:1 against the editor background holds
    both ways, and a count that asks for attention, as Ready for review's when not zero, takes the accent badge. */
 :is(.group-count, .worktree-count, .push-count) { flex: none; min-width: calc(var(--vc-font-size) * 18 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); text-align: center; font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 18 / 13); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 20 / 14), transparent); color: var(--vc-foreground);
   &.zero { background: color-mix(in srgb, var(--vc-muted) calc(var(--vc-tint) * 18 / 14), transparent); color: var(--vc-muted); }
@@ -164,8 +164,8 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 .band-rule { flex: 1; height: 1px; margin-left: calc(var(--vc-space) * 2); background: var(--vc-muted); opacity: 0.3; }
 .group-empty { margin: 0; padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3) var(--vc-space) calc(var(--vc-space) * 3); color: var(--vc-muted); font-style: italic; }
 /* A row: three lines, each 18 px tall with 4 px between them, in its 13 px text (line 2 links and Returned at 12 px); a 1 px stripe on its left
-   edge, inset so neighbouring stripes stay apart, in its status colour (--vc-status-* in theme.css). Colours: the foreground for
-   the title and marks, its muted grey (--vc-row-muted) for line 2 metadata, time, comment and details, and the same colours on the selected row, its muted grey a little lighter there. */
+   edge, inset so neighbouring stripes stay apart, in its status color (--vc-status-* in theme.css). Colors: the foreground for
+   the title and marks, its muted grey (--vc-row-muted) for line 2 metadata, time, comment and details, and the same colors on the selected row, its muted grey a little lighter there. */
 .row { position: relative; display: flex; flex-direction: column; gap: var(--vc-space); width: 100%; min-height: 44px; padding: calc(calc(var(--vc-space) * 2) - var(--vc-hairline)) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: none; border-top: 1px solid var(--vc-border); background: transparent; color: var(--vc-foreground); line-height: normal; text-align: left; cursor: pointer;
   &::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; opacity: 0.5; }
   &.stripe-warning::before { background: var(--vc-status-warning); }
@@ -176,7 +176,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
       & :is(.row-source .priority, .row-details .question-dot) { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--vc-hover), var(--vc-content)); }
     }
   }
-  /* The selected row: the selection colour and its stripe the full height; no outline, so only a keyboard focus draws the focus ring. */
+  /* The selected row: the selection color and its stripe the full height; no outline, so only a keyboard focus draws the focus ring. */
   &.selected { --vc-row-muted: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-foreground)); background: var(--vc-row-selected);
     &::before { top: 0; bottom: 0; opacity: 1; }
     & :is(.row-source .priority, .row-details .question-dot) { box-shadow: 0 0 0 1.5px var(--vc-row-selected); }
@@ -228,7 +228,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
   & .row-links + .playbook { margin-left: 0; }
   & .playbook + .row-line-end { margin-left: calc(var(--vc-space) * 0.5); }
   /* The ticket's reference (.ref, never cut) and secondary links: borderless inline links, 18 px tall with a 14 px icon and 12 px muted text in tabular
-     figures. A link's state colours its icon alone, so numbers stay quiet beside the playbook. */
+     figures. A link's state colors its icon alone, so numbers stay quiet beside the playbook. */
   & .row-link { flex: none; display: inline-flex; position: relative; align-items: center; gap: calc(var(--vc-space) * 0.5); box-sizing: border-box; height: 18px; overflow: hidden; white-space: nowrap; border: none; border-radius: var(--vc-radius-mark); padding: 0 calc(var(--vc-space) * 0.5); font-size: var(--vc-text-secondary); font-variant-numeric: tabular-nums; line-height: calc(var(--vc-font-size) * 18 / 13); background: transparent; color: var(--vc-row-muted);
     & .codicon { flex: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
     & .source-logo { flex: none; width: 14px; height: 14px; color: var(--vc-row-muted); }
@@ -265,11 +265,11 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
     & .codicon { flex: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
   }
 }
-/* A link's colour, its kind's for its state in each theme, comes with its view as --link-dark and --link-light (list.tsx, linkColor); on a row
-   it colours the icon alone. A mentioned link's icon stays muted. */
+/* A link's color, its kind's for its state in each theme, comes with its view as --link-dark and --link-light (list.tsx, linkColor); on a row
+   it colors the icon alone. A mentioned link's icon stays muted. */
 .link-color { --link-color: light-dark(var(--link-light), var(--link-dark)); }
 .row-line .row-link.link.link-color:not(.mentioned) > :not(.row-link-text) { color: var(--link-color); }
-/* Line 3: the mark in the foreground colour (failed in error, attention in warning, routine stops muted), then the details,
+/* Line 3: the mark in the foreground color (failed in error, attention in warning, routine stops muted), then the details,
    muted unless they warn or fail, each cut with an ellipsis, with a muted · between them. */
 .row-details .mark { font-size: var(--vc-icon); }
 .row-details .mark.failed, .row-details .row-detail.error { color: var(--vc-failed); }
@@ -286,7 +286,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 .row-details .row-detail-separator { flex: none; color: var(--vc-row-muted); }
 /* The details in a box of their own, cut at its end, so the harness's mark after them stays in view. */
 .row-details .row-detail-list { flex: 0 1 auto; align-self: stretch; display: flex; align-items: center; gap: calc(var(--vc-space) * 1.5); min-width: 0; overflow: hidden; }
-/* The latest session's harness's mark, at the line's end, faded in its own colour once that session has ended or failed. */
+/* The latest session's harness's mark, at the line's end, faded in its own color once that session has ended or failed. */
 .row-details .row-harness { margin-left: auto; font-size: calc(var(--vc-font-size) * 14 / 13);
   &.idle { opacity: 0.5; }
 }
@@ -358,7 +358,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 /* The open drawer's own sash, on its right edge, sets the list's width as the column's does; over the drawer's own header. */
 :where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .side > .drawer-sash, :where(html:not(.phone)) #root.wide.maximized.drawer-open:not(.listing) > .side > .drawer-sash { display: block; }
 :where(html:not(.phone)) #root > .icon-strip { display: flex; }
-/* A pinned work item on the strip (iconStrip.tsx): its tile and its needs-you dot, on the tile's corner and ringed in the strip's colour; the
+/* A pinned work item on the strip (iconStrip.tsx): its tile and its needs-you dot, on the tile's corner and ringed in the strip's color; the
    open one is marked at the strip's left edge, and a short rule ends the pinned icons. */
 .icon-strip-pinned {
   & > .needs-you-dot { position: absolute; right: 4px; bottom: 4px; width: 10px; height: 10px; box-shadow: 0 0 0 1.5px var(--vc-bar-background); }
@@ -396,7 +396,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
   :where(html:not(.phone)) .group { --group-head-height: calc(var(--vc-space) * 8); }
 }
 /* A source's check row (the header's source menu, and More Actions' source rows on a phone or with the icons folded) shows it on only by its
-   check, and in More Actions also by its logo's colour, so the focus a click or tap leaves on it, while the menu stays open, changes nothing:
+   check, and in More Actions also by its logo's color, so the focus a click or tap leaves on it, while the menu stays open, changes nothing:
    keyboard focus shows the focus outline, only a pointer that can hover tints the row, in the list's hover grey, and a tap leaves no highlight
    (the operator's decision). */
 :is(.source-menu, .more-source) .menu-row { -webkit-tap-highlight-color: transparent;
@@ -425,7 +425,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
   :where(html:not(.phone)) .list-header.narrowed :is(button.icon, a.icon) { min-width: var(--vc-control-height); }
 }
 
-/* A work item's tile (workIcon.tsx): its white icon or letter on its colour, before the title in its row and the conversation's header. Each
+/* A work item's tile (workIcon.tsx): its white icon or letter on its color, before the title in its row and the conversation's header. Each
    tile sets its size, which sizes its letter: 58% of its height, 44% for two characters, 62% for an emoji, which draws smaller than a capital. */
 .work-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; overflow: hidden; container-type: size; color: var(--vc-tile-foreground); background: var(--vc-tile-grey); }
 .work-icon-svg { display: block; flex: none; }
@@ -449,7 +449,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 /* The checked projects' warnings, under the list header. */
 .project-bar { display: flex; flex-direction: column; gap: var(--vc-space); padding: 0 calc(var(--vc-space) * 2) var(--vc-space) calc(var(--vc-space) * 3); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 .project-notice { margin: 0; }
-/* A project's initials on a colour hashed from its key (projectsMenu.tsx). */
+/* A project's initials on a color hashed from its key (projectsMenu.tsx). */
 .project-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--vc-tile-foreground); font-weight: var(--vc-weight-strong); line-height: 1; letter-spacing: -0.02em; }
 .project-tile-menu { width: 20px; height: 20px; border-radius: calc(var(--vc-roundness) * 1.25); font-size: calc(var(--vc-font-size) * 9 / 13); }
 /* The amber dot: an unselected project has work waiting on the operator. */

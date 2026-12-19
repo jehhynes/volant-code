@@ -50,7 +50,7 @@ export function openMarkdownWindow(button: HTMLElement): void {
 
   page.documentElement.lang = 'en';
 
-  // The scheme Appearance chose, which the theme's colours and the icons' follow.
+  // The scheme Appearance chose, which the theme's colors and the icons' follow.
   const scheme = document.documentElement.getAttribute('data-scheme');
 
   if (scheme !== null) {

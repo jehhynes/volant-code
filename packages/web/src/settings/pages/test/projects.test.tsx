@@ -141,7 +141,7 @@ describe("Settings › a project's General page", () => {
     const headers: Record<string, ReturnType<typeof header>> = {
       [OTHER.address]: header({ key: 'acme-storefront', name: 'ACME Storefront', managedBy: 'desk-id', color: 'pink', abbreviation: 'AS' }),
       'https://build.example.ts.net': header({ key: 'home-lab', name: 'Home lab', managedBy: null }),
-      // A colour this build does not know, as from a newer server, which Join leaves out.
+      // A color this build does not know, as from a newer server, which Join leaves out.
       'https://desk.example.ts.net': header({ key: 'harbor', name: 'BlueHarbor', managedBy: 'desk-id', color: 'orange' }),
       // A key in another form, which Join refuses.
       'https://odd.example.ts.net': header({ key: 'odd.key', name: 'Odd', managedBy: 'nas-id' }),
@@ -163,7 +163,7 @@ describe("Settings › a project's General page", () => {
     host.querySelector<HTMLButtonElement>('.join-row[data-key="acme-storefront"] [data-action="join-project"]')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
 
-    // Join copies the tile's colour and abbreviation with the name.
+    // Join copies the tile's color and abbreviation with the name.
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', color: 'pink', abbreviation: 'AS', managedBy: { id: 'desk-id', address: 'https://desk.example.ts.net' } } });
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('General');
     expect([value('settings-project-manager'), help('settings-project-manager')]).toEqual(['desk', "Environment desk-id at https://desk.example.ts.net. It polls the project's sources and starts its work by itself; this environment starts only what you start here."]);
@@ -229,7 +229,7 @@ describe("Settings › a project's General page", () => {
     expect([host.querySelector('.environment-row'), host.querySelector('.settings-main-head .settings-crumb'), [...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))]).toEqual([null, null, ['sessions.concurrency', 'sessions.autoStart', 'sessions.artifactsFolder']]);
   });
 
-  it("sets the tile's colour from the swatches, back to Auto, and its abbreviation as the tile keeps it, which the picker's tile shows before Save", async () => {
+  it("sets the tile's color from the swatches, back to Auto, and its abbreviation as the tile keeps it, which the picker's tile shows before Save", async () => {
     await open({ projects: { 'blue-harbor': { name: 'BlueHarbor' }, contoso: { name: 'Contoso' } } });
     await projectPage('blue-harbor');
 
@@ -237,7 +237,7 @@ describe("Settings › a project's General page", () => {
     const swatches = () => [...host.querySelectorAll<HTMLButtonElement>('[data-path="projects.blue-harbor.color"] .color-swatch')];
     const box = host.querySelector<HTMLInputElement>('[data-path="projects.blue-harbor.abbreviation"] input')!;
 
-    // Unset: Auto is chosen in the key's colour, and the box shows the name's initials as its default.
+    // Unset: Auto is chosen in the key's color, and the box shows the name's initials as its default.
     expect(swatches().filter((one) => one.getAttribute('aria-checked') === 'true').map((one) => one.dataset['color'])).toEqual(['']);
     expect([tile().textContent, box.placeholder]).toEqual(['BH', 'BH']);
 
@@ -348,7 +348,7 @@ describe("Settings › a project's General page", () => {
     const row = () => host.querySelector('[data-key="settings-project-manager"]')!;
 
     expect(posts.filter((one) => one.name === 'links')).toHaveLength(1);
-    // Not paired asks for action, in the warning colour, with the code from that machine.
+    // Not paired asks for action, in the warning color, with the code from that machine.
     expect([...row().querySelectorAll('.settings-value-text.warning')].map((one) => one.textContent)).toEqual(['Not paired']);
     expect(row().querySelector('input')?.getAttribute('aria-label')).toBe("Code from laptop's Settings › Devices › Pair an environment…");
     expect(host.querySelector('[data-key="settings-project-pairing"]')).toBeNull();

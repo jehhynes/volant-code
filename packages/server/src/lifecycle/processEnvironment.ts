@@ -1,8 +1,8 @@
 /**
  * Removes `NO_COLOR` and `FORCE_COLOR` from the server's own environment at startup, before it starts a holder, a session or another server. A
- * Claude session's Bash tool sets `NO_COLOR=1`, and a held Claude Code without colour draws its suggested prompt as typed text.
+ * Claude session's Bash tool sets `NO_COLOR=1`, and a held Claude Code without color draws its suggested prompt as typed text.
  */
-export function dropColourOverrides(env: NodeJS.ProcessEnv): void {
+export function dropColorOverrides(env: NodeJS.ProcessEnv): void {
   for (const name of Object.keys(env)) {
     if (/^(NO_COLOR|FORCE_COLOR)$/i.test(name)) {
       delete env[name];

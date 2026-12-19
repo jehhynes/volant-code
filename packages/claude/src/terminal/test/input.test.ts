@@ -87,7 +87,7 @@ describe('readInputScreen', () => {
     expect((await readInputScreen({ data: [RULE, '❯ ', RULE, ' Enter to confirm · Esc to cancel'].join('\r\n'), cols: 60, rows: 8 })).menu).toBe(true);
   });
 
-  it('reads a suggested prompt as an empty box as Claude Code 2.1.331 draws it with colour, and as a draft without it', async () => {
+  it('reads a suggested prompt as an empty box as Claude Code 2.1.331 draws it with color, and as a draft without it', async () => {
     // Captured from a held-style session (node-pty, TERM=xterm-256color): the rules in grey, the box emptied, then the suggestion written dim
     // at the cursor, which goes back to its start.
     const rule = (width: number) => '─'.repeat(width);
@@ -98,7 +98,7 @@ describe('readInputScreen', () => {
     expect(await readInputScreen({ data: shown('\x1b[2mGoldfish name?\x1b[22m'), cols: 40, rows: 8 })).toMatchObject({ menu: false, draft: '' });
     // Under NO_COLOR=1 the same suggestion has no attributes at all, so it reads as typed text; held sessions are started without NO_COLOR.
     expect(await readInputScreen({ data: shown('Name\x1b[1Ca\x1b[1Cdog'), cols: 40, rows: 8 })).toMatchObject({ draft: 'Name a dog' });
-    // Text typed into the box, with colour on, is a draft.
+    // Text typed into the box, with color on, is a draft.
     expect(await readInputScreen({ data: shown('hello there'), cols: 40, rows: 8 })).toMatchObject({ draft: 'hello there' });
   });
 

@@ -270,7 +270,7 @@ describe('readModel', () => {
     expect(pooled.map((entry) => entry.details)).toEqual([[{ text: 'Blocker: #12', title: 'Open issues that block this one:\n#12 Migrate the schema\nA start waits until it closes.', tone: 'warning' }]]);
   });
 
-  it('shows the approval summary with its age, or the stage, coloured when stale', () => {
+  it('shows the approval summary with its age, or the stage, colored when stale', () => {
     expect(row(item(1, { status: 'in-review', statusAt: NOW - 2 * 3_600_000, approval: approvalOf(1, { summary: 'post the reply' }), state: workState('drafting', NOW) })).details).toEqual([
       { text: 'Post the reply · 2h', title: 'Post the reply\nLast state: drafting', tone: null },
     ]);

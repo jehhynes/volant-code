@@ -20,7 +20,7 @@ function systemScheme(light: boolean) {
   };
 }
 
-describe("the page's colour scheme", () => {
+describe("the page's color scheme", () => {
   afterEach(() => {
     applyScheme('system');
     vi.unstubAllGlobals();

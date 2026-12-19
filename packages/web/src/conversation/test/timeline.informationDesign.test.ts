@@ -39,7 +39,7 @@ describe('a session that takes no answers', () => {
 });
 
 describe('the marks and buttons that compete', () => {
-  it('draws group, worktree and commit group counts in one neutral chip instead of the unread colour', () => {
+  it('draws group, worktree and commit group counts in one neutral chip instead of the unread color', () => {
     const rule = /^[^\n{]*\.group-count[^\n{]*\{[^}]*\}/m.exec(css)![0];
 
     expect(rule.slice(0, rule.indexOf('{'))).toMatch(/\.worktree-count.*\.push-count|\.push-count.*\.worktree-count/);

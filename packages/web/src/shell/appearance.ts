@@ -1,6 +1,6 @@
 // The themes' stylesheet (Settings' Appearance, `web.appearance.theme`): index.html links the one the server made when the page loaded, as
 // `#appearance` after page.css, naming each scheme's token file; a new one in the server's settings takes its place without a reload. Once it
-// applies, html fires `THEME_EVENT`, which the console and the diff viewer, which read colours in script, follow.
+// applies, html fires `THEME_EVENT`, which the console and the diff viewer, which read colors in script, follow.
 import type { PageAppearance } from '@volant/shared/routes/themeRoutes';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 
@@ -10,7 +10,7 @@ const LINK_ID = 'appearance';
 
 const link = (): HTMLLinkElement | null => document.getElementById(LINK_ID) as HTMLLinkElement | null;
 
-/** Each scheme's token file under /page/, null for 2026's code colours. */
+/** Each scheme's token file under /page/, null for 2026's code colors. */
 export function themeTokens(): Record<BackgroundScheme, string | null> {
   return { light: link()?.getAttribute('data-tokens-light') ?? null, dark: link()?.getAttribute('data-tokens-dark') ?? null };
 }

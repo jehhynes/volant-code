@@ -9,7 +9,7 @@
   &.typing::after { content: ''; position: absolute; inset: 0; z-index: var(--vc-z-terminal-ring); border: 1px solid color-mix(in srgb, var(--vc-focus) 45%, transparent); pointer-events: none; }
   & > .empty { padding: var(--vc-pane-padding); }
   & .xterm-viewport { overscroll-behavior: contain; }
-  /* xterm.js's scrollbar drawn as the page's own (shell.css): 8 px over a clear track, a 4 px rounded thumb in the slider colours its theme gives it
+  /* xterm.js's scrollbar drawn as the page's own (shell.css): 8 px over a clear track, a 4 px rounded thumb in the slider colors its theme gives it
      (console.ts). xterm.js sets 14 px inline, hence !important; `XTERM_SCROLLBAR_PX` is this width. */
   & .xterm .xterm-scrollable-element > .scrollbar.vertical { width: 8px !important; background: transparent;
     & > .slider { left: 2px !important; width: 4px !important; border-radius: var(--vc-radius-small); }

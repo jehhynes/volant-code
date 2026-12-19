@@ -199,10 +199,10 @@ describe('the page on a phone', () => {
     const rows = ':is(.source-menu, .more-source) .menu-row';
 
     expect(css).toContain(`${rows} { -webkit-tap-highlight-color: transparent; }`);
-    // The menus' selection colour on focus is cleared, so a focused row that is off looks as it does unfocused.
+    // The menus' selection color on focus is cleared, so a focused row that is off looks as it does unfocused.
     expect(css).toContain(`${rows}:focus { outline: none; background: transparent; color: inherit; }`);
     expect(css).toContain(`${rows}:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }`);
-    // Only a pointer that hovers tints the row, so a tap leaves no sticky hover; the tint is grey, never the menus' selection colour.
+    // Only a pointer that hovers tints the row, so a tap leaves no sticky hover; the tint is grey, never the menus' selection color.
     expect(css).toContain(`@media (hover: hover) { ${rows}:hover { outline: none; background: var(--vc-hover); color: inherit; } }`);
     expect(css.indexOf(`${rows}:focus {`)).toBeGreaterThan(css.indexOf('.menu-row:focus {'));
     expect(css.indexOf(`@media (hover: hover) { ${rows}:hover`)).toBeGreaterThan(css.indexOf('@media (hover: hover) { .menu-row:hover {'));

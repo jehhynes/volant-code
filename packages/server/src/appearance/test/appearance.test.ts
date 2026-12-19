@@ -141,7 +141,7 @@ describe('Appearance', () => {
     expect(readFileSync(join(folder, 'faded-dusk.css'), 'utf8')).toContain('  --vc-chrome: #f0e8dd; /* sideBar.background */\n');
     expect(JSON.parse(readFileSync(join(folder, 'faded-dusk.tokens.json'), 'utf8')).tokenColors).toEqual([{ scope: 'comment', settings: { foreground: '#8a8170' } }]);
     expect(await route('theme-import')({ path, replace: false })).toMatchObject({ status: 409, body: { id: 'faded-dusk' } });
-    // Replaced by a version whose token colours are a .tmTheme: the old token file goes, so code shows 2026's colours.
+    // Replaced by a version whose token colors are a .tmTheme: the old token file goes, so code shows 2026's colors.
     writeFileSync(path, '{ "name": "Faded Dusk", "type": "light", "colors": {}, "tokenColors": "./dusk.tmTheme" }');
     expect(await route('theme-import')({ path, replace: true })).toMatchObject({ status: 200, body: { notes: [expect.stringContaining('.tmTheme')] } });
     expect(readdirSync(folder)).toEqual(['faded-dusk.css']);

@@ -59,7 +59,7 @@ describe("VS Code's Seti file icons", () => {
     expect(new Set([MAP.file, MAP.languageIds['typescript'], MAP.languageIds['json'], MAP.languageIds['dockerfile'], MAP.languageIds['ignore']]).size).toBe(5);
   });
 
-  it("draws each icon in its light or dark colour by the scheme the page shows, as the theme's two sections give them", () => {
+  it("draws each icon in its light or dark color by the scheme the page shows, as the theme's two sections give them", () => {
     const ts = MAP.icons[MAP.languageIds['typescript']!]!;
     const css = iconStyles(MAP, '/page/seti.woff');
 

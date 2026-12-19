@@ -115,7 +115,7 @@ describe('the page in use', () => {
     await click('.dialog [data-action="dialog-go"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ id: 'delete', workItemId: 1 });
-    // A refusal shows in the toast, in the warning colours, rather than over the composer.
+    // A refusal shows in the toast, in the warning colors, rather than over the composer.
     expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('This work item can no longer do that.');
     expect(root.querySelector('.toast')!.getAttribute('role')).toBe('alert');
     expect(root.querySelector('#composer .toast, #composer [role="alert"]')).toBeNull();
@@ -182,7 +182,7 @@ describe('the page in use', () => {
     await rendered();
     expect(root.querySelector('.dialog')).toBeNull();
 
-    // The row's own menu: Reset clears the name, the icon and the colour, and leaves the pin.
+    // The row's own menu: Reset clears the name, the icon and the color, and leaves the pin.
     act(() => void root.querySelector('#list .row')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })));
     await rendered();
     await click('#list .row-menu [data-id="customize"]');

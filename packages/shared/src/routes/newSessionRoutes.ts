@@ -246,7 +246,7 @@ export const SCHEDULE_RUN: Route<{ opId: string; schedule: string }, { done: tru
   timeoutMs: COMMAND_MS,
 };
 
-/** A harness's mark is SVG path data in a 24 by 24 box. Without theme colours it takes the text colour. */
+/** A harness's mark is SVG path data in a 24 by 24 box. Without theme colors it takes the text color. */
 export interface HarnessDescriptor {
   permissions?: { modes: readonly string[]; default: string };
   id: string;

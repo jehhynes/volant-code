@@ -1,7 +1,7 @@
-// The colour scheme the page shows (Settings' Appearance, `web.appearance.scheme`): the device's light or dark setting, live, under System, else
-// the one chosen. A chosen scheme is html's `data-scheme`, which sets its `color-scheme` (theme.css), so every `light-dark()` colour, the diff
+// The color scheme the page shows (Settings' Appearance, `web.appearance.scheme`): the device's light or dark setting, live, under System, else
+// the one chosen. A chosen scheme is html's `data-scheme`, which sets its `color-scheme` (theme.css), so every `light-dark()` color, the diff
 // viewer's included, and the `prefers-color-scheme` of the frames in the page follow it; the console, the diagrams and the background image,
-// which pick their colours in script, read `lightScheme()`. The state is in the document alone, so the console's own script (console.js) reads
+// which pick their colors in script, read `lightScheme()`. The state is in the document alone, so the console's own script (console.js) reads
 // the same: html's attribute, and the event `applyScheme` fires on html when the scheme shown changes. This device keeps a chosen scheme under
 // `SCHEME_KEY` for boot.js, which sets it before the page's styles load, so the page does not start in the other.
 import { SCHEME_CHOICES } from '@volant/shared/settings/backgroundScheme';
@@ -79,7 +79,7 @@ export function lightScheme(): SchemeQuery {
 }
 
 /**
- * Shows `choice` on the page: html's `data-scheme`, and the light theme-color's media, so the browser's bars take the chosen scheme's colour
+ * Shows `choice` on the page: html's `data-scheme`, and the light theme-color's media, so the browser's bars take the chosen scheme's color
  * (index.html lists the light one first, for the device's light setting); tells `lightScheme()`'s listeners when the scheme shown changes.
  */
 export function applyScheme(choice: SchemeChoice): void {

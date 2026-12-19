@@ -20,7 +20,7 @@ export interface LinkStatesDeps {
 }
 
 /**
- * The states of the pull requests and issues the list shows, read from their code hosts so their links are coloured by state: each link not
+ * The states of the pull requests and issues the list shows, read from their code hosts so their links are colored by state: each link not
  * read yet or read `FRESH_MS` ago, while a page is open. A link whose repository cannot be read keeps its last state and is tried again
  * `FRESH_MS` later.
  */

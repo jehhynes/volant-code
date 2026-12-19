@@ -12,7 +12,7 @@ import type { SessionMode } from '../sessionMode.js';
 
 /** The longest text a control's input takes from the page, such as an edited prompt. */
 export const MAX_INPUT_CHARS = 100_000;
-/** The longest icon or colour name, or typed letter, a control takes. */
+/** The longest icon or color name, or typed letter, a control takes. */
 const MAX_ICON_NAME_CHARS = 100;
 
 /** A command's answer once the server did it. */
@@ -29,7 +29,7 @@ export const actionIdSchema: Schema<string> = { parse: (value) => (typeof value 
 export type ControlName = { id: string };
 
 /**
- * Snooze's wake time, the text and choice a control with an input asks for, Customize's icon, letter, colour and pin, and a start's edited prompt
+ * Snooze's wake time, the text and choice a control with an input asks for, Customize's icon, letter, color and pin, and a start's edited prompt
  * and harness, model and mode, which only Start and its variants take.
  */
 export type RowControl = {
@@ -153,7 +153,7 @@ export interface PageAction {
  * fields; a choice; a wake time, a day from now, a picked date or none; a work item icon by its name, or null for
  * none, with its shapes to draw it before the icon set loads, which the page draws with the form's letter field as one Tile field, `required`
  * when the form pins the work item, which then needs an icon or a letter, as it does while the form's check box is checked; a tile's
- * letter, or null for none; a tile colour (`TILE_COLORS`), or null for none; or a check box. Each kind but the
+ * letter, or null for none; a tile color (`TILE_COLORS`), or null for none; or a check box. Each kind but the
  * two text boxes, and the two choices, has its own key, which `row-action` takes (`RowControl`), so a form holds at most one text box, one
  * choice and one of each other kind.
  */
@@ -173,11 +173,11 @@ export interface PageForm {
   readonly subtitle: string | null;
   readonly detail: string | null;
   readonly action: string;
-  /** Whether the action cannot be undone, so its button is drawn in the danger colour. */
+  /** Whether the action cannot be undone, so its button is drawn in the danger color. */
   readonly danger: boolean;
   /**
    * A second button's label, such as Reset, which goes ahead with every field but a check box cleared: the main text box empty, no icon, no
-   * letter, no colour, except a pinned work item's icon and letter, which its pin needs; null for none.
+   * letter, no color, except a pinned work item's icon and letter, which its pin needs; null for none.
    */
   readonly clear: string | null;
   readonly fields: readonly FormField[];

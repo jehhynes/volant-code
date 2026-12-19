@@ -306,7 +306,7 @@ describe('mountChanges', () => {
     const { view } = mounted();
     const css = String(view.options['unsafeCSS']);
 
-    // Pierre mixes 12 to 20 percent of a solid colour into a line: 2026 Dark's line colours are 15 percent (0x26), 2026 Light's 20 (0x33).
+    // Pierre mixes 12 to 20 percent of a solid color into a line: 2026 Dark's line colors are 15 percent (0x26), 2026 Light's 20 (0x33).
     expect(css).toContain('--mix-light: 80%; --mix-dark: 85%;');
     expect(css).toContain('[data-line-type="change-addition"] { --diffs-diff-line-mix-target: rgb(from var(--vc-diff-added-line) r g b / 1); }');
     expect(css).toContain('[data-line-type="change-deletion"] { --diffs-diff-line-mix-target: rgb(from var(--vc-diff-deleted-line) r g b / 1); }');
@@ -437,7 +437,7 @@ describe('mountIntents', () => {
 
   it("draws every intent in one view, each heading with its summary and risk before its parts, a binary file's part as a note", () => {
     const lines: unknown[] = [];
-    const mount = mountIntents(document.createElement('div'), [intent(1, 'Read states', 'high', [part('b.ts', patch), part('img.png', null)]), intent(2, 'Colour links', 'low', [part('b.ts', patch)])], {
+    const mount = mountIntents(document.createElement('div'), [intent(1, 'Read states', 'high', [part('b.ts', patch), part('img.png', null)]), intent(2, 'Color links', 'low', [part('b.ts', patch)])], {
       layout: 'stacked',
       wrap: true,
       onLine: (...args) => lines.push(args),

@@ -67,7 +67,7 @@ button.plugin-card-head { cursor: pointer;
 .plugin-card-meta { font-size: var(--vc-text-secondary); }
 .plugin-card-state { color: var(--vc-warning); font-size: var(--vc-text-secondary); }
 .plugin-card-badges { display: flex; flex-wrap: wrap; gap: var(--vc-space); }
-/* A card's badge: a count of reports, or in the warning colour a problem or why it is unavailable. */
+/* A card's badge: a count of reports, or in the warning color a problem or why it is unavailable. */
 .plugin-badge { display: inline-flex; padding: 0 calc(var(--vc-space) * 1.5); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-secondary); color: var(--vc-muted);
   &.warning { border-color: var(--vc-warning); color: var(--vc-warning); }
 }

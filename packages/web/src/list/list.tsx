@@ -63,7 +63,7 @@ function RowLink({ classes, glyph, logo, label, text, ariaLabel, opens, style }:
 /** A link's attributes and click handler, which opens the link rather than the row. */
 type Opens = { 'data-action': string; 'data-row': string; 'data-link': string; onClick: (event: MouseEvent) => void };
 
-/** The style that gives a row link or link tab icon its link's colour in each theme (list.css, `.link-color`); undefined for none. */
+/** The style that gives a row link or link tab icon its link's color in each theme (list.css, `.link-color`); undefined for none. */
 export function linkColor(color: { dark: string; light: string } | null): Record<string, string> | undefined {
   return color === null ? undefined : { '--link-dark': color.dark, '--link-light': color.light };
 }
@@ -429,7 +429,7 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  * and a rule that opens or closes it (`bands`, else `OPEN_BANDS`); a closed band still shows the selected row, and a search opens every band.
  `selected` is the work item whose conversation is open, or is opening, or the key of the pool ticket's row the page shows in its place (`rowKey`), and only its row is drawn selected and `aria-current`; keyboard focus,
  * hover and an open row menu never move it, and the focus shows only as the focus ring (list.css).
- * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour. A row's menu closes when its
+ * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and color. A row's menu closes when its
  * `closeOn(rowKey)` changes. `harnesses` are the registered harnesses, whose marks end the rows' line 3. With `showProjectBadges` off, no row
  * shows its project's tile.
  */

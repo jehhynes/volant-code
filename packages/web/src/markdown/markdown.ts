@@ -627,7 +627,7 @@ const COPY_CODE = '<button class="copy" type="button" data-action="copy-code" da
 
 // A Mermaid block becomes a diagram once Mermaid loads; every other block sits in a frame with its copy button. Mermaid replaces the block's
 // contents with its drawing, so the block is keyed by its place and its source: a changed source is a new block, drawn afresh, never a
-// drawing left over its old source. A `diff` block colours its added and removed lines, as GitHub does.
+// drawing left over its old source. A `diff` block colors its added and removed lines, as GitHub does.
 markdown.renderer.rules.fence = (tokens, index, options, env, self) => {
   const token = tokens[index]!;
   const lang = token.info.trim().split(/\s+/)[0];

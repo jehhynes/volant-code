@@ -109,7 +109,7 @@ describe('the intent outline', () => {
   it("lists Not grouped first, each intent's risk and parts, and brings the heading or part chosen to the top", async () => {
     localStorage.setItem('volant.changesGroupBy', 'intent');
     const parts = [{ path: 'docs/product.md', patch: null, additions: 1, deletions: 0, at: 1, of: 2 }, { path: 'src/a.ts', patch: null, additions: 1, deletions: 0, at: 1, of: 1 }];
-    const grouping = { at: Date.now(), model: 'Sonnet 5.5', notGrouped: 1, intents: [intent(0, 'Not grouped', null, { blocks: 1 }), intent(1, 'Read link states', 'high', { parts }), intent(2, 'Colour links', 'low')] };
+    const grouping = { at: Date.now(), model: 'Sonnet 5.5', notGrouped: 1, intents: [intent(0, 'Not grouped', null, { blocks: 1 }), intent(1, 'Read link states', 'high', { parts }), intent(2, 'Color links', 'low')] };
     const { intents } = slice([{ blocks: 5, grouping, running: null, error: null }]);
     const close = vi.fn();
 
@@ -117,7 +117,7 @@ describe('the intent outline', () => {
     await outline(intents, close);
 
     expect(text('.intent-head')).toBe('Grouped just now with Sonnet 5.5 · 1 high · 1 not groupedRegroup');
-    expect([...host.querySelectorAll('.intent-row .tree-label')].map((one) => one.textContent)).toEqual(['Not grouped', 'Read link states', 'Colour links']);
+    expect([...host.querySelectorAll('.intent-row .tree-label')].map((one) => one.textContent)).toEqual(['Not grouped', 'Read link states', 'Color links']);
     expect([...host.querySelectorAll('.intent-risk')].map((one) => [one.textContent, one.getAttribute('data-tip')])).toEqual([['High', 'The model rated it']]);
     expect([...host.querySelectorAll('[data-action="intent-part"] .tree-sub, [data-action="intent-part"] .tree-description')].map((one) => one.textContent)).toEqual(['1 of 2', 'src']);
 

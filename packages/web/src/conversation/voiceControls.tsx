@@ -47,7 +47,7 @@ export interface MicHold {
 }
 
 /**
- * A mic button: an outlined mic while off; while on, a filled mic in the accent colour on the pressed background, ringed by a turning arc while
+ * A mic button: an outlined mic while off; while on, a filled mic in the accent color on the pressed background, ringed by a turning arc while
  * it starts and pulsing while it listens. A click turns dictation on while it is off (`start`), else off (`stop`). The state's name leads the
  * accessible name. With `hold`, the press is its own: a tap turns dictation on or off; a hold shows no line, slid away a line with a close mark,
  * and the hold-to-talk key's hold a line with what its release does.

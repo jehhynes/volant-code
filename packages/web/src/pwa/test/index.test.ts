@@ -7,7 +7,7 @@ import { stylesheet } from '../../test/css.js';
 
 describe('the installable page', () => {
   const theme = PAGE_ASSETS['theme.css']!.body;
-  // The bars' colour, the side bar's.
+  // The bars' color, the side bar's.
   const [, lightBars, bars] = /--vc-chrome: light-dark\((#[0-9a-fA-F]{6}), (#[0-9a-fA-F]{6})\);/.exec(theme)!;
 
   /** A PNG's width and height from its header. */
@@ -18,7 +18,7 @@ describe('the installable page', () => {
     return [png.readUInt32BE(16), png.readUInt32BE(20)];
   };
 
-  it('has a manifest for a standalone window scoped to the page, in the theme\'s colours, with every icon of the icon set\'s own manifest', () => {
+  it('has a manifest for a standalone window scoped to the page, in the theme\'s colors, with every icon of the icon set\'s own manifest', () => {
     const manifest = JSON.parse(PAGE_ASSETS['manifest.webmanifest']!.body) as Record<string, unknown> & { icons: Array<{ src: string; sizes: string; purpose: string }> };
 
     expect(PAGE_ASSETS['manifest.webmanifest']!.mime).toBe('application/manifest+json');
@@ -35,7 +35,7 @@ describe('the installable page', () => {
     }
   });
 
-  it("keeps the title bar in the page's colour and draws a line along the installed app's top edge, not the browser tab's", () => {
+  it("keeps the title bar in the page's color and draws a line along the installed app's top edge, not the browser tab's", () => {
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const rule = /@media \(display-mode: standalone\) \{ body::before \{([^}]*)\} \}/.exec(css);
 
@@ -69,7 +69,7 @@ describe('the installable page', () => {
     expect(own).not.toMatch(/(^|\n)\.menu \{|align-right/);
   });
 
-  it('fits an iPhone: an opaque status bar, the safe areas in the bars\' colour, 16 px fields and an opaque 180 px Home Screen icon', () => {
+  it('fits an iPhone: an opaque status bar, the safe areas in the bars\' color, 16 px fields and an opaque 180 px Home Screen icon', () => {
     const page = PAGE_ASSETS['index.html']!.body;
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 
@@ -78,7 +78,7 @@ describe('the installable page', () => {
     expect(page).not.toContain('apple-mobile-web-app-status-bar-style');
     expect(page).toContain('<div id="safe-top" aria-hidden="true"></div>\n<div id="root"></div>');
     // The band is the status bar's inset alone, 0 under the opaque status bar: no band takes room above the bars. Each view's top bar is sticky at
-    // the top, opaque and z-index 10, so iOS's top-edge hit test (4 px down) finds it, paints the status bar in its colour and drops its blur.
+    // the top, opaque and z-index 10, so iOS's top-edge hit test (4 px down) finds it, paints the status bar in its color and drops its blur.
     expect(css).toContain(':root { --vc-top: env(safe-area-inset-top); }\n');
     expect(css).not.toMatch(/--vc-top: max\(/);
     expect(css).toContain('.header, .list-header, .settings-head, .wt-list-head, .wt-tabs { position: sticky; top: 0; z-index: var(--vc-z-bar); }');
@@ -97,7 +97,7 @@ describe('the installable page', () => {
     expect(css).toMatch(/\.dialog-backdrop \{[^}]*padding: max\(16px, var\(--vc-top\)\)/);
     expect(css).toMatch(/\.settings-backdrop \{[^}]*padding: max\(24px, var\(--vc-top\)\)/);
     expect(css).toMatch(/\.settings-backdrop \{ padding: var\(--vc-top\) env\(safe-area-inset-right\) 0 env\(safe-area-inset-left\);/);
-    // The bars are opaque in both schemes, so the band and the header they meet are one colour.
+    // The bars are opaque in both schemes, so the band and the header they meet are one color.
     expect(css).toMatch(/^:root \{[^}]*--vc-bar-background: var\(--vc-chrome\);/m);
 
     expect(css).toContain('@media (hover: none), (pointer: coarse) {\n  input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select { font-size: 16px !important; }\n}');
@@ -108,7 +108,7 @@ describe('the installable page', () => {
 
     for (const px of [180, 152]) {
       expect(size(`icons/apple-touch-icon-${px}.png`)).toEqual([px, px]);
-      // Colour type 2 is RGB with no alpha: iOS fills a transparent icon's corners with black.
+      // Color type 2 is RGB with no alpha: iOS fills a transparent icon's corners with black.
       expect(Buffer.from(PAGE_ASSETS[`icons/apple-touch-icon-${px}.png`]!.body, 'base64')[25]).toBe(2);
     }
   });
@@ -124,7 +124,7 @@ describe('the installable page', () => {
     expect(css).not.toMatch(/\.meta \.copy::after/);
   });
 
-  it('links the manifest from the page, with the theme colour, light first while the system is light, and has the worker keep every shell file the page loads', () => {
+  it('links the manifest from the page, with the theme color, light first while the system is light, and has the worker keep every shell file the page loads', () => {
     const html = PAGE_ASSETS['index.html']!.body;
 
     // The tab icon: the set's favicon, with 16, 32 and 48 px, and its 32 and 16 px PNGs.
@@ -158,7 +158,7 @@ describe('the installable page', () => {
     const style = /<style>([\s\S]*?)<\/style>/.exec(html)![1]!;
 
     // Inline, so the first paint has the right background in dark and light, with nothing loaded: dark, light under the system's light setting
-    // unless dark is chosen (boot.js sets data-scheme), and light when chosen; the colours follow html's scheme.
+    // unless dark is chosen (boot.js sets data-scheme), and light when chosen; the colors follow html's scheme.
     expect(style).toContain(`html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: dark; background: light-dark(${lightBars}, ${bars}); }`);
     expect(style).toContain('@media (prefers-color-scheme: light) {\n  html:not([data-scheme="dark"]) { color-scheme: light; }\n}');
     expect(style).toContain('html[data-scheme="light"] { color-scheme: light; }');

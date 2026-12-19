@@ -28,7 +28,7 @@ import { pageTabsSchema } from './tabRoutes.js';
 import type { PageTabs } from './tabRoutes.js';
 
 /**
- * One colour scheme's background image behind the page: Dim as a percentage and Blur in pixels (`web.background.<scheme>`), and the image's
+ * One color scheme's background image behind the page: Dim as a percentage and Blur in pixels (`web.background.<scheme>`), and the image's
  * version, which its address carries (backgroundRoutes.ts), or null with no image.
  */
 export interface PageBackground {
@@ -37,7 +37,7 @@ export interface PageBackground {
   image: string | null;
 }
 
-/** Each colour scheme's background image, which the page shows while it shows that scheme. */
+/** Each color scheme's background image, which the page shows while it shows that scheme. */
 export type PageBackgrounds = Record<BackgroundScheme, PageBackground>;
 
 const pageBackground = objectOf<PageBackground>({ dim: numberSchema, blur: numberSchema, image: nullOr(stringSchema) });
@@ -50,7 +50,7 @@ export interface PageSettings {
   holdToTalk?: boolean;
   /** The key held to talk (`web.holdToTalkKey`), such as `Ctrl+Space`. */
   holdToTalkKey?: string;
-  /** The colour scheme the page shows (`web.appearance.scheme`). */
+  /** The color scheme the page shows (`web.appearance.scheme`). */
   scheme?: SchemeChoice;
   background?: PageBackgrounds;
   /** The stylesheet and token files of the themes chosen (`web.appearance.theme`), and why one did not load. */

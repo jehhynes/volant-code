@@ -89,7 +89,7 @@ const reloaded = (url: string): string => {
 const samePage = (a: string, b: string): boolean => new URL(a).href === new URL(b).href;
 
 /**
- * The address bar over a link tab's website: the page its frame shows now, its host in the text colour and the rest muted, cut at its end,
+ * The address bar over a link tab's website: the page its frame shows now, its host in the text color and the rest muted, cut at its end,
  * whole in the tooltip and selected whole by a click; then Back to the link once the frame left it, Reload, Copy and Open in browser. Where
  * the frame could not show a page, as when another host refuses framing, a warning mark stands for the link's icon and a labelled Open in
  * browser opens that page. Without `location`, from an extension that does not say, it shows the link with Copy and Open in browser.

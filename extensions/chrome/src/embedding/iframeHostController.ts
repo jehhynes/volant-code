@@ -10,7 +10,7 @@ export interface HostControllerDeps {
   reconcile(workItemId: number | null, urls: string[]): void;
   leave(): void;
   viewport(): { width: number; height: number };
-  /** The colour scheme the page shows, which the host's frames take; null for a page that names none. */
+  /** The color scheme the page shows, which the host's frames take; null for a page that names none. */
   scheme?(value: 'light' | 'dark' | null): void;
   /** The link tab whose frame has a navigation event's frame ID, or null (`IframeFrames.linkOf`). */
   linkOf(frameId: number): string | null;

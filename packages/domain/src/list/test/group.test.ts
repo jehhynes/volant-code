@@ -276,7 +276,7 @@ describe('sessionIcon', () => {
     expect(SESSION_ICONS[sessionIcon('failed')]).toBe(MARK_ICONS.failed);
     expect(SESSION_ICONS[sessionIcon('idle', null, true)]).toBe(MARK_ICONS.limited);
     expect(SESSION_ICONS[sessionIcon('ended')]).toBe('stop-circle');
-    // Colour only where the operator is needed, a limit holds the session, or it failed.
+    // Color only where the operator is needed, a limit holds the session, or it failed.
     expect(Object.entries(SESSION_TONES).filter(([, tone]) => tone !== 'muted')).toEqual([['question', 'attention'], ['permission', 'attention'], ['limited', 'attention'], ['failed', 'error']]);
     expect(Object.entries(MARK_TONES).filter(([, tone]) => tone !== 'muted').map(([mark]) => mark)).toEqual(['question', 'permission', 'send', 'blocked', 'failed', 'limited']);
     expect(SESSION_ICONS[sessionIcon(null)]).toBe('circle-slash');

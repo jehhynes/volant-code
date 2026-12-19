@@ -165,18 +165,18 @@ describe('pageActions', () => {
 
     expect(customized).toMatchObject({ clear: 'Reset', fields: [{ kind: 'line', text: 'Badge', note: 'Ticket title: Issue <2>' }, { kind: 'icon', value: 'rocket' }, { kind: 'letter', value: null }, { kind: 'color', value: 'green' }, { kind: 'check', value: true }] });
     expect(customized.fields[1]).toMatchObject({ shapes: expect.arrayContaining([['path', expect.objectContaining({ d: expect.any(String) as unknown })]]) as unknown });
-    // An icon alone, or a colour alone, offers Reset too.
+    // An icon alone, or a color alone, offers Reset too.
     expect(customize(item(3, { status: 'unstarted', color: 'teal' }))?.form?.clear).toBe('Reset');
     expect(customize(item(3, { status: 'unstarted', letter: 'R' }))?.form?.fields[2]).toEqual({ kind: 'letter', key: 'letter', value: 'R' });
     expect(customize(item(3, { status: 'unstarted', letter: 'R' }))?.form?.clear).toBe('Reset');
-    // A pinned work item's Reset keeps its pin and tile, so it is offered only with a tile and a name or colour to clear.
+    // A pinned work item's Reset keeps its pin and tile, so it is offered only with a tile and a name or color to clear.
     expect(customize(item(3, { status: 'unstarted', icon: 'rocket', pinnedAt: NOW }))?.form?.clear).toBeNull();
     expect(customize(item(3, { status: 'unstarted', letter: 'R', color: 'teal', pinnedAt: NOW }))?.form?.clear).toBe('Reset');
     expect(customize(item(3, { status: 'unstarted', color: 'teal', pinnedAt: NOW }))?.form?.clear).toBeNull();
 
     expect(sendsOn(open, 'customize', { text: '  Inbox badge ', icon: 'rocket', color: 'green', pinned: true })).toEqual({ event: { type: 'customize', workItemId: 1, name: 'Inbox badge', icon: 'rocket', color: 'green', pinned: true } });
     expect(sendsOn(open, 'customize', { icon: null, letter: 'R' })).toEqual({ event: { type: 'customize', workItemId: 1, icon: null, letter: 'R' } });
-    // Reset sends the box empty and no icon, letter or colour, and leaves the pin out; a field not sent stays as it is.
+    // Reset sends the box empty and no icon, letter or color, and leaves the pin out; a field not sent stays as it is.
     expect(sendsOn(open, 'customize', { text: '', icon: null, letter: null, color: null })).toEqual({ event: { type: 'customize', workItemId: 1, name: null, icon: null, letter: null, color: null } });
     expect(sendsOn(open, 'customize', {})).toEqual({ event: { type: 'customize', workItemId: 1 } });
 
@@ -216,13 +216,13 @@ describe('pageActions', () => {
         },
       },
     ]);
-    // Pin… sends the tile and colour with the pin, and nothing else it is sent.
+    // Pin… sends the tile and color with the pin, and nothing else it is sent.
     expect(sendsOn(loose, 'pin', { icon: 'bug', color: 'green' })).toEqual({ event: { type: 'customize', workItemId: 1, icon: 'bug', color: 'green', pinned: true } });
     expect(sendsOn(loose, 'pin', { letter: 'FX', text: 'Renamed', pinned: false })).toEqual({ event: { type: 'customize', workItemId: 1, letter: 'FX', pinned: true } });
     expect(pins(iconed)).toEqual([{ id: 'pin', label: 'Pin', icon: 'pin', group: 'notes', form: null }]);
     expect(pins(lettered)).toEqual([{ id: 'pin', label: 'Pin', icon: 'pin', group: 'notes', form: null }]);
     expect(sendsOn(iconed, 'pin', {})).toEqual({ event: { type: 'customize', workItemId: 3, pinned: true } });
-    // A Pin… form sent after another device gave the work item a tile keeps the tile and colour chosen in it.
+    // A Pin… form sent after another device gave the work item a tile keeps the tile and color chosen in it.
     expect(sendsOn(lettered, 'pin', { icon: 'bug', color: 'green' })).toEqual({ event: { type: 'customize', workItemId: 4, icon: 'bug', color: 'green', pinned: true } });
     expect(pins(pinned)).toEqual([{ id: 'unpin', label: 'Unpin', icon: 'pinned', group: 'notes', form: null }]);
     expect(sendsOn(pinned, 'unpin', {})).toEqual({ event: { type: 'customize', workItemId: 2, pinned: false } });

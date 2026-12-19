@@ -88,7 +88,7 @@ export function pluginApps(store: Store, environments: Pick<PageEnvironments, 'a
 
 export type PluginApps = ReturnType<typeof pluginApps>;
 
-/** An app's icon: its codicon, or its SVG path in the strip's icon colour. */
+/** An app's icon: its codicon, or its SVG path in the strip's icon color. */
 export function AppIcon({ icon }: { icon: PluginIcon }): VNode {
   if ('codicon' in icon) {
     return <span class={`codicon codicon-${icon.codicon}`} aria-hidden="true"></span>;

@@ -29,7 +29,7 @@
   }
   @media (hover: none), (pointer: coarse) { min-height: calc(var(--vc-space) * 13); }
   /* The head shows the type's icon before the title and when it changed after it. A file's tab shows what it is as a badge. A Markdown document, a state's and an artifact's or a file's alike (`md-doc`), is
-     typeset in the theme's colours. */
+     typeset in the theme's colors. */
   & .artifact-title { font-weight: var(--vc-weight-strong); }
 }
 .artifact-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: var(--vc-artifact-background);

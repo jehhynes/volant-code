@@ -324,7 +324,7 @@ export interface PageButton {
   command: string;
   label: string;
   primary?: boolean;
-  /** A removal, drawn in the danger colour at the page's end. */
+  /** A removal, drawn in the danger color at the page's end. */
   danger?: boolean;
   argument?: string;
   tip?: string;
@@ -354,7 +354,7 @@ export interface PageView {
   /** What the page is for, behind the info icon beside its title in the bar, or null. */
   lede: string | null;
   buttons: PageButton[];
-  /** Warnings that ask for the operator's action, in the warning colour; a fact is a row and an explanation an info icon's help. */
+  /** Warnings that ask for the operator's action, in the warning color; a fact is a row and an explanation an info icon's help. */
   notes: string[];
   errors: string[];
   message: string | null;

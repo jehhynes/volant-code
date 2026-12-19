@@ -1,4 +1,4 @@
-// The page's background images (Settings' Appearance): one picture per colour scheme in the Volant Code folder, each shown behind the page on every
+// The page's background images (Settings' Appearance): one picture per color scheme in the Volant Code folder, each shown behind the page on every
 // device while the device shows that scheme. The page uploads or removes each, and loads it by `BACKGROUND_IMAGE`'s address with its scheme and the
 // version its settings name, so each change reaches every page.
 import { COMMAND_MS, PAGE_COMMAND_PATH, UPLOAD_MS } from './route.js';

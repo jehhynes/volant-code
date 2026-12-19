@@ -1,5 +1,5 @@
 (function () {
-  // The colour scheme Appearance chose, as this device last saw it (shell/scheme.ts), so the boot screen and the page start in it.
+  // The color scheme Appearance chose, as this device last saw it (shell/scheme.ts), so the boot screen and the page start in it.
   try {
     var scheme = localStorage.getItem('volant.scheme');
     if (scheme === 'light' || scheme === 'dark') {

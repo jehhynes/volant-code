@@ -65,7 +65,7 @@ describe('screen blocks', () => {
 
     expect(screenBlocks(lines, bullet)).toEqual(["I'll run the PowerShell command that sleeps 10 seconds and prints the date."]);
 
-    // The row with its bullet drawn is no reply either, whatever its colour.
+    // The row with its bullet drawn is no reply either, whatever its color.
     const drawn = lines.map((line) => (line === '  Working… (ctrl+o to expand)' ? '● Working… (ctrl+o to expand)' : line));
 
     expect(screenBlocks(drawn, all)).toEqual(["I'll run the PowerShell command that sleeps 10 seconds and prints the date."]);
@@ -122,7 +122,7 @@ describe('screen blocks', () => {
     expect(unwrap(['```', '┌───┐', '│ a │', '└───┘', '```'])).toBe('```\n┌───┐\n│ a │\n└───┘\n```');
   });
 
-  it("tells a reply's bullet from a tool call's by its colour", () => {
+  it("tells a reply's bullet from a tool call's by its color", () => {
     expect(isReplyCell(cell({ rgb: 0xffffff }))).toBe(true);
     expect(isReplyCell(cell({ rgb: 0x4eba65 }))).toBe(false);
     expect(isReplyCell(cell({ rgb: 0xff6b80 }))).toBe(false);

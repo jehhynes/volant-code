@@ -251,7 +251,7 @@ describe('parseSettings', () => {
     expect(errors({ background: { light: { dim: 90, blur: 48 }, dark: { dim: 0, blur: 0 } } })).toEqual([]);
   });
 
-  it('reads the colour scheme as system, light or dark, system when unset, and refuses any other value or appearance key', () => {
+  it('reads the color scheme as system, light or dark, system when unset, and refuses any other value or appearance key', () => {
     const read = (web: unknown) => {
       const result = parseSettings(JSON.stringify({ web }), HARNESSES);
 

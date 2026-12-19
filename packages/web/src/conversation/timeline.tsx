@@ -700,7 +700,7 @@ export function askerOf(header: PageHeader | null, session: SessionView | null):
  * The row at the end of the timeline while the session is in a turn: "Starting…" or "Thinking…" with the spinner while it works on a reply, or
  * what its harness reads it does, such as "Bash: npm test";
  * while it waits on the operator in the terminal, "Waiting for your answer", "Waiting for permission" or "Waiting in the terminal" with a still
- * icon in the warning colour, and `who` asks there. A request the page answers, or the terminal's prompt drawn as a card (`prompted`), says
+ * icon in the warning color, and `who` asks there. A request the page answers, or the terminal's prompt drawn as a card (`prompted`), says
  * so itself, so no row repeats it (operator decision 2026-12-19).
  */
 export function turnRow(session: SessionView | null, awaiting: boolean, who: string, prompted = false): VNode | null {

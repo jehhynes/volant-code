@@ -325,7 +325,7 @@ describe('ending a session by closing its terminal', () => {
 });
 
 describe('snapshot', () => {
-  it('serializes the screen with its colours and the asked scrollback, with a revision that rises on output, input and resize', async () => {
+  it('serializes the screen with its colors and the asked scrollback, with a revision that rises on output, input and resize', async () => {
     const state = await started();
     const client = await HolderClient.connect({ port: state.port, token: TOKEN });
 
@@ -335,7 +335,7 @@ describe('snapshot', () => {
     const first = await client.snapshot('s1', 0);
 
     expect(first).toMatchObject({ cols: 20, rows: 3, rev: 1 });
-    // The green colour is kept, and the line scrolled off the screen is left out without scrollback.
+    // The green color is kept, and the line scrolled off the screen is left out without scrollback.
     expect(first.data).toContain('\u001b[32m● done');
     expect(first.data).not.toContain('alpha');
     expect((await client.snapshot('s1', 10)).data).toContain('alpha');

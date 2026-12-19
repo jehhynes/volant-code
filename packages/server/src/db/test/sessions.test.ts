@@ -260,7 +260,7 @@ describe('SessionQueries', () => {
     const sessions = new SessionQueries(db, recorder());
 
     expect(() => sessions.updateSession('s9', { state: 'idle' })).toThrow('No sessions row with id s9.');
-    expect(() => sessions.updateSession('s9', { colour: 'red' } as Partial<Session>)).toThrow('The sessions table has no column colour.');
+    expect(() => sessions.updateSession('s9', { color: 'red' } as Partial<Session>)).toThrow('The sessions table has no column color.');
   });
 
   it('fails reading a stored session that does not hold one, rather than returning it', () => {

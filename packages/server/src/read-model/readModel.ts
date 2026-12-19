@@ -200,7 +200,7 @@ export function pageHeader(
 }
 
 /**
- * Project `key` as the page names it: its key, its name, the ID of its managing environment, null when left out, and its tile's colour and
+ * Project `key` as the page names it: its key, its name, the ID of its managing environment, null when left out, and its tile's color and
  * abbreviation where set; null for a key settings do not name.
  */
 export function pageProject(projects: Readonly<Record<string, ProjectSettings>>, key: string): PageProject | null {

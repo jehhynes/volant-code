@@ -126,7 +126,7 @@ function Details({ details, retry }: { details: ContextDetailsState; retry: () =
 }
 
 /**
- * The context meter: an icon button with a ring that fills, in the description colour at every level, with the share of the context window in
+ * The context meter: an icon button with a ring that fills, in the description color at every level, with the share of the context window in
  * use, dashed while the size or the window is unknown; its tooltip and accessible name say the share and the space left. A click opens its
  * dialog: the headline from the session's view, the details the composer reads as it opens (none for a harness that reports no context,
  * `unreported`), and, for a session the composer can talk to (`compact`), Compact… at the foot, whose confirm replaces the foot before `/compact`

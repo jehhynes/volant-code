@@ -1,4 +1,4 @@
-// VS Code's colour themes on this computer, for Import VS Code theme…: the themes in the extensions VS Code, VS Code Insiders and VSCodium
+// VS Code's color themes on this computer, for Import VS Code theme…: the themes in the extensions VS Code, VS Code Insiders and VSCodium
 // installed and ship, and a theme file read as VS Code reads it, JSONC with its `include` chain resolved.
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
@@ -44,7 +44,7 @@ export function readJsonc(path: string): Record<string, unknown> {
   return value;
 }
 
-/** An extension's colour themes: its ID, version and each theme's label, `id`, uiTheme and absolute path, labels taken from package.nls.json. */
+/** An extension's color themes: its ID, version and each theme's label, `id`, uiTheme and absolute path, labels taken from package.nls.json. */
 function extensionThemes(folder: string): { extension: string; version: string; themes: { label: string; settingsId: string; scheme: BackgroundScheme; path: string }[] } | null {
   let manifest: Record<string, unknown>;
 
@@ -157,7 +157,7 @@ function usedThemes(product: Product, { home, platform, env }: VsCodePlaces): st
 
 const GROUPS = ['used', 'installed', 'built-in'] as const;
 
-/** Every colour theme of VS Code, VS Code Insiders and VSCodium on this computer, those their settings choose first, and the folders read. */
+/** Every color theme of VS Code, VS Code Insiders and VSCodium on this computer, those their settings choose first, and the folders read. */
 export function findVsCodeThemes(home: string, env: Record<string, string | undefined>, platform: NodeJS.Platform = process.platform): { themes: VsCodeThemeView[]; searched: string[] } {
   const places: VsCodePlaces = { home, platform, env };
   const themes: VsCodeThemeView[] = [];
@@ -211,13 +211,13 @@ export interface ReadTheme {
   label: string;
   /** The contributing extension and version, and the file. */
   source: string;
-  /** Whether it has token colours: none, or a .tmTheme file's, leave code in 2026's colours. */
+  /** Whether it has token colors: none, or a .tmTheme file's, leave code in 2026's colors. */
   tokens: boolean;
   notes: string[];
 }
 
 /**
- * Reads a VS Code colour theme file as VS Code does: JSONC, each `include` read relative to the file naming it, a child's colours over its
+ * Reads a VS Code color theme file as VS Code does: JSONC, each `include` read relative to the file naming it, a child's colors over its
  * parent's and its parent's `tokenColors` first. Its `type`, else its extension's `uiTheme`, makes it light or dark. Throws naming the file
  * that cannot be read, a missing include or an include cycle.
  */

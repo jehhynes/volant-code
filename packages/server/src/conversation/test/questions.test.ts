@@ -525,18 +525,18 @@ describe('Questions', { timeout: 20_000 }, () => {
 
       // The operator worked in q1, whose questions are then all answered; a lone letter goes to the open card q2.
       expect((await draft('reply:q1', { step: 'port-choice', picks: { 'port-choice': { letters: ['A'], other: null } } })).status).toBe(200);
-      ask(store, 'q2', '1. Which colour? {#colour-choice}\n   - A) Red\n   - B) Blue');
+      ask(store, 'q2', '1. Which color? {#color-choice}\n   - A) Red\n   - B) Blue');
       await sendVia(service, body(mine.key, { text: undefined, answers: [card(), card({ slug: 'keep-route', letters: ['A'] })] }));
-      expect(questions.currentQuestion('s2')).toMatchObject({ card: 'reply:q2', slug: 'colour-choice' });
+      expect(questions.currentQuestion('s2')).toMatchObject({ card: 'reply:q2', slug: 'color-choice' });
 
       // A pick moves to the same question asked again when its options match.
-      expect((await draft('reply:q2', { step: 'colour-choice', picks: { 'colour-choice': { letters: ['B'], other: null } } })).status).toBe(200);
-      ask(store, 'q3', '1. Which colour, really? {#colour-choice}\n   - A) Red\n   - B) Blue');
-      expect(questions.view('s2').drafts['reply:q3']).toEqual({ step: null, picks: { 'colour-choice': { letters: ['B'], other: null } } });
-      ask(store, 'q4', '1. Which colour now? {#colour-choice}\n   - A) Green\n   - B) Grey');
+      expect((await draft('reply:q2', { step: 'color-choice', picks: { 'color-choice': { letters: ['B'], other: null } } })).status).toBe(200);
+      ask(store, 'q3', '1. Which color, really? {#color-choice}\n   - A) Red\n   - B) Blue');
+      expect(questions.view('s2').drafts['reply:q3']).toEqual({ step: null, picks: { 'color-choice': { letters: ['B'], other: null } } });
+      ask(store, 'q4', '1. Which color now? {#color-choice}\n   - A) Green\n   - B) Grey');
       expect(questions.view('s2').drafts['reply:q4']).toBeUndefined();
 
-      expect(await sendVia(service, body(mine.key, { opId: 'op-9', text: undefined, answers: [card({ card: 'reply:q4', slug: 'colour-choice', letters: [], other: 'x'.repeat(9_990) })] }))).toEqual({ status: 409, body: { error: 'The answers are longer than 10,000 characters.' } });
+      expect(await sendVia(service, body(mine.key, { opId: 'op-9', text: undefined, answers: [card({ card: 'reply:q4', slug: 'color-choice', letters: [], other: 'x'.repeat(9_990) })] }))).toEqual({ status: 409, body: { error: 'The answers are longer than 10,000 characters.' } });
     });
 
     it('keeps a card\'s draft while its answer is being sent, so an answer that comes back not sent keeps its picks', async () => {

@@ -1,6 +1,6 @@
 # Volant Code icons
 
-The Volant Code icon is a rounded cobalt tile with a white V and a brace point at the middle of each side. The tile's gradient runs from #4C7BF9 at the top to #2F5EEA at the bottom; the flat colour is #3B6CF6 and the dark ink #101828.
+The Volant Code icon is a rounded cobalt tile with a white V and a brace point at the middle of each side. The tile's gradient runs from #4C7BF9 at the top to #2F5EEA at the bottom; the flat color is #3B6CF6 and the dark ink #101828.
 
 [generate.mjs](generate.mjs) draws the tile with brace points for each size and writes the files it makes; `node assets/brand/generate.mjs` runs it, with Chrome. Each size is drawn for itself, not scaled from another:
 

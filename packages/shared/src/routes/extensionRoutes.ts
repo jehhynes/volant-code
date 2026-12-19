@@ -82,7 +82,7 @@ export interface BoardTicket {
   /** The row's mark, or null when the row shows none. */
   mark: Mark | null;
   snoozed: boolean;
-  /** The list row's stripe, which colours the pill: null when the row has none. */
+  /** The list row's stripe, which colors the pill: null when the row has none. */
   stripe: 'error' | 'warning' | 'turn' | null;
   /** The URLs of the ticket's links, so a pull request page finds its ticket. */
   links: string[];

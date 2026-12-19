@@ -53,7 +53,7 @@ describe('linkView', () => {
     expect(linkView(kinds, 'https://github.com/acme/app/pull/63/files', context)).toEqual({ kind: 'pr', rowLabel: 'PR #63', badge: '63', glyph: '\u{ea64}', tabLabel: '#63', color: null });
   });
 
-  it("draws a pull request's and an issue's icon in GitHub's colour for its state", () => {
+  it("draws a pull request's and an issue's icon in GitHub's color for its state", () => {
     const look = (url: string, state: NonNullable<LinkContext['state']>) => {
       const { glyph, color } = linkView(kinds, url, { ...context, state });
 

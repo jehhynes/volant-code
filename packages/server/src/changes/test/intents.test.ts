@@ -36,7 +36,7 @@ const PATCH = [
   '',
 ].join('\n');
 
-const FACTS = { label: 'All changes since the base', title: 'Colour links', commits: ['abc1234 feat: colour links'] };
+const FACTS = { label: 'All changes since the base', title: 'Color links', commits: ['abc1234 feat: color links'] };
 
 describe('parseBlocks and classify', () => {
   it('reads each run of changed lines with the unchanged lines around it, joined to the block before in one hunk', () => {
@@ -95,7 +95,7 @@ describe('message', () => {
     const text = message(FACTS, files, classify(files));
 
     expect(text).toMatchObject({ cut: false });
-    expect('text' in text && text.text).toContain('Work item: "Colour links"');
+    expect('text' in text && text.text).toContain('Work item: "Color links"');
     expect('text' in text && text.text).toContain('[C3] package-lock.json: generated, not shown');
     expect(cutLine(`-${'a'.repeat(300)}X${'b'.repeat(300)}`, `+${'a'.repeat(300)}Y${'b'.repeat(300)}`)).toBe(`-…${'a'.repeat(80)}X${'b'.repeat(80)}…`);
     expect(cutLine(`+${'a'.repeat(300)}`, undefined)).toHaveLength(301);
@@ -180,7 +180,7 @@ describe('intentsOf', () => {
     const placed: Placed = {
       intents: [
         { id: 1, title: 'Read states', summary: '', risk: 'high' },
-        { id: 2, title: 'Colour links', summary: '', risk: 'low' },
+        { id: 2, title: 'Color links', summary: '', risk: 'low' },
       ],
       byHash: new Map([
         [first!.hash, 1],
@@ -190,7 +190,7 @@ describe('intentsOf', () => {
       audit: { missing: 1, duplicated: 0, invented: 0 },
     };
     const { intents, notGrouped } = intentsOf(files, placed);
-    const [ungrouped, read, colour] = intents;
+    const [ungrouped, read, color] = intents;
 
     expect(notGrouped).toBe(1);
     expect(ungrouped).toMatchObject({ id: 0, title: 'Not grouped', blocks: 1, parts: [{ path: 'package-lock.json', at: 1, of: 1 }] });
@@ -202,7 +202,7 @@ describe('intentsOf', () => {
       blocks: 1,
       parts: [{ path: 'a.ts', patch: ['diff --git a/a.ts b/a.ts', '--- a/a.ts', '+++ b/a.ts', '@@ -1,5 +1,5 @@', ' l1', ' l2', ' l3', '-old4', '+new4', ' l5', ''].join('\n'), additions: 1, deletions: 1, at: 1, of: 2 }],
     });
-    expect(colour!.parts[0]).toMatchObject({ path: 'a.ts', patch: expect.stringContaining('@@ -5,5 +5,5 @@\n l5\n-old6\n+new6\n l7\n l8\n l9\n'), at: 2, of: 2 });
-    expect(colour!.parts[1]).toMatchObject({ path: 'new.ts', patch: expect.stringContaining('new file mode 100644\n--- /dev/null\n+++ b/new.ts\n@@ -0,0 +1,2 @@\n+x = "one"\n+y = 2\n') });
+    expect(color!.parts[0]).toMatchObject({ path: 'a.ts', patch: expect.stringContaining('@@ -5,5 +5,5 @@\n l5\n-old6\n+new6\n l7\n l8\n l9\n'), at: 2, of: 2 });
+    expect(color!.parts[1]).toMatchObject({ path: 'new.ts', patch: expect.stringContaining('new file mode 100644\n--- /dev/null\n+++ b/new.ts\n@@ -0,0 +1,2 @@\n+x = "one"\n+y = 2\n') });
   });
 });

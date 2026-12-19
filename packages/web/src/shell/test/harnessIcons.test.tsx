@@ -5,12 +5,12 @@ import { html } from '../../test/html.js';
 const harnessMark = (harness: string | null | undefined, mark: Parameters<typeof HarnessMark>[0]['mark'], className?: string): string => html(<HarnessMark harness={harness} mark={mark} {...(className === undefined ? {} : { class: className })} />);
 
 describe('the harness marks', () => {
-  it("draws each harness's own mark from its descriptor in the text colour, named for screen readers and tooltips", () => {
+  it("draws each harness's own mark from its descriptor in the text color, named for screen readers and tooltips", () => {
     const icons = { Claude: 'M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122z', Codex: 'M13.798 23.976a5.7 5.7 0 0 1-2.26-.456 6.1 6.1 0 0 1-1.903-1.27 5.7 5.7 0 0 1-1.88.311z' };
     const claude = harnessMark('claude', { label: 'Claude', icon: icons.Claude });
     const codex = harnessMark('codex', { label: 'Codex', icon: icons.Codex });
 
-    // Each mark is one image named by its harness, its drawing hidden from screen readers and filled with the text colour alone.
+    // Each mark is one image named by its harness, its drawing hidden from screen readers and filled with the text color alone.
     const read = (markup: string) => ({
       span: /^<span ([^>]*)>/.exec(markup)?.[1],
       svg: /<svg ([^>]*)>/.exec(markup)?.[1],
@@ -31,7 +31,7 @@ describe('the harness marks', () => {
 
   });
 
-  it('uses the light and dark colours supplied with a mark', () => {
+  it('uses the light and dark colors supplied with a mark', () => {
     const mark = { label: 'Acme', icon: 'M0 0', color: { light: '#112233', dark: '#aabbcc' } };
     expect(harnessMark('acme', mark)).toContain('light-dark(#112233, #aabbcc)');
     expect(harnessMark('acme', { ...mark, color: { light: 'red; display:none', dark: '#aabbcc' } })).not.toContain('style=');

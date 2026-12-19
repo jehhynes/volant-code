@@ -1,6 +1,6 @@
 /* The composer (composer.tsx): its box and footer, attachments, the mic, the @ and / menu, the
    questions-waiting chip, a draft's row of chips, and the notes above it. The fill is lifted off the side bar by 7% of the foreground in dark themes,
-   halfway between the side bar and the input colour of Dark Modern and level with neither, and takes the input colour in light ones, white on the
+   halfway between the side bar and the input color of Dark Modern and level with neither, and takes the input color in light ones, white on the
    conversation's grey, as 2026 Light's chat input is. */
 :root {
   --vc-composer-background: light-dark(var(--vc-input), color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 7 / 14), var(--vc-chrome)));
@@ -13,13 +13,13 @@
   & .send { color: var(--vc-button-foreground); background: var(--vc-button);
     @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-hover); } }
   }
-  /* Stop: a quiet grey fill with only the square in the error colour, the one red that keeps 3:1 contrast on these greys in both themes. */
+  /* Stop: a quiet grey fill with only the square in the error color, the one red that keeps 3:1 contrast on these greys in both themes. */
   & .send.stop { color: var(--vc-error); background: var(--vc-hover);
     @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-selection); } }
     &:active:not(:disabled) { background: var(--vc-selection); }
   }
 }
-/* What Send will do besides send, as a choice the model chip holds: a quiet band at the top of the composer, its key word in the text colour,
+/* What Send will do besides send, as a choice the model chip holds: a quiet band at the top of the composer, its key word in the text color,
    Undo at its right. */
 .composer-ahead { display: flex; align-items: center; gap: var(--vc-gap-inline); min-width: 0; padding: var(--vc-space) var(--vc-card-padding-x); border-bottom: 0.5px solid var(--vc-composer-border); color: var(--vc-muted); font-size: var(--vc-text-secondary);
   & > .codicon { flex: none; }
@@ -46,7 +46,7 @@
 .composer .send.send-text { width: auto; padding: 0 calc(var(--vc-space) * 3); font: inherit; }
 
 /* The context meter: a ring in the footer's controls, drawn as Claude Code's context indicator is, its track the
-   text colour at 15% and its arc the secondary text colour at every level; an unknown size shows a dashed track. Its dialog opens above it on
+   text color at 15% and its arc the secondary text color at every level; an unknown size shows a dashed track. Its dialog opens above it on
    the glass: the headline, its bar grey like the ring, then the details, a shimmer while they load. */
 .context-meter { position: relative; display: flex; flex: none; }
 .context-ring svg { display: block; width: var(--vc-icon-large); height: var(--vc-icon-large); }
@@ -248,7 +248,7 @@
 .composer-mic { position: relative; display: flex; flex: none; }
 /* The composer's mic is pressed and held as the hold-to-talk button is (composerFeature.tsx): the press is its alone, with no scrolling,
    text selection or long-press menu. Held, it keeps its on look and a ring around it; slid away, the cancel look: a close mark in the error
-   colour. Its line says what the release does: left of the mic, over the footer's free room; on a phone, whose composer is one row, above
+   color. Its line says what the release does: left of the mic, over the footer's free room; on a phone, whose composer is one row, above
    the composer, ending at the mic's right edge. */
 .composer-mic .mic { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   &.held { box-shadow: inset 0 0 0 1px var(--vc-selected), 0 0 0 calc(var(--vc-space) * 1) color-mix(in srgb, var(--vc-selected) 35%, transparent); }
@@ -286,8 +286,8 @@
    the terminal (console.ts sets --vc-console-keys-top). Its host is the page's own, fixed to the screen and no taller than 0, over the panes,
    the sashes and the install invitation, under the bars' menus, the drawer and dialogs (shell.css); its band starts right of the icon strip,
    so its line never covers the strip. See-through while idle, so what is behind shows; dimmed and grey while it cannot take a hold; held,
-   from the press's first frame, solid in the button colour, a little larger, with a ring around it, the mic pulsing as the composer's does
-   while it listens; slid away, the cancel look: a close mark in the error colour. Its line ends beside the button and grows to the left, one
+   from the press's first frame, solid in the button color, a little larger, with a ring around it, the mic pulsing as the composer's does
+   while it listens; slid away, the cancel look: a close mark in the error color. Its line ends beside the button and grows to the left, one
    line whose newest words stay at its right end, the words that may still change in italics as in the composer. The press takes an
    invisible zone (the button element, .hold-talk) around the round button (.hold-talk-disc): a square of twice the button's size in the
    corner, from the screen's right edge and the host's bottom, never over the console's keys bar, which the host stays above. On a touch

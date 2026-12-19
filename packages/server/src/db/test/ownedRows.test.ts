@@ -68,7 +68,7 @@ const ROWS = `
   INSERT INTO artifactFolderMoves (workItemId) VALUES (1), (2);
   INSERT INTO checkpoints (sessionId, transcript, offset) VALUES ('z1', 'D:/t/z1.jsonl', 10), ('s2', 'D:/t/s2.jsonl', 20);
   INSERT INTO questionCarry (sessionId, records) VALUES ('z1', '[]'), ('s2', '[]');
-  INSERT INTO questionDismissals (sessionId, replyId, slug, at) VALUES ('z1', 'r1', 'port', 7), ('z1', 'r1', 'colour', 7), ('s2', 'r2', 'route', 7);
+  INSERT INTO questionDismissals (sessionId, replyId, slug, at) VALUES ('z1', 'r1', 'port', 7), ('z1', 'r1', 'color', 7), ('s2', 'r2', 'route', 7);
   INSERT INTO doneChecks (sessionId) VALUES ('a1'), ('s2');
   INSERT INTO sessionCredentials (sessionId, hash, launchId) VALUES ('z1', 'h1', 'L1'), ('s2', 'h2', 'L2');
   INSERT INTO pageTabs (workItemId, tab) VALUES (1, 'console'), (2, 'browser');
@@ -185,7 +185,7 @@ describe('rows a work item owns', () => {
       messages: ['m1'],
       pageTabs: ['1'],
       questionCarry: ['z1'],
-      questionDismissals: ['z1/colour', 'z1/port'],
+      questionDismissals: ['z1/color', 'z1/port'],
       replies: ['r1'],
       sessionCredentials: ['z1'],
       sessions: ['a1', 'z1'],

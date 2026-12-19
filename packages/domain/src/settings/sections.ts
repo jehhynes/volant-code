@@ -123,7 +123,7 @@ export const WEB_FIELDS: readonly Field[] = [
   },
 ];
 
-/** `web.appearance`: the colour scheme every device shows. */
+/** `web.appearance`: the color scheme every device shows. */
 export const APPEARANCE_FIELDS: readonly Field[] = [
   {
     key: 'scheme',
@@ -136,7 +136,7 @@ export const APPEARANCE_FIELDS: readonly Field[] = [
   },
 ];
 
-/** `web.appearance.theme.light` and `.dark`: the theme each colour scheme shows by ID; empty for 2026's. */
+/** `web.appearance.theme.light` and `.dark`: the theme each color scheme shows by ID; empty for 2026's. */
 export const THEME_FIELDS: readonly Field[] = BACKGROUND_SCHEMES.map((scheme) => ({
   key: scheme,
   label: 'Theme',
@@ -146,7 +146,7 @@ export const THEME_FIELDS: readonly Field[] = BACKGROUND_SCHEMES.map((scheme) =>
 }));
 
 /**
- * `web.background.light` and `web.background.dark`: how each colour scheme's background image shows behind the page on every device. The
+ * `web.background.light` and `web.background.dark`: how each color scheme's background image shows behind the page on every device. The
  * defaults keep muted text readable over a light or a dark picture (theme.test.ts); lower values show more of it.
  */
 export const BACKGROUND_FIELDS: readonly Field[] = [

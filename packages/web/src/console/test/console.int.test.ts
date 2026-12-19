@@ -240,14 +240,14 @@ describe("the console's stream", () => {
   });
 });
 
-describe("the console's colours", () => {
+describe("the console's colors", () => {
   afterEach(() => {
     applyScheme('system');
     vi.unstubAllGlobals();
     document.documentElement.removeAttribute('style');
   });
 
-  it("takes the page's terminal colours for the scheme, with VS Code's minimum contrast only in the light one", () => {
+  it("takes the page's terminal colors for the scheme, with VS Code's minimum contrast only in the light one", () => {
     systemScheme(false).set(false);
 
     const { host, term } = mounted();
@@ -256,14 +256,14 @@ describe("the console's colours", () => {
     expect(term.created.theme).toMatchObject({ background: '#181818', cursorAccent: '#181818', foreground: '#CCCCCC', red: '#CD3131', white: '#E5E5E5', brightBlue: '#777777' });
     expect(term.created.minimumContrastRatio).toBe(1);
     expect(host.querySelector('style')!.textContent).toBe('');
-    // The console's box and its pane are drawn on the terminal's background, in the page's scheme, with no colours of its own.
+    // The console's box and its pane are drawn on the terminal's background, in the page's scheme, with no colors of its own.
     expect(css).toMatch(/\.console \{[^}]*background: var\(--vc-terminal-background\);/);
     expect(css).toMatch(/\.scroll\.console-pane \{[^}]*background: var\(--vc-terminal-background\);/);
     expect(/\.console \{([^}]*)\}/.exec(css)?.[1]).not.toMatch(/color-scheme|--vc-[\w-]+:|#[0-9a-f]{6}/i);
     expect(css).toContain(`.console .xterm .xterm-scrollable-element > .scrollbar.vertical { width: ${XTERM_SCROLLBAR_PX}px !important;`);
   });
 
-  it("writes the program's colours as drawn in the dark scheme, and the harness's light theme colours in the light one", async () => {
+  it("writes the program's colors as drawn in the dark scheme, and the harness's light theme colors in the light one", async () => {
     systemScheme(true).set(true);
 
     const { term, source } = mounted();
@@ -277,7 +277,7 @@ describe("the console's colours", () => {
     expect(term.created.minimumContrastRatio).toBe(4.5);
   });
 
-  it('uses an unfamiliar terminal colour map and refuses a malformed one', async () => {
+  it('uses an unfamiliar terminal color map and refuses a malformed one', async () => {
     systemScheme(true).set(true);
     const { term, source } = mounted();
     source().emit('terminal', { lightColors: { text: { '#123456': '#654321' }, background: {} } });
@@ -293,7 +293,7 @@ describe("the console's colours", () => {
     expect(term.written).toEqual(['\u001b[38;2;101;67;33mcustom']);
   });
 
-  it('rewrites a colour cut between two chunks once the second completes it, and writes what is held back before an exit note', async () => {
+  it('rewrites a color cut between two chunks once the second completes it, and writes what is held back before an exit note', async () => {
     systemScheme(true).set(true);
 
     const { term, source } = mounted();
@@ -310,7 +310,7 @@ describe("the console's colours", () => {
     expect(term.written[3]).toContain('The session exited with code 0.');
   });
 
-  it("switches live with the system's scheme, drawing a streaming session again from a new replay in the new colours", async () => {
+  it("switches live with the system's scheme, drawing a streaming session again from a new replay in the new colors", async () => {
     const scheme = systemScheme(false);
 
     scheme.set(false);
@@ -321,12 +321,12 @@ describe("the console's colours", () => {
     first.emit('data', { data: DARK_DRAWN });
     await rendered();
     scheme.set(true);
-    // The old stream closes, the screen clears after what it already wrote, and the new stream's replay is drawn in light colours.
+    // The old stream closes, the screen clears after what it already wrote, and the new stream's replay is drawn in light colors.
     expect(first.closed).toBe(true);
     expect(source()).not.toBe(first);
     expect(term.options.theme).toMatchObject({ background: '#F8F8F8', white: '#555555' });
     expect(term.options.minimumContrastRatio).toBe(4.5);
-    // Dim text takes the light scheme's dim colours, for the default colour and the 256 numbered ones.
+    // Dim text takes the light scheme's dim colors, for the default color and the 256 numbered ones.
     expect(host.querySelector('style')!.textContent!.split('\n')).toHaveLength(257);
     first.emit('data', { data: 'late' });
     await rendered();
@@ -360,7 +360,7 @@ describe("the console's colours", () => {
     const first = source();
 
     applyScheme('light');
-    // As at a change of the system's scheme, the stream is drawn again from a new replay in light colours.
+    // As at a change of the system's scheme, the stream is drawn again from a new replay in light colors.
     expect(first.closed).toBe(true);
     expect(term.options.minimumContrastRatio).toBe(4.5);
     source().emit('terminal', TERMINAL);
@@ -394,7 +394,7 @@ describe("the console's colours", () => {
     expect(scheme.listeners).toHaveLength(0);
   });
 
-  it('keeps an ended console on screen at a scheme change, taking only the new colours, and Reconnect draws it in them', async () => {
+  it('keeps an ended console on screen at a scheme change, taking only the new colors, and Reconnect draws it in them', async () => {
     const scheme = systemScheme(false);
 
     scheme.set(false);

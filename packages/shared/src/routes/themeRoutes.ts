@@ -13,7 +13,7 @@ export interface ThemeProblemView {
   message: string;
 }
 
-/** A pair of the theme's colours under its contrast minimum: what it is, its ratio and minimum, and the two variables. */
+/** A pair of the theme's colors under its contrast minimum: what it is, its ratio and minimum, and the two variables. */
 export interface ThemeContrastView {
   label: string;
   ratio: number;
@@ -24,7 +24,7 @@ export interface ThemeContrastView {
 
 /**
  * A theme a select offers: its ID, name and scheme; `preset` for a bundled one, else a file in the themes folder at `path`, which a bundled one
- * of the same ID gives way to; how many of the page's VS Code colours it sets; the error that rejects it, the lines skipped, its token file's
+ * of the same ID gives way to; how many of the page's VS Code colors it sets; the error that rejects it, the lines skipped, its token file's
  * problem, and its contrast failures.
  */
 export interface ThemeView {
@@ -81,7 +81,7 @@ export const THEME_COPY: Route<{ id: string }, { copied: true }> = {
   timeoutMs: COMMAND_MS,
 };
 
-/** A colour theme found in VS Code's extensions on the environment's computer: what Import VS Code theme… lists. */
+/** A color theme found in VS Code's extensions on the environment's computer: what Import VS Code theme… lists. */
 export interface VsCodeThemeView {
   label: string;
   /** The theme file's path, which Import reads. */

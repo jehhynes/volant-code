@@ -31,7 +31,7 @@ function groups(answer: (asked: Asked) => Promise<OneShotResult> = async (asked)
     git: nodeGit,
     store: { grouping: (id, worktree, range) => stored.get(`${id} ${worktree} ${range}`) ?? null, setGrouping: (id, worktree, range, grouping) => void stored.set(`${id} ${worktree} ${range}`, grouping) },
     call: (input) => (asked.push(input), { model: 'Sonnet 5.5', answer: answer(input) }),
-    title: () => 'Colour links',
+    title: () => 'Color links',
     changed,
     now: () => 1_000,
     log: () => undefined,
@@ -70,7 +70,7 @@ describe('IntentGroups', gitTimeout, () => {
     expect(await service.group(1, repo.root, NO_BASES)).toBeNull();
     await vi.waitFor(() => expect(stored.size).toBe(1));
 
-    expect(asked[0]!.message).toContain('Work item: "Colour links"');
+    expect(asked[0]!.message).toContain('Work item: "Color links"');
     expect((await service.view(1, repo.root, NO_BASES)).body).toMatchObject({ grouping: { model: 'Sonnet 5.5', notGrouped: 0, intents: [{ id: 1, title: 'Edit the lines', blocks: 3 }] } });
     expect(service.summary(1, repo.root, { view: { from: 'base', to: 'worktree' } } as never)).toEqual({ intents: 1, high: 0 });
     // Only All changes is grouped: another range's list names no grouping.

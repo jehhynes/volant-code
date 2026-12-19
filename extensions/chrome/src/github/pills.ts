@@ -47,7 +47,7 @@ function pill(doc: Document, ticket: BoardTicket): HTMLElement {
   element.setAttribute('role', 'link');
   element.dataset['volantGroup'] = ticket.snoozed ? 'snoozed' : ticket.group;
 
-  // The list row's stripe colour: error, warning or turn.
+  // The list row's stripe color: error, warning or turn.
   if (ticket.stripe != null) {
     element.dataset['volantTone'] = ticket.stripe;
   }
@@ -137,7 +137,7 @@ function update(pill: Element, wanted: Element): void {
 
 /**
  * Puts a pill after the issue reference in each loaded card's header and each table row's title, with the list row's mark and
- * the playbook Volant Code chose, coloured as the list row's stripe. A pill that matches its ticket is left alone, so a
+ * the playbook Volant Code chose, colored as the list row's stripe. A pill that matches its ticket is left alone, so a
  * pass that changes nothing makes no mutation, and one whose ticket changed is updated in place.
  */
 export function applyPills(root: ParentNode, tickets: ReadonlyMap<string, BoardTicket>): void {

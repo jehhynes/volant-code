@@ -1,5 +1,5 @@
 /* The Changes tab: its tab first in the strip after Agent, its bar above the diffs, and its Go to menu under the bar, as
-   wide as a path needs up to the pane's width. Status letters and counts take the git colours (theme.css). */
+   wide as a path needs up to the pane's width. Status letters and counts take the git colors (theme.css). */
 /* The bar above the diffs, on the pane's surface, one row at every width: the worktree chip, which shows and hides the tree, Go to, the
    range, then View options at its end; a failed read's note wraps under them. */
 /* A size container, for its menus' widths; a stacking context too, raised so its menu lies over the diffs. */
@@ -110,7 +110,7 @@
 .tab.diff-tab { box-sizing: border-box;
   & .tab-label { overflow: hidden; text-overflow: ellipsis; }
 }
-/* The Changes tab's pane: the diff viewer alone, which scrolls itself, in VS Code's editor font and diff editor colours; each file's own header
+/* The Changes tab's pane: the diff viewer alone, which scrolls itself, in VS Code's editor font and diff editor colors; each file's own header
    names it and holds the page's controls for it (.diff-slot). A file view lies over the diffs, so they keep their place for Back. */
 .diff-pane { display: flex; flex-direction: column; padding: 0 !important; overflow: hidden !important; }
 .diff-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0;
@@ -276,7 +276,7 @@
 .tree-item.status-C .tree-label, .tree-status.status-C { color: var(--vc-git-conflict); }
 /* What git ignores, in VS Code's gitDecoration.ignoredResourceForeground. */
 .tree-item.ignored .tree-label { color: var(--vc-git-ignored); }
-/* Keep the selected row's label and secondary text readable over selection fills; status letters keep their git colours. */
+/* Keep the selected row's label and secondary text readable over selection fills; status letters keep their git colors. */
 .tree-item.selected .tree-label { color: var(--vc-selection-foreground); }
 .tree-item.selected .tree-sub { color: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-selection-foreground)); }
 .tree-section-head { margin-top: var(--vc-space); border-top: 1px solid var(--vc-border); }
@@ -392,7 +392,7 @@
 .worktree-dot { flex: none; width: calc(var(--vc-space) * 2); height: calc(var(--vc-space) * 2); border-radius: 50%; background: var(--vc-attention-badge); }
 .worktree-tag { flex: none; padding: 0 var(--vc-space); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-small); font-size: var(--vc-text-caption); line-height: calc(var(--vc-space) * 3.5); color: var(--vc-muted); }
 .tree-item.worktree-row.selected .worktree-tag { color: inherit; }
-/* Ahead and behind beside a worktree's branch (REPOSITORIES and the browser): unpushed in the accent, behind in the warning colour. */
+/* Ahead and behind beside a worktree's branch (REPOSITORIES and the browser): unpushed in the accent, behind in the warning color. */
 .ab { flex: none; align-self: center; margin-right: var(--vc-space); font-size: var(--vc-text-caption); color: var(--vc-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ab .up { color: var(--vc-accent); }
 .ab .down { color: var(--vc-warning); }
@@ -403,7 +403,7 @@
 .tree-item.push-group > .push-count { align-self: center; margin-right: calc(var(--vc-space) * 1.5); }
 /* Outgoing's count asks for attention, so it takes the accent badge; the other counts are list.css's neutral pill. */
 .push-count.out { color: var(--vc-badge-foreground); background: var(--vc-badge); }
-/* The upstream's row: its ref, then ahead and behind as of the last fetch; behind takes the warning colour. */
+/* The upstream's row: its ref, then ahead and behind as of the last fetch; behind takes the warning color. */
 .tree-item.upstream .codicon.up-icon { flex: none; color: var(--vc-muted); }
 .tree-item.upstream .tree-sub .warn { color: var(--vc-warning); }
 .tree-note.outgoing-note { color: var(--vc-muted); }
@@ -438,7 +438,7 @@
   & + .tree-search { margin-top: calc(var(--vc-space) * 2); }
 }
 :where(html.phone) .tree-scrim { display: block; position: absolute; left: 0; right: 0; bottom: 0; z-index: calc(var(--vc-z-changes-tree) - 1); background: var(--vc-backdrop); }
-/* Grouped by intent (intents.tsx): the outline's head with its action, and a Medium or High badge in the warning or error colour, in the outline
+/* Grouped by intent (intents.tsx): the outline's head with its action, and a Medium or High badge in the warning or error color, in the outline
    and in each intent's heading in the diffs. */
 .intent-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-icon) calc(var(--vc-space) * 2); padding: var(--vc-space) calc(var(--vc-space) * 2.5) var(--vc-space) calc(var(--vc-space) * 6); color: var(--vc-muted); font-size: var(--vc-text-secondary);
   & .error { color: var(--vc-failed); }

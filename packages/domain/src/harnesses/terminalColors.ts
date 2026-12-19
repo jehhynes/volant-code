@@ -1,10 +1,10 @@
 import type { TerminalColorMap } from '@volant/shared/routes/sessionInputRoutes';
 
 /**
- * A harness terminal's colours in the page's light theme: Claude Code 2.1.330's colours, each of its `dark` theme's, and of `dark-daltonized`'s,
- * that its `light` (or `light-daltonized`) theme draws in another colour for the same purpose, apart for text and for backgrounds (its message rows, diff lines and selection), since a colour can be
- * both, as white is text in one theme and a background in the other. #b1b9f9 is four purposes' text in the dark theme and two colours in the light
- * one; it takes the permission colour. Black is left out, as it is both the logo's background in both themes and the text on a coloured mark,
+ * A harness terminal's colors in the page's light theme: Claude Code 2.1.330's colors, each of its `dark` theme's, and of `dark-daltonized`'s,
+ * that its `light` (or `light-daltonized`) theme draws in another color for the same purpose, apart for text and for backgrounds (its message rows, diff lines and selection), since a color can be
+ * both, as white is text in one theme and a background in the other. #b1b9f9 is four purposes' text in the dark theme and two colors in the light
+ * one; it takes the permission color. Black is left out, as it is both the logo's background in both themes and the text on a colored mark,
  * black in the dark theme and white in the light one: `lightColor` turns black text white and a black background, as any dark one, light.
  */
 export const LIGHT_TERMINAL_COLORS: TerminalColorMap = {

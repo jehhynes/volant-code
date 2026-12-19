@@ -58,7 +58,7 @@ export interface SettingsDeps {
   root?: HTMLElement;
   /** Whether the page is this computer's (shows Devices and Advanced when true); defaults to true. */
   local?(): boolean;
-  /** Each colour scheme's background image: its version, null with none, and its upload and removal, each giving why it failed, or null. */
+  /** Each color scheme's background image: its version, null with none, and its upload and removal, each giving why it failed, or null. */
   background?: {
     image(scheme: BackgroundScheme): string | null;
     set(scheme: BackgroundScheme, file: File): Promise<string | null>;

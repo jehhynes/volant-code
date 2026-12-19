@@ -1,10 +1,10 @@
-// The map from VS Code's theme colours to the page's theme variables, read from theme.css's annotations by the build (packages/web/assets.mjs),
-// so nothing else lists the keys: each colour variable with the VS Code keys it takes, in order, and its light and dark values.
-import { isColourText, lightDark } from './colour.js';
+// The map from VS Code's theme colors to the page's theme variables, read from theme.css's annotations by the build (packages/web/assets.mjs),
+// so nothing else lists the keys: each color variable with the VS Code keys it takes, in order, and its light and dark values.
+import { isColorText, lightDark } from './color.js';
 
 /**
- * How a colour variable gets its value under a theme: `mapped` from the first of its VS Code keys the theme sets, `derived` from other variables
- * (its value uses `var()`), `own` the page's own colour, which no VS Code theme has.
+ * How a color variable gets its value under a theme: `mapped` from the first of its VS Code keys the theme sets, `derived` from other variables
+ * (its value uses `var()`), `own` the page's own color, which no VS Code theme has.
  */
 export type VariableKind = 'mapped' | 'derived' | 'own';
 
@@ -19,20 +19,20 @@ export interface ThemeVariable {
 }
 
 export interface ThemeMap {
-  colours: ThemeVariable[];
+  colors: ThemeVariable[];
   /** The layout bases a theme file may set too, with tokens.css's values. */
   layout: Record<string, string>;
-  /** theme.css's other variables, such as `--vc-tint`, which colours use. */
+  /** theme.css's other variables, such as `--vc-tint`, which colors use. */
   others: Record<string, string>;
 }
 
 /** The layout bases a theme file may set, which every other size derives from (tokens.css); the same in both schemes. */
 export const LAYOUT_VARIABLES = ['--vc-font', '--vc-code-font', '--vc-font-size', '--vc-space', '--vc-roundness', '--vc-hairline'] as const;
 
-/** The page's own status colours, which the adapter places for each theme. */
+/** The page's own status colors, which the adapter places for each theme. */
 export const STATUS_VARIABLES = ['--vc-status-warning', '--vc-status-error', '--vc-status-turn'] as const;
 
-/** A VS Code colour key, such as `sideBar.background` or `terminal.ansiBrightRed`. */
+/** A VS Code color key, such as `sideBar.background` or `terminal.ansiBrightRed`. */
 export const VS_CODE_KEY = /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9]+)*$/;
 
 /** A comment's keys: its text up to a colon, split at commas, when every part is a key; none for prose. */
@@ -79,14 +79,14 @@ export function rootDeclarations(css: string): Declaration[] {
   return out;
 }
 
-/** theme.css's colour variables, each with its keys, halves and kind, and tokens.css's layout bases. */
+/** theme.css's color variables, each with its keys, halves and kind, and tokens.css's layout bases. */
 export function readThemeMap(themeCss: string, tokensCss: string): ThemeMap {
   const declarations = rootDeclarations(themeCss);
-  const isColour = (value: string): boolean => lightDark(value).every(isColourText);
-  const colours = declarations.flatMap(({ name, value, note, heading }): ThemeVariable[] => {
+  const isColor = (value: string): boolean => lightDark(value).every(isColorText);
+  const colors = declarations.flatMap(({ name, value, note, heading }): ThemeVariable[] => {
     const [light, dark] = lightDark(value);
 
-    if (!isColour(value)) return [];
+    if (!isColor(value)) return [];
     const keys = keysOf(note);
     const kind: VariableKind | null = keys.length > 0 ? 'mapped' : value.includes('var(') ? 'derived' : heading.startsWith("The page's own") ? 'own' : null;
 
@@ -95,8 +95,8 @@ export function readThemeMap(themeCss: string, tokensCss: string): ThemeMap {
   const tokens = new Map(rootDeclarations(tokensCss).map(({ name, value }) => [name, value]));
 
   return {
-    colours,
+    colors,
     layout: Object.fromEntries(LAYOUT_VARIABLES.map((name) => [name, tokens.get(name) ?? ''])),
-    others: Object.fromEntries(declarations.filter(({ value }) => !isColour(value)).map(({ name, value }) => [name, value])),
+    others: Object.fromEntries(declarations.filter(({ value }) => !isColor(value)).map(({ name, value }) => [name, value])),
   };
 }

@@ -18,7 +18,7 @@ export type RestoreEvent = { type: 'restore'; ticketId: number };
 /** Adds the operator's comment to a work item. */
 export type CommentEvent = { type: 'comment'; workItemId: number; text: string };
 /**
- * Customizes a work item: its name, shown in place of its ticket's title, its tile's icon or letter and its colour, null clearing each, and
+ * Customizes a work item: its name, shown in place of its ticket's title, its tile's icon or letter and its color, null clearing each, and
  * whether it is pinned to the side bar. A field left out stays as it is.
  */
 export type CustomizeEvent = { type: 'customize'; workItemId: number; name?: string | null; icon?: string | null; letter?: string | null; color?: string | null; pinned?: boolean };
@@ -166,7 +166,7 @@ function nameOf(typed: string | null, title: string): { name: string | null } | 
 }
 
 /**
- * local only; any work item, open or done, takes a name (`nameOf`), one of the icons or a letter (`tileLetter`), one of the tile colours and a
+ * local only; any work item, open or done, takes a name (`nameOf`), one of the icons or a letter (`tileLetter`), one of the tile colors and a
  * pin, which the side bar shows in the order pinned. An icon clears the letter and a letter the icon. A pin stays until the operator unpins it; up to `MAX_PINNED` work items are pinned at once, each with an icon or a
  * letter. Refused when nothing would change.
  */

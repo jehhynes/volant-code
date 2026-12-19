@@ -445,10 +445,10 @@ describe('questions carried past retention', () => {
     reply('r4', '1. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove'),
     message('m3', 'keep-route A', { delivery: 'not-sent' }),
     reply('r5', '1. Keep the old route? {#keep-route}\n   - A) Keep\n   - B) Remove'),
-    reply('r6', '1. Which colour? {#colour-choice}\n   - A) Red\n   - B) Blue'),
-    message('m4', '[answers]', { answers: [stored('r6', 'colour-choice', ['B'])] }),
+    reply('r6', '1. Which color? {#color-choice}\n   - A) Red\n   - B) Blue'),
+    message('m4', '[answers]', { answers: [stored('r6', 'color-choice', ['B'])] }),
     message('m5', 'Unrelated.'),
-    reply('r8', '1. Which colour now? {#colour-choice}\n   - A) Red\n   - B) Blue'),
+    reply('r8', '1. Which color now? {#color-choice}\n   - A) Red\n   - B) Blue'),
     reply('r9', '1. Ship it? {#ship-it}\n   - A) Yes\n   - B) No'),
     reply('r10', '1. Pick one? {#pick-one}\n   - A) x\n   - B) y'),
     message('m6', 'Unrelated.'),
@@ -463,8 +463,8 @@ describe('questions carried past retention', () => {
   const whole = questionLedger(items, { dismissed });
 
   it('leaves the same open questions and states, wherever retention cut the conversation, as the whole conversation does', () => {
-    expect(whole.open).toEqual(['reply:r5#keep-route', 'reply:r8#colour-choice', 'reply:r9#ship-it', 'reply:r11#pick-one']);
-    expect(states(whole)).toMatchObject({ 'reply:r3#design-first': 'dismissed', 'reply:r4#keep-route': 'replaced', 'reply:r6#colour-choice': 'answered', 'reply:r3#port-choice': 'answered', 'reply:r10#pick-one': 'dismissed' });
+    expect(whole.open).toEqual(['reply:r5#keep-route', 'reply:r8#color-choice', 'reply:r9#ship-it', 'reply:r11#pick-one']);
+    expect(states(whole)).toMatchObject({ 'reply:r3#design-first': 'dismissed', 'reply:r4#keep-route': 'replaced', 'reply:r6#color-choice': 'answered', 'reply:r3#port-choice': 'answered', 'reply:r10#pick-one': 'dismissed' });
 
     for (let cut = 0; cut <= items.length; cut++) {
       // Retention deletes the oldest items a few at a time, each batch folded into what the batch before carried.
@@ -480,7 +480,7 @@ describe('questions carried past retention', () => {
 
       expect({ cut, open: after.open }).toEqual({ cut, open: whole.open });
 
-      for (const key of ['reply:r3#design-first', 'reply:r5#keep-route', 'reply:r8#colour-choice', 'reply:r9#ship-it', 'reply:r10#pick-one', 'reply:r11#pick-one']) {
+      for (const key of ['reply:r3#design-first', 'reply:r5#keep-route', 'reply:r8#color-choice', 'reply:r9#ship-it', 'reply:r10#pick-one', 'reply:r11#pick-one']) {
         // A question whose reply was deleted is still known while it is unresolved; a settled one goes with its reply.
         const kept = whole.questions.get(key)!.state === 'open' || untold.has(key) || items.slice(cut).some((item) => key.startsWith(`reply:${item.id}#`));
 
@@ -518,7 +518,7 @@ describe('questions carried past retention', () => {
     expect(carried.map((one) => [one.key, one.state])).toEqual([
       ['reply:r3#design-first', 'dismissed'],
       ['reply:r5#keep-route', 'open'],
-      ['reply:r6#colour-choice', 'open'],
+      ['reply:r6#color-choice', 'open'],
     ]);
     // Once the session is told of the dismissal, it is not carried again.
     expect(carriedQuestions(items.slice(0, 9), { dismissed }).map((one) => one.key)).not.toContain('reply:r3#design-first');
@@ -526,13 +526,13 @@ describe('questions carried past retention', () => {
     const answered = questionLedger([message('m9', '[answers]', { answers: [stored('r5', 'keep-route', ['B'])], at: 30 })], { carried });
 
     expect(answered.questions.get('reply:r5#keep-route')).toMatchObject({ state: 'answered', answer: { messageId: 'm9', letters: ['B'] } });
-    expect(carriedQuestions([message('m9', '[answers]', { answers: [stored('r5', 'keep-route', ['B'])], at: 30 })], { carried }).map((one) => one.key)).toEqual(['reply:r6#colour-choice']);
+    expect(carriedQuestions([message('m9', '[answers]', { answers: [stored('r5', 'keep-route', ['B'])], at: 30 })], { carried }).map((one) => one.key)).toEqual(['reply:r6#color-choice']);
   });
 });
 
 describe('the questions the server sends its pages', () => {
   const two = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove';
-  const one = '1. Which colour? {#colour-choice}\n   - A) Red\n   - B) Blue';
+  const one = '1. Which color? {#color-choice}\n   - A) Red\n   - B) Blue';
   const gone = (state: 'open' | 'answered', sending = false) =>
     parseQuestions('1. Which size? {#size-choice}\n   - A) Small\n   - B) Large').map((question) => ({ key: `reply:r0#${question.slug}`, card: 'reply:r0', replyId: 'r0', question, state, answer: state === 'open' ? null : { messageId: 'm0', letters: ['A'], other: '', via: 'card' as const, sending }, reason: null, replacedBy: null }));
 
@@ -542,7 +542,7 @@ describe('the questions the server sends its pages', () => {
 
     expect(view.cards.map((card) => [card.key, card.questions.map((question) => [question.question.slug, question.state])])).toEqual([
       ['reply:r1', [['port-choice', 'answered'], ['keep-route', 'answered']]],
-      ['reply:r2', [['colour-choice', 'open']]],
+      ['reply:r2', [['color-choice', 'open']]],
     ]);
     expect(view).toMatchObject({ open: 1, oldest: 'reply:r2', carried: [] });
     // In the order the message gave them; a message that answers nothing is left out.

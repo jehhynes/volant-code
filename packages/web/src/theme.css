@@ -1,14 +1,14 @@
 /*
  * The page's theme variables, one per concept under the page's own names: copies of VS Code's 2026 Dark and
- * 2026 Light theme colours, its default themes since 1.148, each beside the VS Code colours it takes (one variable where several colours of one
- * concept have one value), read from VS Code's theme-defaults 2026-dark.json and 2026-light.json and, for the colours those leave out, the
- * themes they include: dark_modern.json and dark_vs.json, and light_modern.json, light_plus.json and light_vs.json; the colours all of those
- * leave to VS Code's built-in defaults are VS Code's dark or light defaults. A colour is light-dark(<light>, <dark>), or one value where the two
+ * 2026 Light theme colors, its default themes since 1.148, each beside the VS Code colors it takes (one variable where several colors of one
+ * concept have one value), read from VS Code's theme-defaults 2026-dark.json and 2026-light.json and, for the colors those leave out, the
+ * themes they include: dark_modern.json and dark_vs.json, and light_modern.json, light_plus.json and light_vs.json; the colors all of those
+ * leave to VS Code's built-in defaults are VS Code's dark or light defaults. A color is light-dark(<light>, <dark>), or one value where the two
  * are the same; color-scheme: light dark makes the page follow the operating system's light or dark setting, live, unless Settings' Appearance chooses one (html's data-scheme, shell/scheme.ts). 2026's input placeholders (#555555 dark, #999999 light) are under 4.5:1 on its inputs, so the dark copy
- * takes 2026 Dark's description colour and the light copy Light Modern's #767676. Where Light Modern's own colour for text or a mark is under 4.5:1 on the
+ * takes 2026 Dark's description color and the light copy Light Modern's #767676. Where Light Modern's own color for text or a mark is under 4.5:1 on the
  * side bar (--vc-error, --vc-warning, --vc-success), the light copy takes VS Code's Light High Contrast value. The terminal
- * colours are VS Code's terminal defaults on the editor's background, with Light Modern's terminal foreground and cursor, for the console. 2026
- * Light's orange chart colour (#d18616) is 2.8:1 on white, under a mark's 3:1, so the light copy takes #A35F00.
+ * colors are VS Code's terminal defaults on the editor's background, with Light Modern's terminal foreground and cursor, for the console. 2026
+ * Light's orange chart color (#d18616) is 2.8:1 on white, under a mark's 3:1, so the light copy takes #A35F00.
  *
  * The build reads the VS Code keys beside each variable, in order and up to any colon, into the theme adapter's map (domain theme/themeMap.ts):
  * a variable with keys takes the first a VS Code theme sets, one written with var() follows the variables it names, and one with neither sits
@@ -17,14 +17,14 @@
  * The accent family, the focus ring, the active tab line, buttons, badges, links, the progress bar and the menu's and terminal's selection, takes
  * Volant Code's cobalt in place of 2026's teal-blue (operator decision 2026-12-09): buttons and badges the icon gradient's deep end, #2F5EEA,
  * which keeps white text at 5.4:1, and in dark links, the focus ring and the tab line the lighter #7AA2FF, which keeps 7:1 on the side bar.
- * Every colour of the family derives from --vc-accent, so a theme sets that one colour: the lighter and darker steps (#7AA2FF, #96B6FF,
- * #3B6CF6, #2A56DB, #3566F0) as fixed OKLCH offsets from it, which reproduce those colours from #2F5EEA, and the translucent ones as its
- * channels at their alpha. The terminal's selection keeps its literal colours: consoleColors.ts reads only a literal light-dark() pair.
+ * Every color of the family derives from --vc-accent, so a theme sets that one color: the lighter and darker steps (#7AA2FF, #96B6FF,
+ * #3B6CF6, #2A56DB, #3566F0) as fixed OKLCH offsets from it, which reproduce those colors from #2F5EEA, and the translucent ones as its
+ * channels at their alpha. The terminal's selection keeps its literal colors: consoleColors.ts reads only a literal light-dark() pair.
  *
- * --vc-status-* are the page's own colours for the marks that tell a row's status apart: a row's stripe, a warning
+ * --vc-status-* are the page's own colors for the marks that tell a row's status apart: a row's stripe, a warning
  * (a block or a question) amber, an error red and the operator's turn blue. Each is 3:1 or more on the side bar, a hovered row and the selected
  * row, and warning and error differ in lightness as well as hue, so they stay apart with protanopia or deuteranopia. Text in the warning or error
- * colour keeps --vc-warning and --vc-failed, which are chosen for a text's 4.5:1.
+ * color keeps --vc-warning and --vc-failed, which are chosen for a text's 4.5:1.
  */
 :root {
   --vc-accent: #2F5EEA; /* button.background */
@@ -34,12 +34,12 @@
   --vc-accent-line: light-dark(var(--vc-accent), rgb(from var(--vc-accent-bright-dark) r g b / calc(179 / 255)));
 }
 /*
- * The accent's roles besides the focus ring, each 2026's focusBorder colour (--vc-accent-line) by default, so a theme can change one without
+ * The accent's roles besides the focus ring, each 2026's focusBorder color (--vc-accent-line) by default, so a theme can change one without
  * the focus ring or the others.
  * - selected: a chosen chip, toggle, option or checkbox, its border and its tint.
  * - highlight: what is current or was jumped to: History's now card and dots, the list's group heads, a linked message.
  * - active: a control at work: a sash while hovered or dragged, the mic while listening, a drop target.
- * tint: the strength of a colour's fill over a surface (a status's background, a selected chip's); every tint is a ratio of it.
+ * tint: the strength of a color's fill over a surface (a status's background, a selected chip's); every tint is a ratio of it.
  */
 :root {
   --vc-selected: var(--vc-accent-line);
@@ -132,8 +132,8 @@
 :root[data-scheme="dark"] { color-scheme: dark; }
 
 /*
- * The page's own colours, which VS Code's themes have none for.
- * - status-warning, status-error, status-turn: the row stripes' colours (the theme's head comment); the adapter places them for each VS Code
+ * The page's own colors, which VS Code's themes have none for.
+ * - status-warning, status-error, status-turn: the row stripes' colors (the theme's head comment); the adapter places them for each VS Code
  *   theme (domain theme/adapter.ts).
  * - danger, danger-hover, danger-foreground: a destructive confirm's button (modalFrame.tsx): white text on it is 5.5:1, 6.6:1 hovered.
  * - shade: black, what a tab strip is darkened towards and the shade under a page swiped back.
@@ -141,11 +141,11 @@
  *   nearly black already.
  * - composer-shadow: the composer's resting shadow.
  * - artifact-background: an artifact's frame while it loads, white as a browser's page.
- * - dot-foreground: the glyph on History's dots in the focus colour.
+ * - dot-foreground: the glyph on History's dots in the focus color.
  * - message-blue: our messages' bubble tint, the icon's cobalt, #3B6CF6, in dark and its gradient's deep end, #2F5EEA, in light.
  * - attention-badge, attention-badge-foreground: what needs the operator: Blocked on you's count, in its group heading and on the icon strip,
  *   a pinned work item's needs-you dot and a row's question dot: a half-strength amber with white text, so it draws the eye without a
- *   solid block of colour.
+ *   solid block of color.
  * - tux-yellow: Tux's beak and feet in the Linux environment icon, a darker orange in dark, where yellow glares beside the light grey mark.
  */
 :root {
@@ -168,13 +168,13 @@
   --vc-tux-yellow: light-dark(#F5B800, #D97706);
 }
 /*
- * The page's own colours for a work item's icon tile (list/workIcon.tsx), drawn with a white icon on it: the same in both schemes, each at least 4.3:1 against the white
- * icon and 3:1 against the bars and the page in either scheme. The colour swatches in Customize show them too.
+ * The page's own colors for a work item's icon tile (list/workIcon.tsx), drawn with a white icon on it: the same in both schemes, each at least 4.3:1 against the white
+ * icon and 3:1 against the bars and the page in either scheme. The color swatches in Customize show them too.
  */
 :root { --vc-tile-blue: #2F5EEA; --vc-tile-green: #1F8A4C; --vc-tile-amber: #B26B00; --vc-tile-red: #C93A3A; --vc-tile-purple: #7C4DEB; --vc-tile-teal: #0E7C8A; --vc-tile-pink: #C23C86; --vc-tile-grey: #6B7280; --vc-tile-foreground: #fff; }
 
 /*
- * Shadows, lowest first: whole box-shadow values in the widget shadow's colour. A higher one stacks more layers, so it is wider and darker at its
+ * Shadows, lowest first: whole box-shadow values in the widget shadow's color. A higher one stacks more layers, so it is wider and darker at its
  * edge, which a shadow cast on a backdrop needs.
  * - popover: menus, the @ and / lists, the folder list, the context and notice panels, the Answer pill, hold-to-talk and its line.
  * - notice: a toast, the install invitation, the ended console's card.
@@ -189,7 +189,7 @@
   --vc-shadow-dialog: 0 2px 4px var(--vc-shadow), 0 8px 16px var(--vc-shadow), 0 16px 48px var(--vc-shadow);
 }
 
-/* Changes' status letters and counts: 2026 Dark's and 2026 Light's git decoration colours; renamed, which they leave unset, takes untracked's. A
+/* Changes' status letters and counts: 2026 Dark's and 2026 Light's git decoration colors; renamed, which they leave unset, takes untracked's. A
    changed word's tint in a diff, and a changed line's, which the diff viewer mixes into the line at its own share (diff/viewer.ts). */
 :root {
   --vc-git-added: light-dark(#587c0c, #73c991); /* gitDecoration.addedResourceForeground */
@@ -205,9 +205,9 @@
   --vc-diff-deleted-line: light-dark(#ff0000, #c93c37); /* diffEditor.removedLineBackground */
 }
 
-/* The page's own colours for the list, which the theme has none for. In light the selected row takes #E4E6F1, Light Modern's selected activity bar item:
-   2026 Light's translucent selection is dark enough to bury the amber status stripe. The list's muted texts take the theme's description colour
-   in both schemes, moved 30% towards the foreground on the selected row, where 2026 Dark's description colour is 3.8:1. The priority dot and a
+/* The page's own colors for the list, which the theme has none for. In light the selected row takes #E4E6F1, Light Modern's selected activity bar item:
+   2026 Light's translucent selection is dark enough to bury the amber status stripe. The list's muted texts take the theme's description color
+   in both schemes, moved 30% towards the foreground on the selected row, where 2026 Dark's description color is 3.8:1. The priority dot and a
    source's off mark are darker in light, to keep a mark's 3:1 on the selected row. */
 :root { --vc-source-off: light-dark(#6f6f6f, #8C8C8C); --vc-priority: light-dark(#b35c00, #e8820c); --vc-row-selected: light-dark(#E4E6F1, var(--vc-selection)); --vc-row-muted: var(--vc-muted); }
 
@@ -218,11 +218,11 @@
   --vc-menu-foot: light-dark(color-mix(in srgb, var(--vc-shade) 3%, transparent), color-mix(in srgb, var(--vc-shade) 22%, transparent));
 }
 
-/* The page's own colours for Markdown's alerts: GitHub's. */
+/* The page's own colors for Markdown's alerts: GitHub's. */
 :root { --vc-alert-note: light-dark(#0969da, #4493f8); --vc-alert-tip: light-dark(#1a7f37, #3fb950); --vc-alert-important: light-dark(#8250df, #ab7df8); --vc-alert-warning: light-dark(#9a6700, #d29922); --vc-alert-caution: light-dark(#d1242f, #f85149); }
 
 /*
- * The page's own colours for a reply's lightbox (conversation/lightbox.css), the same in both schemes: light text and controls on a black backdrop, as a photo viewer has.
+ * The page's own colors for a reply's lightbox (conversation/lightbox.css), the same in both schemes: light text and controls on a black backdrop, as a photo viewer has.
  * A thumbnail's zoom mark is white on a dark chip, so it reads on any picture.
  */
 :root { --vc-lightbox-backdrop: #000; --vc-lightbox-foreground: #F2F2F2; --vc-lightbox-muted: rgb(255 255 255 / 0.8); --vc-lightbox-caption: rgb(255 255 255 / 0.85); --vc-lightbox-control: rgb(255 255 255 / 0.1); --vc-lightbox-control-hover: rgb(255 255 255 / 0.2); --vc-lightbox-dot: rgb(255 255 255 / 0.35); --vc-lightbox-dot-on: #fff; --vc-lightbox-shadow: 0 10px 40px rgb(0 0 0 / 0.5); --vc-picture-mark: rgb(0 0 0 / 0.55); --vc-picture-mark-foreground: #fff; }
@@ -234,7 +234,7 @@
 
 /*
  * The page's own translucent panes over the scheme's background image (Settings' Appearance, pageBackground.tsx), under the page while it has one: faded towards the overlay, the scheme's
- * deepest colour, by Dim. The panes then take these translucent copies of their surfaces: the darker a surface, the more opaque, and the
+ * deepest color, by Dim. The panes then take these translucent copies of their surfaces: the darker a surface, the more opaque, and the
  * conversation least, so the page's structure stays readable while the image shows most where the page is lightest; dark's are more opaque,
  * since a bright image shows through a dark pane the most, and dark's conversation as opaque as its bars. With Dim and Blur at their defaults,
  * muted text keeps 4.5:1 on each over a light, a dark, a white or a black image (theme.test.ts). The inactive selection becomes a tint, so it

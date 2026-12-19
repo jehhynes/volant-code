@@ -27,12 +27,12 @@ const rule = (selector: string): string => {
 };
 
 describe('GitHub-flavoured Markdown', () => {
-  it('draws every link in Markdown in the link colour, visited or not, always underlined, with the focus ring on keyboard focus', () => {
+  it('draws every link in Markdown in the link color, visited or not, always underlined, with the focus ring on keyboard focus', () => {
     expect(rule('.body a, .body a:visited')).toBe('.body a, .body a:visited { color: var(--vc-link); text-decoration: underline; }');
     expect(rule('.body a:focus-visible')).toContain('outline: 1px solid var(--vc-focus);');
     // A path link to a file the page may not open is the one exception (changes.css).
     expect(css).not.toMatch(/\.body a(?! code|\.path-link\.denied)[^{]*\{[^}]*(text-decoration: (none|underline dotted)|color: inherit)/);
-    // Code in a link takes the link's colour.
+    // Code in a link takes the link's color.
     expect(rule('.body a code')).toContain('color: inherit;');
   });
 
@@ -274,7 +274,7 @@ describe('GitHub-flavoured Markdown', () => {
     expect(renderInline(':+1: :sparkles: :rocket: :) :not_an_emoji: 10:30:00')).toBe('👍 ✨ 🚀 :) :not_an_emoji: 10:30:00');
   });
 
-  it('colours a diff block by line and escapes it, keeping the copy button and a fence language as GitHub names it', () => {
+  it('colors a diff block by line and escapes it, keeping the copy button and a fence language as GitHub names it', () => {
     const host = dom('```diff\n@@ -1 +1 @@\n-<old>\n+new\n same\n```\n\n```ts\nconst a = 1;\n```');
     const code = host.querySelector('code.language-diff')!;
 

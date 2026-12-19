@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CLAUDE_TERMINAL } from '../terminal.js';
 
-describe("Claude Code's terminal colours", () => {
-  it('gives the dark theme colours the light theme draws differently their light theme colours, apart for text and backgrounds', () => {
+describe("Claude Code's terminal colors", () => {
+  it('gives the dark theme colors the light theme draws differently their light theme colors, apart for text and backgrounds', () => {
     const { text, background } = CLAUDE_TERMINAL.lightColors;
 
-    // A sent message's row and text, secondary text, the mode line's amber, a diff's added line and the permission colour two purposes share.
+    // A sent message's row and text, secondary text, the mode line's amber, a diff's added line and the permission color two purposes share.
     expect(background['#373737']).toBe('#f0f0f0');
     expect(text['#ffffff']).toBe('#000000');
     expect(text['#999999']).toBe('#666666');

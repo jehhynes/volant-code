@@ -127,7 +127,7 @@ describe('pageProject', () => {
     expect(pageProject({}, 'home-lab')).toBeNull();
   });
 
-  it("carries the tile's colour and abbreviation where settings set them", () => {
+  it("carries the tile's color and abbreviation where settings set them", () => {
     expect(pageProject({ contoso: { name: 'Contoso', managedBy: null, color: 'teal', abbreviation: 'CT' } }, 'contoso')).toEqual({ key: 'contoso', name: 'Contoso', managedBy: null, color: 'teal', abbreviation: 'CT' });
   });
 });

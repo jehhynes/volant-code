@@ -1,5 +1,5 @@
-// The background image behind the page (Settings' Appearance), the one of the colour scheme the page shows: one fixed layer under every pane, the
-// image covering the screen, blurred by Blur and faded towards the scheme's colour by Dim (shell.css). While it shows, html carries
+// The background image behind the page (Settings' Appearance), the one of the color scheme the page shows: one fixed layer under every pane, the
+// image covering the screen, blurred by Blur and faded towards the scheme's color by Dim (shell.css). While it shows, html carries
 // `page-background`, which makes the panes translucent.
 import { mount } from './island.js';
 

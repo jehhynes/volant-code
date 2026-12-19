@@ -32,7 +32,7 @@ describe('the list header', () => {
     expect(buttons[0]!.dataset['tip']).toBe('gh: on\nClick to stop polling gh');
     expect(buttons[0]!.getAttribute('aria-pressed')).toBe('true');
     expect(buttons[1]!.getAttribute('aria-haspopup')).toBe('menu');
-    // A logo is its kind's declared path, filled or outlined, in its colour for each theme.
+    // A logo is its kind's declared path, filled or outlined, in its color for each theme.
     const logo = (button: HTMLElement) => button.querySelector<SVGElement>('svg.source-logo')!;
     const paint = (button: HTMLElement) => ['fill', 'stroke', 'vector-effect'].map((name) => logo(button).querySelector('path')?.getAttribute(name) ?? null);
 
@@ -149,7 +149,7 @@ describe('the list header', () => {
     expect(svg.getAttribute('viewBox')).toBe(icon.viewBox);
     expect(svg.querySelector('path')?.getAttribute('d')).toBe(icon.path);
     expect(svg.querySelector('path')?.getAttribute('fill-rule')).toBe('evenodd');
-    // One colour serves both themes.
+    // One color serves both themes.
     expect([svg.style.getPropertyValue('--source-dark'), svg.style.getPropertyValue('--source-light')]).toEqual([icon.color, icon.color]);
     expect(svg.getAttribute('class')).toBe('source-logo source-color wide');
     expect(svg.style.getPropertyValue('--source-icon-width')).toBe('24px');

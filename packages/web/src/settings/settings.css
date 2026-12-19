@@ -219,7 +219,7 @@
   }
   &:has(input:disabled) { cursor: default; }
 }
-/* Off, the track's edge is 60% of the text colour, 3:1 or more on the row in both themes, so an off switch reads as one. */
+/* Off, the track's edge is 60% of the text color, 3:1 or more on the row in both themes, so an off switch reads as one. */
 .settings-switch-track { position: relative; box-sizing: border-box; width: 34px; height: 18px; border: 1px solid color-mix(in srgb, var(--vc-foreground) 60%, transparent); border-radius: var(--vc-radius-pill); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent); pointer-events: none; transition: background-color 0.12s;
   &::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--vc-muted); transition: transform 0.12s; }
 }
@@ -301,7 +301,7 @@ textarea.settings-text { resize: vertical;
 .settings-warning { color: var(--vc-warning); }
 .settings-bar-buttons { flex: none; display: flex; gap: var(--vc-gap-stack); }
 /* On a phone the navigation and the page are each the whole screen: the list first, a page after a tap, and Back to the list. */
-/* Full screen, it keeps out of the top and side safe areas, which take the side bar's colour as the page's bars do; the bar runs to the
+/* Full screen, it keeps out of the top and side safe areas, which take the side bar's color as the page's bars do; the bar runs to the
    bottom edge with the home indicator's inset inside it, as a native toolbar does. */
 :where(html.phone) .settings-backdrop { padding: var(--vc-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--vc-chrome); }
 :where(html.phone) .settings { width: 100%; height: 100%; border: none; border-radius: 0; box-shadow: none;
@@ -330,7 +330,7 @@ textarea.settings-text { resize: vertical;
   &[aria-expanded="true"] > :is(.settings-nav-count, .settings-group-mark) { display: inline; }
 }
 /* On a phone a switch, a number, a tile's letter or a value stays on its label's row; a select, a text or key field, a Model and harness picker,
-   colour swatches and This environment go under it at the row's width. */
+   color swatches and This environment go under it at the row's width. */
 :where(html.phone) :is(.settings-row.text, .settings-row.select, .settings-row.key, .settings-row.model, .settings-row.color, .settings-row.environment-row, .settings-row.value-row:has(.copy-value)) { grid-template-columns: minmax(0, 1fr); }
 :where(html.phone) :is(.settings-row.color, .settings-row.value-row:has(.copy-value)) .settings-input { align-items: flex-start; justify-content: flex-start; }
 :where(html.phone) .settings-input.environment-row-value { justify-content: flex-start; }
@@ -351,9 +351,9 @@ textarea.settings-text { resize: vertical;
 @media (hover: none), (pointer: coarse) {
   :where(html:not(.phone)) .settings-nav-entry { min-height: var(--vc-target-small); margin-bottom: var(--vc-space); }
 }
-/* Appearance's background image for each colour scheme (pages/background.tsx): a thumbnail over Choose image… and Remove, then the Dim and Blur
+/* Appearance's background image for each color scheme (pages/background.tsx): a thumbnail over Choose image… and Remove, then the Dim and Blur
    sliders, each with its value. The thumbnail takes its block's scheme, so it previews the image blurred
-   and faded towards that scheme's colour as the page shows it (shell.css), whichever scheme the device shows. The file input lies over Choose
+   and faded towards that scheme's color as the page shows it (shell.css), whichever scheme the device shows. The file input lies over Choose
    image…, clear, so the button opens the file picker. */
 .settings-background {
   & > * + * { border-top: 1px solid var(--vc-border); }

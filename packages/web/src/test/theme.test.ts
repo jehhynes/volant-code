@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS, PAGE_THEMES } from '@volant/web';
-import { contrastFailures } from '@volant/domain/theme/colour';
+import { contrastFailures } from '@volant/domain/theme/color';
 import { themeLookup } from '@volant/domain/theme/themeFile';
-import { schemeColours, schemeVariables } from './schemes.js';
+import { schemeColors, schemeVariables } from './schemes.js';
 import { stylesheet } from './css.js';
 import { BACKGROUND_FIELDS } from '@volant/domain/settings/sections';
 
 /** The theme copy's variables as 2026 Dark and 2026 Light compute them. */
-const blocks = (): { dark: Map<string, string>; light: Map<string, string> } => schemeColours(PAGE_ASSETS['theme.css']!.body);
+const blocks = (): { dark: Map<string, string>; light: Map<string, string> } => schemeColors(PAGE_ASSETS['theme.css']!.body);
 
-/** A #rgb, #rrggbb or #rrggbbaa colour's relative luminance over `under`, by WCAG 2. */
-function luminance(colour: string, under = '#ffffff'): number {
+/** A #rgb, #rrggbb or #rrggbbaa color's relative luminance over `under`, by WCAG 2. */
+function luminance(color: string, under = '#ffffff'): number {
   const channels = (hex: string) => {
     const digits = hex.slice(1).length === 3 ? [...hex.slice(1)].map((digit) => digit + digit).join('') : hex.slice(1);
 
     return [0, 2, 4, 6].map((at) => (digits.length > at ? parseInt(digits.slice(at, at + 2), 16) : 255));
   };
-  const [r, g, b, a] = channels(colour);
+  const [r, g, b, a] = channels(color);
   const base = channels(under);
   const linear = (value: number, index: number) => {
     const blended = ((value * a!) / 255 + base[index]! * (1 - a! / 255)) / 255;
@@ -27,14 +27,14 @@ function luminance(colour: string, under = '#ffffff'): number {
   return 0.2126 * linear(r!, 0) + 0.7152 * linear(g!, 1) + 0.0722 * linear(b!, 2);
 }
 
-/** A #rrggbb colour as Viénot, Brettel and Mollon (1999) simulate it for protanopia or deuteranopia, or as it is, in CIELAB (D65). */
-function lab(colour: string, vision: 'normal' | 'protanopia' | 'deuteranopia' = 'normal'): [number, number, number] {
+/** A #rrggbb color as Viénot, Brettel and Mollon (1999) simulate it for protanopia or deuteranopia, or as it is, in CIELAB (D65). */
+function lab(color: string, vision: 'normal' | 'protanopia' | 'deuteranopia' = 'normal'): [number, number, number] {
   const simulate = {
     normal: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
     protanopia: [[0.11238, 0.88762, 0], [0.11238, 0.88762, 0], [0.00401, -0.00401, 1]],
     deuteranopia: [[0.29275, 0.70725, 0], [0.29275, 0.70725, 0], [-0.02234, 0.02234, 1]],
   }[vision];
-  const linear = [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16) / 255).map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+  const linear = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255).map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
   const [r, g, b] = simulate.map((row) => Math.min(1, Math.max(0, row[0]! * linear[0]! + row[1]! * linear[1]! + row[2]! * linear[2]!)));
   const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
   const [x, y, z] = [(0.4124 * r! + 0.3576 * g! + 0.1805 * b!) / 0.95047, 0.2126 * r! + 0.7152 * g! + 0.0722 * b!, (0.0193 * r! + 0.1192 * g! + 0.9505 * b!) / 1.08883];
@@ -42,9 +42,9 @@ function lab(colour: string, vision: 'normal' | 'protanopia' | 'deuteranopia' = 
   return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
 }
 
-/** A #rrggbb colour's hue in degrees. */
-function hue(colour: string): number {
-  const [r, g, b] = [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16));
+/** A #rrggbb color's hue in degrees. */
+function hue(color: string): number {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
   const high = Math.max(r!, g!, b!);
   const range = high - Math.min(r!, g!, b!);
   const sector = high === r ? ((g! - b!) / range + 6) % 6 : high === g ? (b! - r!) / range + 2 : (r! - g!) / range + 4;
@@ -52,11 +52,11 @@ function hue(colour: string): number {
   return sector * 60;
 }
 
-/** A colour with alpha laid over an opaque `under`, as #rrggbb. */
-function over(colour: string, under: string): string {
+/** A color with alpha laid over an opaque `under`, as #rrggbb. */
+function over(color: string, under: string): string {
   const digits = (hex: string) => (hex.slice(1).length === 3 ? [...hex.slice(1)].map((digit) => digit + digit).join('') : hex.slice(1));
-  const rgba = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(colour);
-  const top = rgba === null ? digits(colour) : [1, 2, 3].map((at) => Number(rgba[at]).toString(16).padStart(2, '0')).join('') + Math.round(Number(rgba[4]) * 255).toString(16).padStart(2, '0');
+  const rgba = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(color);
+  const top = rgba === null ? digits(color) : [1, 2, 3].map((at) => Number(rgba[at]).toString(16).padStart(2, '0')).join('') + Math.round(Number(rgba[4]) * 255).toString(16).padStart(2, '0');
   const base = digits(under);
   const alpha = top.length === 8 ? parseInt(top.slice(6, 8), 16) / 255 : 1;
 
@@ -72,18 +72,18 @@ function contrast(text: string, background: string, under = '#ffffff'): number {
 }
 
 describe('the theme copy', () => {
-  it('gives every colour variable a value for each scheme, by light-dark() where the two differ', () => {
+  it('gives every color variable a value for each scheme, by light-dark() where the two differ', () => {
     const { dark, light } = blocks();
-    const colours = [...dark.keys()].filter((name) => !/font/.test(name));
+    const colors = [...dark.keys()].filter((name) => !/font/.test(name));
 
-    expect(colours.length).toBeGreaterThan(60);
-    expect(colours.filter((name) => dark.get(name) === '' || light.get(name) === '')).toEqual([]);
+    expect(colors.length).toBeGreaterThan(60);
+    expect(colors.filter((name) => dark.get(name) === '' || light.get(name) === '')).toEqual([]);
     expect([light.get('--vc-chrome'), dark.get('--vc-chrome')]).toEqual(['#FAFAFD', '#191A1B']);
     expect([light.get('--vc-foreground'), dark.get('--vc-foreground')]).toEqual(['#202020', '#BFBFBF']);
     expect(PAGE_ASSETS['theme.css']!.body).toContain('--vc-chrome: light-dark(#FAFAFD, #191A1B);');
   });
 
-  it('derives the accent family from --vc-accent, at the cobalt colours it had as literals', () => {
+  it('derives the accent family from --vc-accent, at the cobalt colors it had as literals', () => {
     const { dark, light } = blocks();
     const family = ['--vc-button', '--vc-button-emphasis-border', '--vc-badge', '--vc-button-hover', '--vc-link', '--vc-link-hover', '--vc-focus', '--vc-tab-accent', '--vc-progress', '--vc-menu-selection', '--vc-message-blue', '--vc-selected', '--vc-highlight', '--vc-active'];
 
@@ -103,8 +103,8 @@ describe('the theme copy', () => {
       '--vc-highlight': ['#2F5EEA', '#7AA2FFB3'],
       '--vc-active': ['#2F5EEA', '#7AA2FFB3'],
     });
-    // One colour changes the family: a green accent leaves no cobalt.
-    const green = schemeColours(PAGE_ASSETS['theme.css']!.body + ':root { --vc-accent: #1A7F37; }');
+    // One color changes the family: a green accent leaves no cobalt.
+    const green = schemeColors(PAGE_ASSETS['theme.css']!.body + ':root { --vc-accent: #1A7F37; }');
 
     for (const scheme of [green.light, green.dark]) {
       expect(family.filter((name) => /^#(2F5EEA|7AA2FF|96B6FF|3B6CF6|2A56DB|3566F0)/.test(scheme.get(name)!))).toEqual([]);
@@ -119,20 +119,20 @@ describe('the theme copy', () => {
   });
 
   it('keeps text and marks readable on the side bar and the editor in both schemes, by the pairs every theme is measured by', () => {
-    for (const [scheme, colours] of Object.entries(blocks()) as Array<['light' | 'dark', Map<string, string>]>) {
+    for (const [scheme, colors] of Object.entries(blocks()) as Array<['light' | 'dark', Map<string, string>]>) {
       expect(contrastFailures(themeLookup(PAGE_THEMES.map, scheme), scheme), scheme).toEqual([]);
 
       // The page's own status texts, which no theme sets.
       for (const surface of ['--vc-chrome', '--vc-content']) {
         for (const text of ['--vc-error', '--vc-warning', '--vc-success', '--vc-failed']) {
-          expect(contrast(colours.get(text)!, colours.get(surface)!), `${text} on ${surface} in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(colors.get(text)!, colors.get(surface)!), `${text} on ${surface} in ${scheme}`).toBeGreaterThanOrEqual(4.5);
         }
       }
     }
   });
 
   it('draws the default button quiet, keeps its label readable in every state, and keeps the emphasis and danger looks', () => {
-    /** A `color-mix(in srgb, #rrggbb N%, transparent)`, the share given as N% or calc(N% * a / b), as #rrggbbaa; another colour as it is. */
+    /** A `color-mix(in srgb, #rrggbb N%, transparent)`, the share given as N% or calc(N% * a / b), as #rrggbbaa; another color as it is. */
     const flat = (value: string): string => {
       const mix = /^color-mix\(in srgb, (#[0-9A-Fa-f]{6}) (?:([\d.]+)%|calc\(([\d.]+)% \* ([\d.]+) \/ ([\d.]+)\)), transparent\)$/.exec(value);
 
@@ -142,8 +142,8 @@ describe('the theme copy', () => {
       return `${mix[1]}${Math.round((share / 100) * 255).toString(16).padStart(2, '0')}`;
     };
 
-    for (const [scheme, colours] of Object.entries(blocks())) {
-      const get = (name: string): string => flat(colours.get(name)!);
+    for (const [scheme, colors] of Object.entries(blocks())) {
+      const get = (name: string): string => flat(colors.get(name)!);
 
       expect(get('--vc-button-secondary'), scheme).toBe('transparent');
       expect(get('--vc-button-emphasis-border'), scheme).toBe(get('--vc-button'));
@@ -191,7 +191,7 @@ describe('the theme copy', () => {
     // A typical image's light and dark areas once blurred, a bright sky and a night scene, and the extremes, a white and a black image.
     const images = { bright: '#c8c8c8', dark: '#282828', white: '#ffffff', black: '#000000' };
     const hover = /@media \(hover: hover\) \{ html\.page-background \.row:hover \{ --vc-row-muted: color-mix\(in srgb, var\(--vc-muted\) (\d+)%, var\(--vc-foreground\)\); \}/.exec(stylesheet(PAGE_ASSETS['page.css']!.body));
-    /** Two #rrggbb colours mixed in sRGB, `share` of the first. */
+    /** Two #rrggbb colors mixed in sRGB, `share` of the first. */
     const mix = (first: string, second: string, share: number): string =>
       `#${[1, 3, 5].map((at) => Math.round(parseInt(first.slice(at, at + 2), 16) * share + parseInt(second.slice(at, at + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
 
@@ -204,24 +204,24 @@ describe('the theme copy', () => {
       return `${mix![1]}${Math.round((Number(mix![2]) / 100) * 255).toString(16).padStart(2, '0')}`;
     };
 
-    for (const [scheme, colours] of Object.entries(blocks())) {
-      const overlay = colours.get('--vc-page-background-overlay')!;
+    for (const [scheme, colors] of Object.entries(blocks())) {
+      const overlay = colors.get('--vc-page-background-overlay')!;
 
-      expect(overlay, scheme).toBe(colours.get('--vc-content'));
+      expect(overlay, scheme).toBe(colors.get('--vc-content'));
 
       for (const [image, sample] of Object.entries(images)) {
         const dimmed = over(translucent(`color-mix(in srgb, ${overlay} ${dim}%, transparent)`), sample);
 
         for (const pane of ['--vc-bar-translucent', '--vc-content-translucent', '--vc-chat-translucent']) {
           for (const text of ['--vc-foreground', '--vc-muted']) {
-            expect(contrast(colours.get(text)!, translucent(colours.get(pane)!), dimmed), `${text} on ${pane} over a ${image} image in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(colors.get(text)!, translucent(colors.get(pane)!), dimmed), `${text} on ${pane} over a ${image} image in ${scheme}`).toBeGreaterThanOrEqual(4.5);
           }
         }
 
         // A hovered work row: the list's hover fill over its pane, under the row's metadata grey. Only the list's rows are covered.
-        const rowMuted = mix(colours.get('--vc-muted')!, colours.get('--vc-foreground')!, Number(hover![1]) / 100);
+        const rowMuted = mix(colors.get('--vc-muted')!, colors.get('--vc-foreground')!, Number(hover![1]) / 100);
 
-        expect(contrast(rowMuted, colours.get('--vc-hover')!, over(translucent(colours.get('--vc-content-translucent')!), dimmed)), `hovered row's muted text over a ${image} image in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(rowMuted, colors.get('--vc-hover')!, over(translucent(colors.get('--vc-content-translucent')!), dimmed)), `hovered row's muted text over a ${image} image in ${scheme}`).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
@@ -263,43 +263,43 @@ describe('the theme copy', () => {
   });
 
   it("draws the console's terminal on the editor's background, with readable text, selection and cursor, in both schemes", () => {
-    for (const [scheme, colours] of Object.entries(blocks())) {
-      const background = colours.get('--vc-terminal-background')!;
+    for (const [scheme, colors] of Object.entries(blocks())) {
+      const background = colors.get('--vc-terminal-background')!;
 
-      expect(background, scheme).toBe(colours.get('--vc-content'));
-      expect(contrast(colours.get('--vc-terminal-foreground')!, background), `text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colours.get('--vc-terminal-foreground')!, colours.get('--vc-terminal-selection')!, background), `selected text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colours.get('--vc-terminal-cursor')!, background), `cursor in ${scheme}`).toBeGreaterThanOrEqual(3);
+      expect(background, scheme).toBe(colors.get('--vc-content'));
+      expect(contrast(colors.get('--vc-terminal-foreground')!, background), `text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colors.get('--vc-terminal-foreground')!, colors.get('--vc-terminal-selection')!, background), `selected text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colors.get('--vc-terminal-cursor')!, background), `cursor in ${scheme}`).toBeGreaterThanOrEqual(3);
     }
 
     // VS Code's light terminal palette: its white is a mid grey, so white text stays visible on a light background.
     expect(blocks().light.get('--vc-terminal-white')).toBe('#555555');
   });
 
-  it('gives row stripes status colours that show on every row background and stay apart in hue, lightness and with protanopia or deuteranopia', () => {
+  it('gives row stripes status colors that show on every row background and stay apart in hue, lightness and with protanopia or deuteranopia', () => {
     const page = stylesheet(PAGE_ASSETS['page.css']!.body);
-    const status = (colours: Map<string, string>) => new Map([...colours].filter(([name]) => name.startsWith('--vc-status-')).map(([name, value]) => [name.slice('--vc-status-'.length), value]));
-    const pageColours = schemeVariables(PAGE_ASSETS['theme.css']!.body + page);
+    const status = (colors: Map<string, string>) => new Map([...colors].filter(([name]) => name.startsWith('--vc-status-')).map(([name, value]) => [name.slice('--vc-status-'.length), value]));
+    const pageColors = schemeVariables(PAGE_ASSETS['theme.css']!.body + page);
     const { dark, light } = blocks();
     const schemes = {
-      // The list lies on the editor's colour; its hover and selection are translucent over it.
+      // The list lies on the editor's color; its hover and selection are translucent over it.
       dark: { status: status(dark), backgrounds: [dark.get('--vc-content')!, dark.get('--vc-hover')!, dark.get('--vc-selection')!].map((one) => over(one, dark.get('--vc-content')!)) },
-      light: { status: status(light), backgrounds: [light.get('--vc-content')!, light.get('--vc-hover')!, pageColours.light.get('--vc-row-selected')!].map((one) => over(one, light.get('--vc-content')!)) },
+      light: { status: status(light), backgrounds: [light.get('--vc-content')!, light.get('--vc-hover')!, pageColors.light.get('--vc-row-selected')!].map((one) => over(one, light.get('--vc-content')!)) },
     };
 
-    // The dark selected row is the list's selection colour; the light one is the page's own.
-    expect([pageColours.dark.get('--vc-row-selected'), pageColours.light.get('--vc-row-selected')]).toEqual(['var(--vc-selection)', '#E4E6F1']);
+    // The dark selected row is the list's selection color; the light one is the page's own.
+    expect([pageColors.dark.get('--vc-row-selected'), pageColors.light.get('--vc-row-selected')]).toEqual(['var(--vc-selection)', '#E4E6F1']);
 
-    for (const [scheme, { status: colours, backgrounds }] of Object.entries(schemes)) {
-      expect([...colours.keys()].sort(), scheme).toEqual(['error', 'turn', 'warning']);
-      const [warning, error, turn] = [colours.get('warning')!, colours.get('error')!, colours.get('turn')!];
+    for (const [scheme, { status: colors, backgrounds }] of Object.entries(schemes)) {
+      expect([...colors.keys()].sort(), scheme).toEqual(['error', 'turn', 'warning']);
+      const [warning, error, turn] = [colors.get('warning')!, colors.get('error')!, colors.get('turn')!];
 
-      for (const [name, colour] of colours) {
+      for (const [name, color] of colors) {
         // Pure yellow in light mode (#F5B400, shared with --vc-attention-badge) cannot reach 3:1 on white without turning dark olive;
-        // error, turn, and all dark-mode status colours keep the 3:1 floor, and the lightness + protanopia/deuteranopia checks below still hold.
+        // error, turn, and all dark-mode status colors keep the 3:1 floor, and the lightness + protanopia/deuteranopia checks below still hold.
         if (scheme === 'light' && name === 'warning') continue;
         for (const background of backgrounds) {
-          expect(contrast(colour, background), `${name} on ${background} in ${scheme}`).toBeGreaterThanOrEqual(3);
+          expect(contrast(color, background), `${name} on ${background} in ${scheme}`).toBeGreaterThanOrEqual(3);
         }
       }
 
@@ -325,7 +325,7 @@ describe('the theme copy', () => {
       expect(page).toContain(`.row.stripe-${tone}::before { background: var(--vc-status-${tone}); }`);
     }
 
-    // Returned is a muted icon (and count when > 1) at the line's right end, as the comment beside it, with no pill box; warning text keeps the readable editorWarning colour.
+    // Returned is a muted icon (and count when > 1) at the line's right end, as the comment beside it, with no pill box; warning text keeps the readable editorWarning color.
     expect(page).toContain('.row-line .row-line-end { flex: none; margin-left: auto;');
     expect(page).toContain('.row-line .returned { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 18px; font-size: 12px; line-height: 16px; color: var(--vc-row-muted); }');
     expect(page).toContain('.row-details .row-detail.warning { color: var(--vc-warning); }');
@@ -353,22 +353,22 @@ describe('the theme copy', () => {
     }
   });
 
-  it("draws the page's own colours, its surfaces and the composer's light fill from variables that follow the scheme", () => {
+  it("draws the page's own colors, its surfaces and the composer's light fill from variables that follow the scheme", () => {
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const { dark, light } = schemeVariables(PAGE_ASSETS['theme.css']!.body + css);
 
     for (const name of ['--vc-source-off', '--vc-composer-background']) {
       expect(light.get(name), name).not.toBe(dark.get(name));
     }
-    // The surfaces take the side bar's colour, which follows the scheme, so light needs none of its own.
+    // The surfaces take the side bar's color, which follows the scheme, so light needs none of its own.
     expect(css).toMatch(/(^|\n):root \{[^}]*--vc-chat-background: var\(--vc-chrome\);/);
     expect(css).toMatch(/(^|\n):root \{[^}]*--vc-bar-background: var\(--vc-chrome\);/);
     expect([light.get('--vc-chat-background'), light.get('--vc-bar-background')]).toEqual(['var(--vc-chrome)', 'var(--vc-chrome)']);
 
     expect(css).not.toMatch(/#f0f6fc;\s*\}|#a371f7 18%/);
-    // A link's colour comes with its view for each scheme.
+    // A link's color comes with its view for each scheme.
     expect(css).toContain('.link-color { --link-color: light-dark(var(--link-light), var(--link-dark)); }');
-    // So does a source kind's logo colour, from its declaration.
+    // So does a source kind's logo color, from its declaration.
     expect(css).toContain('.source-color { --source-color: light-dark(var(--source-light), var(--source-dark)); }');
     expect(css).toMatch(/\.main \{[^}]*background: var\(--vc-chat-background\)/);
     expect(css).toMatch(/\.row\.selected \{[^}]*background: var\(--vc-row-selected\)/);
@@ -379,7 +379,7 @@ describe('the theme copy', () => {
     expect([dark.get('--vc-tab-strip-shade-dark'), light.get('--vc-tab-strip-shade-light')]).toEqual(['25%', '3.5%']);
     expect(dark.get('--vc-shade')).toBe('#000');
     expect(css).toMatch(/\.tab\.selected \{[^}]*background: var\(--vc-tab-surface\)/);
-    // The line between tabs has its own colour in light, where the panel border is lost on the strip.
+    // The line between tabs has its own color in light, where the panel border is lost on the strip.
     expect([dark.get('--vc-tab-divider'), light.get('--vc-tab-divider')]).toEqual(['var(--vc-border)', '#CBCCD1']);
     expect(css).toMatch(/\.tab \{[^}]*border-right: 1px solid var\(--vc-tab-divider\);/);
     // The column's strip starts at its top with no band above, its tabs at their own height, the chosen tab's top edge one pixel down, in the accent.
@@ -411,14 +411,14 @@ describe('the theme copy', () => {
     expect(css).toContain('--vc-message-bubble: color-mix(in srgb, var(--vc-message-blue) 15%, transparent);');
     expect([light.get('--vc-message-blue'), dark.get('--vc-message-blue')]).toEqual(['#2F5EEA', '#3B6CF6']);
     expect(PAGE_ASSETS['theme.css']!.body).toMatch(/:root \{[^}]*color-scheme: light dark;/);
-    // 15% of the blue over the conversation's side bar colour, under the foreground.
+    // 15% of the blue over the conversation's side bar color, under the foreground.
     expect(contrast(dark.get('--vc-foreground')!, '#3b6cf626', dark.get('--vc-chrome')!)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(light.get('--vc-foreground')!, '#2f5eea26', light.get('--vc-chrome')!)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("makes content the scheme's deepest colour, the editor's, and the conversation and bars the side bar's, as VS Code's 2026 themes do", () => {
+  it("makes content the scheme's deepest color, the editor's, and the conversation and bars the side bar's, as VS Code's 2026 themes do", () => {
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
-    const { dark: darkColours, light: lightColours } = blocks();
+    const { dark: darkColors, light: lightColors } = blocks();
 
     expect(css).toMatch(/(^|\n):root \{[^}]*--vc-chat-background: var\(--vc-chrome\);/);
     expect(css).toMatch(/(^|\n):root \{[^}]*--vc-bar-background: var\(--vc-chrome\);/);
@@ -427,18 +427,18 @@ describe('the theme copy', () => {
     expect(css).toMatch(/\.side \{[^}]*background: var\(--vc-content\)/);
     expect(css).toMatch(/\.main \{[^}]*background: var\(--vc-chat-background\)/);
     // 2026 Dark and 2026 Light.
-    expect([darkColours.get('--vc-content'), darkColours.get('--vc-chrome')]).toEqual(['#121314', '#191A1B']);
-    expect([lightColours.get('--vc-content'), lightColours.get('--vc-chrome')]).toEqual(['#FFFFFF', '#FAFAFD']);
+    expect([darkColors.get('--vc-content'), darkColors.get('--vc-chrome')]).toEqual(['#121314', '#191A1B']);
+    expect([lightColors.get('--vc-content'), lightColors.get('--vc-chrome')]).toEqual(['#FFFFFF', '#FAFAFD']);
   });
 
   it("gives light its 2026 Light surfaces: content white, the conversation and its bars grey, and a selected row of its own that shows and stays readable", () => {
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const { light } = schemeVariables(PAGE_ASSETS['theme.css']!.body + css);
-    const { light: colours } = blocks();
-    const white = colours.get('--vc-content')!;
+    const { light: colors } = blocks();
+    const white = colors.get('--vc-content')!;
     const selected = light.get('--vc-row-selected')!;
 
-    // The conversation and its bars keep the side bar's colour, the scheme's grey.
+    // The conversation and its bars keep the side bar's color, the scheme's grey.
     expect(css).toMatch(/(^|\n):root \{[^}]*--vc-chat-background: var\(--vc-chrome\);/);
     expect(css).toMatch(/(^|\n):root \{[^}]*--vc-bar-background: var\(--vc-chrome\);/);
     expect([light.get('--vc-chat-background'), light.get('--vc-bar-background')]).toEqual(['var(--vc-chrome)', 'var(--vc-chrome)']);
@@ -446,7 +446,7 @@ describe('the theme copy', () => {
     expect(contrast(selected, white)).toBeGreaterThan(1.2);
 
     for (const text of ['--vc-foreground', '--vc-selection-foreground']) {
-      expect(contrast(colours.get(text)!, selected), text).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colors.get(text)!, selected), text).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

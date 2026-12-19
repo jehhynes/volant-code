@@ -86,7 +86,7 @@ ol.hist-pinned { padding-top: calc(var(--vc-space) * 3.5); }
   &.cat-you .hist-text, &.cat-state .hist-text, &.tone-warning .hist-text, &.tone-accent .hist-text { color: var(--vc-foreground); }
   &.cat-state .hist-words { font-weight: var(--vc-weight-strong); }
   &.pinned-stage .hist-words { font-weight: 400; color: var(--vc-muted); }
-  /* Category and tone colours: the dot takes the category, a tone overrides it; a state's dot is filled. */
+  /* Category and tone colors: the dot takes the category, a tone overrides it; a state's dot is filled. */
   &.cat-you .hist-dot { color: var(--vc-chart-blue); }
   &.cat-session .hist-dot { color: var(--vc-chart-purple); }
   &.cat-report .hist-dot { color: var(--vc-chart-green); }

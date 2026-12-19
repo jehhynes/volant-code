@@ -271,7 +271,7 @@ describe("a session's active modes", () => {
       return { interactions: session.interactions.map((one) => one.shape), console: console[0], answered: answered.status };
     };
 
-    // The console's first event: why it has none, or its terminal's colours before the screen.
+    // The console's first event: why it has none, or its terminal's colors before the screen.
     expect(await shown('kite')).toEqual({ interactions: ['request'], console: `unavailable ${JSON.stringify({ reason: NO_TERMINAL })}`, answered: 200 });
     expect(await shown('reel')).toEqual({ interactions: ['terminal-prompt'], console: expect.stringMatching(/^terminal /), answered: 409 });
     expect(await shown('both')).toEqual({ interactions: ['request', 'terminal-prompt'], console: expect.stringMatching(/^terminal /), answered: 200 });

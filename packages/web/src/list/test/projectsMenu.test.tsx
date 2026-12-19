@@ -18,14 +18,14 @@ describe('project tiles', () => {
     expect(['BlueHarbor', 'Acme Storefront', 'acme', 'Contoso', 'BlueHarbor Tools', 'ACME', 'iPhone apps', '  '].map(projectInitials)).toEqual(['BH', 'AS', 'AC', 'CO', 'BH', 'AC', 'IP', '?']);
   });
 
-  it('draws its abbreviation on its colour where settings set them, else its initials on the colour its key hashes to', () => {
+  it('draws its abbreviation on its color where settings set them, else its initials on the color its key hashes to', () => {
     const set = draw(<ProjectTile project={{ key: 'contoso', name: 'Contoso', color: 'teal', abbreviation: 'C1' }} size="menu" />).querySelector('.project-tile')!;
     const unset = draw(<ProjectTile project={{ key: 'blue-harbor', name: 'BlueHarbor' }} size="menu" />).querySelector('.project-tile')!;
     const unknown = draw(<ProjectTile project={{ key: 'blue-harbor', name: 'BlueHarbor', color: 'orange' }} size="menu" />).querySelector('.project-tile')!;
 
     expect([set.textContent, set.classList.contains('tile-teal')]).toEqual(['C1', true]);
     expect([unset.textContent, unset.classList.contains(`tile-${projectColor('blue-harbor')}`)]).toEqual(['BH', true]);
-    // A colour this build does not know, as from a newer server, falls back to the hashed one.
+    // A color this build does not know, as from a newer server, falls back to the hashed one.
     expect(unknown.classList.contains(`tile-${projectColor('blue-harbor')}`)).toBe(true);
   });
 });

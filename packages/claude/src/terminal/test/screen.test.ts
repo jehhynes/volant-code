@@ -5,7 +5,7 @@ const rgb = (hex: number): string => `\u001b[38;2;${hex >> 16};${(hex >> 8) & 25
 const RESET = '\u001b[0m';
 
 describe('readSnapshot', () => {
-  it("reads every line, scrollback included, with inline code in backticks and each bullet's colour", async () => {
+  it("reads every line, scrollback included, with inline code in backticks and each bullet's color", async () => {
     const data = [
       `${rgb(0x4eba65)}●${RESET} Bash(npm test)`,
       `${rgb(0xffffff)}●${RESET} The ${rgb(0xb1b9f9)}[details]${RESET} rule is set.`,

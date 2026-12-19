@@ -224,22 +224,22 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   note.hidden = true;
   foot.hidden = true;
   foot.append(note, reconnect);
-  /** The light scheme's dim colours (consoleColors.ts `dimCss`). */
+  /** The light scheme's dim colors (consoleColors.ts `dimCss`). */
   const dimStyle = element('style', '');
 
   host.replaceChildren(screen, keysBar, foot, dimStyle);
   const scheme = lightScheme();
   const contrast = (): number => (scheme.matches ? MINIMUM_CONTRAST : 1);
-  /** The page's terminal colours for the scheme now, with the light scheme's dim colours. */
-  const colourTheme = (): Record<string, string> => {
+  /** The page's terminal colors for the scheme now, with the light scheme's dim colors. */
+  const colorTheme = (): Record<string, string> => {
     const theme = terminalTheme(getComputedStyle(host), scheme.matches);
 
     dimStyle.textContent = scheme.matches ? dimCss(theme) : '';
     return theme;
   };
-  const term = createTerm({ fontSize: CONSOLE_FONT_PX, fontFamily: FONT_FAMILY, scrollback: 10_000, cursorBlink: false, theme: colourTheme(), minimumContrastRatio: contrast() });
-  /** Rewrites the stream's colours while the console draws in light colours; null in dark ones. */
-  let colours: LightColors | null = null;
+  const term = createTerm({ fontSize: CONSOLE_FONT_PX, fontFamily: FONT_FAMILY, scrollback: 10_000, cursorBlink: false, theme: colorTheme(), minimumContrastRatio: contrast() });
+  /** Rewrites the stream's colors while the console draws in light colors; null in dark ones. */
+  let colors: LightColors | null = null;
 
   let source: EventSource | null = null;
   let ended = false;
@@ -878,7 +878,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     ended = true;
     error = why;
     source?.close();
-    colours = null;
+    colors = null;
     source = null;
     drawState();
   };
@@ -894,7 +894,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
       term.reset();
     }
 
-    colours = scheme.matches ? new LightColors() : null;
+    colors = scheme.matches ? new LightColors() : null;
     const own = new options.EventSource(options.url, options.init);
 
     source = own;
@@ -915,7 +915,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
         return;
       }
 
-      colours = scheme.matches ? new LightColors(map) : null;
+      colors = scheme.matches ? new LightColors(map) : null;
     });
     on('size', (data) => {
       const cols = Number(data['cols']);
@@ -930,11 +930,11 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     on('data', (data) => {
       const text = String(data['data'] ?? '');
 
-      term.write(colours === null ? text : colours.push(text));
+      term.write(colors === null ? text : colors.push(text));
     });
     on('replayed', () => drawState());
     on('exited', (data) => {
-      term.write(colours?.flush() ?? '');
+      term.write(colors?.flush() ?? '');
       term.write(`\r\n\u001b[2m[The session exited with code ${String(data['exitCode'])}.]\u001b[0m\r\n`);
       end('The session exited.');
     });
@@ -950,11 +950,11 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   };
 
   /**
-   * Follows the page's scheme (shell/scheme.ts), live: xterm.js takes the page's terminal colours for it, and a console still streaming draws the session
-   * again from a new replay, since the colours the program drew were rewritten, or not, as they arrived. An ended console keeps what it drew.
+   * Follows the page's scheme (shell/scheme.ts), live: xterm.js takes the page's terminal colors for it, and a console still streaming draws the session
+   * again from a new replay, since the colors the program drew were rewritten, or not, as they arrived. An ended console keeps what it drew.
    */
   const schemeChanged = (): void => {
-    term.options.theme = colourTheme();
+    term.options.theme = colorTheme();
     term.options.minimumContrastRatio = contrast();
 
     if (!ended && source !== null) {
@@ -965,11 +965,11 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   };
 
   scheme.addEventListener('change', schemeChanged);
-  // A new theme (shell/appearance.ts) changes only the colours xterm.js takes; what the program drew stays.
+  // A new theme (shell/appearance.ts) changes only the colors xterm.js takes; what the program drew stays.
   const themeListening = new AbortController();
 
   onThemeChange(() => {
-    term.options.theme = colourTheme();
+    term.options.theme = colorTheme();
   }, themeListening.signal);
   reconnect.addEventListener('click', () => connect());
   connect();

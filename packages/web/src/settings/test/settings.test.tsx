@@ -188,7 +188,7 @@ describe('Settings on the web page', () => {
     expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Environments', 'Remote access', 'Advanced'], labels: ['Tailscale', 'Auto pairing'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Allowed hosts, Allowed logins');
     expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Settings file'], labels: ['Node.js path'] });
-    // The server keeps the config folder outside settings.json, so Advanced names it and how to change it, without a warning's colour.
+    // The server keeps the config folder outside settings.json, so Advanced names it and how to change it, without a warning's color.
     expect(texts('[data-key="settings-file"] .settings-value-text')).toEqual(['C:/home/.volant/settings.json']);
     expect(texts('[data-key="settings-config-folder"] .settings-value-text')).toEqual(['C:/home/.volant']);
     expect(texts('[data-key="settings-config-folder"] .settings-help-popover')).toEqual(['Change it with server.js config set configDir <folder>; Settings then reads the new folder.']);

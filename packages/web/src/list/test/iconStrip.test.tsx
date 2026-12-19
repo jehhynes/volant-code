@@ -228,7 +228,7 @@ describe('the status icon strip', () => {
       'Check · Ready for review · Questions waiting',
       'Pick · In progress · Questions waiting',
     ]);
-    // The tile: its icon or letter in its colour, or its source's logo on its colour or grey; a source without a logo, such as ad-hoc, leaves
+    // The tile: its icon or letter in its color, or its source's logo on its color or grey; a source without a logo, such as ad-hoc, leaves
     // the tile empty.
     expect(pins.map((one) => [one.querySelector('.work-tile')!.className, one.querySelector('.work-tile svg.work-icon-svg') !== null, one.querySelector('.work-tile .source-logo') !== null])).toEqual([
       ['work-tile tile-amber strip-tile', false, false],

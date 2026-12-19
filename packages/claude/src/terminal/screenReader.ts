@@ -165,8 +165,8 @@ export function unwrap(lines: string[]): string {
 }
 
 /**
- * Whether a "●" drawn in this cell is a reply's. A reply's is drawn in the text colour; a tool call's is green once done, red once failed, and
- * grey (blinking) while it runs. Claude Code's own prompts, such as its session-rating survey, use its blue "suggestion" colour.
+ * Whether a "●" drawn in this cell is a reply's. A reply's is drawn in the text color; a tool call's is green once done, red once failed, and
+ * grey (blinking) while it runs. Claude Code's own prompts, such as its session-rating survey, use its blue "suggestion" color.
  */
 export function isReplyCell(cell: Cell | undefined): boolean {
   if (cell === undefined) {
@@ -177,20 +177,20 @@ export function isReplyCell(cell: Cell | undefined): boolean {
     return false;
   }
 
-  const colour = cell.getFgColor();
+  const color = cell.getFgColor();
 
   if (cell.isFgPalette()) {
     // Red, green, blue and mid grey.
-    return ![1, 2, 4, 8, 9, 10, 12].includes(colour) && !(colour >= 242 && colour <= 247);
+    return ![1, 2, 4, 8, 9, 10, 12].includes(color) && !(color >= 242 && color <= 247);
   }
 
   if (!cell.isFgRGB()) {
     return true;
   }
 
-  const red = colour >> 16;
-  const green = (colour >> 8) & 255;
-  const blue = colour & 255;
+  const red = color >> 16;
+  const green = (color >> 8) & 255;
+  const blue = color & 255;
   const max = Math.max(red, green, blue);
   const min = Math.min(red, green, blue);
 
@@ -203,8 +203,8 @@ export function isReplyCell(cell: Cell | undefined): boolean {
 }
 
 /**
- * Inline code: Claude Code draws a code span in its theme's "permission" colour without its backticks (2.1.328). These are the colours of the
- * dark and light themes and their colour-blind versions; the ANSI themes use palette blue, which code blocks also use, so it counts only under one.
+ * Inline code: Claude Code draws a code span in its theme's "permission" color without its backticks (2.1.328). These are the colors of the
+ * dark and light themes and their color-blind versions; the ANSI themes use palette blue, which code blocks also use, so it counts only under one.
  */
 const CODE_RGB = new Set([0xb1b9f9, 0x5769f7, 0x99ccff, 0x3366ff]);
 

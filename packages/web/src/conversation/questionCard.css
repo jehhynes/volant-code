@@ -13,7 +13,7 @@
   }
   &:focus-visible, &:focus-within { border-color: color-mix(in srgb, var(--qc-accent) 55%, var(--qc-border)); }
 }
-/* Header labels, short questions and notes: the description colour taken a little toward the background, quieter than the answers. */
+/* Header labels, short questions and notes: the description color taken a little toward the background, quieter than the answers. */
 :is(.question-card.qc, .request, .answers-bubble) { --qc-muted: color-mix(in srgb, var(--vc-muted) 85%, var(--vc-content, transparent)); }
 .qc-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); min-width: 0; font-size: var(--vc-em-secondary); line-height: 1.5; }
 .qc-progress { overflow: hidden; color: var(--qc-muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
@@ -32,7 +32,7 @@
   /* Above its button where the conversation's room below is short (main.ts, placeCardMenus). */
   &.flip-y { top: auto; bottom: 100%; margin: 0 0 var(--vc-space); }
 }
-/* The topic is a label, not a link: the description colour at full strength, 4.5:1 or more on the card in both themes. */
+/* The topic is a label, not a link: the description color at full strength, 4.5:1 or more on the card in both themes. */
 .qc-topic { color: var(--vc-muted); font-size: var(--vc-em-meta); font-weight: var(--vc-weight-strong); }
 .qc-question { font-size: 1.08em; font-weight: var(--vc-weight-strong); line-height: 1.4; overflow-wrap: anywhere;
   & p { margin: 0; }

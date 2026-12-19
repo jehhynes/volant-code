@@ -1,5 +1,5 @@
 /*
- * The page's size variables: a few bases and the roles derived from them. Colours are in theme.css. The build puts this file first in
+ * The page's size variables: a few bases and the roles derived from them. Colors are in theme.css. The build puts this file first in
  * page.css, so the layout keeps when theme.css fails to load. Stylesheets take sizes from the roles here and from their component's
  * variables; a length that fits no role is a multiple of its base in place, such as calc(var(--vc-space) * 2.5). Either way a theme changes
  * one base and every size derived from it follows. Layout widths, breakpoints and one-off geometry (a sash, a dot) are not derived.

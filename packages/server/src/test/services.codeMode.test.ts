@@ -256,9 +256,9 @@ describe('Code Mode sessions', () => {
     expect(questionCardOpen(store, 's1')).toBe(false);
 
     // A question the operator dismissed no longer counts.
-    reply('again', '1. Which colour? {#colour-choice}\n   - A) Red\n   - B) Blue', T0 + 400);
+    reply('again', '1. Which color? {#color-choice}\n   - A) Red\n   - B) Blue', T0 + 400);
     expect(questionCardOpen(store, 's1')).toBe(true);
-    store.conversations.addDismissal('s1', 'again', 'colour-choice', T0 + 401);
+    store.conversations.addDismissal('s1', 'again', 'color-choice', T0 + 401);
     expect(questionCardOpen(store, 's1')).toBe(false);
     store.close();
   });

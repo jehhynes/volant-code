@@ -108,7 +108,7 @@ describe('the background image', () => {
   });
 });
 
-describe("each colour scheme's background image", () => {
+describe("each color scheme's background image", () => {
   it('keeps each scheme its own picture, setting and removing one without touching the other', () => {
     const changed: string[] = [];
     const images = backgroundImages(dir, () => changed.push('changed'));

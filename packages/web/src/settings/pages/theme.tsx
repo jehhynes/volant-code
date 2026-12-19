@@ -275,7 +275,7 @@ function ThemeDetails({ theme, scheme }: { theme: ThemeView; scheme: BackgroundS
 }
 
 /**
- * Appearance's theme select for one colour scheme: 2026's first, then the bundled themes and the themes folder's of that scheme, with what the
+ * Appearance's theme select for one color scheme: 2026's first, then the bundled themes and the themes folder's of that scheme, with what the
  * chosen one sets and where it fails, and Copy to themes folder for a bundled one, after which the copy, of the same ID, is the one shown.
  */
 export function ThemeRow({ state, scheme, error, fieldErrors, on }: { state: EditorState; scheme: BackgroundScheme; error: string | null; fieldErrors: readonly string[]; on: Handlers }) {

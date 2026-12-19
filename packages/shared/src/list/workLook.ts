@@ -1,15 +1,15 @@
-// How the operator customizes a work item's look: its tile's colours, its letter, the icons the picker offers first, and how many work items
+// How the operator customizes a work item's look: its tile's colors, its letter, the icons the picker offers first, and how many work items
 // can be pinned to the side bar.
 
-/** The colours of a work item's tile, each drawn with a white icon or letter on it in both schemes (list.css). */
+/** The colors of a work item's tile, each drawn with a white icon or letter on it in both schemes (list.css). */
 export const TILE_COLORS = ['blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey'] as const;
 
 export type TileColor = (typeof TILE_COLORS)[number];
 
-/** The colour of a tile whose work item has no colour chosen. */
+/** The color of a tile whose work item has no color chosen. */
 export const DEFAULT_TILE_COLOR: TileColor = 'grey';
 
-/** Whether `value` names a tile colour. */
+/** Whether `value` names a tile color. */
 export function isTileColor(value: string): value is TileColor {
   return (TILE_COLORS as readonly string[]).includes(value);
 }

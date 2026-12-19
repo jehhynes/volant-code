@@ -5,7 +5,7 @@ import { BACKGROUND_SCHEME_FIELDS } from './background.js';
 import { THEME_SCHEME_FIELDS } from './theme.js';
 
 /**
- * The Appearance page: the colour scheme, which the page shows at once while Settings is open, then for each colour scheme its theme and the
+ * The Appearance page: the color scheme, which the page shows at once while Settings is open, then for each color scheme its theme and the
  * background image behind the pages, with its Dim and Blur, which its block draws as sliders.
  */
 function appearanceFields(): Section[] {

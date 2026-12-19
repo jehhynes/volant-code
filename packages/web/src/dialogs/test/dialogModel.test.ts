@@ -89,7 +89,7 @@ describe("a control's form", () => {
     expect(formCleared(dialog.form)).toEqual({ text: '', color: null });
     expect(formCleared(customizeForm('Badge', { ticketTitle: 'Fix it', icon: 'rocket' }))).toEqual({ text: '', icon: null, letter: null, color: null });
 
-    // A work item with no look starts with no icon, no letter, no colour and no pin; one with a letter, with it.
+    // A work item with no look starts with no icon, no letter, no color and no pin; one with a letter, with it.
     expect(open(customizeForm('Fix it')).values).toEqual(['Fix it', '', '', '', 'false']);
     expect(open(customizeForm('Fix it', { letter: 'FX' })).values).toEqual(['Fix it', '', 'FX', '', 'false']);
   });
@@ -116,7 +116,7 @@ describe("a control's form", () => {
     expect(pin.values).toEqual(['', '', '']);
     expect(tileRequired(pin)).toBe(true);
     expect(formReady(pin)).toBe(false);
-    // A colour alone does not pin.
+    // A color alone does not pin.
     expect(formReady({ ...pin, values: ['', '', 'teal'] })).toBe(false);
     pin = { ...pin, values: ['', 'FX', 'teal'] };
     expect(formReady(pin)).toBe(true);

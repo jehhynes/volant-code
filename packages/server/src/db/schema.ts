@@ -11,7 +11,7 @@ export const FIRST_VERSION = 112;
 export const MIGRATIONS: readonly string[] = [
   // 113: the operator's name for a work item, shown in place of its ticket's title.
   'ALTER TABLE workItems ADD COLUMN name TEXT;',
-  // 114: a work item's icon, its tile's colour, and when it was pinned to the side bar.
+  // 114: a work item's icon, its tile's color, and when it was pinned to the side bar.
   `ALTER TABLE workItems ADD COLUMN icon TEXT;
   ALTER TABLE workItems ADD COLUMN color TEXT CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey'));
   ALTER TABLE workItems ADD COLUMN pinnedAt INTEGER;

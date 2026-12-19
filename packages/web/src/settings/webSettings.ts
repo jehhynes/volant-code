@@ -1,6 +1,6 @@
 // The web settings slice: the settings the server sends the page in its `hello` and each `settings` event,
 // Fold reply details (`web.foldReplyDetails`), Show message times and notes (`web.messageTimes`), embedded link tabs (`web.iframeBrowser`) and
-// Hold to talk (`web.holdToTalk`) and its key (`web.holdToTalkKey`), the colour scheme (`web.appearance.scheme`) and each colour scheme's background image (`web.background.<scheme>`
+// Hold to talk (`web.holdToTalk`) and its key (`web.holdToTalkKey`), the color scheme (`web.appearance.scheme`) and each color scheme's background image (`web.background.<scheme>`
 // and the image's version), and the themes' stylesheet (`web.appearance.theme`). Only this module writes it.
 import type { PageBackgrounds, PageEvent } from '@volant/shared/routes/pageEvents';
 import type { PageAppearance } from '@volant/shared/routes/themeRoutes';
@@ -15,7 +15,7 @@ export interface WebSettings {
   readonly holdToTalk: boolean;
   /** The key held to talk, such as `Ctrl+Space`. */
   readonly holdToTalkKey: string;
-  /** The colour scheme the page shows; null until the server names it, while the page keeps the one boot.js set. */
+  /** The color scheme the page shows; null until the server names it, while the page keeps the one boot.js set. */
   readonly scheme: SchemeChoice | null;
   /** Each scheme's background image's Dim, Blur and version; null until the server names them. */
   readonly background: Readonly<PageBackgrounds> | null;
@@ -38,7 +38,7 @@ export function webSettings(store: Store) {
     holdToTalk: (): boolean => slice.get().holdToTalk,
     /** The key held to talk. */
     holdToTalkKey: (): string => slice.get().holdToTalkKey,
-    /** The colour scheme the page shows, or null before the server named it. */
+    /** The color scheme the page shows, or null before the server named it. */
     scheme: (): SchemeChoice | null => slice.get().scheme,
     /** Each scheme's background image's Dim, Blur and version, or null before the server named them. */
     background: (): Readonly<PageBackgrounds> | null => slice.get().background,

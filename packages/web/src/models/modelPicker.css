@@ -108,7 +108,7 @@
 /* The bar under the rail and the models, on its own band across the menu's width and taking its bottom corners: Speed's button at its left,
    the permission mode's at its right, each opening its flyout above it. */
 .mp-foot { display: flex; flex: none; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-space) calc(var(--vc-space) * 1.5); border-top: 1px solid var(--vc-menu-border); border-radius: 0 0 var(--vc-radius-popover) var(--vc-radius-popover); background: var(--vc-menu-foot); }
-/* The permission mode's button: its icon, its name and a chevron; Bypass permissions in the warning colour with its shield. */
+/* The permission mode's button: its icon, its name and a chevron; Bypass permissions in the warning color with its shield. */
 .mp-mode-button { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--vc-gap-icon); min-width: 0; min-height: var(--vc-target, auto); margin-left: auto; padding: var(--vc-gap-icon) calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; white-space: nowrap; cursor: pointer;
   & > .codicon-chevron-up { font-size: var(--vc-icon-small); color: var(--vc-muted); }
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
@@ -137,7 +137,7 @@
 .mp-sheet .mp-dots { --mp-track: 28px; flex: none;
   & button { flex: none; width: 44px; height: 44px; }
 }
-/* Forced colours drop fills: the track is outlined and the dots keep system colours, the chosen one in Highlight. */
+/* Forced colors drop fills: the track is outlined and the dots keep system colors, the chosen one in Highlight. */
 @media (forced-colors: active) {
   .mp-dots button {
     &.in::before { border: 1px solid ButtonText; border-width: 1px 0; }

@@ -124,7 +124,7 @@
   }
 }
 
-/* The list row's stripe colours: a failure, a block or question, and a review or approval on the operator's turn. */
+/* The list row's stripe colors: a failure, a block or question, and a review or approval on the operator's turn. */
 .volant-pill[data-volant-tone="error"] {
   border-color: color-mix(in srgb, var(--borderColor-danger-emphasis, #cf222e) 50%, var(--borderColor-default, #d1d9e0));
   background: var(--bgColor-danger-muted, #ffebe9);

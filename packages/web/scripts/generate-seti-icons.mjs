@@ -18,7 +18,7 @@ const theme = read(join(themeDir, 'vs-seti-icon-theme.json'));
 const product = read(join(app, 'package.json'));
 const commit = read(join(app, 'product.json')).commit ?? '';
 
-// Each icon is a pair of the dark and the light definition, as [character, dark colour, light colour]; a key the light section lacks keeps its dark
+// Each icon is a pair of the dark and the light definition, as [character, dark color, light color]; a key the light section lacks keeps its dark
 // definition, as VS Code's light rules only add to the base ones.
 const icons = [];
 const index = new Map();

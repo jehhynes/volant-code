@@ -78,7 +78,7 @@ describe('ContextMeter', () => {
     expect(attr(open, 'aria-expanded')).toBe('true');
     expect(text(open)).toEqual(['86% of context used', '171k of 200k tokens · 29k left']);
     expect(open).toContain('<div class="context-bar"><i style="width: 85.5%;"></i></div>');
-    // Nearly full draws no warning: no note, no status colour.
+    // Nearly full draws no warning: no note, no status color.
     expect(open).not.toMatch(/warn|full|compacts/);
     expect(actions(open)).toEqual(['toggle', 'compact']);
     expect(actions(renderContextMeter(view, 'confirm', true))).toEqual(['toggle', 'compact-confirm', 'cancel']);

@@ -12,7 +12,7 @@ export const TRAY_SIZES = [16, 20, 24, 32, 40, 48];
 const GREY = '#6B7280';
 
 /** A badge at the bottom right, in 64 units, cut out of the tile by a ring so it reads on a light and a dark taskbar. */
-const badge = (colour, glyph) => ({ colour, glyph });
+const badge = (color, glyph) => ({ color, glyph });
 const STATES = {
   running: { fill: 'url(#t)' },
   starting: { fill: 'url(#t)', opacity: 0.45, badge: badge(GREY, '<circle cx="42.5" cy="50" r="3" fill="#fff"/><circle cx="50" cy="50" r="3" fill="#fff"/><circle cx="57.5" cy="50" r="3" fill="#fff"/>') },
@@ -31,7 +31,7 @@ export function trayDrawing(n, state) {
   const body = inner.slice(defs.length);
   const mask = badge === undefined ? '' : '<mask id="m"><rect width="64" height="64" fill="#fff"/><circle cx="50" cy="50" r="17" fill="#000"/></mask>';
 
-  return `${tile.slice(0, open)}${defs}${mask}<g${badge === undefined ? '' : ' mask="url(#m)"'}${opacity === undefined ? '' : ` opacity="${opacity}"`}>${body}</g>${badge === undefined ? '' : `<circle cx="50" cy="50" r="14" fill="${badge.colour}"/>${badge.glyph}`}</svg>\n`;
+  return `${tile.slice(0, open)}${defs}${mask}<g${badge === undefined ? '' : ' mask="url(#m)"'}${opacity === undefined ? '' : ` opacity="${opacity}"`}>${body}</g>${badge === undefined ? '' : `<circle cx="50" cy="50" r="14" fill="${badge.color}"/>${badge.glyph}`}</svg>\n`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

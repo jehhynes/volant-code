@@ -64,7 +64,7 @@ export async function pageThemes() {
 export async function pageAssets(bundle, diffBuild) {
   const codicons = dirname(require.resolve('@vscode/codicons/dist/codicon.css'));
   const theme = read('src/theme.css', 'utf8');
-  // The installed page's window and splash take the colour of the page's bars and header, the side bar's: 2026 Dark's, the default, and in
+  // The installed page's window and splash take the color of the page's bars and header, the side bar's: 2026 Dark's, the default, and in
   // the pages' theme-color also 2026 Light's while the operating system is set to light. A manifest has no light variant.
   const [, themeColorLight, themeColor] = /--vc-chrome:\s*light-dark\((#[0-9a-fA-F]{6}),\s*(#[0-9a-fA-F]{6})\)/.exec(theme);
   const html = (file) => read(file, 'utf8').replaceAll('{{themeColorLight}}', themeColorLight).replaceAll('{{themeColor}}', themeColor);

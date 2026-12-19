@@ -23,7 +23,7 @@ import { MenuButton, MenuRow } from '../shell/menu.js';
 import { RANGES } from './search.js';
 import type { ListSearch } from './search.js';
 
-/** A colour as dark and light CSS properties named `prefix`: one colour serves both themes. */
+/** A color as dark and light CSS properties named `prefix`: one color serves both themes. */
 export function themeColor(prefix: string, color: string | ThemeColor | undefined): Record<string, string> {
   if (color === undefined) return {};
   const { dark, light } = typeof color === 'string' ? { dark: color, light: color } : color;

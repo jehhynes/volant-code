@@ -326,7 +326,7 @@ function PushGroups({ stack, own, depth, state, now, shown, selectedPath, commit
   );
 }
 
-/** What the upstream's row says after its name: not tracked, up to date or ahead and behind (behind in the warning colour), and the fetch age. */
+/** What the upstream's row says after its name: not tracked, up to date or ahead and behind (behind in the warning color), and the fetch age. */
 export function upstreamInfo(upstream: StackUpstream, now: number): VNode {
   const ahead = upstream.ahead ?? 0;
   const behind = upstream.behind ?? 0;

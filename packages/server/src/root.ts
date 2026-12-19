@@ -664,7 +664,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     machineName: (peer) => linkSender.machineName(peer),
     log: (line) => log(line),
   });
-  // The shown pull requests' and issues' states, which colour their links; read after each build and every minute while a page is open.
+  // The shown pull requests' and issues' states, which color their links; read after each build and every minute while a page is open.
   const linkStates = new LinkStates({
     codeHosts,
     shown: () => [...new Set(views().model.groups.flatMap((group) => group.rows.flatMap((row) => row.links.filter((link) => link.kind !== 'url').map((link) => linkKey(linkKinds, link.url)))))],
@@ -937,7 +937,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   pageEvents.register({ hello: () => ({ plugins: pluginSlots(plugins.current, pluginHost), host: hostname() }) });
   pageEvents.register(pluginHost);
   const tabChoice = new TabChoice(pageEvents, scopes, store.pageState);
-  // Each colour scheme's background image in the Volant Code folder, which every page shows in that scheme; each change reaches every page with
+  // Each color scheme's background image in the Volant Code folder, which every page shows in that scheme; each change reaches every page with
   // its view settings.
   const background = backgroundImages(volantFolder, () => pageSettings.viewsChanged(), log);
   // The themes each scheme shows, from the themes folder beside settings.json or the bundled ones.

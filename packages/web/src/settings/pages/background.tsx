@@ -15,7 +15,7 @@ export interface BackgroundSlot {
   error: string | null;
 }
 
-/** Each colour scheme's background image as Settings shows it. */
+/** Each color scheme's background image as Settings shows it. */
 export type BackgroundView = Record<BackgroundScheme, BackgroundSlot>;
 
 export const NO_BACKGROUND = (): BackgroundView => ({ light: { image: null, busy: false, error: null }, dark: { image: null, busy: false, error: null } });
@@ -72,7 +72,7 @@ function Slider({ field, value, min, max, unit, errors, on }: { field: Field; va
 const THUMB_PX = 192;
 
 /**
- * Appearance's block for one colour scheme: its theme (theme.tsx), then its background image: its thumbnail, which previews the draft's Dim and Blur over that scheme's colours whichever
+ * Appearance's block for one color scheme: its theme (theme.tsx), then its background image: its thumbnail, which previews the draft's Dim and Blur over that scheme's colors whichever
  * scheme the device shows, Choose image… and Remove, which take effect at once on every device, then Dim and Blur, which Save writes with the
  * other settings. `fields` are its section's Dim and Blur, whose errors show under their sliders.
  */

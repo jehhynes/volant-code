@@ -159,13 +159,13 @@ describe('PluginRegistry', () => {
     const parse = "parse: (options) => options.days === 13 ? { value: null, issues: [{ path: 'days', text: 'must not be 13.' }] } : { value: { ...options, parsed: true }, issues: [] },";
     const registry = new PluginRegistry(temp.home, undefined, []);
     const write = (id: string, options: Record<string, unknown>) => writePlugin(id, `export default { ${parse} create: () => ({}) };`, { fields }, options);
-    const set = await registry.use([write('good', { days: 7, mode: 'long' }), write('typed', { days: 0, mode: 'other', colour: 'red' }), write('parsed', { days: 13 })]);
+    const set = await registry.use([write('good', { days: 7, mode: 'long' }), write('typed', { days: 0, mode: 'other', color: 'red' }), write('parsed', { days: 13 })]);
 
     expect(set.plugins.map((one) => [one.id, one.settings])).toEqual([['good', { days: 7, mode: 'long', parsed: true }], ['typed', null], ['parsed', null]]);
     expect(problems(set)).toEqual([
       ['plugins.typed.days', 'plugins.typed.days must be a whole number in its range.'],
       ['plugins.typed.mode', 'plugins.typed.mode must be one of short, long.'],
-      ['plugins.typed.colour', 'plugins.typed.colour is not a setting of Plugin typed.'],
+      ['plugins.typed.color', 'plugins.typed.color is not a setting of Plugin typed.'],
       ['plugins.parsed.days', 'plugins.parsed.days must not be 13.'],
     ]);
   });

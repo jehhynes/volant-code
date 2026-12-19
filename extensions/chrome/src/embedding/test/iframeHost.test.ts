@@ -6,12 +6,12 @@ import { describe, expect, it } from 'vitest';
 const host = readFileSync(join(__dirname, '../iframeHost.html'), 'utf8');
 const theme = readFileSync(join(__dirname, '../../../../../packages/web/src/theme.css'), 'utf8');
 /** The web page's editor background in its dark (default) and light themes, which follow the page's scheme as the host page does. */
-const [light, dark] = /--vc-content: light-dark\((#[0-9A-Fa-f]{6}), (#[0-9A-Fa-f]{6})\);/.exec(theme)!.slice(1).map((colour) => colour.toLowerCase());
-const short = (colour: string): string => colour.replace(/^#([0-9a-f])\1([0-9a-f])\2([0-9a-f])\3$/, '#$1$2$3');
+const [light, dark] = /--vc-content: light-dark\((#[0-9A-Fa-f]{6}), (#[0-9A-Fa-f]{6})\);/.exec(theme)!.slice(1).map((color) => color.toLowerCase());
+const short = (color: string): string => color.replace(/^#([0-9a-f])\1([0-9a-f])\2([0-9a-f])\3$/, '#$1$2$3');
 
 describe('the embedded browser host page', () => {
-  it('fills a website frame with the web page theme\'s editor background and colour scheme while it loads, not white', () => {
-    // 2026 Dark's editor colour.
+  it('fills a website frame with the web page theme\'s editor background and color scheme while it loads, not white', () => {
+    // 2026 Dark's editor color.
     expect(dark).toBe('#121314');
     expect(host).toContain(`.browser{position:absolute;border:0;background:${dark};color-scheme:dark}`);
     // Light under the device's light setting unless the page reports dark, and whenever it reports light (iframeHost.ts sets data-scheme).

@@ -72,7 +72,7 @@ describe('a stylesheet that fails to load', () => {
   });
 });
 
-describe('the colour scheme Appearance chose', () => {
+describe('the color scheme Appearance chose', () => {
   afterEach(() => localStorage.clear());
 
   it('is set on html before the page loads, with the theme-color for it, as this device last kept it', () => {

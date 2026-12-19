@@ -1,4 +1,4 @@
-// The page's background images: one picture per colour scheme in the Volant Code folder, `background-<light|dark>.<png|jpg|webp>`, which the
+// The page's background images: one picture per color scheme in the Volant Code folder, `background-<light|dark>.<png|jpg|webp>`, which the
 // page shows behind its panes on every device while the device shows that scheme. Each version, a hash of its bytes, goes to every page with the
 // view settings, so each loads the new picture.
 import { createHash } from 'node:crypto';
@@ -45,7 +45,7 @@ const named = (folder: string, name: RegExp): string[] => {
 };
 
 /**
- * One colour scheme's background image in `folder`: its kind, version and bytes, read once at start and kept as it is set and removed. The page
+ * One color scheme's background image in `folder`: its kind, version and bytes, read once at start and kept as it is set and removed. The page
  * is served the kept bytes, so no read holds the file open, which on Windows would refuse the rename that sets a new one, and its bytes always
  * match its version.
  */
@@ -142,7 +142,7 @@ export class BackgroundImage {
   }
 }
 
-/** Each colour scheme's background image. */
+/** Each color scheme's background image. */
 export type BackgroundImages = Readonly<Record<BackgroundScheme, BackgroundImage>>;
 
 /**

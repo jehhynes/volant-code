@@ -63,7 +63,7 @@ export interface View {
   remote: RemoteView;
   /** The environments paired with this one, and the pairings of the projects others manage. */
   links: LinkState;
-  /** Appearance's background image for each colour scheme. */
+  /** Appearance's background image for each color scheme. */
   background: BackgroundView;
   /** Why Copy to themes folder failed under each scheme's select, or null. */
   themeError: Record<BackgroundScheme, string | null>;
@@ -137,7 +137,7 @@ export interface Handlers {
   forgetEnvironment(environment: string): void;
   /** Lets the paired environment's sessions message sessions here, or stops them. */
   takeMessages(environment: string, on: boolean): void;
-  /** Makes a file a colour scheme's background image, or removes it. */
+  /** Makes a file a color scheme's background image, or removes it. */
   setBackground(scheme: BackgroundScheme, file: File): void;
   removeBackground(scheme: BackgroundScheme): void;
   /** Copies a bundled theme into the themes folder, from the select of `scheme`. */

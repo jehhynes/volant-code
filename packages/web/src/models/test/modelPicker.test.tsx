@@ -517,7 +517,7 @@ describe("ModelPicker's permission modes", () => {
     picks = [];
   });
 
-  it('puts the mode at the bar\'s right, which opens a flyout above it of a row per mode, the chosen one checked and Bypass permissions in the warning colour', () => {
+  it('puts the mode at the bar\'s right, which opens a flyout above it of a row per mode, the chosen one checked and Bypass permissions in the warning color', () => {
     show({ ...chip, permission: section('acceptEdits') });
     open();
     // Speed at the bar's left, the mode's button at its right.
@@ -531,7 +531,7 @@ describe("ModelPicker's permission modes", () => {
     expect([picks, flyout(), menu() !== null]).toEqual([['auto'], null, true]);
   });
 
-  it('marks Bypass permissions on the button with the warning colour and its shield, as the closed chip does', () => {
+  it('marks Bypass permissions on the button with the warning color and its shield, as the closed chip does', () => {
     show({ ...chip, permission: section('bypassPermissions') });
     expect(host.querySelector('.mp-chip-field .mp-bypass')).not.toBeNull();
     open();

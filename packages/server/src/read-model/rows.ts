@@ -491,7 +491,7 @@ export function stripeOf(item: WorkItemView): 'error' | 'warning' | 'turn' | nul
   return 'turn';
 }
 
-/** How long a running session goes without a state before the list colours the state's age. */
+/** How long a running session goes without a state before the list colors the state's age. */
 export const STALE_STATE_MS = 30 * 60_000;
 
 /**

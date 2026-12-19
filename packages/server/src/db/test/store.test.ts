@@ -75,7 +75,7 @@ describe('Store', () => {
     reopened.close();
   });
 
-  it('migrates a database the removed migrations left at version 112 to version 134, keeping its rows, and gives its work items no name, icon, colour, pin or mode', () => {
+  it('migrates a database the removed migrations left at version 112 to version 134, keeping its rows, and gives its work items no name, icon, color, pin or mode', () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 112);
@@ -95,7 +95,7 @@ describe('Store', () => {
     expect(version(path)).toBe(SCHEMA_VERSION);
   });
 
-  it("migrates a database at version 113 to version 134, keeping its work items' names, and takes an icon, a tile colour and a pin", () => {
+  it("migrates a database at version 113 to version 134, keeping its work items' names, and takes an icon, a tile color and a pin", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 113, `${RECORDED_SCHEMA}; ${MIGRATIONS[0]!}`);
@@ -115,7 +115,7 @@ describe('Store', () => {
 
     expect(version(path)).toBe(SCHEMA_VERSION);
 
-    // The column takes only a tile colour.
+    // The column takes only a tile color.
     const after = new DatabaseSync(path);
     expect(() => after.exec("UPDATE workItems SET color = 'orange'")).toThrow(/CHECK constraint failed/);
     after.close();

@@ -441,7 +441,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     }
   }, { signal });
   window.addEventListener('resize', () => reportFrames(), { signal });
-  // The host's frames take the page's colour scheme (scheme.ts).
+  // The host's frames take the page's color scheme (scheme.ts).
   lightScheme().addEventListener('change', () => reportFrames(), { signal });
   // A move to a monitor of another scale changes devicePixelRatio without a resize of the column in CSS pixels.
   const watchScale = (): void => {

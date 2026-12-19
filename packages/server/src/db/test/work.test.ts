@@ -650,7 +650,7 @@ describe('WorkQueries', () => {
     const work = new WorkQueries(db, recorder());
 
     expect(() => work.updateTicket(9, { title: 'Gone' })).toThrow('No tickets row with id 9.');
-    expect(() => work.updateTicket(9, { colour: 'red' } as Partial<NewTicket>)).toThrow('The tickets table has no column colour.');
+    expect(() => work.updateTicket(9, { color: 'red' } as Partial<NewTicket>)).toThrow('The tickets table has no column color.');
   });
 
   it('refuses an update of a work item that is not stored, and fails reading a stored work item that does not hold one', () => {

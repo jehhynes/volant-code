@@ -589,7 +589,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     store,
   );
 
-  // The colour scheme the page shows (scheme.ts): the saved one, which this device keeps for boot.js, or while Settings is open a draft that
+  // The color scheme the page shows (scheme.ts): the saved one, which this device keeps for boot.js, or while Settings is open a draft that
   // changes the file's, before it is saved. Until the server names one, the page keeps the scheme boot.js set.
   let keptScheme: string | null = null;
   const showScheme = (): void => {
@@ -638,7 +638,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   signal.addEventListener('abort', settingsShown.subscribe(showAppearance));
   showAppearance();
 
-  // The background image behind the page for the colour scheme it shows (pageBackground.tsx), none while that scheme has none, with Settings' Dim
+  // The background image behind the page for the color scheme it shows (pageBackground.tsx), none while that scheme has none, with Settings' Dim
   // and Blur for it while Settings is open, before they are saved; it follows a change of scheme at once.
   const schemeShown = lightScheme();
 

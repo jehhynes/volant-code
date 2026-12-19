@@ -605,7 +605,7 @@ describe('drawing', () => {
       ['row-link link pr link-color', null, 'PR #19002', '0'],
       ['row-link link issue mentioned', null, 'gh 18800', '1'],
     ]);
-    // A link's colour comes with it as its theme's variables, which colour its icon alone (list.css).
+    // A link's color comes with it as its theme's variables, which color its icon alone (list.css).
     expect(shownLine2.querySelector<HTMLElement>('.row-links-full > .pr')!.style.getPropertyValue('--link-dark')).toBe('#a371f7');
     expect([...shownLine2.querySelectorAll('.row-links-full > .link')].map((link) => [link.querySelector('.key-label')?.textContent ?? null, link.querySelector('.row-link-text')!.textContent])).toEqual([
       [null, '19002'],
@@ -891,24 +891,24 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.list-title-text')).toEqual([expect.stringContaining('text-overflow: ellipsis')]);
   });
 
-  it('marks the selected row with only the selection colours, leaving the focus ring to a keyboard focus', () => {
+  it('marks the selected row with only the selection colors, leaving the focus ring to a keyboard focus', () => {
     const selected = declarationsOf((selector) => selector === '.row.selected');
 
     expect(selected).toHaveLength(1);
     expect(selected[0]).toContain('background: var(--vc-row-selected)');
-    // The selection colours: the theme's in Dark Modern and #E4E6F1 in Light Modern.
+    // The selection colors: the theme's in Dark Modern and #E4E6F1 in Light Modern.
     expect(PAGE_ASSETS['theme.css']!.body).toMatch(/:root \{[^}]*--vc-row-selected: light-dark\(#E4E6F1, var\(--vc-selection\)\);/);
     expect(selected[0]).not.toMatch(/box-shadow|outline|border/);
     expect(declarationsOf((selector) => selector === 'button:focus-visible')).toEqual([expect.stringContaining('outline: 1px solid var(--vc-focus)')]);
-    // A keyboard-focused row, selected or not, shows the theme's focus ring and never the selection colour, which marks only the open work item.
+    // A keyboard-focused row, selected or not, shows the theme's focus ring and never the selection color, which marks only the open work item.
     expect(declarationsOf((selector) => selector === '.row:focus-visible')).toEqual([expect.stringContaining('outline: 1px solid var(--vc-focus)')]);
     expect(declarationsOf((selector) => /^\.row:(focus|hover)/.test(selector)).join(' ')).not.toContain('--vc-row-selected');
-    // The selected row keeps the row's text colours: no foreground and no faded muted texts.
+    // The selected row keeps the row's text colors: no foreground and no faded muted texts.
     expect(selected[0]).not.toMatch(/(^|[ ;])color:/);
     expect(css).not.toMatch(/\.row\.selected [^{]*\{[^}]*opacity/);
   });
 
-  it("draws rows in the list's sizes and colours", () => {
+  it("draws rows in the list's sizes and colors", () => {
     const one = (selector: string): string => {
       const found = declarationsOf((each) => each === selector);
 
@@ -918,7 +918,7 @@ describe("the list's CSS", () => {
     };
 
     // How line 2 fits its width, cuts the playbook, drops links whole and hides pill texts under 300 px needs a browser's layout;
-    // this checks the sizes and colours.
+    // this checks the sizes and colors.
     // 18 px lines in 13 px text, the first row in a band without the rule's pixel.
     expect(one('.row-head')).toContain('height: 18px');
     expect(one('.row-line')).toContain('height: 18px');
@@ -939,7 +939,7 @@ describe("the list's CSS", () => {
     expect(one('.row-line .row-link .source-logo')).toContain('width: 14px');
     expect(one('.row-line .row-link .source-logo')).toContain('height: 14px');
     expect(one('.row-line .row-link svg.source-logo.wide')).toContain('width: calc(var(--source-icon-width) * 14 / 16)');
-    // Numbers are muted in tabular figures; a link's state colours its icon alone, a mentioned link's icon stays muted.
+    // Numbers are muted in tabular figures; a link's state colors its icon alone, a mentioned link's icon stays muted.
     expect(one('.row-line .row-link')).toContain('color: var(--vc-row-muted)');
     expect(one('.row-line .row-link')).toContain('font-variant-numeric: tabular-nums');
     expect(one('.row-line .row-link .source-logo')).toContain('color: var(--vc-row-muted)');
@@ -959,7 +959,7 @@ describe("the list's CSS", () => {
     expect(one('.row-line .row-links-compact')).toContain('position: absolute');
     expect(one('.row-line .row-links-compact')).toContain('top: -18px');
     expect(css).not.toContain('@container line2');
-    // Marks in the foreground at 14 px, Failed in the error colour; the muted texts in the theme's description colour, in both schemes.
+    // Marks in the foreground at 14 px, Failed in the error color; the muted texts in the theme's description color, in both schemes.
     expect(one('.row-details .mark')).toContain('font-size: 14px');
     expect(one('.row-details .mark')).not.toMatch(/(^|[ ;])color:/);
     expect(one('.row-details .mark.failed')).toContain('color: var(--vc-failed)');

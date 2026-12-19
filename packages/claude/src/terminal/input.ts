@@ -138,7 +138,7 @@ export const screenState = {
   },
   /**
    * Text typed but not sent: every line of the input box, from the "❯" line right under a rule to the next rule, read with dim cells (the
-   * placeholder, a suggested prompt) blanked, so a draft whose first line is empty still counts. Claude Code draws them dim only with colour on:
+   * placeholder, a suggested prompt) blanked, so a draft whose first line is empty still counts. Claude Code draws them dim only with color on:
    * under `NO_COLOR` a suggested prompt is plain text, the same cells as a typed draft.
    */
   draft: (undimmed: string): string => {

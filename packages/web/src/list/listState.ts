@@ -7,7 +7,7 @@ import type { StartChoice } from './startTargets.js';
 /** The longest menu label for a link; a longer one is cut with an ellipsis and shown whole in its tooltip. */
 export const LINK_LABEL_MAX = 48;
 
-/** A project as its tile draws it: its key, its name, and the colour and abbreviation its settings set, if any. */
+/** A project as its tile draws it: its key, its name, and the color and abbreviation its settings set, if any. */
 export interface ProjectLook {
   readonly key: string;
   readonly name: string;

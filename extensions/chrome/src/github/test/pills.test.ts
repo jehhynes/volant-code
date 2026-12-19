@@ -148,15 +148,15 @@ describe('applyPills', () => {
     const ready: BoardTicket = { url: 'https://github.com/github/roadmap/issues/1153', playbook: 'dev:review-pr', group: 'review', mark: 'send', snoozed: false, stripe: 'turn', links: [], workItemId: null };
     applyPills(document, boardTicketsByIssue([{ ...needs, stripe: 'warning' }, working, ready]));
 
-    const colour = (id: string) => getComputedStyle(card(id).querySelector('.volant-pill')!).color;
+    const color = (id: string) => getComputedStyle(card(id).querySelector('.volant-pill')!).color;
 
-    expect(colour('88050488')).toBe('rgb(61, 68, 77)');
-    expect(colour('94970044')).toBe('rgb(61, 68, 77)');
-    expect(colour('126571572')).toBe('rgb(61, 68, 77)');
+    expect(color('88050488')).toBe('rgb(61, 68, 77)');
+    expect(color('94970044')).toBe('rgb(61, 68, 77)');
+    expect(color('126571572')).toBe('rgb(61, 68, 77)');
 
     applyPills(document, boardTicketsByIssue([{ ...needs, mark: 'failed', stripe: 'error' }, { ...ready, stripe: null }]));
-    expect(colour('88050488')).toBe('rgb(61, 68, 77)');
-    expect(colour('126571572')).toBe('rgb(61, 68, 77)');
+    expect(color('88050488')).toBe('rgb(61, 68, 77)');
+    expect(color('126571572')).toBe('rgb(61, 68, 77)');
 
     for (const part of document.querySelectorAll('.volant-pill, .volant-namespace, .volant-mark')) {
       expect(getComputedStyle(part).color).toBe('rgb(61, 68, 77)');
@@ -164,7 +164,7 @@ describe('applyPills', () => {
 
     // A server older than the stripe sends none.
     applyPills(document, boardTicketsByIssue([needs]));
-    expect(colour('88050488')).toBe('rgb(61, 68, 77)');
+    expect(color('88050488')).toBe('rgb(61, 68, 77)');
     document.head.innerHTML = '';
   });
 
@@ -173,7 +173,7 @@ describe('applyPills', () => {
     ['dark', 'light', 'dark', 'rgb(255, 255, 255)'],
     ['light', 'dark_dimmed', 'light', 'rgb(255, 255, 255)'],
     ['dark', 'dark', 'light', 'rgb(61, 68, 77)'],
-  ])('uses neutral text for the selected theme: %s, day %s, night %s', (mode, day, night, colour) => {
+  ])('uses neutral text for the selected theme: %s, day %s, night %s', (mode, day, night, color) => {
     document.documentElement.dataset['colorMode'] = mode;
     document.documentElement.dataset['lightTheme'] = day;
     document.documentElement.dataset['darkTheme'] = night;
@@ -182,7 +182,7 @@ describe('applyPills', () => {
 
     const parts = document.querySelectorAll('.volant-pill, .volant-namespace, .volant-mark');
     expect(parts.length).toBe(5);
-    for (const part of parts) expect(getComputedStyle(part).color).toBe(colour);
+    for (const part of parts) expect(getComputedStyle(part).color).toBe(color);
     document.head.innerHTML = '';
     delete document.documentElement.dataset['colorMode'];
     delete document.documentElement.dataset['lightTheme'];
@@ -283,7 +283,7 @@ describe('applyPills', () => {
     expect(pills().map((pill) => pill.title)).toEqual(['Volant Code: Blocked on you. Click to open in Volant Code.', 'Volant Code: In progress. Click to open in Volant Code.']);
   });
 
-  it('colours a Failed mark with content.css and spins Running and Triaging', () => {
+  it('colors a Failed mark with content.css and spins Running and Triaging', () => {
     document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
     applyPills(document, boardTicketsByIssue([{ ...needs, mark: 'failed' }, { ...working, mark: 'running' }, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', mark: 'triaging', snoozed: false, stripe: null, links: [], workItemId: null }]));
 

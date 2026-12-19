@@ -41,10 +41,10 @@ describe('conversation store', () => {
 
     store.conversations.addDismissal('s1', 'r1', 'keep-route', 20);
     store.conversations.addDismissal('s1', 'r1', 'keep-route', 30);
-    store.conversations.addDismissal('s1', 'r2', 'colour', 25);
+    store.conversations.addDismissal('s1', 'r2', 'color', 25);
     store.conversations.addDismissal('s2', 'r9', 'other-session', 26);
     store.conversations.addDismissal('s1', 'r3', 'after-item', 27, 'm2');
-    expect(store.conversations.dismissals('s1')).toEqual([{ replyId: 'r1', slug: 'keep-route', at: 20, afterId: null, reportedIn: null }, { replyId: 'r2', slug: 'colour', at: 25, afterId: null, reportedIn: null }, { replyId: 'r3', slug: 'after-item', at: 27, afterId: 'm2', reportedIn: null }]);
+    expect(store.conversations.dismissals('s1')).toEqual([{ replyId: 'r1', slug: 'keep-route', at: 20, afterId: null, reportedIn: null }, { replyId: 'r2', slug: 'color', at: 25, afterId: null, reportedIn: null }, { replyId: 'r3', slug: 'after-item', at: 27, afterId: 'm2', reportedIn: null }]);
     store.conversations.reportDismissals('s1', [{ replyId: 'r1', slug: 'keep-route' }], 'm1');
     expect(store.conversations.dismissals('s1').map((one) => one.reportedIn)).toEqual(['m1', null, null]);
     expect(store.conversations.dismissals('s2')).toHaveLength(1);

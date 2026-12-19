@@ -24,12 +24,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { touch-action: pinch-zoom; }
 textarea { overscroll-behavior: none; }
 /* The page's surfaces (operator decision 2026-11-25): content, the right column's views, the work item list and the Changes tree, takes the
-   editor's colour (--vc-content), the deepest of the scheme as in VS Code's 2026 themes; the conversation and the bars take the side bar's
+   editor's color (--vc-content), the deepest of the scheme as in VS Code's 2026 themes; the conversation and the bars take the side bar's
    (--vc-chrome), a step more moderate. */
 :root { --vc-chat-background: var(--vc-chrome); --vc-bar-background: var(--vc-chrome); }
 body { color: var(--vc-foreground); background: var(--vc-content); font-family: var(--vc-font); font-size: var(--vc-text-body); line-height: 1.5;
   @media (display-mode: standalone) {
-    /* The installed app's title bar takes the page's colour, so a line along the band's bottom edge marks where the title bar ends. */
+    /* The installed app's title bar takes the page's color, so a line along the band's bottom edge marks where the title bar ends. */
     &::before { content: ''; position: fixed; inset: var(--vc-top) 0 auto 0; z-index: var(--vc-z-top-line); height: 1px; background: var(--vc-raised-border); pointer-events: none; }
   }
 }
@@ -37,8 +37,8 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    below it. */
 :root { --vc-top: env(safe-area-inset-top); }
 /* Each view's top bar is the page's top edge on an iPhone, with no band above it: sticky at the top of a page that never scrolls, opaque in the
-   bars' colour and the screen's width in portrait, so WebKit finds it (it hit-tests 4 px down at the top's middle, takes a fixed or sticky box
-   at least 90% of the width and reads the colour of one over 10 px tall), paints the status bar in its colour and drops the blur it draws over
+   bars' color and the screen's width in portrait, so WebKit finds it (it hit-tests 4 px down at the top's middle, takes a fixed or sticky box
+   at least 90% of the width and reads the color of one over 10 px tall), paints the status bar in its color and drops the blur it draws over
    the page's top otherwise. Sticky makes each a stacking context, at --vc-z-bar (below). */
 .header, .list-header, .settings-head, .wt-list-head, .wt-tabs { position: sticky; top: 0; z-index: var(--vc-z-bar); }
 /* The list's and the conversation's top bars each sit alone in a.bar-frame, as tall as the bar, so their sticky position has no room to move.
@@ -73,9 +73,9 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
 /* Sizes: the bases and roles in tokens.css, which the build puts before this file. */
 /* Keyed on the open button, so a panel (the bell's Notices, the context ring's card) lifts its bar as a menu does. */
 :is(.header, .list-header, .tabs):has([aria-haspopup][aria-expanded="true"]) { z-index: var(--vc-z-bar-menu); }
-/* Safe areas (viewport-fit=cover): on a phone the page keeps out of the notch, the rounded corners and the home indicator. The bars' colour
+/* Safe areas (viewport-fit=cover): on a phone the page keeps out of the notch, the rounded corners and the home indicator. The bars' color
    fills any band under the status bar: #safe-top is a full-width fixed element as tall as the top inset, 0 under an opaque status bar, where
-   the top bars themselves are the page's top edge (above), and the side bands are #root's own. Each column pads its bottom, so its own colour runs under the home
+   the top bars themselves are the page's top edge (above), and the side bands are #root's own. Each column pads its bottom, so its own color runs under the home
    indicator. Every inset is 0 on a desktop and under an opaque status bar. */
 #safe-top { position: fixed; inset: 0 0 auto 0; z-index: var(--vc-z-top-band); height: var(--vc-top); background: var(--vc-bar-background); pointer-events: none; }
 #root { box-sizing: border-box; display: flex; height: 100%; padding: var(--vc-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--vc-bar-background);
@@ -129,8 +129,8 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
 .codicon.codicon-modifier-spin, .mic-ring { animation: none; contain: paint; overflow-clip-margin: 1px; }
 :is(.codicon-modifier-spin, .mic-ring)::before { display: block; width: 1em; height: 1em; line-height: 1; text-align: center; transform-origin: 50% 50%; will-change: transform; backface-visibility: hidden; animation: codicon-spin 1s linear infinite; }
 @keyframes codicon-spin { 100% { transform: rotate(360deg); } }
-/* Native scrollbars on every scroller, thin and in the theme's slider colours over a clear track, so dragging, track clicks and keys stay the
-   browser's own. Chromium draws the ::-webkit-scrollbar parts, which have hover and active colours; a browser without them gets the standard
+/* Native scrollbars on every scroller, thin and in the theme's slider colors over a clear track, so dragging, track clicks and keys stay the
+   browser's own. Chromium draws the ::-webkit-scrollbar parts, which have hover and active colors; a browser without them gets the standard
    properties, which Chromium would let override those parts. */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
@@ -152,7 +152,7 @@ p.empty, p.notice { margin: calc(var(--vc-space) * 2) 0; color: var(--vc-muted);
 }
 .swipe-shade { position: fixed; inset: 0; z-index: 2; background: var(--vc-shade); opacity: 0; pointer-events: none; }
 /* A sash resizes the pane before it (resizer in sashes.ts, which keeps the width in --side-width or --chat-width), drawn as VS Code's:
-   invisible until hovered, dragged or focused, then a 4 px line in the sash colour over the edge, taking no width of its own, the page's
+   invisible until hovered, dragged or focused, then a 4 px line in the sash color over the edge, taking no width of its own, the page's
    whole height and over the top bars. The work items' sash shows where the list is a column, the conversation's only beside the History and
    Artifacts column. */
 .sash { --vc-sash: 4px; display: none; flex: none; position: relative; z-index: var(--vc-z-sash); width: var(--vc-sash); margin: 0 calc(var(--vc-sash) / -2); cursor: col-resize; touch-action: none; transition: background-color 0.1s 0.3s;
@@ -178,7 +178,7 @@ body:has([data-menu][data-open], .dialog-backdrop) .sash { pointer-events: none;
 button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--vc-muted); padding: var(--vc-space); border-radius: var(--vc-radius-control); cursor: pointer; }
 /* Button classes (docs/product.md, Design rules): none is the quiet default, a grey outline; primary is the blue fill; emphasis the blue
    outline; danger turns red on hover, focus or press; emphasis danger is red at rest; primary danger is the red fill. Each base rule reads
-   the variables, so these set only variables, at no specificity. A filled button's border takes its fill's colour. */
+   the variables, so these set only variables, at no specificity. A filled button's border takes its fill's color. */
 :where(.primary, .qc-primary, .approval-approve, .row-main, .ended .console-reconnect) { --vc-button-border: var(--vc-button); }
 :where(button, label):where(:active:not(:disabled)) { --vc-button-secondary: var(--vc-selection); --vc-button-secondary-hover: var(--vc-selection); }
 :where(.emphasis) { --vc-button-border: var(--vc-button-emphasis-border); }
@@ -190,17 +190,17 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 :where(.emphasis.danger) { --vc-button-border: var(--vc-error); --vc-button-secondary-foreground: var(--vc-error); --vc-button-secondary-hover: var(--vc-error-background); }
 /* Several bases paint their hover fill without :not(:disabled). */
 :where(:disabled, .disabled) { --vc-button-secondary-hover: var(--vc-button-secondary); }
-/* A toggle that is on, the composer's mic's look: the selected tint and a 1 px ring in the selected colour, an inset shadow, or the control's
+/* A toggle that is on, the composer's mic's look: the selected tint and a 1 px ring in the selected color, an inset shadow, or the control's
    own border where it has one all round, so no toggle changes size. The first rule weighs as its heaviest selector, above each control's own
    hover, focus and press rules, so an on toggle keeps its look while hovered or pressed; the Changes bar's hover and focus rules, as heavy,
    skip an on toggle. */
 :is(:is(.harness-option, .console-key, .file-toggle button, .tree-pin, .diff-wrap, .changes-bar button.icon, .file-tools button.icon, button.search-toggle)[aria-pressed="true"], .tree-options-button.active) { color: var(--vc-foreground); background: var(--vc-selected-background); box-shadow: var(--toggle-ring, inset 0 0 0 1px var(--vc-selected)); }
 :is(.console-key[aria-pressed="true"], .tree-options-button.active) { --toggle-ring: none; border-color: var(--vc-selected); }
-/* A chip, a filter's toggle in a sheet (History's types, the server log's levels): a capsule, muted until pressed, then in the selected colours. */
+/* A chip, a filter's toggle in a sheet (History's types, the server log's levels): a capsule, muted until pressed, then in the selected colors. */
 .chip { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-capsule); background: transparent; color: var(--vc-muted); cursor: pointer;
   &[aria-pressed="true"] { border-color: var(--vc-selected); color: var(--vc-foreground); background: var(--vc-selected-background); } }
 /* Floating layers that overlap content (menus, the @ and / lists, the folder list, the New messages pill) share one glass, as VS Code's own context menu: the
-   menu colour mostly opaque over a blur of what is behind, a hairline border and a soft shadow; fully opaque where backdrop-filter is missing. */
+   menu color mostly opaque over a blur of what is behind, a hairline border and a soft shadow; fully opaque where backdrop-filter is missing. */
 /* The questions-waiting chip, a question card's menu and the folder list share the glass without its class, since an open .glass layer hides
    embedded website frames. */
 .glass, .question-waiting, .qc-menu, .folder-menu { --glass-fill: var(--vc-raised); background: color-mix(in srgb, var(--glass-fill) 88%, transparent); color: var(--vc-foreground); -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2); border: 1px solid var(--vc-menu-border); box-shadow: var(--vc-shadow-popover); }
@@ -257,7 +257,7 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
   & .tabs { flex: 1; min-width: 0; border-bottom: none; }
 }
 /* The unread mark's 7 px dot: on a conversation the operator is not looking at and on the button while any has one,
-   and on a tab or status while it is unread. In forced colours it takes the system's text colour, which the browser keeps there. */
+   and on a tab or status while it is unread. In forced colors it takes the system's text color, which the browser keeps there. */
 .unread-dot { --vc-unread-dot: 7px; flex: none; display: inline-block; width: var(--vc-unread-dot); height: var(--vc-unread-dot); border-radius: 50%; background: var(--vc-badge);
   @media (forced-colors: active) { background: CanvasText; }
 }
@@ -267,11 +267,11 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 }
 /*
  * The background image (pageBackground.tsx): one fixed layer under the whole page, the image covering it, blurred, its blurred edges kept off
- * the screen, and faded towards the overlay colour by Dim. One blurred layer, not a backdrop-filter on each pane, which is slow on phones.
+ * the screen, and faded towards the overlay color by Dim. One blurred layer, not a backdrop-filter on each pane, which is slow on phones.
  * While it shows (html.page-background) the panes take their surfaces' translucent copies (theme.css) and #root, which fills the gaps between
  * them, none. Stay opaque: every box over other content (inputs, menus, dialogs, cards, code blocks, bubbles, the list's drawer and the
  * maximized column), every heading and bar stuck over scrolling content, the console, artifact frames, and on a phone the top bars, from which
- * iOS colours its status bar (above), and a conversation swiped back over the list.
+ * iOS colors its status bar (above), and a conversation swiped back over the list.
  */
 #page-background { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--vc-page-background-overlay);
   & > img { position: absolute; inset: calc(var(--vc-page-background-blur) * -2); width: calc(100% + var(--vc-page-background-blur) * 4); height: calc(100% + var(--vc-page-background-blur) * 4); object-fit: cover; filter: blur(var(--vc-page-background-blur)); }
@@ -293,7 +293,7 @@ html.page-background {
   & { --vc-selection-inactive: var(--vc-selection-inactive-translucent); }
   /* A hovered row's metadata takes the selected row's lighter grey, readable over the image. */
   @media (hover: hover) { & .row:hover { --vc-row-muted: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-foreground)); } }
-  /* Opaque over the image: menus and popovers, which drop their glass, our messages' bubble, tinted over the conversation's colour, and History's sticky toolbar. */
+  /* Opaque over the image: menus and popovers, which drop their glass, our messages' bubble, tinted over the conversation's color, and History's sticky toolbar. */
   & :is(.glass, .question-waiting, .qc-menu, .folder-menu) { background: var(--glass-fill); }
   & { --vc-message-bubble: color-mix(in srgb, var(--vc-message-blue) calc(var(--vc-tint) * 15 / 14), var(--vc-chat-background)); }
   & #root > .main .hist-toolbar { background: var(--vc-chat-background); }

@@ -240,7 +240,7 @@ export const PICKER_FILES: Route<{ q: string }, { files: PickerFile[] }, 'GET'> 
   timeoutMs: READ_MS,
 };
 
-/** The harness's dark-to-light terminal colour mapping, as hex RGB strings. */
+/** The harness's dark-to-light terminal color mapping, as hex RGB strings. */
 export interface TerminalColorMap {
   text: Readonly<Record<string, string>>;
   background: Readonly<Record<string, string>>;

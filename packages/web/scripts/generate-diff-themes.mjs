@@ -1,5 +1,5 @@
 // Writes the diff viewer's Shiki (TextMate) themes, src/diff/themes/vc-*.json, from VS Code's own Dark Modern and Light Modern theme files,
-// following their "include" chain, so its syntax colours are VS Code's. Run it again after a VS Code upgrade:
+// following their "include" chain, so its syntax colors are VS Code's. Run it again after a VS Code upgrade:
 // node scripts/generate-diff-themes.mjs "<VS Code>/resources/app/extensions/theme-defaults/themes"
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,7 +23,7 @@ const load = (file) => {
   const base = t.include ? load(t.include.replace(/^\.\//, '')) : { colors: {}, tokenColors: [] };
   return { colors: { ...base.colors, ...(t.colors ?? {}) }, tokenColors: [...base.tokenColors, ...(t.tokenColors ?? [])] };
 };
-// Colours VS Code leaves to its built-in defaults that Pierre reads for its added, deleted and modified marks.
+// Colors VS Code leaves to its built-in defaults that Pierre reads for its added, deleted and modified marks.
 const git = {
   dark: { 'gitDecoration.addedResourceForeground': '#81b88b', 'gitDecoration.deletedResourceForeground': '#c74e39', 'gitDecoration.modifiedResourceForeground': '#e2c08d' },
   light: { 'gitDecoration.addedResourceForeground': '#587c0c', 'gitDecoration.deletedResourceForeground': '#ad0707', 'gitDecoration.modifiedResourceForeground': '#895503' },

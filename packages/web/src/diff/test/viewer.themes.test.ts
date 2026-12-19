@@ -28,7 +28,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("the diff viewer's code colours", () => {
+describe("the diff viewer's code colors", () => {
   it("takes 2026's with no theme chosen, and a chosen theme's token file, registered once under a name of its hash and named for it", async () => {
     expect(codeThemes()).toEqual({ dark: 'vc-dark-2026', light: 'vc-light-2026' });
 
@@ -47,7 +47,7 @@ describe("the diff viewer's code colours", () => {
     expect(fetched).toEqual(['/appearance-tokens-0123456789abcdef.json']);
   });
 
-  it("colours code with 2026's when the token file does not load", async () => {
+  it("colors code with 2026's when the token file does not load", async () => {
     applyAppearance({ href: null, tokens: { light: 'appearance-tokens-1111111111111111.json', dark: null }, failures: [] });
     codeThemes();
     vi.stubGlobal('fetch', async () => new Response('', { status: 404 }));
@@ -55,7 +55,7 @@ describe("the diff viewer's code colours", () => {
     expect(await recorded.registered.get('vc-theme-1111111111111111')!()).toMatchObject({ name: 'vc-theme-1111111111111111', type: 'light' });
   });
 
-  it('recolours the workers and each open view when a new theme applies', () => {
+  it('recolors the workers and each open view when a new theme applies', () => {
     const mounted = mountFile(document.createElement('div'), { path: 'a.ts', contents: 'one\n', binary: false, tooLarge: null } as never, 'v1', { wrap: false, line: null });
 
     expect(recorded.options.at(-1)!['theme']).toEqual({ dark: 'vc-dark-2026', light: 'vc-light-2026' });

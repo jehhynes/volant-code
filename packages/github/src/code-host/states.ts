@@ -16,7 +16,7 @@ export function statesQuery(numbers: readonly number[]): string {
 }
 
 /**
- * An item's state as the page colours it: a pull request merged, closed, in the merge queue, a draft or open; an issue open, closed as not
+ * An item's state as the page colors it: a pull request merged, closed, in the merge queue, a draft or open; an issue open, closed as not
  * planned or a duplicate, else completed. Null for an item GitHub did not return or returned without its state.
  */
 export function stateOf(raw: unknown): LinkState | null {

@@ -6,7 +6,7 @@
 .load-dial { fill: none; stroke: currentColor; stroke-linecap: round;
   & > .load-dial-track { stroke-width: 1.5; stroke-opacity: 0.22; }
   & > .load-dial-rim { stroke-width: 2.9; color: var(--load-normal); }
-  /* The needle in the text's own colour and heavier, so it stands out from the strip's muted rim and track (operator decision 2026-12-14). */
+  /* The needle in the text's own color and heavier, so it stands out from the strip's muted rim and track (operator decision 2026-12-14). */
   & > .load-dial-needle { stroke-width: 2.4; fill: currentColor; color: var(--vc-foreground); }
   & .busy { color: var(--vc-status-warning); stroke-opacity: 1; }
   & .high { color: var(--vc-status-error); stroke-opacity: 1; }
@@ -56,7 +56,7 @@
   &.high { --load-fill: var(--vc-status-error); }
 }
 .load-bar-used { position: absolute; inset: 0 auto 0 0; border-radius: calc(var(--vc-roundness) * 0.75); background: var(--load-fill); }
-/* Volant Code's own share: the bar's darker start, set off from the rest by a gap in the card's colour. */
+/* Volant Code's own share: the bar's darker start, set off from the rest by a gap in the card's color. */
 .load-bar-own { position: absolute; inset: 0 auto 0 0; box-sizing: border-box; background: var(--vc-foreground); border-right: 2px solid var(--vc-raised); }
 .load-own { grid-column: 2 / 4; display: flex; align-items: center; gap: calc(var(--vc-space) * 1.25); min-width: 0; color: var(--vc-muted); font-size: var(--vc-text-caption); }
 .load-own-swatch { flex: none; width: 8px; height: 8px; border-radius: calc(var(--vc-roundness) * 0.5); background: var(--vc-foreground); }

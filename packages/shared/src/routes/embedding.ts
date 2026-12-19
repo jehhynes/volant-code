@@ -61,7 +61,7 @@ export interface FramePlacement extends FrameLayers {
 
 /**
  * The page's link tabs, sent to the host on every change and as a heartbeat. `epoch` names the page instance and `seq` orders its reports;
- * `item` is the work item the tabs are of, null for none; `scheme` the colour scheme the page shows, which the host's frames take, as its
+ * `item` is the work item the tabs are of, null for none; `scheme` the color scheme the page shows, which the host's frames take, as its
  * device's setting does without one. With `url` the selected tab shows at the rectangle, under the page's layers.
  */
 export type FrameReport = {

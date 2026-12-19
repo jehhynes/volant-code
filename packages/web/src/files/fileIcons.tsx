@@ -16,7 +16,7 @@ export interface FileIconMap {
   languageIds: Record<string, number>;
   /** The languages VS Code's built-in extensions register: by lower-case file name, by file name ending, and by lower-case glob, in registration order. */
   languages: { names: Record<string, string>; extensions: Record<string, string>; patterns: Array<[string, string]> };
-  /** Each icon as its font character and its colours in the dark and the light theme. */
+  /** Each icon as its font character and its colors in the dark and the light theme. */
   icons: Array<[string, string, string]>;
 }
 
@@ -125,7 +125,7 @@ export function iconOf(map: FileIconMap, path: string): number {
   return icon ?? map.file;
 }
 
-/** The style sheet that draws each icon: the Seti font, and each icon's character in its light and dark colours, for the scheme the page shows. */
+/** The style sheet that draws each icon: the Seti font, and each icon's character in its light and dark colors, for the scheme the page shows. */
 export function iconStyles(map: FileIconMap, font: string): string {
   const escape = (char: string): string => `\\${char.codePointAt(0)!.toString(16)}`;
   const icons = map.icons.map(([char, dark, light], at) => `.seti-${at}::before{content:'${escape(char)}';color:light-dark(${light},${dark})}`);

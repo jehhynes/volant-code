@@ -53,7 +53,7 @@ export function diagrams(load: () => Promise<boolean>, root: HTMLElement, signal
   };
   /** Each diagram's source, kept from before Mermaid replaced it with its drawing, so a change of scheme can draw it again. */
   const sources = new WeakMap<HTMLElement, string>();
-  // Mermaid bakes its theme's colours into each drawing.
+  // Mermaid bakes its theme's colors into each drawing.
   lightScheme().addEventListener(
     'change',
     () =>

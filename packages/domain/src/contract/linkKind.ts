@@ -26,7 +26,7 @@ export interface LinkView {
   icon?: SourceIcon;
   /** The link tab's label, such as `#63`. */
   tabLabel: string;
-  /** The pill's and link tab icon's colour in the dark and light themes; null for the page's plain pill and icon. */
+  /** The pill's and link tab icon's color in the dark and light themes; null for the page's plain pill and icon. */
   color: { dark: string; light: string } | null;
 }
 

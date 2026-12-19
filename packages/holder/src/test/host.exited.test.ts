@@ -45,7 +45,7 @@ describe('an exited session', () => {
     };
   }
 
-  /** Lines in colour that scroll 20 lines off a 40×5 screen, a long line that wraps, and SGR mouse reporting. */
+  /** Lines in color that scroll 20 lines off a 40×5 screen, a long line that wraps, and SGR mouse reporting. */
   const OUTPUT = Array.from({ length: 24 }, (_, line) => `\u001b[3${line % 8}mline ${line}\u001b[0m ${'wide '.repeat(line % 3 === 0 ? 12 : 1)}\r\n`).join('') + '\u001b[?1000h\u001b[?1006h\u001b[1mbold prompt';
 
   it.each([
