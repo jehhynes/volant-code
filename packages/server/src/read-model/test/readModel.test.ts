@@ -317,7 +317,7 @@ describe('readModel', () => {
       { id: 'mark-done', label: 'Mark done', icon: 'pass', group: 'state', form: null },
       { id: 'snooze', label: 'Snooze…', icon: 'clockface', group: 'state', form: expect.objectContaining({ question: 'Snooze', fields: [expect.objectContaining({ kind: 'wake' })] }) as unknown },
       { id: 'customize', label: 'Customize…', icon: 'edit', group: 'notes', form: expect.objectContaining({ question: 'Customize work item', fields: expect.arrayContaining([{ kind: 'line', key: 'text', label: 'Name', text: 'Issue <7>', max: 120 }]) as unknown }) as unknown },
-      { id: 'pin', label: 'Pin', icon: 'pin', group: 'notes', form: null },
+      { id: 'pin', label: 'Pin…', icon: 'pin', group: 'notes', form: expect.objectContaining({ question: 'Pin work item', action: 'Pin' }) as unknown },
       {
         id: 'comment',
         label: 'Add comment…',
@@ -333,7 +333,7 @@ describe('readModel', () => {
         form: { question: 'Delete gh 107?', subtitle: null, detail: expect.stringContaining('Deletes the work item') as string, action: 'Delete', danger: true, clear: null, fields: [] },
       },
     ]);
-    expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Customize…', 'Pin…', 'Add comment…', 'Delete']);
   });
 
   it("shows a snoozed row's wake time on line 3, and nothing for an indefinite snooze", () => {

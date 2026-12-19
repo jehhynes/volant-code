@@ -143,9 +143,9 @@ type TileKind = 'icon' | 'letter';
  * icons, with a search over the icons' names and search words; Letter shows a box that keeps what `tileLetter` keeps, where Enter goes ahead with
  * `go`, and empty shows no tile. `shapes` draws the chosen icon until the set loads, which it starts. Switching clears the other side, so the
  * tile shows one: Icon chooses the last icon, and Letter starts on `suggested`, the name's first letter. Without `chooseLetter`, as from a server
- * that takes no letter, there is no switch.
+ * that takes no letter, there is no switch. `required` while the form pins the work item, which needs a tile, so none asks for one.
  */
-export function IconPicker({ label, value, letter, suggested, shapes, color, choose, chooseLetter, go }: { label: string; value: string | null; letter: string | null; suggested: string; shapes: IconShapes | null; color: TileColor | null; choose: (name: string | null) => void; chooseLetter: ((letter: string | null) => void) | null; go: () => void }): VNode {
+export function IconPicker({ label, value, letter, suggested, shapes, color, required = false, choose, chooseLetter, go }: { label: string; value: string | null; letter: string | null; suggested: string; shapes: IconShapes | null; color: TileColor | null; required?: boolean; choose: (name: string | null) => void; chooseLetter: ((letter: string | null) => void) | null; go: () => void }): VNode {
   const [file, setFile] = useState<WorkIconFile | null>(null);
   const [failed, setFailed] = useState(false);
   const [kind, setKind] = useState<TileKind>(letter === null || chooseLetter === null ? 'icon' : 'letter');
@@ -194,6 +194,7 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, cho
   const shapesOf = (name: string): IconShapes | null => file?.icons[name]?.[0] ?? (name === value ? shapes : null);
   const chosen = kind === 'letter' || value === null ? null : shapesOf(value);
   const shown = kind === 'letter' ? letter : null;
+  const none = required ? 'None: choose one to pin' : 'None: the source logo';
   const choice = (name: string): IconChoice => ({ id: name, label: name, icon: <IconSvg shapes={shapesOf(name) ?? []} /> });
 
   const side = (one: TileKind, text: string): VNode => (
@@ -207,7 +208,7 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, cho
       <span class="dialog-label">{label}</span>
       <div class="icon-chosen">
         <WorkTile icon={chosen} letter={shown} color={color} />
-        <span class="icon-chosen-name">{kind === 'letter' ? (shown === null ? 'None: the source logo' : `Letter ${shown}`) : (value ?? 'None: the source logo')}</span>
+        <span class="icon-chosen-name">{kind === 'letter' ? (shown === null ? none : `Letter ${shown}`) : (value ?? none)}</span>
         {chooseLetter === null ? null : (
           <span class="file-toggle tile-kind" role="group" aria-label="Tile shows">
             {side('icon', 'Icon')}
@@ -223,7 +224,7 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, cho
             class="dialog-input tile-letter-input"
             aria-label="Letter"
             placeholder="Aa"
-            data-tip="One or two characters: a letter, digits or an emoji. Empty shows the source logo."
+            data-tip={`One or two characters: a letter, digits or an emoji. ${required ? 'A pin needs an icon or a letter.' : 'Empty shows the source logo.'}`}
             autocomplete="off"
             autocapitalize="characters"
             spellcheck={false}

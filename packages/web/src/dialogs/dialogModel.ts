@@ -45,6 +45,17 @@ function setsLook(form: PageForm): boolean {
   return form.fields.some((field) => field.kind === 'icon' || field.kind === 'letter' || field.kind === 'color' || field.kind === 'check');
 }
 
+/**
+ * Whether the form needs an icon or a letter before it goes ahead: Pin…'s, or Customize's while its pin check box is checked, as a pinned work
+ * item needs a tile.
+ */
+export function tileRequired(dialog: FormDialog): boolean {
+  return dialog.form.fields.some((field, index) => (field.kind === 'icon' && field.required) || (field.kind === 'check' && dialog.values[index] === 'true'));
+}
+
+/** Whether the form has an icon or a letter chosen. */
+const tiled = (dialog: FormDialog): boolean => dialog.form.fields.some((field, index) => (field.kind === 'icon' || field.kind === 'letter') && dialog.values[index] !== '');
+
 /** The dialog for `action`'s form on the row `row` at `now`: each field as the form gives it, and each wake time on its first day. */
 export function formDialog(row: string, action: PageAction, form: PageForm, now: number): FormDialog {
   const values = form.fields.map(givenValue);
@@ -90,14 +101,14 @@ export function snoozeDateUntil(date: string, choices: readonly SnoozeChoice[]):
 }
 
 /**
- * Whether a form can go ahead: one without fields at once, one that sets a look once a
- * field changed, else once a field is given: a text not blank, a changed choice, or a wake time.
+ * Whether a form can go ahead: one without fields at once, one that sets a look once a field changed and it has a tile where it needs one
+ * (`tileRequired`), else once a field is given: a text not blank, a changed choice, or a wake time.
  */
 export function formReady(dialog: FormDialog): boolean {
   const { fields } = dialog.form;
 
   if (setsLook(dialog.form)) {
-    return fields.some((field, index) => changed(field, dialog.values[index]!));
+    return fields.some((field, index) => changed(field, dialog.values[index]!)) && (!tileRequired(dialog) || tiled(dialog));
   }
 
   // Start with guidance… in another environment goes ahead blank, as Start there.
@@ -150,14 +161,18 @@ export function formSent(dialog: FormDialog): RowControl | null {
   return sent;
 }
 
-/** What a form's clear button sends (`PageForm.clear`): the text box empty and no icon, letter or colour; a check box stays as it is. */
+/**
+ * What a form's clear button sends (`PageForm.clear`): the text box empty and no icon, letter or colour, but a pinned work item's icon and letter
+ * as they are, which its pin needs; a check box stays as it is.
+ */
 export function formCleared(form: PageForm): RowControl {
   const sent: RowControl = {};
+  const pinned = form.fields.some((field) => field.kind === 'check' && field.value);
 
   for (const field of form.fields) {
     if (field.kind === 'text' || field.kind === 'line') {
       sent[field.key] = '';
-    } else if (field.kind === 'icon' || field.kind === 'letter' || field.kind === 'color') {
+    } else if (field.kind === 'color' || (!pinned && (field.kind === 'icon' || field.kind === 'letter'))) {
       sent[field.key] = null;
     }
   }

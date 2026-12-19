@@ -132,6 +132,9 @@ export function comment({ item }: { item: Pick<WorkItem, 'id'> | null }, event: 
   return body === null ? { refused: 'The comment is empty.' } : { changes: { comment: { workItemId: item.id, at: now, text: body } }, fact: { type: 'commented', text: body } };
 }
 
+/** Why Customize refuses a pinned work item with neither icon nor letter. */
+export const PIN_NEEDS_TILE = 'Choose an icon or a letter to pin a work item.';
+
 /** What Customize changes on a work item. */
 export type Look = Pick<WorkItem, 'name' | 'icon' | 'letter' | 'color' | 'pinnedAt'>;
 
@@ -164,8 +167,8 @@ function nameOf(typed: string | null, title: string): { name: string | null } | 
 
 /**
  * local only; any work item, open or done, takes a name (`nameOf`), one of the icons or a letter (`tileLetter`), one of the tile colours and a
- * pin, which the side bar shows in the order pinned. An icon clears the letter and a letter the icon. A pin stays until the operator unpins it; up to `MAX_PINNED` work items are pinned at once. Refused when nothing
- * would change.
+ * pin, which the side bar shows in the order pinned. An icon clears the letter and a letter the icon. A pin stays until the operator unpins it; up to `MAX_PINNED` work items are pinned at once, each with an icon or a
+ * letter. Refused when nothing would change.
  */
 export function customize({ item, ticket, pinnedElsewhere, isIcon }: CustomizeRecords, event: CustomizeEvent, now: number): Outcome<{ workItem: { id: number; patch: Partial<Look> } }, OperatorActionFact> {
   if (item === null || ticket === null) {
@@ -233,6 +236,11 @@ export function customize({ item, ticket, pinnedElsewhere, isIcon }: CustomizeRe
 
     patch.pinnedAt = event.pinned ? now : null;
     fact.pinned = event.pinned;
+  }
+
+  // The icon strip shows a pinned work item by its tile alone.
+  if ((event.pinned ?? item.pinnedAt != null) && icon === null && letter === null) {
+    return { refused: PIN_NEEDS_TILE };
   }
 
   return Object.keys(patch).length === 0 ? { refused: NOTHING_TO_CHANGE } : { changes: { workItem: { id: item.id, patch } }, fact };

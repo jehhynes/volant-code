@@ -663,7 +663,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a8', workItemId: 2, id: 'reopen' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.', code: 'not-offered' } });
   });
 
-  it("customizes the selected work item through its row's Customize… and Pin, refuses a sixth pin, and resets it, on every page's list", async () => {
+  it("customizes the selected work item through its row's Customize… and Pin…, refuses a pin without a tile and a sixth pin, and resets it, on every page's list", async () => {
     writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
@@ -687,16 +687,20 @@ describe('createServerApp', () => {
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a5', workItemId: 1, id: 'customize', icon: null, letter: 'b' })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();
     expect((await listed(other)).tile).toEqual({ icon: null, letter: 'B', color: 'green' });
-    // Reset: the name, the icon, the letter and the colour cleared, the pin kept.
-    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'customize', text: '', icon: null, letter: null, color: null })).toEqual({ status: 200, body: { done: true } });
+    // A pinned work item keeps a tile: clearing it is refused, and Reset clears the name and the colour, keeping the pin and the tile.
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a6', workItemId: 1, id: 'customize', text: '', icon: null, letter: null, color: null })).toMatchObject({ status: 409, body: { error: 'Choose an icon or a letter to pin a work item.' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'customize', text: '', color: null })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();
-    expect(await listed(other)).toEqual(expect.not.objectContaining({ sourceTitle: expect.anything() as unknown, tile: expect.anything() as unknown }));
-    expect(await listed(other)).toMatchObject({ title: 'Fix the inbox badge', pinnedAt: expect.any(Number) as unknown });
+    expect(await listed(other)).toEqual(expect.not.objectContaining({ sourceTitle: expect.anything() as unknown }));
+    expect(await listed(other)).toMatchObject({ title: 'Fix the inbox badge', tile: { icon: null, letter: 'B' }, pinnedAt: expect.any(Number) as unknown });
 
-    // Pin on four more, then a sixth is refused with why, as a refusal that says only "not now".
+    // Pin… on four more with a letter, as a pin needs a tile, then a sixth is refused with why, as a refusal that says only "not now".
+    const scopeGen2 = ((await routeOf(app, SELECT.path)({ pageKey: page, opId: 's2a', workItemId: 2 })).body as { scopeGen: number }).scopeGen;
+
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: scopeGen2, opId: 'p2a', workItemId: 2, id: 'pin' })).toMatchObject({ status: 409, body: { error: 'Choose an icon or a letter to pin a work item.' } });
     for (const id of [2, 3, 4, 5, 6]) {
       const scopeGen = ((await routeOf(app, SELECT.path)({ pageKey: page, opId: `s${id}`, workItemId: id })).body as { scopeGen: number }).scopeGen;
-      const pinned = await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen, opId: `p${id}`, workItemId: id, id: 'pin' });
+      const pinned = await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen, opId: `p${id}`, workItemId: id, id: 'pin', letter: String(id) });
 
       expect(pinned).toEqual(id < 6 ? { status: 200, body: { done: true } } : { status: 409, body: { error: 'Up to 5 work items can be pinned. Unpin one first.', code: 'not-now' } });
       await app.activity.settled();

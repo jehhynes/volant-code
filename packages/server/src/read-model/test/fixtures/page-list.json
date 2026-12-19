@@ -106,7 +106,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -132,10 +133,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Issue <13>",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -302,7 +331,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -328,10 +358,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Issue <7>",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -487,7 +545,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -513,10 +572,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Issue <10>",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -688,7 +775,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -714,10 +802,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Issue <14>",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -871,7 +987,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -897,10 +1014,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Issue <8>",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -1063,7 +1208,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -1089,10 +1235,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Issue <15>",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -1252,7 +1426,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -1278,10 +1453,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Issue <9>",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -1472,7 +1675,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -1498,10 +1702,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Issue <11>",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -1620,7 +1852,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -1646,10 +1879,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Issue <12>",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",

@@ -117,10 +117,23 @@ describe('customize', () => {
   });
 
   it('pins at the time it pins, unpins, and refuses a pin past five, while a pinned work item keeps its pin', () => {
-    expect(customize(records({}, 4), event({ pinned: true }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { pinnedAt: NOW } } }, fact: { type: 'customized', pinned: true } });
+    expect(customize(records({ icon: 'bug' }, 4), event({ pinned: true }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { pinnedAt: NOW } } }, fact: { type: 'customized', pinned: true } });
     expect(customize(records({ pinnedAt: NOW - HOUR }), event({ pinned: false }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { pinnedAt: null } } }, fact: { type: 'customized', pinned: false } });
     expect(customize(records({}, 5), event({ pinned: true }), NOW)).toEqual({ refused: 'Up to 5 work items can be pinned. Unpin one first.' });
-    expect(customize(records({ pinnedAt: NOW - HOUR }, 5), event({ name: 'Mine', pinned: true }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { name: 'Mine' } } }, fact: { type: 'customized', name: 'Mine' } });
+    expect(customize(records({ letter: 'R', pinnedAt: NOW - HOUR }, 5), event({ name: 'Mine', pinned: true }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { name: 'Mine' } } }, fact: { type: 'customized', name: 'Mine' } });
+  });
+
+  it('pins only a work item that has or takes an icon or a letter, and unpins one without', () => {
+    const needsTile = { refused: 'Choose an icon or a letter to pin a work item.' };
+
+    expect(customize(records({ color: 'green' }), event({ pinned: true }), NOW)).toEqual(needsTile);
+    expect(customize(records({ icon: 'bug', pinnedAt: NOW - HOUR }), event({ icon: null }), NOW)).toEqual(needsTile);
+    expect(customize(records({ letter: 'R', pinnedAt: NOW - HOUR }), event({ letter: '' }), NOW)).toEqual(needsTile);
+    expect(customize(records({ pinnedAt: NOW - HOUR }), event({ name: 'Mine' }), NOW)).toEqual(needsTile);
+    expect(customize(records(), event({ icon: 'rocket', color: 'green', pinned: true }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { icon: 'rocket', color: 'green', pinnedAt: NOW } } }, fact: { type: 'customized', icon: 'rocket', color: 'green', pinned: true } });
+    expect(customize(records(), event({ letter: 'ab', pinned: true }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { letter: 'AB', pinnedAt: NOW } } }, fact: { type: 'customized', letter: 'AB', pinned: true } });
+    expect(customize(records({ pinnedAt: NOW - HOUR }), event({ pinned: false }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { pinnedAt: null } } }, fact: { type: 'customized', pinned: false } });
+    expect(customize(records({ icon: 'bug', pinnedAt: NOW - HOUR }), event({ icon: null, pinned: false }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { icon: null, pinnedAt: null } } }, fact: { type: 'customized', icon: null, pinned: false } });
   });
 
   it('words a pin or a name alone in their own words, and anything more as what it set', () => {

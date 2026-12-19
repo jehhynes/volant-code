@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { GrowingText } from './grow.js';
 import type { PageForm, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { SnoozeChoice } from '@volant/shared/list/snooze';
-import { firstSnoozeDay, formCleared, formReady, formSent, hasLine, hasMainText } from './dialogModel.js';
+import { firstSnoozeDay, formCleared, formReady, formSent, hasLine, hasMainText, tileRequired } from './dialogModel.js';
 import { defaultLetter, isTileColor } from '@volant/shared/list/workLook';
 import { ColorSwatches, IconPicker } from '../list/workIcon.js';
 import type { FormDialog } from './dialogModel.js';
@@ -61,7 +61,7 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
 
     actions.go(sent);
   };
-  // Goes ahead with every field cleared but a check box (`formCleared`).
+  // Goes ahead with every field cleared but a check box and a pin's tile (`formCleared`).
   const clear = (): void => {
     const now = actions.current();
 
@@ -143,15 +143,17 @@ function formField(dialog: FormDialog, field: PageForm['fields'][number], index:
     const letter = dialog.form.fields.findIndex((one) => one.kind === 'letter');
     const name = dialog.form.fields.findIndex((one) => one.kind === 'line');
     const typed = letter === -1 ? '' : dialog.values[letter]!;
+    // Pin…'s form has no Name, so its subtitle, the shown title, suggests the letter.
 
     return (
       <IconPicker
         label={field.label}
         value={value === '' ? null : value}
         letter={letter === -1 || typed === '' ? null : typed}
-        suggested={name === -1 ? '' : defaultLetter(dialog.values[name]!)}
+        suggested={defaultLetter(name === -1 ? (dialog.form.subtitle ?? '') : dialog.values[name]!)}
         shapes={field.shapes}
         color={isTileColor(chosen) ? chosen : null}
+        required={tileRequired(dialog)}
         choose={(icon) => actions.enter(index, icon ?? '')}
         chooseLetter={letter === -1 ? null : (one) => actions.enter(letter, one ?? '')}
         go={go}

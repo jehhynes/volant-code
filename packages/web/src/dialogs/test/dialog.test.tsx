@@ -5,7 +5,7 @@ import type { PageAction, PageForm } from '@volant/shared/routes/workItemActionR
 import { grow } from '../grow.js';
 import { renderDialog } from '../dialog.js';
 import { formDialog, formSent } from '../dialogModel.js';
-import { customizeAction, customizeForm, mainText, pageForm, ROCKET, snoozeForm } from '../../test/pageFixtures.js';
+import { customizeAction, customizeForm, mainText, pageForm, pinForm, ROCKET, snoozeForm } from '../../test/pageFixtures.js';
 import { registerWorkIconLoader } from '../../list/workIcon.js';
 import { rendered } from '../../test/rendered.js';
 import { ModalFrame } from '../modalFrame.js';
@@ -190,7 +190,7 @@ describe('the dialogs over the page', () => {
     act(() => pin.click());
     expect(enter).toHaveBeenLastCalledWith(4, 'false');
 
-    // Once a field changed, Enter in the name saves the fields changed; Reset clears all but the pin.
+    // Once a field changed, Enter in the name saves the fields changed; Reset clears all but the pin and the tile it needs.
     dialog = { ...dialog, values: ['Inbox', 'bug-off', '', 'teal', 'true'] };
     draw(renderDialog(dialog, false, actions));
     expect(host.querySelector<HTMLButtonElement>('[data-action="dialog-go"]')!.disabled).toBe(false);
@@ -199,7 +199,11 @@ describe('the dialogs over the page', () => {
     });
     expect(go).toHaveBeenLastCalledWith({ text: 'Inbox', icon: 'bug-off', color: 'teal' });
     act(() => host.querySelector<HTMLElement>('[data-action="dialog-clear"]')!.click());
-    expect(go).toHaveBeenLastCalledWith({ text: '', icon: null, letter: null, color: null });
+    expect(go).toHaveBeenLastCalledWith({ text: '', color: null });
+    // Pinned with no tile, Save waits for one.
+    dialog = { ...dialog, values: ['Inbox', '', '', 'teal', 'true'] };
+    draw(renderDialog(dialog, false, actions));
+    expect(host.querySelector<HTMLButtonElement>('[data-action="dialog-go"]')!.disabled).toBe(true);
 
     // Without a name, an icon or a colour there is nothing to reset.
     const plain = customizeForm('Fix the inbox badge');
@@ -292,6 +296,64 @@ describe('the dialogs over the page', () => {
     draw(renderDialog(null, false, actions));
     redraw();
     expect([pressed(), box()]).toEqual([[], null]);
+    unregister();
+  });
+
+  it('asks Pin… for a tile and a colour under the title, with Pin disabled until an icon or a letter is chosen', async () => {
+    const fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ license: 'ISC', icons: { rocket: [ROCKET, 'launch'] } }) }) as unknown as Response);
+    const unregister = registerWorkIconLoader(fetch as unknown as typeof globalThis.fetch);
+    const go = vi.fn();
+    const form = pinForm('release 4.2');
+    let dialog = formDialog('item:1', { id: 'pin', label: 'Pin…', icon: 'pin', group: 'notes', form }, form, 0);
+    const actions = {
+      current: () => ({ dialog, acting: false }),
+      cancel: () => {},
+      go,
+      enter: (index: number, value: string) => {
+        dialog = { ...dialog, values: dialog.values.map((one, at) => (at === index ? value : one)) };
+      },
+      pick: () => {},
+    };
+    const redraw = (): void => draw(renderDialog(dialog, false, actions));
+    const pinButton = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>('[data-action="dialog-go"]')!;
+    const box = (): HTMLInputElement => host.querySelector<HTMLInputElement>('input.tile-letter-input')!;
+
+    redraw();
+    await act(async () => {
+      await rendered();
+    });
+    expect([texts('.dialog-title'), texts('.dialog-label'), texts('.dialog-foot button')]).toEqual([['Pin work item'], ['Tile', 'Colour'], ['Cancel', 'Pin']]);
+    expect([host.querySelector('.dialog-line'), host.querySelector('.dialog-check')]).toEqual([null, null]);
+    expect([pinButton().disabled, texts('.icon-chosen-name')]).toEqual([true, ['None: choose one to pin']]);
+
+    // A colour alone leaves Pin disabled.
+    act(() => host.querySelector<HTMLElement>('.color-swatch[data-color="teal"]')!.click());
+    redraw();
+    expect([dialog.values, pinButton().disabled]).toEqual([['', '', 'teal'], true]);
+
+    // Letter starts on the title's first letter, which Enter pins with the colour; an empty letter does not.
+    act(() => host.querySelector<HTMLElement>('[data-tile-kind="letter"]')!.click());
+    redraw();
+    expect([box().value, pinButton().disabled, box().dataset['tip']]).toEqual(['R', false, 'One or two characters: a letter, digits or an emoji. A pin needs an icon or a letter.']);
+    act(() => {
+      box().value = '';
+      box().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    redraw();
+    expect(pinButton().disabled).toBe(true);
+    act(() => {
+      box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    expect(go).not.toHaveBeenCalled();
+    act(() => {
+      box().value = 'v';
+      box().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    redraw();
+    act(() => {
+      box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    expect(go).toHaveBeenLastCalledWith({ letter: 'V', color: 'teal' });
     unregister();
   });
 

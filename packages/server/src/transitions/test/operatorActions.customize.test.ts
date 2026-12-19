@@ -149,16 +149,16 @@ describe('Customize', () => {
     h.poll(...['1', '2', '3', '4', '5', '6'].map((n) => issue(n)));
     for (const id of [3, 1, 5, 2, 4]) {
       h.now += 1_000;
-      expect(h.send({ type: 'customize', workItemId: id, pinned: true }).refused).toBeNull();
+      expect(h.send({ type: 'customize', workItemId: id, letter: String(id), pinned: true }).refused).toBeNull();
     }
 
     expect(h.store.work.pinnedWorkItems()).toEqual([3, 1, 5, 2, 4]);
-    expect(h.send({ type: 'customize', workItemId: 6, pinned: true }).refused).toBe('Up to 5 work items can be pinned. Unpin one first.');
+    expect(h.send({ type: 'customize', workItemId: 6, letter: '6', pinned: true }).refused).toBe('Up to 5 work items can be pinned. Unpin one first.');
     expect(h.item(6).pinnedAt).toBeNull();
 
     h.act({ type: 'customize', workItemId: 1, pinned: false });
     h.now += 1_000;
-    h.act({ type: 'customize', workItemId: 6, pinned: true });
+    h.act({ type: 'customize', workItemId: 6, letter: '6', pinned: true });
 
     expect(h.store.work.pinnedWorkItems()).toEqual([3, 5, 2, 4, 6]);
     expect(rowOf(h, 6).pinnedAt).toBe(h.item(6).pinnedAt);
@@ -168,8 +168,8 @@ describe('Customize', () => {
   it('keeps a work item pinned and listed once it is done, and drops the pin with a deleted work item', () => {
     const h = new Rig();
     h.poll(issue('1'), issue('2'));
-    h.act({ type: 'customize', workItemId: 1, pinned: true });
-    h.act({ type: 'customize', workItemId: 2, pinned: true });
+    h.act({ type: 'customize', workItemId: 1, letter: '1', pinned: true });
+    h.act({ type: 'customize', workItemId: 2, letter: '2', pinned: true });
     h.act({ type: 'mark-done', workItemId: 1 });
     // Weeks later, past Done's listed weeks.
     h.now += 60 * 86_400_000;
@@ -182,19 +182,30 @@ describe('Customize', () => {
     expect(h.store.work.pinnedWorkItems()).toEqual([1]);
   });
 
+  it('refuses a pin without an icon or a letter, and a pinned work item without its tile', () => {
+    const h = new Rig();
+
+    h.poll(issue('1'));
+    expect(h.send({ type: 'customize', workItemId: 1, color: 'green', pinned: true }).refused).toBe('Choose an icon or a letter to pin a work item.');
+    expect(h.item(1)).toMatchObject({ pinnedAt: null, color: null });
+    h.act({ type: 'customize', workItemId: 1, icon: 'rocket', pinned: true });
+    expect(h.send({ type: 'customize', workItemId: 1, icon: null }).refused).toBe('Choose an icon or a letter to pin a work item.');
+    expect(h.item(1)).toMatchObject({ icon: 'rocket', pinnedAt: h.now });
+  });
+
   it('records a pin and a whole customize in History as yours', () => {
     const h = new Rig();
     h.poll(issue('1'));
-    h.act({ type: 'customize', workItemId: 1, pinned: true });
     h.act({ type: 'customize', workItemId: 1, name: 'Release', icon: 'rocket', color: 'green' });
+    h.act({ type: 'customize', workItemId: 1, pinned: true });
     h.act({ type: 'customize', workItemId: 1, icon: null, letter: 'r' });
 
     const view = historyView(h.store.ticketHistory(1)!, h.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS);
     const entries = view.sections.flatMap((section) => section.entries).filter((entry) => entry.icon === 'pinned' || entry.icon === 'symbol-color');
 
     expect(entries.map((entry) => [entry.text, entry.detail, entry.lines])).toEqual([
-      ['You pinned it', null, []],
       ['You customized it', 'Name: Release · Icon: rocket · Colour: green', []],
+      ['You pinned it', null, []],
       ['You customized it', 'Icon: none · Letter: R', []],
     ]);
   });

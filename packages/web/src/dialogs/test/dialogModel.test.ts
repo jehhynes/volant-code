@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PageAction, PageForm } from '@volant/shared/routes/workItemActionRoutes';
-import { formCleared, formDialog, formReady, formSent } from '../dialogModel.js';
-import { customizeForm, mainText, pageForm, snoozeForm } from '../../test/pageFixtures.js';
+import { formCleared, formDialog, formReady, formSent, tileRequired } from '../dialogModel.js';
+import { customizeForm, mainText, pageForm, pinForm, snoozeForm } from '../../test/pageFixtures.js';
 
 describe("a control's form", () => {
   // Monday 5 October 2026, 9:54: Tomorrow wakes on Tuesday at 6am.
@@ -62,7 +62,7 @@ describe("a control's form", () => {
     expect(formSent(dialog)).toEqual({ text: 'Inbox badge' });
   });
 
-  it("starts Customize's fields on the work item's look, goes ahead once one changed, sends each, and resets all but the pin", () => {
+  it("starts Customize's fields on the work item's look, goes ahead once one changed, sends each, and resets all but the pin and its tile", () => {
     let dialog = open(customizeForm('Badge', { ticketTitle: 'Fix it', icon: 'rocket', color: 'green', pinned: true }));
 
     expect(dialog.values).toEqual(['Badge', 'rocket', '', 'green', 'true']);
@@ -71,7 +71,7 @@ describe("a control's form", () => {
     dialog = { ...dialog, values: [' Badge ', 'rocket', '', 'green', 'true'] };
     expect(formReady(dialog)).toBe(false);
 
-    for (const values of [['Inbox', 'rocket', '', 'green', 'true'], ['Badge', '', '', 'green', 'true'], ['Badge', '', 'B', 'green', 'true'], ['Badge', 'rocket', '', 'teal', 'true'], ['Badge', 'rocket', '', 'green', 'false'], ['', 'rocket', '', 'green', 'true']]) {
+    for (const values of [['Inbox', 'rocket', '', 'green', 'true'], ['Badge', '', '', 'green', 'false'], ['Badge', '', 'B', 'green', 'true'], ['Badge', 'rocket', '', 'teal', 'true'], ['Badge', 'rocket', '', 'green', 'false'], ['', 'rocket', '', 'green', 'true']]) {
       expect(formReady({ ...dialog, values }), values.join()).toBe(true);
     }
 
@@ -85,11 +85,45 @@ describe("a control's form", () => {
     const long = open(customizeForm('x'.repeat(150)));
 
     expect(formSent({ ...long, values: ['x'.repeat(150), 'bug', '', '', 'true'] })).toEqual({ icon: 'bug', pinned: true });
-    expect(formCleared(dialog.form)).toEqual({ text: '', icon: null, letter: null, color: null });
+    // Reset keeps a pinned work item's tile, which its pin needs, and clears an unpinned one's.
+    expect(formCleared(dialog.form)).toEqual({ text: '', color: null });
+    expect(formCleared(customizeForm('Badge', { ticketTitle: 'Fix it', icon: 'rocket' }))).toEqual({ text: '', icon: null, letter: null, color: null });
 
     // A work item with no look starts with no icon, no letter, no colour and no pin; one with a letter, with it.
     expect(open(customizeForm('Fix it')).values).toEqual(['Fix it', '', '', '', 'false']);
     expect(open(customizeForm('Fix it', { letter: 'FX' })).values).toEqual(['Fix it', '', 'FX', '', 'false']);
+  });
+
+  it('needs an icon or a letter while Customize pins the work item, and in Pin…', () => {
+    const customize = open(customizeForm('Fix it', { color: 'green' }));
+
+    expect(tileRequired(customize)).toBe(false);
+    // Checking the pin with no tile, or clearing a pinned work item's only tile, waits for one.
+    expect(formReady({ ...customize, values: ['Fix it', '', '', 'green', 'true'] })).toBe(false);
+    expect(tileRequired({ ...customize, values: ['Fix it', '', '', 'green', 'true'] })).toBe(true);
+    expect(formReady({ ...customize, values: ['Fix it', '', 'FX', 'green', 'true'] })).toBe(true);
+    const pinned = open(customizeForm('Fix it', { icon: 'rocket', pinned: true }));
+
+    expect(formReady({ ...pinned, values: ['Fix it', '', '', '', 'true'] })).toBe(false);
+    // A work item pinned before a pin needed a tile saves once it has one.
+    const old = open(customizeForm('Fix it', { pinned: true }));
+
+    expect(formReady({ ...old, values: ['Mine', '', '', '', 'true'] })).toBe(false);
+    expect(formReady({ ...old, values: ['Mine', 'bug', '', '', 'true'] })).toBe(true);
+
+    let pin = open(pinForm('Fix it'));
+
+    expect(pin.values).toEqual(['', '', '']);
+    expect(tileRequired(pin)).toBe(true);
+    expect(formReady(pin)).toBe(false);
+    // A colour alone does not pin.
+    expect(formReady({ ...pin, values: ['', '', 'teal'] })).toBe(false);
+    pin = { ...pin, values: ['', 'FX', 'teal'] };
+    expect(formReady(pin)).toBe(true);
+    expect(formSent(pin)).toEqual({ letter: 'FX', color: 'teal' });
+    pin = { ...pin, values: ['bug', '', ''] };
+    expect(formReady(pin)).toBe(true);
+    expect(formSent(pin)).toEqual({ icon: 'bug' });
   });
 
   it('starts a main text box on the text the form gives, and goes ahead with a confirmation at once', () => {

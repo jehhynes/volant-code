@@ -117,7 +117,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -143,10 +144,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Inbox badge counts twice",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -313,7 +342,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -339,10 +369,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Remove finished worktrees",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -510,7 +568,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -536,10 +595,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Explain the badge",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -697,7 +784,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -723,10 +811,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Fix the flaky test",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -876,7 +992,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -902,10 +1019,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Review the week",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -1046,7 +1191,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -1072,10 +1218,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Tidy the docs",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -1226,7 +1400,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -1252,10 +1427,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Update the changelog",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",
@@ -1394,7 +1597,8 @@
                     "key": "icon",
                     "label": "Tile",
                     "value": null,
-                    "shapes": null
+                    "shapes": null,
+                    "required": false
                   },
                   {
                     "kind": "letter",
@@ -1420,10 +1624,38 @@
             },
             {
               "id": "pin",
-              "label": "Pin",
+              "label": "Pin…",
               "icon": "pin",
               "group": "notes",
-              "form": null
+              "form": {
+                "subtitle": "Remove finished worktrees",
+                "detail": null,
+                "danger": false,
+                "clear": null,
+                "fields": [
+                  {
+                    "kind": "icon",
+                    "key": "icon",
+                    "label": "Tile",
+                    "value": null,
+                    "shapes": null,
+                    "required": true
+                  },
+                  {
+                    "kind": "letter",
+                    "key": "letter",
+                    "value": null
+                  },
+                  {
+                    "kind": "color",
+                    "key": "color",
+                    "label": "Colour",
+                    "value": null
+                  }
+                ],
+                "question": "Pin work item",
+                "action": "Pin"
+              }
             },
             {
               "id": "comment",

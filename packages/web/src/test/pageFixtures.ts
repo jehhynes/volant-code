@@ -99,21 +99,29 @@ export const pageForm = (question: string, action: string, patch: Partial<PageFo
 export const mainText = (text: string | null = null): FormField => ({ kind: 'text', key: 'text', text });
 /** A rocket's shapes, as a row or a form carries an icon's. */
 export const ROCKET: IconShapes = [['path', { d: 'M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2' }], ['circle', { cx: '12', cy: '12', r: '3' }]];
+/** What a work item's Customize… or Pin… form starts on. */
+type Look = { ticketTitle?: string; icon?: string; letter?: string; color?: TileColor; pinned?: boolean };
+/** The Tile and Colour fields of Customize… and Pin…, the tile `required` in Pin…'s. */
+const tileFields = (look: Look, required: boolean): FormField[] => [
+  { kind: 'icon', key: 'icon', label: 'Tile', value: look.icon ?? null, shapes: look.icon === undefined ? null : ROCKET, required },
+  { kind: 'letter', key: 'letter', value: look.letter ?? null },
+  { kind: 'color', key: 'color', label: 'Colour', value: look.color ?? null },
+];
 /**
  * Customize…'s form for a work item titled `title`, as the server sends it (builtInActions.ts): the ticket's title under the name and Reset
- * while it has a name, an icon, a letter or a colour.
+ * while it has a name, an icon, a letter or a colour, but pinned only while it has a tile and a name or colour.
  */
-export const customizeForm = (title: string, look: { ticketTitle?: string; icon?: string; letter?: string; color?: TileColor; pinned?: boolean } = {}): PageForm =>
+export const customizeForm = (title: string, look: Look = {}): PageForm =>
   pageForm('Customize work item', 'Save', {
-    clear: look.ticketTitle !== undefined || look.icon !== undefined || look.letter !== undefined || look.color !== undefined ? 'Reset' : null,
+    clear: (look.pinned ? (look.icon !== undefined || look.letter !== undefined) && (look.ticketTitle !== undefined || look.color !== undefined) : look.ticketTitle !== undefined || look.icon !== undefined || look.letter !== undefined || look.color !== undefined) ? 'Reset' : null,
     fields: [
       { kind: 'line', key: 'text', label: 'Name', text: title, max: 120, ...(look.ticketTitle === undefined ? {} : { note: `Ticket title: ${look.ticketTitle}` }) },
-      { kind: 'icon', key: 'icon', label: 'Tile', value: look.icon ?? null, shapes: look.icon === undefined ? null : ROCKET },
-      { kind: 'letter', key: 'letter', value: look.letter ?? null },
-      { kind: 'color', key: 'color', label: 'Colour', value: look.color ?? null },
+      ...tileFields(look, false),
       { kind: 'check', key: 'pinned', label: 'Pin to the side bar', value: look.pinned ?? false },
     ],
   });
+/** Pin…'s form for a work item titled `title` with no tile, as the server sends it (builtInActions.ts). */
+export const pinForm = (title: string, look: Pick<Look, 'color'> = {}): PageForm => pageForm('Pin work item', 'Pin', { subtitle: title, fields: tileFields(look, true) });
 /** Customize…'s action on a row, with its form. */
 export const customizeAction = (form: PageForm): PageAction => ({ id: 'customize', label: 'Customize…', icon: 'edit', group: 'notes', form });
 /** Snooze…'s form over the row titled `title`, as the server sends it (builtInActions.ts). */

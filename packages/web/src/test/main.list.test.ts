@@ -172,9 +172,13 @@ describe('the page in use', () => {
     await rendered();
     await click('.dialog .color-swatch[data-color="purple"]');
     await click('.dialog .dialog-check input');
+    // A pin needs a tile: Save waits for one, and Letter starts on the name's first letter.
+    expect(root.querySelector<HTMLButtonElement>('.dialog [data-action="dialog-go"]')!.disabled).toBe(true);
+    await click('.dialog [data-tile-kind="letter"]');
+    expect(root.querySelector<HTMLButtonElement>('.dialog [data-action="dialog-go"]')!.disabled).toBe(false);
     box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     await flush();
-    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toEqual({ pageKey: 'pk', scopeGen: expect.any(Number) as unknown, opId: expect.any(String) as unknown, workItemId: 1, id: 'customize', text: 'Inbox badge', color: 'purple', pinned: true });
+    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toEqual({ pageKey: 'pk', scopeGen: expect.any(Number) as unknown, opId: expect.any(String) as unknown, workItemId: 1, id: 'customize', text: 'Inbox badge', letter: 'I', color: 'purple', pinned: true });
     await rendered();
     expect(root.querySelector('.dialog')).toBeNull();
 

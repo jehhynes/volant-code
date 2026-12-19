@@ -35,7 +35,7 @@ describe('pageActions', () => {
   it("offers the row's Start, Approve, Retry, state controls and Delete in menu order, its main control, and asks before Stop session and Delete", () => {
     const unstarted = rowOf(item(1, { status: 'unstarted' }));
 
-    expect(unstarted.actions.map((one) => one.label)).toEqual(['Start', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(unstarted.actions.map((one) => one.label)).toEqual(['Start', 'Mark done', 'Snooze…', 'Customize…', 'Pin…', 'Add comment…', 'Delete']);
     expect(unstarted.actions.find((one) => one.id === 'delete')?.form).toEqual({ question: 'Delete gh 101?', subtitle: null, detail: expect.stringContaining('Deletes the work item') as string, action: 'Delete', danger: true, clear: null, fields: [] });
     expect(unstarted.actions.map((one) => one.group)).toEqual(['main', 'state', 'state', 'notes', 'notes', 'notes', 'asking']);
     expect((rowOf(item(2, { status: 'in-review', approval: approvalOf(2) }))).actions[0]).toEqual({ id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null });
@@ -101,7 +101,7 @@ describe('pageActions', () => {
   it("offers Reopen with the state controls, and a Ready for review row its state and notes controls, with no Move controls", () => {
     const done = rowOf(item(1, { status: 'done', doneAt: NOW, reopenable: true }));
 
-    expect(done.actions.map((one) => [one.label, one.group, one.icon])).toEqual([['Reopen', 'state', 'issue-reopened'], ['Customize…', 'notes', 'edit'], ['Pin', 'notes', 'pin'], ['Add comment…', 'notes', 'comment'], ['Delete', 'asking', 'trash']]);
+    expect(done.actions.map((one) => [one.label, one.group, one.icon])).toEqual([['Reopen', 'state', 'issue-reopened'], ['Customize…', 'notes', 'edit'], ['Pin…', 'notes', 'pin'], ['Add comment…', 'notes', 'comment'], ['Delete', 'asking', 'trash']]);
     expect(sendsOn(item(1, { status: 'done', doneAt: NOW, reopenable: true }), 'reopen', { until: null })).toEqual({ event: { type: 'reopen', workItemId: 1 } });
 
     const reviewed = snapshot([item(1, { status: 'in-review', readyAt: NOW - 3 }), item(2, { status: 'in-review', readyAt: NOW, approval: approvalOf(2) }), item(3, { status: 'in-review', readyAt: NOW - 1 })]);
@@ -153,7 +153,7 @@ describe('pageActions', () => {
         clear: null,
         fields: [
           { kind: 'line', key: 'text', label: 'Name', text: 'Issue <1>', max: 120 },
-          { kind: 'icon', key: 'icon', label: 'Tile', value: null, shapes: null },
+          { kind: 'icon', key: 'icon', label: 'Tile', value: null, shapes: null, required: false },
           { kind: 'letter', key: 'letter', value: null },
           { kind: 'color', key: 'color', label: 'Colour', value: null },
           { kind: 'check', key: 'pinned', label: 'Pin to the side bar', value: false },
@@ -169,6 +169,10 @@ describe('pageActions', () => {
     expect(customize(item(3, { status: 'unstarted', color: 'teal' }))?.form?.clear).toBe('Reset');
     expect(customize(item(3, { status: 'unstarted', letter: 'R' }))?.form?.fields[2]).toEqual({ kind: 'letter', key: 'letter', value: 'R' });
     expect(customize(item(3, { status: 'unstarted', letter: 'R' }))?.form?.clear).toBe('Reset');
+    // A pinned work item's Reset keeps its pin and tile, so it is offered only with a tile and a name or colour to clear.
+    expect(customize(item(3, { status: 'unstarted', icon: 'rocket', pinnedAt: NOW }))?.form?.clear).toBeNull();
+    expect(customize(item(3, { status: 'unstarted', letter: 'R', color: 'teal', pinnedAt: NOW }))?.form?.clear).toBe('Reset');
+    expect(customize(item(3, { status: 'unstarted', color: 'teal', pinnedAt: NOW }))?.form?.clear).toBeNull();
 
     expect(sendsOn(open, 'customize', { text: '  Inbox badge ', icon: 'rocket', color: 'green', pinned: true })).toEqual({ event: { type: 'customize', workItemId: 1, name: 'Inbox badge', icon: 'rocket', color: 'green', pinned: true } });
     expect(sendsOn(open, 'customize', { icon: null, letter: 'R' })).toEqual({ event: { type: 'customize', workItemId: 1, icon: null, letter: 'R' } });
@@ -184,14 +188,46 @@ describe('pageActions', () => {
     expect(poolRow.actions.map((one) => one.id)).not.toContain('pin');
   });
 
-  it('offers Pin on a work item not pinned and Unpin on a pinned one, each sending the pin alone', () => {
-    const loose = item(1, { status: 'unstarted' });
+  it('offers Pin… asking for a tile and a colour on a work item without a tile, Pin on one with a tile, and Unpin on a pinned one', () => {
+    const loose = item(1, { status: 'unstarted', color: 'teal' });
+    const iconed = item(3, { status: 'unstarted', icon: 'rocket' });
+    const lettered = item(4, { status: 'unstarted', letter: 'R' });
     const pinned = item(2, { status: 'unstarted', pinnedAt: NOW });
+    const pins = (one: ReturnType<typeof item>) => rowOf(one).actions.filter((action) => action.id === 'pin' || action.id === 'unpin');
 
-    expect(rowOf(loose).actions.filter((one) => one.id === 'pin' || one.id === 'unpin')).toEqual([{ id: 'pin', label: 'Pin', icon: 'pin', group: 'notes', form: null }]);
-    expect(rowOf(pinned).actions.filter((one) => one.id === 'pin' || one.id === 'unpin')).toEqual([{ id: 'unpin', label: 'Unpin', icon: 'pinned', group: 'notes', form: null }]);
-    expect(sendsOn(loose, 'pin', {})).toEqual({ event: { type: 'customize', workItemId: 1, pinned: true } });
+    expect(pins(loose)).toEqual([
+      {
+        id: 'pin',
+        label: 'Pin…',
+        icon: 'pin',
+        group: 'notes',
+        form: {
+          question: 'Pin work item',
+          subtitle: 'Issue <1>',
+          detail: null,
+          action: 'Pin',
+          danger: false,
+          clear: null,
+          fields: [
+            { kind: 'icon', key: 'icon', label: 'Tile', value: null, shapes: null, required: true },
+            { kind: 'letter', key: 'letter', value: null },
+            { kind: 'color', key: 'color', label: 'Colour', value: 'teal' },
+          ],
+        },
+      },
+    ]);
+    // Pin… sends the tile and colour with the pin, and nothing else it is sent.
+    expect(sendsOn(loose, 'pin', { icon: 'bug', color: 'green' })).toEqual({ event: { type: 'customize', workItemId: 1, icon: 'bug', color: 'green', pinned: true } });
+    expect(sendsOn(loose, 'pin', { letter: 'FX', text: 'Renamed', pinned: false })).toEqual({ event: { type: 'customize', workItemId: 1, letter: 'FX', pinned: true } });
+    expect(pins(iconed)).toEqual([{ id: 'pin', label: 'Pin', icon: 'pin', group: 'notes', form: null }]);
+    expect(pins(lettered)).toEqual([{ id: 'pin', label: 'Pin', icon: 'pin', group: 'notes', form: null }]);
+    expect(sendsOn(iconed, 'pin', {})).toEqual({ event: { type: 'customize', workItemId: 3, pinned: true } });
+    // A Pin… form sent after another device gave the work item a tile keeps the tile and colour chosen in it.
+    expect(sendsOn(lettered, 'pin', { icon: 'bug', color: 'green' })).toEqual({ event: { type: 'customize', workItemId: 4, icon: 'bug', color: 'green', pinned: true } });
+    expect(pins(pinned)).toEqual([{ id: 'unpin', label: 'Unpin', icon: 'pinned', group: 'notes', form: null }]);
     expect(sendsOn(pinned, 'unpin', {})).toEqual({ event: { type: 'customize', workItemId: 2, pinned: false } });
+    // Unpin takes nothing else.
+    expect(sendsOn(pinned, 'unpin', { icon: null, letter: null, color: null })).toEqual({ event: { type: 'customize', workItemId: 2, pinned: false } });
     expect(sendsOn(pinned, 'pin', {})).toEqual({ refused: 'This work item can no longer do that.', code: 'not-offered' });
   });
 

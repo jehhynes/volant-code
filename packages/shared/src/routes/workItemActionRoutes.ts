@@ -151,7 +151,8 @@ export interface PageAction {
  * A field of an action's form, sent as `key` with the action: the form's main text box, which its question names, or `label` when given, and
  * Ctrl+Enter sends; a one-line main text box of at most `max` characters, which Enter sends, with its `label` over it when the form has other
  * fields; a choice; a wake time, a day from now, a picked date or none; a work item icon by its name, or null for
- * none, with its shapes to draw it before the icon set loads, which the page draws with the form's letter field as one Tile field; a tile's
+ * none, with its shapes to draw it before the icon set loads, which the page draws with the form's letter field as one Tile field, `required`
+ * when the form pins the work item, which then needs an icon or a letter, as it does while the form's check box is checked; a tile's
  * letter, or null for none; a tile colour (`TILE_COLORS`), or null for none; or a check box. Each kind but the
  * two text boxes, and the two choices, has its own key, which `row-action` takes (`RowControl`), so a form holds at most one text box, one
  * choice and one of each other kind.
@@ -161,7 +162,7 @@ export type FormField =
   | { readonly kind: 'line'; readonly key: 'text'; readonly text: string; readonly max: number; readonly label?: string; readonly note?: string }
   | { readonly kind: 'choice'; readonly key: 'choice'; readonly label: string; readonly value: string; readonly values: readonly string[] }
   | { readonly kind: 'wake'; readonly key: 'until'; readonly label: string }
-  | { readonly kind: 'icon'; readonly key: 'icon'; readonly label: string; readonly value: string | null; readonly shapes: IconShapes | null }
+  | { readonly kind: 'icon'; readonly key: 'icon'; readonly label: string; readonly value: string | null; readonly shapes: IconShapes | null; readonly required: boolean }
   | { readonly kind: 'letter'; readonly key: 'letter'; readonly value: string | null }
   | { readonly kind: 'color'; readonly key: 'color'; readonly label: string; readonly value: TileColor | null }
   | { readonly kind: 'check'; readonly key: 'pinned'; readonly label: string; readonly value: boolean };
@@ -174,7 +175,10 @@ export interface PageForm {
   readonly action: string;
   /** Whether the action cannot be undone, so its button is drawn in the danger colour. */
   readonly danger: boolean;
-  /** A second button's label, such as Reset, which goes ahead with every field but a check box cleared: the main text box empty, no icon, no letter, no colour; null for none. */
+  /**
+   * A second button's label, such as Reset, which goes ahead with every field but a check box cleared: the main text box empty, no icon, no
+   * letter, no colour, except a pinned work item's icon and letter, which its pin needs; null for none.
+   */
   readonly clear: string | null;
   readonly fields: readonly FormField[];
 }

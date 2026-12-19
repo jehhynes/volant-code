@@ -105,7 +105,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -131,10 +132,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -319,7 +348,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -345,10 +375,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -533,7 +591,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -559,10 +618,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -747,7 +834,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -773,10 +861,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -961,7 +1077,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -987,10 +1104,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -1175,7 +1320,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -1201,10 +1347,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -1389,7 +1563,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -1415,10 +1590,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -1603,7 +1806,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -1629,10 +1833,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -1803,7 +2035,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -1829,10 +2062,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -2017,7 +2278,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -2043,10 +2305,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -2217,7 +2507,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -2243,10 +2534,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -2417,7 +2736,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -2443,10 +2763,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -2631,7 +2979,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -2657,10 +3006,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -2845,7 +3222,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -2871,10 +3249,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -3059,7 +3465,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -3085,10 +3492,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -3273,7 +3708,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -3299,10 +3735,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -3487,7 +3951,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -3513,10 +3978,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -3701,7 +4194,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -3727,10 +4221,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -3915,7 +4437,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -3941,10 +4464,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -4115,7 +4666,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -4141,10 +4693,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -4315,7 +4895,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -4341,10 +4922,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -4529,7 +5138,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -4555,10 +5165,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
@@ -4729,7 +5367,8 @@
                   "key": "icon",
                   "label": "Tile",
                   "value": null,
-                  "shapes": null
+                  "shapes": null,
+                  "required": false
                 },
                 {
                   "kind": "letter",
@@ -4755,10 +5394,38 @@
           },
           {
             "id": "pin",
-            "label": "Pin",
+            "label": "Pin…",
             "icon": "pin",
             "group": "notes",
-            "form": null
+            "form": {
+              "subtitle": "Inbox badge",
+              "detail": null,
+              "danger": false,
+              "clear": null,
+              "fields": [
+                {
+                  "kind": "icon",
+                  "key": "icon",
+                  "label": "Tile",
+                  "value": null,
+                  "shapes": null,
+                  "required": true
+                },
+                {
+                  "kind": "letter",
+                  "key": "letter",
+                  "value": null
+                },
+                {
+                  "kind": "color",
+                  "key": "color",
+                  "label": "Colour",
+                  "value": null
+                }
+              ],
+              "question": "Pin work item",
+              "action": "Pin"
+            }
           },
           {
             "id": "comment",
