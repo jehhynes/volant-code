@@ -70,8 +70,8 @@ export interface ComposerView {
   /** The kind of draft the box holds (drafts.ts), and the box's accessible name for it. */
   kind: DraftKind;
   label: string;
-  /** The send button: null for Send's arrow; else a text button named for what it does, such as Start. */
-  button: { readonly label: string; readonly title: string; readonly hidden?: boolean } | null;
+  /** The send button: null for Send's arrow; else one named for what it does, such as Start, drawn as the arrow where `arrow` says so. */
+  button: { readonly label: string; readonly title: string; readonly hidden?: boolean; readonly arrow?: boolean } | null;
   /** A draft's chips and its Cancel, in a row above the composer; null for none. */
   chips: VNode | null;
   cancel: DraftCancel | null;
@@ -255,7 +255,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
             <span class="composer-mic">{view.mic === null ? null : <MicButton {...view.mic} />}</span>
             {/* A press on Send or Stop leaves the focus in the box, so you can go on typing; Tab still reaches it. */}
             {view.button?.hidden === true ? null : <button
-              class={view.button === null ? (view.stop ? 'send stop' : 'send') : 'send send-text'}
+              class={view.button === null ? (view.stop ? 'send stop' : 'send') : view.button.arrow === true ? 'send' : 'send send-text'}
               type="button"
               data-tip={view.stop ? 'Stop' : (view.button?.title ?? view.sendLabel ?? 'Send (Enter)')}
               aria-label={view.stop ? 'Stop' : (view.button?.label ?? view.sendLabel ?? 'Send')}
@@ -263,7 +263,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
               onMouseDown={(event) => document.activeElement === view.box.current && event.preventDefault()}
               onClick={view.stop ? actions.stop : actions.send}
             >
-              {view.button === null ? view.stop ? <span class="stop-square" aria-hidden="true"></span> : <span class="codicon codicon-arrow-up"></span> : view.button.label}
+              {view.button === null || view.button.arrow === true ? view.stop ? <span class="stop-square" aria-hidden="true"></span> : <span class="codicon codicon-arrow-up"></span> : view.button.label}
             </button>}
           </div>
         </div>

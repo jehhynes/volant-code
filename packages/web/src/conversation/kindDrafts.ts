@@ -54,8 +54,11 @@ export interface DraftKindSpec {
   /** The box's accessible name. */
   readonly label: string;
   placeholder(draft: ShownDraft): string;
-  /** The composer's button: null keeps Send's arrow; else a text button, such as Start, Continue or Save, left out while `hidden`. */
-  button(draft: ShownDraft): { readonly label: string; readonly title: string; readonly hidden?: boolean } | null;
+  /**
+   * The composer's button: null keeps Send's arrow; else one named for what it does, such as Start, Continue or Save, drawn as Send's arrow
+   * where `arrow` says so and else as its name, left out while `hidden`.
+   */
+  button(draft: ShownDraft): { readonly label: string; readonly title: string; readonly hidden?: boolean; readonly arrow?: boolean } | null;
   /** The note above the composer, only for something the operator needs to know, such as a problem or a send on its way; null for none. */
   note(draft: ShownDraft, controls: DraftControls): VNode | null;
   /** The chips in the row above the composer; null for none. */

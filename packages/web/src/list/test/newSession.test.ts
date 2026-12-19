@@ -106,7 +106,7 @@ describe("the list header's New session draft", () => {
     expect([note(), root.querySelector('[data-action="draft-cancel"]'), root.querySelector('.draft-row')]).toEqual([[], null, null]);
     // One environment: nothing to choose, so no Environment chip; the model chip is in the composer, as a reply's is.
     expect([chips(), model()]).toEqual([['widgets'], 'Sonnet 5']);
-    expect([box().placeholder, button()?.textContent, button()?.disabled]).toEqual(['First message…', 'Start', false]);
+    expect([box().placeholder, button()?.getAttribute('aria-label'), button()?.querySelector('.codicon-arrow-up') !== null, button()?.disabled]).toEqual(['First message…', 'Start', true, false]);
 
     await enter();
     expect(sent('page-new-session')).toEqual([]);
@@ -215,7 +215,7 @@ describe("the list header's New session draft", () => {
 
     await click('[data-action="list-new-session"]');
     await type('Write the migration note.');
-    expect([root.querySelector('#composer [data-action="new-run-as"]'), button()?.textContent]).toEqual([null, 'Start']);
+    expect([root.querySelector('#composer [data-action="new-run-as"]'), button()?.getAttribute('aria-label')]).toEqual([null, 'Start']);
     await click('#composer [data-action="model-picker"]');
     await click('.mp-row[data-model="claude-opus-5-5"]');
     await enter();
@@ -295,7 +295,7 @@ describe("the list header's New session draft", () => {
     await type('Kept for later.');
     await click('#composer [data-action="new-run-as"]');
     await click('.start-choice-menu [data-value="nightly"]');
-    expect([chips(), model(), box().value, box().disabled, box().placeholder, button()?.textContent]).toEqual([['Run nightly now'], null, '', true, 'The schedule runs its own prompt.', 'Run']);
+    expect([chips(), model(), box().value, box().disabled, box().placeholder, button()?.getAttribute('aria-label')]).toEqual([['Run nightly now'], null, '', true, 'The schedule runs its own prompt.', 'Run']);
     // Run's tooltip names where the schedule runs; no note says it.
     expect([button()?.dataset['tip'], note()]).toEqual(['Run nightly in This computer (Enter)', []]);
     await click('#composer [data-action="new-run-as"]');

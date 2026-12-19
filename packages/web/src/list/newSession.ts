@@ -509,10 +509,10 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     button: (draft) => {
       const schedule = slice.get()?.schedule ?? '';
 
-      // A schedule runs in the managing environment, which only the tooltip names.
+      // Send's arrow, named by its tooltip (operator decision 2026-12-19); a schedule runs in the managing environment, which only the tooltip names.
       return schedule === ''
-        ? { label: 'Start', title: 'Start (Enter with a message)', hidden: draft.phase !== 'editing' }
-        : { label: 'Run', title: `Run ${schedule} in ${api.manager()?.name ?? 'the managing environment'} (Enter)`, hidden: draft.phase !== 'editing' };
+        ? { label: 'Start', title: 'Start (Enter with a message)', hidden: draft.phase !== 'editing', arrow: true }
+        : { label: 'Run', title: `Run ${schedule} in ${api.manager()?.name ?? 'the managing environment'} (Enter)`, hidden: draft.phase !== 'editing', arrow: true };
     },
     note: (draft) => (slice.get() === null ? null : (h(NewSessionNote, { session: api, form: slice.get()!, draft }) as VNode)),
     chips: (draft) => (slice.get() === null ? null : (h(NewSessionChips, { session: api, form: slice.get()!, frozen: draft.phase !== 'editing' }) as VNode)),
