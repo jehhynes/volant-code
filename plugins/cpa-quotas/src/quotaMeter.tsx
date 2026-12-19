@@ -23,6 +23,8 @@ export interface Kept {
   readonly host: string | null;
   readonly key: string | null;
   readonly snapshot: QuotaSnapshot | null;
+  /** The environment said it collects nothing: it has no management key. */
+  readonly viewerOnly?: boolean;
 }
 
 export interface QuotaMeterDeps {
@@ -213,20 +215,11 @@ export function quotaMeter(slice: PluginSlice<ReadonlyMap<string, Kept>>, deps: 
     return null;
   };
 
-  const Strip = (): VNode | null => {
-    useSlice(slice);
-    const current = active();
-    const pressed = useRef(0);
+  /** The card's contents, in the flyout and on Server's Subscriptions page: the head (with the title in the flyout alone), the error and the providers. */
+  const Details = ({ address, name, snapshot, titled = false }: { address: string; name: string; snapshot: QuotaSnapshot; titled?: boolean }): VNode => {
     const [refreshing, setRefreshing] = useState(false);
     const [refreshError, setRefreshError] = useState<string | null>(null);
-
-    if (current === null) return null;
-
-    const { address, name, snapshot } = current;
     const providers = snapshot.providers;
-
-    if (providers.length === 0 && snapshot.error === null) return null;
-
     const onRefresh = (): void => {
       if (refreshing) return;
       setRefreshing(true);
@@ -236,9 +229,84 @@ export function quotaMeter(slice: PluginSlice<ReadonlyMap<string, Kept>>, deps: 
         .catch((error: unknown) => setRefreshError(error instanceof Error ? error.message : String(error)))
         .finally(() => setRefreshing(false));
     };
-
     const ts = now();
     const bannerError = refreshError ?? snapshot.error;
+
+    return (
+      <>
+        <div class="quota-card-head">
+          <span class="quota-card-title">
+            {titled ? <span>Subscriptions</span> : null}
+            <span class="quota-card-host">{`CLI Proxy API · ${name}`}</span>
+          </span>
+          <span class="quota-card-actions">
+            <span class={`quota-card-age${snapshot.stale ? ' stale' : ''}`}>
+              {refreshing ? 'Refreshing…' : snapshot.stale ? `${formatAge(snapshot.at, ts)} (stale)` : formatAge(snapshot.at, ts)}
+            </span>
+            <button type="button" class="icon" data-action="quota-refresh" aria-label="Refresh quotas" data-tip="Refresh quotas" disabled={refreshing} onClick={onRefresh}>
+              <span class={`codicon codicon-refresh${refreshing ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
+            </button>
+          </span>
+        </div>
+        {bannerError !== null ? <div class="quota-card-error" role="alert">{bannerError}</div> : null}
+        <div class="quota-card-body">
+          {providers.map((provider) => {
+            const outer = weightedPool(provider.accounts, 'five_hour');
+            const inner = weightedPool(provider.accounts, 'weekly');
+            const activeCount = provider.accounts.filter((a) => a.status === 'ok').length;
+            const totalWeight = provider.accounts.filter((a) => a.status !== 'disabled' && a.status !== 'error').reduce((s, a) => s + a.weight, 0);
+
+            return (
+              <div class="quota-section" key={provider.id} data-provider={provider.id}>
+                <div class="quota-section-head">
+                  <span class="quota-section-name">
+                    <span class={`quota-section-logo brand-${provider.id}`} aria-hidden="true">
+                      <svg viewBox="0 0 24 24">
+                        <path fill="currentColor" d={PROVIDER_ICONS[provider.id]} />
+                      </svg>
+                    </span>
+                    <span class="icon-text">{provider.name}</span>
+                    {provider.accounts.length > 1 ? <span class="quota-section-count icon-text">{`${activeCount}/${provider.accounts.length} active`}</span> : null}
+                  </span>
+                  {outer !== null || inner !== null ? (
+                    <span class="quota-section-summary">
+                      {outer !== null ? (
+                        <span class="quota-section-stat">
+                          <span>5-hour</span>
+                          <span class={`quota-section-pct ${outer.level}`}>{`${Math.round(outer.percent)}%`}</span>
+                        </span>
+                      ) : null}
+                      {inner !== null ? (
+                        <span class="quota-section-stat">
+                          <span>Weekly</span>
+                          <span class={`quota-section-pct ${inner.level}`}>{`${Math.round(inner.percent)}%`}</span>
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                </div>
+                {provider.accounts.map((account) => (
+                  <AccountRow key={account.id} provider={provider.id} account={account} totalWeight={totalWeight} showShare={provider.accounts.length > 1} now={ts} />
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      </>
+    );
+  };
+
+  const Strip = (): VNode | null => {
+    useSlice(slice);
+    const current = active();
+    const pressed = useRef(0);
+
+    if (current === null) return null;
+
+    const { address, name, snapshot } = current;
+    const providers = snapshot.providers;
+
+    if (providers.length === 0 && snapshot.error === null) return null;
 
     return (
       <Menu
@@ -293,67 +361,37 @@ export function quotaMeter(slice: PluginSlice<ReadonlyMap<string, Kept>>, deps: 
       >
         {() => (
           <div class="menu glass quota-card placed-in-box" role="menu" aria-label="Subscriptions">
-            <div class="quota-card-head">
-              <span class="quota-card-title">
-                <span>Subscriptions</span>
-                <span class="quota-card-host">{`CLI Proxy API · ${name}`}</span>
-              </span>
-              <span class="quota-card-actions">
-                <span class={`quota-card-age${snapshot.stale ? ' stale' : ''}`}>
-                  {refreshing ? 'Refreshing…' : snapshot.stale ? `${formatAge(snapshot.at, ts)} (stale)` : formatAge(snapshot.at, ts)}
-                </span>
-                <button type="button" class="icon" data-action="quota-refresh" aria-label="Refresh quotas" data-tip="Refresh quotas" disabled={refreshing} onClick={onRefresh}>
-                  <span class={`codicon codicon-refresh${refreshing ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
-                </button>
-              </span>
-            </div>
-            {bannerError !== null ? <div class="quota-card-error" role="alert">{bannerError}</div> : null}
-            <div class="quota-card-body">
-              {providers.map((provider) => {
-                const outer = weightedPool(provider.accounts, 'five_hour');
-                const inner = weightedPool(provider.accounts, 'weekly');
-                const activeCount = provider.accounts.filter((a) => a.status === 'ok').length;
-                const totalWeight = provider.accounts.filter((a) => a.status !== 'disabled' && a.status !== 'error').reduce((s, a) => s + a.weight, 0);
-
-                return (
-                  <div class="quota-section" key={provider.id} data-provider={provider.id}>
-                    <div class="quota-section-head">
-                      <span class="quota-section-name">
-                        <span class={`quota-section-logo brand-${provider.id}`} aria-hidden="true">
-                          <svg viewBox="0 0 24 24">
-                            <path fill="currentColor" d={PROVIDER_ICONS[provider.id]} />
-                          </svg>
-                        </span>
-                        <span class="icon-text">{provider.name}</span>
-                        {provider.accounts.length > 1 ? <span class="quota-section-count icon-text">{`${activeCount}/${provider.accounts.length} active`}</span> : null}
-                      </span>
-                      {outer !== null || inner !== null ? (
-                        <span class="quota-section-summary">
-                          {outer !== null ? (
-                            <span class="quota-section-stat">
-                              <span>5-hour</span>
-                              <span class={`quota-section-pct ${outer.level}`}>{`${Math.round(outer.percent)}%`}</span>
-                            </span>
-                          ) : null}
-                          {inner !== null ? (
-                            <span class="quota-section-stat">
-                              <span>Weekly</span>
-                              <span class={`quota-section-pct ${inner.level}`}>{`${Math.round(inner.percent)}%`}</span>
-                            </span>
-                          ) : null}
-                        </span>
-                      ) : null}
-                    </div>
-                    {provider.accounts.map((account) => (
-                      <AccountRow key={account.id} provider={provider.id} account={account} totalWeight={totalWeight} showShare={provider.accounts.length > 1} now={ts} />
-                    ))}
-                  </div>
-                );
-              })}
-            </div>
+            <Details address={address} name={name} snapshot={snapshot} titled />
           </div>
         )}
       </Menu>
+    );
+  };
+
+  /** Whether a reached environment runs this plugin with a management key and has not sent its first reading yet. */
+  const reading = (): boolean =>
+    deps.choices().some((choice) => deps.connected(choice.address) && deps.state(choice.address) === 'on' && kept(choice.address).viewerOnly !== true && kept(choice.address).snapshot === null);
+
+  /**
+   * Server's Subscriptions page: the quotas of the environment that collects them, as the strip picks it, whatever Server's picker chose,
+   * since only the environment that runs CLI Proxy API reads them; or why it shows none.
+   */
+  const Page = (): VNode => {
+    useSlice(slice);
+    const current = active();
+    const why =
+      current === null
+        ? reading()
+          ? 'Reading quotas…'
+          : 'No environment reads CLI Proxy API quotas. Set the management key file in Settings › Plugins on the environment that runs CLI Proxy API.'
+        : current.snapshot.providers.length === 0 && current.snapshot.error === null
+          ? 'CLI Proxy API lists no subscriptions.'
+          : null;
+
+    return (
+      <div class="quota-page">
+        {why !== null || current === null ? <p class="quota-page-empty" role="status">{why}</p> : <Details key={current.address} address={current.address} name={current.name} snapshot={current.snapshot} />}
+      </div>
     );
   };
 
@@ -361,14 +399,16 @@ export function quotaMeter(slice: PluginSlice<ReadonlyMap<string, Kept>>, deps: 
     hello: (address: string, hello: { key: string | null; host: string | null }): void => {
       const before = kept(address);
 
-      keep(address, { host: hello.host ?? before.host, key: hello.key ?? before.key, snapshot: hello.key !== null && hello.key !== before.key ? null : before.snapshot });
+      keep(address, { host: hello.host ?? before.host, key: hello.key ?? before.key, ...(hello.key !== null && hello.key !== before.key ? { snapshot: null, viewerOnly: false } : {}) });
     },
     reading: (address: string, snapshot: QuotaSnapshot): void => {
-      keep(address, { snapshot });
+      keep(address, { snapshot, viewerOnly: false });
     },
+    /** The environment collects nothing (viewer-only): its readings go, and its page says why. */
     clear: (address: string): void => {
-      if (kept(address).snapshot !== null) keep(address, { snapshot: null });
+      if (kept(address).snapshot !== null || kept(address).viewerOnly !== true) keep(address, { snapshot: null, viewerOnly: true });
     },
     Strip,
+    Page,
   };
 }

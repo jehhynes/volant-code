@@ -179,6 +179,53 @@ describe('quotaMeter', () => {
     expect(body.querySelectorAll('.quota-section').length).toBe(1);
   });
 
+  it("draws Server's Subscriptions page from the environment that collects the quotas, as the strip does, and refreshes that environment", () => {
+    const refresh = vi.fn(async () => SNAPSHOT);
+    const meter = quotaMeter(makeSlice<ReadonlyMap<string, Kept>>(new Map()), { choices: () => CHOICES, connected: () => true, state: () => 'on', refresh, now: () => 1_700_000_010_000 });
+    const root = document.createElement('div');
+
+    // dev-box, the environment the page is on, has no management key; mac-mini runs CLI Proxy API.
+    meter.hello('https://dev.ts.net', { key: 'k0', host: 'dev-box' });
+    meter.clear('https://dev.ts.net');
+    meter.hello('https://cpa.ts.net', { key: 'k1', host: 'mac-mini' });
+    meter.reading('https://cpa.ts.net', SNAPSHOT);
+    roots.push(root);
+    act(() => render(<meter.Page />, root));
+
+    expect([root.querySelector('.quota-card-title')?.textContent, root.querySelectorAll('.quota-page > .quota-card-body .quota-section').length]).toEqual(['CLI Proxy API · mac-mini', 1]);
+    act(() => root.querySelector<HTMLButtonElement>('[data-action="quota-refresh"]')!.click());
+    expect(refresh).toHaveBeenCalledWith('https://cpa.ts.net');
+  });
+
+  it('says why the page shows no quotas: still reading, no environment with a management key, or none listed', () => {
+    const states = new Map<string, 'on' | 'off'>([['https://dev.ts.net', 'on']]);
+    const meter = quotaMeter(makeSlice<ReadonlyMap<string, Kept>>(new Map()), {
+      choices: () => CHOICES,
+      connected: (address) => address === 'https://dev.ts.net',
+      state: (address) => states.get(address) ?? 'absent',
+      refresh: async () => SNAPSHOT,
+    });
+    const root = document.createElement('div');
+    const said = (): string | null | undefined => {
+      act(() => render(<meter.Page />, root));
+      return root.querySelector('.quota-page-empty')?.textContent;
+    };
+
+    roots.push(root);
+    meter.hello('https://dev.ts.net', { key: 'k1', host: 'desk' });
+    expect(said()).toBe('Reading quotas…');
+    meter.reading('https://dev.ts.net', { ...SNAPSHOT, providers: [] });
+    expect(said()).toBe('CLI Proxy API lists no subscriptions.');
+    meter.clear('https://dev.ts.net');
+    expect(said()).toBe('No environment reads CLI Proxy API quotas. Set the management key file in Settings › Plugins on the environment that runs CLI Proxy API.');
+    // A snapshot whose read failed still shows, with its error.
+    meter.reading('https://dev.ts.net', { ...SNAPSHOT, providers: [], error: 'CLI Proxy API returned HTTP 500.' });
+    expect([said(), root.querySelector('.quota-card-error')?.textContent]).toEqual([undefined, 'CLI Proxy API returned HTTP 500.']);
+    // Turned off, its readings no longer count.
+    states.set('https://dev.ts.net', 'off');
+    expect(said()).toBe('No environment reads CLI Proxy API quotas. Set the management key file in Settings › Plugins on the environment that runs CLI Proxy API.');
+  });
+
   it('hides cached readings when the collector switches off or clears to viewer-only, and surfaces refresh failures in the card', async () => {
     let pluginState: 'on' | 'off' = 'on';
     const refresh = vi.fn(async () => {

@@ -1,4 +1,5 @@
-// CPA quotas page module: renders the strip widget from whichever reached paired environment collects CPA quotas.
+// CPA quotas page module: the strip widget, from whichever reached environment collects CPA quotas, and Server's Subscriptions page, from the
+// same environment.
 import type { PluginHost, PluginPage } from '../../../packages/web/src/plugins/pluginPages.js';
 import css from './quotas.css';
 import { quotaMeter } from './quotaMeter.js';
@@ -27,5 +28,5 @@ export default function start(host: PluginHost): PluginPage {
     if (snapshot !== null) meter.reading(environment.address, snapshot);
   });
 
-  return { gauge: { Strip: meter.Strip } };
+  return { gauge: { Strip: meter.Strip }, server: { label: 'Subscriptions', Page: meter.Page } };
 }
