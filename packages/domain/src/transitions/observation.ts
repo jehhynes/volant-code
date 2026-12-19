@@ -136,7 +136,7 @@ const NONE: SessionChanges = { steps: [], observations: [] };
 
 export const status = (item: WorkItem, patch: StatusPatch, approval?: 'pending'): SessionStep => ({ type: 'work', item, step: { type: 'status', patch, ...(approval === undefined ? {} : { approval }) } });
 export const block = (item: WorkItem, cause: string): SessionStep => status(item, { status: 'blocked', error: cause });
-export const restoreApproval = (item: WorkItem, cause: string | null): SessionStep => status(item, { status: 'awaiting-approval', error: cause });
+export const restoreApproval = (item: WorkItem, cause: string | null): SessionStep => status(item, { status: 'in-review', error: cause });
 
 /** A session observed in a state, with the records its turn's end or start decides. */
 export interface StateRecords {
@@ -275,8 +275,8 @@ export function observeState(records: StateRecords, state: LiveState, given: str
     }
   } else if (resumed && (item.status === 'blocked' || item.status === 'finished')) {
     steps.push({ type: 'session', sessionId: session.id, patch: { outcome: null, outcomeDetail: null } }, { type: 'end-done-check', sessionId: session.id }, status(item, { status: 'running', error: null }));
-  } else if (state === 'running' && detail === null && item.status === 'awaiting-approval' && approval !== null) {
-    // The operator gave the session more work after its approval report; the report waits until the run ends.
+  } else if (state === 'running' && detail === null && item.status === 'in-review' && approval !== null) {
+    // The operator gave the session more work after its review report; the report waits until the run ends.
     // A turn that ends with background tasks stays `running` with a detail, so the next prompt or tool call still counts.
     steps.push({ type: 'session', sessionId: session.id, patch: { outcome: null, outcomeDetail: null } }, status(item, { status: 'running', error: null }, 'pending'));
   }
@@ -502,7 +502,7 @@ export function limitFound(session: Session | null, item: WorkItem | null, readi
     return steps;
   }
 
-  if (item.status === 'awaiting-approval') {
+  if (item.status === 'in-review') {
     return [...steps, status(item, { status: 'running', error: null }, 'pending')];
   }
 

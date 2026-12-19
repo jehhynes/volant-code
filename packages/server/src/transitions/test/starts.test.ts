@@ -68,7 +68,7 @@ describe('slots', () => {
     const free = [
       live('s1', 1, 1, { state: 'waiting' }),
       live('s2', 2, 2, { outcome: 'opened' }),
-      live('s3', 3, 3, { status: 'awaiting-approval' }),
+      live('s3', 3, 3, { status: 'in-review' }),
       live('s4', 4, 4, { status: 'blocked', state: 'idle' }),
       live('s5', 5, 5, { snoozed: true }),
       live('s6', 6, 6, { latest: 's7' }),

@@ -10,7 +10,7 @@ describe('listsWorkItem', () => {
   // A snoozed ticket 8 with a done and an open work item, a snoozed pool ticket 9 with a done work item, and one row per other group.
   const data = snapshot(
     [
-      item(1, { status: 'awaiting-approval', worktrees: [worktree] }),
+      item(1, { status: 'in-review', worktrees: [worktree] }),
       item(2),
       item(3, { status: 'triaging', playbook: null }),
       item(4, { status: 'done', doneAt: NOW, ticket: { ...item(4).ticket, source: 'adhoc', sourceKey: '7', url: '' }, playbook: null }),

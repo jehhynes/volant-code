@@ -26,7 +26,7 @@ describe('Settings playbooks', () => {
   const file = {
     sessions: { nodePath: 'node' }, models: { default: { harness: 'claude' } }, harnesses: { codex: { permissionMode: 'bypassPermissions' } },
     playbooks: {
-      'dev:build': { description: 'Build it', autoStart: true, requiresWorktree: false, reports: ['done', 'approval'], approvalSends: true, template: 'Build {{ticket.title}}.' },
+      'dev:build': { description: 'Build it', autoStart: true, requiresWorktree: false, reports: ['done', 'review'], approvalSends: true, template: 'Build {{ticket.title}}.' },
       'dev:triage': { description: 'Sort', kind: 'triage', rates: true, template: 'Classify.' },
       'ops:broken': { description: 'B', color: 'red' },
     },
@@ -158,7 +158,7 @@ describe('Settings playbooks', () => {
     expect(control<HTMLSelectElement>('permissionMode').value).toBe('bypassPermissions');
   });
 
-  it("draws a task playbook's page: Start and Reports rows, Approve sends while Approval is on, the agent's modes, and the template's variables", async () => {
+  it("draws a task playbook's page: Start and Reports rows, Approve sends while Review is on, the agent's modes, and the template's variables", async () => {
     const opus = { harness: 'claude', id: 'claude-opus-5-5', label: 'Opus 5.5', coding: null, efforts: [], speeds: [], isDefault: true, from: 'catalog', hidden: false, via: 'sign-in', shown: true, rule: 'newest' };
     const ready = (id: string, models: unknown[]) => ({
       id, status: 'ready', reason: null, version: '2.0.0', minVersion: '2.0.0', found: 'path', path: `C:/bin/${id}.exe`, signIn: 'Plan', enabled: true, checkedAt: 1_000, detected: 'ready', signedIn: true, override: false,
@@ -174,10 +174,10 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev:build');
     // Start and Reports are sections of switch rows, each with its description; Kind, Return of and Focus page wait under Advanced.
     expect([...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent)).toEqual(['About', 'Start', 'Review', 'Reports', 'Run as', 'Prompt', 'Advanced']);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Auto-start', 'Needs a worktree', 'Session concurrency', 'Group changes when ready for review', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes', 'Model and harness', 'Permission mode', 'Prompt']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Auto-start', 'Needs a worktree', 'Session concurrency', 'Group changes when ready for review', 'Done', 'Review', 'Worktree', 'Playbook', 'Approve publishes', 'Model and harness', 'Permission mode', 'Prompt']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
-    expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-groupChanges', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
+    expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-groupChanges', 'settings-field-reports_done', 'settings-field-reports_review', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
     expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Models and harnesses: auto', 'acceptEdits', 'auto', 'bypassPermissions']);
     // One Model and harness selector, which inherits the harness in Models and harnesses and its model, which the server fills in; with none yet, it asks for one.
     expect(chooser().textContent).toBe('Choose a model in Claude');
@@ -189,8 +189,8 @@ describe('Settings playbooks', () => {
     await settle();
     expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Models and harnesses: bypassPermissions', 'auto', 'bypassPermissions']);
 
-    // Unchecking Approval drops Approve sends with it.
-    host.querySelector<HTMLInputElement>('#settings-field-reports_approval')!.click();
+    // Unchecking Review drops Approve sends with it.
+    host.querySelector<HTMLInputElement>('#settings-field-reports_review')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(host.querySelector('[data-path="approvalSends"]')).toBeNull();
     expect(checked().playbooks['dev:build']).toEqual({ description: 'Build it', autoStart: true, requiresWorktree: false, reports: ['done'], harness: 'codex', model: 'gpt-9', template: 'Build {{ticket.title}}.' });
@@ -198,7 +198,7 @@ describe('Settings playbooks', () => {
     expect(entry('dev').querySelector('.settings-dirty')).not.toBeNull();
 
     // Undoing every edit restores the entry as the file has it, so it is no longer unsaved.
-    host.querySelector<HTMLInputElement>('#settings-field-reports_approval')!.click();
+    host.querySelector<HTMLInputElement>('#settings-field-reports_review')!.click();
     await settle();
     host.querySelector<HTMLInputElement>('#settings-field-approvalSends')!.click();
     // Reset, on the list's first line, removes the playbook's harness and model, so it inherits again.
@@ -207,6 +207,31 @@ describe('Settings playbooks', () => {
     expect(checked().playbooks['dev:build']).toEqual(file.playbooks['dev:build']);
     expect(entry('build').querySelector('.settings-dirty')).toBeNull();
     expect(host.querySelector('.settings-bar')).toBeNull();
+  });
+
+  it('shows a playbook listing the earlier approval report with Review checked, and saves an edit of another field with review', async () => {
+    const earlier = { ...file.playbooks['dev:build'], reports: ['done', 'approval'] };
+
+    answers['page-settings-read'] = { status: 200, body: config({ ...file, playbooks: { ...file.playbooks, 'dev:build': earlier } }) };
+    answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
+    await open();
+    entry('build').click();
+    await settle();
+
+    expect([control<HTMLInputElement>('reports.done').checked, control<HTMLInputElement>('reports.review').checked]).toEqual([true, true]);
+    expect(host.querySelector('[data-path="approvalSends"]')).not.toBeNull();
+    // Opening it changes nothing, so it is not unsaved.
+    expect(entry('build').querySelector('.settings-dirty')).toBeNull();
+
+    const description = control<HTMLInputElement>('description');
+    description.value = 'Build it well';
+    description.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    [...host.querySelectorAll<HTMLButtonElement>('button')].find((one) => one.textContent?.trim() === 'Save')!.click();
+    await settle();
+
+    const saved = posts.filter((one) => one.name === 'page-settings-save').at(-1)!.body['value'] as { playbooks: Record<string, unknown> };
+    expect(saved.playbooks['dev:build']).toEqual({ ...earlier, description: 'Build it well', reports: ['done', 'review'] });
   });
 
   it("shows a triage playbook's few fields, and changing the kind to triage keeps only the description and prompt", async () => {
@@ -351,7 +376,7 @@ describe('Settings playbooks', () => {
     expect(entry('Sessions').querySelector('.settings-errors')).toBeNull();
   });
 
-  it("edits a namespace's playbooks in a table: Start, Reports with Sends only beside Approval, and Rates, with each row's dot and errors", async () => {
+  it("edits a namespace's playbooks in a table: Start, Reports with Sends only beside Review, and Rates, with each row's dot and errors", async () => {
     answers['page-settings-check'] = (body) => ({ status: 200, body: { issues: getAt(body['settings'] as never, 'playbooks.dev:triage.rates') === undefined ? [{ path: 'playbooks.dev:triage.rates', message: 'playbooks.dev:triage: rates is off.', scope: 'playbook' }] : [] } });
     await open();
     entry('dev').click();
@@ -359,7 +384,7 @@ describe('Settings playbooks', () => {
 
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev playbooks');
     expect(texts('.settings-table thead tr:first-child th')).toEqual(['', 'Start', 'Reports', '']);
-    expect(texts('.settings-table thead tr:last-child th')).toEqual(['Name', 'Auto-start', 'Needs a worktree', 'Done', 'Approval', 'Approve publishes', 'Worktree', 'Playbook', 'Rate priority']);
+    expect(texts('.settings-table thead tr:last-child th')).toEqual(['Name', 'Auto-start', 'Needs a worktree', 'Done', 'Review', 'Approve publishes', 'Worktree', 'Playbook', 'Rate priority']);
 
     const row = (name: string) => host.querySelector(`tbody[data-playbook="${name}"]`)!;
     const box = (name: string, label: string) => row(name).querySelector<HTMLInputElement>(`input[aria-label$=": ${label}"]`);
@@ -368,7 +393,7 @@ describe('Settings playbooks', () => {
     expect(box('dev:build', 'Rate priority')).toBeNull();
     expect(box('dev:build', 'Approve publishes')!.checked).toBe(true);
 
-    box('dev:build', 'Approval')!.click();
+    box('dev:build', 'Review')!.click();
     await settle();
     expect(box('dev:build', 'Approve publishes')!.checked).toBe(false);
     expect(box('dev:build', 'Approve publishes')!.disabled).toBe(true);
@@ -466,5 +491,9 @@ describe('readPlaybook', () => {
   it('reads an empty model and an older build\'s "default" as unset, so a save never writes them back', () => {
     for (const model of ['', 'default', ' ']) expect(readPlaybook({ description: 'Fix it', template: 'Fix.', model }).fields).toMatchObject({ model: null });
     expect(readPlaybook({ description: 'Fix it', template: 'Fix.', model: 'claude-opus-5-5' }).fields).toMatchObject({ model: 'claude-opus-5-5' });
+  });
+
+  it('reads the earlier approval report as review, listed once', () => {
+    expect(readPlaybook({ description: 'Fix it', template: 'Fix.', reports: ['approval', 'done', 'review'] }).fields).toMatchObject({ reports: ['review', 'done'] });
   });
 });

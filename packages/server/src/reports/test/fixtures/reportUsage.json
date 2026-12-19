@@ -1,3 +1,3 @@
 {
- "all": "Usage:\n  report stage <sessionId> <headline>\n  report worktree <sessionId> <path>\n  report done <sessionId>\n  report approval <sessionId> --prompt <prompt> [--summary <text>] [--report <path>]\n  report link <sessionId> --label <text> --target <http(s) url>\n  report playbook <sessionId> <name>\n"
+ "all": "Usage:\n  report stage <sessionId> <headline>\n  report worktree <sessionId> <path>\n  report done <sessionId>\n  report review <sessionId> --prompt <prompt> [--summary <text>] [--report <path>]\n  report link <sessionId> --label <text> --target <http(s) url>\n  report playbook <sessionId> <name>\n"
 }

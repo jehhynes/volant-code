@@ -25,15 +25,15 @@ const RECORDS: ReportRecords = {
 const SUPERSEDED: ReportRecords = { ...RECORDS, latest: null };
 
 describe('the report tools', () => {
-  it('write the command once with the session ID, then a line for each offered report, and the finish line only without done or approval', () => {
+  it('write the command once with the session ID, then a line for each offered report, and the finish line only without done or review', () => {
     const command = 'node "C:/h/server.js" report';
 
-    expect(sessionContract('s-1', command, ['stage', 'worktree', 'done', 'approval', 'link', 'playbook'], tools, 'child')).toBe(`Report to Volant Code with these commands:
+    expect(sessionContract('s-1', command, ['stage', 'worktree', 'done', 'review', 'link', 'playbook'], tools, 'child')).toBe(`Report to Volant Code with these commands:
 Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command> <arguments>\` is one of:
 - \`stage <headline>\`, when you start a new phase of the work: it sets your state's headline, written as the \`[state]\` rule says.
 - \`worktree <path>\`, when you create or move to a worktree.
 - \`done\`, when every part of the work item is complete and this session has nothing left to do.
-- \`approval --prompt <prompt> --summary <text> [--report <absolute path>]\`, when the work is ready but posting or publishing it needs the operator's approval; then end your turn.
+- \`review --prompt <prompt> --summary <text> [--report <absolute path>]\`, when the work is ready but posting or publishing it needs the operator's approval; then end your turn.
   - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.
   - The summary says what Approve publishes in at most 8 words, without counts.
   - The report is the drafted text Approve publishes, written where you write artifacts; leave it out when nothing is drafted.
@@ -47,7 +47,7 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
   });
 
   it("list a playbook's report options in the editor's order", () => {
-    expect(playbookOptions(tools).map((option) => option.kind)).toEqual(['done', 'approval', 'worktree', 'playbook']);
+    expect(playbookOptions(tools).map((option) => option.kind)).toEqual(['done', 'review', 'worktree', 'playbook']);
   });
 
   it('set a stage as the latest session state, and change nothing for a blank stage or a superseded session', () => {
@@ -87,14 +87,14 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
   });
 
   it("leave the session's approval for the operator, replacing an unconfirmed done report, and change nothing for a superseded or setup session", () => {
-    const approval = transition('approval');
+    const approval = transition('review');
     const input = { prompt: '/publish', summary: 'Post the reply', report: 'D:/case/reply.md', artifact: '@4/reply.md' };
     const asked = { approval: { workItemId: 3, prompt: '/publish', summary: 'Post the reply', draft: '@4/reply.md', state: 'none', approved: false } };
 
-    expect(approval(RECORDS, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'awaiting-approval', error: null, statusAt: 1000, readyAt: 1000 } } } });
+    expect(approval(RECORDS, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'in-review', error: null, statusAt: 1000, readyAt: 1000 } } } });
     // Ready for review keeps its first time; an approval while already awaiting one changes no status time.
-    expect(approval({ ...RECORDS, latest: { ...RECORDS.latest!, readyAt: 500 } }, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'awaiting-approval', error: null, statusAt: 1000 } } } });
-    expect(approval({ ...RECORDS, latest: { ...RECORDS.latest!, status: 'awaiting-approval', readyAt: 500 } }, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'awaiting-approval', error: null } } } });
+    expect(approval({ ...RECORDS, latest: { ...RECORDS.latest!, readyAt: 500 } }, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'in-review', error: null, statusAt: 1000 } } } });
+    expect(approval({ ...RECORDS, latest: { ...RECORDS.latest!, status: 'in-review', readyAt: 500 } }, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'in-review', error: null } } } });
     const unconfirmed = { ...RECORDS, session: { ...RECORDS.session, outcome: 'done' as const }, doneCheck: { sessionId: 's1', attempt: 4 } };
     expect(approval(unconfirmed, input, 1000)).toMatchObject({ changes: { ...asked, doneCheckDropped: 's1' } });
     // A check left from before the session was resumed, whose outcome no longer says done, is not the session's report.
@@ -138,9 +138,9 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
     expect(await tools.get('worktree')!.check!({ path: 'D:/wt/2' }, 's1', read)).toEqual({ input: { path: 'D:/wt/2', branch: 'fix-1', again: true } });
     expect(await tools.get('link')!.check!({ label: 'PR', target: 'https://example.com/pull/2' }, 's1', read)).toEqual({ refused: 'Not this repository.' });
     expect(await tools.get('done')!.check!({}, 's1', read)).toEqual({ input: { assigned: true } });
-    expect(await tools.get('approval')!.check!({ ...approval, report: 'D:/case/reply.md' }, 's1', read)).toEqual({ input: { ...approval, report: 'D:/case/reply.md', artifact: '@4/reply.md' } });
-    expect(await tools.get('approval')!.check!({ ...approval, report: 'D:/case/gone.md' }, 's1', read)).toEqual({ refused: 'D:/case/gone.md is not an artifact: no such file.' });
-    expect(await tools.get('approval')!.check!({ ...approval, report: null }, 's1', read)).toEqual({ input: { ...approval, report: null, artifact: null } });
+    expect(await tools.get('review')!.check!({ ...approval, report: 'D:/case/reply.md' }, 's1', read)).toEqual({ input: { ...approval, report: 'D:/case/reply.md', artifact: '@4/reply.md' } });
+    expect(await tools.get('review')!.check!({ ...approval, report: 'D:/case/gone.md' }, 's1', read)).toEqual({ refused: 'D:/case/gone.md is not an artifact: no such file.' });
+    expect(await tools.get('review')!.check!({ ...approval, report: null }, 's1', read)).toEqual({ input: { ...approval, report: null, artifact: null } });
   });
 });
 

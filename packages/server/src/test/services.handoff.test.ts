@@ -174,9 +174,9 @@ describe('a handoff to another harness', () => {
     const { h, first, starts, claudeRunner, answer } = await handoffWorld();
 
     h.services.flow.send({ type: 'state-observed', sessionId: first.id, state: 'running', detail: null });
-    h.services.flow.send({ type: 'report', sessionId: first.id, report: { kind: 'approval', prompt: '/publish', summary: 'Post the fix', report: null } });
+    h.services.flow.send({ type: 'report', sessionId: first.id, report: { kind: 'review', prompt: '/publish', summary: 'Post the fix', report: null } });
     h.services.flow.send({ type: 'state-observed', sessionId: first.id, state: 'idle', detail: null });
-    expect(h.store.work.workItem(1)!.status).toBe('awaiting-approval');
+    expect(h.store.work.workItem(1)!.status).toBe('in-review');
 
     const reply = await answer(HANDOFF, { opId: 'a1', harness: 'codex', model: 'gpt-6-luna', note: null });
 
@@ -186,14 +186,14 @@ describe('a handoff to another harness', () => {
     const started = h.store.sessions.sessionsFor(1).at(-1)!;
 
     expect(starts).toEqual([expect.objectContaining({ sessionId: started.id })]);
-    expect(started.reports).toContain('approval');
+    expect(started.reports).toContain('review');
     expect(h.store.work.workItem(1)!.status).toBe('running');
     expect(h.store.work.approval(1)).toMatchObject({ state: 'pending', prompt: '/publish', summary: 'Post the fix', approved: false });
 
     // The new session's turn ends without a report, so the work item awaits the same approval again.
     h.services.flow.send({ type: 'state-observed', sessionId: started.id, state: 'running', detail: null });
     h.services.flow.send({ type: 'state-observed', sessionId: started.id, state: 'idle', detail: null });
-    expect(h.store.work.workItem(1)!.status).toBe('awaiting-approval');
+    expect(h.store.work.workItem(1)!.status).toBe('in-review');
     expect(h.store.work.approval(1)).toMatchObject({ prompt: '/publish', summary: 'Post the fix' });
     await h.activity.settled();
   });
@@ -219,14 +219,14 @@ describe('a handoff to another harness', () => {
     const { h, first, answer } = await handoffWorld();
 
     h.services.flow.send({ type: 'state-observed', sessionId: first.id, state: 'running', detail: null });
-    h.services.flow.send({ type: 'report', sessionId: first.id, report: { kind: 'approval', prompt: '/publish', summary: 'Post the fix', report: null } });
+    h.services.flow.send({ type: 'report', sessionId: first.id, report: { kind: 'review', prompt: '/publish', summary: 'Post the fix', report: null } });
     h.services.flow.send({ type: 'state-observed', sessionId: first.id, state: 'idle', detail: null });
     expect(await answer(HANDOFF, { opId: 'a2', harness: 'codex', model: 'gpt-6-luna', note: null })).toMatchObject({ status: 200 });
 
     const started = h.store.sessions.sessionsFor(1).at(-1)!;
 
     h.services.flow.send({ type: 'session-start-failed', sessionId: started.id, message: 'codex exited with code 1' });
-    expect(h.store.work.workItem(1)).toMatchObject({ status: 'awaiting-approval', error: 'codex exited with code 1' });
+    expect(h.store.work.workItem(1)).toMatchObject({ status: 'in-review', error: 'codex exited with code 1' });
     expect(h.store.work.approval(1)).toMatchObject({ prompt: '/publish', summary: 'Post the fix' });
     await h.activity.settled();
   });

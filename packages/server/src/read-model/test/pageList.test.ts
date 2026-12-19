@@ -77,7 +77,7 @@ describe('row order', () => {
   it("sorts each group's rows in the order the server lists them", () => {
     const view = snapshot(
       [
-        item(1, { status: 'awaiting-approval', readyAt: NOW - 1000 }),
+        item(1, { status: 'in-review', readyAt: NOW - 1000 }),
         item(2, { status: 'finished', readyAt: NOW - 3000 }),
         item(3, { status: 'unstarted', triage: triage({ immediacy: 'URGENT', severity: 'HIGH' }), ticket: { ...item(3).ticket, sortAt: NOW - 10 } }),
         item(4, { status: 'unstarted', ticket: { ...item(4).ticket, sortAt: NOW - 500 } }),
@@ -169,7 +169,7 @@ describe('pageHeader', () => {
 });
 
 describe('rowsOf and projectCatalog', () => {
-  const acme = item(1, { ticket: { ...item(1).ticket, project: 'acme' }, status: 'awaiting-approval', approval: approvalOf(1) });
+  const acme = item(1, { ticket: { ...item(1).ticket, project: 'acme' }, status: 'in-review', approval: approvalOf(1) });
   const contoso = item(2, { ticket: { ...item(2).ticket, project: 'contoso' } });
   const view = snapshot([acme, contoso]);
   const groups = pageList(readModel(view, NOW, 'C:/vc/windows', LINK_KINDS, WORK_ACTIONS), view);
@@ -235,7 +235,7 @@ describe('pageList recorded rows', () => {
       [
         item(21, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'], worktrees: [worktree] }),
         item(22, { status: 'unstarted', playbook: null, taskPrompt: 'Write hello.txt', ticket: adhoc, focus: null }),
-        item(23, { status: 'awaiting-approval', approval: approvalOf(23, { draft: 'D:/drafts/reply.md' }) }),
+        item(23, { status: 'in-review', approval: approvalOf(23, { draft: 'D:/drafts/reply.md' }) }),
         item(24, { sessions: [session({ id: 's24', workItemId: 24, harnessRecord: heldRecord(true) })] }),
         item(25, { status: 'failed', error: 'Setup ended without a worktree.' }),
         item(26, { status: 'done', doneAt: NOW - 60_000, sessions: [session({ id: 's26', workItemId: 26, state: 'ended' })] }),

@@ -34,7 +34,7 @@ const SETTINGS: Settings = {
 function playbooks(): Map<string, Playbook> {
   const entries: Record<string, unknown> = {
     'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' },
-    'dev:question': { description: 'Answer a question', reports: ['approval'], template: 'Answer {{ticket.title}}.' },
+    'dev:question': { description: 'Answer a question', reports: ['review'], template: 'Answer {{ticket.title}}.' },
   };
 
   return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_HARNESSES) as { project: 'p', playbook: Playbook }).playbook]));
@@ -78,7 +78,7 @@ function approvedRun(store?: Store): Run {
   run.send({ type: 'state-observed', sessionId: 's1', state: 'waiting', detail: 'Which branch?' });
   run.now += 10 * MINUTE;
   run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
-  run.send({ type: 'report', sessionId: 's1', report: { kind: 'approval', prompt: '/publish', summary: 'Post the answer', report: 'D:/draft.md' } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'review', prompt: '/publish', summary: 'Post the answer', report: 'D:/draft.md' } });
   run.now += 2 * 60 * MINUTE;
   run.send({ type: 'approve', workItemId: 1 });
 
@@ -331,7 +331,7 @@ describe('History model', () => {
     expect(item!.entries[1]).toMatchObject({ detail: 'Model: Sonnet 5', lines: ['Status: Triaging → Not started'] });
     expect(item!.entries[2]).toMatchObject({ tone: 'accent', lines: ['Status: Not started → Queued', 'Task prompt written', 'Task session starting in D:/git/widgets', 'Status: Queued → Running'] });
     expect(item!.entries[5]).toMatchObject({ detail: 'Which branch?', tone: 'warning', shortId: 'abc12345', stateChange: true, lines: [] });
-    expect(item!.entries[7]).toMatchObject({ tone: 'accent', lines: ['Status: Running → Awaiting approval'] });
+    expect(item!.entries[7]).toMatchObject({ tone: 'accent', lines: ['Status: Running → In review'] });
     expect(item!.entries[7]!.links.map((link) => [link.label, link.open])).toEqual([['Draft', { type: 'openUrl', url: 'D:/draft.md' }]]);
     expect(ticket).toMatchObject({ key: 'ticket', title: 'Ticket' });
     expect(texts(ticket!.entries)).toEqual(['Volant Code first saw the ticket, assigned to you']);

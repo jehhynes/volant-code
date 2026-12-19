@@ -7,6 +7,7 @@ import { AUTO_START_HELD, autoStartAllowed } from './sessions.js';
 import { type NavEntry, type PageButton, type PageView, type SettingsPage, add, fieldMessage, group, item, named, newPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
 import { modelRefOf, storedModelRef } from '@volant/shared/models';
+import { canonicalReport } from '@volant/shared/reports/reportArgs';
 import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
 import type { ModelPreference } from '@volant/shared/models';
 
@@ -164,8 +165,8 @@ export function applyPlaybookField(playbook: PlaybookFields, key: string, input:
     const listed = [...playbook.reports.filter((report) => report !== kind), ...(checked ? [kind] : [])];
     const reports = REPORT_KINDS.filter((report) => listed.includes(report));
 
-    // The server accepts approvalSends only beside the approval report, so the draft drops it with the report.
-    return { ...playbook, reports, approvalSends: playbook.approvalSends && reports.includes('approval') };
+    // The server accepts approvalSends only beside the review report, so the draft drops it with the report.
+    return { ...playbook, reports, approvalSends: playbook.approvalSends && reports.includes('review') };
   }
 
   const orNull = (text: string): string | null => (text === '' ? null : text);
@@ -233,7 +234,7 @@ function tableColumns(playbooks: readonly PlaybookFields[], autoStart: boolean):
     for (const report of REPORT_FIELDS) {
       columns.push({ path: `reports.${report.kind}`, label: report.label, help: report.help, group: 'Reports' });
 
-      if (report.kind === 'approval') {
+      if (report.kind === 'review') {
         columns.push({ path: 'approvalSends', label: 'Approve publishes', help: APPROVAL_SENDS_HELP, group: 'Reports' });
       }
     }
@@ -252,7 +253,7 @@ function playbookFieldValue(playbook: PlaybookFields, path: string): Json | unde
 }
 
 /**
- * A playbook's checkbox in a table column, or null when the column does not apply to its kind. Sends is enabled only with Approval, and
+ * A playbook's checkbox in a table column, or null when the column does not apply to its kind. Sends is enabled only with Review, and
  * Auto-start only while `sessions.autoStart` (`autoStart`) is on, shown off otherwise.
  */
 function tableCell(playbook: PlaybookFields, path: string, autoStart: boolean): TableCell | null {
@@ -265,7 +266,7 @@ function tableCell(playbook: PlaybookFields, path: string, autoStart: boolean): 
   }
 
   if (path === 'approvalSends') {
-    return { checked: playbook.approvalSends, enabled: playbook.reports.includes('approval') };
+    return { checked: playbook.approvalSends, enabled: playbook.reports.includes('review') };
   }
 
   if (path === 'autoStart' && !autoStart) {
@@ -368,7 +369,8 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
     model: modelOf(),
     effort: textOf('effort'),
     speed: textOf('speed'),
-    reports: list('reports'),
+    // A report listed by an earlier name, such as `approval`, reads as its current one, so a save writes that.
+    reports: [...new Set(list('reports').map(canonicalReport))],
     approvalSends: flag('approvalSends'),
     groupChanges: flag('groupChanges'),
     returnOf: list('returnOf'),
@@ -435,7 +437,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
   fields.push({ path: 'concurrency', label: 'Session concurrency', kind: 'integer', help: CONCURRENCY_HELP, hint: 'No limit' });
   fields.push(...REPORT_FIELDS.map((report): Field => ({ path: `reports.${report.kind}`, label: report.label, kind: 'boolean', help: report.help })));
 
-  if (playbook.reports.includes('approval')) {
+  if (playbook.reports.includes('review')) {
     fields.push({ path: 'approvalSends', label: 'Approve publishes', kind: 'boolean', help: APPROVAL_SENDS_HELP });
   }
 

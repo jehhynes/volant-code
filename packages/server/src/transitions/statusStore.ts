@@ -62,7 +62,7 @@ export function block(store: StatusWork, now: number, id: number, cause: string 
 
 /** A run or stop ended without a report: the earlier approval waits again, with the cause when the run did not finish. */
 export function restoreApproval(store: StatusWork, now: number, id: number, cause: string | null): void {
-  setStatus(store, now, id, { status: 'awaiting-approval', error: cause });
+  setStatus(store, now, id, { status: 'in-review', error: cause });
 }
 
 /** Whether a run of the work item that ends now, or its stop, returns it to its approval. */
@@ -71,13 +71,13 @@ export function returnsToItsApproval(store: { work: Pick<WorkQueries, 'approval'
 }
 
 /**
- * A run that ended without a report: `finished` for review when the prompt offered neither done nor approval, else blocked. A turn that ends
+ * A run that ended without a report: `finished` for review when the prompt offered neither done nor review, else blocked. A turn that ends
  * without the done report its prompt offered blocks with no error, so neither the row nor the conversation shows a note for it.
  */
 export function endRun(store: StatusWork, now: number, id: number, session: Session, turn: boolean): void {
   if (session.reports.includes('done')) {
     block(store, now, id, turn ? null : SESSION_ENDED_MESSAGE);
-  } else if (session.reports.includes('approval')) {
+  } else if (session.reports.includes('review')) {
     block(store, now, id, turn ? TURN_ENDED_WITHOUT_APPROVAL : SESSION_ENDED_WITHOUT_APPROVAL);
   } else {
     setStatus(store, now, id, { status: 'finished', error: null });

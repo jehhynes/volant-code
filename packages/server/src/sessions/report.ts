@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { argValue } from '@volant/shared/reports/reportArgs';
+import { argValue, canonicalReport } from '@volant/shared/reports/reportArgs';
 import { reportTools } from '@volant/domain/reports/reports';
 import type { ArgType } from '@volant/shared/reports/reportArgs';
 import type { Registry } from '@volant/shared/registry';
@@ -49,9 +49,12 @@ function hasFlag(argv: readonly string[], name: string): boolean {
 }
 
 
-/** A body from `report <kind> <sessionId> …` for a report the server takes at `/report`, or null for bad usage. `root` is the Git Bash root the CLI ran under. */
+/**
+ * A body from `report <kind> <sessionId> …` for a report the server takes at `/report`, by its current name, or null for bad usage. `kind` may be
+ * an earlier name, such as `approval`. `root` is the Git Bash root the CLI ran under.
+ */
 export function reportBody(argv: readonly string[], root: string | null = null, tools: Registry<ReportTool> = reportTools()): Record<string, unknown> | null {
-  const kind = argv[0];
+  const kind = argv[0] === undefined ? undefined : canonicalReport(argv[0]);
   const entry = kind === undefined ? undefined : tools.get(kind);
 
   if (entry === undefined) {

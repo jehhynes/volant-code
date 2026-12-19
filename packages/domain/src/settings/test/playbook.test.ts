@@ -126,12 +126,22 @@ describe('parsePlaybook', () => {
     expect(result).toMatchObject({ playbook: { model: null } });
   });
 
-  it('reads approvalSends beside the approval report, and rates on a triage playbook', () => {
-    const sends = parsePlaybook('dev:review-pr', { description: 'x', reports: ['approval'], approvalSends: true, template: 'body' }, HARNESSES);
+  it('reads approvalSends beside the review report, and rates on a triage playbook', () => {
+    const sends = parsePlaybook('dev:review-pr', { description: 'x', reports: ['review'], approvalSends: true, template: 'body' }, HARNESSES);
     const rates = parsePlaybook('triage:zoho', { description: 'x', kind: 'triage', rates: true, template: 'body' }, HARNESSES);
 
-    expect(sends).toMatchObject({ playbook: { reports: ['approval'], approvalSends: true } });
+    expect(sends).toMatchObject({ playbook: { reports: ['review'], approvalSends: true } });
     expect(rates).toMatchObject({ playbook: { rates: true } });
+  });
+
+  it('reads the earlier approval report as review, once, with approvalSends, and warns that a save writes the new name', () => {
+    const earlier = parsePlaybook('dev:review-pr', { description: 'x', reports: ['approval', 'done', 'review'], approvalSends: true, template: 'body' }, HARNESSES);
+
+    expect(earlier).toEqual({
+      playbook: expect.objectContaining({ reports: ['done', 'review'], approvalSends: true }),
+      warnings: [{ path: 'playbooks.dev:review-pr.reports', message: 'playbooks.dev:review-pr.reports lists approval, now named review; saving the playbook writes the new name.', scope: 'warning' }],
+    });
+    expect(parsePlaybook('dev:review-pr', { description: 'x', reports: ['review'], template: 'body' }, HARNESSES)).not.toHaveProperty('warnings');
   });
 
   it('reads returnOf as distinct playbook names', () => {
@@ -153,15 +163,15 @@ describe('parsePlaybook', () => {
     ['a bad kind', 'dev:x', { description: 'x', kind: 'setup', template: 'body' }, 'kind must be task or triage.', 'kind'],
     ['a string autoStart', 'dev:x', { description: 'x', autoStart: 'true', template: 'body' }, 'autoStart must be true or false.', 'autoStart'],
     ['a numeric requiresWorktree', 'dev:x', { description: 'x', requiresWorktree: 1, template: 'body' }, 'requiresWorktree must be true or false.', 'requiresWorktree'],
-    ['a bad approvalSends', 'dev:x', { description: 'x', reports: ['approval'], approvalSends: 'yes', template: 'body' }, 'approvalSends must be true or false.', 'approvalSends'],
-    ['approvalSends without the approval report', 'dev:x', { description: 'x', reports: ['done'], approvalSends: true, template: 'body' }, 'approvalSends applies only to a playbook whose reports include approval.', 'approvalSends'],
+    ['a bad approvalSends', 'dev:x', { description: 'x', reports: ['review'], approvalSends: 'yes', template: 'body' }, 'approvalSends must be true or false.', 'approvalSends'],
+    ['approvalSends without the review report', 'dev:x', { description: 'x', reports: ['done'], approvalSends: true, template: 'body' }, 'approvalSends applies only to a playbook whose reports include review.', 'approvalSends'],
     ['a bad permissionMode', 'dev:x', { description: 'x', permissionMode: 'yolo', template: 'body' }, 'permissionMode must be one of acceptEdits, auto, bypassPermissions.', 'permissionMode'],
     ['a bad harness', 'dev:x', { description: 'x', harness: 'gemini', template: 'body' }, 'harness must be one of claude, codex.', 'harness'],
     ['a retired permissionMode', 'dev:x', { description: 'x', harness: 'codex', permissionMode: 'plan', template: 'body' }, 'permissionMode must be one of acceptEdits, auto, bypassPermissions.', 'permissionMode'],
     ['reports as a comma-separated string', 'dev:x', { description: 'x', reports: 'done, approval', template: 'body' }, 'reports must be a list of strings.', 'reports'],
     ['a report that is not a string', 'dev:x', { description: 'x', reports: ['done', 1], template: 'body' }, 'reports must be a list of strings.', 'reports'],
-    ['an unknown report', 'dev:x', { description: 'x', reports: ['done', 'stage', 'blocked'], template: 'body' }, 'reports can list done, approval, worktree, playbook, not stage, blocked.', 'reports'],
-    ['the withdrawn paste report', 'dev:x', { description: 'x', reports: ['approval', 'paste'], template: 'body' }, 'reports can list done, approval, worktree, playbook, not paste.', 'reports'],
+    ['an unknown report', 'dev:x', { description: 'x', reports: ['done', 'stage', 'blocked'], template: 'body' }, 'reports can list done, review, worktree, playbook, not stage, blocked.', 'reports'],
+    ['the withdrawn paste report', 'dev:x', { description: 'x', reports: ['review', 'paste'], template: 'body' }, 'reports can list done, review, worktree, playbook, not paste.', 'reports'],
     ['reports on a triage playbook', 'dev:x', { description: 'x', kind: 'triage', reports: ['done'], template: 'body' }, 'reports applies only to a task playbook.', 'reports'],
     ['a bad rates', 'dev:x', { description: 'x', kind: 'triage', rates: 'yes', template: 'body' }, 'rates must be true or false.', 'rates'],
     ['rates on a task playbook', 'dev:x', { description: 'x', rates: true, template: 'body' }, 'rates applies only to a triage playbook.', 'rates'],

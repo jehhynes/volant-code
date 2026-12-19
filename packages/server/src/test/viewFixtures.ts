@@ -68,7 +68,7 @@ export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemVie
     createdAt: NOW,
     statusAt: NOW,
     runStartedAt: NOW,
-    readyAt: patch.status === 'awaiting-approval' || patch.status === 'finished' ? NOW : null,
+    readyAt: patch.status === 'in-review' || patch.status === 'finished' ? NOW : null,
     arrivedAt: null,
     doneAt: null,
     doneReason: null,

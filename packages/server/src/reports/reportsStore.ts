@@ -61,8 +61,8 @@ export function applySessionReport(store: ReportStore, config: ReportConfig, too
 export function applyReport(store: ReportStore, config: ReportConfig, kind: string, tool: ReportTool, session: Session, input: Record<string, unknown>, context: StatusContext): string | null {
   const { now } = context;
   const reads = tool.reads ?? [];
-  // The work item settles only once its children have: a done or approval report waits for them.
-  const working = kind === 'done' || kind === 'approval' ? activeChild(store.sessions.sessionsFor(session.workItemId)) : null;
+  // The work item settles only once its children have: a done or review report waits for them.
+  const working = kind === 'done' || kind === 'review' ? activeChild(store.sessions.sessionsFor(session.workItemId)) : null;
 
   if (working !== null) {
     return `Stop ${working.id} or let it finish first.`;

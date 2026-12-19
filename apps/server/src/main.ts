@@ -8,6 +8,7 @@ import { isProfileFolder, lockAddress } from '@volant/core/folders/hookFolders';
 import { logLine } from '@volant/core/log';
 import { PreflightStop, SchemaVersionRefused } from '@volant/server';
 import { reportTools, reportUsage } from '@volant/domain/reports/reports';
+import { canonicalReport } from '@volant/shared/reports/reportArgs';
 import { CREDENTIAL_VARIABLE } from '@volant/domain/reports/credential';
 import { claude } from '@volant/claude';
 import { codex } from '@volant/codex';
@@ -115,7 +116,7 @@ async function report(home: string, argv: readonly string[], credential: string 
     // A session an earlier build started may run a report since removed, such as Codex's question report.
     const kind = argv[0];
 
-    process.stderr.write(`${kind !== undefined && REPORT_TOOLS.get(kind) === undefined ? `Volant Code takes no ${kind} report.\n` : ''}${reportUsage(REPORT_TOOLS)}`);
+    process.stderr.write(`${kind !== undefined && REPORT_TOOLS.get(canonicalReport(kind)) === undefined ? `Volant Code takes no ${kind} report.\n` : ''}${reportUsage(REPORT_TOOLS)}`);
     return 1;
   }
 

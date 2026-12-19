@@ -91,7 +91,7 @@ describe("limits and the work item's own session", () => {
     expect(h.store.sessions.session(second)!.state).not.toBe('ended');
   });
 
-  it('frees the slot when an approval report moves the work item to Ready for review while its session stays live', () => {
+  it('frees the slot when a review report moves the work item to Ready for review while its session stays live', () => {
     const h = new Rig({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
     const triages = h.poll(issue('1'), issue('2'));
     h.triaged(triages[0], 'dev:question');
@@ -99,9 +99,9 @@ describe("limits and the work item's own session", () => {
     h.triaged(triages[1], 'support:defect');
 
     expect(h.status(2)).toBe('queued');
-    const report = h.send({ type: 'report', sessionId: first, report: { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null } });
+    const report = h.send({ type: 'report', sessionId: first, report: { kind: 'review', prompt: '/publish', summary: 'Ready.', report: null } });
     expect(only(report.actions, 'start-session').workItemId).toBe(2);
-    expect(h.status(1)).toBe('awaiting-approval');
+    expect(h.status(1)).toBe('in-review');
   });
 
   it('keeps the slot of a setup session whose turn ended until its task starts', () => {
@@ -260,7 +260,7 @@ describe('ad-hoc', () => {
       kind: 'task',
       cwd: 'D:/scratch',
       prompt: '  Write hello.txt\nthen report done',
-      contract: CONTRACT('s1', ['stage', 'worktree', 'done', 'approval', 'link']),
+      contract: CONTRACT('s1', ['stage', 'worktree', 'done', 'review', 'link']),
       name: 'volant · ad-hoc · adhoc 1',
       permissionMode: 'auto',
       model: 'claude-opus-5-5',

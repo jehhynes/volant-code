@@ -95,3 +95,11 @@ export function reportInput(entry: Pick<ReportCommand, 'args'>, body: Readonly<R
 
   return input;
 }
+
+/** Report names an earlier server took, by the name that replaced them. */
+const EARLIER_REPORTS: Readonly<Record<string, string>> = { approval: 'review' };
+
+/** A report's current name: `review` for `approval`, which sessions and settings may still use; any other name as it is. */
+export function canonicalReport(kind: string): string {
+  return Object.hasOwn(EARLIER_REPORTS, kind) ? EARLIER_REPORTS[kind]! : kind;
+}

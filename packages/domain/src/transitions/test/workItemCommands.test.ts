@@ -158,7 +158,7 @@ describe('Reopen', () => {
   it('opens where the work stands: finished after its turn, running in a turn, waiting for a kept approval, holding it in a turn', () => {
     expect(reopen(records(), REOPEN)).toEqual({ changes: { session: { id: 's1', patch: { outcome: null, outcomeDetail: null } }, status: { status: 'finished', ...OPENED } } });
     expect(reopen(records({ latest: { id: 's1', kind: 'task', state: 'running', outcome: null } }), REOPEN)).toEqual({ changes: { session: null, status: { status: 'running', ...OPENED } } });
-    expect(reopen(records({ approval: { state: 'kept' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'awaiting-approval' } } });
+    expect(reopen(records({ approval: { state: 'kept' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'in-review' } } });
     expect(reopen(records({ approval: { state: 'kept' }, latest: { id: 's1', kind: 'task', state: 'running', outcome: null } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' }, approval: 'pending' } });
     // An approval not kept, as after a done report, does not wait again.
     expect(reopen(records({ approval: { state: 'none' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'finished' } } });
@@ -230,7 +230,7 @@ describe('New session in this work item…', () => {
 
   it('a handoff to another harness starts while the work item awaits approval, and its session holds the approval, but not during triage, the queue or setup', () => {
     const carried = { ...ASK, carried: { label: 'Codex', messages: 4, tokens: 900 } };
-    const awaiting = { id: 4, status: 'awaiting-approval' as const };
+    const awaiting = { id: 4, status: 'in-review' as const };
     const idle = [{ id: 'idle', workItemId: 4, state: 'idle' as const }];
 
     expect(itemSession(records({ item: awaiting, approval: { state: 'none' }, itemSessions: idle }), carried)).toMatchObject({ changes: { stop: [{ id: 'idle', workItemId: 4 }] } });
@@ -245,7 +245,7 @@ describe('New session in this work item…', () => {
   });
 
   it('starts while the work item awaits approval, and its session holds the approval, as a handoff to another harness does', () => {
-    const awaiting = { id: 4, status: 'awaiting-approval' as const };
+    const awaiting = { id: 4, status: 'in-review' as const };
 
     expect(itemSession(records({ item: awaiting, approval: { state: 'none' } }), ASK)).toMatchObject({ changes: { approval: 'pending', reopened: null, stop: [] } });
     // A run that holds the approval is stopped, which returns the work item to the approval the new session then holds.
@@ -302,7 +302,7 @@ describe('a reply in an earlier session (pick-session)', () => {
 
     expect(pickSession(records({ sessions: [running, current] }), PICK, 100)).toMatchObject({ changes: { run: { approval: null } } });
     expect(pickSession(records({ item: { id: 4, status: 'blocked' }, sessions: [running, current] }), PICK, 100)).toMatchObject({ changes: { run: { approval: null } } });
-    expect(pickSession(records({ item: { id: 4, status: 'awaiting-approval' }, sessions: [running, current], approval: { state: 'none' } }), PICK, 100)).toMatchObject({ changes: { run: { approval: 'pending' } } });
+    expect(pickSession(records({ item: { id: 4, status: 'in-review' }, sessions: [running, current], approval: { state: 'none' } }), PICK, 100)).toMatchObject({ changes: { run: { approval: 'pending' } } });
     // Running already, or an ended session the reply resumes: its resumed turn moves the work item.
     expect(pickSession(records({ item: { id: 4, status: 'running' }, sessions: [running, current] }), PICK, 100)).toMatchObject({ changes: { run: null, settle: false } });
     // Running for the replaced session, the work item follows the picked one, whose turn has ended.

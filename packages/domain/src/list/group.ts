@@ -101,7 +101,7 @@ export function activeSession<S extends Pick<Session, 'state'>>(item: { sessions
 
 /** A task session's done report whose first read still listed the ticket, on a work item the second read can still settle; `check` is the session's pending done check. */
 export function awaitsRecheck(item: Pick<WorkItem, 'status'>, session: Pick<Session, 'kind' | 'outcome'>, check: DoneCheck | null): boolean {
-  return check !== null && session.kind === 'task' && session.outcome === 'done' && (item.status === 'running' || item.status === 'awaiting-approval');
+  return check !== null && session.kind === 'task' && session.outcome === 'done' && (item.status === 'running' || item.status === 'in-review');
 }
 
 /** A work item's sessions as the question rules read them; without `stateDetail`, a question card's wait is not seen. */
@@ -118,7 +118,7 @@ export function asksApproval(item: Pick<WorkItem, 'status'> & { asksApproval?: b
  */
 export function waitsOnQuestion(item: Asking): boolean {
   const latest = item.sessions.at(-1);
-  const opened = latest?.outcome === 'opened' && (item.status === 'setup' || item.status === 'running' || item.status === 'awaiting-approval');
+  const opened = latest?.outcome === 'opened' && (item.status === 'setup' || item.status === 'running' || item.status === 'in-review');
 
   return latest?.state === 'waiting' || (waitsOnCard(latest) && item.status === 'running') || opened;
 }
@@ -192,7 +192,7 @@ export function turnOf(item: Grouped): 'operator' | 'agent' | null {
       return 'operator';
     case 'review':
     case 'progress':
-      return blocksOnYou(item) || item.status === 'awaiting-approval' || item.status === 'finished' ? 'operator' : 'agent';
+      return blocksOnYou(item) || item.status === 'in-review' || item.status === 'finished' ? 'operator' : 'agent';
     case 'unstarted':
     case 'done':
       return null;
@@ -271,7 +271,7 @@ export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approval
         return 'permission';
       }
 
-      if (item.status === 'awaiting-approval') {
+      if (item.status === 'in-review') {
         return item.approvalSends ? 'send' : 'review';
       }
 

@@ -268,7 +268,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
   const ticket = shownKey(entry.ticket, snapshot.repoKeys);
   const offered = pageActions(offersOn(actions, 'status' in entry ? { item: entry, ticket, labels: snapshot.repoKeys.labels } : { pool: entry, ticket }));
   const lines = 'status' in entry ? itemLines(entry, now, group === 'review', snapshot.repoKeys) : poolLines(entry, now);
-  const report = 'status' in entry && entry.status === 'awaiting-approval' ? (entry.approval?.draft ?? null) : null;
+  const report = 'status' in entry && entry.status === 'in-review' ? (entry.approval?.draft ?? null) : null;
   const playbook = playbookText(entry, snapshot.namespaces);
   const repo = rowRepo(entry, snapshot);
   const ref = externalRef(entry.ticket);
@@ -510,7 +510,7 @@ function commentOf(item: WorkItemView): PageRow['comment'] {
  * is dimmed, and its tooltip names it the last state.
  */
 function progress(item: WorkItemView, now: number): RowText[] {
-  const summary = item.status === 'awaiting-approval' ? (item.approval?.summary ?? null) : null;
+  const summary = item.status === 'in-review' ? (item.approval?.summary ?? null) : null;
   const state = item.state;
 
   if (summary !== null) {

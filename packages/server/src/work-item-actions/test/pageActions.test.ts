@@ -38,7 +38,7 @@ describe('pageActions', () => {
     expect(unstarted.actions.map((one) => one.label)).toEqual(['Start', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(unstarted.actions.find((one) => one.id === 'delete')?.form).toEqual({ question: 'Delete gh 101?', subtitle: null, detail: expect.stringContaining('Deletes the work item') as string, action: 'Delete', danger: true, clear: null, fields: [] });
     expect(unstarted.actions.map((one) => one.group)).toEqual(['main', 'state', 'state', 'notes', 'notes', 'notes', 'asking']);
-    expect((rowOf(item(2, { status: 'awaiting-approval' }))).actions[0]).toEqual({ id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null });
+    expect((rowOf(item(2, { status: 'in-review' }))).actions[0]).toEqual({ id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null });
     expect((rowOf(item(3, { status: 'failed' }))).actions.map((one) => one.id)).toContain('retry');
 
     const running = rowOf(item(4, { status: 'running', sessions: [session({ id: 's4', workItemId: 4, harnessRecord: heldRecord(true), state: 'running' })] }));
@@ -104,7 +104,7 @@ describe('pageActions', () => {
     expect(done.actions.map((one) => [one.label, one.group, one.icon])).toEqual([['Reopen', 'state', 'issue-reopened'], ['Customize…', 'notes', 'edit'], ['Pin', 'notes', 'pin'], ['Add comment…', 'notes', 'comment'], ['Delete', 'asking', 'trash']]);
     expect(sendsOn(item(1, { status: 'done', doneAt: NOW, reopenable: true }), 'reopen', { until: null })).toEqual({ event: { type: 'reopen', workItemId: 1 } });
 
-    const reviewed = snapshot([item(1, { status: 'awaiting-approval', readyAt: NOW - 3 }), item(2, { status: 'awaiting-approval', readyAt: NOW }), item(3, { status: 'awaiting-approval', readyAt: NOW - 1 })]);
+    const reviewed = snapshot([item(1, { status: 'in-review', readyAt: NOW - 3 }), item(2, { status: 'in-review', readyAt: NOW }), item(3, { status: 'in-review', readyAt: NOW - 1 })]);
     const middle = listedRow(readModel(reviewed, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), { workItemId: 2 })!;
 
     expect([...new Set(middle.actions.map((one) => one.group))]).toEqual(['main', 'state', 'notes', 'asking']);

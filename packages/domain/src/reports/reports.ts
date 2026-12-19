@@ -242,18 +242,18 @@ const done = reportTool({
       : { icon: 'pass-filled', text: 'Reported done', tone: 'success', says: ['outcome'] },
 });
 
-const approval = reportTool({
+const review = reportTool({
   args: [
     { key: 'prompt', flag: 'prompt', meta: 'prompt', type: 'prompt' },
     { key: 'summary', flag: 'summary', meta: 'text', type: 'string', optional: true, bare: true },
     { key: 'report', flag: 'report', meta: 'path', type: 'absolute', optional: true },
   ],
   offer: 'playbook',
-  contract: `- \`approval --prompt <prompt> --summary <text> [--report <absolute path>]\`, when the work is ready but posting or publishing it needs the operator's approval; then end your turn.
+  contract: `- \`review --prompt <prompt> --summary <text> [--report <absolute path>]\`, when the work is ready but posting or publishing it needs the operator's approval; then end your turn.
   - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.
   - The summary says what Approve publishes in at most 8 words, without counts.
   - The report is the drafted text Approve publishes, written where you write artifacts; leave it out when nothing is drafted.`,
-  option: { order: 2, label: 'Approval', help: 'The session can leave a prompt for you to approve, such as one that posts its draft.' },
+  option: { order: 2, label: 'Review', help: 'The session can leave a prompt for you to approve, such as one that posts its draft.' },
   // The draft is an artifact of the work item, by name, which Open report opens in its tab.
   check: async (input, sessionId, read) => {
     const named = input.report === null ? { name: null } : read.artifact(sessionId, input.report);
@@ -261,7 +261,7 @@ const approval = reportTool({
     return 'refused' in named ? named : { input: { ...input, artifact: named.name } };
   },
   reads: ['latest', 'doneCheck'],
-  // The work is ready; Approve starts a new task session with the prompt that publishes it. An approval after a done report the
+  // The work is ready for review; Approve starts a new task session with the prompt that publishes it. A review after a done report the
   // server has not confirmed replaces it; a superseded or setup session changes nothing.
   apply: ({ session, latest, doneCheck }, input, now) => {
     if (latest === null || session.kind !== 'task') {
@@ -272,7 +272,7 @@ const approval = reportTool({
       changes: {
         ...(awaitsRecheck(latest, session, doneCheck) ? { doneCheckDropped: session.id } : {}),
         approval: { workItemId: latest.id, prompt: input.prompt, summary: input.summary, draft: input.artifact ?? null, state: 'none', approved: false },
-        workItem: { id: latest.id, patch: statusChangePatch(latest, { status: 'awaiting-approval', error: null }, now) },
+        workItem: { id: latest.id, patch: statusChangePatch(latest, { status: 'in-review', error: null }, now) },
       },
     };
   },
@@ -281,7 +281,7 @@ const approval = reportTool({
     text: `Asked for approval${detail['summary'] ? `: ${oneLine(str(detail['summary']))}` : ''}`,
     links: detail['report'] ? [{ label: 'Draft', target: str(detail['report']) }] : [],
     tone: 'accent',
-    // The work item fields an approval report logged before approvals were records.
+    // The work item fields a review report logged before approvals were records.
     says: ['approvalSummary', 'approvalPrompt', 'approvalReport'],
   }),
 });
@@ -329,7 +329,7 @@ const playbook = reportTool({
 export function reportTools(): Registry<ReportTool> {
   const tools = registry<ReportTool>();
 
-  for (const [kind, entry] of Object.entries({ stage, worktree, done, approval, link, playbook })) {
+  for (const [kind, entry] of Object.entries({ stage, worktree, done, review, link, playbook })) {
     tools.add(kind, entry);
   }
 

@@ -155,18 +155,18 @@ describe('session reports', () => {
     const r = reporting({ authorizeReport: (environment) => (environment['AGENT'] === 'other' ? { refused: 'This copy of the session may not report.' } : null) });
 
     expect(await r.report({ sessionId: 's1', kind: 'worktree', path: 'D:/git/widgets-5' }, { AGENT: 'other' })).toEqual({ refused: 'This copy of the session may not report.' });
-    expect(await r.report({ sessionId: 's1', kind: 'approval', prompt: 'Ship it to production' }, { AGENT: 'other' })).toEqual({ refused: 'This copy of the session may not report.' });
+    expect(await r.report({ sessionId: 's1', kind: 'review', prompt: 'Ship it to production' }, { AGENT: 'other' })).toEqual({ refused: 'This copy of the session may not report.' });
     expect(r.gitCalls).toEqual([]);
     expect(r.refused).toEqual([
       { event: { type: 'report', sessionId: 's1', report: { kind: 'worktree', path: 'D:/git/widgets-5' } }, message: 'This copy of the session may not report.' },
-      { event: { type: 'report', sessionId: 's1', report: { kind: 'approval' } }, message: 'This copy of the session may not report.' },
+      { event: { type: 'report', sessionId: 's1', report: { kind: 'review' } }, message: 'This copy of the session may not report.' },
     ]);
     expect(r.sent).toEqual([]);
   });
 
-  it("sends an approval report with its draft's artifact, in the artifact folder or elsewhere, and refuses one whose draft is no artifact", async () => {
+  it("sends a review report with its draft's artifact, in the artifact folder or elsewhere, and refuses one whose draft is no artifact", async () => {
     const r = reporting();
-    const approval = { sessionId: 's1', kind: 'approval', prompt: '/publish', summary: 'post the reply' };
+    const approval = { sessionId: 's1', kind: 'review', prompt: '/publish', summary: 'post the reply' };
 
     expect(await r.report({ ...approval, report: 'D:/git/widgets-5/.wip/artifacts/w1/review-pr/review.md' })).toEqual({ refused: null });
     expect(await r.report({ ...approval, report: 'D:/drafts/reply.md' })).toEqual({ refused: null });

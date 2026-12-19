@@ -84,7 +84,7 @@ export function triagePrompt(template: string, choices: readonly PlaybookChoice[
  * child, the session commands. Its headings are the text the operator's skills look for.
  */
 export function sessionContract(sessionId: string, report: string, reports: readonly string[], tools: Registry<ReportTool>, kind: SessionKind): string {
-  const finish = reports.includes('done') || reports.includes('approval') ? '' : kind === 'child' ? '\n\nWhen the work is finished, end your turn; your last reply goes to the session that started you.' : '\n\nWhen the work is finished, end your turn; the operator reviews it.';
+  const finish = reports.includes('done') || reports.includes('review') ? '' : kind === 'child' ? '\n\nWhen the work is finished, end your turn; your last reply goes to the session that started you.' : '\n\nWhen the work is finished, end your turn; the operator reviews it.';
   // The report command is `<node> "<folder>/server.js" report`, so the session command is the same program's.
   const session = report.replace(/ report$/, ' session');
   const commands =

@@ -32,10 +32,10 @@ const SETTINGS: Settings = {
 function playbooks(): Map<string, Playbook> {
   const entries: Record<string, unknown> = {
     'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' },
-    'dev:question': { description: 'Answer a question', reports: ['approval', 'worktree'], template: 'Answer {{ticket.title}}.' },
+    'dev:question': { description: 'Answer a question', reports: ['review', 'worktree'], template: 'Answer {{ticket.title}}.' },
     'dev:fix': { description: 'Fix a bug', autoStart: false, template: 'Fix {{ticket.title}}.' },
     'dev:handoff': { description: 'Hand off', reports: ['playbook'], template: 'Hand off {{ticket.title}}.' },
-    'dev:close': { description: 'Close an issue', reports: ['done', 'approval'], template: 'Close {{ticket.title}}.' },
+    'dev:close': { description: 'Close an issue', reports: ['done', 'review'], template: 'Close {{ticket.title}}.' },
     'ops:cleanup': { description: 'Remove finished worktrees', autoStart: true, reports: ['done'], template: '/cleanup-worktrees' },
   };
 
@@ -107,7 +107,7 @@ function workRun(): Run {
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'stage', stage: '  researching  ' } });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'worktree', path: 'D:/git/app.worktrees/badge', branch: 'badge' } });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'link', label: 'PR 12', target: 'https://example.com/acme/app/pull/12' } });
-  run.send({ type: 'report', sessionId: 's1', report: { kind: 'approval', prompt: '/publish', summary: 'Post the answer', report: 'D:/drafts/reply-2.md' } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'review', prompt: '/publish', summary: 'Post the answer', report: 'D:/drafts/reply-2.md' } });
   run.logged('move', 1, { type: 'moved' });
   run.logged('move', 1, { type: 'moved' }, 'A work item cannot move after itself.');
   run.logged('reset-position', 1, { type: 'position-reset' });
@@ -147,7 +147,7 @@ function handoffRun(): Run {
 /** An approval pending through a resumed turn and a stop, then approved, and one kept through Mark done and Reopen. */
 function approvalRun(): Run {
   const run = new Run();
-  const approval = { kind: 'approval' as const, prompt: '/publish', summary: 'Post the answer', report: 'D:/drafts/reply.md' };
+  const approval = { kind: 'review' as const, prompt: '/publish', summary: 'Post the answer', report: 'D:/drafts/reply.md' };
 
   run.send({ type: 'poll', source: 'github', tickets: [ticket('1'), ticket('2')] });
   run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: null });
@@ -203,7 +203,7 @@ function doneCheckRun(): Run {
   run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-2', shortId: 'def67890' });
   run.send({ type: 'report', sessionId: 's2', report: { kind: 'done', assigned: true } });
   const replaced = pendingCheck(run, 's2');
-  run.send({ type: 'report', sessionId: 's2', report: { kind: 'approval', prompt: '/publish', summary: 'Close the issue', report: null } });
+  run.send({ type: 'report', sessionId: 's2', report: { kind: 'review', prompt: '/publish', summary: 'Close the issue', report: null } });
   run.send({ type: 'done-checked', sessionId: 's2', attempt: replaced, assigned: false });
   run.send({ type: 'start', workItemId: 3 });
   run.send({ type: 'session-started', sessionId: 's3', nativeSessionId: 'native-3', shortId: 'aaa11111' });

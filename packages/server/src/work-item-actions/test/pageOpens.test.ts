@@ -12,7 +12,7 @@ describe('page opens', () => {
 
   it("offers Open in VS Code for a row with a window, then the row's Open report with its draft's artifact, never History or Open changes", () => {
     const worktree = { id: 1, ticketId: 1, path: 'D:/git/wt/101', branch: '101', linkedBy: 'report' as const, linkedAt: 0 };
-    const review = rowOf(item(1, { status: 'awaiting-approval', worktrees: [worktree], approval: approvalOf(1, { draft: '@3/review.md' }) }));
+    const review = rowOf(item(1, { status: 'in-review', worktrees: [worktree], approval: approvalOf(1, { draft: '@3/review.md' }) }));
 
     expect(review.opens).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', artifact: '@3/review.md' }]);
     expect(pageOpens(window, '@4/reply.md')).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', artifact: '@4/reply.md' }]);
@@ -27,7 +27,7 @@ describe('page opens', () => {
     // A row that is not awaiting approval has no report.
     expect(rowOf(item(1, { worktrees: [worktree], approval: approvalOf(1, { draft: 'review-pr/review.md' }) })).opens).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }]);
     // A draft's artifact goes with its file, which the page opens once the artifact is gone; a draft stored as a path is its own file.
-    expect(rowOf(item(1, { status: 'awaiting-approval', approval: approvalOf(1, { draft: '@4/reply.md' }), draftFile: 'D:/drafts/reply.md' })).opens).toEqual([{ label: 'Open report', icon: 'symbol-file', artifact: '@4/reply.md', file: 'D:/drafts/reply.md' }]);
+    expect(rowOf(item(1, { status: 'in-review', approval: approvalOf(1, { draft: '@4/reply.md' }), draftFile: 'D:/drafts/reply.md' })).opens).toEqual([{ label: 'Open report', icon: 'symbol-file', artifact: '@4/reply.md', file: 'D:/drafts/reply.md' }]);
     expect(pageOpens(null, 'D:/r.md', 'D:/other.md')).toEqual([{ label: 'Open report', icon: 'symbol-file', file: 'D:/r.md' }]);
   });
 

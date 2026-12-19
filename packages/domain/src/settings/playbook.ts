@@ -3,6 +3,7 @@ import type { HarnessDeclarations } from '../contract/harness.js';
 import type { PermissionMode, Harness } from '../model.js';
 import { builtInSource } from '../sources/builtInSources.js';
 import type { Issue } from '@volant/shared/settings/issue';
+import { canonicalReport } from '@volant/shared/reports/reportArgs';
 import { modelRefOf } from '@volant/shared/models';
 import type { ModelRef } from '@volant/shared/models';
 import { FOCUS_PAGES, type FocusPage } from '../contract/source.js';
@@ -141,7 +142,10 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
   const focus = strings['focus'] as string | null;
   const template = (strings['template'] as string | null) ?? '';
   const [autoStart, requiresWorktree, rates, approvalSends, groupChanges] = ['autoStart', 'requiresWorktree', 'rates', 'approvalSends', 'groupChanges'].map((key) => flags[key] as boolean) as [boolean, boolean, boolean, boolean, boolean];
-  const reports = lists['reports'] as string[];
+  const listed = lists['reports'] as string[];
+  // A report listed by an earlier name, such as `approval`, reads as its current one, which a save writes.
+  const reports = [...new Set(listed.map(canonicalReport))];
+  const renamed = [...new Set(listed.filter((entry) => canonicalReport(entry) !== entry))];
 
   if (description === null || description === '') {
     return { error: 'description is required.', key: 'description' };
@@ -191,8 +195,8 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
     return { error: 'reports applies only to a task playbook.', key: 'reports' };
   }
 
-  if (approvalSends && !reports.includes('approval')) {
-    return { error: 'approvalSends applies only to a playbook whose reports include approval.', key: 'approvalSends' };
+  if (approvalSends && !reports.includes('review')) {
+    return { error: 'approvalSends applies only to a playbook whose reports include review.', key: 'approvalSends' };
   }
 
   const returnOf = [...new Set(lists['returnOf'] as string[])];
@@ -234,7 +238,11 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
     return { playbook: { name, description, kind, rates, template }, ...(warnings.length > 0 ? { warnings } : {}) };
   }
 
+  const reportsPath = `playbooks.${name}.reports`;
+  const warnings = renamed.map((entry): Issue => ({ path: reportsPath, message: `${reportsPath} lists ${entry}, now named ${canonicalReport(entry)}; saving the playbook writes the new name.`, scope: 'warning' }));
+
   return {
+    ...(warnings.length > 0 ? { warnings } : {}),
     playbook: {
       name,
       description,

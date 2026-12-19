@@ -58,7 +58,7 @@ export const UNSNOOZED = { snoozed: false, snoozedUntil: null } as const;
 const RUN_STATUSES: ReadonlySet<WorkItemStatus> = new Set(['setup', 'running']);
 
 /** The statuses that put a work item in Ready for review for good. */
-const READY_STATUSES: ReadonlySet<WorkItemStatus> = new Set(['awaiting-approval', 'finished']);
+const READY_STATUSES: ReadonlySet<WorkItemStatus> = new Set(['in-review', 'finished']);
 
 /** A work item's new status with the fields that change with it. */
 export type StatusPatch = Partial<NewWorkItem> & { status: WorkItemStatus };

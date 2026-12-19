@@ -107,7 +107,7 @@ describe('a reply in an earlier session (pick-session)', () => {
     h.store.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: null, state: 'pending', approved: false });
     h.store.sessions.updateSession(first, { outcome: 'failed', outcomeDetail: 'The session could not start.' });
     h.act({ type: 'pick-session', workItemId: 1, sessionId: first });
-    expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: 'The session could not start.' });
+    expect(h.item(1)).toMatchObject({ status: 'in-review', error: 'The session could not start.' });
   });
 
   it('cancels a release the picked session still waits on, as a held session waits until it idles past the limit', () => {

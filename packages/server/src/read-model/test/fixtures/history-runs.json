@@ -251,7 +251,7 @@
               "icon": "verified",
               "text": "Asked for approval: Post the answer",
               "lines": [
-                "Status: Running → Awaiting approval"
+                "Status: Running → In review"
               ],
               "detail": null,
               "shortId": "abc12345",
@@ -602,7 +602,7 @@
               "icon": "verified",
               "text": "Asked for approval: Post the answer",
               "lines": [
-                "Status: Running → Awaiting approval"
+                "Status: Running → In review"
               ],
               "detail": null,
               "shortId": "abc12345",
@@ -646,7 +646,7 @@
               "icon": "play-circle",
               "text": "Session abc12345 is working",
               "lines": [
-                "Status: Awaiting approval → Running"
+                "Status: In review → Running"
               ],
               "detail": null,
               "shortId": "abc12345",
@@ -680,7 +680,7 @@
               "icon": "debug-pause",
               "text": "Session abc12345 finished its turn",
               "lines": [
-                "Status: Running → Awaiting approval"
+                "Status: Running → In review"
               ],
               "detail": null,
               "shortId": "abc12345",
@@ -698,7 +698,7 @@
               "icon": "play-circle",
               "text": "Session abc12345 is working",
               "lines": [
-                "Status: Awaiting approval → Running"
+                "Status: In review → Running"
               ],
               "detail": null,
               "shortId": "abc12345",
@@ -733,7 +733,7 @@
               "text": "Session abc12345 stopped",
               "lines": [
                 "Outcome: stopped, Stopped by you.",
-                "Status: Running → Awaiting approval",
+                "Status: Running → In review",
                 "Error: Stopped by you."
               ],
               "detail": null,
@@ -752,7 +752,7 @@
               "icon": "check",
               "text": "You approved it",
               "lines": [
-                "Status: Awaiting approval → Queued",
+                "Status: In review → Queued",
                 "Task prompt written",
                 "Task session starting in D:/git/app",
                 "Status: Queued → Running"
@@ -852,7 +852,7 @@
       "title": "Issue 2",
       "url": "https://example.com/acme/app/issues/2",
       "repo": null,
-      "status": "Awaiting approval",
+      "status": "In review",
       "tone": "accent",
       "playbook": "dev:question",
       "facts": [
@@ -876,7 +876,7 @@
           "key": "w2",
           "workItemId": 2,
           "title": "dev:question",
-          "status": "Awaiting approval",
+          "status": "In review",
           "tone": "accent",
           "facts": [
             "Created 9:00 AM",
@@ -979,7 +979,7 @@
               "icon": "verified",
               "text": "Asked for approval",
               "lines": [
-                "Status: Running → Awaiting approval"
+                "Status: Running → In review"
               ],
               "detail": null,
               "shortId": "aaa11111",
@@ -1031,7 +1031,7 @@
               "icon": "issue-reopened",
               "text": "You reopened it",
               "lines": [
-                "Status: Done → Awaiting approval"
+                "Status: Done → In review"
               ],
               "detail": null,
               "shortId": null,
@@ -2874,7 +2874,7 @@
       "title": "Issue 2",
       "url": "https://example.com/acme/app/issues/2",
       "repo": null,
-      "status": "Awaiting approval",
+      "status": "In review",
       "tone": "accent",
       "playbook": "dev:close",
       "facts": [
@@ -2898,7 +2898,7 @@
           "key": "w2",
           "workItemId": 2,
           "title": "dev:close",
-          "status": "Awaiting approval",
+          "status": "In review",
           "tone": "accent",
           "facts": [
             "Created 9:00 AM",
@@ -3017,7 +3017,7 @@
               "icon": "verified",
               "text": "Asked for approval: Close the issue",
               "lines": [
-                "Status: Running → Awaiting approval"
+                "Status: Running → In review"
               ],
               "detail": null,
               "shortId": "def67890",

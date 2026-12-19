@@ -36,7 +36,7 @@ describe('activity log', () => {
     h.report(sessionId, { kind: 'stage', stage: 'researching' });
     h.act({ type: 'state-observed', sessionId, state: 'waiting', detail: 'Which branch?' });
     h.act({ type: 'state-observed', sessionId, state: 'running', detail: null });
-    h.report(sessionId, { kind: 'approval', prompt: 'Publish it', summary: 'Post the answer', report: 'D:/draft.md' });
+    h.report(sessionId, { kind: 'review', prompt: 'Publish it', summary: 'Post the answer', report: 'D:/draft.md' });
     h.now += MINUTE;
     h.act({ type: 'approve', workItemId: 1 });
 
@@ -68,8 +68,8 @@ describe('activity log', () => {
     expect(events[5]).toMatchObject({ fact: { type: 'report', report: { kind: 'stage', stage: 'researching' } }, changes: [] });
     expect(events[6]!.changes).toEqual([[{ type: 'session-state', ticketId: 1, workItemId: 1, sessionId, state: ['running', 'waiting'], detail: [null, 'Which branch?'] }]]);
     // The approval is a record outside the log; the report's fact keeps its summary and draft but not its prompt, and the log the status it set.
-    expect(events[8]!.fact).toEqual({ type: 'report', report: { kind: 'approval', summary: 'Post the answer', report: 'D:/draft.md' } });
-    expect(events[8]!.changes).toEqual([[{ type: 'status', ticketId: 1, workItemId: 1, sessionId: null, from: 'running', to: 'awaiting-approval', doneReason: null }]]);
+    expect(events[8]!.fact).toEqual({ type: 'report', report: { kind: 'review', summary: 'Post the answer', report: 'D:/draft.md' } });
+    expect(events[8]!.changes).toEqual([[{ type: 'status', ticketId: 1, workItemId: 1, sessionId: null, from: 'running', to: 'in-review', doneReason: null }]]);
   });
 
   it('logs nothing for a poll or roster read that changes no logged field', () => {

@@ -17,7 +17,7 @@ export interface PageOpen {
 /** The words of the row's open that starts VS Code on its window. */
 export const OPEN_IN_VSCODE = 'Open in VS Code';
 
-/** The words of the row's open that shows an awaiting-approval row's draft. */
+/** The words of the row's open that shows an in-review row's draft. */
 export const OPEN_REPORT = 'Open report';
 
 /**

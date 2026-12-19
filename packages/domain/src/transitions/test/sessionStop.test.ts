@@ -76,7 +76,7 @@ describe('a stop result', () => {
         { type: 'work', item: item(), step: { type: 'status', patch: { status: 'blocked', error: 'Stopped by you.' } } },
       ],
     });
-    expect(stopSucceeded({ session: session(), item: item(), approval: { state: 'pending' } }, SUCCEEDED, NOW)).toMatchObject({ changes: [{}, { step: { type: 'status', patch: { status: 'awaiting-approval', error: 'Stopped by you.' } } }] });
+    expect(stopSucceeded({ session: session(), item: item(), approval: { state: 'pending' } }, SUCCEEDED, NOW)).toMatchObject({ changes: [{}, { step: { type: 'status', patch: { status: 'in-review', error: 'Stopped by you.' } } }] });
     // A work item whose ticket left is done.
     expect(stopSucceeded({ session: session(), item: item({ unassignedAt: 1 }), approval: null }, SUCCEEDED, NOW)).toMatchObject({ changes: [{}, { step: { type: 'done' } }] });
     // Not the latest session of an open work item: only the session ends.

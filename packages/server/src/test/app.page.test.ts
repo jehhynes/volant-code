@@ -471,7 +471,7 @@ describe('createServerApp', () => {
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     writer.work.linkWorktree({ ticketId, path: worktree, branch: '101', linkedBy: 'report', linkedAt: 0 });
-    writer.work.updateWorkItem(1, { status: 'awaiting-approval' });
+    writer.work.updateWorkItem(1, { status: 'in-review' });
     writer.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: report, state: 'none', approved: false });
     writer.close();
     // Another work item builds a snapshot with the worktree and the report, at the setImmediate it asks for, so the page selects in the worktree.
@@ -574,7 +574,7 @@ describe('createServerApp', () => {
     writeFileSync(reply, '# Reply\n');
     writer.conversations.announceArtifact(1, realpathSync.native(reply), null, null, Date.now());
     for (const [workItemId, draft] of [[1, '@1/reply.md'], [2, join(drafts, 'gone.md')]] as const) {
-      writer.work.updateWorkItem(workItemId, { status: 'awaiting-approval' });
+      writer.work.updateWorkItem(workItemId, { status: 'in-review' });
       writer.work.setApproval({ workItemId, prompt: '/publish', summary: null, draft, state: 'none', approved: false });
     }
 

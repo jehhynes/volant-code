@@ -154,7 +154,7 @@ describe('Start with guidance', () => {
     unstarted(h);
     const session = h.started(only(h.act({ type: 'start', workItemId: 1, guidance: 'Be brief.' }), 'start-session'));
 
-    h.report(session, { kind: 'approval', prompt: '/review-pr pr:1 publish', summary: 'post the review', report: null });
+    h.report(session, { kind: 'review', prompt: '/review-pr pr:1 publish', summary: 'post the review', report: null });
     h.act({ type: 'roster', sessions: [] });
 
     expect(only(h.act({ type: 'approve', workItemId: 1 }), 'start-session').prompt).toBe('/review-pr pr:1 publish');

@@ -118,7 +118,7 @@ A minimal setup for one GitHub project:
       "requiresWorktree": true,
       "reports": [
         "done",
-        "approval",
+        "review",
         "worktree"
       ],
       "approvalSends": true,
@@ -131,7 +131,7 @@ A minimal setup for one GitHub project:
       "requiresWorktree": true,
       "reports": [
         "done",
-        "approval",
+        "review",
         "worktree"
       ],
       "template": "/plan-feature {{ticket.ref}}: {{ticket.title}}\n\n{{ticket.context}}",

@@ -101,7 +101,7 @@ export function playbook(name: string, entry: unknown): [string, Playbook] {
 
 export const PLAYBOOKS = new Map([
   playbook('triage:github', { description: 'Triage', kind: 'triage', template: 'Classify.' }),
-  playbook('dev:develop', { description: 'Build it', autoStart: true, reports: ['done', 'approval', 'worktree'], template: 'Build {{ticket.sourceKey}}.' }),
+  playbook('dev:develop', { description: 'Build it', autoStart: true, reports: ['done', 'review', 'worktree'], template: 'Build {{ticket.sourceKey}}.' }),
 ]);
 
 export function config({ harness, harnesses, ...sessions }: Partial<Settings['sessions']> & { harness?: string; harnesses?: Readonly<Record<string, Readonly<Record<string, unknown>>>> } = {}): Config {

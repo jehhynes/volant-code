@@ -2,7 +2,7 @@
 // CLI call with the bearer token from server.json, each declared once with its input and answer. Only `/server` answers without the token.
 import type { ServerIdentity } from '../folders/serverRecord.js';
 import type { Registry } from '../registry.js';
-import { reportInput } from '../reports/reportArgs.js';
+import { canonicalReport, reportInput } from '../reports/reportArgs.js';
 import type { ReportCommand } from '../reports/reportArgs.js';
 import type { ControlRoute } from './route.js';
 import { arrayOf, absentOr, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, stringSchema, trueSchema, viewOf } from './schema.js';
@@ -249,9 +249,10 @@ export const HOLDER_RESTART_CONTROL: ControlRoute<{ detail: string }, { started:
   access: token,
 };
 
-/** A report body names a session, a report the server takes at `/report`, and that report's arguments. */
+/** A report body names a session, a report the server takes at `/report` by its current or earlier name, and that report's arguments. */
 export function parseReport(body: unknown, tools: Registry<ReportCommand>): ReportBody | null {
-  const entry = isObject(body) ? tools.get(String(body['kind'])) : undefined;
+  const kind = isObject(body) ? canonicalReport(String(body['kind'])) : '';
+  const entry = isObject(body) ? tools.get(kind) : undefined;
 
   if (!isObject(body) || typeof body['sessionId'] !== 'string' || entry === undefined) {
     return null;
@@ -259,7 +260,7 @@ export function parseReport(body: unknown, tools: Registry<ReportCommand>): Repo
 
   const input = reportInput(entry, body);
 
-  return input === null ? null : { ...input, sessionId: body['sessionId'], kind: String(body['kind']) };
+  return input === null ? null : { ...input, sessionId: body['sessionId'], kind };
 }
 
 /** A session's report, with the caller's variables and the report credential its shell holds, which stays out of the report itself. */

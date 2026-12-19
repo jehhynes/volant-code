@@ -18,7 +18,7 @@ function session(state: Session['state']): ShownSession {
 function item(id: number, owner: Ticket, status: WorkItemView['status'], playbook: string | null, sessions: ShownSession[] = []): WorkItemView {
   return {
     id, ticketId: owner.id, playbook, status, taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null,
-    createdAt: 0, statusAt: 0, runStartedAt: null, readyAt: status === 'awaiting-approval' || status === 'finished' ? 0 : null, arrivedAt: null, doneAt: null, doneReason: null,
+    createdAt: 0, statusAt: 0, runStartedAt: null, readyAt: status === 'in-review' || status === 'finished' ? 0 : null, arrivedAt: null, doneAt: null, doneReason: null,
     ticket: owner, approval: null, triage: null, state: null, focus: owner.url, sessions, worktrees: [], links: [], comments: [], returned: 0, moved: false, approvalSends: false, waits: [], reopenable: false, playbookChoices: [], harnessLabels: HARNESS_LABELS, harnessStatuses: HARNESS_STATUSES, latestHarness: 'claude', limitContinues: null, repository: null,
   };
 }
@@ -38,7 +38,7 @@ describe('boardTicketsOf', () => {
     const cards = boardTicketsOf(
       snapshot(
         [
-          item(1, ticket(1, 'github', issue(1)), 'awaiting-approval', 'dev:review-pr'),
+          item(1, ticket(1, 'github', issue(1)), 'in-review', 'dev:review-pr'),
           item(2, ticket(2, 'github', issue(2)), 'running', 'dev:qa-failure', [session('waiting')]),
           item(3, ticket(3, 'github', issue(3), true), 'running', 'dev:new-dev', [session('running')]),
           item(4, ticket(4, 'github', issue(4)), 'triaging', null),

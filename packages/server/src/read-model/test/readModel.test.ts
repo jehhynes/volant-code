@@ -83,12 +83,12 @@ describe('readModel', () => {
   it("gives each row its stripe and dimming, and a Ready for review row no Move controls", () => {
     const view = readModel(
       snapshot([
-        item(1, { status: 'awaiting-approval', readyAt: NOW - 3000 }),
+        item(1, { status: 'in-review', readyAt: NOW - 3000 }),
         item(2, { status: 'running', readyAt: NOW - 2000, sessions: [session()] }),
         item(3, { status: 'finished', readyAt: NOW - 1000 }),
         item(4, { status: 'running', sessions: [session()] }),
         item(5, { status: 'blocked' }),
-        item(6, { status: 'awaiting-approval', ticket: { ...item(6).ticket, snoozed: true } }),
+        item(6, { status: 'in-review', ticket: { ...item(6).ticket, snoozed: true } }),
       ]),
       NOW,
       W,
@@ -271,7 +271,7 @@ describe('readModel', () => {
   });
 
   it('shows the approval summary with its age, or the stage, coloured when stale', () => {
-    expect(row(item(1, { status: 'awaiting-approval', statusAt: NOW - 2 * 3_600_000, approval: approvalOf(1, { summary: 'post the reply' }), state: workState('drafting', NOW) })).details).toEqual([
+    expect(row(item(1, { status: 'in-review', statusAt: NOW - 2 * 3_600_000, approval: approvalOf(1, { summary: 'post the reply' }), state: workState('drafting', NOW) })).details).toEqual([
       { text: 'Post the reply · 2h', title: 'Post the reply\nLast state: drafting', tone: null },
     ]);
     expect(row(item(1, { state: workState('fixing tests', NOW - 5 * 60_000), sessions: [session()] })).details).toEqual([{ text: 'fixing tests · 5m', title: null, tone: null }]);
@@ -312,7 +312,7 @@ describe('readModel', () => {
   });
 
   it('gives a row only the actions the server runs, its main action first', () => {
-    expect(row(item(7, { status: 'awaiting-approval', worktrees: [worktree] })).actions).toEqual([
+    expect(row(item(7, { status: 'in-review', worktrees: [worktree] })).actions).toEqual([
       { id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null },
       { id: 'mark-done', label: 'Mark done', icon: 'pass', group: 'state', form: null },
       { id: 'snooze', label: 'Snooze…', icon: 'clockface', group: 'state', form: expect.objectContaining({ question: 'Snooze', fields: [expect.objectContaining({ kind: 'wake' })] }) as unknown },
@@ -400,7 +400,7 @@ describe('readModel', () => {
     expect(waiting.history).toEqual({ ticketId: 7, key: 'gh 107' });
     expect(waiting.search).toBe('Issue <7> · gh 107 · PR #19002 · dev:develop · Blocked on you · 107-fix');
 
-    const approval = row(item(7, { status: 'awaiting-approval', approval: approvalOf(7, { draft: 'D:/drafts/reply.md' }) }));
+    const approval = row(item(7, { status: 'in-review', approval: approvalOf(7, { draft: 'D:/drafts/reply.md' }) }));
 
     expect(approval.main).toBe('Approve');
     expect(approval.actions.filter((action) => action.group === 'main').map((action) => [action.label, action.icon])).toEqual([['Approve', 'check']]);
@@ -577,7 +577,7 @@ describe('readModel', () => {
           item(8, { sessions: [session({ state: 'waiting', cwd: 'D:/git/widgets' })] }),
           item(9, { status: 'unstarted', triage: triage({ immediacy: 'BLOCKING', severity: 'MED' }), playbookChoices: ['dev:develop', 'dev:other'] }),
           item(10, {
-            status: 'awaiting-approval',
+            status: 'in-review',
             approval: approvalOf(10, { prompt: '/release-case #4521', summary: 'post the reply', draft: 'D:/drafts/reply.md' }),
             sessions: [cliResumed({ state: 'ended', cwd: 'D:/git/support' })],
           }),

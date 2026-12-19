@@ -35,7 +35,7 @@ function mainOf(row: ActionRow): string | null {
     return null;
   }
 
-  return item.status === 'unstarted' ? 'start' : item.status === 'awaiting-approval' ? 'approve' : retries(item) ? 'retry' : null;
+  return item.status === 'unstarted' ? 'start' : item.status === 'in-review' ? 'approve' : retries(item) ? 'retry' : null;
 }
 
 /**
@@ -220,7 +220,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     input: (sent) => pickedWithoutMode(sent.model) ? { refused: CHOOSE_START_MODE } : (sent.choice === undefined || sent.text === undefined || sent.model === undefined || sent.mode === undefined ? { refused: 'Change start… runs from the composer. Reload the page to use it.' } : { value: { type: 'change-start', workItemId: -1, playbook: sent.choice, guidance: sent.text ?? null, choice: sent.model ?? null, mode: sent.mode ?? null } }),
     run: (event, row, ports) => ports.send({ ...event, workItemId: itemOf(row)!.id }),
   }),
-  flowAction('approve', (row) => (itemOf(row)?.status === 'awaiting-approval' ? { label: 'Approve', icon: 'check', group: 'work' } : null), onItem('approve')),
+  flowAction('approve', (row) => (itemOf(row)?.status === 'in-review' ? { label: 'Approve', icon: 'check', group: 'work' } : null), onItem('approve')),
   // Processes an ended Code Mode session left can keep it from resuming, so Stop session ends them; the page asks first.
   flowAction(
     'stop',

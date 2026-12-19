@@ -164,11 +164,11 @@ describe('a held session at a limit', () => {
     const h = new Rig();
     const id = heldTask(h);
 
-    h.report(id, { kind: 'approval', prompt: '/publish 7', summary: 'Post the answer', report: null });
+    h.report(id, { kind: 'review', prompt: '/publish 7', summary: 'Post the answer', report: null });
     h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
     h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
-    expect(h.item(1).status).toBe('awaiting-approval');
+    expect(h.item(1).status).toBe('in-review');
 
     h.now += 1000;
     h.act({ type: 'limit-found', sessionId: id, limit: USAGE });

@@ -1,7 +1,7 @@
 import { reportTools, reportUsage } from '@volant/domain/reports/reports';
 import type { ReportTool } from '@volant/domain/reports/reports';
 import { describe, expect, it } from 'vitest';
-import { parseReport } from '@volant/shared/routes/controlRoutes';
+import { parseReport, reportRoute } from '@volant/shared/routes/controlRoutes';
 import { historyView } from '../../read-model/history.js';
 import { reportBody } from '../report.js';
 import { useServicesHome, T0, issue, setup, caller } from '../../test/servicesFixtures.js';
@@ -30,11 +30,25 @@ function withAcme() {
 
 describe('the built-in report tools', () => {
   it('take the report forms the server and the CLI took before the registry', () => {
-    expect(parseReport({ sessionId: 's1', kind: 'approval', prompt: ' ' }, reportTools())).toMatchObject({ prompt: ' ' });
+    expect(parseReport({ sessionId: 's1', kind: 'review', prompt: ' ' }, reportTools())).toMatchObject({ prompt: ' ' });
     expect(parseReport({ sessionId: 's1', kind: 'worktree', path: 'wt/1' }, reportTools())).toEqual({ sessionId: 's1', kind: 'worktree', path: 'wt/1' });
-    expect(reportBody(['approval', 's1', '--prompt', '/publish', '--summary'])).toEqual({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: null, report: null });
-    expect(reportBody(['approval', 's1', '--prompt', ' '])).toMatchObject({ prompt: ' ' });
+    expect(reportBody(['review', 's1', '--prompt', '/publish', '--summary'])).toEqual({ sessionId: 's1', kind: 'review', prompt: '/publish', summary: null, report: null });
+    expect(reportBody(['review', 's1', '--prompt', ' '])).toMatchObject({ prompt: ' ' });
     expect(parseReport({ sessionId: 's1', kind: 'link', label: 'PR', target: 'https://example.com/a b' }, reportTools())).toBeNull();
+  });
+
+  it('take the review report by its earlier name, approval, in the CLI and at /report, and send it as review', () => {
+    const review = { sessionId: 's1', kind: 'review', prompt: '/publish', summary: 'Ready', report: null };
+
+    for (const kind of ['review', 'approval']) {
+      expect(reportBody([kind, 's1', '--prompt', '/publish', '--summary', 'Ready'])).toEqual(review);
+      expect(parseReport({ sessionId: 's1', kind, prompt: '/publish', summary: 'Ready' }, reportTools())).toEqual(review);
+      expect(reportRoute(reportTools()).input.parse({ sessionId: 's1', kind, prompt: '/publish', summary: 'Ready', credential: 'c' })).toEqual({ value: { report: review, environment: {}, credential: 'c' } });
+      // The prompt stays required by either name.
+      expect(reportBody([kind, 's1', '--summary', 'Ready'])).toBeNull();
+    }
+
+    expect(reportUsage(reportTools())).not.toContain('approval');
   });
 });
 

@@ -252,9 +252,9 @@ describe("New session in this work item… in a work item", () => {
 
     const first = h.started(startOf(h.act({ type: 'start', workItemId: 1 })));
 
-    h.report(first, { kind: 'approval', prompt: '/publish 7', summary: 'Post the answer', report: null });
+    h.report(first, { kind: 'review', prompt: '/publish 7', summary: 'Post the answer', report: null });
     h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
-    expect(h.item(1).status).toBe('awaiting-approval');
+    expect(h.item(1).status).toBe('in-review');
     h.act({ type: 'mark-done', workItemId: 1 });
 
     const again = h.started(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Shorten it' })), 'again123');
@@ -263,7 +263,7 @@ describe("New session in this work item… in a work item", () => {
     expect(h.approval(1)).toMatchObject({ state: 'pending', summary: 'Post the answer' });
 
     h.act({ type: 'state-observed', sessionId: again, state: 'idle', detail: null });
-    expect(h.item(1).status).toBe('awaiting-approval');
+    expect(h.item(1).status).toBe('in-review');
   });
 
   /** A dev:question work item whose session reported an approval and ended its turn, so it awaits approval. */
@@ -274,9 +274,9 @@ describe("New session in this work item… in a work item", () => {
 
     const first = h.started(startOf(h.act({ type: 'start', workItemId: 1 })));
 
-    h.report(first, { kind: 'approval', prompt: '/publish 7', summary: 'Post the answer', report: null });
+    h.report(first, { kind: 'review', prompt: '/publish 7', summary: 'Post the answer', report: null });
     h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
-    expect(h.item(1).status).toBe('awaiting-approval');
+    expect(h.item(1).status).toBe('in-review');
 
     return first;
   }
@@ -292,14 +292,14 @@ describe("New session in this work item… in a work item", () => {
     expect(h.approval(1)).toMatchObject({ state: 'pending', summary: 'Post the answer' });
 
     h.act({ type: 'state-observed', sessionId: again, state: 'idle', detail: null });
-    expect(h.item(1).status).toBe('awaiting-approval');
+    expect(h.item(1).status).toBe('in-review');
     expect(h.approval(1)).toMatchObject({ summary: 'Post the answer' });
 
     const third = h.started(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Shorter still' })), 'third123');
 
-    h.report(third, { kind: 'approval', prompt: '/publish 7', summary: 'Post the short answer', report: null });
+    h.report(third, { kind: 'review', prompt: '/publish 7', summary: 'Post the short answer', report: null });
     h.act({ type: 'state-observed', sessionId: third, state: 'idle', detail: null });
-    expect(h.item(1).status).toBe('awaiting-approval');
+    expect(h.item(1).status).toBe('in-review');
     expect(h.approval(1)).toMatchObject({ summary: 'Post the short answer' });
   });
 
@@ -317,7 +317,7 @@ describe("New session in this work item… in a work item", () => {
     expect(asked.actions).toEqual([expect.objectContaining({ type: 'stop-session', sessionId: first, reason: 'operator' })]);
 
     h.act({ type: 'stop-succeeded', sessionId: first, reason: 'operator', shortId: h.store.sessions.session(first)!.shortId });
-    expect(h.item(1).status).toBe('awaiting-approval');
+    expect(h.item(1).status).toBe('in-review');
 
     h.started(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Shorten it', afterStop: true })), 'again123');
     expect(h.item(1).status).toBe('running');
@@ -332,7 +332,7 @@ describe("New session in this work item… in a work item", () => {
     const start = startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'Shorten it' }));
 
     h.act({ type: 'session-start-failed', sessionId: start.sessionId, message: 'claude exited with code 1' });
-    expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: 'claude exited with code 1' });
+    expect(h.item(1)).toMatchObject({ status: 'in-review', error: 'claude exited with code 1' });
     expect(h.approval(1)).toMatchObject({ summary: 'Post the answer' });
   });
 
@@ -343,7 +343,7 @@ describe("New session in this work item… in a work item", () => {
     h.playbooks.delete('dev:question');
 
     expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Shorten it' })).toMatchObject({ actions: [], refused: null });
-    expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: 'Playbook dev:question is not loaded.' });
+    expect(h.item(1)).toMatchObject({ status: 'in-review', error: 'Playbook dev:question is not loaded.' });
     expect(h.approval(1)).toMatchObject({ summary: 'Post the answer', approved: false });
   });
 

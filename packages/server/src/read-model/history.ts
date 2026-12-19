@@ -108,7 +108,7 @@ export const STATUS_WORDS: Record<WorkItemStatus, string> = {
   queued: 'Queued',
   setup: 'Preparing worktree',
   running: 'Running',
-  'awaiting-approval': 'Awaiting approval',
+  'in-review': 'In review',
   finished: 'Finished its turn',
   blocked: 'Blocked',
   failed: 'Failed',
@@ -118,8 +118,22 @@ export const STATUS_WORDS: Record<WorkItemStatus, string> = {
 /** An ad-hoc work item's section title, by how it was made; only an earlier server registered sessions. */
 const ADHOC_SECTIONS: Record<ReturnType<typeof adhocLabel>, string> = { 'ad-hoc': 'Ad-hoc prompt', registered: 'Registered session', session: 'Session' };
 
+/** The statuses an earlier server logged, by the status that replaced them. */
+const EARLIER_STATUSES: Readonly<Record<string, WorkItemStatus>> = { 'awaiting-approval': 'in-review' };
+
+const currentStatus = (status: WorkItemStatus): WorkItemStatus => EARLIER_STATUSES[status] ?? status;
+
+/** A logged change with the statuses it names as they are now called. */
+function currentChange(change: Change): Change {
+  return change.type === 'status'
+    ? { ...change, from: currentStatus(change.from), to: currentStatus(change.to) }
+    : change.type === 'work-item-added'
+      ? { ...change, status: currentStatus(change.status) }
+      : change;
+}
+
 /** Statuses that wait for the operator. */
-const NEEDS_YOU: ReadonlySet<string> = new Set(['unstarted', 'awaiting-approval', 'finished', 'blocked', 'failed']);
+const NEEDS_YOU: ReadonlySet<string> = new Set(['unstarted', 'in-review', 'finished', 'blocked', 'failed']);
 
 /** What History reads of one recorded change. */
 interface Shown {
@@ -276,7 +290,8 @@ class Builder {
     return event.changes.flatMap((changes, write) => changes.map((change) => this.recorded(change, write)));
   }
 
-  recorded(change: Change, write: number): Shown {
+  recorded(logged: Change, write: number): Shown {
+    const change = currentChange(logged);
     const entity = change.type === 'field' ? change.entity : ENTITIES[change.type];
 
     return {
@@ -496,7 +511,7 @@ class Builder {
     entry.tone =
       entry.refused !== null || status === 'failed' || (state === 'failed' && entry.tone !== 'warning')
         ? 'error'
-        : (entry.tone ?? (status === 'blocked' || state === 'waiting' ? 'warning' : status === 'done' ? 'success' : status === 'awaiting-approval' || status === 'finished' ? 'accent' : null));
+        : (entry.tone ?? (status === 'blocked' || state === 'waiting' ? 'warning' : status === 'done' ? 'success' : status === 'in-review' || status === 'finished' ? 'accent' : null));
 
     // Only a session's start and its questions link to it, so the timeline does not repeat the same button.
     if (entry.links.length === 0 && entry.shortId !== null && (event.type === 'session-started' || state === 'waiting')) {

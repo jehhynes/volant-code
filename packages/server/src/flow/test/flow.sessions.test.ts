@@ -132,20 +132,20 @@ describe('sessions', () => {
     expect(h.item(a.item)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
   });
 
-  it('keeps an approval reported after an unconfirmed done report open when the ticket leaves or the recheck arrives', () => {
+  it('keeps a review reported after an unconfirmed done report open when the ticket leaves or the recheck arrives', () => {
     const h = new Rig({ playbooks: playbooks(undefined, BOTH) });
     const { item, session } = running(h, '1', 'dev:both');
 
     h.report(session, { kind: 'done', assigned: true });
     const attempt = h.store.sessions.doneCheck(session)!.attempt;
-    h.report(session, { kind: 'approval', prompt: '/review-pr pr:1 publish', summary: 'post the review', report: null });
-    expect(h.item(item).status).toBe('awaiting-approval');
+    h.report(session, { kind: 'review', prompt: '/review-pr pr:1 publish', summary: 'post the review', report: null });
+    expect(h.item(item).status).toBe('in-review');
 
     h.act({ type: 'done-checked', sessionId: session, attempt, assigned: false });
-    expect(h.item(item).status).toBe('awaiting-approval');
+    expect(h.item(item).status).toBe('in-review');
 
     h.poll();
-    expect(h.item(item)).toMatchObject({ status: 'awaiting-approval', unassignedAt: T0 });
+    expect(h.item(item)).toMatchObject({ status: 'in-review', unassignedAt: T0 });
   });
 
   it('drops an unconfirmed done report when the operator resumes its session, and settles only the later report', () => {
@@ -190,11 +190,11 @@ describe('sessions', () => {
   });
 
   it('ignores a recheck after the operator resumes an ended session into a question, after an approval and a done report', () => {
-    const both = { 'dev:both': { description: 'Both', reports: ['done', 'approval'], template: 'Do {{ticket.sourceKey}}.' } };
+    const both = { 'dev:both': { description: 'Both', reports: ['done', 'review'], template: 'Do {{ticket.sourceKey}}.' } };
     const h = new Rig({ playbooks: playbooks(undefined, both) });
     const { item, session } = running(h, '1', 'dev:both');
 
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
+    h.report(session, { kind: 'review', prompt: '/publish', summary: 'Ready.', report: null });
     h.report(session, { kind: 'done', assigned: true });
     const attempt = h.store.sessions.doneCheck(session)!.attempt;
     h.act({ type: 'roster', sessions: [] });
@@ -204,7 +204,7 @@ describe('sessions', () => {
     expect(h.store.sessions.session(session)).toMatchObject({ state: 'waiting', outcome: null, outcomeDetail: null });
 
     h.act({ type: 'done-checked', sessionId: session, attempt, assigned: false });
-    expect(h.item(item).status).toBe('awaiting-approval');
+    expect(h.item(item).status).toBe('in-review');
   });
 
   it('ignores a recheck after Mark done', () => {
@@ -222,17 +222,17 @@ describe('sessions', () => {
   });
 
   it('settles a done report that follows an approval in the same turn, keeping the approval when it blocks', () => {
-    const both = { 'dev:both': { description: 'Both', reports: ['done', 'approval'], template: 'Do {{ticket.sourceKey}}.' } };
+    const both = { 'dev:both': { description: 'Both', reports: ['done', 'review'], template: 'Do {{ticket.sourceKey}}.' } };
     const h = new Rig({ playbooks: playbooks(undefined, both) });
     const a = running(h, '1', 'dev:both');
     const b = running(h, '2', 'dev:both');
 
     for (const { session } of [a, b]) {
-      h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
+      h.report(session, { kind: 'review', prompt: '/publish', summary: 'Ready.', report: null });
       h.report(session, { kind: 'done', assigned: true });
     }
 
-    expect(h.item(a.item).status).toBe('awaiting-approval');
+    expect(h.item(a.item).status).toBe('in-review');
     h.act({ type: 'done-checked', sessionId: a.session, attempt: h.store.sessions.doneCheck(a.session)!.attempt, assigned: false });
     expect(h.item(a.item)).toMatchObject({ status: 'done', doneReason: 'session' });
 
@@ -467,7 +467,7 @@ describe('sessions', () => {
     const { item, session } = running(h);
 
     h.act({ type: 'mark-done', workItemId: item });
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
+    h.report(session, { kind: 'review', prompt: '/publish', summary: null, report: null });
 
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'operator' });
     expect(h.send({ type: 'mark-done', workItemId: item }).refused).toBe('The work item is done.');
@@ -559,7 +559,7 @@ describe('sessions', () => {
   it('reopens a work item whose approval was never approved as awaiting it, holding it through a turn', () => {
     const h = new Rig();
     const { item, session } = running(h);
-    h.report(session, { kind: 'approval', prompt: '/release-case #1', summary: 'release', report: null });
+    h.report(session, { kind: 'review', prompt: '/release-case #1', summary: 'release', report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
 
     // As zoho 444953 did: the operator asks the session more, and a poll that omits the ticket ends the work item when the turn ends.
@@ -570,14 +570,14 @@ describe('sessions', () => {
     expect(h.approval(item)).toMatchObject({ prompt: '/release-case #1' });
 
     h.act({ type: 'reopen', workItemId: item });
-    expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
+    expect(h.item(item)).toMatchObject({ status: 'in-review' });
     expect(h.approval(item)).toMatchObject({ state: 'none' });
 
     h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'pending' });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
-    expect(h.item(item).status).toBe('awaiting-approval');
+    expect(h.item(item).status).toBe('in-review');
 
     // Reopened mid-turn, the work item runs holding the approval, which its turn end restores.
     h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
@@ -586,7 +586,7 @@ describe('sessions', () => {
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'pending' });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
-    expect(h.item(item).status).toBe('awaiting-approval');
+    expect(h.item(item).status).toBe('in-review');
   });
 
   it('runs an ad-hoc task’s approved prompt in its chosen folder after it reports a worktree', () => {
@@ -595,7 +595,7 @@ describe('sessions', () => {
     const session = h.started(only(h.act({ type: 'adhoc', prompt: 'Prepare the change', repoRoot, start: true }), 'start-session'));
     h.report(session, { kind: 'worktree', path: 'D:/wt/change', branch: 'change' });
     expect(h.store.work.worktreesFor(1)[0]?.path).toBe('D:/wt/change');
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
+    h.report(session, { kind: 'review', prompt: '/publish', summary: null, report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
 
@@ -606,7 +606,7 @@ describe('sessions', () => {
   it('reopens an approved run that reported done as finished, so Approve is not offered again', () => {
     const h = new Rig();
     const { item, session } = running(h);
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
+    h.report(session, { kind: 'review', prompt: '/publish', summary: null, report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
     const approved = h.started(only(h.act({ type: 'approve', workItemId: item }), 'start-session'));
@@ -621,7 +621,7 @@ describe('sessions', () => {
   it('keeps no approval when an approved run is marked done while it runs, so Reopen does not offer Approve again', () => {
     const h = new Rig();
     const { item, session } = running(h);
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
+    h.report(session, { kind: 'review', prompt: '/publish', summary: null, report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
     h.started(only(h.act({ type: 'approve', workItemId: item }), 'start-session'));
@@ -631,15 +631,15 @@ describe('sessions', () => {
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'operator' });
     expect(h.approval(item)).toMatchObject({ state: 'none', prompt: '/publish' });
     h.act({ type: 'reopen', workItemId: item });
-    expect(h.item(item).status).not.toBe('awaiting-approval');
+    expect(h.item(item).status).not.toBe('in-review');
     expect(h.send({ type: 'approve', workItemId: item }).refused).toBe('The work item is not awaiting approval.');
   });
 
   it('reopens a session that reported approval and then done as finished, because its done report covers the publication', () => {
-    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:both': { description: 'Both', reports: ['done', 'approval'], template: 'Do {{ticket.sourceKey}}.' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:both': { description: 'Both', reports: ['done', 'review'], template: 'Do {{ticket.sourceKey}}.' } }) });
     const { item, session } = running(h, '1', 'dev:both');
-    expect(h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null }).refused).toBeNull();
-    expect(h.item(item).status).toBe('awaiting-approval');
+    expect(h.report(session, { kind: 'review', prompt: '/publish', summary: null, report: null }).refused).toBeNull();
+    expect(h.item(item).status).toBe('in-review');
     expect(h.report(session, { kind: 'done' }).refused).toBeNull();
     expect(h.item(item)).toMatchObject({ status: 'done' });
     expect(h.approval(item)).toMatchObject({ state: 'none' });
@@ -652,7 +652,7 @@ describe('sessions', () => {
   it('reopens as finished when a done report after an approval is settled by the ticket leaving', () => {
     const h = new Rig({ playbooks: playbooks(undefined, BOTH) });
     const { item, session } = running(h, '1', 'dev:both');
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
+    h.report(session, { kind: 'review', prompt: '/publish', summary: null, report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'running' });
@@ -672,7 +672,7 @@ describe('sessions', () => {
   it('reopens an approved run marked done before it started as awaiting approval', () => {
     const h = new Rig();
     const { item, session } = running(h);
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
+    h.report(session, { kind: 'review', prompt: '/publish', summary: null, report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
     // An open blocker holds the approved run, which waits for no slot.
@@ -684,15 +684,15 @@ describe('sessions', () => {
     expect(h.item(item)).toMatchObject({ status: 'done' });
     expect(h.approval(item)).toMatchObject({ state: 'kept' });
     h.act({ type: 'reopen', workItemId: item });
-    expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
+    expect(h.item(item)).toMatchObject({ status: 'in-review' });
     expect(h.approval(item)).toMatchObject({ state: 'none' });
   });
 
   it('starts the playbook, not the approval, once an approved run marked done during its setup is reopened', () => {
-    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:ask': { description: 'Ask first', reports: ['approval', 'playbook'], template: 'Ask {{ticket.sourceKey}}.' } }) });
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:ask': { description: 'Ask first', reports: ['review', 'playbook'], template: 'Ask {{ticket.sourceKey}}.' } }) });
     const { item, session } = running(h, '1', 'dev:ask');
     h.report(session, { kind: 'playbook', playbook: 'dev:develop' });
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
+    h.report(session, { kind: 'review', prompt: '/publish', summary: null, report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
 

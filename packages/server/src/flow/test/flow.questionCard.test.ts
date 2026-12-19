@@ -109,13 +109,13 @@ describe('a turn that ends with an unanswered question card', () => {
     expect(markOf(row(standalone))).toBe('idle');
     standalone.store.close();
 
-    // An approval report decides the turn.
+    // A review report decides the turn.
     const approved = rig();
     const asked = heldTask(approved);
     approved.questionCards.add(asked);
-    approved.report(asked, { kind: 'approval', prompt: '/publish', summary: 'Posts it.', report: null });
+    approved.report(asked, { kind: 'review', prompt: '/publish', summary: 'Posts it.', report: null });
     approved.act({ type: 'state-observed', sessionId: asked, state: 'idle', detail: null });
-    expect(approved.status(1)).toBe('awaiting-approval');
+    expect(approved.status(1)).toBe('in-review');
     expect(approved.store.sessions.session(asked)?.stateDetail).toBeNull();
     approved.store.close();
 

@@ -6,7 +6,7 @@ import type { SessionMode } from '@volant/shared/sessionMode';
 export type { SessionMode };
 
 /** Work item statuses. */
-export type WorkItemStatus = 'triaging' | 'unstarted' | 'queued' | 'setup' | 'running' | 'awaiting-approval' | 'finished' | 'blocked' | 'failed' | 'done';
+export type WorkItemStatus = 'triaging' | 'unstarted' | 'queued' | 'setup' | 'running' | 'in-review' | 'finished' | 'blocked' | 'failed' | 'done';
 
 /** `child`: a session another session of the work item started (`Session.parentId`); it is never the work item's current session. */
 export type SessionKind = 'setup' | 'task' | 'child';
@@ -141,7 +141,7 @@ export interface WorkItem {
   statusAt: number;
   /** When the work item last entered a working status from another; In progress counts from it. */
   runStartedAt: number | null;
-  /** When the work item first became `awaiting-approval` or `finished`; Ready for review sorts and counts from it. */
+  /** When the work item first became `in-review` or `finished`; Ready for review sorts and counts from it. */
   readyAt: number | null;
   /** The ticket's arrival time, kept when the work item is done, so Done shows the time from arrival to done. */
   arrivedAt: number | null;
@@ -194,8 +194,8 @@ export interface Link {
 }
 
 /**
- * The approval a work item's session reported: the work item waits on it while `awaiting-approval`, and once approved every
- * later start runs its prompt until the work item is done. A newer approval report replaces it.
+ * The approval a work item's session reported: the work item waits on it while `in-review`, and once approved every
+ * later start runs its prompt until the work item is done. A newer review report replaces it.
  */
 export interface Approval {
   workItemId: number;
@@ -210,8 +210,8 @@ export interface Approval {
 }
 
 /**
- * What an approval holds beyond the work item's status, which says whether it waits (`awaiting-approval`), and `approved`:
- * - `pending`: pending approval while a resumed session runs; the run ending without a report returns the work item to `awaiting-approval`.
+ * What an approval holds beyond the work item's status, which says whether it waits (`in-review`), and `approved`:
+ * - `pending`: pending approval while a resumed session runs; the run ending without a report returns the work item to `in-review`.
  * - `kept`: the work item became done, other than by a done report, while the approval waited, stayed pending during a resumed run or was approved, so Reopen restores
  * it.
  * - `none`: neither. Each status change sets it, so neither outlives the status it was set with.

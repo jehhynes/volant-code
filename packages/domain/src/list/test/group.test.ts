@@ -55,7 +55,7 @@ describe('background work after a turn', () => {
 
 describe('inReview', () => {
   it('holds a ready work item whatever its sessions, and none that is done, unstarted, triaging, failed at triage or never ready', () => {
-    expect(['awaiting-approval', 'finished', 'running', 'queued', 'blocked', 'failed'].map((status) => inReview(ready(status as WorkItemStatus)))).toEqual([true, true, true, true, true, true]);
+    expect(['in-review', 'finished', 'running', 'queued', 'blocked', 'failed'].map((status) => inReview(ready(status as WorkItemStatus)))).toEqual([true, true, true, true, true, true]);
     expect(['done', 'unstarted', 'triaging'].map((status) => inReview(ready(status as WorkItemStatus)))).toEqual([false, false, false]);
     expect(inReview(triageFailed('failed', 1000))).toBe(false);
     expect(inReview(item('finished'))).toBe(false);
@@ -73,15 +73,15 @@ describe('groupOf', () => {
     // A ready work item stays in Ready for review through a block, a failure and a question.
     expect(['blocked', 'failed'].map((status) => groupOf(ready(status as WorkItemStatus)))).toEqual(['review', 'review']);
     expect(groupOf(item('running', 'ended', 'waiting'))).toBe('blocked');
-    expect(groupOf(ready('awaiting-approval', 'waiting'))).toBe('review');
+    expect(groupOf(ready('in-review', 'waiting'))).toBe('review');
     expect(groupOf(item('queued', 'waiting'))).toBe('blocked');
     expect(groupOf(opened('running'))).toBe('blocked');
-    expect(groupOf({ ...opened('awaiting-approval'), readyAt: 1000 })).toBe('review');
+    expect(groupOf({ ...opened('in-review'), readyAt: 1000 })).toBe('review');
     expect(groupOf(opened('done'))).toBe('done');
     // Approve while the slots are full, or Retry, moves on from the opened question.
     expect(groupOf({ ...opened('queued'), readyAt: 1000 })).toBe('review');
     expect(groupOf(opened('queued'))).toBe('unstarted');
-    expect(['awaiting-approval', 'finished', 'running', 'setup', 'queued'].map((status) => groupOf(ready(status as WorkItemStatus, 'running')))).toEqual([
+    expect(['in-review', 'finished', 'running', 'setup', 'queued'].map((status) => groupOf(ready(status as WorkItemStatus, 'running')))).toEqual([
       'review',
       'review',
       'review',
@@ -119,7 +119,7 @@ describe('a question card waiting on its answer', () => {
 
   it('is no question once the work item has moved on', () => {
     expect(markOf(card('blocked'))).toBe('blocked');
-    expect(markOf(card('awaiting-approval'))).toBe('review');
+    expect(markOf(card('in-review'))).toBe('review');
     expect(markOf(card('done'))).toBe('done-session');
   });
 });
@@ -147,7 +147,7 @@ describe('turnOf', () => {
   it("is the operator's in Blocked on you and on work awaiting review, else the agent's, and none outside the active groups", () => {
     expect(turnOf(item('failed'))).toBe('operator');
     expect(turnOf(item('running', 'waiting'))).toBe('operator');
-    expect(turnOf(ready('awaiting-approval'))).toBe('operator');
+    expect(turnOf(ready('in-review'))).toBe('operator');
     expect(turnOf(ready('finished'))).toBe('operator');
     expect(['blocked', 'failed'].map((status) => turnOf(ready(status as WorkItemStatus)))).toEqual(['operator', 'operator']);
     expect(turnOf(ready('running', 'waiting'))).toBe('operator');
@@ -160,8 +160,8 @@ describe('turnOf', () => {
   });
 
   it('needsYou leaves out a snoozed work item', () => {
-    expect(needsYou({ ...ready('awaiting-approval'), ticket: { snoozed: false } })).toBe(true);
-    expect(needsYou({ ...ready('awaiting-approval'), ticket: { snoozed: true } })).toBe(false);
+    expect(needsYou({ ...ready('in-review'), ticket: { snoozed: false } })).toBe(true);
+    expect(needsYou({ ...ready('in-review'), ticket: { snoozed: true } })).toBe(false);
     expect(needsYou({ ...ready('running', 'running'), ticket: { snoozed: false } })).toBe(false);
     expect(needsYou({ ...triageFailed('failed'), ticket: { snoozed: false } })).toBe(false);
     expect(needsYou({ ...item('failed'), ticket: { snoozed: false } })).toBe(true);
@@ -174,7 +174,7 @@ describe('holdsSlot', () => {
     expect(holdsSlot(item('setup', 'running'))).toBe(true);
     expect(holdsSlot(item('running', 'waiting'))).toBe(false);
     expect(holdsSlot(opened('running'))).toBe(false);
-    expect(['queued', 'awaiting-approval', 'finished', 'blocked', 'failed', 'done'].map((status) => holdsSlot(item(status as WorkItemStatus, 'idle')))).toEqual([
+    expect(['queued', 'in-review', 'finished', 'blocked', 'failed', 'done'].map((status) => holdsSlot(item(status as WorkItemStatus, 'idle')))).toEqual([
       false,
       false,
       false,
@@ -203,7 +203,7 @@ describe('markOf', () => {
     markOf({ ...item(status, ...states), approvalSends: false, doneReason: null, ...patch });
 
   it('gives what the operator must do in Blocked on you, a question first', () => {
-    expect(marked('awaiting-approval', ['waiting'], { approvalSends: true, readyAt: 1 })).toBe('question');
+    expect(marked('in-review', ['waiting'], { approvalSends: true, readyAt: 1 })).toBe('question');
     expect(marked('running', ['ended', 'waiting'])).toBe('question');
     // The harness's view says a waiting session waits on a permission prompt.
     expect(markOf({ ...item('running'), sessions: [{ state: 'waiting', outcome: null, view: { waitsOn: 'permission' } }], approvalSends: false, doneReason: null })).toBe('permission');
@@ -215,8 +215,8 @@ describe('markOf', () => {
   });
 
   it('gives the review to do or the phase in Ready for review', () => {
-    expect(marked('awaiting-approval', [], { readyAt: 1 })).toBe('review');
-    expect(marked('awaiting-approval', [], { approvalSends: true, readyAt: 1 })).toBe('send');
+    expect(marked('in-review', [], { readyAt: 1 })).toBe('review');
+    expect(marked('in-review', [], { approvalSends: true, readyAt: 1 })).toBe('send');
     expect(marked('finished', ['idle'], { readyAt: 1 })).toBe('finished');
     expect(marked('running', ['running'], { readyAt: 1 })).toBe('running');
     expect(marked('queued', [], { readyAt: 1 })).toBe('queued');

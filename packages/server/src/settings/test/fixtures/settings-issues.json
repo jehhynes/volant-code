@@ -5384,11 +5384,11 @@
         },
         {
           "name": "dev:f",
-          "error": "reports can list done, approval, worktree, playbook, not nope."
+          "error": "reports can list done, review, worktree, playbook, not nope."
         },
         {
           "name": "dev:g",
-          "error": "approvalSends applies only to a playbook whose reports include approval."
+          "error": "approvalSends applies only to a playbook whose reports include review."
         },
         {
           "name": "dev:h",
@@ -5467,12 +5467,12 @@
       },
       {
         "path": "playbooks.dev:f.reports",
-        "message": "playbooks.dev:f: reports can list done, approval, worktree, playbook, not nope.",
+        "message": "playbooks.dev:f: reports can list done, review, worktree, playbook, not nope.",
         "scope": "playbook"
       },
       {
         "path": "playbooks.dev:g.approvalSends",
-        "message": "playbooks.dev:g: approvalSends applies only to a playbook whose reports include approval.",
+        "message": "playbooks.dev:g: approvalSends applies only to a playbook whose reports include review.",
         "scope": "playbook"
       },
       {

@@ -178,7 +178,7 @@ describe('Services', () => {
     expect(services.snapshot().workItems.map((item) => [item.playbook, item.approvalSends])).toEqual([['dev:develop', false]]);
 
     const sends = config();
-    sends.playbooks = new Map([...PLAYBOOKS, playbook('dev:develop', { description: 'Build it', reports: ['approval'], approvalSends: true, template: 'Build.' })]);
+    sends.playbooks = new Map([...PLAYBOOKS, playbook('dev:develop', { description: 'Build it', reports: ['review'], approvalSends: true, template: 'Build.' })]);
     services.config.apply(sends);
     expect(services.snapshot().workItems.map((item) => item.approvalSends)).toEqual([true]);
 

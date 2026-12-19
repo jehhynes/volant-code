@@ -48,7 +48,7 @@ function item(id: number, status: WorkItemView['status'], patch: Partial<WorkIte
     createdAt: NOW,
     statusAt: NOW,
     runStartedAt: NOW,
-    readyAt: status === 'awaiting-approval' || status === 'finished' ? NOW : null,
+    readyAt: status === 'in-review' || status === 'finished' ? NOW : null,
     arrivedAt: null,
     doneAt: null,
     doneReason: null,
@@ -98,14 +98,14 @@ const ids = (items: WorkItemView[]) => items.map((entry) => entry.id);
 
 describe('newlyNeeding', () => {
   it('returns nothing for the first snapshot of a connection, however many items need the operator', () => {
-    expect(newlyNeeding(null, snapshot([item(1, 'blocked'), item(2, 'awaiting-approval')]))).toEqual([]);
+    expect(newlyNeeding(null, snapshot([item(1, 'blocked'), item(2, 'in-review')]))).toEqual([]);
   });
 
   it("returns each item that became the operator's turn since the previous snapshot, and not one that was already there", () => {
     const before = snapshot([item(1, 'blocked'), item(2, 'running'), item(3, 'running'), item(4, 'queued'), item(6, 'running')]);
     const after = snapshot([
       item(1, 'blocked'),
-      item(2, 'awaiting-approval'),
+      item(2, 'in-review'),
       item(3, 'running', { sessions: [session({ state: 'waiting' })] }),
       item(4, 'running'),
       item(5, 'failed'),
@@ -118,7 +118,7 @@ describe('newlyNeeding', () => {
   it("returns an item again when its turn leaves the operator and returns", () => {
     const first = snapshot([item(1, 'blocked')]);
     const left = snapshot([item(1, 'running')]);
-    const back = snapshot([item(1, 'awaiting-approval')]);
+    const back = snapshot([item(1, 'in-review')]);
 
     expect(ids(newlyNeeding(first, left))).toEqual([]);
     expect(ids(newlyNeeding(left, back))).toEqual([1]);
@@ -128,7 +128,7 @@ describe('newlyNeeding', () => {
     const pendingApproval = { approval: approvalOf(1, { state: 'pending' }) };
     const running = snapshot([item(1, 'running', pendingApproval), item(2, 'running', pendingApproval), item(3, 'running', pendingApproval, true), item(4, 'running', pendingApproval)]);
     const back = snapshot([
-      item(1, 'awaiting-approval', { approval: approvalOf(1) }),
+      item(1, 'in-review', { approval: approvalOf(1) }),
       item(4, 'blocked', { approval: approvalOf(4) }),
       item(2, 'running', { ...pendingApproval, sessions: [session({ state: 'waiting' })] }),
       item(3, 'running', { ...pendingApproval, sessions: [session({ state: 'waiting' })] }),
@@ -136,9 +136,9 @@ describe('newlyNeeding', () => {
 
     expect(ids(newlyNeeding(running, back))).toEqual([3]);
     // Without a pending approval, the same return notifies.
-    expect(ids(newlyNeeding(snapshot([item(1, 'running')]), snapshot([item(1, 'awaiting-approval', { approval: approvalOf(1) })])))).toEqual([1]);
+    expect(ids(newlyNeeding(snapshot([item(1, 'running')]), snapshot([item(1, 'in-review', { approval: approvalOf(1) })])))).toEqual([1]);
     // Nor does Reopen of a done item that kept its approval.
-    expect(ids(newlyNeeding(snapshot([item(1, 'done', { approval: approvalOf(1, { state: 'kept' }) })]), snapshot([item(1, 'awaiting-approval', { approval: approvalOf(1) })])))).toEqual([]);
+    expect(ids(newlyNeeding(snapshot([item(1, 'done', { approval: approvalOf(1, { state: 'kept' }) })]), snapshot([item(1, 'in-review', { approval: approvalOf(1) })])))).toEqual([]);
   });
 
   it('skips a snoozed item until it wakes', () => {
@@ -171,12 +171,12 @@ describe('needsMessage', () => {
   it('names the ticket and what the operator must do', () => {
     const ended = session({ state: 'ended', endedAt: NOW, released: true });
 
-    expect(needsMessage(item(1, 'awaiting-approval', { sessions: [ended] }))).toBe('Volant Code: Issue 1 — Review, then approve');
+    expect(needsMessage(item(1, 'in-review', { sessions: [ended] }))).toBe('Volant Code: Issue 1 — Review, then approve');
     expect(needsMessage(item(2, 'running', { sessions: [session({ state: 'waiting' })] }))).toBe('Volant Code: Issue 2 — Answer a question');
     expect(needsMessage(item(3, 'blocked', { sessions: [ended] }))).toBe('Volant Code: Issue 3 — Blocked');
     // A held turn that ended on an unanswered question card.
     expect(needsMessage(item(4, 'running', { sessions: [session({ state: 'idle', stateDetail: 'question-card', harnessRecord: heldRecord(true) })] }))).toBe('Volant Code: Issue 4 — Answer a question');
     // A system notification shows the title and the reason apart.
-    expect(needsReason(item(1, 'awaiting-approval', { sessions: [ended] }))).toBe('Review, then approve');
+    expect(needsReason(item(1, 'in-review', { sessions: [ended] }))).toBe('Review, then approve');
   });
 });

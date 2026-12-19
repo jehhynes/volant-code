@@ -109,7 +109,7 @@ describe('groupOf', () => {
     expect(groupOf(item(1, { sessions: [session({ state: 'waiting' })] }))).toBe('blocked');
     expect(['blocked', 'failed'].map((status) => groupOf(item(1, { status: status as WorkItemView['status'], readyAt: NOW })))).toEqual(['review', 'review']);
     expect(groupOf(item(1, { readyAt: NOW, sessions: [session({ state: 'waiting' })] }))).toBe('review');
-    expect(['awaiting-approval', 'finished'].map((status) => groupOf(item(1, { status: status as WorkItemView['status'] })))).toEqual(['review', 'review']);
+    expect(['in-review', 'finished'].map((status) => groupOf(item(1, { status: status as WorkItemView['status'] })))).toEqual(['review', 'review']);
     expect(groupOf(item(1, { readyAt: NOW, sessions: [session()] }))).toBe('review');
     expect(['setup', 'running'].map((status) => groupOf(item(1, { status: status as WorkItemView['status'] })))).toEqual(['progress', 'progress']);
   });
@@ -118,7 +118,7 @@ describe('groupOf', () => {
 describe('the built-in work item actions', () => {
   it('shows only the controls that apply, with no session controls and no Change playbook', () => {
     expect(labels(item(1, { status: 'unstarted' }))).toEqual(['Start', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'awaiting-approval' }))).toEqual(['Approve', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'in-review' }))).toEqual(['Approve', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { sessions: [session({ harnessRecord: heldRecord(true) })] }))).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { sessions: [session({ state: 'starting', shortId: null })] }))).toEqual(['Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…']);
     expect(labels(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
@@ -215,7 +215,7 @@ describe('the built-in work item actions', () => {
     expect(mainOf(waiting)).toBeNull();
     expect(startPromptText(waiting)).toEqual([{ text: 'Waits for you in its terminal before starting', title: "Claude asks before the session starts, such as to approve the project's MCP servers. Answer it on the page or in its Console tab." }]);
     expect(startPromptText(item(7, { sessions: [session({ harnessRecord: heldRecord(true), state: 'waiting' })] }))).toEqual([]);
-    expect(mainOf(item(7, { status: 'awaiting-approval', sessions: [session({ harnessRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
+    expect(mainOf(item(7, { status: 'in-review', sessions: [session({ harnessRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
   });
 
   it('offers Stop session and says to answer in the terminal while a held session without Code Mode waits on a permission prompt', () => {
@@ -297,12 +297,12 @@ describe('Code Mode sessions', () => {
 describe('the main action', () => {
   it('picks the one primary control of a Blocked on you, Ready for review or Unstarted row', () => {
 
-    expect(mainOf(item(1, { status: 'awaiting-approval' }))).toBe('Approve');
+    expect(mainOf(item(1, { status: 'in-review' }))).toBe('Approve');
     expect(mainOf(item(1, { status: 'failed' }))).toBe('Retry');
     expect(mainOf(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toBe('Retry');
     // A ready row keeps the control of what it waits on.
     expect(mainOf(item(1, { status: 'failed', readyAt: NOW }))).toBe('Retry');
-    expect(mainOf(item(1, { status: 'awaiting-approval', readyAt: NOW, sessions: [session({ harnessRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
+    expect(mainOf(item(1, { status: 'in-review', readyAt: NOW, sessions: [session({ harnessRecord: heldRecord(true), state: 'waiting' })] }))).toBeNull();
     expect(mainOf(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'adhoc' } }))).toBe('Retry');
     expect(mainOf(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toBeNull();
     expect(mainOf(item(1, { status: 'unstarted' }))).toBe('Start');
@@ -325,9 +325,9 @@ describe('clockOf', () => {
     // A blocked item whose session still waits counts from the block.
     expect(clockOf(arrived({ status: 'blocked', sessions: [session({ state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 2, label: 'Blocked since' });
     // A ready work item counts from when it became ready, through a question or a block.
-    expect(clockOf(arrived({ status: 'awaiting-approval', readyAt: 6, sessions: [session({ state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 6, label: 'Ready since' });
+    expect(clockOf(arrived({ status: 'in-review', readyAt: 6, sessions: [session({ state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 6, label: 'Ready since' });
     expect(clockOf(arrived({ status: 'blocked', readyAt: 6 }))).toEqual({ since: 6, label: 'Ready since' });
-    expect(clockOf(arrived({ status: 'awaiting-approval', readyAt: 6 }))).toEqual({ since: 6, label: 'Ready since' });
+    expect(clockOf(arrived({ status: 'in-review', readyAt: 6 }))).toEqual({ since: 6, label: 'Ready since' });
     expect(clockOf(arrived({ status: 'running', readyAt: 6 }))).toEqual({ since: 6, label: 'Ready since' });
     expect(clockOf(arrived({ status: 'running' }))).toEqual({ since: 3, label: 'Started working' });
     expect(clockOf(arrived({ status: 'setup', runStartedAt: null }))).toEqual({ since: 2, label: 'Started working' });
@@ -419,8 +419,8 @@ describe('stripeOf', () => {
     expect(stripeOf(item(1, { sessions: [session({ state: 'waiting' })] }))).toBe('warning');
     // A ready row keeps the stripe of what it waits on.
     expect(stripeOf(item(1, { status: 'failed', readyAt: NOW }))).toBe('error');
-    expect(stripeOf(item(1, { status: 'awaiting-approval', readyAt: NOW, sessions: [session({ state: 'waiting' })] }))).toBe('warning');
-    expect(stripeOf(item(1, { status: 'awaiting-approval' }))).toBe('turn');
+    expect(stripeOf(item(1, { status: 'in-review', readyAt: NOW, sessions: [session({ state: 'waiting' })] }))).toBe('warning');
+    expect(stripeOf(item(1, { status: 'in-review' }))).toBe('turn');
     expect(stripeOf(item(1, { status: 'finished' }))).toBe('turn');
     expect(stripeOf(item(1, { status: 'running', readyAt: NOW, sessions: [session()] }))).toBeNull();
     expect(stripeOf(item(1, { status: 'running', sessions: [session()] }))).toBeNull();
@@ -434,7 +434,7 @@ describe('listGroups', () => {
   it('orders Blocked on you by wait, Ready for review by readyAt, and In progress by run start', () => {
     const groups = listGroups(
       snapshot([
-        item(1, { status: 'awaiting-approval', readyAt: NOW - 3000 }),
+        item(1, { status: 'in-review', readyAt: NOW - 3000 }),
         item(2, { status: 'running', readyAt: NOW - 5000, sessions: [session()] }),
         item(3, { status: 'finished', readyAt: NOW - 1000 }),
         item(4, { status: 'blocked', statusAt: NOW - 100 }),
@@ -454,11 +454,11 @@ describe('listGroups', () => {
 
   it('keeps a Ready for review row in its place while its turn changes', () => {
     const rows = (first: Partial<WorkItemView>) =>
-      listGroups(snapshot([item(1, { readyAt: NOW - 3000, ...first }), item(2, { status: 'awaiting-approval', readyAt: NOW - 2000 }), item(3, { status: 'finished', readyAt: NOW - 1000 })])).review.map(
+      listGroups(snapshot([item(1, { readyAt: NOW - 3000, ...first }), item(2, { status: 'in-review', readyAt: NOW - 2000 }), item(3, { status: 'finished', readyAt: NOW - 1000 })])).review.map(
         (row) => (row as WorkItemView).id,
       );
 
-    expect(rows({ status: 'awaiting-approval', statusAt: NOW })).toEqual([1, 2, 3]);
+    expect(rows({ status: 'in-review', statusAt: NOW })).toEqual([1, 2, 3]);
     expect(rows({ status: 'running', statusAt: NOW, sessions: [session()] })).toEqual([1, 2, 3]);
     expect(rows({ status: 'queued', statusAt: NOW })).toEqual([1, 2, 3]);
   });

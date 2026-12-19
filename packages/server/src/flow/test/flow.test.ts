@@ -280,7 +280,7 @@ describe('triage', () => {
     h.triaged(triage, 'dev:question');
     const first = h.started(only(h.act({ type: 'start', workItemId: 1 }), 'start-session'));
 
-    h.report(first, { kind: 'approval', prompt: '/publish', summary: 'Post it', report: null });
+    h.report(first, { kind: 'review', prompt: '/publish', summary: 'Post it', report: null });
     h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: first, reason: 'release' });
     h.now = T0 + 10 * MINUTE;

@@ -33,7 +33,7 @@ describe('queueWaits', () => {
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'dev:question');
     const first = h.started(h.act({ type: 'start', workItemId: 1 })[0], 'a9d3f95b');
-    h.report(first, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
+    h.report(first, { kind: 'review', prompt: '/publish', summary: 'Ready.', report: null });
     h.act({ type: 'roster', sessions: [{ sessionId: first, state, detail: null }], checked: [first] });
 
     return { h, first };
@@ -61,11 +61,11 @@ describe('queueWaits', () => {
 
   it('starts an approved work item at once while every slot and its playbook’s limit are held, and its Retry too', () => {
     const h = new Rig({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
-    h.playbooks = playbooks(undefined, { 'dev:question': { description: 'Answer a question', reports: ['approval'], concurrency: 1, template: 'Answer.' } });
+    h.playbooks = playbooks(undefined, { 'dev:question': { description: 'Answer a question', reports: ['review'], concurrency: 1, template: 'Answer.' } });
     const [question, other] = h.poll(issue('1'), issue('2'));
     h.triaged(question, 'dev:question');
     const first = h.started(h.act({ type: 'start', workItemId: 1 })[0], 'a9d3f95b');
-    h.report(first, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
+    h.report(first, { kind: 'review', prompt: '/publish', summary: 'Ready.', report: null });
     h.act({ type: 'roster', sessions: [{ sessionId: first, state: 'idle', detail: null }], checked: [first] });
     // Another dev:question work item holds the only slot and the playbook's only one.
     h.triaged(other, 'dev:question');
@@ -196,7 +196,7 @@ describe('queueWaits', () => {
     const approved = new Rig();
     approved.triaged(approved.poll(issue('1'))[0], 'dev:question');
     const first = approved.started(approved.act({ type: 'start', workItemId: 1 })[0]);
-    approved.report(first, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
+    approved.report(first, { kind: 'review', prompt: '/publish', summary: 'Ready.', report: null });
     approved.poll(blocked);
     approved.act({ type: 'roster', sessions: [] });
     expect(approved.act({ type: 'approve', workItemId: 1 })).toEqual([]);

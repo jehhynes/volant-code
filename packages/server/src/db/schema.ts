@@ -340,6 +340,99 @@ export const MIGRATIONS: readonly string[] = [
     at INTEGER NOT NULL,
     PRIMARY KEY (workItemId, environment)
   );`,
+  // 149: the approval report is now review and the awaiting-approval status in-review: stored statuses and the reports each session is offered
+  // take the new names, and a session stored without its reports offers review. A CHECK constraint and a default cannot be altered, so both
+  // tables are rebuilt, keeping the work items' AUTOINCREMENT sequence. History's logged facts and changes keep the old names, which it reads
+  // as the new ones.
+  `CREATE TABLE workItemsNext (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticketId INTEGER NOT NULL REFERENCES tickets(id),
+    playbook TEXT,
+    status TEXT NOT NULL CHECK (status IN ('triaging', 'unstarted', 'queued', 'setup', 'running', 'in-review', 'finished', 'blocked', 'failed', 'done')),
+    taskPrompt TEXT,
+    warning TEXT,
+    error TEXT,
+    unassignedAt INTEGER,
+    queuedAt INTEGER,
+    createdAt INTEGER NOT NULL,
+    doneAt INTEGER,
+    doneReason TEXT,
+    statusAt INTEGER NOT NULL DEFAULT 0,
+    runStartedAt INTEGER,
+    arrivedAt INTEGER,
+    readyAt INTEGER,
+    guidance TEXT,
+    harness TEXT,
+    interactive INTEGER NOT NULL DEFAULT 0,
+    titleOrigin TEXT,
+    lastHarnessName TEXT,
+    model TEXT,
+    name TEXT,
+    icon TEXT,
+    color TEXT CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey')),
+    pinnedAt INTEGER,
+    mode TEXT CHECK (mode IS NULL OR mode IN ('terminal', 'structured')),
+    startRequested INTEGER NOT NULL DEFAULT 0,
+    effort TEXT,
+    speed TEXT,
+    letter TEXT,
+    startChoice TEXT,
+    startPrompt TEXT
+  );
+  INSERT INTO sqlite_sequence (name, seq) SELECT 'workItemsNext', seq FROM sqlite_sequence WHERE name = 'workItems';
+  INSERT INTO workItemsNext (id, ticketId, playbook, status, taskPrompt, warning, error, unassignedAt, queuedAt, createdAt, doneAt, doneReason, statusAt, runStartedAt, arrivedAt, readyAt, guidance, harness, interactive, titleOrigin, lastHarnessName, model, name, icon, color, pinnedAt, mode, startRequested, effort, speed, letter, startChoice, startPrompt)
+    SELECT id, ticketId, playbook, CASE status WHEN 'awaiting-approval' THEN 'in-review' ELSE status END, taskPrompt, warning, error, unassignedAt, queuedAt, createdAt, doneAt, doneReason, statusAt, runStartedAt, arrivedAt, readyAt, guidance, harness, interactive, titleOrigin, lastHarnessName, model, name, icon, color, pinnedAt, mode, startRequested, effort, speed, letter, startChoice, startPrompt FROM workItems;
+  DROP TABLE workItems;
+  ALTER TABLE workItemsNext RENAME TO workItems;
+  CREATE INDEX workItemsByTicket ON workItems (ticketId);
+  CREATE INDEX workItemsByStatus ON workItems (status);
+  CREATE INDEX workItemsPinned ON workItems (pinnedAt) WHERE pinnedAt IS NOT NULL;
+  CREATE INDEX workItemsByDoneAt ON workItems (doneAt);
+  CREATE INDEX workItemsDone ON workItems (status, doneAt);
+  CREATE UNIQUE INDEX workItemsOpenByTicket ON workItems (ticketId) WHERE status != 'done';
+  CREATE TABLE sessionsNext (
+    id TEXT PRIMARY KEY,
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('setup', 'task', 'child')),
+    harness TEXT NOT NULL,
+    nativeSessionId TEXT,
+    shortId TEXT,
+    cwd TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('starting', 'running', 'waiting', 'idle', 'failed', 'ended')),
+    stateAt INTEGER NOT NULL,
+    stateDetail TEXT,
+    outcome TEXT CHECK (outcome IN ('done', 'failed', 'stopped', 'opened')),
+    outcomeDetail TEXT,
+    startedAt INTEGER NOT NULL,
+    endedAt INTEGER,
+    released INTEGER NOT NULL,
+    reports TEXT NOT NULL DEFAULT 'stage,worktree,done,review,link',
+    releasing INTEGER NOT NULL DEFAULT 0,
+    question TEXT,
+    retiredIds TEXT NOT NULL DEFAULT '',
+    launchId TEXT,
+    lastTree TEXT,
+    promptless INTEGER NOT NULL DEFAULT 0,
+    rateLimit TEXT,
+    turnAt INTEGER,
+    harnessRecord TEXT,
+    currentAt INTEGER NOT NULL DEFAULT 0,
+    currents TEXT NOT NULL DEFAULT '[]',
+    requested TEXT,
+    launched TEXT,
+    effort TEXT,
+    speed TEXT,
+    parentId TEXT REFERENCES sessionsNext(id) ON DELETE CASCADE,
+    permissionMode TEXT,
+    name TEXT,
+    CHECK ((kind = 'child') = (parentId IS NOT NULL))
+  );
+  INSERT INTO sessionsNext (id, workItemId, kind, harness, nativeSessionId, shortId, cwd, state, stateAt, stateDetail, outcome, outcomeDetail, startedAt, endedAt, released, reports, releasing, question, retiredIds, launchId, lastTree, promptless, rateLimit, turnAt, harnessRecord, currentAt, currents, requested, launched, effort, speed, parentId, permissionMode, name)
+    SELECT id, workItemId, kind, harness, nativeSessionId, shortId, cwd, state, stateAt, stateDetail, outcome, outcomeDetail, startedAt, endedAt, released, substr(replace(',' || reports || ',', ',approval,', ',review,'), 2, length(replace(',' || reports || ',', ',approval,', ',review,')) - 2), releasing, question, retiredIds, launchId, lastTree, promptless, rateLimit, turnAt, harnessRecord, currentAt, currents, requested, launched, effort, speed, parentId, permissionMode, name FROM sessions;
+  DROP TABLE sessions;
+  ALTER TABLE sessionsNext RENAME TO sessions;
+  CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
+  CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -402,7 +495,7 @@ export const SCHEMA = `
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ticketId INTEGER NOT NULL REFERENCES tickets(id),
     playbook TEXT,
-    status TEXT NOT NULL CHECK (status IN ('triaging', 'unstarted', 'queued', 'setup', 'running', 'awaiting-approval', 'finished', 'blocked', 'failed', 'done')),
+    status TEXT NOT NULL CHECK (status IN ('triaging', 'unstarted', 'queued', 'setup', 'running', 'in-review', 'finished', 'blocked', 'failed', 'done')),
     taskPrompt TEXT,
     warning TEXT,
     error TEXT,
@@ -545,7 +638,7 @@ export const SCHEMA = `
     startedAt INTEGER NOT NULL,
     endedAt INTEGER,
     released INTEGER NOT NULL,
-    reports TEXT NOT NULL DEFAULT 'stage,worktree,done,approval,link',
+    reports TEXT NOT NULL DEFAULT 'stage,worktree,done,review,link',
     releasing INTEGER NOT NULL DEFAULT 0,
     question TEXT,
     retiredIds TEXT NOT NULL DEFAULT '',

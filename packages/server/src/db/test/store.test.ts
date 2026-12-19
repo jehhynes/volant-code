@@ -671,6 +671,68 @@ describe('Store', () => {
     after.close();
   });
 
+  it("migrates a database at version 148 to 149: awaiting-approval work items are in-review, sessions offer review for approval, rows that reference them stay, and History reads the logged names as the new ones", () => {
+    const path = join(dir, 'volant.db');
+    const MINUTE = 60_000;
+
+    databaseAt(path, 148, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 148 - FIRST_VERSION).join(' ')}`);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, project, repoRoot) VALUES (1, 'github', 'o/r#1', 'One', 'u1', 1, 0, 'p', ''), (2, 'github', 'o/r#2', 'Two', 'u2', 1, 0, 'p', '');
+      INSERT INTO workItems (id, ticketId, playbook, status, createdAt, readyAt) VALUES (1, 1, 'dev:question', 'awaiting-approval', 1, ${2 * MINUTE}), (2, 2, NULL, 'running', 1, NULL), (3, 2, NULL, 'done', 1, NULL);
+      DELETE FROM workItems WHERE id = 3;
+      INSERT INTO approvals (workItemId, prompt, summary, draft, state, approved) VALUES (1, '/publish', 'Post the answer', NULL, 'none', 0);
+      INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released, reports) VALUES
+        ('s1', 1, 'task', 'claude', 'C:/r', 'idle', 1, 1, 0, 'stage,worktree,done,approval,link'),
+        ('s2', 1, 'task', 'claude', 'C:/r', 'idle', 1, 1, 0, 'approval'),
+        ('s3', 2, 'task', 'codex', 'C:/r', 'idle', 1, 1, 0, 'stage,approvals,link');
+      INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released, parentId) VALUES ('c1', 2, 'child', 'codex', 'C:/r', 'idle', 1, 1, 0, 's3');
+      INSERT INTO sessionCredentials (sessionId, hash, launchId) VALUES ('s1', 'h', 'l1');
+      INSERT INTO events (id, at, type, actor, ticketId, workItemId, sessionId, fact) VALUES
+        (1, ${2 * MINUTE}, 'report', 'session', 1, 1, 's1', '{"type":"report","report":{"kind":"approval","summary":"Post the answer","report":"D:/draft.md"}}'),
+        (2, ${7 * MINUTE}, 'roster', 'server', 1, 1, 's1', '{"type":"roster-read"}'),
+        (3, ${9 * MINUTE}, 'roster', 'server', 1, 1, 's1', '{"type":"roster-read"}');
+      INSERT INTO eventChanges (eventId, write, ticketId, workItemId, change) VALUES
+        (1, 1, 1, 1, '{"ticketId":1,"workItemId":1,"sessionId":null,"type":"status","from":"running","to":"awaiting-approval","doneReason":null}'),
+        (2, 1, 1, 1, '{"ticketId":1,"workItemId":1,"sessionId":null,"type":"status","from":"awaiting-approval","to":"running","doneReason":null}'),
+        (3, 1, 1, 1, '{"ticketId":1,"workItemId":1,"sessionId":null,"type":"status","from":"running","to":"awaiting-approval","doneReason":null}');`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(version(path)).toBe(SCHEMA_VERSION);
+    expect([store.work.workItem(1)?.status, store.work.workItem(1)?.readyAt, store.work.workItem(2)?.status]).toEqual(['in-review', 2 * MINUTE, 'running']);
+    expect(store.work.approval(1)).toMatchObject({ prompt: '/publish', summary: 'Post the answer', state: 'none', approved: false });
+    // Only a whole `approval` entry is renamed.
+    expect(['s1', 's2', 's3', 'c1'].map((id) => [store.sessions.session(id)?.reports, store.sessions.session(id)?.parentId])).toEqual([
+      [['stage', 'worktree', 'done', 'review', 'link'], null],
+      [['review'], null],
+      [['stage', 'approvals', 'link'], null],
+      [['stage', 'worktree', 'done', 'review', 'link'], 's3'],
+    ]);
+
+    // History reads the report and the statuses an earlier server logged by their new names, and counts the time in review as waiting.
+    const view = historyView(store.ticketHistory(1)!, 10 * MINUTE, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS);
+    const lines = view.sections.flatMap((section) => section.entries).flatMap(({ text, lines }) => [text, ...lines]);
+    expect(lines).toEqual(expect.arrayContaining(['Asked for approval: Post the answer', 'Status: In review → Running', 'Status: Running → In review']));
+    expect(lines.join('\n')).not.toMatch(/undefined|Awaiting/);
+    expect(view.facts).toContain('Waited on you 6m');
+    store.close();
+
+    const after = new DatabaseSync(path);
+    after.exec('PRAGMA foreign_keys = ON;');
+    expect(after.prepare('SELECT sessionId, hash FROM sessionCredentials').all()).toEqual([{ sessionId: 's1', hash: 'h' }]);
+    // The old status is refused, a deleted work item's ID is not used again, and a session stored without its reports offers review.
+    expect(() => after.exec("UPDATE workItems SET status = 'awaiting-approval' WHERE id = 1")).toThrow(/CHECK constraint failed/);
+    after.exec("INSERT INTO workItems (ticketId, status, createdAt) VALUES (2, 'done', 5); INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released) VALUES ('s4', 1, 'task', 'claude', 'C:/r', 'idle', 1, 1, 0);");
+    expect(after.prepare('SELECT MAX(id) AS id FROM workItems').get()).toEqual({ id: 4 });
+    expect(after.prepare("SELECT reports FROM sessions WHERE id = 's4'").get()).toEqual({ reports: 'stage,worktree,done,review,link' });
+    // A child still goes with its parent, and a work item's sessions and approval with it.
+    after.exec("DELETE FROM sessions WHERE id = 's3'; DELETE FROM workItems WHERE id = 1;");
+    expect(after.prepare('SELECT id FROM sessions').all()).toEqual([]);
+    expect(after.prepare('SELECT COUNT(*) AS rows FROM approvals').get()).toEqual({ rows: 0 });
+    after.close();
+  });
+
   it('rolls a migration back, leaving the database at the version before it, when a row then references a missing one, as foreign keys are off while it runs', () => {
     const path = join(dir, 'volant.db');
 
@@ -732,7 +794,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 148. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 149. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -748,8 +810,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 148. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [149, 'The database is schema version 149, and this build needs version 148. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 149. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [150, 'The database is schema version 150, and this build needs version 149. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -771,7 +833,7 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 148\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 149\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);
@@ -818,7 +880,7 @@ describe('Store', () => {
     try {
       db.exec(ownersSql([1, 2], { s1: 1, s2: 2 }));
       // Every status and state the types name is stored, and any other value is refused.
-      const statuses = { triaging: true, unstarted: true, queued: true, setup: true, running: true, 'awaiting-approval': true, finished: true, blocked: true, failed: true, done: true } satisfies Record<WorkItemStatus, true>;
+      const statuses = { triaging: true, unstarted: true, queued: true, setup: true, running: true, 'in-review': true, finished: true, blocked: true, failed: true, done: true } satisfies Record<WorkItemStatus, true>;
       const states = { starting: true, running: true, waiting: true, idle: true, failed: true, ended: true } satisfies Record<SessionState, true>;
       for (const status of Object.keys(statuses)) {
         db.prepare('UPDATE workItems SET status = ? WHERE id = 2').run(status);

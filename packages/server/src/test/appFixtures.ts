@@ -139,7 +139,7 @@ export function runningSession(app: { services: Services; store: Store }, cwd: s
 
   store.sessions.insertSession({
     id, workItemId: store.work.workItemsForTicket(ticket.id)[0]!.id, kind: 'task', harness: 'claude', cwd, state: 'running', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0,
-    endedAt: null, released: false, releasing: false, question: null, reports: ['stage', 'worktree', 'done', 'approval', 'link'], retiredIds: [], nativeSessionId: `${id}-native`,
+    endedAt: null, released: false, releasing: false, question: null, reports: ['stage', 'worktree', 'done', 'review', 'link'], retiredIds: [], nativeSessionId: `${id}-native`,
     shortId: `${id}-short`, harnessRecord: heldRecord(true), launchId: 'launch-1',
   });
 
@@ -215,7 +215,7 @@ export const needingIn = (app: Awaited<ReturnType<typeof start>>) => async (titl
   const id = (app.services.snapshot() as { workItems: { id: number; ticket: { title: string } }[] }).workItems.find((one) => one.ticket.title === title)!.id;
   const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
-  writer.work.updateWorkItem(id, { status: 'awaiting-approval' });
+  writer.work.updateWorkItem(id, { status: 'in-review' });
   writer.close();
   app.services.flow.send({ type: 'adhoc', prompt: `${title} (rebuild)`, repoRoot: 'D:/scratch', start: false });
   await app.activity.settled();

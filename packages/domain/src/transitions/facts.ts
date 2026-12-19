@@ -10,6 +10,7 @@ import type { ServerFact } from './serverHistory.js';
 import { operatorActionLine } from './operatorActions.js';
 import type { OperatorActionFact } from './operatorActions.js';
 import type { Registry } from '@volant/shared/registry';
+import { canonicalReport } from '@volant/shared/reports/reportArgs';
 import { reportLine } from '../reports/reports.js';
 import type { ReportFact, ReportTool } from '../reports/reports.js';
 import { observedLine, sessionLine } from './sessionHistory.js';
@@ -97,7 +98,8 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'approved':
       return approvalLine(fact);
     case 'report':
-      return reportLine(context.reports.get(fact.report.kind), fact.report, context.ticketId);
+      // A report an earlier server logged as `approval` reads as the `review` that replaced it.
+      return reportLine(context.reports.get(canonicalReport(fact.report.kind)), fact.report, context.ticketId);
     case 'started':
     case 'start-changed':
     case 'retried':

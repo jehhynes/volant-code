@@ -5,7 +5,7 @@ import { liveSessions } from '../../transitions/startsStore.js';
 import { HOUR, Rig, MINUTE, T0, issue, playbooks, settings } from './flowRig.js';
 
 // dev:question offers approval and done, so a resumed run can finish either way.
-const QUESTION = { 'dev:question': { description: 'Answer a question', reports: ['approval', 'done'], template: 'Answer {{ticket.title}}.' } };
+const QUESTION = { 'dev:question': { description: 'Answer a question', reports: ['review', 'done'], template: 'Answer {{ticket.title}}.' } };
 
 /** Polls, triages and starts issue `key` as work item `id` with dev:question, returning its session. */
 function running(h: Rig, key: string, id: number): string {
@@ -19,7 +19,7 @@ function running(h: Rig, key: string, id: number): string {
 function ready(h: Rig, key: string, id: number): string {
   const session = running(h, key, id);
 
-  h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
+  h.report(session, { kind: 'review', prompt: '/publish', summary: 'Ready.', report: null });
   h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
   h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
 
@@ -31,14 +31,14 @@ function groupOfItem(h: Rig, id: number) {
 }
 
 describe('readyAt', () => {
-  it('is set by the first approval report and kept in Ready for review through Approve, a question, a stop and a snooze', () => {
+  it('is set by the first review report and kept in Ready for review through Approve, a question, a stop and a snooze', () => {
     const h = new Rig({ playbooks: playbooks(undefined, QUESTION), settings: settings({ sessions: { concurrency: 2 } }) });
     const session = running(h, '1', 1);
 
     expect(h.item(1).readyAt).toBeNull();
     h.now = T0 + HOUR;
-    h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
-    expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', readyAt: T0 + HOUR });
+    h.report(session, { kind: 'review', prompt: '/publish', summary: 'Ready.', report: null });
+    expect(h.item(1)).toMatchObject({ status: 'in-review', readyAt: T0 + HOUR });
 
     // Resumed with a question, the run keeps its approval until its turn ends, without moving readyAt.
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
@@ -52,7 +52,7 @@ describe('readyAt', () => {
     expect(h.item(1)).toMatchObject({ status: 'running', readyAt: T0 + HOUR });
     expect(h.approval(1)).toMatchObject({ state: 'pending' });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
-    expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', readyAt: T0 + HOUR });
+    expect(h.item(1)).toMatchObject({ status: 'in-review', readyAt: T0 + HOUR });
 
     h.act({ type: 'snooze', ticketId: 1, until: null });
     h.act({ type: 'restore', ticketId: 1 });

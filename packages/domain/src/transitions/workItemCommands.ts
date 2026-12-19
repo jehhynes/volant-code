@@ -255,7 +255,7 @@ export interface ReopenChanges {
 }
 
 /**
- * a done work item opens where its work stands: running while its task session is in a turn, `awaiting-approval` for an approval that
+ * a done work item opens where its work stands: running while its task session is in a turn, `in-review` for an approval that
  * waited when it became done, else `finished`; without a task session it waits for Start, or for triage. A turn holds that approval.
  */
 export function reopen({ item, ticketItems, ticket, latest, approval }: ReopenRecords, event: Extract<WorkItemCommandEvent, { type: 'reopen' }>): Outcome<ReopenChanges> {
@@ -275,7 +275,7 @@ export function reopen({ item, ticketItems, ticket, latest, approval }: ReopenRe
   const kept = latest?.kind === 'task' && approval?.state === 'kept';
   const status: WorkItemStatus = item.interactive === true ? 'running' : latest?.kind !== 'task'
     ? item.playbook !== null || item.taskPrompt !== null ? 'unstarted' : 'triaging'
-    : turnEnded ? (kept ? 'awaiting-approval' : 'finished') : 'running';
+    : turnEnded ? (kept ? 'in-review' : 'finished') : 'running';
 
   return {
     changes: {
@@ -441,7 +441,7 @@ export function pickSession({ item, sessions, approval, refusesMessages }: PickS
 
   // A session still in its turn, whose turn start its work item did not follow while it was replaced, moves it as that start would have.
   const inTurn = TURN_IN_PROGRESS.includes(session.state);
-  const run = inTurn && (item.status === 'blocked' || item.status === 'finished') ? { approval: null } : inTurn && item.status === 'awaiting-approval' && approval !== null ? { approval: 'pending' as const } : null;
+  const run = inTurn && (item.status === 'blocked' || item.status === 'finished') ? { approval: null } : inTurn && item.status === 'in-review' && approval !== null ? { approval: 'pending' as const } : null;
 
   // A work item running for the session it replaces follows the picked one, whose turn has ended; the reply's resume runs it again.
   const settle = !inTurn && item.status === 'running';

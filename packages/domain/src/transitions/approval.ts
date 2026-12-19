@@ -5,7 +5,7 @@ import type { Approval, ApprovalState, WorkItem } from '../model.js';
 
 /**
  * A work item's approval: what Approve does, and how a resumed run, a stop, Mark done and Reopen treat it.
- * The approval report's transition is its descriptor's (reports.ts). Each transition takes the records it declares and the event, and returns
+ * The review report's transition is its descriptor's (reports.ts). Each transition takes the records it declares and the event, and returns
  * a refusal or the changes the caller writes in the event's transaction.
  */
 
@@ -45,7 +45,7 @@ export function approve({ item, approval }: ApproveRecords, event: ApproveEvent,
     return { refused: 'The work item is done.' };
   }
 
-  if (item.status !== 'awaiting-approval' || approval === null) {
+  if (item.status !== 'in-review' || approval === null) {
     return { refused: 'The work item is not awaiting approval.' };
   }
 
@@ -60,7 +60,7 @@ export function approve({ item, approval }: ApproveRecords, event: ApproveEvent,
  * item still waits on it. A stop is not a decision on the approval, so Approve stays offered.
  */
 export function returnsToApproval(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'state'> | null): boolean {
-  return approval !== null && (item.status === 'awaiting-approval' || approval.state === 'pending');
+  return approval !== null && (item.status === 'in-review' || approval.state === 'pending');
 }
 
 /**

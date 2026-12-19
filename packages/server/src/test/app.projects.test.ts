@@ -95,8 +95,8 @@ describe('several projects in one environment', () => {
 
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
-    writer.work.updateWorkItem(ids.acme, { status: 'awaiting-approval' });
-    writer.work.updateWorkItem(ids.contoso, { status: 'awaiting-approval' });
+    writer.work.updateWorkItem(ids.acme, { status: 'in-review' });
+    writer.work.updateWorkItem(ids.contoso, { status: 'in-review' });
     writer.close();
     app.services.flow.send({ type: 'adhoc', project: 'acme', prompt: 'Rebuild', repoRoot: 'D:/acme', start: false });
     await app.activity.settled();

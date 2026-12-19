@@ -44,7 +44,7 @@ describe('session harness choice', () => {
     h.started(h.act({ type: 'adhoc', prompt: 'Implement', repoRoot: 'D:/git/widgets', start: true, harness: 'codex' })[0]);
     expect(h.store.sessions.session('s1')?.harness).toBe('codex');
     h.store.work.updateWorkItem(1, { playbook: 'dev:review' });
-    h.act({ type: 'report', sessionId: 's1', report: { kind: 'approval', prompt: 'Publish', summary: 'Ready', report: null } });
+    h.act({ type: 'report', sessionId: 's1', report: { kind: 'review', prompt: 'Publish', summary: 'Ready', report: null } });
     h.act({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     expect(h.item(1)).toMatchObject({ playbook: 'dev:review', harness: 'codex' });
     expect(h.act({ type: 'approve', workItemId: 1 })).toMatchObject([

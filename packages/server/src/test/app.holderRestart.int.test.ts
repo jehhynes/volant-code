@@ -127,7 +127,7 @@ describe('Restart and resume, through the page', () => {
     // The work item turns to the operator, and the restart ends, with nothing built between, so one build carries both.
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
-    writer.work.updateWorkItem(1, { status: 'awaiting-approval' });
+    writer.work.updateWorkItem(1, { status: 'in-review' });
     writer.close();
     restarted();
 

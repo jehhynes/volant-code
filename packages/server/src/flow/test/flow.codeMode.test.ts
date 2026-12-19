@@ -163,7 +163,7 @@ describe('Code Mode sessions in the flow', () => {
     const h = new Rig();
     const first = heldTask(h);
 
-    h.report(first, { kind: 'approval', prompt: '/publish 7', summary: 'Post the answer', report: null });
+    h.report(first, { kind: 'review', prompt: '/publish 7', summary: 'Post the answer', report: null });
     h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
 
     const actions = h.act({ type: 'approve', workItemId: 1 });
@@ -178,7 +178,7 @@ describe('Code Mode sessions in the flow', () => {
     const h = new Rig();
     const first = heldTask(h);
 
-    h.report(first, { kind: 'approval', prompt: '/publish 7', summary: 'Post the answer', report: null });
+    h.report(first, { kind: 'review', prompt: '/publish 7', summary: 'Post the answer', report: null });
     h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
 
     const second = held(h, h.act({ type: 'approve', workItemId: 1 })[1], 'launch-2');
@@ -266,11 +266,11 @@ describe('Code Mode sessions in the flow', () => {
       const h = new Rig();
       const id = heldTask(h);
 
-      h.report(id, { kind: 'approval', prompt: '/publish 7', summary: 'Post the answer', report: null });
+      h.report(id, { kind: 'review', prompt: '/publish 7', summary: 'Post the answer', report: null });
       h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
       h.act({ type: 'session-ended', sessionId: id, cause: MESSAGES.holderStopped });
       expect(h.store.sessions.session(id)).toMatchObject({ state: 'ended', released: true, outcome: null });
-      expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: null });
+      expect(h.item(1)).toMatchObject({ status: 'in-review', error: null });
     });
 
     it('fails a starting session', () => {
@@ -304,7 +304,7 @@ describe('Code Mode sessions in the flow', () => {
       const h = new Rig();
       const first = heldTask(h);
 
-      h.report(first, { kind: 'approval', prompt: '/publish 7', summary: 'Post the answer', report: null });
+      h.report(first, { kind: 'review', prompt: '/publish 7', summary: 'Post the answer', report: null });
       h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
 
       const second = held(h, h.act({ type: 'approve', workItemId: 1 }).find((action) => action.type === 'start-session'), 'launch-2');
@@ -339,7 +339,7 @@ describe('Code Mode sessions in the flow', () => {
     const h = new Rig();
     const first = heldTask(h);
 
-    h.report(first, { kind: 'approval', prompt: '/publish 7', summary: 'Post the answer', report: null });
+    h.report(first, { kind: 'review', prompt: '/publish 7', summary: 'Post the answer', report: null });
     h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
 
     const second = held(h, h.act({ type: 'approve', workItemId: 1 }).find((action) => action.type === 'start-session'), 'launch-2');

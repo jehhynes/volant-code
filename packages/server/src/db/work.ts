@@ -130,7 +130,7 @@ const WORK_ITEM: Columns<WorkItem> = {
   id: number,
   ticketId: number,
   playbook: optionalText,
-  status: oneOf<WorkItemStatus>({ triaging: true, unstarted: true, queued: true, setup: true, running: true, 'awaiting-approval': true, finished: true, blocked: true, failed: true, done: true }),
+  status: oneOf<WorkItemStatus>({ triaging: true, unstarted: true, queued: true, setup: true, running: true, 'in-review': true, finished: true, blocked: true, failed: true, done: true }),
   taskPrompt: optionalText,
   warning: optionalText,
   error: optionalText,

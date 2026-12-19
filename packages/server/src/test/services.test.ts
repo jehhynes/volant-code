@@ -853,12 +853,12 @@ describe('Services', () => {
     // The flow never sees this report, so the server logs the refusal itself.
     expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', actor: 'session', sessionId: 's1', fact: { type: 'report', report: { kind: 'worktree', path: 'D:/elsewhere' } }, refused: 'D:/elsewhere is not a git worktree.' });
     // A request the server rejects keeps only the report's kind and short fields, never its prompt.
-    services.reports.refuse('s1', { sessionId: 's1', kind: 'approval', prompt: 'secret plan', summary: 'Fix', report: 7 }, 'Expected {…}.');
-    expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', sessionId: 's1', fact: { type: 'report', report: { kind: 'approval' } }, refused: 'Expected {…}.' });
+    services.reports.refuse('s1', { sessionId: 's1', kind: 'review', prompt: 'secret plan', summary: 'Fix', report: 7 }, 'Expected {…}.');
+    expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', sessionId: 's1', fact: { type: 'report', report: { kind: 'review' } }, refused: 'Expected {…}.' });
     expect(JSON.stringify(store.ticketHistory(1)!.events.at(-1))).not.toContain('secret plan');
     expect(await services.reports.report({ sessionId: 's9', kind: 'done' }, ...caller(store, 's9'))).toEqual({ refused: 'Unknown session s9.' });
-    expect(await services.reports.report({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:/wt/review.md' }, ...caller(store, 's1'))).toEqual({ refused: null });
-    expect(store.work.workItem(1)?.status).toBe('awaiting-approval');
+    expect(await services.reports.report({ sessionId: 's1', kind: 'review', prompt: '/publish', summary: 'Ready.', report: 'D:/wt/review.md' }, ...caller(store, 's1'))).toEqual({ refused: null });
+    expect(store.work.workItem(1)?.status).toBe('in-review');
     expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: '/publish', summary: 'Ready.', draft: '@1/review.md', state: 'none', approved: false });
     source.result = { tickets: [] };
     expect(await services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'))).toEqual({ refused: null });
