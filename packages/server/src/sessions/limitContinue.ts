@@ -71,7 +71,7 @@ export class LimitContinue {
           continue;
         }
 
-        const refused = this.ports.type(session.id, CONTINUE_TEXT, () => this.#stale(session.id, limit));
+        const refused = this.ports.type(session.id, CONTINUE_TEXT, () => this.#stale(session.id, limit, true));
 
         this.ports.log(`session ${session.id} continued after its usage limit, attempt ${limit.attempts + 1}${refused === null ? '' : `: ${refused}`}`);
         this.ports.send({ type: 'limit-attempt', sessionId: session.id, error: refused });
@@ -82,15 +82,17 @@ export class LimitContinue {
   }
 
   /**
-   * Why the server no longer continues a session after `limit`, or null while it still should: the session still waits on that limit, under the
-   * launch it was found in, as its work item's latest session, with the work item running, or as a child session of a work item not done; and
-   * its ticket not snoozed.
+   * Why the server no longer continues a session after `limit`, or null while it still should: the session still waits on that reading of the
+   * limit, under the launch it was found in, with no attempt since, as its work item's latest session, with the work item running, or as a child
+   * session of a work item not done; and its ticket not snoozed. The `queued` text of an attempt is checked when it is typed, after the attempt
+   * was recorded, so it allows that one attempt.
    */
-  #stale(sessionId: string, limit: SessionLimit): string | null {
+  #stale(sessionId: string, limit: SessionLimit, queued = false): string | null {
     const session = this.ports.sessions.session(sessionId);
     const item = session === null ? null : this.ports.work.workItem(session.workItemId);
+    const attempts = session?.rateLimit?.attempts;
 
-    if (session === null || item === null || !waitsOnLimit(session) || session.rateLimit?.at !== limit.at || session.rateLimit.nextAt !== limit.nextAt || (session.launchId ?? null) !== limit.launchId) {
+    if (session === null || item === null || !waitsOnLimit(session) || session.rateLimit?.at !== limit.at || (session.launchId ?? null) !== limit.launchId || (attempts !== limit.attempts && !(queued && attempts === limit.attempts + 1))) {
       return 'The session no longer waits on that usage limit.';
     }
 

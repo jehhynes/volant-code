@@ -874,7 +874,7 @@ describe('rate limits', () => {
     context.services.stop();
   });
 
-  it("passes a guard that refuses the typing once the session's limit or work item changed while it was queued", async () => {
+  it("passes a guard that allows the typing after its own attempt was recorded, and refuses it once a turn started while it was queued", async () => {
     const t = await heldWith([prompt, usage, wait]);
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
@@ -884,8 +884,9 @@ describe('rate limits', () => {
 
     const [guard] = t.guards;
 
-    // The attempt itself moved nextAt, so the queued typing's guard now refuses; so does a new turn.
-    expect(guard!()).toBe('The session no longer waits on that usage limit.');
+    // The attempt itself counted and moved nextAt; its queued typing still goes, as a harness checks the guard only when it types.
+    expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ attempts: 1 });
+    expect(guard!()).toBeNull();
     t.store.sessions.updateSession(t.id, { state: 'running' });
     expect(guard!()).toBe('The session no longer waits on that usage limit.');
     t.services.stop();

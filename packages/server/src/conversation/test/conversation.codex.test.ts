@@ -16,6 +16,8 @@ import { migrated } from '../../test/migrated.js';
 import { claudeService, questionsOf } from '../../test/claudeService.js';
 import { pageEventsOf } from './conversationFixtures.js';
 import { TURN_LOCK } from '@volant/domain/harnesses/models';
+import { limitAttempted } from '@volant/domain/transitions/observation';
+import { LimitContinue } from '../../sessions/limitContinue.js';
 import type { HarnessModels } from '@volant/shared/models';
 
 const recorded = JSON.parse(readFileSync(new URL('../../../../codex/src/test/fixtures/app-server.json', import.meta.url), 'utf8')) as { user: Json; reply: Json; question: Json };
@@ -295,6 +297,25 @@ describe('Codex conversation adapter and shared service',()=>{
     expect((await answerVia(p.service, answer)).status).toBe(409);
     p.emit(recorded.question);p.appServer.connection='2';
     expect((await answerVia(p.service, answer)).status).toBe(409);
+  });
+
+  it("types the continue text of a due usage-limit attempt as the thread's next turn, after the attempt itself was recorded",async()=>{
+    const p=setup();await p.service.poll();
+    p.store.sessions.updateSession('s1',{state:'failed',stateDetail:'rate_limit',rateLimit:{kind:'usage',window:null,resetsAt:null,exact:false,cli:false,message:null,since:0,at:0,launchId:'launch-1',attempts:0,nextAt:500}});
+    const limits=new LimitContinue({
+      sessions:{activeSessions:()=>p.store.sessions.activeSessions(),session:(id)=>p.store.sessions.session(id),sessionsFor:(id)=>p.store.sessions.sessionsFor(id)},
+      work:{workItem:(id)=>p.store.work.workItem(id),ticket:(id)=>p.store.work.ticket(id)},
+      holds:()=>true,
+      observe:async()=>({}),
+      type:(sessionId,text,guard)=>p.service.continueAfterLimit(sessionId,text,guard),
+      // As the flow applies limit-attempt: the attempt counts and moves the next one before the adapter types.
+      send:(event)=>{for(const step of limitAttempted(p.store.sessions.session(event.sessionId),1_000))if(step.type==='session')p.store.sessions.updateSession(step.sessionId,step.patch);},
+      now:()=>1_000,
+      log:()=>{},
+    });
+    await limits.run();
+    expect(p.store.sessions.session('s1')?.rateLimit).toMatchObject({attempts:1});
+    await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',expect.any(String),expect.stringContaining('Your usage limit has reset.'),[],undefined,expect.any(Function)));
   });
 
   it('gives a message back unsent when reserving the session fails',async()=>{

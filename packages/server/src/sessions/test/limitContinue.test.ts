@@ -54,7 +54,15 @@ describe('continuing after a usage limit', () => {
     expect(c.logs).toEqual(['session s1 continued after its usage limit, attempt 1: The session is busy.']);
     expect(c.typed[0]!.guard()).toBeNull();
 
-    c.stored.set('s1', session({ rateLimit: { ...LIMIT, nextAt: NOW + 60_000 } }));
+    // The attempt's own record, which counts it and moves the next one, leaves its text to be typed; a later attempt, a new reading of the
+    // limit or a launch the session switched to with its limit refuses it.
+    c.stored.set('s1', session({ rateLimit: { ...LIMIT, attempts: 1, nextAt: NOW + 300_000 } }));
+    expect(c.typed[0]!.guard()).toBeNull();
+    c.stored.set('s1', session({ rateLimit: { ...LIMIT, attempts: 2, nextAt: NOW + 600_000 } }));
+    expect(c.typed[0]!.guard()).toBe('The session no longer waits on that usage limit.');
+    c.stored.set('s1', session({ rateLimit: { ...LIMIT, at: NOW } }));
+    expect(c.typed[0]!.guard()).toBe('The session no longer waits on that usage limit.');
+    c.stored.set('s1', session({ launchId: 'launch-2', rateLimit: { ...LIMIT, launchId: 'launch-2' } }));
     expect(c.typed[0]!.guard()).toBe('The session no longer waits on that usage limit.');
     c.stored.set('s1', session());
     c.ticket.snoozed = true;
@@ -104,6 +112,20 @@ describe('continuing after a usage limit', () => {
     c = continuing([session()], {
       typedAt: async () => {
         c!.stored.set('s1', session({ state: 'running', stateDetail: null }));
+        return null;
+      },
+    });
+    await c.limits.run();
+    expect(c.typed).toEqual([]);
+    expect(c.sent).toEqual([]);
+  });
+
+  it('rechecks after the terminal read, so an attempt recorded meanwhile is not made again', async () => {
+    let c: ReturnType<typeof continuing> | null = null;
+
+    c = continuing([session()], {
+      typedAt: async () => {
+        c!.stored.set('s1', session({ rateLimit: { ...LIMIT, attempts: 1 } }));
         return null;
       },
     });
