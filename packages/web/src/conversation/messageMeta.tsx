@@ -35,16 +35,16 @@ export function stamped(timed: boolean, details: boolean, divider: boolean): boo
 }
 
 /**
- * The line: its marks on the left, a reply's Show more or Show less centred, and, when `shown`, its time at the right; with `hover`, a time
+ * The line: a reply's Show less first (`lead`), its marks, and, when `shown`, its time at the right; with `hover`, a time
  * not shown sits there while hovered, so the line is always drawn and keeps its room. Nothing with none.
  */
-export function MetaLine({ marks, center = null, at, shown, hover = false }: { marks: readonly (VNode | null)[]; center?: VNode | null; at: number; shown: boolean; hover?: boolean }) {
+export function MetaLine({ marks, lead = null, at, shown, hover = false }: { marks: readonly (VNode | null)[]; lead?: VNode | null; at: number; shown: boolean; hover?: boolean }) {
   const left = marks.filter((mark) => mark !== null);
 
-  return left.length === 0 && center === null && !shown && !hover ? null : (
+  return left.length === 0 && lead === null && !shown && !hover ? null : (
     <div class="meta">
+      {lead}
       {left.length === 0 ? null : <span class="meta-marks">{left}</span>}
-      {center}
       {shown ? <StampTime at={at} /> : hover ? <HoverTime at={at} /> : null}
     </div>
   );

@@ -18,6 +18,7 @@ function QuestionsFold({ fold, count, open, skipped, children }: { fold: string;
   return (
     <details class="fold questions-fold" data-fold={fold} open={open}>
       <summary tabIndex={skipped ? -1 : undefined}>
+        <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
         {`${count} question${count === 1 ? '' : 's'} — answer below`}
       </summary>
       <div class="was">{children}</div>

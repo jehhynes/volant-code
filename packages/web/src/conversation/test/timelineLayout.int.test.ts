@@ -83,19 +83,36 @@ function edges(page: Page, selector: string, text = false): Promise<Array<{ left
 }
 
 /** Selectors of what starts at the column's left edge as text, and of the surfaces that span the column. */
-const TEXTS = ['.reply > .body', '.still-open-title'];
+const TEXTS = ['.reply > .body', '.timeline > .note', 'p.notice'];
+/** Dividers: a centred label between two rules that reach the column's edges. */
+const DIVIDERS = ['.still-open-title', '.timeline > .day'];
+/** Controls whose box starts at the column's left edge: their chevron comes first. */
+const EDGE_CONTROLS = ['.earlier-items', '.questions-fold > summary'];
 const CARDS = ['.question-card.qc', '.artifact-open', '.request'];
 
 describe('the conversation column', () => {
   it('starts every item at the composer box and ends cards and bubbles at its right edge on a desktop', async () => {
-    const page = await open(1280, 900, '?end=permission');
+    const page = await open(1280, 900, '?end=permission&reason=Reconnecting');
     const [box] = await edges(page, '#composer .composer');
 
-    for (const selector of TEXTS) {
-      const found = await edges(page, selector, true);
+    for (const selector of [...TEXTS, ...EDGE_CONTROLS]) {
+      const found = await edges(page, selector, TEXTS.includes(selector));
 
       expect(found.length, selector).toBeGreaterThan(0);
       expect(new Set(found.map((one) => one.left)), selector).toEqual(new Set([box!.left]));
+    }
+
+    for (const selector of DIVIDERS) {
+      const boxes = await edges(page, selector);
+      const labels = await edges(page, selector, true);
+
+      expect(boxes.length, selector).toBeGreaterThan(0);
+      expect(new Set(boxes.map((one) => `${one.left} ${one.right}`)), selector).toEqual(new Set([`${box!.left} ${box!.right}`]));
+
+      for (const label of labels) {
+        expect(label.left, selector).toBeGreaterThan(box!.left);
+        expect(Math.abs(label.left + label.right - box!.left - box!.right), selector).toBeLessThanOrEqual(2);
+      }
     }
 
     for (const selector of CARDS) {
@@ -107,6 +124,36 @@ describe('the conversation column', () => {
 
     expect(new Set((await edges(page, '.message .box')).map((one) => one.right))).toEqual(new Set([box!.right]));
     expect(await page.locator('.reply .dot').count()).toBe(0);
+    await page.context().close();
+  });
+
+  it('shows no Show more on a folded reply until the keyboard focuses it, opens the reply by a click, and shows Show less first on its meta line', async () => {
+    const page = await open(1280, 900);
+    const [box] = await edges(page, '#composer .composer');
+    const reply = page.locator('.reply.folded').first();
+    const id = await reply.getAttribute('data-id');
+    const toggle = page.locator(`li[data-id="${id}"] > .meta > .reply-toggle`);
+    const size = () => toggle.evaluate((element) => { const rect = element.getBoundingClientRect(); return [Math.round(rect.width), Math.round(rect.height)]; });
+
+    // Folded: the control stays for the keyboard and assistive readers, named and collapsed, and draws nothing; hovering the reply shows none.
+    expect(await page.getByRole('button', { name: 'Show more', expanded: false }).count()).toBeGreaterThan(0);
+    expect(await size()).toEqual([1, 1]);
+    await reply.hover();
+    expect(await size()).toEqual([1, 1]);
+    // The keyboard's focus shows it, as a link at the column's left edge.
+    await toggle.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    expect(await toggle.evaluate((element) => element === document.activeElement && element.matches(':focus-visible'))).toBe(true);
+    expect((await size())[0]).toBeGreaterThan(40);
+    expect((await edges(page, `li[data-id="${id}"] > .meta > .reply-toggle`))[0]!.left).toBe(box!.left);
+    await page.locator('#composer textarea, #composer [contenteditable]').first().focus();
+    expect(await size()).toEqual([1, 1]);
+    // A click on the folded reply opens it; Show less shows without hover, first on the meta line.
+    await page.locator(`li[data-id="${id}"] .reply-fade`).click({ position: { x: 5, y: 5 } });
+    await page.mouse.move(0, 0);
+    expect(await toggle.evaluate((element) => [element.textContent, element.getAttribute('aria-expanded'), element.previousElementSibling === null, getComputedStyle(element).visibility])).toEqual(['Show less', 'true', true, 'visible']);
+    expect((await edges(page, `li[data-id="${id}"] > .meta > .reply-toggle`))[0]!.left).toBe(box!.left);
     await page.context().close();
   });
 

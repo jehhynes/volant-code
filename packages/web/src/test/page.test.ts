@@ -255,11 +255,11 @@ describe('drawing', () => {
     const fade = li.querySelector('.body > .reply-fade')!;
 
     expect(li.classList.contains('folded')).toBe(true);
-    // The fade is no control: Show more, a button centred on the meta line between the copy button and the time, opens the reply.
+    // The fade is no control: Show more, a button first on the meta line that only the keyboard's focus shows, opens the reply.
     expect([fade.getAttribute('role'), fade.getAttribute('tabindex')]).toEqual([null, null]);
     expect(fade.textContent).not.toMatch(/Show (more|the rest)/);
     const toggle = li.querySelector<HTMLButtonElement>(':scope > .meta > button.reply-toggle')!;
-    expect([toggle.textContent, toggle.getAttribute('aria-expanded'), toggle.previousElementSibling?.className]).toEqual(['Show more', 'false', 'meta-marks']);
+    expect([toggle.textContent, toggle.getAttribute('aria-expanded'), toggle.previousElementSibling?.className]).toEqual(['Show more', 'false', undefined]);
     // The details show in order after the primary response, hidden from screen readers; a link in them takes a click but no keyboard focus.
     const glimpse = fade.querySelector('.reply-fade-text')!;
     expect(glimpse.getAttribute('aria-hidden')).toBe('true');

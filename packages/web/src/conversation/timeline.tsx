@@ -229,7 +229,7 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
   }
 
   // Focused mode, with Fold reply details on: a reply shows its primary response first, then the first lines of its details fading out, and a
-  // click or a tap on it, or Show more on its meta line, opens it. The newest reply shows whole until a newer one comes. The primary response
+  // click or a tap on it opens it; the keyboard opens it with Show more, which shows only while it holds the keyboard's focus. The newest reply shows whole until a newer one comes. The primary response
   // keeps its place when the whole reply shows.
   // A reply with no [details] line is all primary response, question markup included, which shows no more than the text does.
   const passage = item.kind === 'reply' && item.primaryResponse !== null && item.primaryResponse.trim() !== '' ? stripQuestionMarkup(item.primaryResponse) : null;
@@ -269,7 +269,9 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
       actions.openReply(item.id);
     }
   };
-  // Show more opens a folded reply and Show less folds it again, centred on its meta line; it keeps the focus as it turns.
+  // Show less, first on an opened reply's meta line, folds it again. A folded reply shows no Show more, since the fold hides what is above the
+  // control and a click on the reply opens it (operator decision 2026-12-19); the same button, kept for the keyboard and assistive readers,
+  // shows only while it holds the keyboard's focus, and keeps the focus as it turns.
   const toggle = !more || (expanded && !reopenable) ? null : (
     <button type="button" class="reply-toggle" aria-expanded={expanded} onClick={() => {
       folding.current = expanded;
@@ -301,7 +303,7 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
       </MarkdownBody>
       <MetaLine
         marks={item.provisional ? [] : [<CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />, shown ? null : <HoverTime at={item.at} />]}
-        center={toggle}
+        lead={toggle}
         at={item.at}
         shown={shown}
       />
@@ -605,6 +607,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       {stillOpen.length === 0 ? null : <StillOpen keys={stillOpen} questions={links} data={state} canAnswer={canAnswer} />}
       {state.more ? (
         <button class="earlier-items" type="button" onClick={actions.earlier}>
+          <span class="codicon codicon-chevron-up" aria-hidden="true"></span>
           Show earlier messages
         </button>
       ) : null}

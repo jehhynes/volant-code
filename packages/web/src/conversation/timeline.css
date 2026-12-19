@@ -1,12 +1,12 @@
 /* The conversation's timeline (timeline.tsx): messages, replies, the day and state lines, Still open, a session's pending request and a
    terminal prompt. */
 /* The conversation's column is the composer's box (--vc-column): as wide as the width set on its sash (--chat-width, 940 px by default) less
-   the composer's side padding, and centred in the scroller as the box is, whatever the scrollbar's gutters take. Every item starts at its
-   left edge. It reaches into the scroller's padding by equal negative margins, so its margin box stays the scroller's content box and the
+   the composer's side padding, and centred in the scroller as the box is, whatever the scrollbar's gutters take. Every item but a divider's label starts
+   at its left edge. It reaches into the scroller's padding by equal negative margins, so its margin box stays the scroller's content box and the
    conversation never pans sideways. Where the composer is as wide as the screen, the column stops at the scroller's gutters, text keeps
    the scroller's padding (--vc-text-pad) and cards reach across it. */
-:is(.timeline, .still-open, .request, .earlier-items) { --vc-column: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad)); --vc-text-pad: max(0px, var(--vc-scroll-pad) - var(--vc-composer-pad)); box-sizing: border-box; width: var(--vc-column); max-width: none; margin-left: calc((100% - var(--vc-column)) / 2); margin-right: calc((100% - var(--vc-column)) / 2); }
-:is(.timeline, .still-open) { padding: 0 var(--vc-text-pad); }
+.timeline, .still-open, .request, .earlier-items, .pane-box > p.notice { --vc-column: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad)); --vc-text-pad: max(0px, var(--vc-scroll-pad) - var(--vc-composer-pad)); box-sizing: border-box; width: var(--vc-column); max-width: none; margin-left: calc((100% - var(--vc-column)) / 2); margin-right: calc((100% - var(--vc-column)) / 2); }
+.timeline, .still-open, .pane-box > p.notice { padding: 0 var(--vc-text-pad); }
 /* The gap above an item (--vc-row-gap): 12 px, 24 px where a turn or a day starts, 2 px inside a run of progress replies or session
    messages. */
 .timeline { list-style: none; margin-top: 0; margin-bottom: 0;
@@ -31,11 +31,6 @@
    under a message's bubble, and shows while the item is hovered or holds the focus. */
 .hover-time { flex: none; visibility: hidden; white-space: nowrap; cursor: default; }
 @media (hover: hover) { :is(.reply, .message, .from-session):is(:hover, :focus-within) .hover-time { visibility: visible; } }
-/* Show more and Show less show with the time and Copy, on hover or focus; a touch screen, with no hover, always shows them (operator decision
-   2026-12-14). A click on the folded text still opens it. */
-@media (hover: hover) and (pointer: fine) {
-  .reply:not(:hover, :focus-within) .reply-toggle { visibility: hidden; }
-}
 .meta-marks { display: flex; flex: 1 1 auto; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0; overflow: hidden; }
 .delivery.uncertain { color: var(--vc-warning); }
 /* A held message's reason may be long, so it shortens rather than pushing the time off the line. */
@@ -45,14 +40,12 @@
 .meta .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover { text-decoration: underline; } }
 }
-.day { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); color: var(--vc-muted); font-size: var(--vc-em-secondary);
+/* A divider: its label centred between two rules that reach the column's edges, the only centred thing in the conversation (operator
+   decision 2026-12-19). A handoff's divider has its harness in the text colour and links to the session before it. */
+:is(.day, .continued, .still-open-title) { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); color: var(--vc-muted); font-size: var(--vc-em-secondary); text-align: center;
   &::before, &::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
 }
-/* Where a handoff's session starts: a divider as the day's, its harness in the text colour, linking to the session before it. */
-.continued { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); color: var(--vc-muted); font-size: var(--vc-em-secondary); text-align: center;
-  &::before, &::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
-  & b { color: var(--vc-foreground); font-weight: var(--vc-weight-medium); }
-}
+.continued b { color: var(--vc-foreground); font-weight: var(--vc-weight-medium); }
 .continued-from { padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
   @media (hover: hover) { &:hover { text-decoration: underline; } }
   &:focus-visible { outline: 1px solid var(--vc-focus); }
@@ -73,7 +66,7 @@
      opens it, as Show more does. */
   &.folded > .body { cursor: pointer; }
 }
-.note { text-align: center; color: var(--vc-muted); font-size: var(--vc-em-detail); }
+.note { color: var(--vc-muted); font-size: var(--vc-em-detail); }
 /* A message from another session: one muted line at the reply's edge, as the turn's working line is, folded until opened (timeline.tsx
    SessionMessage): its chevron, its sender's icon, who sent it, its first line cut with an ellipsis, and its time at the right. */
 .timeline > li.from-session { padding-left: var(--vc-space); }
@@ -86,8 +79,6 @@
     & .codicon { flex: none; font-size: var(--vc-icon); }
     & > :is(.stamp, .hover-time) { margin-left: auto; padding-left: var(--vc-space); }
   }
-  & .fold-chevron { transition: transform 0.12s; }
-  & .from-fold[open] .fold-chevron { transform: rotate(90deg); }
   & .from-icon.finished { color: var(--vc-success); }
   & .from-icon.failed { color: var(--vc-error); }
   & .from-who { flex: none; color: var(--vc-foreground); }
@@ -116,15 +107,12 @@
    reply moves none of its lines. The box holds its details' margins and its first block has none, so the fade starts on text. The page measures
    the lines drawn (replyFade.ts) and sets where the first two end (--vc-fade-solid); 2lh holds until then. */
 .reply-more { display: flow-root; }
-/* A folded reply's meta line: its marks, then Show more or Show less centred between short muted lines, as a divider, then its time. */
-.meta:has(> .reply-toggle) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  & > .meta-marks { grid-column: 1; }
-  & > .stamp { grid-column: 3; justify-self: end; }
-}
-.reply-toggle { grid-column: 2; display: flex; align-items: center; gap: calc(var(--vc-space) * 2); min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: inherit; font: inherit; cursor: pointer;
-  &::before, &::after { content: ""; width: calc(var(--vc-space) * 6); height: 1px; background: currentColor; opacity: 0.5; }
+/* Show less: a link, first on an opened reply's meta line. On a folded reply the same button is Show more, off screen until the keyboard
+   focuses it, since a click on the reply opens it. */
+.reply-toggle { flex: none; min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 2px; }
-  @media (hover: hover) { &:hover { color: var(--vc-foreground); } }
+  @media (hover: hover) { &:hover { text-decoration: underline; } }
+  &[aria-expanded="false"]:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .reply-more-text > .reply-details:first-child > :first-child { margin-top: 0; }
 .reply-more-text > .reply-details:last-child > :last-child { margin-bottom: 0; }
@@ -135,13 +123,22 @@
 /* stylelint-disable-next-line color-no-hex, function-disallowed-list */
 .reply-fade { --vc-fade-from: var(--vc-fade-solid, 2lh); --vc-fade-curve: linear-gradient(to bottom, #000 var(--vc-fade-from), rgb(0 0 0 / 0.55) calc(var(--vc-fade-from) + 0.5lh), rgb(0 0 0 / 0.32) calc(var(--vc-fade-from) + 1lh), rgb(0 0 0 / 0.2) calc(var(--vc-fade-from) + 1.8lh), rgb(0 0 0 / 0.11) calc(var(--vc-fade-from) + 2.5lh), transparent calc(var(--vc-fade-from) + 3lh)); max-height: calc(var(--vc-fade-from) + 3lh); overflow: hidden; -webkit-mask-image: var(--vc-fade-curve); mask-image: var(--vc-fade-curve); }
 .reply-fade-text { user-select: none; }
-.fold > summary { cursor: pointer; color: var(--vc-muted); font-size: var(--vc-em-detail); }
-.earlier-items { display: block; margin-top: 0; margin-bottom: var(--vc-gap-stack); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-pill); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); padding: calc(var(--vc-space) * 0.25) var(--vc-button-padding-x-compact); cursor: pointer; min-height: var(--vc-target, auto);
-  @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
+/* A fold that opens text under it: a chevron at the column's left edge, right when closed and down when open, then its label. The chevron
+   marks nothing else in the conversation (operator decision 2026-12-19). */
+.fold > summary { display: flex; align-items: center; gap: var(--vc-gap-icon); cursor: pointer; color: var(--vc-muted); font-size: var(--vc-em-detail); list-style: none;
+  &::-webkit-details-marker { display: none; }
+  & .fold-chevron { flex: none; font-size: var(--vc-icon); transition: transform 0.12s; }
 }
-/* Questions carried past retention, at the top of the conversation with no reply above them, set off from the timeline under them. */
-.still-open { margin-top: 0; margin-bottom: var(--vc-gap-section); padding-bottom: var(--vc-gap-section); border-bottom: 1px solid var(--vc-raised-border); }
-.still-open-title { margin: 0; font-size: var(--vc-em-secondary); font-weight: var(--vc-weight-strong); }
+.fold[open] > summary .fold-chevron { transform: rotate(90deg); }
+.questions-fold > summary { min-height: var(--vc-target, auto); }
+/* Show earlier messages: a link at the column's left edge, its chevron pointing up to where they come. */
+.earlier-items { display: flex; align-items: center; gap: var(--vc-gap-icon); margin-top: 0; margin-bottom: var(--vc-gap-stack); border: none; background: transparent; color: var(--vc-link); padding: 0 var(--vc-text-pad); font: inherit; font-size: var(--vc-em-detail); text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
+  & .codicon { flex: none; color: var(--vc-muted); font-size: var(--vc-icon); }
+  @media (hover: hover) { &:hover { text-decoration: underline; } }
+}
+/* Questions carried past retention, at the top of the conversation with no reply above them, under a divider of their own. */
+.still-open { margin-top: 0; margin-bottom: var(--vc-gap-section); }
+.still-open-title { margin: 0; font-weight: normal; }
 .working {
   &.waiting .codicon { color: var(--vc-warning); }
   &.waiting .working-label { font-weight: var(--vc-weight-medium); }
