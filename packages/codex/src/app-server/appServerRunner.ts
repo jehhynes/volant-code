@@ -160,7 +160,12 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
         return;
       }
       let state: { state: LiveState; detail: string | null } | null = null;
-      if (event['method'] === 'thread/status/changed') state = threadState(object(params['status']));
+      if (event['method'] === 'thread/status/changed') {
+        state = threadState(object(params['status']));
+        // Codex sets systemError as a turn fails, just before the turn's own turn/completed names the error and any usage limit. It is the
+        // failure only after a turn known to have ended well; otherwise the turn's own end, or a roster read of its last turn, says why.
+        if (state?.detail === SYSTEM_ERROR && this.#states.get(session.id)?.state !== 'idle') return;
+      }
       if (event['method'] === 'turn/started') state = { state: 'running', detail: null };
       let limit: LimitReading | undefined;
       if (event['method'] === 'turn/completed') {
@@ -576,9 +581,12 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
         // An unknown status is not observed: the session neither ends nor changes state.
         if (read === null) { unobserved.push(session.id); continue; }
         let state = read;
-        // A status notification can say idle after a failed turn; the turn's explicit failure takes precedence.
+        // A status can say idle after a failed turn, and says systemError for any failed turn; the turn's explicit failure takes precedence.
         let last = this.#states.get(session.id);
-        if (state.state === 'idle' && (last === undefined || this.#stateGeneration.get(session.id) !== this.deps.appServer.generation)) {
+        const systemError = read.detail === SYSTEM_ERROR;
+        const known = last !== undefined && this.#stateGeneration.get(session.id) === this.deps.appServer.generation;
+        // A failure the status alone gave names no turn, so the last turn is read for one that does.
+        if ((state.state === 'idle' && !known) || (systemError && !(known && last?.state === 'failed' && last.detail !== SYSTEM_ERROR))) {
           const result = await this.deps.appServer.request('thread/turns/list', { threadId: session.nativeSessionId, sortDirection: 'desc', itemsView: 'notLoaded', limit: 1 });
           const tail = Array.isArray(result['data']) ? object(result['data'][0]) : null;
           last = undefined;
@@ -590,9 +598,11 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
             // The listed turn read no limit, so the failure replays as one only from a later turn's reading.
             this.#limits.delete(session.id);
             if (tail?.['status'] === 'failed' || tail?.['status'] === 'interrupted') last = { state: 'failed', detail: String(object(tail['error'])['message'] ?? 'The turn was interrupted.') };
+            // A turn still in progress has not failed yet; its turn/completed or a later read settles it.
+            else if (systemError && tail?.['status'] === 'inProgress') last = { state: 'running', detail: null };
           }
         }
-        if (state.state === 'idle' && last?.state === 'failed') state = last;
+        if ((state.state === 'idle' || systemError) && (last?.state === 'failed' || (systemError && last?.state === 'running'))) state = last!;
         this.#states.set(session.id, state);
         this.#stateGeneration.set(session.id, this.deps.appServer.generation);
         // A failed turn replays its limit only from the reading `turnLimit` gave it, live or listed, never from its detail's text.
@@ -731,9 +741,12 @@ function unsent(error: unknown): AppServerError {
 
 export function items(turn: Json): Json[] { return Array.isArray(turn['items']) ? turn['items'].map(object) : []; }
 
+/** A thread's `systemError` status, which Codex sets when a turn fails, as the detail of a failure no turn names. */
+export const SYSTEM_ERROR = 'Codex reported a system error.';
+
 /** A thread's state from its status; null for a status type Codex did not document, which says nothing about the thread. */
 export function threadState(status: Json): { state: LiveState; detail: string | null } | null {
-  if (status['type'] === 'systemError') return { state: 'failed', detail: 'Codex reported a system error.' };
+  if (status['type'] === 'systemError') return { state: 'failed', detail: SYSTEM_ERROR };
   if (status['type'] === 'idle' || status['type'] === 'notLoaded') return { state: 'idle', detail: null };
   if (status['type'] !== 'active') return null;
   const flags = Array.isArray(status['activeFlags']) ? status['activeFlags'] : [];

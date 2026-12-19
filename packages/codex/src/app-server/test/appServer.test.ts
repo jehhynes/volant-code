@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events';
 import { AppServer, AppServerError, daemonEnvironment, lines, object, pingSocket, PONG_TIMEOUT_MS, writeSocket } from '../appServer.js';
 import type WebSocket from 'ws';
 import type { Json } from '../appServer.js';
-import { AppServerRunner, permissionOptions, threadState } from '../appServerRunner.js';
+import { AppServerRunner, permissionOptions, SYSTEM_ERROR, threadState } from '../appServerRunner.js';
 import type { Session } from '@volant/domain/model';
 import type { StartAction } from '@volant/domain/contract/harness';
 import { PERMISSION_PROMPT } from '../../view.js';
@@ -508,6 +508,71 @@ describe('Codex app-server runner', () => {
     expect(await p.runner.observe([p.session])).toEqual({ sessions: [{ sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ resetsAt: 9_000_000 }) }] });
   });
 
+  it("takes a turn refused at a usage limit from its turn/completed, not from the systemError status Codex sets just before it", async () => {
+    let status = 'idle';
+    const p = setup((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } } : method === 'thread/turns/list' ? { data: [] } : { thread: { id: 'thread-1', status: { type: status } } });
+    await p.runner.start(p.action); p.session.state = 'running';
+    const usage = { message: "You've hit your usage limit.", codexErrorInfo: 'usageLimitExceeded' };
+    // Codex 0.178.0's order for a refused turn (docs/research/codex.md M204).
+    p.emit({ method: 'thread/status/changed', params: { threadId: 'thread-1', status: { type: 'active', activeFlags: [] } } });
+    p.emit({ method: 'turn/started', params: { threadId: 'thread-1', turn: { id: 't1', status: 'inProgress' } } });
+    p.emit({ method: 'account/rateLimits/updated', params: { rateLimits: { limitId: 'codex', primary: { usedPercent: 100, resetsAt: 7_200, windowDurationMins: 300 } } } });
+    p.emit({ method: 'thread/status/changed', params: { threadId: 'thread-1', status: { type: 'systemError' } } });
+    p.emit({ method: 'error', params: { threadId: 'thread-1', turnId: 't1', willRetry: false, error: usage } });
+    p.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: 't1', status: 'failed', error: usage } } });
+    expect(p.state.mock.calls.filter(([, , detail]) => detail === SYSTEM_ERROR)).toEqual([]);
+    expect(p.state).toHaveBeenLastCalledWith('s1', 'failed', 'rate_limit', expect.objectContaining({ kind: 'usage', resetsAt: 7_200_000 }));
+    const calls = p.state.mock.calls.length;
+
+    // A systemError after the turn's own failure keeps that failure and its limit, heard or read.
+    p.emit({ method: 'thread/status/changed', params: { threadId: 'thread-1', status: { type: 'systemError' } } });
+    expect(p.state).toHaveBeenCalledTimes(calls);
+    status = 'systemError';
+    expect(await p.runner.observe([p.session])).toEqual({ sessions: [{ sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ resetsAt: 7_200_000 }) }] });
+  });
+
+  it("leaves a systemError heard before any state of the thread to the roster read, which takes the last turn's limit", async () => {
+    const p = setup((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } } : method === 'thread/turns/list' ? { data: [{ status: 'failed', error: { message: 'Usage limit.', codexErrorInfo: 'usageLimitExceeded' } }] } : { thread: { id: 'thread-1', status: { type: 'systemError' } } });
+    await p.runner.start(p.action); p.session.state = 'running';
+    p.emit({ method: 'thread/status/changed', params: { threadId: 'thread-1', status: { type: 'systemError' } } });
+    expect(p.state).not.toHaveBeenCalled();
+    expect(await p.runner.observe([p.session])).toEqual({ sessions: [{ sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ kind: 'usage' }) }] });
+  });
+
+  it("reads the last turn again when only a systemError status said the thread failed", async () => {
+    let tail: Json = { status: 'completed' };
+    const p = setup((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } } : method === 'thread/turns/list' ? { data: [tail] } : { thread: { id: 'thread-1', status: { type: 'systemError' } } });
+    await p.runner.start(p.action); p.session.state = 'running';
+    expect((await p.runner.observe([p.session]))).toEqual({ sessions: [{ sessionId: 's1', state: 'failed', detail: SYSTEM_ERROR }] });
+    tail = { status: 'failed', error: { message: 'Usage limit.', codexErrorInfo: 'usageLimitExceeded' } };
+    expect((await p.runner.observe([p.session]))).toEqual({ sessions: [{ sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ kind: 'usage' }) }] });
+  });
+
+  it('fails a session on a systemError outside a turn', async () => {
+    const p = setup(); await p.runner.start(p.action); p.session.state = 'idle';
+    p.emit({ method: 'turn/started', params: { threadId: 'thread-1', turn: { id: 't1', status: 'inProgress' } } });
+    p.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: 't1', status: 'completed' } } });
+    p.emit({ method: 'thread/status/changed', params: { threadId: 'thread-1', status: { type: 'systemError' } } });
+    expect(p.state).toHaveBeenLastCalledWith('s1', 'failed', SYSTEM_ERROR);
+  });
+
+  it("reads a systemError thread's last turn: its limit, its error, a turn still in progress, else the system error", async () => {
+    const read = async (tail: Json, running = false) => {
+      const p = setup((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } } : method === 'thread/turns/list' ? { data: [tail] } : { thread: { id: 'thread-1', status: { type: 'systemError' } } });
+      await p.runner.start(p.action); p.session.state = 'running';
+      // A read between the status and its turn/completed, as the roster's, lists the turn although the live state says it runs.
+      if (running) p.emit({ method: 'turn/started', params: { threadId: 'thread-1', turn: { id: 't1', status: 'inProgress' } } });
+      const observed = await p.runner.observe([p.session]);
+      return 'sessions' in observed ? observed.sessions : observed;
+    };
+
+    expect(await read({ status: 'failed', error: { message: 'Usage limit.', codexErrorInfo: 'usageLimitExceeded' } })).toEqual([{ sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ kind: 'usage' }) }]);
+    expect(await read({ status: 'failed', error: { message: 'Usage limit.', codexErrorInfo: 'usageLimitExceeded' } }, true)).toEqual([{ sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ kind: 'usage' }) }]);
+    expect(await read({ status: 'failed', error: { message: 'The model is unavailable.' } })).toEqual([{ sessionId: 's1', state: 'failed', detail: 'The model is unavailable.' }]);
+    expect(await read({ status: 'inProgress' }, true)).toEqual([{ sessionId: 's1', state: 'running', detail: null }]);
+    expect(await read({ status: 'completed' })).toEqual([{ sessionId: 's1', state: 'failed', detail: SYSTEM_ERROR }]);
+  });
+
   it("takes a failed turn whose error says rate_limit with no limit Codex names as a failure, whether it is heard or listed", async () => {
     const error = { message: 'rate_limit' };
     const live = setup(); await live.runner.start(live.action); live.session.state = 'running';
@@ -578,7 +643,7 @@ describe('Codex app-server runner', () => {
     expect(permissionOptions('acceptEdits')).toEqual({ approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: 'workspace-write', config: network(false) });
     expect(permissionOptions('auto')).toEqual({ approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write', config: network(true) });
     expect(permissionOptions('bypassPermissions')).toEqual({ approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'danger-full-access' });
-    expect(threadState({type:'systemError'})).toEqual({state:'failed',detail:'Codex reported a system error.'});
+    expect(threadState({type:'systemError'})).toEqual({state:'failed',detail:SYSTEM_ERROR});
     expect(threadState({type:'active',activeFlags:['waitingOnApproval']})).toEqual({state:'waiting',detail:PERMISSION_PROMPT});
     expect(threadState({type:'active',activeFlags:['waitingOnUserInput']})).toEqual({state:'waiting',detail:null});
     expect(threadState({type:'active'})).toEqual({state:'running',detail:null});

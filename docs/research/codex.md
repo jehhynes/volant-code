@@ -16,6 +16,7 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - [M193. Switching a thread's model, effort and tier with turn/start, 2026-12-12](#m193-switching-a-threads-model-effort-and-tier-with-turnstart-2026-12-12)
 - [M199. A thread's own shell variable, and when a resume applies it, 2026-12-15](#m199-a-threads-own-shell-variable-and-when-a-resume-applies-it-2026-12-15)
 - [M203. A daemon restart or update under an open proxy connection, 2026-12-19](#m203-a-daemon-restart-or-update-under-an-open-proxy-connection-2026-12-19)
+- [M204. What the app-server sends for a turn refused at a usage limit, 2026-12-19](#m204-what-the-app-server-sends-for-a-turn-refused-at-a-usage-limit-2026-12-19)
 
 ## M42. Codex triage
 
@@ -160,3 +161,12 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - **Built client:** with the fix, a runner start 2 s after `daemon restart` reported one loss, logged it, and returned a thread on a new connection; a send to the earlier thread after a second restart went `thread/resume`, then `turn/start`, on a new connection. Without it the same start failed with the error above.
 - **Not verified:** the pid-update-loop's own schedule, which was not waited for; Windows and macOS; a restart while a turn runs.
 - **Current use:** `AppServer.ready` pings a connection quiet for over a second before each request and replaces one found lost; the runner judges joins and credentials after it, refuses unsent a request whose connection was replaced after that, and rejoins a thread joined on an earlier connection before sending to it ([appServer.ts](../../packages/codex/src/app-server/appServer.ts), [appServerRunner.ts](../../packages/codex/src/app-server/appServerRunner.ts)). Evidence: `.wip/codex-daemon-reconnect/`.
+
+## M204. What the app-server sends for a turn refused at a usage limit, 2026-12-19
+
+- **Versions:** Codex CLI 0.178.0, Linux.
+- **Why:** in live acceptance on 2026-12-19 ([acceptance-runs.md](acceptance-runs.md), session review gate) every Codex turn of a sign-in at its usage limit blocked its work item with "The turn failed: Codex reported a system error..", while the row promised retries that never came.
+- **Method:** `codex app-server` over stdio with a scratch `CODEX_HOME` whose `model_provider` pointed at a local server answering every `POST /v1/responses` with 429 `{"error":{"type":"usage_limit_reached",…}}` and `x-codex-primary-used-percent: 100`; two turns on one thread. No sign-in, daemon or folder of the operator was used.
+- **Result:** for each turn, within 4 ms: `thread/status/changed` `active`, `turn/started`, `account/rateLimits/updated` (primary at 100% with its `resetsAt`), `thread/status/changed` `{type: "systemError"}`, `error` (`codexErrorInfo: "usageLimitExceeded"`, `willRetry: false`, text "You’ve hit your usage limit. … try again at 2:37 PM."), then `turn/completed` with `status: "failed"` and the same error. `thread/read` afterwards still answers `status.type: "systemError"`; the next `turn/start` runs normally.
+- **Current use:** the runner takes a heard `systemError` status as the failure only after a turn known to have ended well, so the turn's `turn/completed` gives the failure and its limit, and a roster read of a thread in `systemError` reads its last turn (`packages/codex/src/app-server/appServerRunner.ts`).
+

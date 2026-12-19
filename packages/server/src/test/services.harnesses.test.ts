@@ -382,6 +382,83 @@ describe('Codex sessions with a release pending', () => {
   });
 });
 
+describe('a Codex thread at its usage limit', () => {
+  it('keeps the work item running through the systemError Codex sets before the turn fails, and continues the thread at the due attempt', async () => {
+    let now = T0;
+    let store: Store | null = null;
+    let services: Services | null = null;
+    let deliver = (_message: Json): void => undefined;
+    const unexpected: string[] = [];
+    const turns: Json[] = [];
+    // The thread's status stays systemError after the refused turn, as Codex 0.178.0's does (docs/research/codex.md M204).
+    const answers: Record<string, (params: Json) => Json> = {
+      initialize: () => ({}),
+      'thread/start': () => ({ thread: { id: 's1-thread' } }),
+      'thread/name/set': () => ({}),
+      'turn/start': (params) => (turns.push(params), { turn: { id: `t${turns.length}`, status: 'inProgress' } }),
+      'thread/read': () => ({ thread: { id: 's1-thread', status: { type: 'systemError' } } }),
+      'thread/resume': () => ({ thread: { id: 's1-thread', status: { type: 'systemError' } } }),
+      'thread/turns/list': () => ({ data: [] }),
+    };
+    const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => {
+      deliver = receive;
+      return {
+        close: () => {},
+        ping: async () => true,
+        send(message) {
+          if (message['id'] === undefined || message['method'] === undefined) return;
+          const method = String(message['method']);
+          const answer = answers[method];
+          if (answer === undefined) unexpected.push(method);
+          void Promise.resolve().then(() => receive(answer === undefined ? { id: message['id'], error: { code: -32601, message: `unexpected ${method}` } } : { id: message['id'], result: answer(message['params'] as Json) }));
+        },
+      };
+    } });
+    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail, limit) => { services!.flow.send({ type: 'state-observed', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }); }, now: () => now });
+    const h = setup(config({ harness: 'codex' }), () => now, { codexAppServer });
+    store = h.store;
+    services = h.services;
+    const pageScopes = new PageScopes({ store: { workItem: (id) => h.store.work.workItem(id), ticket: (id) => h.store.work.ticket(id), sessionsFor: (workItemId) => h.store.sessions.sessionsFor(workItemId), worktreesFor: (ticketId) => h.store.work.worktreesFor(ticketId), worktreePick: (workItemId) => h.store.pageState.worktreeView(workItemId).pick }, newKey: () => 'k' });
+    const service = claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),
+      activity: h.activity,
+      store: h.store,
+      pageScopes,
+      pageEvents: new PageEvents({ isPage: (key) => pageScopes.isPage(key), now: () => now }),
+      projectsDir: join(home, 'projects'),
+      claudeConfig: join(home, '.claude.json'),
+      screen: async () => null,
+      input: { reserve: async () => ({ current: () => true, release: () => {} }), write: async () => ({ rev: 0 }), cannotType: () => null },
+      now: () => now,
+      newId: () => `n${Math.random()}`,
+      log: () => {},
+      adapters: (_changed, sink) => new Map([['codex', new CodexConversationAdapter({ appServer, runner: codexAppServer, store: h.store, sessionByNativeId: (id) => h.store.sessions.sessionByNativeId(id, 'codex'), sink, now: () => now, log: () => {}, viewChanged: () => service.sessionsChanged() })]]),
+    });
+    h.services.flow.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id), continueAfterLimit: (id, text, guard) => service.continueAfterLimit(id, text, guard) });
+    h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: join(home, 'repo') });
+    await h.activity.settled();
+    const item = h.store.sessions.session('s1')!.workItemId;
+    h.store.work.updateWorkItem(item, { playbook: 'dev:develop' });
+
+    const usage = { message: "You've hit your usage limit.", codexErrorInfo: 'usageLimitExceeded' };
+    const params = { threadId: 's1-thread' };
+    deliver({ method: 'thread/status/changed', params: { ...params, status: { type: 'active', activeFlags: [] } } });
+    deliver({ method: 'turn/started', params: { ...params, turn: { id: 't1', status: 'inProgress' } } });
+    deliver({ method: 'thread/status/changed', params: { ...params, status: { type: 'systemError' } } });
+    deliver({ method: 'error', params: { ...params, turnId: 't1', willRetry: false, error: usage } });
+    deliver({ method: 'turn/completed', params: { ...params, turn: { id: 't1', status: 'failed', error: usage } } });
+    await h.activity.settled();
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', attempts: 0 } });
+    expect(h.store.work.workItem(item)).toMatchObject({ status: 'running', error: null });
+
+    now = h.store.sessions.session('s1')!.rateLimit!.nextAt;
+    await h.services.limits.run();
+    await vi.waitFor(() => expect(turns.at(-1)).toMatchObject({ threadId: 's1-thread', input: [{ type: 'text', text: expect.stringContaining('Your usage limit has reset.') }] }));
+    expect(h.store.sessions.session('s1')?.rateLimit).toMatchObject({ attempts: 1 });
+    expect(unexpected).toEqual([]);
+    h.services.stop(); await service.stop(); h.store.close(); appServer.close();
+  });
+});
+
 describe('Codex turn ends during a failed restart onto a new build', () => {
   /**
    * A started Codex app-server session s1 in its first turn, whose conversation the server has not read yet; `during` ends the turn while the server is
