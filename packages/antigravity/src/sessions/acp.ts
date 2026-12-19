@@ -21,6 +21,10 @@ const items = (v: unknown): Json[] => (Array.isArray(v) ? v.map(obj) : []);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const current = (options: unknown, key: string) => str(items(options).find((one) => one['id'] === key)?.['currentValue']);
 
+/** `agy` 1.6.1 listed no `auto` on Linux where AppArmor blocks its terminal sandbox; it names the sandbox, admin controls or rollout as the cause (AG36). */
+export const NO_AUTO =
+  "Antigravity does not offer Auto on this computer: Auto needs Antigravity's terminal sandbox, and Google may not have enabled it for this account. Choose Accept edits or Bypass permissions.";
+
 type Pending = { id: string | number; call: string; seq: number; card?: PermissionRequest; question?: NativeRequest; properties: Json; busy: boolean };
 
 /** One ACP process per launch. The holder retains unanswered requests across server restarts. */
@@ -116,7 +120,7 @@ export class AgyAcp {
 
   async setPermissionMode(mode: string) {
     if (this.cards().length) throw new Error('Answer the permission prompt first.');
-    if (this.modes !== null && !this.modes.includes(mode)) throw new Error(`Antigravity does not offer permission mode ${mode} here.`);
+    if (this.modes !== null && !this.modes.includes(mode)) throw new Error(mode === 'auto' ? NO_AUTO : `Antigravity does not offer permission mode ${mode} here.`);
     if (this.permissionMode === mode) return;
     const result = await this.#call('session/set_config_option', { sessionId: this.conversation, configId: 'mode', value: mode });
     const confirmed = current(result['configOptions'], 'mode');

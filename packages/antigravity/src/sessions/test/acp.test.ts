@@ -111,15 +111,30 @@ describe('Antigravity ACP', () => {
     expect(pipe.marker()?.observed?.state).toBe('idle');
     observer.close();
   });
-  it('refuses an unavailable permission mode before sending a prompt', async () => {
+  it.each([
+    ['session/new', ''],
+    ['session/resume', 'conv'],
+  ])('refuses Auto where %s does not offer it, saying what to choose, before any mode change', async (method, conversation) => {
     const t = peer();
-    const pipe = new AgyAcp(t.holder, 's', 'launch', '', () => 0);
+    const pipe = new AgyAcp(t.holder, 's', 'launch', conversation, () => 0);
     await pipe.follow();
     const start = pipe.start('/work', 'auto', 'gemini-4-carbon-low');
     await t.reply('initialize', { protocolVersion: 1 });
-    await t.reply('session/new', opened);
-    await expect(start).rejects.toThrow('does not offer permission mode auto');
-    expect(t.writes).toHaveLength(2);
+    await t.reply(method, opened);
+    await expect(start).rejects.toThrow(/does not offer Auto on this computer: Auto needs Antigravity's terminal sandbox.*Choose Accept edits or Bypass permissions\./);
+    expect(t.writes.map((one) => one.method)).toEqual(['initialize', method]);
+  });
+  it('selects Auto where agy offers it', async () => {
+    const t = peer();
+    const pipe = new AgyAcp(t.holder, 's', 'launch', '', () => 0);
+    await pipe.follow();
+    const start = pipe.start('/work', 'auto', 'gemini-4-neon-high');
+    await t.reply('initialize', { protocolVersion: 1 });
+    await t.reply('session/new', { ...opened, modes: { currentModeId: 'default', availableModes: [...opened.modes.availableModes, { id: 'auto' }] } });
+    await t.reply('session/set_config_option', { configOptions: [{ id: 'mode', currentValue: 'auto' }] });
+    await start;
+    expect(t.writes.at(-1)).toMatchObject({ method: 'session/set_config_option', params: { configId: 'mode', value: 'auto' } });
+    expect(pipe.permissionMode).toBe('auto');
   });
   it('keeps the last confirmed permission mode on refusal and leaves a pending request open', async () => {
     const t = peer();
