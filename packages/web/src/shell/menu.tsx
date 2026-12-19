@@ -24,6 +24,25 @@ export function placeInView(anchor: HTMLElement): void {
   placeMenus(anchor, { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, (menu) => parseFloat(getComputedStyle(menu as unknown as Element).maxWidth) || MENU_MAX_WIDTH);
 }
 
+/** How far a strip card keeps from the viewport's top and bottom. */
+const STRIP_CARD_MARGIN = 8;
+
+/**
+ * Places a gauge's card (`selector` under `anchor`) to the icon strip's right, fixed in the viewport since the strip scrolls and would clip it:
+ * its bottom at the anchor's while it fits above, else moved down into the room under the anchor, scrolling only once taller than the viewport.
+ */
+export function placeStripCard(anchor: HTMLElement, selector: string): void {
+  const card = anchor.querySelector<HTMLElement>(selector);
+
+  if (card === null) return;
+  const box = anchor.getBoundingClientRect();
+  const view = document.documentElement.clientHeight;
+
+  card.style.left = `${Math.round(box.right + 6)}px`;
+  card.style.maxHeight = `${Math.max(0, view - STRIP_CARD_MARGIN * 2)}px`;
+  card.style.bottom = `${Math.max(STRIP_CARD_MARGIN, Math.min(Math.round(view - box.bottom), Math.floor(view - STRIP_CARD_MARGIN - card.getBoundingClientRect().height)))}px`;
+}
+
 /**
  * Moves the focus to the next enabled row of `rows` for ArrowDown, the one before for ArrowUp, stopping at either end; from outside them, to the
  * first or last. False where none is enabled.

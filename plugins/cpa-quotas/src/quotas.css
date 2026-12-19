@@ -25,7 +25,7 @@
   &.brand-antigravity { color: light-dark(#1A73E8, #8AB4F8); }
 }
 
-/* The flyout card: to the strip's right, its bottom at the widget's (placeCard), scrolling once taller than the room above. */
+/* The flyout card: to the strip's right, its bottom at the widget's while it fits, else lower (placeStripCard). */
 .menu.quota-card { position: fixed; top: auto; width: 380px; max-width: calc(100vw - 64px); padding: var(--vc-space) 0; font-size: var(--vc-text-body); }
 .quota-card-head { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.25) calc(var(--vc-space) * 2) var(--vc-space) calc(var(--vc-space) * 3); }
 .quota-card-title { display: flex; align-items: baseline; gap: calc(var(--vc-space) * 1.5); min-width: 0; font-weight: var(--vc-weight-strong); }

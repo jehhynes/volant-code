@@ -7,6 +7,6 @@ export { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, us
 export { jsx, jsxs } from 'preact/jsx-runtime';
 export { MachineIcon } from '../connection/machineIcon.js';
 export { environmentName } from '../connection/environment.js';
-export { Menu, MenuButton, MenuRow } from '../shell/menu.js';
+export { Menu, MenuButton, MenuRow, placeStripCard } from '../shell/menu.js';
 export { useSlice } from '../shell/store.js';
 export { copyText } from '../shell/clipboard.js';

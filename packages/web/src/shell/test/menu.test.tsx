@@ -4,7 +4,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
-import { Menu, MenuButton } from '../menu.js';
+import { Menu, MenuButton, placeStripCard } from '../menu.js';
 
 describe('Menu', () => {
   it('places the open menu again when rows its own state adds change its content, so it grows to them before it scrolls', async () => {
@@ -53,6 +53,36 @@ describe('Menu', () => {
     expect([press('.label'), press('.level')]).toEqual([false, true]);
     render(null, host);
     host.remove();
+  });
+});
+
+describe('placeStripCard', () => {
+  /** The card's style in an 800 px viewport, its anchor's bottom at 650 px and its right at 48 px, for a card `height` tall. */
+  function placed(height: number): { left: string; bottom: string; maxHeight: string } {
+    const anchor = document.createElement('div');
+    const card = anchor.appendChild(document.createElement('div'));
+
+    card.className = 'card';
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800);
+    vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue({ bottom: 650, right: 48 } as DOMRect);
+    vi.spyOn(card, 'getBoundingClientRect').mockReturnValue({ height } as DOMRect);
+    placeStripCard(anchor, '.card');
+    vi.restoreAllMocks();
+    return { left: card.style.left, bottom: card.style.bottom, maxHeight: card.style.maxHeight };
+  }
+
+  it("keeps the card's bottom at the anchor's while it fits above", () => {
+    expect(placed(400)).toEqual({ left: '54px', bottom: '150px', maxHeight: '784px' });
+  });
+
+  it('moves a card taller than the room above down into the room under the anchor, before it scrolls', () => {
+    expect(placed(700)).toEqual({ left: '54px', bottom: '92px', maxHeight: '784px' });
+    // A fractional height rounds the bottom down, so the card's top stays 8 px or more from the viewport's.
+    expect(placed(700.4).bottom).toBe('91px');
+  });
+
+  it('keeps a card taller than the viewport 8 px from its bottom, where it scrolls', () => {
+    expect(placed(1200).bottom).toBe('8px');
   });
 });
 

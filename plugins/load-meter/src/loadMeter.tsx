@@ -2,7 +2,7 @@
 // only, and what shows them: the icon strip's dials, the card it opens, Server's load line and the notes in Server's environment picker.
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { MachineIcon, Menu, useSlice } from '@volant/page';
+import { MachineIcon, Menu, placeStripCard, useSlice } from '@volant/page';
 import type { EnvironmentChoice } from '../../../packages/web/src/connection/dialogEnvironment.js';
 import type { PluginSlice, PluginState } from '../../../packages/web/src/plugins/pluginPages.js';
 import { busiest, cpuOf, KEPT, loadLevel, ramOf, withSample } from './loadLevels.js';
@@ -162,21 +162,6 @@ function why(row: LoadRow): string | null {
   return row.state === 'off' ? 'Not reached' : row.state === 'older' ? `Load not reported: ${row.name} runs an older Volant Code. Update Volant Code on ${row.name}.` : row.state === 'waiting' ? 'No reading yet.' : null;
 }
 
-/**
- * Places the card to the strip's right, its bottom at the meter's, as tall as the room above allows: fixed in the viewport, since the strip
- * scrolls and would clip it.
- */
-function placeCard(anchor: HTMLElement): void {
-  const card = anchor.querySelector<HTMLElement>('.load-card');
-  const box = anchor.getBoundingClientRect();
-
-  if (card !== null) {
-    card.style.left = `${Math.round(box.right + 6)}px`;
-    card.style.bottom = `${Math.round(document.documentElement.clientHeight - box.bottom)}px`;
-    card.style.maxHeight = `${Math.max(0, Math.floor(box.bottom - 8))}px`;
-  }
-}
-
 /** The most dials the icon strip shows (operator decision 2026-12-15). */
 const SLOTS = 5;
 
@@ -300,7 +285,7 @@ export function loadMeter(slice: PluginSlice<ReadonlyMap<string, Kept>>, deps: L
     return (
       <Menu
         class="load-anchor"
-        place={placeCard}
+        place={(anchor) => placeStripCard(anchor, '.load-card')}
         // A change in the dials drawn can take away the one pressed.
         closeOn={String(groups.length)}
         button={(open, toggle) => (

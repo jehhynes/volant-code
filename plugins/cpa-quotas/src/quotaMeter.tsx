@@ -2,7 +2,7 @@
 // with account health pips and a glass flyout card placed to the strip's right.
 import type { VNode } from 'preact';
 import { useRef, useState } from 'preact/hooks';
-import { Menu, useSlice } from '@volant/page';
+import { Menu, placeStripCard, useSlice } from '@volant/page';
 import type { EnvironmentChoice } from '../../../packages/web/src/connection/dialogEnvironment.js';
 import type { PluginSlice, PluginState } from '../../../packages/web/src/plugins/pluginPages.js';
 import { accountLevel, quotaLevel, weightedPool } from './types.js';
@@ -70,17 +70,6 @@ function formatAge(atMs: number, now: number): string {
   const min = Math.round(sec / 60);
 
   return `${min}m ago`;
-}
-
-function placeCard(anchor: HTMLElement): void {
-  const card = anchor.querySelector<HTMLElement>('.quota-card');
-  const box = anchor.getBoundingClientRect();
-
-  if (card !== null) {
-    card.style.left = `${Math.round(box.right + 6)}px`;
-    card.style.bottom = `${Math.round(document.documentElement.clientHeight - box.bottom)}px`;
-    card.style.maxHeight = `${Math.max(0, Math.floor(box.bottom - 8))}px`;
-  }
 }
 
 /** One provider's 36 px cumulative weighted dual-ring gauge with centered logo and optional bottom account pips. */
@@ -254,7 +243,7 @@ export function quotaMeter(slice: PluginSlice<ReadonlyMap<string, Kept>>, deps: 
     return (
       <Menu
         class="quota-anchor"
-        place={placeCard}
+        place={(anchor) => placeStripCard(anchor, '.quota-card')}
         closeOn={String(providers.length)}
         button={(open, toggle) => (
           <span class="quota-rings">
