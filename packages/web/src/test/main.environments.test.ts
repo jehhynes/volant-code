@@ -454,7 +454,7 @@ describe('a page that reaches two environments', () => {
     });
   });
 
-  it("reads Server from the environment its picker chooses, each with the icon its hello gave, and draws each row's environment", async () => {
+  it("reads Sessions from each environment its picker checks and Server log from the one its own picker chooses, each with the icon its hello gave", async () => {
     const { page, own, laptop } = await start();
 
     await hellos(own, laptop);
@@ -463,29 +463,52 @@ describe('a page that reaches two environments', () => {
     expect([...root.querySelectorAll('#list .row .row-environment')].map((one) => one.querySelector('.row-environment-name')?.textContent)).toEqual(['laptop', 'This computer']);
     expect(root.querySelector('[data-action="project-switch"]')).toBeNull();
 
+    const view = (session: string) => ({ session, item: `item ${session}`, workItemId: 7, nativeSessionId: 'n', cwd: 'D:/a', state: 'idle', idle: '0m', memory: '10 MB', clients: 0, orphan: false, exited: false });
+
+    answer = (url) => (url.endsWith('/held-list') ? Promise.resolve({ status: 200, body: { held: [view(url.startsWith(LAPTOP) ? 'l1' : 'd1')] } }) : undefined);
     await click('.icon-strip [data-action="icon-strip-task-manager"]');
-    await vi.waitFor(() => expect(posted('/held-list')).toEqual(['/v1/conversation/held-list']));
-    // The picker is in the page's bar, after its title; Server's navigation has none.
-    expect(root.querySelector('.side-head [data-action="environment-switch"]')).toBeNull();
-    expect(root.querySelector('.settings-main-head .settings-title + .environment-picker [data-action="environment-switch"]')?.textContent).toBe('This computer');
-
-    await click('[data-action="environment-switch"]');
-    expect([...root.querySelectorAll('.environment-menu .menu-row')].map((one) => [one.textContent, one.getAttribute('aria-checked'), one.querySelector('.machine-icon')?.getAttribute('data-icon')])).toEqual([
-      ['This computer', 'true', 'monitor'],
-      ['laptop', 'false', 'laptop'],
-    ]);
-    await click(`.environment-menu [data-value="${LAPTOP}"]`);
+    // Sessions reads both environments, naming each row's; its picker, in the page's bar after its title, checks both. The navigation has none.
     await vi.waitFor(() => expect(posted('/held-list')).toEqual(['/v1/conversation/held-list', `${LAPTOP}/v1/conversation/held-list`]));
-    expect(root.querySelector('[data-action="environment-switch"] .machine-icon')?.getAttribute('data-icon')).toBe('laptop');
+    const rows = () => [...root.querySelectorAll('tr.held-row')].map((row) => [row.querySelector('.tm-environment-name')?.textContent ?? null, row.getAttribute('data-session')]);
 
-    // Server log reads the environment its own bar's picker chose, and reads anew from another.
+    await vi.waitFor(() => expect(rows()).toEqual([['This computer', 'd1'], ['laptop', 'l1']]));
+    expect(root.querySelector('.side-head .environment-picker')).toBeNull();
+    expect(root.querySelector('.settings-main-head .settings-title + .environment-picker [data-action="environments-switch"]')?.textContent).toBe('All environments');
+
+    await click('[data-action="environments-switch"]');
+    expect([...root.querySelectorAll('.environment-menu .menu-row')].map((one) => [one.textContent, one.getAttribute('role'), one.getAttribute('aria-checked'), one.querySelector('.machine-icon')?.getAttribute('data-icon')])).toEqual([
+      ['This computer', 'menuitemcheckbox', 'true', 'monitor'],
+      ['laptop', 'menuitemcheckbox', 'true', 'laptop'],
+    ]);
+    // Unchecking this computer leaves the menu open, laptop alone shown and read, and its last row disabled.
+    await click('.environment-menu .menu-row:first-child');
+    await vi.waitFor(() => expect(rows()).toEqual([[null, 'l1']]));
+    expect(posted('/held-list').slice(2)).toEqual([`${LAPTOP}/v1/conversation/held-list`]);
+    expect([...root.querySelectorAll('.environment-menu .menu-row')].map((one) => [one.getAttribute('aria-checked'), one.getAttribute('aria-disabled') ?? String(one.hasAttribute('disabled'))])).toEqual([['false', 'false'], ['true', 'true']]);
+    expect(root.querySelector('[data-action="environments-switch"]')?.textContent).toBe('laptop');
+
+    // Server log has its own picker of one environment, and reads the one it chose.
     await click('.settings-nav-entry[data-page="log"]');
-    await vi.waitFor(() => expect(posts.some((one) => one.url.startsWith(`${LAPTOP}/`) && one.url.includes('log'))).toBe(true));
-    expect(root.querySelector('.settings-main-head [data-action="environment-switch"]')?.textContent).toBe('laptop');
+    expect(root.querySelector('.settings-main-head [data-action="environments-switch"]')).toBeNull();
+    expect(root.querySelector('.settings-main-head [data-action="environment-switch"]')?.textContent).toBe('This computer');
     await click('.settings-main-head [data-action="environment-switch"]');
-    const before = posts.length;
-    await click(`.environment-menu .menu-row:first-child`);
-    await vi.waitFor(() => expect(posts.slice(before).some((one) => !one.url.startsWith('http') && one.url.includes('log'))).toBe(true));
+    await click(`.environment-menu [data-value="${LAPTOP}"]`);
+    await vi.waitFor(() => expect(posts.some((one) => one.url.startsWith(`${LAPTOP}/`) && one.url.includes('log'))).toBe(true));
+    expect(root.querySelector('[data-action="environment-switch"] .machine-icon')?.getAttribute('data-icon')).toBe('laptop');
+    page.close();
+  });
+
+  it("opens Sessions on a notice's environment alone from its Review", async () => {
+    const { page, own, laptop } = await start();
+    const orphans = { id: 'orphans:1', class: 'action' as const, text: '1 open session without a work item.', at: 9_000, dismissible: true, action: { kind: 'held' as const, label: 'Review' } };
+
+    await hellos(own, laptop);
+    act(() => laptop.emit('list', { header: { ...header('acme'), notices: [orphans] } }));
+    await rendered();
+    await click('.notice-bell');
+    await click('.notice-panel [data-action="list-notice-action"]');
+    await vi.waitFor(() => expect(posted('/held-list')).toEqual([`${LAPTOP}/v1/conversation/held-list`]));
+    expect(root.querySelector('[data-action="environments-switch"]')?.textContent).toBe('laptop');
     page.close();
   });
 

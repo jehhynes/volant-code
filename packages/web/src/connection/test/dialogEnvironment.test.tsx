@@ -7,7 +7,7 @@ import { RepositoriesSection, WorktreeChoiceContext } from '../../files/worktree
 import type { WorktreeChoice } from '../../files/worktreeRow.js';
 import type { EnvironmentChoice } from '../dialogEnvironment.js';
 import type { Machine } from '../machineIcon.js';
-import { EnvironmentPicker } from '../dialogEnvironment.js';
+import { EnvironmentPicker, EnvironmentsPicker } from '../dialogEnvironment.js';
 
 const DESK: EnvironmentChoice = { address: 'https://desk.example.ts.net', name: 'desk', icon: 'monitor', local: true, reached: true };
 const LAPTOP: EnvironmentChoice = { address: 'https://laptop.example.ts.net', name: 'laptop', icon: 'laptop', local: false, reached: true };
@@ -43,6 +43,42 @@ describe('the environment picker', () => {
     ]);
     act(() => rows[0]!.click());
     expect(chosen).toEqual([DESK.address]);
+  });
+});
+
+describe('the picker of several environments', () => {
+  const OFFICE: EnvironmentChoice = { ...LAPTOP, address: 'https://office.example.ts.net', name: 'office', icon: 'building-2' };
+  const draw = (choices: readonly EnvironmentChoice[], shown: readonly string[]) => {
+    const host = document.createElement('div');
+    const toggled: string[] = [];
+
+    document.body.replaceChildren(host);
+    act(() => render(<EnvironmentsPicker choices={choices} shown={shown} toggle={(address) => void toggled.push(address)} />, host));
+    return { host, toggled, button: host.querySelector<HTMLButtonElement>('[data-action="environments-switch"]') };
+  };
+
+  it('is not drawn with one environment', () => {
+    expect(draw([DESK], [DESK.address]).host.innerHTML).toBe('');
+  });
+
+  it('names the one shown, every reached one as All environments, else how many', () => {
+    expect([draw([DESK, LAPTOP, OFFICE, BUILD], [LAPTOP.address]).button?.textContent, draw([DESK, LAPTOP, OFFICE, BUILD], [DESK.address, LAPTOP.address, OFFICE.address]).button?.textContent, draw([DESK, LAPTOP, OFFICE, BUILD], [DESK.address, OFFICE.address]).button?.textContent]).toEqual(['laptop', 'All environments', '2 environments']);
+  });
+
+  it('toggles each with its menu left open, disabling one not reached and the last one shown', () => {
+    const { host, toggled, button } = draw([DESK, LAPTOP, BUILD], [LAPTOP.address]);
+
+    act(() => button!.click());
+
+    const rows = () => [...host.querySelectorAll<HTMLButtonElement>('.environment-menu .menu-row')];
+
+    expect(rows().map((one) => [one.getAttribute('role'), one.getAttribute('aria-checked'), one.disabled, one.querySelector('.menu-note')?.textContent ?? null])).toEqual([
+      ['menuitemcheckbox', 'false', false, 'this computer'],
+      ['menuitemcheckbox', 'true', true, null],
+      ['menuitemcheckbox', 'false', true, 'Not reached'],
+    ]);
+    act(() => rows()[0]!.click());
+    expect([toggled, host.querySelector('.environment-menu') !== null]).toEqual([[DESK.address], true]);
   });
 });
 

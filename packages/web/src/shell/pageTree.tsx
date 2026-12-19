@@ -6,7 +6,7 @@ import type { Post } from '../connection/call.js';
 import type { ConnectionScreen } from '../connection/connectionScreen.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { credentialsOf, environmentUrl } from '../connection/environment.js';
-import { EnvironmentPicker } from '../connection/dialogEnvironment.js';
+import { EnvironmentPicker, EnvironmentsPicker } from '../connection/dialogEnvironment.js';
 import { ProjectBar } from '../list/projectBar.js';
 import type { ProjectsMenuProps } from '../list/projectsMenu.js';
 import type { DialogEnvironment } from '../connection/dialogEnvironment.js';
@@ -383,10 +383,10 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       return [
         createPortal(barFrame(h(ServerSideHead, null) as VNode), hosts.sideHead),
         createPortal(headerDialogs(), hosts.listDialog),
-        createPortal(barFrame(h(ServerHead, { held: header.held, plugins: serverPageParts(owners.plugins), pickers: { sessions: switcher(), log: switcher() } }) as VNode), hosts.head),
+        createPortal(barFrame(h(ServerHead, { held: header.held, plugins: serverPageParts(owners.plugins), pickers: { sessions: h(EnvironmentsPicker, { choices: header.dialogEnvironment.choices(), shown: header.held.shown().map((one) => one.address), toggle: header.held.toggleEnvironment, note: gaugeNote }), log: switcher() } }) as VNode), hosts.head),
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
-        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { load: gaugeLine(address), held: header.held, plugins: serverPageParts(owners.plugins), address, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }) }, null),
+        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { load: gaugeLine, held: header.held, plugins: serverPageParts(owners.plugins), address, fetch: readLog, onOpenWorkItem: (workItemId, at) => void selecting.select(workItemId, null, false, header.environments.of(at)?.environment.own === false ? at : null), phone: isPhone(), sheet: logSheet }) }, null),
       ];
     }
 

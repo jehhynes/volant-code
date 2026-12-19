@@ -51,6 +51,22 @@ describe('the main view', () => {
     expect([one.open, one.settings.open.mock.calls.length, then.mock.calls.length]).toEqual([{ settings: true, held: false, worktrees: true, app: null }, 0, 1]);
   });
 
+  it("opens a view its caller's way in place of its own, only once Settings let it, and also while it shows", () => {
+    const one = features(true);
+    const views = mainViews(one);
+    const open = vi.fn(() => void (one.open.held = true));
+
+    // Settings' unsaved changes not answered: nothing of the view's opening runs.
+    one.open.settings = true;
+    views.show('task-manager', undefined, open);
+    expect([open.mock.calls.length, one.held.open.mock.calls.length]).toEqual([0, 0]);
+    one.discard();
+    expect([views.shown(), open.mock.calls.length, one.held.open.mock.calls.length]).toEqual(['task-manager', 1, 0]);
+    // Shown already, as Server on Server log: the caller's opening runs again.
+    views.show('task-manager', undefined, open);
+    expect(open.mock.calls.length).toBe(2);
+  });
+
   it('leaves Settings only once its unsaved changes are answered, then shows the view asked for', () => {
     const one = features(true);
     const views = mainViews(one);

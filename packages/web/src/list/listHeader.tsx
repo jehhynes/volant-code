@@ -355,7 +355,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
     }
     else if (action.kind === 'held') {
       showEnvironment(address);
-      held.open('sessions');
+      held.open('sessions', address);
     } else if (action.kind === 'poll') poll(postAt(address));
   };
   /** Shows or hides the filter's row, whose box takes the focus as it shows; hiding it clears the search, not the projects, and gives the focus back to the filter. */

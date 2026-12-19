@@ -747,7 +747,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       if (cover.pool() !== null && listed.rowByKey(cover.pool()!) === null) cover.end();
     }),
   );
-  const held = heldSessions(store, dialogPost, signal, {
+  // Sessions reads each environment its own picker checks of those Server log's offers.
+  const held = heldSessions(store, { choices: () => dialogs.choices(), postAt: (address) => environments.of(address)?.post ?? null }, signal, {
     // The page's entry takes the focus, as in Settings; on a phone that shows the page, its bar's Back.
     onShow: () => {
       listView.drawer.close();
@@ -860,10 +861,11 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
         worktreeView.back();
         worktreeView.refresh();
       }
-
-      held.reset();
     }),
   );
+  // Sessions reads anew once the environments it shows change, as one connecting or leaving the choices.
+  signal.addEventListener('abort', environments.subscribe(() => held.reconcile()));
+  signal.addEventListener('abort', listed.subscribe(() => held.reconcile()));
   // Server or Settings opening closes the browser.
   held.subscribe((next, before) => next.open && !before.open && worktreeView.close());
   // The browser closing, as by the icon strip's Worktrees while the drawer shows its list, takes the drawer with it.
@@ -933,10 +935,12 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const plugins = pluginPages(store, {
     environments,
     choices: () => dialogs.choices(),
-    openServer: (address) => {
-      dialogs.choose(address);
-      listView.views.show('task-manager');
-    },
+    // Sessions on that environment alone, once Settings let Server show; Server log shows it too.
+    openServer: (address) =>
+      listView.views.show('task-manager', undefined, () => {
+        dialogs.choose(address);
+        held.open('sessions', address);
+      }),
     openWorkItem: (address, workItemId) => listView.views.show(null, () => void selecting.select(workItemId, null, false, environments.of(address)?.environment.own === false ? address : null)),
     projects: () => listed.checked(),
     phone: () => isPhone(),

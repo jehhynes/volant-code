@@ -49,6 +49,40 @@ export function dialogEnvironment(store: Store, environments: Pick<PageEnvironme
 
 export type DialogEnvironment = ReturnType<typeof dialogEnvironment>;
 
+/** An environment's note in a picker's menu: Not reached, `note`'s, or that it is this computer. */
+const noteOf = (one: EnvironmentChoice, note: ((address: string) => VNode | undefined) | undefined): VNode | string | undefined =>
+  // A page at a loopback address already names its own environment "This computer".
+  // Server's pickers also note each environment's load (the load meter's gauge, plugins/load-meter).
+  !one.reached ? 'Not reached' : (note?.(one.address) ?? (one.local && one.name !== 'This computer' ? 'this computer' : undefined));
+
+/**
+ * The picker of the environments a view shows together, as Server's Sessions: the one environment's icon and name, "All environments" while
+ * every reached one shows, else how many show, opening a menu of check boxes that stays open as each is toggled. An environment the page does
+ * not reach is disabled, and so is the last one shown, so one always shows. Nothing while it offers one environment.
+ */
+export function EnvironmentsPicker({ choices, shown, toggle, note }: { choices: readonly EnvironmentChoice[]; shown: readonly string[]; toggle(address: string): void; note?: ((address: string) => VNode | undefined) | undefined }): VNode | null {
+  const showing = choices.filter((one) => shown.includes(one.address));
+
+  if (choices.length < 2 || showing.length === 0) {
+    return null;
+  }
+
+  const label = showing.length === 1 ? showing[0]!.name : showing.length === choices.filter((one) => one.reached).length ? 'All environments' : `${showing.length} environments`;
+  const icon = showing.length === 1 ? <MachineIcon icon={showing[0]!.icon} /> : <span class="codicon codicon-layers" aria-hidden="true"></span>;
+
+  return (
+    <MenuButton as="span" anchor="menu-anchor environment-picker" look="bar" class="environment-picker-button" action="environments-switch" name={`Environments: ${label}`} title={`Environments: ${label}`} icon={icon} label={label} menu="environment-menu" menuName="Environments">
+      {() =>
+        choices.map((one) => {
+          const checked = shown.includes(one.address);
+
+          return <MenuRow check="box" checked={checked} data={{ 'data-value': one.address }} disabled={!one.reached || (checked && shown.length === 1)} lead={<MachineIcon icon={one.icon} />} label={one.name} note={noteOf(one, note)} onClick={() => toggle(one.address)} />;
+        })
+      }
+    </MenuButton>
+  );
+}
+
 /**
  * The picker of the environment a view shows: its icon, its name and a chevron, with no label, opening a menu that marks this computer and
  * disables an environment the page does not reach, or with `note` notes each reached one. Nothing while it offers one environment.
@@ -73,9 +107,7 @@ export function EnvironmentPicker({ choice, disabled = false, note }: { choice: 
             disabled={!one.reached}
             lead={<MachineIcon icon={one.icon} />}
             label={one.name}
-            // A page at a loopback address already names its own environment "This computer".
-            // Server's picker also notes each environment's load (the load meter's gauge, plugins/load-meter).
-            note={!one.reached ? 'Not reached' : (note?.(one.address) ?? (one.local && one.name !== 'This computer' ? 'this computer' : undefined))}
+            note={noteOf(one, note)}
             onClick={() => {
               close(true);
               choice.choose(one.address);

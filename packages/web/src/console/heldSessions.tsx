@@ -7,6 +7,8 @@ import type { HeldView } from '@volant/shared/routes/heldRoutes';
 import { HELD_LIST, HELD_STOP } from '@volant/shared/routes/heldRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
+import type { EnvironmentChoice } from '../connection/dialogEnvironment.js';
+import { MachineIcon } from '../connection/machineIcon.js';
 import { LogViewer, type LogViewerProps } from '../log/logViewer.js';
 import type { Store } from '../shell/store.js';
 import { isPhone } from '../shell/layout.js';
@@ -14,8 +16,8 @@ import { SideNav, SideNavEntry } from '../shell/sideNav.js';
 import { showToast } from '../shell/toast.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
 
-/** A row of Server's Sessions table, as the server lists it. */
-export type HeldRow = Readonly<HeldView>;
+/** A row of Server's Sessions table, as its environment (`environment`) lists it. */
+export type HeldRow = Readonly<HeldView> & { readonly environment: EnvironmentChoice };
 
 /** Server's own pages, in its navigation's order; the plugins' pages follow them. */
 const PAGES = [
@@ -37,7 +39,8 @@ const pagesOf = (plugins: readonly PluginServerPage[]): ReadonlyArray<{ readonly
 
 /**
  * What Server holds: whether it is open, the page it shows, whether a phone shows its navigation or that page, the rows (null while they load),
- * the Stop awaiting confirmation, and the failure of the last read and Stop; a Stop that worked says so in the toast.
+ * the Stop awaiting confirmation, the failures of the last read, one per environment, and of the last Stop, and the environments Sessions'
+ * picker unchecked (`hidden`), kept while Server is closed; a Stop that worked says so in the toast.
  */
 interface Held {
   readonly open: boolean;
@@ -45,18 +48,24 @@ interface Held {
   readonly drill: 'nav' | 'page';
   readonly rows: readonly HeldRow[] | null;
   readonly busy: boolean;
-  readonly listError: string | null;
+  readonly listErrors: readonly string[];
   readonly error: string | null;
   readonly stopping: HeldRow | null;
+  readonly hidden: readonly string[];
 }
 
-const CLOSED: Held = { open: false, page: 'sessions', drill: 'nav', rows: null, busy: false, listError: null, error: null, stopping: null };
-const LOADING: Held = { ...CLOSED, open: true };
+const CLOSED: Held = { open: false, page: 'sessions', drill: 'nav', rows: null, busy: false, listErrors: [], error: null, stopping: null, hidden: [] };
+
+/** Where Sessions reads: the environments the picker offers, and the commands of one, null while the page does not reach it. */
+export interface HeldEnvironments {
+  choices(): readonly EnvironmentChoice[];
+  postAt(address: string): Post | null;
+}
 
 /** How long after a read Server reads the list again while no Stop waits to be confirmed. */
 const HELD_REFRESH_MS = 5000;
 
-export type SortColumn = 'item' | 'state' | 'memory' | 'idle' | 'clients' | 'cwd' | 'session' | 'nativeSessionId';
+export type SortColumn = 'item' | 'environment' | 'state' | 'memory' | 'idle' | 'clients' | 'cwd' | 'session' | 'nativeSessionId';
 export type SortDirection = 'asc' | 'desc';
 
 const MEMORY_UNITS: Record<string, number> = {
@@ -126,6 +135,8 @@ export function sortHeldRows(rows: readonly HeldRow[], column: SortColumn, direc
       diff = parseIdleSeconds(left.idle) - parseIdleSeconds(right.idle);
     } else if (column === 'clients') {
       diff = left.clients - right.clients;
+    } else if (column === 'environment') {
+      diff = left.environment.name.localeCompare(right.environment.name, undefined, { sensitivity: 'base', numeric: true });
     } else {
       diff = left[column].localeCompare(right[column], undefined, { sensitivity: 'base', numeric: true });
     }
@@ -134,12 +145,15 @@ export function sortHeldRows(rows: readonly HeldRow[], column: SortColumn, direc
   });
 }
 
-/** The rows in their order, each child session's row moved under its parent's row when that is listed. */
-export function nestHeldRows(rows: readonly HeldRow[]): HeldRow[] {
-  const listed = new Set(rows.map((row) => row.session));
-  const childrenOf = (id: string) => rows.filter((row) => row.parent?.id === id);
+/** A row's key: its environment's address and its session, since two environments can give the same session ID. */
+export const heldKey = (row: HeldRow, session = row.session): string => `${row.environment.address} ${session}`;
 
-  return rows.filter((row) => row.parent === undefined || !listed.has(row.parent.id)).flatMap((row) => [row, ...childrenOf(row.session)]);
+/** The rows in their order, each child session's row moved under its parent's row of the same environment when that is listed. */
+export function nestHeldRows(rows: readonly HeldRow[]): HeldRow[] {
+  const listed = new Set(rows.map((row) => heldKey(row)));
+  const childrenOf = (parent: HeldRow) => rows.filter((row) => row.parent !== undefined && heldKey(row, row.parent.id) === heldKey(parent));
+
+  return rows.filter((row) => row.parent === undefined || !listed.has(heldKey(row, row.parent.id))).flatMap((row) => [row, ...childrenOf(row)]);
 }
 
 /** Lifecycle callbacks when Server opens or shows a page, and when it closes. */
@@ -148,12 +162,17 @@ export interface HeldHooks {
   onClose?: (restoreFocus: boolean) => void;
 }
 
-/** Adds the held slice to the store; `signal` ends its timer with the page, and `hooks` run when Server opens or closes. */
-export function heldSessions(store: Store, post: Post, signal: AbortSignal, hooks?: HeldHooks) {
+/**
+ * Adds the held slice to the store, Sessions reading the environments its picker checks of those `environments` offers; `signal` ends its
+ * timer with the page, and `hooks` run when Server opens or closes.
+ */
+export function heldSessions(store: Store, environments: HeldEnvironments, signal: AbortSignal, hooks?: HeldHooks) {
   const slice = store.own<'held', Held>('held', CLOSED);
   const update = (change: Partial<Held>): void => slice.set({ ...slice.get(), ...change });
   let timer: ReturnType<typeof setTimeout> | null = null;
-  // Each opening of Server, so an answer for one closed since changes nothing.
+  // Each opening of Server, so a Stop's answer for one closed since changes nothing.
+  let opening = 0;
+  // Each opening of Server and each change of the environments Sessions shows, so a read's answer for one before changes nothing.
   let sheet = 0;
   // Each read of the list, so a read that a Stop or a later read overtook is asked again.
   let read = 0;
@@ -165,6 +184,12 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
     }
   };
   const live = (opened: number): boolean => !signal.aborted && opened === sheet && slice.get().open;
+  /** The environments the picker checks and the page reaches; every reached one while none of those is, so Sessions always shows one. */
+  const checked = (): EnvironmentChoice[] => environments.choices().filter((one) => one.reached && !slice.get().hidden.includes(one.address));
+  const shown = (): readonly EnvironmentChoice[] => ((picked) => (picked.length > 0 ? picked : environments.choices().filter((one) => one.reached)))(checked());
+  const keyOf = (): string => shown().map((one) => one.address).join(' ');
+  // The environments the rows were last asked of, so a change of them reads anew.
+  let readOf = '';
 
   signal.addEventListener('abort', stopTimer);
 
@@ -176,7 +201,22 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
     refreshing = opened;
 
     const asked = ++read;
-    const answer = await call(post, HELD_LIST, {});
+    const targets = shown();
+    const many = targets.length > 1;
+
+    readOf = keyOf();
+
+    const answers = await Promise.all(
+      targets.map(async (environment): Promise<{ rows: HeldRow[] } | { error: string }> => {
+        const post = environments.postAt(environment.address);
+
+        if (post === null) return { error: `${environment.name} is not reached.` };
+
+        const answer = await call(post, HELD_LIST, {});
+
+        return 'value' in answer ? { rows: answer.value.held.map((row) => ({ ...row, environment })) } : { error: String(answer.failed.body['error'] ?? 'Open sessions could not be listed.') };
+      }),
+    );
 
     if (refreshing === opened) refreshing = null;
     if (!live(opened) || slice.get().page !== 'sessions') return;
@@ -186,18 +226,39 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
       return;
     }
 
-    update('value' in answer ? { rows: answer.value.held, listError: null } : { listError: String(answer.failed.body['error'] ?? 'Open sessions could not be listed.') });
+    update({
+      rows: answers.flatMap((one) => ('rows' in one ? one.rows : [])),
+      listErrors: answers.flatMap((one, index) => ('error' in one ? [many ? `${targets[index]!.name}: ${one.error}` : one.error] : [])),
+    });
     timer = setTimeout(() => {
       if (slice.get().stopping === null && slice.get().page === 'sessions') void refresh();
     }, HELD_REFRESH_MS);
   };
 
-  /** Opens Server on `page`; with none, on Sessions, which a phone shows under Server's navigation. */
-  const open = (page?: ServerPage): void => {
+  /** Unchecks every environment but the one at `address`. */
+  const only = (address: string): void => update({ hidden: environments.choices().flatMap((one) => (one.address === address ? [] : [one.address])) });
+
+  /**
+   * Drops what Sessions showed, its Stop question and the reads on their way, and reads the list again; a Stop on its way keeps its question
+   * until it answers, then reads the list.
+   */
+  const reset = (): void => {
+    if (!slice.get().open) return;
     sheet++;
     refreshing = null;
     stopTimer();
-    slice.set({ ...LOADING, page: page ?? 'sessions', drill: page === undefined ? 'nav' : 'page' });
+    update({ rows: null, listErrors: [], ...(slice.get().busy ? {} : { error: null, stopping: null }) });
+    void refresh();
+  };
+
+  /** Opens Server on `page`; with none, on Sessions, which a phone shows under Server's navigation; with `address`, Sessions on that environment alone. */
+  const open = (page?: ServerPage, address?: string): void => {
+    opening++;
+    sheet++;
+    refreshing = null;
+    stopTimer();
+    if (address !== undefined) only(address);
+    slice.set({ ...CLOSED, hidden: slice.get().hidden, open: true, page: page ?? 'sessions', drill: page === undefined ? 'nav' : 'page' });
     hooks?.onShow?.();
     if (slice.get().page === 'sessions') void refresh();
   };
@@ -223,7 +284,7 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
   const close = (restoreFocus = false): void => {
     if (!slice.get().open) return;
     stopTimer();
-    slice.set(CLOSED);
+    slice.set({ ...CLOSED, hidden: slice.get().hidden });
     hooks?.onClose?.(restoreFocus);
   };
 
@@ -246,9 +307,9 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
     close,
     /** Shows Sessions in place of a plugin's page that no plugin adds any longer (`pages`), keeping a phone's page or navigation. */
     keep: (pages: readonly ServerPage[]): void => {
-      const { open: shown, page } = slice.get();
+      const { open, page } = slice.get();
 
-      if (!shown || !page.startsWith('plugin:') || pages.includes(page)) return;
+      if (!open || !page.startsWith('plugin:') || pages.includes(page)) return;
       update({ page: 'sessions', stopping: null });
       void refresh();
     },
@@ -274,34 +335,52 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
       update({ stopping: null });
       void refresh();
     },
+    /** The environments Sessions shows, in the picker's order. */
+    shown,
     /**
-     * Another environment chosen: nothing of the one before shows or answers, its rows, Stop question and reads dropped, and the list is read
-     * from the one chosen.
+     * Checks or unchecks the environment at `address` in Sessions' picker, never the last one shown. While Sessions shows every reached
+     * environment because none checked is reached, the toggle starts from what it shows.
      */
-    reset: (): void => {
-      if (!slice.get().open) return;
-      sheet++;
-      refreshing = null;
-      stopTimer();
-      update({ rows: null, busy: false, listError: null, error: null, stopping: null });
-      void refresh();
+    toggleEnvironment: (address: string): void => {
+      const now = shown().map((one) => one.address);
+      const next = now.includes(address) ? now.filter((one) => one !== address) : [...now, address];
+
+      if (next.length === 0) return;
+
+      const hidden = checked().length > 0 ? slice.get().hidden : environments.choices().flatMap((one) => (now.includes(one.address) ? [] : [one.address]));
+
+      update({ hidden: next.includes(address) ? hidden.filter((one) => one !== address) : [...hidden, address] });
+      reset();
+    },
+    /** The environments offered or reached changed: Sessions reads anew where that changed the environments it shows. */
+    reconcile: (): void => {
+      if (slice.get().open && slice.get().page === 'sessions' && keyOf() !== readOf) reset();
     },
     /** Stop confirmed: the server ends the session's process; the outcome shows, then the list is read again. */
     stop: async (): Promise<void> => {
-      const opened = sheet;
+      const opened = opening;
+      const shownStill = (): boolean => !signal.aborted && opened === opening && slice.get().open;
       const { busy, stopping } = slice.get();
 
-      if (busy || stopping === null || !live(opened)) return;
+      if (busy || stopping === null || !shownStill()) return;
+
+      // Only the row's own environment stops it; one the page no longer reaches says so.
+      const post = environments.postAt(stopping.environment.address);
 
       read++;
       update({ busy: true, error: null });
 
-      const answer = await call(post, HELD_STOP, { id: stopping.session });
+      const answer = post === null ? null : await call(post, HELD_STOP, { id: stopping.session });
 
-      if (!live(opened)) return;
+      if (!shownStill()) return;
 
-      update({ busy: false, stopping: null, error: 'failed' in answer ? String(answer.failed.body['error'] ?? 'The server did not answer.') : null });
-      if ('value' in answer) showToast(`Stopped open session ${stopping.session}.`, 'default');
+      // The outcome names its environment unless Sessions now shows that one alone, as when the environments shown changed meanwhile.
+      const named = ((now) => now.length !== 1 || now[0]!.address !== stopping.environment.address)(shown());
+      const on = named ? ` on ${stopping.environment.name}` : '';
+      const refused = answer === null ? `${stopping.environment.name} is not reached.` : 'failed' in answer ? `${on === '' ? '' : `${stopping.environment.name}: `}${String(answer.failed.body['error'] ?? 'The server did not answer.')}` : null;
+
+      update({ busy: false, stopping: null, error: refused });
+      if (answer !== null && 'value' in answer) showToast(`Stopped open session ${stopping.session}${on}.`, 'default');
       await refresh();
     },
   };
@@ -311,6 +390,7 @@ export type HeldSessions = ReturnType<typeof heldSessions>;
 
 const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: string; readonly numeric?: boolean }> = [
   { key: 'item', label: 'Work item' },
+  { key: 'environment', label: 'Environment' },
   { key: 'state', label: 'State' },
   { key: 'memory', label: 'Memory', numeric: true },
   { key: 'idle', label: 'Idle', numeric: true },
@@ -370,16 +450,31 @@ export function ServerHead({ held, plugins = [], pickers = {} }: { held: HeldSes
   );
 }
 
+/** An environment's icon and name, in a row's Environment cell and over its load line. */
+const EnvironmentName = ({ environment }: { environment: EnvironmentChoice }): VNode => (
+  <span class="tm-environment">
+    <MachineIcon icon={environment.icon} />
+    <span class="tm-environment-name">{environment.name}</span>
+  </span>
+);
+
 /**
- * Server's page: Sessions, with the environment's load line (`load`), the sortable table and Stop's confirmation, the server log, or a plugin's
- * page for the picked environment (`address`).
+ * Server's page: Sessions, with each shown environment's load line (`load`), the sortable table and Stop's confirmation, the server log, or a
+ * plugin's page for the picked environment (`address`). Its Environment column and the load lines' names show while more than one environment
+ * shows.
  */
-export function ServerPane({ held, load = null, fetch: read, onOpenWorkItem, phone = false, sheet, plugins = [], address = '' }: { held: HeldSessions; load?: ComponentChild; fetch: typeof fetch; onOpenWorkItem(workItemId: number): void; plugins?: readonly PluginServerPage[]; address?: string } & Pick<LogViewerProps, 'phone' | 'sheet'>): VNode {
+export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkItem, phone = false, sheet, plugins = [], address = '' }: { held: HeldSessions; load?: (address: string) => ComponentChild; fetch: typeof fetch; onOpenWorkItem(workItemId: number, address: string): void; plugins?: readonly PluginServerPage[]; address?: string } & Pick<LogViewerProps, 'phone' | 'sheet'>): VNode {
   const state = held.get();
   const plugin = plugins.find(({ page }) => page === state.page);
   const stopping = state.stopping;
   const cancel = useRef<HTMLButtonElement>(null);
-  const [sort, setSort] = useState<{ column: SortColumn; direction: SortDirection } | null>(null);
+  const [picked, setSort] = useState<{ column: SortColumn; direction: SortDirection } | null>(null);
+  const environments = held.shown();
+  const many = environments.length > 1;
+  const columns = many ? COLUMNS : COLUMNS.filter(({ key }) => key !== 'environment');
+  // A sort by Environment lapses while one environment shows.
+  const sort = picked !== null && columns.some(({ key }) => key === picked.column) ? picked : null;
+  const loads = environments.flatMap((environment) => ((line) => (line === null || line === undefined ? [] : [{ environment, line }]))(load(environment.address)));
 
   // The Stop confirmation takes focus as it shows.
   useLayoutEffect(() => {
@@ -390,7 +485,8 @@ export function ServerPane({ held, load = null, fetch: read, onOpenWorkItem, pho
     setSort((current) => (current !== null && current.column === column ? { column, direction: current.direction === 'asc' ? 'desc' : 'asc' } : { column, direction: 'asc' }));
   };
 
-  const rows = state.rows === null ? null : nestHeldRows(sort === null ? state.rows : sortHeldRows(state.rows, sort.column, sort.direction));
+  const listed = state.rows?.filter((row) => environments.some((one) => one.address === row.environment.address)) ?? null;
+  const rows = listed === null ? null : nestHeldRows(sort === null ? listed : sortHeldRows(listed, sort.column, sort.direction));
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && stopping !== null && !event.defaultPrevented) {
@@ -410,20 +506,29 @@ export function ServerPane({ held, load = null, fetch: read, onOpenWorkItem, pho
         <LogViewer key={address} fetch={read} phone={phone} sheet={sheet} />
       ) : (
         <>
-          {load}
+          {loads.map(({ environment, line }) =>
+            many ? (
+              <div class="server-load" key={environment.address}>
+                <EnvironmentName environment={environment} />
+                {line}
+              </div>
+            ) : (
+              line
+            ),
+          )}
           {state.error === null ? null : (
             <p class="dialog-error" role="alert">
               {state.error}
             </p>
           )}
-          {state.listError === null ? null : (
-            <p class="dialog-error" role="alert">
-              {state.listError}
+          {state.listErrors.map((error) => (
+            <p class="dialog-error" role="alert" key={error}>
+              {error}
             </p>
-          )}
+          ))}
           {stopping === null ? null : (
             <div class="held-confirm" role="group" aria-label="Confirm Stop">
-              <h3 class="dialog-title">{stopping.orphan ? `Stop open session ${stopping.session}?` : `Stop the open session of ${stopping.item}?`}</h3>
+              <h3 class="dialog-title">{`${stopping.orphan ? `Stop open session ${stopping.session}` : `Stop the open session of ${stopping.item}`}${many ? ` on ${stopping.environment.name}` : ''}?`}</h3>
               <p class="dialog-detail">{`Session ${stopping.session} in ${stopping.cwd}. Its process ends and anything it is doing stops.`}</p>
               <div class="dialog-buttons">
                 <button ref={cancel} type="button" class="dialog-button" data-action="list-held-cancel" disabled={state.busy} onClick={() => held.cancel()}>
@@ -436,19 +541,19 @@ export function ServerPane({ held, load = null, fetch: read, onOpenWorkItem, pho
             </div>
           )}
           {rows === null ? (
-            state.listError === null ? (
+            state.listErrors.length === 0 ? (
               <p class="task-manager-empty" role="status">
                 Loading…
               </p>
             ) : null
           ) : rows.length === 0 ? (
-            <p class="task-manager-empty">No open sessions.</p>
+            state.listErrors.length === 0 ? <p class="task-manager-empty">No open sessions.</p> : null
           ) : (
             <div class="tm-table-wrap">
               <table class="tm-table" aria-label="Open sessions">
                 <thead>
                   <tr>
-                    {COLUMNS.map((column) => {
+                    {columns.map((column) => {
                       const active = sort?.column === column.key;
                       const ariaSort = active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined;
 
@@ -468,11 +573,11 @@ export function ServerPane({ held, load = null, fetch: read, onOpenWorkItem, pho
                 </thead>
                 <tbody>
                   {rows.map((row) => (
-                    <tr class={`held-row${row.parent === undefined ? '' : ' child-row'}`} key={row.session} data-session={row.session}>
+                    <tr class={`held-row${row.parent === undefined ? '' : ' child-row'}`} key={heldKey(row)} data-session={row.session} data-environment={row.environment.address}>
                       <td class="tm-item" data-tip={row.parent === undefined ? row.item : `${row.item} · Child of ${row.parent.name}`}>
                         {row.parent === undefined ? null : <span class="codicon codicon-type-hierarchy-sub tm-child-mark" role="img" aria-label={`Child of ${row.parent.name}`}></span>}
                         {row.workItemId != null ? (
-                          <button type="button" class="tm-item-link" data-action="task-manager-open-item" data-work-item={String(row.workItemId)} data-tip={row.item} onClick={() => onOpenWorkItem(row.workItemId!)}>
+                          <button type="button" class="tm-item-link" data-action="task-manager-open-item" data-work-item={String(row.workItemId)} data-tip={row.item} onClick={() => onOpenWorkItem(row.workItemId!, row.environment.address)}>
                             <WorkItemIcon class="tm-item-icon" />
                             <span class="tm-item-text">{row.item}</span>
                           </button>
@@ -480,6 +585,11 @@ export function ServerPane({ held, load = null, fetch: read, onOpenWorkItem, pho
                           <span class={row.orphan ? 'tm-muted' : undefined}>{row.item}</span>
                         )}
                       </td>
+                      {many ? (
+                        <td class="tm-environment-cell" data-tip={row.environment.name}>
+                          <EnvironmentName environment={row.environment} />
+                        </td>
+                      ) : null}
                       <td class="tm-state-cell" data-tip={row.state}>
                         <span class={`tm-state${row.exited ? ' exited' : ''}`}>{row.state}</span>
                       </td>

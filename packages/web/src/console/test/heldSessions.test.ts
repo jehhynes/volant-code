@@ -3,14 +3,23 @@ import { describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { h, render } from 'preact';
 import { heldSessions, nestHeldRows, parseIdleSeconds, parseMemoryBytes, ServerHead, ServerNav, ServerPane, sortHeldRows } from '../heldSessions.js';
-import type { HeldRow, PluginServerPage } from '../heldSessions.js';
+import type { HeldEnvironments, HeldRow, PluginServerPage } from '../heldSessions.js';
+import type { Post } from '../../connection/call.js';
+import type { EnvironmentChoice } from '../../connection/dialogEnvironment.js';
 import { Store } from '../../shell/store.js';
 import { posts, answers, root, start, flush, click, review, hello, header, orphans, listGroup, listRow } from '../../list/test/listHeaderFixtures.js';
 import { scope } from '../../test/pageFixtures.js';
 
+const DESK: EnvironmentChoice = { address: 'https://desk.test', name: 'desk', icon: 'monitor', local: true, reached: true };
+const LAPTOP: EnvironmentChoice = { address: 'https://laptop.test', name: 'laptop', icon: 'laptop', local: false, reached: true };
+const BUILD: EnvironmentChoice = { address: 'https://build.test', name: 'build', icon: 'server', local: false, reached: true };
+
+/** One environment, the desk, answering every command with `answer`. */
+const onDesk = (answer: Post): HeldEnvironments => ({ choices: () => [DESK], postAt: () => answer });
+
 describe('Server sorting helpers', () => {
   it("moves each child session's row under its parent's, whatever the sort, and keeps a child whose parent is not listed", () => {
-    const base: HeldRow = { session: 's1', item: 'gh 1', workItemId: 1, nativeSessionId: 'n1', cwd: 'D:/a', state: 'idle', idle: '0m', memory: '10 MB', clients: 0, orphan: false, exited: false };
+    const base: HeldRow = { session: 's1', item: 'gh 1', workItemId: 1, nativeSessionId: 'n1', cwd: 'D:/a', state: 'idle', idle: '0m', memory: '10 MB', clients: 0, orphan: false, exited: false, environment: DESK };
     const rows: HeldRow[] = [
       { ...base, session: 'c1', parent: { id: 's1', name: 'session s1' } },
       { ...base, session: 's2' },
@@ -19,6 +28,10 @@ describe('Server sorting helpers', () => {
     ];
 
     expect(nestHeldRows(rows).map((row) => row.session)).toEqual(['s2', 's1', 'c1', 'c9']);
+    // The same session IDs on another environment nest under their own environment's parent; a child whose parent only another lists stays.
+    const laptop: HeldRow[] = [{ ...base, session: 'c1', parent: { id: 's1', name: 'session s1' }, environment: LAPTOP }, { ...base, session: 's1', environment: LAPTOP }, { ...base, session: 'c2', parent: { id: 's2', name: 'session s2' }, environment: LAPTOP }];
+
+    expect(nestHeldRows([...rows, ...laptop]).map((row) => `${row.environment.name} ${row.session}`)).toEqual(['desk s2', 'desk s1', 'desk c1', 'desk c9', 'laptop s1', 'laptop c1', 'laptop c2']);
   });
 
   it('parses memory sizes in B, KB, MB, GB, TB and returns -1 for missing values', () => {
@@ -41,7 +54,7 @@ describe('Server sorting helpers', () => {
   });
 
   it('sorts rows numerically for memory, idle, and clients, and case-insensitively for text columns', () => {
-    const base: HeldRow = { session: 's1', item: 'gh 1', workItemId: 1, nativeSessionId: 'n1', cwd: 'D:/a', state: 'idle', idle: '0m', memory: '10 MB', clients: 0, orphan: false, exited: false };
+    const base: HeldRow = { session: 's1', item: 'gh 1', workItemId: 1, nativeSessionId: 'n1', cwd: 'D:/a', state: 'idle', idle: '0m', memory: '10 MB', clients: 0, orphan: false, exited: false, environment: DESK };
     const rows: HeldRow[] = [
       { ...base, session: 'a', memory: '1.5 GB', idle: '2h 5m', clients: 2 },
       { ...base, session: 'b', memory: '512 KB', idle: '30m', clients: 0 },
@@ -55,6 +68,7 @@ describe('Server sorting helpers', () => {
     expect(sortHeldRows(rows, 'idle', 'desc').map((row) => row.session)).toEqual(['c', 'a', 'b', 'd']);
     expect(sortHeldRows(rows, 'clients', 'asc').map((row) => row.session)).toEqual(['b', 'c', 'a', 'd']);
     expect(sortHeldRows(rows, 'clients', 'desc').map((row) => row.session)).toEqual(['d', 'a', 'c', 'b']);
+    expect(sortHeldRows([{ ...rows[0]!, environment: LAPTOP }, rows[1]!, { ...rows[2]!, environment: BUILD }], 'environment', 'asc').map((row) => row.session)).toEqual(['c', 'b', 'a']);
   });
 });
 
@@ -62,7 +76,7 @@ describe("Server's plugin pages", () => {
   it("lists a plugin's page after Server log, names it in the bar without a picker, draws it for the picked address, and shows Sessions once its plugin is gone", async () => {
     const reads: string[] = [];
     const ended = new AbortController();
-    const held = heldSessions(new Store(), async (name) => (reads.push(name), { status: 200, body: { held: [] } }), ended.signal);
+    const held = heldSessions(new Store(), onDesk(async (name) => (reads.push(name), { status: 200, body: { held: [] } })), ended.signal);
     let plugins: PluginServerPage[] = [{ page: 'plugin:quotas', label: 'Subscriptions', draw: (address) => h('p', { 'data-quotas': address }, 'Quotas') }];
     const host = document.body.appendChild(document.createElement('div'));
     const draw = (): void => {
@@ -97,6 +111,215 @@ describe("Server's plugin pages", () => {
     ended.abort();
     render(null, host);
     host.remove();
+  });
+});
+
+describe('Sessions across environments', () => {
+  const view = (session: string, extra: Record<string, unknown> = {}) => ({ session, item: `item ${session}`, workItemId: 1, nativeSessionId: `n-${session}`, cwd: 'D:/a', state: 'idle', idle: '0m', memory: '10 MB', clients: 0, orphan: false, exited: false, ...extra });
+  /** Desk, laptop and build; each environment's answers wait for `release`, and `posts` records each command by environment. */
+  const setup = () => {
+    const choices: EnvironmentChoice[] = [DESK, LAPTOP, BUILD];
+    const posts: Array<[string, string, unknown]> = [];
+    const lists: Record<string, unknown[]> = { [DESK.address]: [view('s1')], [LAPTOP.address]: [view('s1'), view('c1', { parent: { id: 's1', name: 'session s1' } })], [BUILD.address]: [view('b1')] };
+    const refusals: Record<string, string> = {};
+    const waits: Array<() => void> = [];
+    let holding = false;
+    let stopRefusal: string | null = null;
+    const reached = new Set(choices.map((one) => one.address));
+    const postAt = (address: string): Post | null =>
+      !reached.has(address) ? null : async (name, body) => {
+        posts.push([address, name, body]);
+        if (holding) await new Promise<void>((resolve) => waits.push(resolve));
+        if (name.endsWith('held-stop')) return stopRefusal === null ? { status: 200, body: { stopped: (body as { id: string }).id } } : { status: 404, body: { error: stopRefusal } };
+
+        return refusals[address] !== undefined ? { status: 500, body: { error: refusals[address] } } : { status: 200, body: { held: lists[address] } };
+      };
+    const ended = new AbortController();
+    const held = heldSessions(new Store(), { choices: () => choices.map((one) => ({ ...one, reached: reached.has(one.address) })), postAt }, ended.signal);
+    const host = document.body.appendChild(document.createElement('div'));
+    const opened: Array<[number, string]> = [];
+    const draw = (): void => {
+      void act(() => render(h(ServerPane, { held, load: (address: string) => (address === BUILD.address ? null : h('p', { class: 'load-line' }, `load ${address}`)), fetch: (() => {}) as never, onOpenWorkItem: (id: number, address: string) => opened.push([id, address]) }), host));
+    };
+    const rows = () => [...host.querySelectorAll('tr.held-row')].map((row) => `${row.querySelector('.tm-environment-name')?.textContent ?? '-'} ${row.getAttribute('data-session')}`);
+    const end = (): void => {
+      ended.abort();
+      render(null, host);
+      host.remove();
+    };
+
+    return { held, posts, lists, refusals, reached, draw, rows, host, opened, end, hold: (on: boolean) => (holding = on), release: () => waits.splice(0).forEach((go) => go()), refuseStop: (why: string) => (stopRefusal = why) };
+  };
+
+  it("lists every shown environment's sessions with an Environment column and named load lines, and drops an unchecked one's", async () => {
+    const { held, posts, refusals, draw, rows, host, opened, end } = setup();
+
+    held.open('sessions');
+    await flush();
+    draw();
+    expect(posts.map(([address]) => address)).toEqual([DESK.address, LAPTOP.address, BUILD.address]);
+    // Laptop's child nests under laptop's own s1, not under desk's.
+    expect(rows()).toEqual(['desk s1', 'laptop s1', 'laptop c1', 'build b1']);
+    expect([...host.querySelectorAll('thead th')].map((cell) => cell.textContent?.trim()).slice(0, 2)).toEqual(['Work item', 'Environment']);
+    // A load line per environment with one, each named; build has none, so no empty heading.
+    expect([...host.querySelectorAll('.server-load')].map((one) => [one.querySelector('.tm-environment-name')?.textContent, one.querySelector('.load-line')?.textContent])).toEqual([['desk', `load ${DESK.address}`], ['laptop', `load ${LAPTOP.address}`]]);
+    act(() => host.querySelector<HTMLButtonElement>(`tr[data-environment="${LAPTOP.address}"] [data-action="task-manager-open-item"]`)!.click());
+    expect(opened).toEqual([[1, LAPTOP.address]]);
+
+    // Unchecking laptop drops its rows at once and reads the others again; one failing says so by name while the other's rows show.
+    refusals[BUILD.address] = 'No holder.';
+    posts.length = 0;
+    held.toggleEnvironment(LAPTOP.address);
+    draw();
+    expect(rows()).toEqual([]);
+    await flush();
+    draw();
+    expect([posts.map(([address]) => address), rows(), [...host.querySelectorAll('.dialog-error')].map((one) => one.textContent)]).toEqual([[DESK.address, BUILD.address], ['desk s1'], ['build: No holder.']]);
+    delete refusals[BUILD.address];
+    held.refresh();
+    await flush();
+    draw();
+    expect([rows(), host.querySelector('.dialog-error')]).toEqual([['desk s1', 'build b1'], null]);
+
+    // With one environment shown, no Environment column or load line names.
+    held.toggleEnvironment(BUILD.address);
+    await flush();
+    draw();
+    expect([held.shown().map((one) => one.name), rows(), host.querySelector('.server-load'), host.querySelector('.load-line')?.textContent]).toEqual([['desk'], ['- s1'], null, `load ${DESK.address}`]);
+    // The last one shown stays checked.
+    held.toggleEnvironment(DESK.address);
+    expect(held.shown().map((one) => one.name)).toEqual(['desk']);
+    // Kept as a phone goes back to the navigation, and as Server closes and opens again.
+    held.show('sessions');
+    held.back();
+    held.close();
+    held.open();
+    expect(held.shown().map((one) => one.name)).toEqual(['desk']);
+    end();
+  });
+
+  it("stops a session through its own environment alone, naming it, and says when that environment is no longer reached", async () => {
+    const { held, posts, reached, draw, host, end } = setup();
+
+    held.open('sessions');
+    await flush();
+    draw();
+    act(() => host.querySelector<HTMLButtonElement>(`tr[data-environment="${LAPTOP.address}"][data-session="s1"] [data-action="list-held-stop"]`)!.click());
+    draw();
+    expect(host.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop the open session of item s1 on laptop?');
+    posts.length = 0;
+    await held.stop();
+    expect(posts.filter(([, name]) => name.endsWith('held-stop'))).toEqual([[LAPTOP.address, expect.stringContaining('held-stop'), { id: 's1' }]]);
+
+    // Laptop gone before the confirmation: nothing goes to another environment.
+    draw();
+    act(() => host.querySelector<HTMLButtonElement>(`tr[data-environment="${LAPTOP.address}"][data-session="s1"] [data-action="list-held-stop"]`)!.click());
+    reached.delete(LAPTOP.address);
+    posts.length = 0;
+    await held.stop();
+    draw();
+    expect([posts.filter(([, name]) => name.endsWith('held-stop')), held.get().error]).toEqual([[], 'laptop is not reached.']);
+    end();
+  });
+
+  it("keeps a Stop's outcome when the environments shown change while it waits, naming the environment that refused", async () => {
+    const { held, reached, draw, host, hold, release, refuseStop, end } = setup();
+
+    held.open('sessions');
+    await flush();
+    draw();
+    act(() => host.querySelector<HTMLButtonElement>(`tr[data-environment="${LAPTOP.address}"][data-session="s1"] [data-action="list-held-stop"]`)!.click());
+    refuseStop('No open session s1.');
+    hold(true);
+    const stopped = held.stop();
+
+    await flush();
+    // Build goes away while laptop's answer waits.
+    reached.delete(BUILD.address);
+    held.reconcile();
+    expect(held.get().busy).toBe(true);
+    hold(false);
+    release();
+    await stopped;
+    await flush();
+    draw();
+    expect([held.get().busy, held.get().error, host.querySelector('.dialog-error')?.textContent]).toEqual([false, 'laptop: No open session s1.', 'laptop: No open session s1.']);
+    end();
+  });
+
+  it('names the environment of a Stop that answers after Sessions came to show another', async () => {
+    const { held, reached, draw, host, hold, release, refuseStop, end } = setup();
+
+    held.open('sessions', LAPTOP.address);
+    await flush();
+    draw();
+    act(() => host.querySelector<HTMLButtonElement>('[data-action="list-held-stop"][data-id="s1"]')!.click());
+    refuseStop('No open session s1.');
+    hold(true);
+    const stopped = held.stop();
+
+    await flush();
+    // Laptop goes away: Sessions falls back to desk and build while laptop's answer waits.
+    reached.delete(LAPTOP.address);
+    held.reconcile();
+    hold(false);
+    release();
+    await stopped;
+    expect(held.get().error).toBe('laptop: No open session s1.');
+    end();
+  });
+
+  it('claims no open sessions while a read failed', async () => {
+    const { held, refusals, lists, draw, host, end } = setup();
+
+    lists[DESK.address] = [];
+    lists[BUILD.address] = [];
+    refusals[LAPTOP.address] = 'No holder.';
+    held.open('sessions');
+    await flush();
+    draw();
+    expect([host.querySelector('.task-manager-empty'), host.querySelector('.dialog-error')?.textContent]).toEqual([null, 'laptop: No holder.']);
+    delete refusals[LAPTOP.address];
+    lists[LAPTOP.address] = [];
+    held.refresh();
+    await flush();
+    draw();
+    expect(host.querySelector('.task-manager-empty')?.textContent).toBe('No open sessions.');
+    end();
+  });
+
+  it('falls back to every reached environment when none checked is reached, toggles from what it shows, and ignores a read the toggle overtook', async () => {
+    const { held, posts, reached, draw, rows, hold, release, end } = setup();
+
+    // Laptop alone, as a load card row opens it, reads laptop alone.
+    held.open('sessions', LAPTOP.address);
+    await flush();
+    expect(posts.map(([address]) => address)).toEqual([LAPTOP.address]);
+
+    // Laptop gone: desk and build show; unchecking desk leaves build, not laptop's choice.
+    reached.delete(LAPTOP.address);
+    held.reconcile();
+    await flush();
+    expect(held.shown().map((one) => one.name)).toEqual(['desk', 'build']);
+    held.toggleEnvironment(DESK.address);
+    await flush();
+    expect(held.shown().map((one) => one.name)).toEqual(['build']);
+    reached.add(LAPTOP.address);
+    held.reconcile();
+    expect(held.shown().map((one) => one.name)).toEqual(['build']);
+
+    // A read on its way when desk is checked again answers nothing of the set before.
+    hold(true);
+    held.toggleEnvironment(LAPTOP.address);
+    held.toggleEnvironment(BUILD.address);
+    hold(false);
+    release();
+    await flush();
+    release();
+    await flush();
+    draw();
+    expect(rows()).toEqual(['- s1', '- c1']);
+    end();
   });
 });
 

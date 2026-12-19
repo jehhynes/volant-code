@@ -24,23 +24,27 @@ export interface MainViewOwners {
 export interface MainViews {
   /** The view shown; null for the work items. */
   shown(): MainView | null;
-  /** Shows `view`, or with null the work items, closing the one shown; Settings asks first over unsaved changes, and `then` runs once it closed. */
-  show(view: MainView | null, then?: () => void): void;
+  /**
+   * Shows `view`, or with null the work items, closing the one shown; Settings asks first over unsaved changes, and `then` runs once it closed.
+   * `open`, in place of the view's own opening, opens it also while it shows.
+   */
+  show(view: MainView | null, then?: () => void, open?: () => void): void;
   /** Shows `view`, or closes it while it shows, the focus going back to its button. */
   toggle(view: MainView): void;
 }
 
 export function mainViews({ settings, held, worktrees, apps }: MainViewOwners): MainViews {
   const shown = (): MainView | null => (settings.isOpen() ? 'settings' : held.isOpen() ? 'task-manager' : worktrees.isOpen() ? 'worktrees' : apps.shown() !== null ? `app:${apps.shown()}` : null);
-  const show = (view: MainView | null, then?: () => void): void => {
+  const show = (view: MainView | null, then?: () => void, open?: () => void): void => {
     // A view shown again leaves what lies under it, as the worktree browser under Settings' Add repository….
     if (view !== null && shown() === view) {
+      open?.();
       then?.();
       return;
     }
 
     if (settings.isOpen() && view !== 'settings') {
-      settings.requestClose(() => show(view, then));
+      settings.requestClose(() => show(view, then, open));
       return;
     }
 
@@ -48,6 +52,7 @@ export function mainViews({ settings, held, worktrees, apps }: MainViewOwners): 
     if (view !== 'worktrees') worktrees.close();
     if (appOf(view) === null) apps.close();
     if (appOf(view) !== null) apps.open(appOf(view)!);
+    else if (open !== undefined) open();
     else if (view !== null) ({ settings, 'task-manager': held, worktrees })[view as (typeof MAIN_VIEWS)[number]].open();
     then?.();
   };

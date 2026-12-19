@@ -63,3 +63,11 @@
   margin-right: var(--vc-space);
   opacity: 0.7;
 }
+
+/* An environment's icon and name: a row's Environment cell, and the name over its load line while Sessions shows more than one. */
+.tm-environment { display: inline-flex; align-items: center; gap: var(--vc-space); min-width: 0; max-width: 100%; color: var(--vc-muted);
+  & > .tm-environment-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+.server-load { display: flex; flex-direction: column; gap: var(--vc-space);
+  & > .tm-environment { font-size: var(--vc-text-secondary); font-weight: var(--vc-weight-strong); }
+}
