@@ -58,7 +58,7 @@ export function offeredEfforts(efforts: readonly string[], extreme: boolean, cur
 }
 
 /** Why a session takes no change of its model, effort, speed or permission mode during a turn (operator decision 2026-12-18). */
-export const TURN_LOCK = 'These settings can change once this turn ends. Stop the turn to change them now.';
+export const TURN_LOCK = 'Locked until this turn ends or you stop it.';
 
 /**
  * Whether a session is in a turn, which no change of its model, effort, speed or permission mode reaches: starting, waiting on the operator, or
