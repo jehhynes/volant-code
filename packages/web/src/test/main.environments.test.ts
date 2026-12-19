@@ -465,8 +465,9 @@ describe('a page that reaches two environments', () => {
 
     await click('.icon-strip [data-action="icon-strip-task-manager"]');
     await vi.waitFor(() => expect(posted('/held-list')).toEqual(['/v1/conversation/held-list']));
-    // The picker is in Server's head in the list's column, after its title, above every page.
-    expect(root.querySelector('.side-head .settings-title + .environment-picker [data-action="environment-switch"]')?.textContent).toBe('This computer');
+    // The picker is in the page's bar, after its title; Server's navigation has none.
+    expect(root.querySelector('.side-head [data-action="environment-switch"]')).toBeNull();
+    expect(root.querySelector('.settings-main-head .settings-title + .environment-picker [data-action="environment-switch"]')?.textContent).toBe('This computer');
 
     await click('[data-action="environment-switch"]');
     expect([...root.querySelectorAll('.environment-menu .menu-row')].map((one) => [one.textContent, one.getAttribute('aria-checked'), one.querySelector('.machine-icon')?.getAttribute('data-icon')])).toEqual([
@@ -476,6 +477,15 @@ describe('a page that reaches two environments', () => {
     await click(`.environment-menu [data-value="${LAPTOP}"]`);
     await vi.waitFor(() => expect(posted('/held-list')).toEqual(['/v1/conversation/held-list', `${LAPTOP}/v1/conversation/held-list`]));
     expect(root.querySelector('[data-action="environment-switch"] .machine-icon')?.getAttribute('data-icon')).toBe('laptop');
+
+    // Server log reads the environment its own bar's picker chose, and reads anew from another.
+    await click('.settings-nav-entry[data-page="log"]');
+    await vi.waitFor(() => expect(posts.some((one) => one.url.startsWith(`${LAPTOP}/`) && one.url.includes('log'))).toBe(true));
+    expect(root.querySelector('.settings-main-head [data-action="environment-switch"]')?.textContent).toBe('laptop');
+    await click('.settings-main-head [data-action="environment-switch"]');
+    const before = posts.length;
+    await click(`.environment-menu .menu-row:first-child`);
+    await vi.waitFor(() => expect(posts.slice(before).some((one) => !one.url.startsWith('http') && one.url.includes('log'))).toBe(true));
     page.close();
   });
 

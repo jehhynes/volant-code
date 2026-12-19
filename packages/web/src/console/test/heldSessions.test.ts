@@ -59,24 +59,29 @@ describe('Server sorting helpers', () => {
 });
 
 describe("Server's plugin pages", () => {
-  it("lists a plugin's page after Server log, names it in the bar, draws it for the picked address, and shows Sessions once its plugin is gone", async () => {
+  it("lists a plugin's page after Server log, names it in the bar without a picker, draws it for the picked address, and shows Sessions once its plugin is gone", async () => {
     const reads: string[] = [];
     const ended = new AbortController();
     const held = heldSessions(new Store(), async (name) => (reads.push(name), { status: 200, body: { held: [] } }), ended.signal);
     let plugins: PluginServerPage[] = [{ page: 'plugin:quotas', label: 'Subscriptions', draw: (address) => h('p', { 'data-quotas': address }, 'Quotas') }];
     const host = document.body.appendChild(document.createElement('div'));
     const draw = (): void => {
-      void act(() => render(h('div', null, h(ServerNav, { held, plugins }), h(ServerHead, { held, plugins }), h(ServerPane, { held, plugins, address: 'https://laptop.test', fetch: (() => {}) as never, onOpenWorkItem: () => {} })), host));
+      void act(() => render(h('div', null, h(ServerNav, { held, plugins }), h(ServerHead, { held, plugins, pickers: { sessions: h('i', { 'data-picker': 'sessions' }), log: h('i', { 'data-picker': 'log' }) } }), h(ServerPane, { held, plugins, address: 'https://laptop.test', fetch: (() => {}) as never, onOpenWorkItem: () => {} })), host));
     };
 
     held.open();
     await flush();
     draw();
     expect([...host.querySelectorAll('.settings-nav-entry')].map((entry) => entry.getAttribute('data-page'))).toEqual(['sessions', 'log', 'plugin:quotas']);
+    // Each of Server's own pages has its picker in its bar, before Sessions' Refresh.
+    expect([...host.querySelectorAll('.settings-main-head > *')].map((one) => one.getAttribute('data-picker') ?? one.className)).toEqual(['icon settings-back', 'settings-title', 'sessions', 'icon server-refresh']);
+    act(() => host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-page="log"]')!.click());
+    draw();
+    expect(host.querySelector('[data-picker]')?.getAttribute('data-picker')).toBe('log');
 
     act(() => host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-page="plugin:quotas"]')!.click());
     draw();
-    expect([host.querySelector('.settings-title')?.textContent, host.querySelector('[data-quotas]')?.getAttribute('data-quotas'), host.querySelector('[data-action="list-held-refresh"]')]).toEqual(['Subscriptions', 'https://laptop.test', null]);
+    expect([host.querySelector('.settings-title')?.textContent, host.querySelector('[data-quotas]')?.getAttribute('data-quotas'), host.querySelector('[data-action="list-held-refresh"]'), host.querySelector('[data-picker]')]).toEqual(['Subscriptions', 'https://laptop.test', null, null]);
 
     // Still added: nothing changes. Gone: Sessions shows, its list read again, a phone's page drill kept.
     const before = reads.length;

@@ -320,15 +320,11 @@ const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: string;
   { key: 'nativeSessionId', label: 'Agent ID' },
 ];
 
-/**
- * Server's head in the list's column: its title, then the environment picker (`switcher`), which every page of Server shows. It has no Back:
- * the bottom bar's Work, or the icon strip outside a phone, leads back.
- */
-export function ServerSideHead({ switcher }: { switcher: ComponentChild }): VNode {
+/** Server's head in the list's column: its title. It has no Back: the bottom bar's Work, or the icon strip outside a phone, leads back. */
+export function ServerSideHead(): VNode {
   return (
     <div class="settings-head">
       <h1 class="settings-title server-title">Server</h1>
-      {switcher}
     </div>
   );
 }
@@ -350,9 +346,13 @@ export function ServerNav({ held, plugins = [] }: { held: HeldSessions; plugins?
   );
 }
 
-/** The page's bar in the main column: on a phone Back to Server's navigation, the page's name, and on Sessions Refresh, an icon button at its end. */
-export function ServerHead({ held, plugins = [] }: { held: HeldSessions; plugins?: readonly PluginServerPage[] }): VNode {
+/**
+ * The page's bar in the main column: on a phone Back to Server's navigation, the page's name, Sessions' or Server log's environment picker
+ * (`pickers`) at its end, and on Sessions Refresh after it. A plugin's page has no picker.
+ */
+export function ServerHead({ held, plugins = [], pickers = {} }: { held: HeldSessions; plugins?: readonly PluginServerPage[]; pickers?: { readonly sessions?: ComponentChild; readonly log?: ComponentChild } }): VNode {
   const state = held.get();
+  const picker = state.page === 'sessions' || state.page === 'log' ? pickers[state.page] : null;
 
   return (
     <div class="settings-head settings-main-head">
@@ -360,6 +360,7 @@ export function ServerHead({ held, plugins = [] }: { held: HeldSessions; plugins
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
       <h2 class="settings-title">{pagesOf(plugins).find(({ page }) => page === state.page)?.label ?? PAGES[0].label}</h2>
+      {picker}
       {state.page !== 'sessions' ? null : (
         <button type="button" class="icon server-refresh" data-action="list-held-refresh" data-tip="Refresh" aria-label="Refresh" disabled={state.busy} onClick={() => held.refresh()}>
           <span class={`codicon codicon-refresh${state.busy ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
@@ -405,7 +406,8 @@ export function ServerPane({ held, load = null, fetch: read, onOpenWorkItem, pho
           {plugin.draw(address)}
         </div>
       ) : state.page === 'log' ? (
-        <LogViewer fetch={read} phone={phone} sheet={sheet} />
+        // Keyed by its environment, so its log reads anew from another.
+        <LogViewer key={address} fetch={read} phone={phone} sheet={sheet} />
       ) : (
         <>
           {load}

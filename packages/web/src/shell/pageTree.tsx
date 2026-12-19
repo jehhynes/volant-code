@@ -177,7 +177,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     return ports.fetch(environmentUrl(environment, String(input)), { ...init, credentials: credentialsOf(environment) });
   };
-  /** The environment picker of Server. */
   // The gauges' three places: every plugin's strip widget, and the first plugin that provides Server's load line or picker note.
   const gauges = (): Array<{ id: string; parts: GaugeParts }> => owners.plugins.gauges().map((found) => ({ id: found.plugin, parts: gaugeParts(found, owners.plugins) }));
   const gaugeLine = (address: string): ComponentChild => {
@@ -382,13 +381,12 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
       // Server's head and navigation in the list's column, as Settings'; its page in the conversation's place.
       return [
-        createPortal(barFrame(h(ServerSideHead, { switcher: switcher() }) as VNode), hosts.sideHead),
+        createPortal(barFrame(h(ServerSideHead, null) as VNode), hosts.sideHead),
         createPortal(headerDialogs(), hosts.listDialog),
-        createPortal(barFrame(h(ServerHead, { held: header.held, plugins: serverPageParts(owners.plugins) }) as VNode), hosts.head),
+        createPortal(barFrame(h(ServerHead, { held: header.held, plugins: serverPageParts(owners.plugins), pickers: { sessions: switcher(), log: switcher() } }) as VNode), hosts.head),
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
-        // Keyed by its environment, so its log reads anew from another.
-        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { key: address, load: gaugeLine(address), held: header.held, plugins: serverPageParts(owners.plugins), address, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }) }, null),
+        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { load: gaugeLine(address), held: header.held, plugins: serverPageParts(owners.plugins), address, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }) }, null),
       ];
     }
 

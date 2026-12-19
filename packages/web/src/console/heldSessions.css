@@ -1,8 +1,10 @@
 /* Server's pages and the sortable table (heldSessions.tsx). */
-/* Server's head and navigation take Settings' (settings.css); Sessions' Refresh sits at the end of its page's bar. */
-/* The title keeps its width; the environment picker after it gives way in a narrow column. */
+/* Server's head and navigation take Settings' (settings.css). A page's bar ends with its environment picker, which gives way in a narrow bar,
+   then Sessions' Refresh. */
 .settings-head > .server-title { flex: 1 0 auto; }
+.settings-main-head > .environment-picker { margin-left: auto; }
 .server-refresh { margin-left: auto;
+  .environment-picker + & { margin-left: 0; }
   &:disabled { opacity: 0.5; background: transparent; cursor: default; }
 }
 
