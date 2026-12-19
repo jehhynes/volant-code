@@ -402,11 +402,16 @@ export function modelChip(
       }),
     );
   };
-  /** The model a handoff names: the one picked, else the one its harness's list starts with, as the selector checks it. */
+  /**
+   * The model a handoff names: the one picked, else with none named the one its harness's list starts with, as the selector checks it; null for a
+   * family the list no longer names, so no other model goes in its place.
+   */
   const targetModel = (waiting: Waiting): string | null => {
     const models = listed()?.lists[waiting.harness]?.models ?? [];
+    const ref = waiting.next.model;
 
-    return modelOf(waiting.next.model, models)?.id ?? waiting.model ?? models.find((one) => one.isDefault)?.id ?? null;
+    if (ref === undefined) return waiting.model ?? models.find((one) => one.isDefault)?.id ?? null;
+    return modelOf(ref, models)?.id ?? waiting.model ?? ('id' in ref ? ref.id : null);
   };
   /** Why the waiting handoff cannot go now, as the line says it; null once it can: a harness not Ready, a model the preview refuses, or no preview yet. */
   const handoffBlocked = (shown: Shown, waiting: Waiting): string | null => {

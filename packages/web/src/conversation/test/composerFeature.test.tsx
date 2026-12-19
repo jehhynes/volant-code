@@ -558,6 +558,29 @@ describe('the composer', () => {
     expect([box.value, line()]).toEqual(['', null]);
   });
 
+  it("never hands off to another model in place of a family its list no longer names, as after a permission pick on that harness", async () => {
+    const view = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false }, readOnly: null };
+    const lists = { claude: { providers: [], models: [{ harness: 'claude', id: 'opus', label: 'Opus 5.5', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] }, codex: { providers: [], models: [{ harness: 'codex', id: 'gpt-a', label: 'GPT A', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] } };
+    const harnesses = [{ id: 'claude', label: 'Claude', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto'], default: 'auto' } }, { id: 'codex', label: 'Codex', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto'], default: 'auto' } }];
+    const { host } = start(
+      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto'], restart: false, refusal: null } }) },
+      { answers: { harnesses: { value: { harnesses, lists, statuses: { claude: 'ready', codex: 'ready' }, defaults: { codex: { harness: 'codex', model: { follow: 'gone' } } } } }, 'handoff-preview': { value: { revision: 'r1', messages: 2, tokens: 10, targets: [{ id: 'codex gpt-a', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-a', modelLabel: 'GPT A', fits: true, text: 'fits' }], chosen: 'codex gpt-a' } } } },
+    );
+    const click = async (selector: string) => {
+      act(() => document.querySelector<HTMLElement>(selector)!.click());
+      await flush();
+    };
+
+    await flush();
+    await click('[data-action="model-picker"]');
+    // The rail only shows Codex, which has no model to run; a mode picked there holds a handoff that waits for a model.
+    await click('.mp-rail [data-harness="codex"]');
+    expect(host.querySelector('.composer-ahead')).toBeNull();
+    await click('[data-action="permission-menu"]');
+    await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
+    expect(host.querySelector('.composer-ahead')?.textContent).toMatch(/^Choose a model to continue in\./);
+  });
+
   it('reads the preview again at once after a refused handoff, Send disabled until it comes, and Send then hands off the box with its revision', async () => {
     const view = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false }, readOnly: null };
     const lists = { claude: { providers: [], models: [{ harness: 'claude', id: 'opus', label: 'Opus 5.5', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] }, codex: { providers: [], models: [{ harness: 'codex', id: 'gpt-a', label: 'GPT A', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] } };
