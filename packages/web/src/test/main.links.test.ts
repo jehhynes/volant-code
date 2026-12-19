@@ -202,6 +202,98 @@ describe('the page in use', () => {
     vi.unstubAllGlobals();
   });
 
+  it("skips the needs-you alert, its notification and chime, for the work item whose conversation shows", async () => {
+    const notices: string[] = [];
+    const oscillators = vi.fn();
+
+    vi.stubGlobal('Notification', class {
+      static permission = 'granted';
+      constructor(_title: string, options: NotificationOptions) {
+        notices.push(options.tag!);
+      }
+    });
+    vi.stubGlobal('AudioContext', class {
+      currentTime = 0;
+      destination = {};
+      createOscillator = () => ({ frequency: { value: 0 }, connect: (next: unknown) => next, start: () => {}, stop: () => oscillators() });
+      createGain = () => ({ gain: { setValueAtTime: () => {}, linearRampToValueAtTime: () => {} }, connect: (next: unknown) => next });
+      close = async () => {};
+    });
+    localStorage.setItem('volant.alerts', JSON.stringify({ inApp: true, sound: true, notify: true }));
+    const { page, source } = start();
+    const toastText = () => [...root.querySelectorAll('.toast:not(.leaving) .toast-text')].map((one) => one.textContent);
+    const needs = async (...items: Array<[number, string]>) => {
+      source.emit('needs', { items: items.map(([workItemId, message]) => ({ workItemId, message })) });
+      await rendered();
+    };
+    const reset = () => {
+      act(() => root.querySelectorAll<HTMLElement>('.toast [data-action="toast-dismiss"]').forEach((one) => one.click()));
+      notices.length = 0;
+      oscillators.mockClear();
+    };
+
+    await hello(source, { items: [message('m1', 1), reply('r1', 2, { opening: 'Before: ![Shot](./shot.png)' })] });
+    await click('#list .row[data-row="item:1"]');
+    await flush();
+    // Work item 1's conversation shows: its card is the alert.
+    await needs([1, 'Volant Code: Fix it — Allow a command']);
+    expect(toastText()).toEqual([]);
+    expect(notices).toEqual([]);
+    expect(oscillators).not.toHaveBeenCalled();
+
+    // Another work item, alone or with the shown one last: the other's alert, notification and chime.
+    await needs([2, 'Volant Code: Side — Review, then approve'], [1, 'Volant Code: Fix it — Allow a command']);
+    expect(toastText()).toEqual(['Side — Review, then approve']);
+    expect(notices).toEqual(['volant-needs-2']);
+    expect(oscillators).toHaveBeenCalled();
+    reset();
+
+    // The page hidden: the conversation is not seen, so the alert comes.
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+
+    await needs([1, 'Volant Code: Fix it — Allow a command']);
+    expect(toastText()).toEqual(['Fix it — Allow a command']);
+    expect(notices).toEqual(['volant-needs-1']);
+    hidden.mockRestore();
+    reset();
+
+    // Another tab where the tabs fold into the conversation's: the alert comes; back on the conversation's tab it does not.
+    await click('[data-tab="files"]');
+    await needs([1, 'Volant Code: Fix it — Allow a command']);
+    expect(toastText()).toEqual(['Fix it — Allow a command']);
+    reset();
+    await click('[data-tab="conversation"]');
+    await needs([1, 'Volant Code: Fix it — Allow a command']);
+    expect(toastText()).toEqual([]);
+
+    // An earlier session shown: the current session's request is not in view, so the alert comes.
+    source.emit('scope', { scope: { ...scope, scopeGen: 4, sessionId: 's0', earlier: true } });
+    await rendered();
+    await needs([1, 'Volant Code: Fix it — Allow a command']);
+    expect(toastText()).toEqual(['Fix it — Allow a command']);
+    reset();
+    source.emit('scope', { scope: { ...scope, scopeGen: 5 } });
+    await rendered();
+    await needs([1, 'Volant Code: Fix it — Allow a command']);
+    expect(toastText()).toEqual([]);
+
+    // A picture open over the conversation: the alert comes.
+    reset();
+    await click('li.reply img[alt="Shot"]');
+    expect(root.querySelector('#lightbox > .lightbox')).not.toBeNull();
+    await needs([1, 'Volant Code: Fix it — Allow a command']);
+    expect(toastText()).toEqual(['Fix it — Allow a command']);
+    await click('#lightbox .lightbox-button.close');
+    reset();
+
+    // Settings over the conversation: the alert comes.
+    await click('.icon-strip [data-action="icon-strip-settings"]');
+    await needs([1, 'Volant Code: Fix it — Allow a command']);
+    expect(toastText()).toEqual(['Fix it — Allow a command']);
+    page.close();
+    vi.unstubAllGlobals();
+  });
+
   it('asks the server to open a link in the default browser when installed as an app, and shows its refusal', async () => {
     const { page, source, opened } = start();
     const links = [{ label: 'PR #5', url: 'https://github.com/o/r/pull/5', kind: 'pr' as const, badge: '5', glyph: '\u{ea64}', color: null, mentioned: false }, { label: 'Bad', url: 'file:///C:/x', kind: 'url' as const, badge: 'Bad', glyph: '\u{eb15}', color: null, mentioned: false }];

@@ -66,6 +66,8 @@ export interface StreamOwners {
   readonly choice: Pick<TabChoice, 'giveWay'>;
   /** Shows the tab the route waiting names for the work item shown (workItemTabs.ts). */
   routeTab(): void;
+  /** Whether the shown work item's conversation is on screen: the page visible, no view, dialog or picture over it or in its place, and its tab chosen with no maximized column over it. */
+  conversationShown(): boolean;
   /** The environments the page's own environment lists as paired with it, from its `hello` (environmentsDialog.tsx). */
   paired?(paired: readonly PairedEnvironment[]): void;
 }
@@ -87,14 +89,18 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
 
   /**
    * Says the work items that became the operator's turn, from any environment; each server sends only those of the projects the page checked,
-   * and one of an earlier build, which runs one project, is heard only while that project is checked.
+   * and one of an earlier build, which runs one project, is heard only while that project is checked. A work item whose current session's
+   * conversation is on screen gets nothing, on any device: its card arriving there is the alert.
    */
-  const announceNeeds = (environment: Environment, items: ReadonlyArray<{ workItemId: number; message: string }>): void => {
+  const announceNeeds = (environment: Environment, all: ReadonlyArray<{ workItemId: number; message: string }>): void => {
     const shows = list.projectOf(environment.address);
     const alerts = deviceAlerts(device);
     const notify = notifying(alerts);
+    const scope = session.scope();
+    const inView = addressOf(environment) === owners.shown() && scope !== null && scope.earlier !== true && owners.conversationShown() ? scope.workItemId : null;
+    const items = all.filter((item) => item.workItemId !== inView);
 
-    if ((shows !== null && !list.checked().includes(shows.key)) || (!alerts.inApp && !notify)) {
+    if ((shows !== null && !list.checked().includes(shows.key)) || (!alerts.inApp && !notify) || items.length === 0) {
       return;
     }
 

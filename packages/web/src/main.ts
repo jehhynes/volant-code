@@ -38,7 +38,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const browsing = browserHistory(root, shell, { layout, selection, environments: page.environments, session, opened, routing, selecting, pool: links.pool, cover: page.cover, held: page.header.held, settings: page.settings, choice, worktrees: page.header.worktrees, apps: page.header.apps, opening: page.opening, routeTab: workTabs.routeTab, focusAfterDraw: focus.after }, signal);
   // Every event of the page's stream (streamEvents.ts).
   const onEvent = streamEvents(
-    { environments: page.environments, shown: () => selection.wantedEnvironment(), list: listed, plugins: page.plugins, webSettings: page.webSettings, session, tabs, documents: page.documents, selection, rowControl, seen: page.seen, settings: page.settings, toast, selecting, answers, interactions: page.interactions, composer, opened, routing, choice, routeTab: workTabs.routeTab, paired: (paired) => {
+    { environments: page.environments, shown: () => selection.wantedEnvironment(), list: listed, plugins: page.plugins, webSettings: page.webSettings, session, tabs, documents: page.documents, selection, rowControl, seen: page.seen, settings: page.settings, toast, selecting, answers, interactions: page.interactions, composer, opened, routing, choice, routeTab: workTabs.routeTab,
+      conversationShown: () => !document.hidden && list.views.shown() === null && !layout.listing() && links.pool.row() === null && !page.cover.shown() && page.opening() === null && tabs.homeShown() && !page.layers.modal(),
+      paired: (paired) => {
         page.header.environmentsDialog.paired(paired);
         browsing.listed();
       } },

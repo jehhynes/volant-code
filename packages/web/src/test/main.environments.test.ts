@@ -195,6 +195,15 @@ describe('a page that reaches two environments', () => {
 
     await click('.toast.toast-default [data-action="toast-action"]');
     expect(posted('/select')).toEqual([`${LAPTOP}/v1/conversation/select`]);
+
+    // The laptop's work item 1 shows: its own alert is skipped, but the page's own work item 1 is another work item and still alerts.
+    await shows(laptop, 'Laptop work');
+    act(() => laptop.emit('needs', { items: [{ workItemId: 1, message: 'Volant Code: Laptop work needs you again' }] }));
+    await rendered();
+    expect(root.querySelector('.toast:not(.leaving) .toast-text')).toBeNull();
+    act(() => own.emit('needs', { items: [{ workItemId: 1, message: 'Volant Code: Desk work needs you' }] }));
+    await rendered();
+    expect(root.querySelector('.toast:not(.leaving) .toast-text')?.textContent).toBe('Desk work needs you');
     page.close();
   });
 
@@ -1216,7 +1225,8 @@ describe('a page that reaches two environments', () => {
     await hellos(own, laptop);
     await click('#list .row[data-row="item:env-b/1"]');
     await shows(laptop, 'Laptop work');
-    act(() => laptop.emit('needs', { items: [{ workItemId: 1, message: 'Volant Code: Laptop work needs you' }] }));
+    // Another of its work items: the one shown would get no alert.
+    act(() => laptop.emit('needs', { items: [{ workItemId: 2, message: 'Volant Code: Other laptop work needs you' }] }));
     await rendered();
 
     await click('.side-head .more-actions');
