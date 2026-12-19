@@ -7,7 +7,8 @@
   --vc-composer-border: var(--vc-input-border);
 }
 .composer { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--vc-composer-border); border-radius: var(--vc-radius-popover); background: var(--vc-composer-background); color: var(--vc-foreground); box-shadow: 0 1px 2px var(--vc-composer-shadow);
-  &:focus-within { border-color: var(--vc-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--vc-focus) calc(var(--vc-tint) * 12 / 14), transparent), 0 1px 2px color-mix(in srgb, var(--vc-focus), transparent 80%); }
+  /* Only the text box's focus rings the composer, not a footer button or a picker, popover or sheet open inside it. */
+  &:has(.composer-input > textarea:focus) { border-color: var(--vc-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--vc-focus) calc(var(--vc-tint) * 12 / 14), transparent), 0 1px 2px color-mix(in srgb, var(--vc-focus), transparent 80%); }
   & textarea { padding: var(--vc-card-padding-y) var(--vc-card-padding-x); }
   & .send { color: var(--vc-button-foreground); background: var(--vc-button);
     @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-hover); } }
