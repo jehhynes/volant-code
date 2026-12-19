@@ -1,5 +1,5 @@
 // An environment's icon, which each environment chooses for itself in Settings › This environment and every device shows beside its name: the
-// Windows, macOS and Linux marks from Font Awesome Free's brands (CC BY 4.0), or one of Lucide's (ISC licence) drawn from its shapes, all in the
+// Windows, macOS and Linux marks from Font Awesome Free's brands (CC BY 4.0), or one of Lucide's (ISC license) drawn from its shapes, all in the
 // current color except Tux's yellow beak and feet, and credited in the page's CSS with the extra icons (packages/core/icons/LICENSE.txt).
 import { h } from 'preact';
 import type { VNode } from 'preact';

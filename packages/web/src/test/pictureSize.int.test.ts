@@ -107,7 +107,7 @@ describe('picture sizes in a real browser', () => {
       // The badge is smaller than its tile, so it keeps its own size; the others are larger, so each fills its tile one way.
       expect(thumbs[0]!.drawn).toMatchObject({ width: 140, height: 56 });
       expect(thumbs.slice(1).every((one) => fills(one))).toBe(true);
-      // Each tile is 160 px tall, 104 px in a conversation under 600 px wide, and holds its picture centred.
+      // Each tile is 160 px tall, 104 px in a conversation under 600 px wide, and holds its picture centered.
       for (const one of thumbs) {
         expect(Math.round(one.box.height + 2), one.name).toBe(width < 600 ? 104 : 160);
         expect(Math.abs(one.drawn.left - one.box.left - (one.box.width - one.drawn.width) / 2), one.name).toBeLessThan(1);
@@ -123,7 +123,7 @@ describe('picture sizes in a real browser', () => {
       expect(dialog!.drawn.width).toBeCloseTo(Math.min(dialog!.box.width, 1200), 0);
     });
 
-    it(`draws the Changes pane's picture centred, no larger than its own size or the pane, in its own shape, ${width} px wide`, async () => {
+    it(`draws the Changes pane's picture centered, no larger than its own size or the pane, in its own shape, ${width} px wide`, async () => {
       const [badge, dialog, tall] = (await drawn(width))('changes');
 
       for (const one of [badge!, dialog!, tall!]) {

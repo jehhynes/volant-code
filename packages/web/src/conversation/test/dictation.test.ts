@@ -75,7 +75,7 @@ describe('dictation with the browser speech recognition', () => {
     expect(dictationError('network')).toBe('Dictation stopped: the browser could not reach its speech service.');
     expect(dictationError('language-not-supported')).toBe('Dictation stopped: language-not-supported.');
     expect(dictationError('no-speech')).toBe('Dictation stopped: the browser heard no speech.');
-    expect(dictationError('aborted')).toBe('Dictation stopped: the browser cancelled it.');
+    expect(dictationError('aborted')).toBe('Dictation stopped: the browser canceled it.');
     expect(browserEnd(20_000, PAUSE_MS)).toBe('Dictation stopped: the browser stopped listening after a pause.');
     expect(browserEnd(1_000, 900)).toBe('Dictation stopped: the browser ended dictation after 1 second.');
     expect(browserEnd(42_400, 300)).toBe('Dictation stopped: the browser ended dictation after 42 seconds.');

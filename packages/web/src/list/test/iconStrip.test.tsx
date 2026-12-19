@@ -159,7 +159,7 @@ describe('the status icon strip', () => {
     expect(onToggle.mock.calls).toEqual([['app:week-log']]);
   });
 
-  it('renders PhoneNavBar with Work and the main views, labelled Work, Worktrees, Server and Settings, the one shown active', () => {
+  it('renders PhoneNavBar with Work and the main views, labeled Work, Worktrees, Server and Settings, the one shown active', () => {
     const onWork = vi.fn();
     const onShow = vi.fn();
     const workHost = document.createElement('div');
@@ -228,7 +228,7 @@ describe('the status icon strip', () => {
       'Check · Ready for review · Questions waiting',
       'Pick · In progress · Questions waiting',
     ]);
-    // The tile: its icon or letter in its color, or its source's logo on its color or grey; a source without a logo, such as ad-hoc, leaves
+    // The tile: its icon or letter in its color, or its source's logo on its color or gray; a source without a logo, such as ad-hoc, leaves
     // the tile empty.
     expect(pins.map((one) => [one.querySelector('.work-tile')!.className, one.querySelector('.work-tile svg.work-icon-svg') !== null, one.querySelector('.work-tile .source-logo') !== null])).toEqual([
       ['work-tile tile-amber strip-tile', false, false],

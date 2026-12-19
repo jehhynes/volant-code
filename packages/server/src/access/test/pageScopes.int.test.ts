@@ -72,7 +72,7 @@ describe('a support ticket whose session runs in a main checkout and links workt
       expect(await rows(fix)).toEqual(['app.ts']);
       expect(await rows(docs)).toEqual(['notes.md']);
       expect(await rows(checkout.root)).toEqual(['case.md']);
-      // A path spelt as git prints it, in another case on Windows, names the same worktree.
+      // A path spelled as git prints it, in another case on Windows, names the same worktree.
       expect(await rows(process.platform === 'win32' ? fix.toUpperCase().replaceAll('/', '\\') : fix)).toEqual(['app.ts']);
       expect(declared(TREE, await keyedTree(pages).tree('p1', null, fix)).body).toMatchObject({ paths: ['app.ts'] });
       expect(declared(STACK, await keyedStack(pages).stack('p1', null, docs)).body).toMatchObject({ root: expect.stringMatching(/case-docs$/), branch: 'case-docs' });

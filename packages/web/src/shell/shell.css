@@ -123,8 +123,8 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
 /* A spinner (a codicon-modifier-spin codicon or the mic's starting ring): its box stands still and clips its paint, and only its::before turns,
    smoothly, on its own compositor layer. Chrome takes a turning layer to overlap everything painted after it up to its nearest clip, and moves
    that content onto layers of its own, where text loses its subpixel antialiasing and may shift as the layers change;
-   the box's clip ends the overlap at the box, 1 px out, so a turning glyph's antialiased corners are not cut. The turning::before is a whole 1em square with the glyph centred, so it turns about the glyph's
-   centre, and paint containment, not layout containment, keeps the box's baseline.
+   the box's clip ends the overlap at the box, 1 px out, so a turning glyph's antialiased corners are not cut. The turning::before is a whole 1em square with the glyph centered, so it turns about the glyph's
+   center, and paint containment, not layout containment, keeps the box's baseline.
    A spinner spins under reduced motion too: a still loading glyph reads as a half circle, not as work in progress (the operator's decision). */
 .codicon.codicon-modifier-spin, .mic-ring { animation: none; contain: paint; overflow-clip-margin: 1px; }
 :is(.codicon-modifier-spin, .mic-ring)::before { display: block; width: 1em; height: 1em; line-height: 1; text-align: center; transform-origin: 50% 50%; will-change: transform; backface-visibility: hidden; animation: codicon-spin 1s linear infinite; }
@@ -176,7 +176,7 @@ body:has([data-menu][data-open], .dialog-backdrop) .sash { pointer-events: none;
    header's main control, a fill inside a 44 px target (header.css). Each one's press draws its own fill. */
 :is(button, [role="button"])[aria-haspopup], .tab:is(.tab-more-button, .panel-max), :where(html.phone) .header > button.row-main { -webkit-tap-highlight-color: transparent; }
 button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--vc-muted); padding: var(--vc-space); border-radius: var(--vc-radius-control); cursor: pointer; }
-/* Button classes (docs/product.md, Design rules): none is the quiet default, a grey outline; primary is the blue fill; emphasis the blue
+/* Button classes (docs/product.md, Design rules): none is the quiet default, a gray outline; primary is the blue fill; emphasis the blue
    outline; danger turns red on hover, focus or press; emphasis danger is red at rest; primary danger is the red fill. Each base rule reads
    the variables, so these set only variables, at no specificity. A filled button's border takes its fill's color. */
 :where(.primary, .qc-primary, .approval-approve, .row-main, .ended .console-reconnect) { --vc-button-border: var(--vc-button); }
@@ -261,13 +261,13 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 .unread-dot { --vc-unread-dot: 7px; flex: none; display: inline-block; width: var(--vc-unread-dot); height: var(--vc-unread-dot); border-radius: 50%; background: var(--vc-badge);
   @media (forced-colors: active) { background: CanvasText; }
 }
-/* A file's type icon (fileIcons.tsx): its Seti character at 150% of the text, centred in a 16-pixel box, as VS Code's Explorer and tabs draw it. */
+/* A file's type icon (fileIcons.tsx): its Seti character at 150% of the text, centered in a 16-pixel box, as VS Code's Explorer and tabs draw it. */
 .file-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px;
   &::before { font-family: seti; font-size: 150%; font-style: normal; font-weight: normal; line-height: 1; -webkit-font-smoothing: antialiased; }
 }
 /*
  * The background image (pageBackground.tsx): one fixed layer under the whole page, the image covering it, blurred, its blurred edges kept off
- * the screen, and faded towards the overlay color by Dim. One blurred layer, not a backdrop-filter on each pane, which is slow on phones.
+ * the screen, and faded toward the overlay color by Dim. One blurred layer, not a backdrop-filter on each pane, which is slow on phones.
  * While it shows (html.page-background) the panes take their surfaces' translucent copies (theme.css) and #root, which fills the gaps between
  * them, none. Stay opaque: every box over other content (inputs, menus, dialogs, cards, code blocks, bubbles, the list's drawer and the
  * maximized column), every heading and bar stuck over scrolling content, the console, artifact frames, and on a phone the top bars, from which
@@ -291,7 +291,7 @@ html.page-background {
   & .diff-view.tree-pinned .tree-item.branch { background: var(--vc-hover); }
   & .body.md-doc th { background: var(--vc-hover); }
   & { --vc-selection-inactive: var(--vc-selection-inactive-translucent); }
-  /* A hovered row's metadata takes the selected row's lighter grey, readable over the image. */
+  /* A hovered row's metadata takes the selected row's lighter gray, readable over the image. */
   @media (hover: hover) { & .row:hover { --vc-row-muted: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-foreground)); } }
   /* Opaque over the image: menus and popovers, which drop their glass, our messages' bubble, tinted over the conversation's color, and History's sticky toolbar. */
   & :is(.glass, .question-waiting, .qc-menu, .folder-menu) { background: var(--glass-fill); }

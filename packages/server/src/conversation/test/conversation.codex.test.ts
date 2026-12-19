@@ -396,7 +396,7 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(await permissionAnswerVia(answers,ports,answer)).toEqual({status:200,body:{answered:true}});
     expect(await permissionAnswerVia(answers,ports,answer)).toEqual({status:200,body:{answered:true}});
     expect(p.appServer.respond.mock.calls).toEqual([[4,{decision:'cancel'}]]);
-    // Still held until the cancelled turn has ended.
+    // Still held until the canceled turn has ended.
     p.emit({method:'serverRequest/resolved',params:{threadId:'thread-1',requestId:4}});
     p.service.sessionsChanged();await settle();
     expect(p.adapter().permissions.blocker(store.sessions.session('s1')!)).toEqual({requestId:'1:4'});

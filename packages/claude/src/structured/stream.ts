@@ -122,7 +122,7 @@ export function toolActivity(name: string, input: Json | null): string {
 
 /** The tool whose request is a question to the operator; every other tool's is a permission prompt, ExitPlanMode's included (design §6.1). */
 const QUESTION_TOOL = 'AskUserQuestion';
-/** Why a request ended that Claude cancelled, as an interrupt does. */
+/** Why a request ended that Claude canceled, as an interrupt does. */
 export const WITHDRAWN = 'Claude withdrew it, as an interrupt does.';
 /** Why a request ended that the reattach found answered while no server followed the session. */
 export const ANSWERED_UNSEEN = 'Claude no longer lists this request as pending.';
@@ -131,7 +131,7 @@ export const ANSWERED_UNSEEN = 'Claude no longer lists this request as pending.'
 export type StreamChange =
   /** The CLI took or queued the command; `consumed` once it started or was replayed. */
   | { type: 'accepted'; uuid: string; consumed: boolean }
-  /** The command was cancelled before the CLI consumed it (G-D): its message was not sent. */
+  /** The command was canceled before the CLI consumed it (G-D): its message was not sent. */
   | { type: 'dropped'; uuid: string }
   | { type: 'requests' }
   | { type: 'control'; requestId: string; envelope: Json }
@@ -151,7 +151,7 @@ export type StreamChange =
   | { type: 'block'; messageId: string; text: string }
   /** The running tool changed (`activity`). */
   | { type: 'activity' }
-  /** A permission request ended by Claude's own evidence: cancelled, its result read without an answer, or answered unseen (design §3.3). */
+  /** A permission request ended by Claude's own evidence: canceled, its result read without an answer, or answered unseen (design §3.3). */
   | { type: 'ended'; requestId: string; end: PermissionEnd }
   /** A line whose shape is neither in `STREAM_READ` nor in `STREAM_IGNORED`. */
   | { type: 'unknown'; shape: string }
@@ -165,7 +165,7 @@ interface Interrupt {
   result: boolean;
   /** The command it interrupted, whose `cancelled` settles it; null when no command ran, as in a turn a task started. */
   command: string | null;
-  cancelled: boolean;
+  canceled: boolean;
 }
 
 function object(value: unknown): Json {
@@ -449,7 +449,7 @@ export class StreamReader {
     return [...this.requests.values()].filter((request) => !request.settled);
   }
 
-  /** Commands that have neither completed nor been cancelled. */
+  /** Commands that have neither completed nor been canceled. */
   unfinished(): Array<[string, Command]> {
     return [...this.commands].filter(([, command]) => command.end === null);
   }
@@ -503,14 +503,14 @@ export class StreamReader {
   /** Starts tracking an interrupt Volant Code sent. */
   interrupting(requestId: string): void {
     // With no turn running, as while only a background agent's request is open, no `result` follows.
-    this.interrupt = { requestId, answered: false, result: !this.#inTurn, command: this.#running, cancelled: this.#running === null };
+    this.interrupt = { requestId, answered: false, result: !this.#inTurn, command: this.#running, canceled: this.#running === null };
   }
 
   /** Whether the interrupt is settled: its answer, the interrupted turn's `result` and its command's `cancelled` (D3). */
   settled(): boolean {
     const interrupt = this.interrupt;
 
-    return interrupt !== null && interrupt.answered && interrupt.result && interrupt.cancelled;
+    return interrupt !== null && interrupt.answered && interrupt.result && interrupt.canceled;
   }
 
   #lifecycle(seq: number, line: Json, changes: StreamChange[]): void {
@@ -542,7 +542,7 @@ export class StreamReader {
         command.end = 'cancelled';
 
         if (this.interrupt?.command === uuid) {
-          this.interrupt.cancelled = true;
+          this.interrupt.canceled = true;
         }
 
         // Only on evidence that the CLI queued it and never took it, read without a gap since (G-D); anything less leaves its delivery as it is.

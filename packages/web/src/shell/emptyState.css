@@ -1,4 +1,4 @@
-/* The conversation pane with no work item open: its line and the next work item waiting on you, centred in the pane. */
+/* The conversation pane with no work item open: its line and the next work item waiting on you, centered in the pane. */
 .empty-pane { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--vc-gap-section); min-height: 100%; padding: calc(var(--vc-space) * 6); text-align: center;
   & > .empty { margin: 0; font-size: var(--vc-text-notice); }
 }

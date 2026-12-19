@@ -56,7 +56,7 @@ describe('trayView', () => {
     expect(lines(shown.menu)).toEqual(['[open] Open Volant Code', '---', 'Server: starting…', '---', 'Terminal host: running · build 9be21d0', '---', ...foot()]);
   });
 
-  it('shows Stopped with the time and Start server, on the grey icon', () => {
+  it('shows Stopped with the time and Start server, on the gray icon', () => {
     const at = new Date(2026, 11, 14, 12, 10).getTime();
     const shown = view({ kind: 'stopped', at });
 

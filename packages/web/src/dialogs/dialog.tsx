@@ -172,7 +172,7 @@ function formField(dialog: FormDialog, field: PageForm['fields'][number], index:
         <span class="dialog-label" id={`field-${at}-label`}>
           {field.label}
         </span>
-        <ColorSwatches chosen={value} choose={(color) => actions.enter(index, color ?? '')} labelledBy={`field-${at}-label`} field={at} />
+        <ColorSwatches chosen={value} choose={(color) => actions.enter(index, color ?? '')} labeledBy={`field-${at}-label`} field={at} />
       </div>
     );
   }

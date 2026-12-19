@@ -12,7 +12,7 @@ describe("Claude Code's terminal colors", () => {
     expect(text['#ffc107']).toBe('#966c1e');
     expect(background['#225c2b']).toBe('#69db7c');
     expect(text['#b1b9f9']).toBe('#5769f7');
-    // White is text in the dark theme and a background in the light one, and the message row's grey is only a background.
+    // White is text in the dark theme and a background in the light one, and the message row's gray is only a background.
     expect(background['#ffffff']).toBeUndefined();
     expect(text['#373737']).toBeUndefined();
   });

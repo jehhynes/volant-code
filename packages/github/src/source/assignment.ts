@@ -187,7 +187,7 @@ export async function readLookup(config: GithubConfig, gh: Gh, id: IssueId): Pro
 }
 
 /**
- * The current assignment and its key. With `requireAssignee` on, walks assignment events backwards to the beginning of the current continuous
+ * The current assignment and its key. With `requireAssignee` on, walks assignment events backward to the beginning of the current continuous
  * operator assignment, whose AssignedEvent keys it; with it off, the board status keys it (`statusAssignment`). With `onBoard`, an issue that is not on
  * the source's board is null, so another source can answer for it; a claimed ticket is read without it, so leaving the board
  * does not fail its source's poll.

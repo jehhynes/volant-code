@@ -170,7 +170,7 @@ export function deviceLabel(agent: string | undefined): string {
   return `${system} · ${browser}`;
 }
 
-/** Whether `deviceLabel` recognised both the system and the browser in a name: false for none, as a sign-in made before names were kept has. */
+/** Whether `deviceLabel` recognized both the system and the browser in a name: false for none, as a sign-in made before names were kept has. */
 export function knownDevice(label: string): boolean {
   return label !== '' && !label.startsWith('Unknown device') && !label.endsWith(' · browser');
 }

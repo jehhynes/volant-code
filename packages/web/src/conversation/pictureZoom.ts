@@ -1,6 +1,6 @@
 // The picture viewer's zoom and pan (lightbox.tsx), as numbers only: where the shown picture sits and how large, from the gestures that move
-// it. A view's scale is relative to the picture fitted to the stage (1 is fit); its x and y move the picture's centre from the stage's, in CSS
-// pixels. A point is given from the stage's centre too.
+// it. A view's scale is relative to the picture fitted to the stage (1 is fit); its x and y move the picture's center from the stage's, in CSS
+// pixels. A point is given from the stage's center too.
 
 /** A width and a height in CSS pixels. */
 export interface Size {
@@ -8,13 +8,13 @@ export interface Size {
   readonly height: number;
 }
 
-/** A point from the stage's centre, in CSS pixels. */
+/** A point from the stage's center, in CSS pixels. */
 export interface Point {
   readonly x: number;
   readonly y: number;
 }
 
-/** Where the picture sits: its scale over fit, and its centre's offset from the stage's. */
+/** Where the picture sits: its scale over fit, and its center's offset from the stage's. */
 export interface ZoomView {
   readonly scale: number;
   readonly x: number;
@@ -49,7 +49,7 @@ export const most = (frame: ZoomFrame): number => Math.max(MOST, own(frame));
 /** The level a double tap, a double click or `+` from fit goes to. */
 export const close = (frame: ZoomFrame): number => Math.min(most(frame), CLOSE);
 
-/** The view moved so the picture covers the stage where it is larger than it, and centred where it is not. */
+/** The view moved so the picture covers the stage where it is larger than it, and centered where it is not. */
 export function clamp(view: ZoomView, { fit, stage }: ZoomFrame): ZoomView {
   const limit = (size: number, room: number, at: number): number => {
     const spare = Math.max(0, (size * view.scale - room) / 2);
@@ -84,7 +84,7 @@ export function toggle(view: ZoomView, at: Point, frame: ZoomFrame): ZoomView {
   return zoomed(view) ? FIT : zoomTo(view, close(frame), at, frame);
 }
 
-/** Two fingers' positions at a pinch's start and now, from the stage's centre. */
+/** Two fingers' positions at a pinch's start and now, from the stage's center. */
 export interface Pinch {
   readonly from: readonly [Point, Point];
   readonly to: readonly [Point, Point];

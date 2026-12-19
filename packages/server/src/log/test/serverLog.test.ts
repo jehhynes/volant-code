@@ -40,7 +40,7 @@ describe('the server log tail', () => {
     expect((await readTail(join(volantFolder, 'server.log'), 1)).text).toBe('partial\r\n');
   });
 
-  it('reads backwards across blocks and sees appends, truncation and rotation on the next read', async () => {
+  it('reads backward across blocks and sees appends, truncation and rotation on the next read', async () => {
     await writeFile(join(volantFolder, 'server.log'), 'old\n'.repeat(40_000) + 'new\nlast\n');
     expect(await readTail(join(volantFolder, 'server.log'), 2)).toMatchObject({ text: 'new\nlast\n', more: true, limited: false });
     await appendFile(join(volantFolder, 'server.log'), 'appended');

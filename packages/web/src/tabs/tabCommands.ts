@@ -133,12 +133,12 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
 
   /**
    * Closes a tab with a close mark: History, a link, an artifact or a file, through its kind. Closing the tab shown
-   * shows its neighbour in the strip, the one before it, else the one after it, or with none `sideFallback` on a wide page and the conversation on
+   * shows its neighbor in the strip, the one before it, else the one after it, or with none `sideFallback` on a wide page and the conversation on
    * a narrow one; closing another changes nothing else. What shows next is no choice of the operator's, so it posts no `page-tabs`; only an
    * artifact's close is kept, for every device. The focus goes to the tab shown when the closed tab showed or had the focus (`focused`).
    */
   const closeTab = (id: string, focused = false): void => {
-    // A kind without `show` (the Console) is never a closed tab's neighbour.
+    // A kind without `show` (the Console) is never a closed tab's neighbor.
     const tabs = stripTabs({ shown: shown().id, layout: layout.wide() ? 'wide' : 'narrow', pick: pickNamed }, kinds().kinds).filter((one) => one.closable && (one.id === id || one.kind.show !== undefined));
     const at = tabs.findIndex((one) => one.id === id);
     const tab = tabs[at];

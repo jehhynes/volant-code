@@ -100,7 +100,7 @@ describe('Customize', () => {
     expect(historyView(h.store.ticketHistory(1)!, h.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).title).toBe('Inbox badge');
   });
 
-  it("shows the icon's shapes on the tile in its color, grey without one, and a color alone on a tile with no icon", () => {
+  it("shows the icon's shapes on the tile in its color, gray without one, and a color alone on a tile with no icon", () => {
     const h = new Rig();
     h.poll(issue('1'));
 

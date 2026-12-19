@@ -29,7 +29,7 @@ describe('a box stuck to a scroller\'s edge', () => {
 });
 
 describe('the icon strip', () => {
-  it('centres its 44 px buttons on whole pixels', () => {
+  it('centers its 44 px buttons on whole pixels', () => {
     const strip = rules.find(({ selector, body }) => selector === '.icon-strip' && body.includes('width:'))!.body;
     const button = rules.find(({ selector, body }) => selector === '.icon-strip-button' && body.includes('width:'))!.body;
     const px = (body: string, property: string) => Number(new RegExp(`(?:^|[ ;])${property}: (\\d+)px`).exec(body)?.[1] ?? 0);

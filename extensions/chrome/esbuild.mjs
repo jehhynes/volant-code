@@ -15,7 +15,7 @@ for (const file of ['github/content.css', 'embedding/iframeHost.html']) {
 }
 
 copyFileSync(createRequire(import.meta.url).resolve('@vscode/codicons/dist/codicon.ttf'), 'dist/codicon.ttf');
-// Volant Code's extra icons, a second face of the codicon family in content.css, with their licence.
+// Volant Code's extra icons, a second face of the codicon family in content.css, with their license.
 copyFileSync(join(ICONS_DIR, ICON_FONT), `dist/${ICON_FONT}`);
 copyFileSync(join(ICONS_DIR, ICON_LICENSE), 'dist/volant-icons-LICENSE.txt');
 

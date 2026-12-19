@@ -88,7 +88,7 @@ describe('readInputScreen', () => {
   });
 
   it('reads a suggested prompt as an empty box as Claude Code 2.1.331 draws it with color, and as a draft without it', async () => {
-    // Captured from a held-style session (node-pty, TERM=xterm-256color): the rules in grey, the box emptied, then the suggestion written dim
+    // Captured from a held-style session (node-pty, TERM=xterm-256color): the rules in gray, the box emptied, then the suggestion written dim
     // at the cursor, which goes back to its start.
     const rule = (width: number) => '─'.repeat(width);
     const shown = (suggestion: string) =>

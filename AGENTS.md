@@ -56,7 +56,7 @@ Use concise, direct wording everywhere in this repository (code, comments, promp
 
 - Commit without `--no-verify`. The hook runs `npm run verify:staged` without integration tests.
 - For executable changes, run `npm run verify` on the clean branch before handover. For corrections after review, including operator feedback, invoke `volant-review` if a required review round remains, then repeat verification. Disclose corrections made after the two-round limit. Record the verified tree (`git rev-parse HEAD^{tree}`), checks and results in the task evidence.
-- After each push, watch the pushed commit's CI run until it ends (`gh run list --commit <sha>`, then `gh run watch <id> --exit-status` in the background). Apply [CI results](.agents/skills/volant-ship/SKILL.md#ci-results) to skipped or cancelled jobs. For remaining failures, read the failed log (`gh run view <id> --log-failed`), fix the cause, push the fix, and watch that run too; on `main`, do this before other work.
+- After each push, watch the pushed commit's CI run until it ends (`gh run list --commit <sha>`, then `gh run watch <id> --exit-status` in the background). Apply [CI results](.agents/skills/volant-ship/SKILL.md#ci-results) to skipped or canceled jobs. For remaining failures, read the failed log (`gh run view <id> --log-failed`), fix the cause, push the fix, and watch that run too; on `main`, do this before other work.
 
 ## Commit messages
 

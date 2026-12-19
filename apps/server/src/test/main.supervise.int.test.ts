@@ -120,13 +120,13 @@ describe('server entry point', () => {
       await until(() => existsSync(`${checked}-${step}`) ? true : null);
     };
     // Hold the first start before it takes the lock to model a slow runner. An unexpected start after the stop exits before serving. A server
-    // that finds the crash file removes it and kills itself, so the test forces an exit without signalling a pid.
+    // that finds the crash file removes it and kills itself, so the test forces an exit without signaling a pid.
     writeFileSync(serverBundlePath(home), `
 import { existsSync, rmSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
-const cancelled = () => existsSync(${JSON.stringify(cancel)}) || existsSync(${JSON.stringify(`${requested}-stopped`)});
-while (!existsSync(${JSON.stringify(ready)}) && !cancelled()) await setTimeout(25);
-if (!cancelled()) {
+const canceled = () => existsSync(${JSON.stringify(cancel)}) || existsSync(${JSON.stringify(`${requested}-stopped`)});
+while (!existsSync(${JSON.stringify(ready)}) && !canceled()) await setTimeout(25);
+if (!canceled()) {
   setInterval(() => {
     if (existsSync(${JSON.stringify(crash)})) {
       rmSync(${JSON.stringify(crash)});

@@ -87,16 +87,16 @@ describe("Codex's stop", () => {
     expect(c.settled).toEqual([null]);
   });
 
-  it('keeps the terminal of a thread whose stop failed or whose release was cancelled, but ends that of a deleted session', async () => {
+  it('keeps the terminal of a thread whose stop failed or whose release was canceled, but ends that of a deleted session', async () => {
     const live = session();
     const c = codex(live);
 
     c.thread.stop.mockResolvedValueOnce({ error: 'Codex has not identified its running turn; try Stop session again.' });
     await c.stop(action(live));
-    c.thread.stop.mockResolvedValueOnce({ error: 'The Codex thread started a new turn; release was cancelled.', cancelled: true });
+    c.thread.stop.mockResolvedValueOnce({ error: 'The Codex thread started a new turn; release was canceled.', canceled: true });
     await c.stop(action(session({ releasing: true }), 'release'));
     expect(c.consoles.end).not.toHaveBeenCalled();
-    expect(c.settled).toEqual([{ error: 'Codex has not identified its running turn; try Stop session again.' }, { error: 'The Codex thread started a new turn; release was cancelled.', cancelled: true }]);
+    expect(c.settled).toEqual([{ error: 'Codex has not identified its running turn; try Stop session again.' }, { error: 'The Codex thread started a new turn; release was canceled.', canceled: true }]);
 
     // The stop's launch goes with the terminal's end, so a later launch's terminal is left running.
     const target = { ...action(live), launchId: 'launch-1' };

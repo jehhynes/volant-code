@@ -2,7 +2,7 @@ import type { VNode } from 'preact';
 import { WorkItemIcon } from './workItemIcon.js';
 
 /**
- * The conversation pane with no work item open: centred, saying so, and offering the first work item waiting on you in Blocked on you, as F8
+ * The conversation pane with no work item open: centered, saying so, and offering the first work item waiting on you in Blocked on you, as F8
  * would open it; while the page connects, that it connects.
  */
 export function renderNoWorkItem(connected: boolean, next: { workItemId: number; title: string } | null, open: (workItemId: number) => void): VNode {

@@ -59,7 +59,7 @@ export function speechRecognition(scope: object = globalThis): RecognitionClass 
 export function dictationError(error: string): string {
   switch (error) {
     case 'aborted':
-      return 'Dictation stopped: the browser cancelled it.';
+      return 'Dictation stopped: the browser canceled it.';
     case 'no-speech':
       return 'Dictation stopped: the browser heard no speech.';
     case 'not-allowed':
@@ -249,7 +249,7 @@ function afterGiven(given: string, text: string): string {
 export const STOP_WAIT_MS = 3_000;
 
 export interface DictationDeps {
-  /** The language to recognise, as `navigator.language`. */
+  /** The language to recognize, as `navigator.language`. */
   lang(): string;
   /** The words heard so far that may still change; empty clears them. */
   interim(text: string): void;

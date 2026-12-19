@@ -1,6 +1,6 @@
 # GitHub Markdown sample
 
-A document that uses every GitHub-flavoured feature the page draws. See [Alerts](#alerts) and the footnote at the end.[^why]
+A document that uses every GitHub-flavored feature the page draws. See [Alerts](#alerts) and the footnote at the end.[^why]
 
 ## Lists
 
@@ -57,7 +57,7 @@ Autolinks: https://github.com and www.example.com, and mail to someone@example.c
 | Left | Center | Right |
 |:-----|:------:|------:|
 | a    |   b    |     1 |
-| long left cell | centred | 1,234 |
+| long left cell | centered | 1,234 |
 
 ## Code
 

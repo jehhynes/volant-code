@@ -1,5 +1,5 @@
 // Shared wire types and pure aggregation rules for the CPA quotas plugin.
-// Thresholds: < 75% normal (grey), 75%–99% warning (amber, nearing cap), 100% / capped / error (red).
+// Thresholds: < 75% normal (gray), 75%–99% warning (amber, nearing cap), 100% / capped / error (red).
 
 export type ProviderId = 'claude' | 'codex' | 'antigravity';
 export type QuotaLevel = 'normal' | 'warning' | 'error';

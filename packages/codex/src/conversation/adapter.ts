@@ -66,7 +66,7 @@ export function approvalDecision(method: string, entry: unknown): Omit<Permissio
   return null;
 }
 
-/** A Deny and stop this server sent, which holds the session's messages until the turn it cancelled has ended. */
+/** A Deny and stop this server sent, which holds the session's messages until the turn it canceled has ended. */
 interface Stop {
   requestId: string;
   threadId: string;
@@ -76,7 +76,7 @@ interface Stop {
   connection: string;
   readAt: number;
   reading: boolean;
-  /** Whether a read of the thread showed no end of the turn it cancelled, logged once. */
+  /** Whether a read of the thread showed no end of the turn it canceled, logged once. */
   unknown?: boolean;
 }
 
@@ -149,7 +149,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   /** Command and file change approvals, by ID `<connection>:<request id>` (design §6.1). */
   #approvals = new Map<string, Approval>();
   /**
-   * Each session's Deny and stop until the turn it cancelled has ended: its `turn/completed`, or after the connection was lost a read of the thread
+   * Each session's Deny and stop until the turn it canceled has ended: its `turn/completed`, or after the connection was lost a read of the thread
    * that shows that turn ended.
    */
   #stopping = new Map<string, Stop>();
@@ -422,7 +422,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       this.#interrupts.get(`${String(params['threadId'])} ${String(object(params['turn'])['id'])}`)?.();
       const stop = this.#stopping.get(session.id);
 
-      // The turn a Deny and stop cancelled has ended: held messages may go as the next turn.
+      // The turn a Deny and stop canceled has ended: held messages may go as the next turn.
       if (stop !== undefined && stop.threadId === params['threadId'] && stop.turnId === String(object(params['turn'])['id'])) {
         this.#stopping.delete(session.id);
         this.deps.viewChanged();
@@ -602,14 +602,14 @@ export class CodexConversationAdapter implements ConversationAdapter {
       // Its live `turn/completed`, or a send that failed, settled it while the thread was read.
       if (this.#stopping.get(sessionId) !== stop) return;
 
-      // Only the cancelled turn's own end releases the hold: another client's turn running since says nothing of it, and a read without it
+      // Only the canceled turn's own end releases the hold: another client's turn running since says nothing of it, and a read without it
       // leaves its end unknown, so the hold stays and the thread is read again.
       if (outcome === 'ended') {
         this.#stopping.delete(sessionId);
         this.deps.viewChanged();
       } else if (outcome === 'unknown' && stop.unknown !== true) {
         stop.unknown = true;
-        this.deps.log(`session ${sessionId}: its thread does not show whether the turn Deny and stop cancelled ended; messages stay held`, 'warn');
+        this.deps.log(`session ${sessionId}: its thread does not show whether the turn Deny and stop canceled ended; messages stay held`, 'warn');
       }
     } catch (error) {
       this.deps.log(`session ${sessionId}: reading its thread after a Deny and stop failed: ${String(error)}`, 'warn');
@@ -717,7 +717,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       const held = reservation;
       // Checked again at dispatch, after any wait for the connection, in which the session can stop or relaunch, or a Stop take the lane.
       const refused = (): string | null => (held.current() ? null : SUPERSEDED) ?? guard.check() ?? (this.deps.store.sessions.session(session.id)?.releasing ? 'This session is being released. Open it again before sending.' : null);
-      // An open approval, or a turn its Deny and stop cancelled that has not ended, holds the message, checked again at each dispatch.
+      // An open approval, or a turn its Deny and stop canceled that has not ended, holds the message, checked again at each dispatch.
       const holding: { hold: MessageHold | null } = { hold: null };
       const check = (): string | null => refused() ?? ((holding.hold = guard.blocked?.() ?? null) === null ? null : HELD);
       try {

@@ -118,7 +118,7 @@ export interface ViewSettings {
   appearance: { href: string | null; tokens: Record<BackgroundScheme, string | null>; failures: string[] };
 }
 
-/** How a background image shows: `dim` the percentage it fades towards the page's color, `blur` its blur radius in pixels. */
+/** How a background image shows: `dim` the percentage it fades toward the page's color, `blur` its blur radius in pixels. */
 export interface BackgroundLook {
   dim: number;
   blur: number;

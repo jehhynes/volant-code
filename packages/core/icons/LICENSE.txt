@@ -56,5 +56,5 @@ marks from Font Awesome Free 7.3 brands (https://fontawesome.com, @fortawesome/f
 and feet filled yellow.
 Font Awesome Free's icons are under the Creative Commons Attribution 4.0 International License
 (https://creativecommons.org/licenses/by/4.0/; https://fontawesome.com/license/free), by Fonticons, Inc.
-The licence covers the drawings, not the trademarks: Windows is a trademark of Microsoft Corporation, Apple and macOS of Apple Inc., and
+The license covers the drawings, not the trademarks: Windows is a trademark of Microsoft Corporation, Apple and macOS of Apple Inc., and
 Linux of Linus Torvalds; Tux is by Larry Ewing, drawn with The GIMP.

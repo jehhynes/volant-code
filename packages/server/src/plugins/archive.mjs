@@ -59,7 +59,7 @@ function pathProblem(path) {
   return null;
 }
 
-/** The key two paths share when Windows or macOS would make them one file: NFC normalised and case folded, so ß matches ss and ς matches σ. */
+/** The key two paths share when Windows or macOS would make them one file: NFC normalized and case folded, so ß matches ss and ς matches σ. */
 const folded = (path) => path.normalize('NFC').toUpperCase().toLowerCase().normalize('NFC');
 
 /** The end of central directory record, or a refusal: one record, no ZIP64, no data before or after the archive's parts. */

@@ -11,7 +11,7 @@ function running(h: Rig): string {
 }
 
 describe('delete', () => {
-  it('stops a held session, deletes the work item with its sessions and triages, and refuses the stopped session afterwards', () => {
+  it('stops a held session, deletes the work item with its sessions and triages, and refuses the stopped session afterward', () => {
     const h = new Rig();
     const session = running(h);
 

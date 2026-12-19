@@ -379,7 +379,7 @@ export function splitArtifacts(text: string): { artifacts: ArtifactTag[]; text: 
   return artifacts.length === 0 && folders === 0 ? { artifacts, text } : { artifacts, text: kept.join('\n').trim() };
 }
 
-/** A heard tag, `<!--heard:X=Y-->`: the recogniser heard X where the operator meant the term Y. */
+/** A heard tag, `<!--heard:X=Y-->`: the recognizer heard X where the operator meant the term Y. */
 export interface HeardTag {
   heard: string;
   meant: string;

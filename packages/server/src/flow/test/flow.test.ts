@@ -66,7 +66,7 @@ describe('assigned-state transitions', () => {
     expect(only(actions, 'triage').workItemId).toBe(2);
   });
 
-  it('deletes a work item whose ticket left during its triage only when the triage succeeds, fails or is cancelled, so the triage keeps its slot', () => {
+  it('deletes a work item whose ticket left during its triage only when the triage succeeds, fails or is canceled, so the triage keeps its slot', () => {
     const h = new Rig({ settings: settings({ triage: { concurrency: 3 } }) });
     const [a] = h.poll(issue('1'), issue('2'), issue('3'), issue('4'));
 
@@ -196,12 +196,12 @@ describe('triage', () => {
     expect(h.item(1)).toMatchObject({ status: 'triaging', error: null });
   });
 
-  it('triages a cancelled work item again', () => {
+  it('triages a canceled work item again', () => {
     const h = new Rig();
     h.poll(issue('1'));
 
     expect(only(h.act({ type: 'triage-cancelled', triageId: 1 }), 'triage').triageId).toBe(2);
-    expect(h.store.work.triage(1)).toMatchObject({ endedAt: T0, error: 'Cancelled.' });
+    expect(h.store.work.triage(1)).toMatchObject({ endedAt: T0, error: 'Canceled.' });
     expect(h.act({ type: 'triage-cancelled', triageId: 1 })).toEqual([]);
   });
 

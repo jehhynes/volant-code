@@ -345,7 +345,7 @@ export interface ConversationPorts {
    */
   delivery(sessionId: string, messageIds: readonly string[], evidence: DeliveryEvidence): void;
   /**
-   * A message the harness counted as sent was dropped before its agent took it, as a queued message cancelled by a Stop: it leaves the
+   * A message the harness counted as sent was dropped before its agent took it, as a queued message canceled by a Stop: it leaves the
    * conversation, its answers reopen and its text goes back to the composers showing the session, as for a message not sent.
    */
   undelivered(messageId: string, error: string): void;

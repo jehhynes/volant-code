@@ -8,7 +8,7 @@ import { config, issue } from './settingsConfig.js';
 import { OUTSIDE_HOST_HELP } from '../pages/embeddedBrowser.js';
 import { COPIED_MS } from '../../shell/clipboard.js';
 
-/** Whether an SVG's dark squares are the modules of a QR code of `text`, at any error correction level and centred in any quiet zone. */
+/** Whether an SVG's dark squares are the modules of a QR code of `text`, at any error correction level and centered in any quiet zone. */
 const encodes = (svg: SVGElement, text: string): boolean => {
   const size = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
   const dark = new Set([...svg.querySelector('path')!.getAttribute('d')!.matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map(([, x, y]) => `${x},${y}`));

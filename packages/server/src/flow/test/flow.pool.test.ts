@@ -34,7 +34,7 @@ describe('pool triage', () => {
     expect(pollZoho(h, zoho('500', 'pool'))).toEqual([]);
   });
 
-  it('keeps a failed pool triage until Triage again, and runs a cancelled one again', () => {
+  it('keeps a failed pool triage until Triage again, and runs a canceled one again', () => {
     const h = new Rig({ playbooks: ZOHO_PLAYBOOKS });
     const first = only(pollZoho(h, zoho('500', 'pool')), 'triage');
 

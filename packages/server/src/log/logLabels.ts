@@ -1,4 +1,4 @@
-/** `session <id>` in a log line, for a server session ID (eight hex digits) not labelled yet. */
+/** `session <id>` in a log line, for a server session ID (eight hex digits) not labeled yet. */
 const SESSION = /\bsession ([0-9a-f]{8})\b(?! \(work item)/g;
 
 /** The work item of a stored session, by its ID; null for a session the store does not hold. */

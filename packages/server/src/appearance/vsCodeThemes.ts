@@ -66,7 +66,7 @@ function extensionThemes(folder: string): { extension: string; version: string; 
     // Labels then show as their %key%.
   }
 
-  const localised = (text: string): string => {
+  const localized = (text: string): string => {
     const key = /^%(.+)%$/.exec(text)?.[1];
     const value = key === undefined ? text : nls[key];
 
@@ -78,7 +78,7 @@ function extensionThemes(folder: string): { extension: string; version: string; 
     version: String(manifest['version'] ?? ''),
     themes: themes.flatMap((theme) => {
       if (typeof theme['path'] !== 'string') return [];
-      const label = typeof theme['label'] === 'string' ? localised(theme['label']) : basename(theme['path']);
+      const label = typeof theme['label'] === 'string' ? localized(theme['label']) : basename(theme['path']);
 
       return [{ label, settingsId: typeof theme['id'] === 'string' ? theme['id'] : label, scheme: schemeOf(theme['uiTheme']), path: resolve(folder, theme['path']) }];
     }),

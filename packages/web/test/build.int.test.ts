@@ -38,7 +38,7 @@ describe('the built page', () => {
     expect(asset('page.js').body).toContain(asset('console.js').hashed);
     expect(asset('page.js').body).toContain(asset('xterm.css').hashed);
     expect(asset('page.js').body).toContain(asset('work-icons.json').hashed);
-    // jsQR and its licence notice are in the QR reader alone.
+    // jsQR and its license notice are in the QR reader alone.
     expect(asset('page.js').body).toContain(asset('qr.js').hashed);
     expect(asset('qr.js').body).toContain('Apache License, Version 2.0');
     expect(asset('page.js').body).not.toContain('jsQR');

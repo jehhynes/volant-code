@@ -96,7 +96,7 @@ describe('StreamReader', () => {
     expect(reader.state).toEqual({ state: 'waiting', detail: null });
   });
 
-  it("ends a permission request once from Claude's evidence: cancelled, its result with no answer from here, or answered while unfollowed", () => {
+  it("ends a permission request once from Claude's evidence: canceled, its result with no answer from here, or answered while unfollowed", () => {
     const reader = new StreamReader();
     const request = (id: string, tool = 'Bash') => JSON.stringify({ type: 'control_request', request_id: id, request: { subtype: 'can_use_tool', tool_name: tool, input: {}, tool_use_id: `t-${id}` } });
     const result = (id: string) => JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: `t-${id}` }] }, parent_tool_use_id: null });
@@ -166,7 +166,7 @@ describe('StreamReader', () => {
     ]);
   });
 
-  it('settles an interrupt during a prompt on its answer, the result and the command cancelled; the cancel removes the request', () => {
+  it('settles an interrupt during a prompt on its answer, the result and the command canceled; the cancel removes the request', () => {
     const name = 'interrupt-prompt';
     const reader = new StreamReader();
     const lines = stdout(name);
@@ -196,7 +196,7 @@ describe('StreamReader', () => {
     expect(changes.filter((change) => change.type === 'dropped')).toEqual([]);
   });
 
-  it('drops only a command cancelled before it was consumed (G-D)', () => {
+  it('drops only a command canceled before it was consumed (G-D)', () => {
     const reader = new StreamReader();
     const line = (seq: number, e: object) => reader.line(seq, JSON.stringify(e));
 
@@ -208,7 +208,7 @@ describe('StreamReader', () => {
     expect(line(5, { type: 'command_lifecycle', command_uuid: 'a', state: 'cancelled' })).toEqual([]);
   });
 
-  it('keeps the message of an API-error turn, whose started command is cancelled without an interrupt, and fails the turn (D2)', () => {
+  it('keeps the message of an API-error turn, whose started command is canceled without an interrupt, and fails the turn (D2)', () => {
     const { reader, changes } = read('api-error');
     const [uuid] = sent('api-error');
 

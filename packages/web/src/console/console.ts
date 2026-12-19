@@ -350,7 +350,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     keyButtons.get('ctrl')!.setAttribute('aria-pressed', String(held));
   }
 
-  // Taking no focus: a pointer press on the bar is cancelled, so the textarea keeps the focus and the keyboard stays open.
+  // Taking no focus: a pointer press on the bar is canceled, so the textarea keeps the focus and the keyboard stays open.
   const keepFocus = (event: Event): void => event.preventDefault();
 
   keysBar.addEventListener('pointerdown', keepFocus);

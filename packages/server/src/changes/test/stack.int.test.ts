@@ -540,7 +540,7 @@ describe('PageStack from GitHub', gitTimeout, () => {
     expect(result.links[1]).toMatchObject({ name: 's3', relation: 'above', notInClone: true, tip: null, lacks: null, localDiffers: true });
   });
 
-  it('labels a merged or closed current pull request and falls to the reflog, labelled as such', async () => {
+  it('labels a merged or closed current pull request and falls to the reflog, labeled as such', async () => {
     const repo = github();
     const closed: GhResult = { json: { data: { repository: { open: { totalCount: 0, nodes: [] }, done: { nodes: [{ ...member(repo, 2, 's2', 's1'), state: 'MERGED', url: 'u', isInMergeQueue: false, headRef: null, headRepository: { nameWithOwner: 'o/r' } }] } } } } };
     const result = await view(page(repo.root, { gh: () => async () => closed }).stack);
@@ -621,7 +621,7 @@ describe('PageStack from a code host GitHub does not know', gitTimeout, () => {
     return { host, queries };
   }
 
-  it("reads the branch's pull request from the host that recognises origin, or the linked one from the host that recognises its link, before the reflog", async () => {
+  it("reads the branch's pull request from the host that recognizes origin, or the linked one from the host that recognizes its link, before the reflog", async () => {
     const repo = stackRepo();
 
     repo.git('remote', 'add', 'origin', 'https://code.example.com/acme/app.git');

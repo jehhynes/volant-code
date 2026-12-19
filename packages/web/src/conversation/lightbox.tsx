@@ -131,7 +131,7 @@ function LightboxView({ pictures, at, phone, step, close, openInTab }: ViewProps
 
     return { fit: { width: img.offsetWidth, height: img.offsetHeight }, natural: { width: img.naturalWidth, height: img.naturalHeight }, stage: { width: box.clientWidth, height: box.clientHeight } };
   };
-  /** A point on the screen from the stage's centre. */
+  /** A point on the screen from the stage's center. */
   const point = (x: number, y: number): Point => {
     const rect = stage.current!.getBoundingClientRect();
 

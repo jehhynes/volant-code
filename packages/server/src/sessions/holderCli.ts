@@ -200,7 +200,7 @@ export async function runHolder(argv: readonly string[], deps: HolderCliDeps): P
 }
 
 /**
- * `holder stop --all`: names the holder and the live sessions that end with it, which can be resumed afterwards; with `--yes` it stops each
+ * `holder stop --all`: names the holder and the live sessions that end with it, which can be resumed afterward; with `--yes` it stops each
  * (through the server when it answers, so the flow records the stop, else in the holder, which closes the pseudo-terminal and ends the process
  * tree), asks the holder to exit, and ends the holder's process tree when it has not exited within 10 seconds. A holder from an older build,
  * which cannot type, is replaced this way: the next held session starts the installed build.
@@ -233,7 +233,7 @@ async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number>
     const clients = live.filter(isClientTerminal);
 
     deps.out(live.length === 0 ? 'It holds no live session.\n' : '');
-    deps.out(sessions.length === 0 ? '' : `${sessions.length === 1 ? 'This open session ends' : `These ${sessions.length} open sessions end`} with it; each can be resumed afterwards:\n${heldTable(sessions, deps.now())}`);
+    deps.out(sessions.length === 0 ? '' : `${sessions.length === 1 ? 'This open session ends' : `These ${sessions.length} open sessions end`} with it; each can be resumed afterward:\n${heldTable(sessions, deps.now())}`);
     deps.out(clients.length === 0 ? '' : `${clients.length === 1 ? 'This Console terminal ends' : `These ${clients.length} Console terminals end`} with it; ${clients.length === 1 ? 'its session keeps' : 'their sessions keep'} running:\n${heldTable(clients, deps.now())}`);
 
     if (!confirmed) {

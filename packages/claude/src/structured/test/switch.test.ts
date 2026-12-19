@@ -222,7 +222,7 @@ describe("a switch of a Claude session's mode (§10)", () => {
       stopped.cancel();
       throw new Error('The terminal host did not answer.');
     } }) as never;
-    expect(await stopped.run()).toEqual({ error: expect.stringMatching(/was cancelled/) });
+    expect(await stopped.run()).toEqual({ error: expect.stringMatching(/was canceled/) });
     expect(stopped.host.killed).toEqual(['L1', 'L2']);
   });
 
@@ -296,7 +296,7 @@ describe("a switch of a Claude session's mode (§10)", () => {
       cancel();
       return { launchId: launch! };
     });
-    expect(await run()).toEqual({ error: expect.stringMatching(/was cancelled/) });
+    expect(await run()).toEqual({ error: expect.stringMatching(/was canceled/) });
     expect(host.killed).toEqual(['L1', 'L2']);
     expect(steps.map((one) => one.step)).toEqual(['begun', 'ended-old', 'failed']);
   });
@@ -569,11 +569,11 @@ describe('a switch refused before it ends anything (§10.1)', () => {
     expect(unread.steps).toEqual([]);
   });
 
-  it('refuses one that is cancelled, or whose begun step the flow refuses, before it ends anything', async () => {
-    const cancelled = await setup();
+  it('refuses one that is canceled, or whose begun step the flow refuses, before it ends anything', async () => {
+    const canceled = await setup();
 
-    cancelled.cancel();
-    expect(await cancelled.run()).toEqual({ error: 'The switch was cancelled.' });
+    canceled.cancel();
+    expect(await canceled.run()).toEqual({ error: 'The switch was canceled.' });
 
     const refused = await setup();
 
@@ -626,7 +626,7 @@ describe('a switch that fails once the old leg ends (§10, G-S)', () => {
     const orphan = await setup();
 
     (orphan.switches as unknown as { ports: { launch: () => null } }).ports.launch = () => null;
-    expect(await orphan.run()).toEqual({ error: 'The switch to the terminal was cancelled; send a message or Resume to start the session.' });
+    expect(await orphan.run()).toEqual({ error: 'The switch to the terminal was canceled; send a message or Resume to start the session.' });
 
     const failed = await setup();
 

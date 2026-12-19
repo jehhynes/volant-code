@@ -53,7 +53,7 @@
   & ul { list-style-type: disc; }
   & :is(ul, ol) ul { list-style-type: circle; }
   & :is(ul, ol) :is(ul, ol) ul { list-style-type: square; }
-  /* GitHub-flavoured Markdown (markdown.ts): task lists, collapsible sections, keys, footnotes, diff blocks and alerts, drawn as GitHub does. */
+  /* GitHub-flavored Markdown (markdown.ts): task lists, collapsible sections, keys, footnotes, diff blocks and alerts, drawn as GitHub does. */
   & li.task-list-item { list-style-type: none; }
   & .task-list-item-checkbox { margin: 0 0.2em 0.25em -1.4em; vertical-align: middle; }
   & details:not(.fold) { margin: 0.5em 0;
@@ -79,7 +79,7 @@
    inside a sentence stays in the text's flow as the same thumbnail. */
 .reply .body p.pictures { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 2); margin: calc(var(--vc-space) * 1.5) 0; }
 /* A thumbnail: a tile 160 px tall, 104 px in a conversation under 600 px wide, and at least as wide, holding the picture in its own shape up to
-   2:1; a wider picture fits inside a 320 x 160 tile. A picture smaller than the tile keeps its own size, centred on the code block's fill,
+   2:1; a wider picture fits inside a 320 x 160 tile. A picture smaller than the tile keeps its own size, centered on the code block's fill,
    never enlarged or cropped. */
 .reply .body .picture:not(.broken) { --thumb-h: 160px; position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; height: var(--thumb-h); min-width: var(--thumb-h); max-width: calc(var(--thumb-h) * 2); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); overflow: hidden; background: var(--vc-code-block);
   & > img { display: block; width: auto; height: auto; max-width: calc(var(--thumb-h) * 2 - 2px); max-height: 100%; }
@@ -103,7 +103,7 @@
 }
 /* A document's picture outside a link opens the picture viewer, as a reply's thumbnail does. */
 .md-doc .picture.thumb:not(.broken) > img { cursor: zoom-in; }
-/* A picture the page cannot show keeps its note, centred in a row of thumbnails. */
+/* A picture the page cannot show keeps its note, centered in a row of thumbnails. */
 .reply .body p.pictures > .picture.broken { align-self: center; }
 .code-block { position: relative;
   & > .copy { position: absolute; top: 4px; right: 4px; background: var(--vc-content); min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);

@@ -29,7 +29,7 @@ export interface FrameLink {
 const tabContext = (label: string, state?: LinkState): LinkContext => ({ label, repoKey: (repo, number) => ({ key: `${repo}#${number}`, defaultRepository: false }), ...(state === undefined ? {} : { state }) });
 
 /**
- * A link's tab from its URL and its own name, the site's host without one: a link of one of `kinds` is labelled as its view says, such as
+ * A link's tab from its URL and its own name, the site's host without one: a link of one of `kinds` is labeled as its view says, such as
  * `#<n>` for a GitHub issue or pull request; a ticket of another `source` its key without the source's prefix, `4521` for `zoho 4521`; any
  * other link its name. state, a pull request's or issue's state as its row last read it, colors its icon.
  */
@@ -106,7 +106,7 @@ export function isLinkSet(value: unknown): value is LinkSet {
   );
 }
 
-/** A link as the page opens it: an http or https URL, normalised by the URL parser; null for any other URL, so a row's link never runs a script or opens a file. */
+/** A link as the page opens it: an http or https URL, normalized by the URL parser; null for any other URL, so a row's link never runs a script or opens a file. */
 export function tabUrl(url: string): string | null {
   let parsed: URL;
 

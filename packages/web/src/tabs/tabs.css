@@ -40,7 +40,7 @@
      outline's corner rather than on nothing (operator decision 2026-12-12). */
   /* The outline takes the other tabs' icon size and a fainter line than the chevron, which is drawn larger and a touch bolder inside it. */
   &.tab-more-button > .codicon { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: var(--vc-icon); height: var(--vc-icon); border: 1px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: var(--vc-radius-control); font-size: calc(var(--vc-icon) * 0.9); -webkit-text-stroke: 0.3px currentColor;
-    /* The chevron's glyph sits high in its em box: a padding at the outline's top centres it inside. */
+    /* The chevron's glyph sits high in its em box: a padding at the outline's top centers it inside. */
     padding-top: calc(var(--vc-space) / 2); }
   /* Its dot reaches as far past the outline's top as past its right, --vc-space, so it sits squarely on the corner. */
   &.tab-more-button > .codicon + .unread-dot { top: calc(var(--vc-unread-dot) / 2 - var(--vc-icon) / 2 - var(--vc-space)); }
@@ -51,7 +51,7 @@
 }
 .main { --vc-tab-surface: var(--vc-chat-background); }
 .detail { --vc-tab-surface: var(--vc-content); }
-/* How far the strip is shaded towards --vc-shade from the surface under it, in light and in dark: inputs on :root, since the strip's color is
+/* How far the strip is shaded toward --vc-shade from the surface under it, in light and in dark: inputs on :root, since the strip's color is
    derived on each surface. */
 :root { --vc-tab-strip-shade-light: 3.5%; --vc-tab-strip-shade-dark: 25%; }
 .main, .detail { --vc-tab-strip: light-dark(color-mix(in srgb, var(--vc-tab-surface), var(--vc-shade) var(--vc-tab-strip-shade-light)), color-mix(in srgb, var(--vc-tab-surface), var(--vc-shade) var(--vc-tab-strip-shade-dark))); }

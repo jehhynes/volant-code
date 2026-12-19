@@ -71,7 +71,7 @@ Press Ctrl+C to stop the preview and remove its temporary home and configuration
 
 Run live acceptance on demand after changing a runner, source fetch, or report path:
 
-1. Start an [isolated server](#isolated-servers) with `--home=<repo>/.wip/acceptance-home`, a separate `--config` folder, `CLAUDE_CONFIG_DIR=<repo>/.wip/acceptance-home/.claude` and `CODEX_HOME=<repo>/.wip/acceptance-home/.codex` (with temporary copies of the Claude and Codex sign-ins removed afterwards). Since step 4 needs the real Antigravity, this server adds its entry to the operator's `~/.gemini/config/hooks.json` until it stops for good. Never touch the operator's running server or daemon.
+1. Start an [isolated server](#isolated-servers) with `--home=<repo>/.wip/acceptance-home`, a separate `--config` folder, `CLAUDE_CONFIG_DIR=<repo>/.wip/acceptance-home/.claude` and `CODEX_HOME=<repo>/.wip/acceptance-home/.codex` (with temporary copies of the Claude and Codex sign-ins removed afterward). Since step 4 needs the real Antigravity, this server adds its entry to the operator's `~/.gemini/config/hooks.json` until it stops for good. Never touch the operator's running server or daemon.
 2. Open its web UI via `server.js web --home=...` in a separate browser profile.
 3. Verify read-only source polling (every playbook set to `autoStart: false`; **never** pick, approve, or run a skill that writes to a real source).
 4. Run an ad-hoc Claude session, a Codex thread and an Antigravity (`agy`) session in a scratch git repo under `.wip/`: verify reporting (`stage`, `worktree`, `done`), question cards, resume/stop, console replay, idle timeout, and server restart recovery.

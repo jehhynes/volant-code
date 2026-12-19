@@ -18,7 +18,7 @@
 .qc-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); min-width: 0; font-size: var(--vc-em-secondary); line-height: 1.5; }
 .qc-progress { overflow: hidden; color: var(--qc-muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .qc-dots { display: inline-flex; gap: var(--vc-space); }
-/* A step dot is a 22 by 4 px bar centred in its button, which is 24 px tall so a pointer can hit it (and 44 px square on a touch screen, below). */
+/* A step dot is a 22 by 4 px bar centered in its button, which is 24 px tall so a pointer can hit it (and 44 px square on a touch screen, below). */
 .qc-dot { position: relative; flex: none; width: var(--vc-target, calc(var(--vc-space) * 5.5)); height: var(--vc-target, calc(var(--vc-space) * 6)); padding: 0; border: none; background: transparent; cursor: pointer;
   &::before { content: ''; position: absolute; top: 50%; left: 50%; width: 22px; height: 4px; border-radius: var(--vc-radius-small); transform: translate(-50%, -50%); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 25 / 14), transparent); }
   &.qc-filled::before { background: color-mix(in srgb, var(--qc-accent) 55%, transparent); }
@@ -158,7 +158,7 @@
 /* A question card on a phone (design § 6): the full width of the timeline at 14 px. */
 :where(html.phone) .question-card.qc { max-width: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
 @media (hover: none), (pointer: coarse) {
-  /* A card's options are 56 px rows on touch (design § 6, Phone), their mark and text centred in the row as one block: wrapping makes
+  /* A card's options are 56 px rows on touch (design § 6, Phone), their mark and text centered in the row as one block: wrapping makes
      align-content apply, and the text's zero flex basis keeps it on the mark's line, its first line still beside the mark. */
   .qc-option { min-height: 56px; flex-wrap: wrap; align-content: center; }
   /* A touch screen's fields take a larger font (shell.css); the live words over the Comment field take it too, as the composer's do. */

@@ -17,7 +17,7 @@ const BRAND = '../../assets/brand';
 
 /**
  * The work item icons as the page and the server read them (`WorkIconFile` in @volant/shared/list/workLook): Lucide's icons, each as its SVG's
- * shapes and its search words, and its licence.
+ * shapes and its search words, and its license.
  */
 function workIconFile() {
   const nodes = JSON.parse(readFileSync(require.resolve('lucide-static/icon-nodes.json'), 'utf8'));
@@ -134,9 +134,9 @@ export async function pageAssets(bundle, diffBuild) {
     // The console's script and xterm.js's styles, loaded only when a console first shows.
     'console.js': { ...text('text/javascript; charset=utf-8', consoleJs), hashed: consoleName },
     'xterm.css': { ...text('text/css; charset=utf-8', xtermCss), hashed: xtermName },
-    // The QR reader, with jsQR's licence notice, loaded only when Scan QR code… first shows.
+    // The QR reader, with jsQR's license notice, loaded only when Scan QR code… first shows.
     'qr.js': { ...text('text/javascript; charset=utf-8', qrJs), hashed: qrName },
-    // Lucide's icons for work items (`WorkIconFile`), with its licence; the server reads it too, to check an icon's name and draw it in rows.
+    // Lucide's icons for work items (`WorkIconFile`), with its license; the server reads it too, to check an icon's name and draw it in rows.
     'work-icons.json': { ...text('application/json', workIcons), hashed: workIconsName },
     'page.css': shellText('page.css', 'text/css; charset=utf-8', pageCss),
     'theme.css': shellText('theme.css', 'text/css; charset=utf-8', theme),

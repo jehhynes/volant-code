@@ -72,7 +72,7 @@ export interface TabPane {
 
 /**
  * A kind of tab with what the page does with it: the page offers an address to each kind in turn, draws the
- * pane of the kind shown, and closes a tab and shows its neighbour through the tab's kind.
+ * pane of the kind shown, and closes a tab and shows its neighbor through the tab's kind.
  */
 export interface TabKind extends StripKind {
   /** Its pane's name: in a work item's kept tabs (`TabSet`), on its fixed tab (`data-tab`, `data-side`) and in the strip's context (`PaneContext.shown`). */
@@ -84,7 +84,7 @@ export interface TabKind extends StripKind {
   select?(): void;
   /** Opens its pane as the column's fallback, as no choice of the operator's; only a fallback with nothing to show until opened has one. */
   openAsFallback?(): void;
-  /** Shows one of its tabs, as no choice of the operator's: a closed tab's neighbour; only a kind whose tabs have close marks has one. */
+  /** Shows one of its tabs, as no choice of the operator's: a closed tab's neighbor; only a kind whose tabs have close marks has one. */
   show?(tab: TabView): void;
   /** Closes one of its tabs, by its close mark; only a kind whose tabs have close marks has one. */
   close?(tab: TabView): void;

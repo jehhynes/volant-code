@@ -114,7 +114,7 @@ describe('the toast on mobile', () => {
     }
   });
 
-  it('drops from the top centre at 380 px on a touch screen with Hold to talk on, in landscape and portrait', async () => {
+  it('drops from the top center at 380 px on a touch screen with Hold to talk on, in landscape and portrait', async () => {
     expect(await place(1100, { classes: 'wide work-item-open mobile-alerts', composer: 135 }, true)).toMatchObject({ top: TOP + 8, left: 360, right: 360, width: 380 });
     expect(await place(800, { classes: 'work-item-open mobile-alerts', composer: 135 }, true)).toMatchObject({ top: TOP + 8, left: 210, right: 210, width: 380 });
   });

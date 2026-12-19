@@ -12,7 +12,7 @@ import { menuRows, FakeSource, listRow, listGroup, github, zoho, header, notice,
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 describe('the list header', () => {
-  it("draws each source kind's logo, grey while off, with the server's tooltip, and a plug for a kind without a logo", async () => {
+  it("draws each source kind's logo, gray while off, with the server's tooltip, and a plug for a kind without a logo", async () => {
     const { page, source } = start();
     const host = root.querySelector<HTMLElement>('.side-head')!;
 

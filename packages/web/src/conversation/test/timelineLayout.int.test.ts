@@ -92,7 +92,7 @@ function edges(page: Page, selector: string, text = false): Promise<Array<{ left
 
 /** Selectors of what starts at the column's left edge as text, and of the surfaces that span the column. */
 const TEXTS = ['.timeline > .reply > .body', '.timeline > .note', 'p.notice'];
-/** Dividers: a centred label between two rules that reach the column's edges. */
+/** Dividers: a centered label between two rules that reach the column's edges. */
 const DIVIDERS = ['.still-open-title', '.timeline > .day'];
 /** Controls whose box starts at the column's left edge: their chevron comes first. */
 const EDGE_CONTROLS = ['.earlier-items', '.questions-fold > summary'];

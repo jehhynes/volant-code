@@ -45,7 +45,7 @@ function glyphIndex(font: Buffer, code: number): number {
   return 0;
 }
 
-/** A folder holding the hourglass and the licence, for an SVG of the test's own beside them. */
+/** A folder holding the hourglass and the license, for an SVG of the test's own beside them. */
 function folder(): string {
   const dir = mkdtempSync(join(tmpdir(), 'icons-'));
 
@@ -97,7 +97,7 @@ describe('the extra icons', () => {
     expect(font.toString('latin1').replaceAll('\0', '')).toContain('Copyright (c) 2020 Microsoft Corporation, MIT License');
   });
 
-  it('give the codicon family a face for their range only, the licence and a class per icon', () => {
+  it('give the codicon family a face for their range only, the license and a class per icon', () => {
     const css = extraIconCss('./volant-icons-abc.ttf');
 
     expect(css).toContain('@font-face {\n\tfont-family: "codicon";\n\tfont-display: block;\n\tsrc: url("./volant-icons-abc.ttf") format("truetype");\n\tunicode-range: U+F700-F7FF;\n}');
@@ -107,7 +107,7 @@ describe('the extra icons', () => {
     expect(css).toContain('Copyright (c) 2026 Lucide Icons and Contributors');
     expect(css).toContain('Permission is hereby granted, free of charge');
     expect(css).toContain('Copyright (c) 2020 Microsoft Corporation');
-    // The licence sits in one comment that nothing in it ends early.
+    // The license sits in one comment that nothing in it ends early.
     expect(css.indexOf('*/')).toBe(css.lastIndexOf('*/'));
     expect(css.indexOf('*/')).toBeLessThan(css.indexOf('@font-face'));
   });

@@ -42,9 +42,9 @@ export type TriageSucceededEvent = {
   stale?: boolean;
 };
 export type TriageFailedEvent = { type: 'triage-failed'; triageId: number; error: string; context: string | null };
-/** The server stopped during triage. Nothing failed, so the work item is triaged again. */
-export type TriageCancelledEvent = { type: 'triage-cancelled'; triageId: number };
-export type TriageEvent = TriageSucceededEvent | TriageFailedEvent | TriageCancelledEvent;
+/** The server stopped during triage. Nothing failed, so the work item is triaged again. Stored History keeps the `-cancelled` spelling. */
+export type TriageCanceledEvent = { type: 'triage-cancelled'; triageId: number };
+export type TriageEvent = TriageSucceededEvent | TriageFailedEvent | TriageCanceledEvent;
 
 /** What a triage's result, failure or cancellation records in History. `triaged` is what the classifier chose, even a playbook the result fails on. */
 export type TriageFact =
@@ -71,7 +71,7 @@ export function triageLine(fact: TriageFact): HistoryLine {
     case 'triage-failed':
       return { category: 'triage', icon: 'error', text: 'Triage failed', detail: fact.error, tone: 'error', says: ['error'] };
     case 'triage-cancelled':
-      return { category: 'triage', icon: 'circle-slash', text: 'Triage cancelled because the server stopped', says: ['error'] };
+      return { category: 'triage', icon: 'circle-slash', text: 'Triage canceled because the server stopped', says: ['error'] };
   }
 }
 
@@ -352,10 +352,10 @@ export function triageFailed(records: FailureRecords, event: TriageFailedEvent, 
 }
 
 /**
- * A cancelled pool triage is removed, so the pool ticket is due again; a work item stays triaging, unless its ticket left during the triage
+ * A canceled pool triage is removed, so the pool ticket is due again; a work item stays triaging, unless its ticket left during the triage
  * before it had a session.
  */
-export function triageCancelled({ attempt, item }: { attempt: Attempt; item: Omit<TriagedItem, 'status'> | null }, now: number): EndChanges {
+export function triageCanceled({ attempt, item }: { attempt: Attempt; item: Omit<TriagedItem, 'status'> | null }, now: number): EndChanges {
   if (attempt === null || attempt.endedAt !== null) {
     return { dropped: true };
   }
@@ -367,7 +367,7 @@ export function triageCancelled({ attempt, item }: { attempt: Attempt; item: Omi
   }
 
   return {
-    triage: { id: attempt.id, patch: { endedAt: now, error: 'Cancelled.' } },
+    triage: { id: attempt.id, patch: { endedAt: now, error: 'Canceled.' } },
     links: [],
     item: item !== null && item.unassignedAt !== null && !item.hadSession ? { id: item.id, delete: true } : null,
     fact,

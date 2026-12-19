@@ -161,7 +161,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
     if (at !== undefined) Object.defineProperty(event, 'timeStamp', { value: at });
     return button()!.dispatchEvent(event);
   };
-  /** Places the round button as a circle of `size` px centred at (x, y). */
+  /** Places the round button as a circle of `size` px centered at (x, y). */
   const placeDisc = (x: number, y: number, size: number): void => {
     vi.spyOn(button()!.querySelector('.hold-talk-disc')!, 'getBoundingClientRect').mockReturnValue({ left: x - size / 2, right: x + size / 2, top: y - size / 2, bottom: y + size / 2, width: size, height: size, x: x - size / 2, y: y - size / 2, toJSON: () => ({}) });
   };
@@ -526,7 +526,7 @@ describe('the hold-to-talk button', () => {
     expect(pointer('pointerdown', 10, 0, 1, 100)).toBe(false);
     expect(pointer('contextmenu', 10, 0)).toBe(false);
     pointer('pointermove', 30, 40);
-    // A cancelled pointer's own point says nothing: the log takes the last one seen.
+    // A canceled pointer's own point says nothing: the log takes the last one seen.
     pointer('pointercancel', 0, 0, 1, 700);
     await flush();
     expect(reports).toEqual([{ mic: 'hold', cause: 'pointer-cancel', press: { ms: 600, movedPx: Math.hypot(20, 40), offPx: 50 - 36 } }]);

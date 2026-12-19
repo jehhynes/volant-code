@@ -249,7 +249,7 @@ describe('the tab choice commands', () => {
     }
   });
 
-  it("closes the tab shown for its neighbour before it, else the column's fallback, and moves the focus to the tab shown when it showed or had the focus", () => {
+  it("closes the tab shown for its neighbor before it, else the column's fallback, and moves the focus to the tab shown when it showed or had the focus", () => {
     const { tabs, calls, draw, detailHead } = setup({ wide: true, maximized: false }, scope, (heads) => (heads.detailHead.innerHTML = '<div class="tabs"><button role="tab" aria-selected="true"></button></div>'));
     const open = ['docs:a', 'docs:b', 'docs:c', 'docs:d'];
     const shown = ['b'];

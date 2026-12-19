@@ -3,7 +3,7 @@ import type { Ticket } from '../../model.js';
 import { parsePlaybooks } from '../../settings/playbook.js';
 import type { TaskPlaybook, TriagePlaybook } from '../../settings/playbook.js';
 import { STUB_HARNESSES } from '../../harnesses/test/harnesses.js';
-import { AUTO_START_OFF, lastActedOn, NO_TASK_PLAYBOOKS, NOTHING_NEW, startTriage, triageCancelled, triageFailed, triageLine, triageSucceeded } from '../triage.js';
+import { AUTO_START_OFF, lastActedOn, NO_TASK_PLAYBOOKS, NOTHING_NEW, startTriage, triageCanceled, triageFailed, triageLine, triageSucceeded } from '../triage.js';
 import type { Attempt, EarlierWork, ResultRecords, StartRecords, TriagedItem, TriageFact, TriageSucceededEvent } from '../triage.js';
 
 // The transitions run on records built here without a store.
@@ -181,13 +181,13 @@ describe('the attempt check', () => {
   it('drops a late result or failure for a deleted work item, whose triages went with it', () => {
     expect(triageSucceeded(result({ attempt: null, item: null }), succeeded(), NOW)).toEqual({ dropped: true });
     expect(triageFailed({ attempt: null, item: null }, FAILED, NOW)).toEqual({ dropped: true });
-    expect(triageCancelled({ attempt: null, item: null }, NOW)).toEqual({ dropped: true });
+    expect(triageCanceled({ attempt: null, item: null }, NOW)).toEqual({ dropped: true });
   });
 
   it('drops a result for an attempt that already ended', () => {
     expect(triageSucceeded(result({ attempt: running({ endedAt: NOW - 1 }) }), succeeded(), NOW)).toEqual({ dropped: true });
     expect(triageFailed({ attempt: running({ endedAt: NOW - 1 }), item: triaging() }, FAILED, NOW)).toEqual({ dropped: true });
-    expect(triageCancelled({ attempt: running({ endedAt: NOW - 1 }), item: triaging() }, NOW)).toEqual({ dropped: true });
+    expect(triageCanceled({ attempt: running({ endedAt: NOW - 1 }), item: triaging() }, NOW)).toEqual({ dropped: true });
   });
 
   it('deletes the pool triage of a ticket that left the pool, so its result touches neither the ticket nor its links', () => {
@@ -283,14 +283,14 @@ describe('failure and cancellation', () => {
     expect(triageFailed({ attempt: running({ workItemId: null }), item: null }, FAILED, NOW)).toMatchObject({ triage: { id: 30 }, item: null });
   });
 
-  it('removes a cancelled pool triage, so the ticket is triaged again, and ends a work item\'s while it stays triaging', () => {
-    expect(triageCancelled({ attempt: running({ workItemId: null }), item: null }, NOW)).toEqual({ deleteTriage: 30, fact: { type: 'triage-cancelled' } });
-    expect(triageCancelled({ attempt: running(), item: triaging() }, NOW)).toEqual({ triage: { id: 30, patch: { endedAt: NOW, error: 'Cancelled.' } }, links: [], item: null, fact: { type: 'triage-cancelled' } });
+  it('removes a canceled pool triage, so the ticket is triaged again, and ends a work item\'s while it stays triaging', () => {
+    expect(triageCanceled({ attempt: running({ workItemId: null }), item: null }, NOW)).toEqual({ deleteTriage: 30, fact: { type: 'triage-cancelled' } });
+    expect(triageCanceled({ attempt: running(), item: triaging() }, NOW)).toEqual({ triage: { id: 30, patch: { endedAt: NOW, error: 'Canceled.' } }, links: [], item: null, fact: { type: 'triage-cancelled' } });
   });
 
-  it('deletes a work item whose ticket left during the cancelled triage when it never had a session', () => {
-    expect(triageCancelled({ attempt: running(), item: triaging({ unassignedAt: NOW - 5 }) }, NOW)).toMatchObject({ item: { id: 9, delete: true } });
-    expect(triageCancelled({ attempt: running(), item: triaging({ unassignedAt: NOW - 5, hadSession: true }) }, NOW)).toMatchObject({ item: null });
+  it('deletes a work item whose ticket left during the canceled triage when it never had a session', () => {
+    expect(triageCanceled({ attempt: running(), item: triaging({ unassignedAt: NOW - 5 }) }, NOW)).toMatchObject({ item: { id: 9, delete: true } });
+    expect(triageCanceled({ attempt: running(), item: triaging({ unassignedAt: NOW - 5, hadSession: true }) }, NOW)).toMatchObject({ item: null });
   });
 });
 
@@ -313,6 +313,6 @@ describe('History', () => {
 
   it('words a failure with its error, and a cancellation', () => {
     expect(triageLine(FAILED_FACT)).toEqual({ category: 'triage', icon: 'error', text: 'Triage failed', detail: 'The classifier timed out.', tone: 'error', says: ['error'] });
-    expect(triageLine({ type: 'triage-cancelled' })).toEqual({ category: 'triage', icon: 'circle-slash', text: 'Triage cancelled because the server stopped', says: ['error'] });
+    expect(triageLine({ type: 'triage-cancelled' })).toEqual({ category: 'triage', icon: 'circle-slash', text: 'Triage canceled because the server stopped', says: ['error'] });
   });
 });

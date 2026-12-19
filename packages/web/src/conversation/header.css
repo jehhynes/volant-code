@@ -28,7 +28,7 @@
   }
 }
 .actions-anchor { flex: none; }
-/* Session state icons: one size and weight, a 13 px glyph in a fixed 16 px column centred on the text,
+/* Session state icons: one size and weight, a 13 px glyph in a fixed 16 px column centered on the text,
    muted unless the state needs the operator, a limit holds it, or it failed (IconTone in packages/shared/src/list/marks.ts). */
 .codicon.state-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-icon-large); height: var(--vc-icon-large); font-size: var(--vc-icon-inline); line-height: 1; color: var(--vc-muted);
   &.tone-attention { color: var(--vc-warning); }
@@ -46,7 +46,7 @@
     & > .tabs { flex: 1 1 0; min-width: 0; }
   }
 }
-/* On a touch screen the header's buttons, inside a menu's anchor or not, and Actions' rows are at least 44 px, its icons' glyphs 20 px, centred. A transparent hairline border keeps a pressed
+/* On a touch screen the header's buttons, inside a menu's anchor or not, and Actions' rows are at least 44 px, its icons' glyphs 20 px, centered. A transparent hairline border keeps a pressed
    button's tint and ring 1 px inside its edge, so the installed app's top line (shell.css) does not cover the ring's top. */
 @media (hover: none), (pointer: coarse) {
   .header :is(button.icon, a.icon) { box-sizing: border-box; min-width: var(--vc-target); min-height: var(--vc-target); border: var(--vc-hairline) solid transparent; background-clip: padding-box; align-items: center; justify-content: center;

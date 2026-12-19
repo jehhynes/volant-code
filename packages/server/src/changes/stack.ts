@@ -108,7 +108,7 @@ const SHA = /^[0-9a-f]{40,64}$/;
 
 export interface PageStackDeps {
   git?: Git;
-  /** The registered code hosts; a branch's pull request is read from the first that recognises its link or a remote. */
+  /** The registered code hosts; a branch's pull request is read from the first that recognizes its link or a remote. */
   codeHosts?: readonly CodeHost[];
   /** The URL of the work item's verified pull request link, when it has one. */
   pullLink?(workItemId: number): string | null;
@@ -483,7 +483,7 @@ export class PageStack {
   }
 
   /**
-   * The current branch's code host target, or null when no code host recognises its linked pull request or a remote. The work item's linked pull
+   * The current branch's code host target, or null when no code host recognizes its linked pull request or a remote. The work item's linked pull
    * request counts only for a work item with one worktree (`TabsTarget.pullFor`), since another worktree has another branch, and only when it is
    * in the repository the branch's own pull request would be read in and the worktree is on a branch, which its head must be once read
    * (`otherBranch`).

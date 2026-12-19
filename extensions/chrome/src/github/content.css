@@ -164,7 +164,7 @@ html[data-volant-full-width] :is(
   gap: 4px;
 }
 
-/* Centred on the 40 px tabs. Above the tab list, which can span the row at z-index 11, so the buttons take clicks. */
+/* Centered on the 40 px tabs. Above the tab list, which can span the row at z-index 11, so the buttons take clicks. */
 [class*="prc-PageHeader-Navigation-"] > .volant-layout-buttons {
   position: relative;
   z-index: 12;

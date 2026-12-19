@@ -175,7 +175,7 @@ describe('the page on a phone', () => {
     }
   });
 
-  it("makes every icon button in the bars 44 px with its glyph at 20 px, centred, on a touch screen, without showing a button the layout hides", () => {
+  it("makes every icon button in the bars 44 px with its glyph at 20 px, centered, on a touch screen, without showing a button the layout hides", () => {
     // Each bar's stylesheet has the rule, after that bar's own sizes.
     for (const bar of ['.header', '.list-header', '.settings-head', '.wt-list-head', '.changes-bar']) {
       const icon = `${bar} :is(button.icon, a.icon)`;
@@ -195,14 +195,14 @@ describe('the page on a phone', () => {
     expect(css).not.toContain('.header > button.icon,');
   });
 
-  it("marks a source's check row on only by its check: a tap or click leaves no tint, keyboard focus an outline, a hovering pointer the hover grey", () => {
+  it("marks a source's check row on only by its check: a tap or click leaves no tint, keyboard focus an outline, a hovering pointer the hover gray", () => {
     const rows = ':is(.source-menu, .more-source) .menu-row';
 
     expect(css).toContain(`${rows} { -webkit-tap-highlight-color: transparent; }`);
     // The menus' selection color on focus is cleared, so a focused row that is off looks as it does unfocused.
     expect(css).toContain(`${rows}:focus { outline: none; background: transparent; color: inherit; }`);
     expect(css).toContain(`${rows}:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }`);
-    // Only a pointer that hovers tints the row, so a tap leaves no sticky hover; the tint is grey, never the menus' selection color.
+    // Only a pointer that hovers tints the row, so a tap leaves no sticky hover; the tint is gray, never the menus' selection color.
     expect(css).toContain(`@media (hover: hover) { ${rows}:hover { outline: none; background: var(--vc-hover); color: inherit; } }`);
     expect(css.indexOf(`${rows}:focus {`)).toBeGreaterThan(css.indexOf('.menu-row:focus {'));
     expect(css.indexOf(`@media (hover: hover) { ${rows}:hover`)).toBeGreaterThan(css.indexOf('@media (hover: hover) { .menu-row:hover {'));
@@ -216,7 +216,7 @@ describe('the page on a phone', () => {
   });
 
   it("shows the header's main control as its icon alone in the phone's layout, and the Actions menu starts with it whatever it is", () => {
-    // A 28 px fill in a 44 px target centred in the header, its label kept for a screen reader but not drawn; Approve alone leaves the header
+    // A 28 px fill in a 44 px target centered in the header, its label kept for a screen reader but not drawn; Approve alone leaves the header
     // for the approval note.
     expect(css).toMatch(/:where\(html\.phone\) \.header > button\.row-main \{[^}]*width: var\(--vc-target, 44px\); height: var\(--vc-target, 44px\);/);
     expect(css).toContain(':where(html.phone) .header > button.row-main > .row-main-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }');

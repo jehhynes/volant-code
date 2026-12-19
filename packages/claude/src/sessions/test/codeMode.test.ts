@@ -124,7 +124,7 @@ describe('Code Mode command', () => {
     expect(RULES).toContain('Ask only in a reply, never in a file: at its end, before any `[state]`, at most four questions');
     // The shape the parser reads (packages/shared/src/conversation/questions.ts).
     expect(RULES).toContain('{#source-registered}');
-    expect(RULES).toContain("- A) Register on save (recommended) — keeps today's behaviour");
+    expect(RULES).toContain("- A) Register on save (recommended) — keeps today's behavior");
     expect(RULES).toContain('End each question\'s line with `{#slug}`');
     expect(RULES).toContain('Add "Select all that apply." when several options can go together.');
     expect(RULES).toContain('with a line `[withdraw: <slug>]`');
@@ -579,9 +579,9 @@ describe('CodeModeRunner.start', () => {
 
   it('keeps a start unconfirmed when its check throws after the spawn', async () => {
     holder.screens.set('vc-1', { head: '', text: '' });
-    const failing = runner({ sleep: () => Promise.reject(new Error('The timer was cancelled.')) });
+    const failing = runner({ sleep: () => Promise.reject(new Error('The timer was canceled.')) });
 
-    expect(await failing.start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal host did not confirm the start: The timer was cancelled.' });
+    expect(await failing.start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal host did not confirm the start: The timer was canceled.' });
     expect(holder.spawned).toHaveLength(1);
   });
 

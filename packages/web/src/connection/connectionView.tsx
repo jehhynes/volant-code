@@ -5,8 +5,8 @@ import { timeAt } from '@volant/shared/time';
 import { DEVICE_OFF } from '@volant/shared/routes/deviceRoutes';
 import type { ConnectionState, Outdated } from './connection.js';
 
-/** How long offline before the dot turns from amber to grey. */
-export const GREY_MS = 60_000;
+/** How long offline before the dot turns from amber to gray. */
+export const GRAY_MS = 60_000;
 
 /** The connection as the page draws it. */
 export interface ConnectionView {
@@ -45,7 +45,7 @@ export function dotView(view: ConnectionView, now: number): DotView | null {
     return { tone: 'off', label: view.deviceOff === true ? 'Turned off' : 'Signed out' };
   }
 
-  return now - view.since < GREY_MS ? { tone: 'waiting', label: 'Offline. Reconnecting…' } : { tone: 'off', label: 'Offline' };
+  return now - view.since < GRAY_MS ? { tone: 'waiting', label: 'Offline. Reconnecting…' } : { tone: 'off', label: 'Offline' };
 }
 
 export function ConnectionDot({ dot }: { dot: DotView | null | undefined }): VNode | null {

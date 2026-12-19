@@ -2,7 +2,7 @@ import type { ConversationMessage } from './conversation.js';
 
 /**
  * What a harness saw of a message the server sent, which the server settles the message's delivery from (`ConversationPorts.delivery`):
- * - `accepted`: the agent took it, as a structured stream's acknowledgement shows, so no wait for its transcript line makes it `unconfirmed`;
+ * - `accepted`: the agent took it, as a structured stream's acknowledgment shows, so no wait for its transcript line makes it `unconfirmed`;
  * - `queued`: a transcript's queue line has it, so it is sent and waits last until the agent receives it;
  * - `transcript`: the transcript line where the agent received it, at `at` under `transcriptUuid`, which confirms it and places it there;
  * - `unconfirmed`: counted as sent, but no transcript line showed it in time, for `error`'s reason; a later line still confirms it. `moved`: its

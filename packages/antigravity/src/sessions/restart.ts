@@ -75,7 +75,7 @@ export class AgyRestart {
     const quiet = await this.#quiet(session, action, to === 'structured');
 
     if (quiet !== null) return quiet;
-    if (!operation.current()) return { error: 'The switch was cancelled.' };
+    if (!operation.current()) return { error: 'The switch was canceled.' };
 
     const from = action.launchId;
     const structured = to === 'structured';
@@ -102,7 +102,7 @@ export class AgyRestart {
     const now = this.ports.session(session.id);
     const launch = now === null ? null : this.ports.launch(now);
 
-    if (now === null || launch === null || now.launchId !== from || !operation.current()) return fail(`The switch was cancelled. ${START_AGAIN}`);
+    if (now === null || launch === null || now.launchId !== from || !operation.current()) return fail(`The switch was canceled. ${START_AGAIN}`);
 
     const resumed = await this.ports.runner.resumeHeld(now, action.permissionMode ?? launch.permissionMode, launch.label, action.nextLaunchId, launch.contract);
 
@@ -113,7 +113,7 @@ export class AgyRestart {
     // Stop, Delete or the lane's deadline took the switch while it spawned: the new process ends under its own launch.
     if (!operation.current()) {
       await holder.kill(session.id, action.nextLaunchId).catch(() => undefined);
-      return fail(`The switch was cancelled. ${START_AGAIN}`);
+      return fail(`The switch was canceled. ${START_AGAIN}`);
     }
 
     const done = await settle({ step: 'done', permissionMode: action.permissionMode, to, expectedLaunch: from, previousRecord: begun, launchId: action.nextLaunchId, harnessRecord: agyRecord(undefined, structured), restart: true });

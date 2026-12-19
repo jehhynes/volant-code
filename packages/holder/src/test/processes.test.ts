@@ -158,24 +158,24 @@ describe('killTree', () => {
     add(12, 11, 120);
     add(20, 1, 130);
 
-    const signalled: number[] = [];
+    const signaled: number[] = [];
     const signal = (pid: number) => {
-      signalled.push(pid);
+      signaled.push(pid);
 
-      // Ending 10 lets 11 exit, and a new process takes PID 11 before it is signalled.
+      // Ending 10 lets 11 exit, and a new process takes PID 11 before it is signaled.
       if (pid === 10) {
         add(11, 1, 999);
       }
     };
 
     expect(await linuxProcesses(signal, proc).killTree(10)).toBeNull();
-    expect(signalled).toEqual([10, 12]);
+    expect(signaled).toEqual([10, 12]);
   });
 
-  it('reads the tree from ps on macOS, and each member again before signalling it, skipping one whose pid another process took or that is gone', async () => {
+  it('reads the tree from ps on macOS, and each member again before signaling it, skipping one whose pid another process took or that is gone', async () => {
     const calls: string[][] = [];
     const lines = PS.split('\n');
-    // 611 is asked about after 610 is signalled; by then its PID belongs to a process started later, and 613 has exited.
+    // 611 is asked about after 610 is signaled; by then its PID belongs to a process started later, and 613 has exited.
     const one = (pid: string) => (pid === '611' ? '  611     1    900 S    Sun Dec 13 00:00:05 2026\n' : pid === '613' ? '' : `${lines.find((line) => line.trim().startsWith(`${pid} `))}\n`);
     const run: RunFile = (file, args) => {
       calls.push([file, ...args]);
@@ -183,16 +183,16 @@ describe('killTree', () => {
 
       return Promise.resolve(args.includes('-ax') ? { code: 0, stdout: PS, stderr: '' } : one(pid!) === '' ? { code: 1, stdout: '', stderr: '' } : { code: 0, stdout: one(pid!), stderr: '' });
     };
-    const signalled: number[] = [];
+    const signaled: number[] = [];
 
-    expect(await macProcesses(run, (pid) => void signalled.push(pid)).killTree(610)).toBeNull();
-    expect(signalled).toEqual([610]);
+    expect(await macProcesses(run, (pid) => void signaled.push(pid)).killTree(610)).toBeNull();
+    expect(signaled).toEqual([610]);
     expect(calls).toEqual([
       ['/usr/bin/env', 'LC_ALL=C', 'TZ=UTC', '/bin/ps', '-ax', '-o', 'pid=,ppid=,rss=,stat=,lstart='],
       ...['610', '611', '613'].map((pid) => ['/usr/bin/env', 'LC_ALL=C', 'TZ=UTC', '/bin/ps', '-p', pid, '-o', 'pid=,ppid=,rss=,stat=,lstart=']),
     ]);
-    expect(await macProcesses(fakeRun({ code: 1, stderr: 'ps: denied' }, '/usr/bin/env'), () => signalled.push(-1)).killTree(610)).toEqual({ error: 'ps: denied' });
-    expect(signalled).toEqual([610]);
+    expect(await macProcesses(fakeRun({ code: 1, stderr: 'ps: denied' }, '/usr/bin/env'), () => signaled.push(-1)).killTree(610)).toEqual({ error: 'ps: denied' });
+    expect(signaled).toEqual([610]);
   });
 
   it('reports a signal it may not send, and ignores a process already gone', async () => {

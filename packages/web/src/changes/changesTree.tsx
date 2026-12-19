@@ -5,8 +5,8 @@ import { DelayedRead } from '../shell/readDelay.js';
 import { baseName, dirName, matches, isOpen, sameRange, UNCOMMITTED } from '../files/repositoryModel.js';
 import type { TreeState, TreeRange, TreeMode } from '../files/repositoryModel.js';
 // The trees of the Changes and Files tabs: the repository and worktree and a
-// search box, then, in the Changes tab, modelled on VS Code's Source Control, CHANGES (the uncommitted files with their Viewed ticks) and COMMITS
-// (this branch's commits, then each branch it is stacked on, collapsed, then the remote default branch), and in the Files tab, modelled on its
+// search box, then, in the Changes tab, modeled on VS Code's Source Control, CHANGES (the uncommitted files with their Viewed ticks) and COMMITS
+// (this branch's commits, then each branch it is stacked on, collapsed, then the remote default branch), and in the Files tab, modeled on its
 // Explorer, every file of the worktree as folders, and text search. Rows toggle, but a commit's row shows its diff and its chevron toggles it;
 // links choose what the diffs compare. Pinned beside the view or
 // opened as a flyout from the bar. Read-only: nothing here writes to git or GitHub.

@@ -70,7 +70,7 @@ describe('the invitation to add Volant Code to the home screen (installInvite.ts
     page = new AbortController();
   };
 
-  it('shows on an iPhone in Safari with the Share sheet taps, Not now and Got it, as a labelled dialog that is not modal', () => {
+  it('shows on an iPhone in Safari with the Share sheet taps, Not now and Got it, as a labeled dialog that is not modal', () => {
     start({ userAgent: IPHONE });
 
     const shown = card()!;

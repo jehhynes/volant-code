@@ -7,7 +7,7 @@ const LARGE: ZoomFrame = { fit: { width: 800, height: 500 }, natural: { width: 1
 const SMALL: ZoomFrame = { fit: { width: 200, height: 100 }, natural: { width: 200, height: 100 }, stage: { width: 800, height: 600 } };
 // A 6000 px wide picture fitted at 800 px: its own size is 7.5 times fit.
 const HUGE: ZoomFrame = { fit: { width: 800, height: 400 }, natural: { width: 6000, height: 3000 }, stage: { width: 800, height: 600 } };
-const centre = { x: 0, y: 0 };
+const center = { x: 0, y: 0 };
 
 describe('picture zoom (pictureZoom.ts)', () => {
   it('enlarges at most four times fit, or to the picture\'s own size where that is more', () => {
@@ -19,31 +19,31 @@ describe('picture zoom (pictureZoom.ts)', () => {
   it('takes a double tap to two and a half times fit, whatever the picture\'s own size, and back to fit from any zoom', () => {
     expect(close(LARGE)).toBe(2.5);
     expect(close(HUGE)).toBe(2.5);
-    expect(toggle(FIT, centre, LARGE).scale).toBe(2.5);
-    expect(toggle({ scale: 3, x: 100, y: 0 }, centre, LARGE)).toEqual(FIT);
+    expect(toggle(FIT, center, LARGE).scale).toBe(2.5);
+    expect(toggle({ scale: 3, x: 100, y: 0 }, center, LARGE)).toEqual(FIT);
   });
 
   it('keeps the point zoomed at where it is', () => {
-    // The point 200 px right of the centre is the picture's; at twice the scale it stays under the same place on the stage.
+    // The point 200 px right of the center is the picture's; at twice the scale it stays under the same place on the stage.
     const zoomedIn = scaleAt(FIT, 2, { x: 200, y: 0 });
 
     expect(zoomedIn).toEqual({ scale: 2, x: -200, y: 0 });
-    // The picture's point under the stage's x = 200: 200 px from its centre before, and (200 - x) / scale after.
+    // The picture's point under the stage's x = 200: 200 px from its center before, and (200 - x) / scale after.
     expect((200 - zoomedIn.x) / zoomedIn.scale).toBe(200);
   });
 
-  it('keeps a picture larger than the stage over it, and one smaller centred, on each axis', () => {
+  it('keeps a picture larger than the stage over it, and one smaller centered, on each axis', () => {
     // At twice fit the picture is 1600 x 1000: 400 px spare each side across and 200 px up and down.
     expect(clamp({ scale: 2, x: 900, y: -900 }, LARGE)).toEqual({ scale: 2, x: 400, y: -200 });
     expect(clamp({ scale: 2, x: 120, y: 50 }, LARGE)).toEqual({ scale: 2, x: 120, y: 50 });
-    // At 1.1 the picture is 550 px tall, less than the stage's 600, so it stays centred up and down.
+    // At 1.1 the picture is 550 px tall, less than the stage's 600, so it stays centered up and down.
     expect(clamp({ scale: 1.1, x: 0, y: 30 }, LARGE).y).toBe(0);
     expect(pan({ scale: 2, x: 0, y: 0 }, 1000, 10, LARGE)).toEqual({ scale: 2, x: 400, y: 10 });
   });
 
   it('zooms by a wheel or a key between fit and the most, and at fit gives back the fitted view', () => {
-    expect(zoomTo(FIT, 10, centre, LARGE).scale).toBe(4);
-    expect(zoomTo({ scale: 2, x: 300, y: 0 }, 0.5, centre, LARGE)).toEqual(FIT);
+    expect(zoomTo(FIT, 10, center, LARGE).scale).toBe(4);
+    expect(zoomTo({ scale: 2, x: 300, y: 0 }, 0.5, center, LARGE)).toEqual(FIT);
     // A trackpad pinch to twice the size, as Chromium sends it, zooms to twice; a mouse's notch, up or down, by the same smaller step.
     expect(wheelScale(-100 * Math.log(1.2))).toBeCloseTo(1.2, 10);
     expect(wheelScale(-100) * wheelScale(100)).toBeCloseTo(1, 10);
@@ -68,8 +68,8 @@ describe('picture zoom (pictureZoom.ts)', () => {
     expect(under.scale).toBeLessThan(1);
     expect(over.scale).toBeGreaterThan(4);
     expect(over.scale).toBeLessThan(8);
-    expect(settle(under, centre, LARGE)).toEqual(FIT);
-    expect(settle(over, centre, LARGE).scale).toBe(4);
+    expect(settle(under, center, LARGE)).toEqual(FIT);
+    expect(settle(over, center, LARGE).scale).toBe(4);
   });
 
   it('counts a view as zoomed only past fit', () => {

@@ -732,7 +732,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     page.close();
   });
 
-  it('closes the tab shown to its neighbour in the strip, the one before it else after it, keeps the selection when another tab closes, and keeps no choice for the tab shown next', async () => {
+  it('closes the tab shown to its neighbor in the strip, the one before it else after it, keeps the selection when another tab closes, and keeps no choice for the tab shown next', async () => {
     window.innerWidth = 1440;
     const { page, source } = start();
 
@@ -789,7 +789,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
 
     await click('#detail .artifact-tab[data-path="chat/p.html"] .tab-open');
     expect(shown()).toBe('artifact:chat/p.html');
-    // Ctrl+Shift+W is not the key; Ctrl+W closes the tab shown, for its neighbour.
+    // Ctrl+Shift+W is not the key; Ctrl+W closes the tab shown, for its neighbor.
     expect(await press({ shiftKey: true })).toBe(false);
     expect(shown()).toBe('artifact:chat/p.html');
     expect(await press()).toBe(true);

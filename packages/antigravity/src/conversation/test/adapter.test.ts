@@ -271,15 +271,15 @@ describe('AgyConversationAdapter', () => {
   it('notes a reply an interrupt cut off and an error step, each under its step’s key', async () => {
     const t = adapter();
     const lines = readFileSync(t.path, 'utf8').split('\n').filter(Boolean);
-    const cancelled = lines.findIndex((line) => line.includes('"CANCELED"'));
+    const canceled = lines.findIndex((line) => line.includes('"CANCELED"'));
     const last = JSON.parse(lines.at(-1)!) as { step_index: number };
 
-    lines[cancelled] = JSON.stringify({ ...JSON.parse(lines[cancelled]!), content: 'The keeper climbed' });
+    lines[canceled] = JSON.stringify({ ...JSON.parse(lines[canceled]!), content: 'The keeper climbed' });
     lines.push(JSON.stringify({ step_index: last.step_index + 1, source: 'SYSTEM', type: 'ERROR_MESSAGE', status: 'DONE', created_at: '2026-12-15T02:09:00Z', content: 'Model quota exceeded.' }));
     writeFileSync(t.path, `${lines.join('\n')}\n`);
     await t.subject.poll([session()]);
 
-    const index = (JSON.parse(lines[cancelled]!) as { step_index: number }).step_index;
+    const index = (JSON.parse(lines[canceled]!) as { step_index: number }).step_index;
 
     expect(t.notes).toEqual([`Interrupted: the reply above was cut off. [s1-${CONVERSATION}:${index}-cut]`, `Antigravity reported an error: Model quota exceeded. [s1-${CONVERSATION}:${last.step_index + 1}]`]);
   });

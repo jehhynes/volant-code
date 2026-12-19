@@ -24,15 +24,15 @@ describe('an icon beside text', () => {
     }
   });
 
-  it('centres every icon by its row or line, never by an offset of its own', () => {
-    // No rule moves an icon off the centre its row gives it: no baseline offset, nudge or shift.
+  it('centers every icon by its row or line, never by an offset of its own', () => {
+    // No rule moves an icon off the center its row gives it: no baseline offset, nudge or shift.
     const nudged = rules.filter(({ selectors, body }) => selectors.every((one) => ICON.test(one)) && (/vertical-align:|translate|text-box/.test(body) || (/position: relative/.test(body) && /(?:^|[ ;])top:/.test(body)) || /margin-top: (?!calc\(\(1lh - )/.test(body.replace(/margin-top: [^;]+; (?=margin-top: calc\(\(1lh - )/, ''))));
 
     expect(nudged.map(({ selectors }) => selectors.join(', '))).toEqual([]);
     expect(rules.filter(({ body }) => /position: relative/.test(body) && /(?:^|[ ;])top: -?[0-3](?:\.\d+)?px/.test(body)).map(({ selectors }) => selectors.join(', '))).toEqual([]);
   });
 
-  it('centres the items of a list row\'s lines, texts and icons alike', () => {
+  it('centers the items of a list row\'s lines, texts and icons alike', () => {
     expect(rules.filter(({ selectors, body }) => selectors.some((one) => /\.row-(?:line|details|head)\b/.test(one)) && /align-self: (?!center|stretch)/.test(body)).map(({ selectors }) => selectors.join(', '))).toEqual([]);
   });
 });

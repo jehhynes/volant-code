@@ -428,7 +428,7 @@ export type StopReason = 'operator' | 'release';
  * as for a setup session whose usage-limit wait timed out; an attached terminal or recent input still defers it.
  */
 export type StopAction = { reason: StopReason; leftovers?: true; now?: true } & StopTarget;
-export interface StopFailure { error: string; cancelled?: true }
+export interface StopFailure { error: string; canceled?: true }
 
 /**
  * `startPrompt`: the session runs but waits on a prompt before it starts, which the operator answers on the page or in its Console tab; its value

@@ -71,7 +71,7 @@ describe('ContextMeter', () => {
     expect(html).toContain('context-track');
   });
 
-  it('opens to the share used, a grey bar and the tokens left, with Compact… at the foot, whose confirm replaces it', () => {
+  it('opens to the share used, a gray bar and the tokens left, with Compact… at the foot, whose confirm replaces it', () => {
     const view = sonnet(171_000);
     const open = renderContextMeter(view, 'open', true);
 

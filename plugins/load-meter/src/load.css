@@ -1,5 +1,5 @@
 /* The load meter (loadMeter.tsx): the icon strip's dials with their environments' icons, the card they open, Server's load line and its picker's
-   notes. Grey while below Busy; Busy takes the status amber and High the status red, and the card and the line mark a value at that level with its icon. */
+   notes. Gray while below Busy; Busy takes the status amber and High the status red, and the card and the line mark a value at that level with its icon. */
 .load-anchor, .menu.load-card, .load-line { --load-normal: light-dark(color-mix(in srgb, var(--vc-muted) 45%, transparent), var(--vc-muted)); }
 .load-anchor { position: relative; display: flex; flex: none; }
 .load-meter > .load-dial { width: 36px; height: 36px; overflow: visible; }

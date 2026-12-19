@@ -46,7 +46,7 @@
 :where(html:not(.phone)) #root.drawers:is(.settings-open, .server-open) > .side-sash { display: block; }
 .settings-head { flex: none; display: flex; align-items: center; gap: var(--vc-space); min-height: var(--vc-target, var(--vc-bar-height)); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 3); border-bottom: 1px solid var(--vc-border); background: var(--vc-chrome);
   @media (hover: none), (pointer: coarse) {
-    /* On a touch screen every icon button in Settings' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */
+    /* On a touch screen every icon button in Settings' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centered. */
     & :is(button.icon, a.icon) { min-width: var(--vc-target); min-height: var(--vc-target); align-items: center; justify-content: center;
       & > .codicon { font-size: var(--vc-icon-bar); line-height: 1; }
     }
@@ -353,7 +353,7 @@ textarea.settings-text { resize: vertical;
 }
 /* Appearance's background image for each color scheme (pages/background.tsx): a thumbnail over Choose image… and Remove, then the Dim and Blur
    sliders, each with its value. The thumbnail takes its block's scheme, so it previews the image blurred
-   and faded towards that scheme's color as the page shows it (shell.css), whichever scheme the device shows. The file input lies over Choose
+   and faded toward that scheme's color as the page shows it (shell.css), whichever scheme the device shows. The file input lies over Choose
    image…, clear, so the button opens the file picker. */
 .settings-background {
   & > * + * { border-top: 1px solid var(--vc-border); }

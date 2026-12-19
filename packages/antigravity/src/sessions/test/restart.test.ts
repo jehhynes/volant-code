@@ -131,7 +131,7 @@ describe('AgyRestart', () => {
     expect(left.sent.map((event) => (event as { step: SwitchStep }).step)).toEqual([expect.objectContaining({ step: 'done', to: 'structured', permissionMode: 'acceptEdits', harnessRecord: agyRecord(undefined, true) })]);
   });
 
-  it('keeps the session on its model when the old process does not end, and ends it when the resume fails or is cancelled', async () => {
+  it('keeps the session on its model when the old process does not end, and ends it when the resume fails or is canceled', async () => {
     const kept = restart({ killKeeps: true });
 
     expect(await kept.subject.switchMode(action(), kept.settle, kept.current)).toEqual({ error: expect.stringContaining('still runs') });
@@ -149,11 +149,11 @@ describe('AgyRestart', () => {
     // The record keeps the restart for the next read to settle.
     expect(unconfirmed.steps.map((one) => one.step)).toEqual(['begun']);
 
-    const cancelled = restart();
+    const canceled = restart();
     let calls = 0;
 
-    expect(await cancelled.subject.switchMode(action(), cancelled.settle, { current: () => ++calls < 3 })).toEqual({ error: expect.stringContaining('cancelled') });
-    expect(cancelled.holder.kill).toHaveBeenLastCalledWith('s1', 'L2');
+    expect(await canceled.subject.switchMode(action(), canceled.settle, { current: () => ++calls < 3 })).toEqual({ error: expect.stringContaining('canceled') });
+    expect(canceled.holder.kill).toHaveBeenLastCalledWith('s1', 'L2');
   });
 
   it('settles a restart a stopped server left from what the terminal host runs', async () => {

@@ -181,6 +181,8 @@ describe('the dialogs over the page', () => {
 
     // The colors, the chosen one checked, and the pin.
     expect([...host.querySelectorAll<HTMLElement>('.color-swatch')].map((one) => one.dataset['color'])).toEqual(['blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey']);
+    expect(host.querySelector('.color-swatch[data-color="grey"]')?.getAttribute('data-tip')).toBe('gray');
+    expect(host.querySelector('.color-swatch[data-color="grey"]')?.getAttribute('aria-label')).toBe('gray');
     expect(host.querySelector('.color-swatch[aria-checked="true"]')?.getAttribute('data-color')).toBe('green');
     act(() => host.querySelector<HTMLElement>('.color-swatch[data-color="teal"]')!.click());
     expect(enter).toHaveBeenLastCalledWith(3, 'teal');

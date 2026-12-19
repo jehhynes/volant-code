@@ -504,7 +504,7 @@ describe('local file tabs', () => {
     expect(lightbox()).not.toBeNull();
     lightbox()!.querySelector<HTMLElement>('.lightbox-button.close')!.click();
 
-    // Closing the tab shown shows its neighbour, and closing the last leaves the file tabs.
+    // Closing the tab shown shows its neighbor, and closing the last leaves the file tabs.
     root.querySelector<HTMLElement>('.local-tab.selected [data-action="local-close"]')!.click();
     await rendered();
     expect(tabs()).toEqual([['review.md', true]]);

@@ -4,7 +4,7 @@
    while the maximized column ends above the composer for dictation, which leaves the composer free to run under the toast. On mobile, the
    phone's layout or a touch screen with Hold to talk on (`mobile-alerts`, pageTree.tsx), the screen's bottom holds the composer, the
    hold-to-talk button and the cards being answered, so the toast drops from the top, newest at the top, as a phone's own banners do: across
-   the page on a phone, centred at 380 px on a tablet, where a full-width card would stretch across a landscape screen (operator decisions
+   the page on a phone, centered at 380 px on a tablet, where a full-width card would stretch across a landscape screen (operator decisions
    2026-12-19). Above every dialog and Settings, so a failure shows whatever is open. The menus' raised surface; a primary or danger card adds
    a 4 px edge in its button's fill and tints its icon (operator decision 2026-12-14). A card slides in from the right (down from the top on
    mobile), follows a swipe, and leaves the way it is swiped or fades; with reduced motion it only fades. The website frame's holes follow it

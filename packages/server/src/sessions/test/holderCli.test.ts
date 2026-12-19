@@ -271,7 +271,7 @@ describe('server.js holder', () => {
     const { state, run } = cli({ status: 200, error: null, body: { sessions, holder: OLDER } }, [entry('s1')], undefined, OLDER);
 
     expect(await run('stop', '--all')).toBe(0);
-    expect(state.out).toMatch(/^Terminal host: pid 34000, build 61663226176fa458, protocol 1; it is from an older build[^\n]*\nThis open session ends with it; each can be resumed afterwards:\nWork item +Volant Code ID[^\n]*\nadhoc 1 +s1 [^\n]*\nRun `holder stop --all --yes` to end them and the terminal host\.\n$/);
+    expect(state.out).toMatch(/^Terminal host: pid 34000, build 61663226176fa458, protocol 1; it is from an older build[^\n]*\nThis open session ends with it; each can be resumed afterward:\nWork item +Volant Code ID[^\n]*\nadhoc 1 +s1 [^\n]*\nRun `holder stop --all --yes` to end them and the terminal host\.\n$/);
     expect(state).toMatchObject({ posts: [{ path: '/holder/list', body: {} }], kills: [], shutdowns: 0, killedTrees: [], closed: true });
   });
 
@@ -280,7 +280,7 @@ describe('server.js holder', () => {
     const up = cli((path, body) => (path === '/holder/list' ? { status: 200, error: null, body: { sessions: [serverSession('s1', { workItemId: 1 }), console1], holder: OLDER } } : { status: 200, error: null, body: { stopped: (body as { id: string }).id } }), [entry('s1')], undefined, OLDER);
 
     expect(await up.run('stop', '--all')).toBe(0);
-    expect(up.state.out).toMatch(/\nThis open session ends with it; each can be resumed afterwards:\nWork item[^\n]*\nadhoc 1 +s1 [^\n]*\nThis Console terminal ends with it; its session keeps running:\nWork item[^\n]*\nadhoc 3 +s3 [^\n]*\nRun /);
+    expect(up.state.out).toMatch(/\nThis open session ends with it; each can be resumed afterward:\nWork item[^\n]*\nadhoc 1 +s1 [^\n]*\nThis Console terminal ends with it; its session keeps running:\nWork item[^\n]*\nadhoc 3 +s3 [^\n]*\nRun /);
 
     const yes = cli((path, body) => (path === '/holder/list' ? { status: 200, error: null, body: { sessions: [console1], holder: OLDER } } : { status: 200, error: null, body: { stopped: (body as { id: string }).id } }), [], undefined, OLDER);
 

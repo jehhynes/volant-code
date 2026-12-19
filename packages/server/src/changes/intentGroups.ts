@@ -211,7 +211,7 @@ export class IntentGroups {
     try {
       const failed = await this.#run(job);
 
-      failed === null ? this.#failed.delete(job.key) : this.#failed.set(job.key, job.abort.signal.aborted ? 'Cancelled.' : failed);
+      failed === null ? this.#failed.delete(job.key) : this.#failed.set(job.key, job.abort.signal.aborted ? 'Canceled.' : failed);
       failed === null || job.abort.signal.aborted || this.deps.log(`grouping by intent failed: ${failed}`, 'warn');
     } catch (error) {
       this.#failed.set(job.key, error instanceof Error ? error.message : String(error));
@@ -278,7 +278,7 @@ export class IntentGroups {
     }
 
     if (job.abort.signal.aborted) {
-      return 'Cancelled.';
+      return 'Canceled.';
     }
 
     const call = this.deps.call({ systemPrompt: systemPrompt(text.cut), message: text.text, schema: answerSchema([...found.classes.keys()]), signal: job.abort.signal, timeoutSeconds: GROUPING_TIMEOUT_S });
@@ -298,7 +298,7 @@ export class IntentGroups {
     }
 
     if (job.abort.signal.aborted) {
-      return 'Cancelled.';
+      return 'Canceled.';
     }
 
     const value = answer.value as { intents?: unknown; classes?: unknown } | null | undefined;

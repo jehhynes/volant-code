@@ -17,7 +17,7 @@ export const PERMISSION_READ_MS = 1_000;
 
 /** Why a card cannot be answered from the page now. */
 export const NOT_NOW = {
-  unrecognised: 'Volant Code does not recognise this prompt; answer in the Console.',
+  unrecognized: 'Volant Code does not recognize this prompt; answer in the Console.',
   unreadable: 'The terminal cannot be read now; answer in the Console.',
   answering: 'Volant Code is answering this prompt.',
   stalled: "Volant Code's answer stopped partway; finish it in the Console.",
@@ -151,7 +151,7 @@ export class AgyPermissions {
 
       if (shown?.identity === tracked.identity && !again) {
         tracked.goneAt = null;
-        this.#notNow(tracked, tracked.stalled ? NOT_NOW.stalled : tracked.sent !== null ? NOT_NOW.answering : tracked.keys.size === 0 ? NOT_NOW.unrecognised : null);
+        this.#notNow(tracked, tracked.stalled ? NOT_NOW.stalled : tracked.sent !== null ? NOT_NOW.answering : tracked.keys.size === 0 ? NOT_NOW.unrecognized : null);
         return;
       }
 
@@ -223,7 +223,7 @@ export class AgyPermissions {
         id,
         tool: prompt.kind === 'subagent' ? prompt.tool! : (asked?.tool ?? 'run_command'),
         summary: command.split('\n')[0]!,
-        // An unrecognised prompt shows its lines, a multi-line command all of it.
+        // An unrecognized prompt shows its lines, a multi-line command all of it.
         detail: keys.size === 0 ? prompt.lines.join('\n') : command.includes('\n') ? command : null,
         asker: prompt.kind === 'subagent' ? { kind: 'agent', label: prompt.agent! } : { kind: 'main' },
         why: prompt.why,
@@ -232,7 +232,7 @@ export class AgyPermissions {
         decisions,
         // Amend, editing the command, and a subagent's Deny are in the Console.
         more: true,
-        notNow: keys.size === 0 ? NOT_NOW.unrecognised : null,
+        notNow: keys.size === 0 ? NOT_NOW.unrecognized : null,
       },
     });
     this.deps.changed();

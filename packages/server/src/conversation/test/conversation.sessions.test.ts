@@ -253,7 +253,7 @@ describe("a message from a paired environment's session or from Volant Code", { 
   const PEER: MessageSender = { peer: { environment: 'env-laptop', session: 's-9', label: 'Codex s-9 on laptop' } };
   const TEXT = '[from Codex session s-9 on laptop · Port the importer]\nRun the Linux tests.';
 
-  it("is stored with its sender, labelled by it, typed as a session's message and never counted as the operator's", async () => {
+  it("is stored with its sender, labeled by it, typed as a session's message and never counted as the operator's", async () => {
     const added: string[] = [];
     const { service, store, open } = setupSend(undefined, { messageAdded: (_workItemId, _sessionId, text) => void added.push(text) });
     const { frames } = open(2);

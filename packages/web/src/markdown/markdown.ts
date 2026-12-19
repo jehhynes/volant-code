@@ -5,7 +5,7 @@ import { KEPT_CHARS, KEPT_ENTRIES, KEPT_LONGEST, textCache } from './lru.js';
 import { leafName } from '../files/repositoryModel.js';
 
 /**
- * GitHub-flavoured Markdown. Raw HTML stays off, so a reply's text can never inject markup; the few
+ * GitHub-flavored Markdown. Raw HTML stays off, so a reply's text can never inject markup; the few
  * tags GitHub allows that a document needs (`<details>` and `<summary>`, `<kbd>`, `<sub>`, `<sup>`, `<br>` and the like) are read by
  * rules of their own, only without attributes, and drawn by this file. Tables, code spans and fences as GitHub draws them.
  */
@@ -127,7 +127,7 @@ function inlineTag(state: StateInline, silent: boolean): boolean {
   const wrapper = /^<\/?(?:p|div)(?:\s+align\s*=\s*(?:"[a-z]*"|'[a-z]*'|[a-z]+))?\s*>/i.exec(rest);
 
   if (wrapper !== null) {
-    // A `<p>` or `<div>`, as a README wraps centred pictures in, shows nothing, so the pictures inside it show.
+    // A `<p>` or `<div>`, as a README wraps centered pictures in, shows nothing, so the pictures inside it show.
     state.pos += wrapper[0].length;
     return true;
   }

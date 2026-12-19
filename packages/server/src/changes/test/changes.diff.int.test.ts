@@ -358,7 +358,7 @@ describe('the file view', gitTimeout, () => {
     expect((await changes.file('p1', 'dir/secret.txt', 'disk')).status).toBe(404);
   });
 
-  it("sends a picture's or PDF's bytes on disk and at a commit, and refuses an ignored file, a link, a mislabelled file and any other", async () => {
+  it("sends a picture's or PDF's bytes on disk and at a commit, and refuses an ignored file, a link, a mislabeled file and any other", async () => {
     const repo = busyRepo();
 
     repo.write('shot.png', PNG);

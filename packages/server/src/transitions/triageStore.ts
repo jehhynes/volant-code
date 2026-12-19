@@ -6,7 +6,7 @@ import type { Playbook } from '@volant/domain/settings/playbook';
 import type { SessionQueries } from '../db/sessions.js';
 import { defaultRepository } from '@volant/domain/git/repo';
 import type { Settings } from '@volant/domain/settings/settings';
-import { lastActedOn, startTriage, triageCancelled, triageFailed, triageSucceeded } from '@volant/domain/transitions/triage';
+import { lastActedOn, startTriage, triageCanceled, triageFailed, triageSucceeded } from '@volant/domain/transitions/triage';
 import type { Attempt, EndChanges, ActedOn, TriageAction, TriagedItem, TriagedStatus, TriageEvent, TriageFact } from '@volant/domain/transitions/triage';
 import type { WorkQueries } from '../db/work.js';
 import { fail, queue, setStatus } from './statusStore.js';
@@ -121,7 +121,7 @@ export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'p
     case 'triage-failed':
       return write(store, triageFailed({ ...records, item }, event, now), now);
     case 'triage-cancelled':
-      return write(store, triageCancelled({ ...records, item }, now), now);
+      return write(store, triageCanceled({ ...records, item }, now), now);
   }
 }
 

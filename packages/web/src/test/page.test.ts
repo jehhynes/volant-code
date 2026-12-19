@@ -1189,7 +1189,7 @@ describe("the list's CSS", () => {
 
   it('caps the conversation on a wide screen and gives the Status and Artifacts column the rest of the width, with no cap of its own', () => {
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide > .main')).toEqual(['flex: 0 1 var(--chat-width, 940px);']);
-    // With the column hidden the conversation keeps that width, centred.
+    // With the column hidden the conversation keeps that width, centered.
     expect(css).toContain('--vc-column: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad));');
     expect(declarationsOf((selector) => selector === '#composer').join(' ')).toContain('max-width: var(--chat-width, 940px)');
     const unprefixed = (selector: string): string => selector.replace(':where(html:not(.phone)) ', '');

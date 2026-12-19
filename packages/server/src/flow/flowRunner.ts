@@ -438,7 +438,7 @@ export class FlowRunner {
     const { leftovers, resuming } = action;
     const marks = { ...(leftovers === true ? { leftovers: true as const } : {}), ...(resuming === true ? { resuming: true as const } : {}) };
 
-    if (failure?.cancelled === true) {
+    if (failure?.canceled === true) {
       this.send({ type: 'release-cancelled', sessionId: action.sessionId });
       return;
     }

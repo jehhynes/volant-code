@@ -145,7 +145,7 @@ function resizer(
         sash.classList.remove('dragging');
         root.classList.remove('resizing');
 
-        // A drag the browser cancelled keeps nothing: the width goes back to where it was.
+        // A drag the browser canceled keeps nothing: the width goes back to where it was.
         if (event.type === 'pointercancel') {
           set(before, false);
           return;

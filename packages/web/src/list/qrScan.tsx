@@ -125,7 +125,7 @@ export function cameraError(error: unknown): string {
   }
 }
 
-/** Lucide's `scan-qr-code` (ISC licence, credited in the page's CSS with the extra icons), decorative beside its button's name. */
+/** Lucide's `scan-qr-code` (ISC license, credited in the page's CSS with the extra icons), decorative beside its button's name. */
 export function ScanIcon() {
   return (
     <svg class="scan-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

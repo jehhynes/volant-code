@@ -89,7 +89,7 @@ export function changeRoutes(changes: PageChanges, stack: PageStack, tree: PageT
     return 'status' in bases ? bases : read(bases);
   };
   const item = (target: TabsTarget) => itemBases(sources, target);
-  /** A work item's grouping by intent of All changes: read, or grouped or cancelled. */
+  /** A work item's grouping by intent of All changes: read, or grouped or canceled. */
   const grouping = async (input: { wt: string; act?: 'group' | 'cancel' }, target: TabsTarget) => {
     if (intents === null || target.workItemId === null) {
       return { status: 400 as const, body: { error: INTENTS_EXPECTED } };

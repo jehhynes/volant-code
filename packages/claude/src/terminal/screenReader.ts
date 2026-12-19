@@ -166,7 +166,7 @@ export function unwrap(lines: string[]): string {
 
 /**
  * Whether a "●" drawn in this cell is a reply's. A reply's is drawn in the text color; a tool call's is green once done, red once failed, and
- * grey (blinking) while it runs. Claude Code's own prompts, such as its session-rating survey, use its blue "suggestion" color.
+ * gray (blinking) while it runs. Claude Code's own prompts, such as its session-rating survey, use its blue "suggestion" color.
  */
 export function isReplyCell(cell: Cell | undefined): boolean {
   if (cell === undefined) {
@@ -180,7 +180,7 @@ export function isReplyCell(cell: Cell | undefined): boolean {
   const color = cell.getFgColor();
 
   if (cell.isFgPalette()) {
-    // Red, green, blue and mid grey.
+    // Red, green, blue and mid gray.
     return ![1, 2, 4, 8, 9, 10, 12].includes(color) && !(color >= 242 && color <= 247);
   }
 
@@ -194,7 +194,7 @@ export function isReplyCell(cell: Cell | undefined): boolean {
   const max = Math.max(red, green, blue);
   const min = Math.min(red, green, blue);
 
-  // Mid grey (#999999): a tool call still running.
+  // Mid gray (#999999): a tool call still running.
   if (max - min <= 24 && max >= 0x80 && max <= 0xb0) {
     return false;
   }

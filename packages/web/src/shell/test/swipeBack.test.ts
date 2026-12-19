@@ -333,7 +333,7 @@ describe('the swipe on the page', () => {
     expect(root.querySelectorAll('.swipe-shade')).toHaveLength(0);
   });
 
-  it('leaves a touch the browser is already scrolling, whose deciding move cannot be cancelled', () => {
+  it('leaves a touch the browser is already scrolling, whose deciding move cannot be canceled', () => {
     const { root, host, back, text } = setup();
     const event = (type: string, x: number, cancelable: boolean): Event => {
       const one = new Event(type, { bubbles: true, cancelable });

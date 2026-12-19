@@ -425,12 +425,12 @@ describe('TerminalPermissions cards and answers', () => {
     t.permissions.close();
   });
 
-  it('offers no answer for a dialog it does not recognise, two identical requests, or a screen it cannot read', async () => {
+  it('offers no answer for a dialog it does not recognize, two identical requests, or a screen it cannot read', async () => {
     const t = cardTracker([mainAsk]);
 
     t.show(MAIN_DIALOG.replace('4. No', '4. Maybe later'));
     await t.refresh();
-    expect(t.cards()[0]).toMatchObject({ notNow: 'Volant Code does not recognise this prompt; answer in the Console.', decisions: [] });
+    expect(t.cards()[0]).toMatchObject({ notNow: 'Volant Code does not recognize this prompt; answer in the Console.', decisions: [] });
     expect(t.cards()[0]!.detail).toContain('Maybe later');
 
     const twice = cardTracker([mainAsk, mainAsk]);

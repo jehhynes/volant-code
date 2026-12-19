@@ -218,7 +218,7 @@ function triageRun(): Run {
   const run = new Run();
 
   run.send({ type: 'poll', source: 'github', tickets: [ticket('1'), ticket('2'), ticket('3'), ticket('4')] });
-  // Triage 1 chose an unknown playbook, 2 failed, 3 was cancelled, 4 chose a playbook that waits for Start, with nothing new.
+  // Triage 1 chose an unknown playbook, 2 failed, 3 was canceled, 4 chose a playbook that waits for Start, with nothing new.
   run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:gone', immediacy: null, severity: null, model: null });
   run.send({ type: 'triage-failed', triageId: 2, error: 'Timed out\nafter 60s.', context: null });
   run.send({ type: 'triage-cancelled', triageId: 3 });
@@ -230,7 +230,7 @@ function triageRun(): Run {
   return run;
 }
 
-/** Pool tickets: triage, a pick with a choice and guidance, a failed triage tried again, and a cancelled one. */
+/** Pool tickets: triage, a pick with a choice and guidance, a failed triage tried again, and a canceled one. */
 function poolRun(): Run {
   const run = new Run();
   const pool = (key: string) => ticket(key, { assigned: false, pool: true, enteredAt: T0 });
@@ -496,7 +496,7 @@ describe('History of recorded runs', () => {
     run.send({ type: 'conversation-title', workItemId: 1, text: 'Badge counts', origin: 'reply' });
     run.send({ type: 'item-session', workItemId: 1, prompt: 'And the inbox?' });
     run.send({ type: 'item-session', workItemId: 1, prompt: ' ' });
-    // A resume's launch, and a release asked or cancelled, change nothing History shows, so they store no event.
+    // A resume's launch, and a release asked or canceled, change nothing History shows, so they store no event.
     run.send({ type: 'resuming', sessionId: 's2', launchId: 'launch-2' });
     run.send({ type: 'idle-release', sessionId: 's1' });
     run.send({ type: 'release-cancelled', sessionId: 's1' });

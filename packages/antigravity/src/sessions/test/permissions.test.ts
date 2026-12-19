@@ -185,7 +185,7 @@ describe('AgyPermissions', () => {
     const t = tracker(odd, null);
 
     await t.tick();
-    expect(t.subject.cards(session())[0]).toMatchObject({ decisions: [], notNow: NOT_NOW.unrecognised, detail: expect.stringContaining('Requesting permission for:') });
+    expect(t.subject.cards(session())[0]).toMatchObject({ decisions: [], notNow: NOT_NOW.unrecognized, detail: expect.stringContaining('Requesting permission for:') });
 
     const none = new AgyPermissions({ screen: async () => null, write: async () => ({}), hooks: () => emptyHooks(), now: () => 0, ended: () => {}, changed: () => {} });
 

@@ -214,7 +214,7 @@ describe("rows' line 2", () => {
 });
 
 describe('repoNamesOf', () => {
-  it("names each known repository without its owner unless another shares its name, counting listed, stored, default and labelled repositories", () => {
+  it("names each known repository without its owner unless another shares its name, counting listed, stored, default and labeled repositories", () => {
     const base = inputs().settings;
     const settings = {
       ...base,

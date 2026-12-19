@@ -135,7 +135,7 @@ export function pressHold(calls: PressCalls) {
     onPointerCancel: (event: PointerEvent): void => {
       if (event.pointerId === pointer) {
         done();
-        // A cancelled pointer's own point may be 0, 0, so the log says where it last was.
+        // A canceled pointer's own point may be 0, 0, so the log says where it last was.
         calls.lost(endOf(event.currentTarget as Element, press.lastX, press.lastY, event.timeStamp), 'pointer-cancel');
       }
     },

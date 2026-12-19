@@ -84,7 +84,7 @@ function setup(choices: readonly EnvironmentChoice[], states: Record<string, Plu
 }
 
 describe('the load meter', () => {
-  it('shows one environment grey in one dial, its needle at CPU and its rim at RAM, never its icon, named by its host name', () => {
+  it('shows one environment gray in one dial, its needle at CPU and its rim at RAM, never its icon, named by its host name', () => {
     const { feed, button, shown, host } = setup([ATLAS]);
 
     // Before a reading only the track shows.
@@ -192,7 +192,7 @@ describe('the load meter', () => {
     vi.restoreAllMocks();
   });
 
-  it('shows a Busy one in amber, and goes back to grey once it clears 5 points below its threshold', () => {
+  it('shows a Busy one in amber, and goes back to gray once it clears 5 points below its threshold', () => {
     const { feed, shown } = setup([ATLAS, FORGE]);
 
     feed(ATLAS, [10, 20]);

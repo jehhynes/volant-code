@@ -39,7 +39,7 @@ export function draftFile(draft: string, artifacts: ReadonlyArray<{ id: number; 
   return id === undefined ? null : (artifacts.find((entry) => entry.id === Number(id))?.path ?? null);
 }
 
-/** A link as the server opens it for the page: an http or https URL, normalised by the URL parser; null for any other URL. */
+/** A link as the server opens it for the page: an http or https URL, normalized by the URL parser; null for any other URL. */
 export function tabUrl(url: string): string | null {
   let parsed: URL;
 
@@ -56,7 +56,7 @@ export function tabUrl(url: string): string | null {
   return parsed.href;
 }
 
-/** The URL `row-open` opens for a row: `url` normalised, only when it is the row's ticket URL or one of its links now and http or https; else null. */
+/** The URL `row-open` opens for a row: `url` normalized, only when it is the row's ticket URL or one of its links now and http or https; else null. */
 export function rowOpenUrl(row: { url: string; links: ReadonlyArray<{ url: string }> }, url: string): string | null {
   return url !== '' && (row.url === url || row.links.some((link) => link.url === url)) ? tabUrl(url) : null;
 }

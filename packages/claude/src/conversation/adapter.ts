@@ -101,7 +101,7 @@ export interface ClaudeConversationDeps {
   log(line: string, level?: LogLevel): void;
 }
 
-/** Why a queued message a structured leg cancelled before Claude took it was not sent (G-D). */
+/** Why a queued message a structured leg canceled before Claude took it was not sent (G-D). */
 export const DROPPED = 'Claude dropped this message before reading it, as a Stop does with queued messages. Send it again.';
 
 /** A sent message slower than this, from its queueing to its outcome, gets a warning in the server log. */

@@ -89,7 +89,7 @@ export function listedChoices(shown: readonly ShownModel[]): ModelOption[] {
  * The harnesses a start may use, those `offered` takes by their status, in registration order, and their models: the shown models of the list
  * detection last read (`lists`), then the configured model and the other models settings.json names that may be the harness's own, the triage
  * model and those of the task playbooks run in it, unless another registered harness owns the model. An alias is offered for each family that
- * has one (`listedChoices`), and otherwise only where settings name it, labelled as its list labels it.
+ * has one (`listedChoices`), and otherwise only where settings name it, labeled as its list labels it.
  */
 export async function installedHarnesses(harnesses: Pick<Registry<HarnessKind>, 'all'>, config: () => Config, offered: (id: string) => boolean, lists: (id: string) => HarnessModels | null): Promise<InstalledHarness[]> {
   const { settings, playbooks } = config();

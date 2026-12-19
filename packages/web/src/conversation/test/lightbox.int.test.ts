@@ -41,11 +41,11 @@ interface Viewer {
   cdp: CDPSession;
   /** The shown picture's box on the screen, the stage's, the count and the page's own zoom. */
   shown(): Promise<{ picture: { x: number; y: number; width: number; height: number }; stage: { x: number; y: number; width: number; height: number }; count: string; pageScale: number; open: boolean }>;
-  /** Two fingers on the stage's centre row, `from` px apart, moved to `to` px apart in steps, and lifted. */
+  /** Two fingers on the stage's center row, `from` px apart, moved to `to` px apart in steps, and lifted. */
   pinch(from: number, to: number): Promise<void>;
-  /** One finger from the stage's centre by `dx`, `dy`, in steps, and lifted. */
+  /** One finger from the stage's center by `dx`, `dy`, in steps, and lifted. */
   drag(dx: number, dy: number): Promise<void>;
-  /** A finger's double tap at the stage's centre. */
+  /** A finger's double tap at the stage's center. */
   doubleTap(): Promise<void>;
 }
 
@@ -94,7 +94,7 @@ async function open(width: number, height: number, phone: boolean): Promise<View
         open: lightbox !== null,
       };
     });
-  const centre = async () => {
+  const center = async () => {
     const { stage } = await shown();
 
     return { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 };
@@ -111,7 +111,7 @@ async function open(width: number, height: number, phone: boolean): Promise<View
     cdp,
     shown,
     pinch: async (from, to) => {
-      const at = await centre();
+      const at = await center();
       const fingers = (gap: number) => [{ x: at.x - gap / 2, y: at.y, id: 1 }, { x: at.x + gap / 2, y: at.y, id: 2 }];
 
       await touch('touchStart', fingers(from));
@@ -120,7 +120,7 @@ async function open(width: number, height: number, phone: boolean): Promise<View
       await settled(page);
     },
     drag: async (dx, dy) => {
-      const at = await centre();
+      const at = await center();
 
       await touch('touchStart', [{ ...at, id: 1 }]);
       for (let part = 1; part <= 8; part++) await touch('touchMove', [{ x: at.x + (dx * part) / 8, y: at.y + (dy * part) / 8, id: 1 }]);
@@ -128,7 +128,7 @@ async function open(width: number, height: number, phone: boolean): Promise<View
       await settled(page);
     },
     doubleTap: async () => {
-      const at = await centre();
+      const at = await center();
       // The page times a double tap by its events' own times, so each touch carries one, 100 ms apart, however slow its round trip.
       const start = Date.now() / 1000;
       const finger = [{ ...at, id: 1 }];

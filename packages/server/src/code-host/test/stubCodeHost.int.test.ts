@@ -42,7 +42,7 @@ const ACME_KINDS = linkKindRegistry([
 ]);
 const mr = (number: number, path = '') => `https://code.example.com/acme/app/merge/${number}${path}`;
 
-/** The Acme host: it recognises its remotes and merge requests and answers each stack read with `answer.stack`. */
+/** The Acme host: it recognizes its remotes and merge requests and answers each stack read with `answer.stack`. */
 function acmeHost() {
   const queries: StackQuery[] = [];
   const answer: { stack: StackResult } = { stack: { state: 'absent' } };
@@ -112,12 +112,12 @@ describe('a code host and link kind Volant Code does not ship, with GitHub absen
     expect(base(await read())).toEqual(['s1', []]);
     expect(acme.queries).toEqual([{ pullRequest: mr(2) }]);
 
-    // Remote recognition: with no linked merge request, the host that recognises origin is asked for the branch's.
+    // Remote recognition: with no linked merge request, the host that recognizes origin is asked for the branch's.
     linked = false;
     expect(base(await read())).toEqual(['s1', []]);
     expect(acme.queries.at(-1)).toEqual({ repository: 'acme/app', headRepository: 'acme/app', branch: 's2' });
 
-    // With no merge request on the host, the reflog's base is used, labelled as such.
+    // With no merge request on the host, the reflog's base is used, labeled as such.
     acme.answer.stack = { state: 'absent' };
     expect(base(await read())).toEqual(['s0', ['from local history']]);
   });

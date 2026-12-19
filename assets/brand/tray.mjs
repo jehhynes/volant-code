@@ -9,19 +9,19 @@ import { drawing, ico, render } from './generate.mjs';
 const DIR = dirname(fileURLToPath(import.meta.url));
 /** The frames of each .ico, for the notification area at 100% to 300% scaling. */
 export const TRAY_SIZES = [16, 20, 24, 32, 40, 48];
-const GREY = '#6B7280';
+const GRAY = '#6B7280';
 
 /** A badge at the bottom right, in 64 units, cut out of the tile by a ring so it reads on a light and a dark taskbar. */
 const badge = (color, glyph) => ({ color, glyph });
 const STATES = {
   running: { fill: 'url(#t)' },
-  starting: { fill: 'url(#t)', opacity: 0.45, badge: badge(GREY, '<circle cx="42.5" cy="50" r="3" fill="#fff"/><circle cx="50" cy="50" r="3" fill="#fff"/><circle cx="57.5" cy="50" r="3" fill="#fff"/>') },
+  starting: { fill: 'url(#t)', opacity: 0.45, badge: badge(GRAY, '<circle cx="42.5" cy="50" r="3" fill="#fff"/><circle cx="50" cy="50" r="3" fill="#fff"/><circle cx="57.5" cy="50" r="3" fill="#fff"/>') },
   update: { fill: 'url(#t)', badge: badge('#1F8A4C', '<path d="M50 39 L59 49 H53.5 V60 H46.5 V49 H41 Z" fill="#fff"/>') },
-  stopped: { fill: GREY },
-  error: { fill: GREY, badge: badge('#C72E0F', '<rect x="47.5" y="38" width="5" height="14" rx="2.5" fill="#fff"/><circle cx="50" cy="57.5" r="3" fill="#fff"/>') },
+  stopped: { fill: GRAY },
+  error: { fill: GRAY, badge: badge('#C72E0F', '<rect x="47.5" y="38" width="5" height="14" rx="2.5" fill="#fff"/><circle cx="50" cy="57.5" r="3" fill="#fff"/>') },
 };
 
-/** One state's drawing at n px: the tile, dimmed or grey as the state says, with its badge. */
+/** One state's drawing at n px: the tile, dimmed or gray as the state says, with its badge. */
 export function trayDrawing(n, state) {
   const { fill, opacity, badge } = STATES[state];
   const tile = drawing(n, fill);

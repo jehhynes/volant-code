@@ -78,7 +78,7 @@ describe('pageAsset', () => {
   it("serves the page's own files and Mermaid from the Volant Code folder, and nothing else", () => {
     expect(pageAsset('index.html', dir)?.mime).toBe('text/html; charset=utf-8');
     expect(Buffer.isBuffer(pageAsset(PAGE_ASSETS['codicon.ttf']!.hashed!, dir)?.body)).toBe(true);
-    // VS Code's Seti file icons, with their licence in the mapping.
+    // VS Code's Seti file icons, with their license in the mapping.
     expect(pageAsset('seti.woff', dir)?.mime).toBe('font/woff');
     expect((pageAsset('seti.woff', dir)?.body as Buffer).subarray(0, 4).toString()).toBe('wOFF');
     expect(JSON.parse(String(pageAsset('file-icons.json', dir)?.body)).license).toContain('Copyright (c) 2014 Jesse Weed');

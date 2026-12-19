@@ -27,7 +27,7 @@
 .mp-warn { flex: none; color: var(--vc-warning); }
 /* Why the list takes no pick during a turn: a warning box at the end of the models, just above the bar, so it is not missed. */
 .mp-frozen { display: flex; align-items: flex-start; gap: var(--vc-gap-icon); margin: var(--vc-space) 0 0; padding: var(--vc-space) calc(var(--vc-space) * 2); border-radius: var(--vc-radius-control); background: var(--vc-warning-background); color: var(--vc-warning); font-size: var(--vc-text-secondary); white-space: normal;
-  /* Centred on the first line of a wrapped warning. */
+  /* Centered on the first line of a wrapped warning. */
   & > .codicon { flex: none; margin-top: calc((1lh - 1em) / 2); }
 }
 /* Bypass permissions, the one mode the closed chip shows: a shield with an exclamation mark, also on the bar's button and its flyout row. */

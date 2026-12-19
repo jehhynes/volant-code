@@ -1,7 +1,7 @@
 /* The composer (composer.tsx): its box and footer, attachments, the mic, the @ and / menu, the
    questions-waiting chip, a draft's row of chips, and the notes above it. The fill is lifted off the side bar by 7% of the foreground in dark themes,
    halfway between the side bar and the input color of Dark Modern and level with neither, and takes the input color in light ones, white on the
-   conversation's grey, as 2026 Light's chat input is. */
+   conversation's gray, as 2026 Light's chat input is. */
 :root {
   --vc-composer-background: light-dark(var(--vc-input), color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 7 / 14), var(--vc-chrome)));
   --vc-composer-border: var(--vc-input-border);
@@ -13,7 +13,7 @@
   & .send { color: var(--vc-button-foreground); background: var(--vc-button);
     @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-hover); } }
   }
-  /* Stop: a quiet grey fill with only the square in the error color, the one red that keeps 3:1 contrast on these greys in both themes. */
+  /* Stop: a quiet gray fill with only the square in the error color, the one red that keeps 3:1 contrast on these grays in both themes. */
   & .send.stop { color: var(--vc-error); background: var(--vc-hover);
     @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-selection); } }
     &:active:not(:disabled) { background: var(--vc-selection); }
@@ -47,7 +47,7 @@
 
 /* The context meter: a ring in the footer's controls, drawn as Claude Code's context indicator is, its track the
    text color at 15% and its arc the secondary text color at every level; an unknown size shows a dashed track. Its dialog opens above it on
-   the glass: the headline, its bar grey like the ring, then the details, a shimmer while they load. */
+   the glass: the headline, its bar gray like the ring, then the details, a shimmer while they load. */
 .context-meter { position: relative; display: flex; flex: none; }
 .context-ring svg { display: block; width: var(--vc-icon-large); height: var(--vc-icon-large); }
 .context-ring .context-track { stroke: currentColor; stroke-opacity: 0.15; }
@@ -285,7 +285,7 @@
    outside the phone's layout, holding the composer's mic; where the composer lies under the corner, it sits just above the composer. In every layout, while the console shows its keys bar, it floats just above that bar, over
    the terminal (console.ts sets --vc-console-keys-top). Its host is the page's own, fixed to the screen and no taller than 0, over the panes,
    the sashes and the install invitation, under the bars' menus, the drawer and dialogs (shell.css); its band starts right of the icon strip,
-   so its line never covers the strip. See-through while idle, so what is behind shows; dimmed and grey while it cannot take a hold; held,
+   so its line never covers the strip. See-through while idle, so what is behind shows; dimmed and gray while it cannot take a hold; held,
    from the press's first frame, solid in the button color, a little larger, with a ring around it, the mic pulsing as the composer's does
    while it listens; slid away, the cancel look: a close mark in the error color. Its line ends beside the button and grows to the left, one
    line whose newest words stay at its right end, the words that may still change in italics as in the composer. The press takes an

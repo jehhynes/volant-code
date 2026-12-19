@@ -80,7 +80,7 @@ const NOTE_CHARS = 300;
 
 /**
  * What a step adds to the conversation: the operator's message, a reply (an aside when it goes on to tool calls; `cut` when an interrupt
- * cancelled it partway), a note of an error `agy` reported, or nothing.
+ * canceled it partway), a note of an error `agy` reported, or nothing.
  */
 export function stepItem(step: Step): { kind: 'message'; text: string } | { kind: 'reply'; text: string; aside: boolean; cut?: true } | { kind: 'note'; text: string } | null {
   if (step.type === 'USER_INPUT' && step.source === 'USER_EXPLICIT') {

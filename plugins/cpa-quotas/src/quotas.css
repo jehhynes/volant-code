@@ -1,5 +1,5 @@
 /* CPA quotas widget (quotaMeter.tsx): 36 px cumulative weighted dual-ring gauges in `.icon-strip-bottom` and the glass flyout card.
-   Grey while below 75%; warning (75%–99%) takes status amber; capped (100% / error) takes status red. */
+   Gray while below 75%; warning (75%–99%) takes status amber; capped (100% / error) takes status red. */
 .quota-anchor, .menu.quota-card, .quota-page { --quota-normal: light-dark(color-mix(in srgb, var(--vc-muted) 45%, transparent), var(--vc-muted)); }
 .quota-anchor { position: relative; display: flex; flex: none; }
 .quota-rings { display: flex; flex-direction: column; gap: var(--vc-space); }

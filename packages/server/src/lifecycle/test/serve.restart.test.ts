@@ -69,7 +69,7 @@ describe('runServer restart onto a new build', () => {
 
   it('ends the successor instead of handing over when the server was asked to stop while the successor loaded', async () => {
     const lines: string[] = [];
-    const cancelled: string[] = [];
+    const canceled: string[] = [];
     const bundle = join(volantFolderOf(home), 'server.js');
     let server: Served | null = null;
 
@@ -84,13 +84,13 @@ describe('runServer restart onto a new build', () => {
           checkMs: 20,
           successor: async () => {
             await server!.stop('a client asked it to stop');
-            return { pid: process.pid, cancel: () => cancelled.push('cancel'), exited: new Promise<void>(() => {}) };
+            return { pid: process.pid, cancel: () => canceled.push('cancel'), exited: new Promise<void>(() => {}) };
           },
         },
       }),
     );
     writeFileSync(bundle, 'the new build');
-    await until(() => (cancelled.length > 0 ? true : null));
+    await until(() => (canceled.length > 0 ? true : null));
 
     expect(lines.filter((line) => line.startsWith('server: stopping') || line.startsWith('server: restart '))).toEqual(['server: stopping: a client asked it to stop', `server: restart onto build ${buildOf(bundle)} waits: the server is stopping`]);
   });

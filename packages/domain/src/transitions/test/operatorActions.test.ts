@@ -141,6 +141,7 @@ describe('customize', () => {
     expect(operatorActionLine({ type: 'customized', pinned: false }, NOW)).toEqual({ category: 'you', icon: 'pin', text: 'You unpinned it', tone: 'accent' });
     expect(operatorActionLine({ type: 'customized', name: 'Inbox badge' }, NOW)).toEqual({ category: 'you', icon: 'edit', text: 'You renamed it', detail: 'Inbox badge', tone: 'accent', says: ['name'] });
     expect(operatorActionLine({ type: 'customized', name: null, icon: 'rocket', color: null, pinned: true }, NOW)).toEqual({ category: 'you', icon: 'symbol-color', text: 'You customized it', detail: 'Name: none · Icon: rocket · Color: none · Pinned', tone: 'accent', says: ['name', 'icon', 'color'] });
+    expect(operatorActionLine({ type: 'customized', color: 'grey' }, NOW)).toMatchObject({ text: 'You customized it', detail: 'Color: gray' });
     expect(operatorActionLine({ type: 'customized', icon: null, letter: 'R' }, NOW)).toEqual({ category: 'you', icon: 'symbol-color', text: 'You customized it', detail: 'Icon: none · Letter: R', tone: 'accent', says: ['icon', 'letter'] });
   });
 });

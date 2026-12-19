@@ -3,7 +3,7 @@
 import { h } from 'preact';
 import type { VNode } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { characters, COMMON_ICONS, DEFAULT_TILE_COLOR, TILE_COLORS, tileLetter } from '@volant/shared/list/workLook';
+import { characters, COMMON_ICONS, DEFAULT_TILE_COLOR, TILE_COLORS, tileColorName, tileLetter } from '@volant/shared/list/workLook';
 import type { IconShapes, TileColor, WorkIconFile } from '@volant/shared/list/workLook';
 import { IconGrid } from '../shell/iconGrid.js';
 import type { IconChoice } from '../shell/iconGrid.js';
@@ -45,16 +45,16 @@ export function WorkTile({ icon, letter = null, color, fallback = null, class: c
  * A tile color's swatches, one radio per color, `chosen` marked, each marked `data-field` with `field`. With `auto`, they start with Auto, drawn
  * in the color that applies while none is chosen, which `choose(null)` picks.
  */
-export function ColorSwatches({ chosen, choose, labelledBy, field, auto }: { chosen: string; choose: (color: TileColor | null) => void; labelledBy: string; field?: string; auto?: TileColor }): VNode {
+export function ColorSwatches({ chosen, choose, labeledBy, field, auto }: { chosen: string; choose: (color: TileColor | null) => void; labeledBy: string; field?: string; auto?: TileColor }): VNode {
   return (
-    <div class="color-swatches" role="radiogroup" aria-labelledby={labelledBy}>
+    <div class="color-swatches" role="radiogroup" aria-labelledby={labeledBy}>
       {auto === undefined ? null : (
-        <button type="button" role="radio" class={`color-swatch auto tile-${auto}${chosen === '' ? ' on' : ''}`} data-field={field} data-color="" aria-checked={chosen === ''} data-tip={`Auto: ${auto}`} onClick={() => choose(null)}>
+        <button type="button" role="radio" class={`color-swatch auto tile-${auto}${chosen === '' ? ' on' : ''}`} data-field={field} data-color="" aria-checked={chosen === ''} data-tip={`Auto: ${tileColorName(auto)}`} onClick={() => choose(null)}>
           Auto
         </button>
       )}
       {TILE_COLORS.map((color) => (
-        <button type="button" role="radio" class={`color-swatch tile-${color}${chosen === color ? ' on' : ''}`} data-field={field} data-color={color} aria-checked={chosen === color} aria-label={color} data-tip={color} onClick={() => choose(color)}></button>
+        <button type="button" role="radio" class={`color-swatch tile-${color}${chosen === color ? ' on' : ''}`} data-field={field} data-color={color} aria-checked={chosen === color} aria-label={tileColorName(color)} data-tip={tileColorName(color)} onClick={() => choose(color)}></button>
       ))}
     </div>
   );

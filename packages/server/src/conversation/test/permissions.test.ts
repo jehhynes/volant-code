@@ -300,7 +300,7 @@ describe('session permission modes', () => {
 
     expect((await sendChoice(t, key, 'chosen', { permissionMode: 'bypassPermissions', effort: 'high' })).status).toBe(200);
     await settled(() => expect(steps).toEqual(['mode bypassPermissions']));
-    // Another page's message, while the mode switch waits for its acknowledgement: it waits behind the whole operation.
+    // Another page's message, while the mode switch waits for its acknowledgment: it waits behind the whole operation.
     expect((await sendVia(t.service, t.body(key, { opId: 'other', text: 'Also this' }))).status).toBe(200);
     await new Promise((done) => setTimeout(done, 20));
     expect(steps).toEqual(['mode bypassPermissions']);

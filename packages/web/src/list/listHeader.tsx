@@ -32,7 +32,7 @@ export function themeColor(prefix: string, color: string | ThemeColor | undefine
 }
 
 /**
- * A source kind's declared logo (`SourceIcon`), grey while off, with `extra` classes. A kind without one, such as the built-in ad-hoc and
+ * A source kind's declared logo (`SourceIcon`), gray while off, with `extra` classes. A kind without one, such as the built-in ad-hoc and
  * schedule sources, draws nothing, or with `plug` a plug, so a header button is never blank.
  */
 export function SourceLogo({ icon, enabled, extra = '', plug = false }: { icon: SourceIcon | undefined; enabled: boolean; extra?: string; plug?: boolean }) {
@@ -68,7 +68,7 @@ function SourceRow({ source, turn, lead, label }: { source: HeaderSource; turn(s
 }
 
 /**
- * A source kind's header icon: its logo, grey while every source of the kind is off, and the server's tooltip. With one source a
+ * A source kind's header icon: its logo, gray while every source of the kind is off, and the server's tooltip. With one source a
  * click turns it on or off; with several it opens a menu with a check row per source, which stays open so several can change.
  */
 function SourceButton({ group, turn, named }: { group: SourceGroup; turn(source: HeaderSource): void; named(source: HeaderSource): string }) {

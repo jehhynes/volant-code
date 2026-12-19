@@ -5,7 +5,7 @@ import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 
 // GitHub's mark color, for each theme.
 const GITHUB_COLOR = { dark: '#f0f6fc', light: '#1f2328' };
-// GitHub's (Primer's) state colors, for each theme: open green, done purple, closed red, neutral grey and attention amber.
+// GitHub's (Primer's) state colors, for each theme: open green, done purple, closed red, neutral gray and attention amber.
 const OPEN = { dark: '#3fb950', light: '#1a7f37' };
 const DONE = { dark: '#a371f7', light: '#8250df' };
 const CLOSED = { dark: '#f85149', light: '#d1242f' };

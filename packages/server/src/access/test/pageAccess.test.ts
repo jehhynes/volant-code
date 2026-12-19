@@ -181,7 +181,7 @@ describe('PageAccess', () => {
     store.close();
   });
 
-  it('exchanges a token once, before it expires, for a cookie it then recognises', () => {
+  it('exchanges a token once, before it expires, for a cookie it then recognizes', () => {
     let now = 1_000;
     const access = new PageAccess(store.access, () => now);
     const token = access.token();
@@ -284,7 +284,7 @@ describe('PageAccess', () => {
     expect(store.access.pageSession(hashOf(remote))).toBeNull();
   });
 
-  it('does not recognise a device by a fallback or empty name', () => {
+  it('does not recognize a device by a fallback or empty name', () => {
     expect(['Windows · Edge', 'iPhone · Safari', 'Android · Samsung Internet'].map(knownDevice)).toEqual([true, true, true]);
     expect(['', 'Unknown device · browser', 'Unknown device · Chrome', 'Linux · browser'].map(knownDevice)).toEqual([false, false, false, false]);
   });

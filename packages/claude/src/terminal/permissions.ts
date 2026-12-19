@@ -81,7 +81,7 @@ export type LeftHow = 'answered' | 'answered-elsewhere' | 'withdrawn' | 'gone';
 /** Why a card cannot be answered from the page now (design §5.2). */
 export const NOT_NOW = {
   later: 'Claude shows one prompt at a time; this one comes after the one on screen.',
-  unrecognised: 'Volant Code does not recognise this prompt; answer in the Console.',
+  unrecognized: 'Volant Code does not recognize this prompt; answer in the Console.',
   twice: 'Two identical requests are open; answer in the Console.',
   unreadable: 'The terminal cannot be read now; answer in the Console.',
   reading: 'Reading the terminal…',
@@ -545,7 +545,7 @@ export class TerminalPermissions {
       if (!shownBy.includes(request)) return requestCard(request, { notNow: NOT_NOW.later });
       if (shownBy.length > 1) return requestCard(request, { notNow: NOT_NOW.twice, screen: lines });
 
-      if (dialog!.options === null) return requestCard(request, { notNow: NOT_NOW.unrecognised, screen: lines });
+      if (dialog!.options === null) return requestCard(request, { notNow: NOT_NOW.unrecognized, screen: lines });
 
       return identifies(dialog!, request) ? requestCard(request, { dialog: dialog! }) : requestCard(request, { notNow: NOT_NOW.unmatched, screen: lines });
     });

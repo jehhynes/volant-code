@@ -74,7 +74,7 @@ describe('PipeLog', () => {
     expect(seqs(log, 0)).toEqual([1, 2]);
   });
 
-  it('never moves the floor backwards and refuses an ack past the last line', () => {
+  it('never moves the floor backward and refuses an ack past the last line', () => {
     const log = new PipeLog(100, 1000);
 
     log.push(text('a\nb\nc\n'));

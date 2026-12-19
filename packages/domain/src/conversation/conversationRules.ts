@@ -24,7 +24,7 @@ Ask with a card only for a real decision between known alternatives that blocks 
   \`\`\`markdown
   1. **Source registration.** Register a source as soon as you save it, or only after its connection check passes? {#source-registered}
      Today Save registers it at once, so a source whose credentials are wrong can be picked and then finds nothing. I keep building the phone layout whichever you pick.
-     - A) Register on save (recommended) — keeps today's behaviour; wrong credentials show an error at the first poll.
+     - A) Register on save (recommended) — keeps today's behavior; wrong credentials show an error at the first poll.
      - B) Register after the connection check — a new source can't be picked until its check passes; Save takes about 2 s longer.
   \`\`\`
 

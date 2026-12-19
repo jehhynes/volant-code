@@ -592,7 +592,7 @@ describe("the page's History tab in use", () => {
     expect(historyTab()?.getAttribute('aria-selected')).toBe('false');
     expect(root.querySelector('[data-tab="conversation"]')?.getAttribute('aria-selected')).toBe('true');
 
-    // Its close mark closes it for that work item alone; the tab shown closed, the strip shows its neighbour or the conversation.
+    // Its close mark closes it for that work item alone; the tab shown closed, the strip shows its neighbor or the conversation.
     historyTab()!.click();
     await rendered();
     root.querySelector<HTMLElement>('.history-tab [data-action="close-history"]')!.click();
@@ -633,7 +633,7 @@ describe("the page's History tab in use", () => {
     await rendered();
     root.querySelector<HTMLElement>('#head [data-action="close-artifact"][data-path="chat/a.md"]')!.click();
     await rendered();
-    // History is the closed tab's neighbour before it, so it shows, with the focus, rather than the conversation.
+    // History is the closed tab's neighbor before it, so it shows, with the focus, rather than the conversation.
     expect(historyTab()?.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(historyTab());
     page.close();

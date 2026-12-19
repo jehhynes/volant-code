@@ -46,10 +46,10 @@ describe('transcript steps', () => {
     expect(read.signs).toEqual({ chunked: false, unrecognized: 0, split: false });
   });
 
-  it('marks a reply an interrupt cancelled partway as cut off, and notes an error step', () => {
+  it('marks a reply an interrupt canceled partway as cut off, and notes an error step', () => {
     // The recorded interrupt's step, which agy 1.5.30 also writes with the text it had written so far (AG19).
-    const cancelled = JSON.parse(readFileSync(RECORDED, 'utf8').split('\n').find((line) => line.includes('"CANCELED"'))!) as Record<string, unknown>;
-    const step = (patch: Record<string, unknown>) => stepItem(parseStep({ ...cancelled, ...patch })!);
+    const canceled = JSON.parse(readFileSync(RECORDED, 'utf8').split('\n').find((line) => line.includes('"CANCELED"'))!) as Record<string, unknown>;
+    const step = (patch: Record<string, unknown>) => stepItem(parseStep({ ...canceled, ...patch })!);
 
     expect(step({ content: 'The keeper climbed the stairs' })).toEqual({ kind: 'reply', text: 'The keeper climbed the stairs', aside: false, cut: true });
     expect(step({ content: 'The keeper climbed the stairs', status: 'DONE' })).toEqual({ kind: 'reply', text: 'The keeper climbed the stairs', aside: false });

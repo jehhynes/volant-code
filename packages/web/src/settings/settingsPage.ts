@@ -240,7 +240,7 @@ export interface NavEntry {
   errors: boolean;
 }
 
-/** A labelled part of the navigation. */
+/** A labeled part of the navigation. */
 export interface NavCategory {
   label: Category;
   entries: NavEntry[];

@@ -104,7 +104,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   &.transient .notice-icon { color: var(--vc-muted); }
   & .dismiss { flex: none; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); }
 }
-/* Beside the notice's first line: as tall as one, so its glyph centres on the line as the line's text does (tokens.css). */
+/* Beside the notice's first line: as tall as one, so its glyph centers on the line as the line's text does (tokens.css). */
 .notice-icon { flex: none; line-height: calc(var(--vc-text-body) * 1.5); }
 .notice-body { flex: 1; min-width: 0; }
 .notice-text { margin: 0; overflow-wrap: anywhere; }
@@ -148,7 +148,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 }
 .group-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-strong); }
 /* A count's pill, the same for a group's count and a worktree's or a commit group's (worktreeRow.tsx, worktreeBrowser.tsx, changesTree.tsx): a
-   neutral grey chip, muted at zero; Blocked on you's stands out in the warning text color, whose 4.5:1 against the editor background holds
+   neutral gray chip, muted at zero; Blocked on you's stands out in the warning text color, whose 4.5:1 against the editor background holds
    both ways, and a count that asks for attention, as Ready for review's when not zero, takes the accent badge. */
 :is(.group-count, .worktree-count, .push-count) { flex: none; min-width: calc(var(--vc-font-size) * 18 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); text-align: center; font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 18 / 13); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 20 / 14), transparent); color: var(--vc-foreground);
   &.zero { background: color-mix(in srgb, var(--vc-muted) calc(var(--vc-tint) * 18 / 14), transparent); color: var(--vc-muted); }
@@ -164,8 +164,8 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 .band-rule { flex: 1; height: 1px; margin-left: calc(var(--vc-space) * 2); background: var(--vc-muted); opacity: 0.3; }
 .group-empty { margin: 0; padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3) var(--vc-space) calc(var(--vc-space) * 3); color: var(--vc-muted); font-style: italic; }
 /* A row: three lines, each 18 px tall with 4 px between them, in its 13 px text (line 2 links and Returned at 12 px); a 1 px stripe on its left
-   edge, inset so neighbouring stripes stay apart, in its status color (--vc-status-* in theme.css). Colors: the foreground for
-   the title and marks, its muted grey (--vc-row-muted) for line 2 metadata, time, comment and details, and the same colors on the selected row, its muted grey a little lighter there. */
+   edge, inset so neighboring stripes stay apart, in its status color (--vc-status-* in theme.css). Colors: the foreground for
+   the title and marks, its muted gray (--vc-row-muted) for line 2 metadata, time, comment and details, and the same colors on the selected row, its muted gray a little lighter there. */
 .row { position: relative; display: flex; flex-direction: column; gap: var(--vc-space); width: 100%; min-height: 44px; padding: calc(calc(var(--vc-space) * 2) - var(--vc-hairline)) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: none; border-top: 1px solid var(--vc-border); background: transparent; color: var(--vc-foreground); line-height: normal; text-align: left; cursor: pointer;
   &::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; opacity: 0.5; }
   &.stripe-warning::before { background: var(--vc-status-warning); }
@@ -321,7 +321,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
  * when opened (#root.drawer-open), with a backdrop dimming the conversation area, or the maximized column, to the right of the strip.
  */
 .icon-strip { display: none; }
-/* A hairline of padding at its left matches the border at its right, so its 46 px inside centres a 44 px button, a 32 px icon and a 24 px glyph on
+/* A hairline of padding at its left matches the border at its right, so its 46 px inside centers a 44 px button, a 32 px icon and a 24 px glyph on
    whole pixels; the 47 px left by the border alone put them on half pixels, blurred at 100% and 150%. */
 .icon-strip { position: relative; z-index: var(--vc-z-icon-strip); flex: none; flex-direction: column; align-items: center; gap: var(--vc-space); box-sizing: border-box; width: 48px; padding: calc(var(--vc-space) * 1.5) 0 calc(calc(var(--vc-space) * 1.5) + var(--vc-end)) var(--vc-hairline); background: var(--vc-bar-background); border-right: 1px solid var(--vc-border); }
 /* The app's mark at the strip's top: its icon and name, then a short rule and extra space before the first button, so it reads as a title, not a
@@ -397,7 +397,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 }
 /* A source's check row (the header's source menu, and More Actions' source rows on a phone or with the icons folded) shows it on only by its
    check, and in More Actions also by its logo's color, so the focus a click or tap leaves on it, while the menu stays open, changes nothing:
-   keyboard focus shows the focus outline, only a pointer that can hover tints the row, in the list's hover grey, and a tap leaves no highlight
+   keyboard focus shows the focus outline, only a pointer that can hover tints the row, in the list's hover gray, and a tap leaves no highlight
    (the operator's decision). */
 :is(.source-menu, .more-source) .menu-row { -webkit-tap-highlight-color: transparent;
   &:focus { outline: none; background: transparent; color: inherit; }
@@ -415,7 +415,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 }
 /* A row's menu opens with the focus on the menu itself, no row chosen (list/listFeature.ts), so it draws no focus ring of its own. */
 .row-menu:focus { outline: none; }
-/* On a touch screen every icon button in the list's header, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. A transparent hairline border keeps a pressed
+/* On a touch screen every icon button in the list's header, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centered. A transparent hairline border keeps a pressed
    button's tint and ring 1 px inside its edge, so the installed app's top line (shell.css) does not cover the ring's top. */
 @media (hover: none), (pointer: coarse) {
   .list-header :is(button.icon, a.icon) { box-sizing: border-box; min-width: var(--vc-target); min-height: var(--vc-target); border: var(--vc-hairline) solid transparent; background-clip: padding-box; align-items: center; justify-content: center;

@@ -118,7 +118,7 @@ describe("the list header's fit", () => {
 
     await resize(need - 1);
     expect(headerClass()).toBe('list-header sources-folded');
-    // Folded, the icons stay as unlabelled stand-ins out of sight, which no click or key reaches.
+    // Folded, the icons stay as unlabeled stand-ins out of sight, which no click or key reaches.
     expect(root.querySelector('.header-sources')?.getAttribute('aria-hidden')).toBe('true');
     expect(root.querySelectorAll('.header-sources [data-action="list-source"]')).toHaveLength(0);
     expect(root.querySelectorAll('.header-sources .source-toggle')).toHaveLength(2);

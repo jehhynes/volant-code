@@ -221,7 +221,7 @@ describe("a page's worktrees", () => {
     expect(scopes.update({ workItems: [] } as never)).toEqual(['p1']);
     expect(scopes.scope('p1')).toMatchObject({ worktrees: ['D:/wt/b', 'D:/wt/a', 'D:/main'], sessionFolder: 'D:/main', scopeGen: before.scopeGen });
 
-    // A session in one of the worktrees, spelt another way, is that row, not another.
+    // A session in one of the worktrees, spelled another way, is that row, not another.
     now.cwd = 'd:\\WT\\a\\';
     scopes.update({ workItems: [] } as never);
     expect(scopes.scope('p1')!.worktrees).toEqual(['D:/wt/b', 'D:/wt/a']);

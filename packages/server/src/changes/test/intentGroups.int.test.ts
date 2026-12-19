@@ -120,7 +120,7 @@ describe('IntentGroups', gitTimeout, () => {
     expect((await service.view(1, first.root, NO_BASES)).body).toMatchObject({ grouping: null, running: null, error: 'Claude Code did not finish within 300 seconds.' });
 
     service.cancel(2, second.root);
-    await vi.waitFor(async () => expect((await service.view(2, second.root, NO_BASES)).body).toMatchObject({ running: null, error: 'Cancelled.' }));
+    await vi.waitFor(async () => expect((await service.view(2, second.root, NO_BASES)).body).toMatchObject({ running: null, error: 'Canceled.' }));
     expect(asked).toHaveLength(2);
   });
 

@@ -205,7 +205,7 @@ describe('pairing', () => {
     const laptop = laptopRow()!;
     const desk = deskRow()!;
 
-    // Each side is bound to the other's machine: the laptop to the host it dialed, normalised; the desk to the caller whois named.
+    // Each side is bound to the other's machine: the laptop to the host it dialed, normalized; the desk to the caller whois named.
     expect([laptop.machine, desk.machine, laptop.secret]).toEqual(['desk.example.ts.net', 'laptop.example.ts.net', desk.secret]);
     expect([tokenHash(laptop.token), tokenHash(desk.token)]).toEqual([desk.tokenHash, laptop.tokenHash]);
     expect(one.paired()).toEqual([{ environment: M_ID, machine: 'desk.example.ts.net', pairedAt: manager.h.now, usedAt: manager.h.now, takesMessages: false }]);

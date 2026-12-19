@@ -533,7 +533,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect((await draft('reply:q2', { step: 'color-choice', picks: { 'color-choice': { letters: ['B'], other: null } } })).status).toBe(200);
       ask(store, 'q3', '1. Which color, really? {#color-choice}\n   - A) Red\n   - B) Blue');
       expect(questions.view('s2').drafts['reply:q3']).toEqual({ step: null, picks: { 'color-choice': { letters: ['B'], other: null } } });
-      ask(store, 'q4', '1. Which color now? {#color-choice}\n   - A) Green\n   - B) Grey');
+      ask(store, 'q4', '1. Which color now? {#color-choice}\n   - A) Green\n   - B) Gray');
       expect(questions.view('s2').drafts['reply:q4']).toBeUndefined();
 
       expect(await sendVia(service, body(mine.key, { opId: 'op-9', text: undefined, answers: [card({ card: 'reply:q4', slug: 'color-choice', letters: [], other: 'x'.repeat(9_990) })] }))).toEqual({ status: 409, body: { error: 'The answers are longer than 10,000 characters.' } });

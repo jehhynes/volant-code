@@ -10,14 +10,14 @@ import { fileURLToPath } from 'node:url';
  * (`codicon codicon-vc-<name>`) and a raw character both draw it wherever codicons draw.
  */
 
-/** The folder of the SVGs, the font and its licence. */
+/** The folder of the SVGs, the font and its license. */
 // From the module's path, not `new URL`, which a test's jsdom replaces with a URL that fileURLToPath refuses.
 export const ICONS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'icons');
 
 /** The font's file name in ICONS_DIR and in each build that ships it. */
 export const ICON_FONT = 'volant-icons.ttf';
 
-/** The licence of the icons, shipped beside the font. */
+/** The license of the icons, shipped beside the font. */
 export const ICON_LICENSE = 'LICENSE.txt';
 
 /** The code points the extra icons may use: private use, above every codicon (U+EA60 to U+ECE7 in 0.0.46). */
@@ -105,7 +105,7 @@ export function extraIconFont(dir: string = ICONS_DIR): Buffer {
 }
 
 /**
- * The CSS that adds the extra icons to the codicon family: the font as a face for EXTRA_RANGE only, with the licence in a comment, and a
+ * The CSS that adds the extra icons to the codicon family: the font as a face for EXTRA_RANGE only, with the license in a comment, and a
  * `.codicon-vc-<name>:before` rule for each, written as codicon.css writes its own. `url` is the font's URL from the stylesheet.
  */
 export function extraIconCss(url: string, dir: string = ICONS_DIR): string {

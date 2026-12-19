@@ -1,9 +1,9 @@
 /* The invitation to add Volant Code to the home screen (installInvite.tsx): a card over the bottom of the list on a phone, clear of its bottom
-   bar, and centred at the bottom of the window elsewhere, clear of the home indicator; at --vc-z-invite, under the list's menus and every dialog. */
+   bar, and centered at the bottom of the window elsewhere, clear of the home indicator; at --vc-z-invite, under the list's menus and every dialog. */
 #install-invite { position: absolute; left: calc(var(--vc-space) * 2); right: calc(var(--vc-space) * 2); bottom: calc(var(--vc-space) * 2); z-index: var(--vc-z-invite); display: flex; justify-content: center; pointer-events: none;
   &:empty { display: none; }
 }
-/* Outside the phone's layout the list is a column at the side, so the card centres on the window rather than on that column. */
+/* Outside the phone's layout the list is a column at the side, so the card centers on the window rather than on that column. */
 :where(html:not(.phone)) #install-invite { position: fixed; bottom: max(calc(var(--vc-space) * 2), env(safe-area-inset-bottom)); }
 .install-invite { position: relative; box-sizing: border-box; width: 100%; max-width: 440px; padding: calc(var(--vc-space) * 3.5); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-bubble); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-body); line-height: 1.4; box-shadow: var(--vc-shadow-notice); pointer-events: auto; animation: vc-invite-in 0.15s ease-out;
   @media (prefers-reduced-motion: reduce) { animation: none; }

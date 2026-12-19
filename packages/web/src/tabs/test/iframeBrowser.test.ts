@@ -202,7 +202,7 @@ describe('the address bar', () => {
       address: head?.querySelector<HTMLElement>('.address') ?? null,
       tools: [...(head?.querySelectorAll<HTMLElement>('.file-tools > button') ?? [])].map((one) => one.getAttribute('aria-label')),
       button,
-      labelled: [...(head?.querySelectorAll<HTMLButtonElement>(':scope > button') ?? [])].map((one) => one.textContent),
+      labeled: [...(head?.querySelectorAll<HTMLButtonElement>(':scope > button') ?? [])].map((one) => one.textContent),
     };
   };
   async function hosted() {
@@ -221,7 +221,7 @@ describe('the address bar', () => {
       expect(shown.address?.querySelector('.address-host')?.textContent).toBe('git.acme.example');
       expect(shown.address?.getAttribute('data-tip')).toBe(link);
       expect(shown.tools).toEqual(['Copy link', 'Open in browser']);
-      expect(shown.labelled).toEqual([]);
+      expect(shown.labeled).toEqual([]);
       shown.button('Open in browser')!.click();
       expect(r.external.mock.calls).toEqual([[link]]);
     } finally { r.done(); }
@@ -263,7 +263,7 @@ describe('the address bar', () => {
       expect(writeText.mock.calls).toEqual([[moved]]);
     } finally { r.done(); }
   });
-  it('marks a page another host refused to show, with a labelled Open in browser for that page and Back to the link, and no Reload', async () => {
+  it('marks a page another host refused to show, with a labeled Open in browser for that page and Back to the link, and no Reload', async () => {
     const r = await hosted();
     try {
       const refused = 'https://login.contoso.example/oauth2/v2.0/authorize?client_id=4f1c2a90';
@@ -272,14 +272,14 @@ describe('the address bar', () => {
       expect(shown.head?.querySelector('.address-warning')?.getAttribute('aria-label')).toBe('Refused to show here');
       expect(shown.head?.querySelector('.address-note')?.textContent).toBe('Refused here');
       expect(shown.address?.querySelector('.address-host')?.textContent).toBe('login.contoso.example');
-      expect(shown.labelled).toEqual(['Open in browser']);
+      expect(shown.labeled).toEqual(['Open in browser']);
       expect(shown.tools).toEqual(['Back to the link', 'Copy link']);
       shown.head!.querySelector<HTMLButtonElement>(':scope > button')!.click();
       expect(r.external.mock.calls).toEqual([[refused]]);
       // Once it loads again the mark goes.
       r.tabs.located(link, link, false); r.draw(acme(), false);
       expect(bar(r.host).head?.querySelector('.address-warning')).toBeNull();
-      expect(bar(r.host).labelled).toEqual([]);
+      expect(bar(r.host).labeled).toEqual([]);
     } finally { r.done(); }
   });
   it('forgets where a frame was once its tab closes or another work item shows, and takes no location for a link with no open tab', async () => {

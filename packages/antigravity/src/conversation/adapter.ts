@@ -80,7 +80,7 @@ interface Read {
 /** Why a structured session does not switch into or out of Bypass permissions in place. */
 const BYPASS_RESTARTS = 'Antigravity enters or leaves Bypass permissions only by restarting the session.';
 
-/** The note after a reply an interrupt cancelled partway. */
+/** The note after a reply an interrupt canceled partway. */
 const CUT = 'Interrupted: the reply above was cut off.';
 
 /** The notes the reader leaves once per session for what this version cannot read whole; each keeps the Console as the way to see it. */

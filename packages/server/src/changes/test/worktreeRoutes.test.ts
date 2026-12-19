@@ -62,7 +62,7 @@ function setup(worktrees: string[], { pick, states = {}, listed = [], whileReadi
 }
 
 /** `D:/wt/b` as a page may spell it: in another case where paths ignore case, as on Windows. */
-const SPELT = process.platform === 'win32' ? 'd:/WT/b' : 'D:/wt/b';
+const SPELLED = process.platform === 'win32' ? 'd:/WT/b' : 'D:/wt/b';
 
 describe('a work item\'s worktrees', () => {
   it('lists them in order with branch, upstream counts, count and the session mark, a dot on each whose state the operator has not seen, and writes nothing', async () => {
@@ -100,12 +100,12 @@ describe('a work item\'s worktrees', () => {
   it('picks a listed worktree for every page, keeping its state as seen, answers a repeated opId as the first, and refuses one not listed', async () => {
     const { store, item, picked, told, call } = setup(['D:/wt/b', 'D:/main']);
 
-    expect(await call(WORKTREE_PICK, { pageKey: 'p1', scopeGen: 3, opId: 'o1', workItemId: item.id, path: SPELT })).toEqual({ status: 200, body: { path: 'D:/wt/b' } });
+    expect(await call(WORKTREE_PICK, { pageKey: 'p1', scopeGen: 3, opId: 'o1', workItemId: item.id, path: SPELLED })).toEqual({ status: 200, body: { path: 'D:/wt/b' } });
     expect(store.pageState.worktreeView(item.id)).toEqual({ pick: 'D:/wt/b', seen: new Map([['D:/wt/b', 'stamp of D:/wt/b']]), bases: new Map() });
     expect(picked).toEqual([[item.id, 'D:/wt/b']]);
     expect(told).toEqual([[item.id, 'p1', { pick: 'D:/wt/b', seen: { path: 'D:/wt/b', stamp: 'stamp of D:/wt/b' } }]]);
 
-    expect(await call(WORKTREE_PICK, { pageKey: 'p1', scopeGen: 3, opId: 'o1', workItemId: item.id, path: SPELT })).toEqual({ status: 200, body: { path: 'D:/wt/b' } });
+    expect(await call(WORKTREE_PICK, { pageKey: 'p1', scopeGen: 3, opId: 'o1', workItemId: item.id, path: SPELLED })).toEqual({ status: 200, body: { path: 'D:/wt/b' } });
     expect(picked).toHaveLength(1);
     expect(await call(WORKTREE_PICK, { pageKey: 'p1', scopeGen: 3, opId: 'o1', workItemId: item.id, path: 'D:/main' })).toMatchObject({ status: 409 });
     expect(await call(WORKTREE_PICK, { pageKey: 'p1', scopeGen: 3, opId: 'o2', workItemId: item.id, path: 'D:/wt/c' })).toEqual({ status: 409, body: { error: "That worktree is no longer one of this work item's worktrees.", code: 'worktree-gone' } });
@@ -121,14 +121,14 @@ describe('a work item\'s worktrees', () => {
     const { store, item, told, call } = setup(['D:/wt/b', 'D:/main']);
     const base = (opId: string, path: string, name: string | null, scopeGen = 3, workItemId = item.id) => call(WORKTREE_BASE, { pageKey: 'p1', scopeGen, opId, workItemId, path, base: name });
 
-    expect(await base('o1', SPELT, 'refs/remotes/origin/develop')).toEqual({ status: 200, body: { path: 'D:/wt/b', base: 'refs/remotes/origin/develop' } });
+    expect(await base('o1', SPELLED, 'refs/remotes/origin/develop')).toEqual({ status: 200, body: { path: 'D:/wt/b', base: 'refs/remotes/origin/develop' } });
     expect(store.pageState.worktreeView(item.id).bases).toEqual(new Map([['D:/wt/b', 'refs/remotes/origin/develop']]));
     expect(told).toEqual([[item.id, 'p1', { base: { path: 'D:/wt/b', base: 'refs/remotes/origin/develop' } }]]);
 
     // A retry answers as the first and tells no one again; the same opId with another base is refused.
-    expect(await base('o1', SPELT, 'refs/remotes/origin/develop')).toEqual({ status: 200, body: { path: 'D:/wt/b', base: 'refs/remotes/origin/develop' } });
+    expect(await base('o1', SPELLED, 'refs/remotes/origin/develop')).toEqual({ status: 200, body: { path: 'D:/wt/b', base: 'refs/remotes/origin/develop' } });
     expect(told).toHaveLength(1);
-    expect(await base('o1', SPELT, 'origin/main')).toMatchObject({ status: 409 });
+    expect(await base('o1', SPELLED, 'origin/main')).toMatchObject({ status: 409 });
 
     for (const refused of ['-c', 'main..x', 'origin/main^', 'a b', 'HEAD@{1}', '']) {
       expect(await base('o2', 'D:/wt/b', refused)).toMatchObject({ status: 400 });

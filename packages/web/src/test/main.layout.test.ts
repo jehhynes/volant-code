@@ -529,7 +529,7 @@ describe('the page in use', () => {
     expect(width()).toBe('300px');
     expect(localStorage.getItem('volant.sideWidth')).toBe('300');
 
-    // The open drawer's sash sets the same width, and a cancelled drag keeps nothing there either.
+    // The open drawer's sash sets the same width, and a canceled drag keeps nothing there either.
     await click('.side-head .list-pin');
     await click('.icon-strip [data-group="progress"]');
     drawerSash.dispatchEvent(new MouseEvent('pointerdown', { button: 0, clientX: 300, bubbles: true }));

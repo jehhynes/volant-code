@@ -218,7 +218,7 @@ export function repoKeysOf(settings: Settings, stored: Readonly<Record<string, r
 
 /**
  * Each repository Volant Code knows, by the name rows show for it: its name without its owner, or `owner/name` where another known repository
- * has the same name. It knows the `repos` entries, the stored tickets' repositories, and each source's default and labelled repositories.
+ * has the same name. It knows the `repos` entries, the stored tickets' repositories, and each source's default and labeled repositories.
  */
 export function repoNamesOf(settings: Pick<Settings, 'repos' | 'sources'>, stored: Readonly<Record<string, readonly string[]>>): Record<string, string> {
   const declared = Object.values(settings.sources).flatMap((source) => [defaultRepository(source), ...(source.identity?.labels ?? []).map((label) => label.repository)]);

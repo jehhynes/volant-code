@@ -67,7 +67,7 @@
   --vc-input-border: light-dark(#D8D8D866, #333536); /* input.border */
   --vc-placeholder: light-dark(#767676, #8C8C8C); /* input.placeholderForeground */
   --vc-button: var(--vc-accent); /* button.background */
-  --vc-button-border: color-mix(in srgb, var(--vc-foreground) 30%, transparent); /* button.border: grey, so the default button is quiet */
+  --vc-button-border: color-mix(in srgb, var(--vc-foreground) 30%, transparent); /* button.border: gray, so the default button is quiet */
   --vc-button-emphasis-border: var(--vc-accent); /* the emphasis button's outline */
   --vc-button-foreground: var(--vc-on-accent); /* button.foreground */
   --vc-button-hover: light-dark(oklch(from var(--vc-accent) calc(l - 0.0294) calc(c * 0.9606) calc(h + 0.02)), oklch(from var(--vc-accent) calc(l + 0.022) calc(c * 0.9857) calc(h - 0.163))); /* button.hoverBackground */
@@ -136,7 +136,7 @@
  * - status-warning, status-error, status-turn: the row stripes' colors (the theme's head comment); the adapter places them for each VS Code
  *   theme (domain theme/adapter.ts).
  * - danger, danger-hover, danger-foreground: a destructive confirm's button (modalFrame.tsx): white text on it is 5.5:1, 6.6:1 hovered.
- * - shade: black, what a tab strip is darkened towards and the shade under a page swiped back.
+ * - shade: black, what a tab strip is darkened toward and the shade under a page swiped back.
  * - backdrop, drawer-backdrop: the dimmed page under a dialog or Settings, and under the list's drawer, darker in dark, where the page is
  *   nearly black already.
  * - composer-shadow: the composer's resting shadow.
@@ -146,7 +146,7 @@
  * - attention-badge, attention-badge-foreground: what needs the operator: Blocked on you's count, in its group heading and on the icon strip,
  *   a pinned work item's needs-you dot and a row's question dot: a half-strength amber with white text, so it draws the eye without a
  *   solid block of color.
- * - tux-yellow: Tux's beak and feet in the Linux environment icon, a darker orange in dark, where yellow glares beside the light grey mark.
+ * - tux-yellow: Tux's beak and feet in the Linux environment icon, a darker orange in dark, where yellow glares beside the light gray mark.
  */
 :root {
   --vc-status-warning: oklch(from var(--vc-warning) 0.83 0.17 h);
@@ -178,7 +178,7 @@
  * edge, which a shadow cast on a backdrop needs.
  * - popover: menus, the @ and / lists, the folder list, the context and notice panels, the Answer pill, hold-to-talk and its line.
  * - notice: a toast, the install invitation, the ended console's card.
- * - flyout: a full-height panel over the page: the list's drawer, Changes' tree flyout and the page swiped back; centred, so it falls on
+ * - flyout: a full-height panel over the page: the list's drawer, Changes' tree flyout and the page swiped back; centered, so it falls on
  *   whichever edge is open.
  * - dialog: a dialog and Settings.
  */
@@ -207,7 +207,7 @@
 
 /* The page's own colors for the list, which the theme has none for. In light the selected row takes #E4E6F1, Light Modern's selected activity bar item:
    2026 Light's translucent selection is dark enough to bury the amber status stripe. The list's muted texts take the theme's description color
-   in both schemes, moved 30% towards the foreground on the selected row, where 2026 Dark's description color is 3.8:1. The priority dot and a
+   in both schemes, moved 30% toward the foreground on the selected row, where 2026 Dark's description color is 3.8:1. The priority dot and a
    source's off mark are darker in light, to keep a mark's 3:1 on the selected row. */
 :root { --vc-source-off: light-dark(#6f6f6f, #8C8C8C); --vc-priority: light-dark(#b35c00, #e8820c); --vc-row-selected: light-dark(#E4E6F1, var(--vc-selection)); --vc-row-muted: var(--vc-muted); }
 
@@ -233,7 +233,7 @@
 
 
 /*
- * The page's own translucent panes over the scheme's background image (Settings' Appearance, pageBackground.tsx), under the page while it has one: faded towards the overlay, the scheme's
+ * The page's own translucent panes over the scheme's background image (Settings' Appearance, pageBackground.tsx), under the page while it has one: faded toward the overlay, the scheme's
  * deepest color, by Dim. The panes then take these translucent copies of their surfaces: the darker a surface, the more opaque, and the
  * conversation least, so the page's structure stays readable while the image shows most where the page is lightest; dark's are more opaque,
  * since a bright image shows through a dark pane the most, and dark's conversation as opaque as its bars. With Dim and Blur at their defaults,

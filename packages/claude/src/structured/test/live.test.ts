@@ -81,7 +81,7 @@ describe('a structured leg followed through the holder', () => {
     await expect(input.answer(stored(), id, (request) => permissionLine(request, { decision: 'allow' }))).rejects.toThrow('Claude no longer asks this.');
   });
 
-  it('settles an interrupt on its answer, the turn result and the cancelled command, keeping a queued message to run as its own turn (D3)', async () => {
+  it('settles an interrupt on its answer, the turn result and the canceled command, keeping a queued message to run as its own turn (D3)', async () => {
     const { holder, sessions, input, send, stored, heard } = setup('interrupt');
     const live = await sessions.follow('s1', 'L1', holder.access(), true);
 

@@ -91,7 +91,7 @@ const samePage = (a: string, b: string): boolean => new URL(a).href === new URL(
 /**
  * The address bar over a link tab's website: the page its frame shows now, its host in the text color and the rest muted, cut at its end,
  * whole in the tooltip and selected whole by a click; then Back to the link once the frame left it, Reload, Copy and Open in browser. Where
- * the frame could not show a page, as when another host refuses framing, a warning mark stands for the link's icon and a labelled Open in
+ * the frame could not show a page, as when another host refuses framing, a warning mark stands for the link's icon and a labeled Open in
  * browser opens that page. Without `location`, from an extension that does not say, it shows the link with Copy and Open in browser.
  */
 function AddressBar({ link, location, icons, go, external }: { link: FrameLink; location: FrameLocation | null; icons: Readonly<Record<string, SourceIcon>>; go(to: string): void; external(url: string): void }): VNode {

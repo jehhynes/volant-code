@@ -1,7 +1,7 @@
 /* The conversation's timeline (timeline.tsx): messages, replies, the day and state lines, Still open, a session's pending request and a
    terminal prompt. */
 /* The conversation's column is the composer's box (--vc-column): as wide as the width set on its sash (--chat-width, 940 px by default) less
-   the composer's side padding, and centred in the scroller as the box is, whatever the scrollbar's gutters take. Every item but a divider's label starts
+   the composer's side padding, and centered in the scroller as the box is, whatever the scrollbar's gutters take. Every item but a divider's label starts
    at its left edge. It reaches into the scroller's padding by equal negative margins, so its margin box stays the scroller's content box and the
    conversation never pans sideways. Where the composer is as wide as the screen, the column stops at the scroller's gutters, text keeps
    the scroller's padding (--vc-text-pad) and cards reach across it. */
@@ -41,7 +41,7 @@
 .meta .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover { text-decoration: underline; } }
 }
-/* A divider: its label centred between two rules that reach the column's edges, the only centred thing in the conversation (operator
+/* A divider: its label centered between two rules that reach the column's edges, the only centered thing in the conversation (operator
    decision 2026-12-19). A handoff's divider has its harness in the text color and links to the session before it. */
 :is(.day, .continued, .still-open-title) { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); color: var(--vc-muted); font-size: var(--vc-em-meta); text-align: center;
   &::before, &::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }

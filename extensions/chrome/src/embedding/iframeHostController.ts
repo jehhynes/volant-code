@@ -75,7 +75,7 @@ export class IframeHostController {
   /**
    * A navigation in the host's tab (`chrome.webNavigation`): for a link tab's frame, where it is now, for the page, also while the host is
    * blocked, so the page knows once the frame shows again; null for another frame or an address a frame may not load. With `error` the frame shows the browser's error page for `url`, as when its site
-   * refuses framing; a cancelled load (`net::ERR_ABORTED`), as when a newer one replaced it, changes nothing.
+   * refuses framing; a canceled load (`net::ERR_ABORTED`), as when a newer one replaced it, changes nothing.
    */
   located(frameId: number, url: string, error?: string): HostMessage | null {
     if (error === 'net::ERR_ABORTED') return null;

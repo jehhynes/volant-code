@@ -227,9 +227,9 @@ function systemScheme(light: boolean) {
   };
 }
 
-/** A CLI's dark theme: a sent message's row and text, its grey and amber text, and an ANSI red. */
-const DARK_DRAWN = '\u001b[48;2;55;55;55m\u001b[38;2;255;255;255mhi\u001b[m \u001b[38;2;153;153;153mgrey \u001b[38:2::255:193:7mamber\u001b[31m red';
-const LIGHT_DRAWN = '\u001b[48;2;240;240;240m\u001b[38;2;0;0;0mhi\u001b[m \u001b[38;2;102;102;102mgrey \u001b[38:2::150:108:30mamber\u001b[31m red';
+/** A CLI's dark theme: a sent message's row and text, its gray and amber text, and an ANSI red. */
+const DARK_DRAWN = '\u001b[48;2;55;55;55m\u001b[38;2;255;255;255mhi\u001b[m \u001b[38;2;153;153;153mgray \u001b[38:2::255:193:7mamber\u001b[31m red';
+const LIGHT_DRAWN = '\u001b[48;2;240;240;240m\u001b[38;2;0;0;0mhi\u001b[m \u001b[38;2;102;102;102mgray \u001b[38:2::150:108:30mamber\u001b[31m red';
 
 describe("the console's stream", () => {
   it("opens another environment's stream with its cookie, and the page's own as the browser does by default", () => {
@@ -567,7 +567,7 @@ describe('the console', () => {
     source().emit('unavailable', { reason: 'The terminal host is not running.' });
     await rendered();
     expect(host.querySelector('.console-note')!.textContent).toBe('The terminal host is not running.');
-    // The error the closed stream raises afterwards keeps the reason.
+    // The error the closed stream raises afterward keeps the reason.
     source().emit('error', {});
     await rendered();
     expect(host.querySelector('.console-note')!.textContent).toBe('The terminal host is not running.');
@@ -576,7 +576,7 @@ describe('the console', () => {
     source().emit('error', {});
     await rendered();
     expect(host.querySelector('.console-note')!.textContent).toBe('The console lost its connection to the server.');
-    // Ended, its reason and Reconnect are centred over the dimmed screen (page.css).
+    // Ended, its reason and Reconnect are centered over the dimmed screen (page.css).
     expect(host.classList.contains('ended')).toBe(true);
     expect(FakeSource.all).toHaveLength(3);
     reconnect.click();
@@ -797,7 +797,7 @@ describe("the console's touch scrolling", () => {
     vi.useRealTimers();
   });
 
-  /** A console on a screen drawn `ROW_PX` per row, and a finger on it: each call dispatches one touch event and says if it was cancelled. */
+  /** A console on a screen drawn `ROW_PX` per row, and a finger on it: each call dispatches one touch event and says if it was canceled. */
   function touched() {
     const { host, term, console } = mounted();
     const screen = host.querySelector<HTMLElement>('.console-screen')!;

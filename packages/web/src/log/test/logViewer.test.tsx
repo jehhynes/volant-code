@@ -177,7 +177,7 @@ describe('the server log sheet', () => {
     await flush();
     const time = new Date('2026-11-22T12:00:05.000Z').toLocaleTimeString();
     expect(status()).toContain(`● Live — last line ${time}, checked 0 s ago`);
-    // A stalled read shows the check ageing.
+    // A stalled read shows the check aging.
     read.mockImplementation(() => new Promise(() => {}));
     await tick(LOG_POLL_MS + 5_000);
     expect(status()).toMatch(/checked [67] s ago/);

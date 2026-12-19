@@ -355,7 +355,7 @@ export function dialogSteps(dialog: ReadDialog, option: DialogOption, words: str
   const left: DialogStep['took'] = (rows) => read(rows) === null;
   // The option under the cursor, as the screen draws it now: only the one to answer, with its own label or, once its field opened, a No.
   const selected = (rows: readonly string[]) => (read(rows) === null ? null : (readPrompt(rows)?.options.find((one) => one.selected) ?? null));
-  const labelled = (dialog.options ?? []).filter((one) => one.shown === option.shown).length > 1;
+  const labeled = (dialog.options ?? []).filter((one) => one.shown === option.shown).length > 1;
 
   // A No with no field to open takes no words.
   if (option.kind === 'allow-once' || option.kind === 'allow-always' || (option.kind === 'deny' && !dialog.amend)) {
@@ -370,7 +370,7 @@ export function dialogSteps(dialog: ReadDialog, option: DialogOption, words: str
     steps.push({
       data: (to > from ? '\u001b[B' : '\u001b[A').repeat(Math.abs(to - from)),
       took: (rows) => {
-        if (labelled) return 'ambiguous';
+        if (labeled) return 'ambiguous';
         const now = selected(rows);
 
         return now?.key === option.key && now.label === option.shown;

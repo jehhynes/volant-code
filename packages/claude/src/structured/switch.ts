@@ -135,7 +135,7 @@ export class ClaudeSwitch {
     }
 
     if (!operation.current()) {
-      return { error: 'The switch was cancelled.' };
+      return { error: 'The switch was canceled.' };
     }
 
     const from = action.launchId;
@@ -218,7 +218,7 @@ export class ClaudeSwitch {
     const launch = now === null ? null : this.ports.launch(now);
 
     if (launch === null || now === null || now.launchId !== from || !operation.current()) {
-      return fail(`The switch to ${WORDS[action.to]} was cancelled; send a message or Resume to start the session.`);
+      return fail(`The switch to ${WORDS[action.to]} was canceled; send a message or Resume to start the session.`);
     }
 
     const target = { ...now, harnessRecord: heldRecord(record.codeMode, action.to) };
@@ -236,7 +236,7 @@ export class ClaudeSwitch {
     // Stop, Delete or the lane's deadline took the switch while it spawned: the new leg is ended under its own launch.
     if (!operation.current()) {
       await holder?.kill(session.id, action.nextLaunchId).catch(() => undefined);
-      return fail(`The switch to ${WORDS[action.to]} was cancelled; send a message or Resume to start the session.`);
+      return fail(`The switch to ${WORDS[action.to]} was canceled; send a message or Resume to start the session.`);
     }
 
     const running = holder === null ? null : await this.#runs(holder, session.id, action.nextLaunchId);
@@ -256,7 +256,7 @@ export class ClaudeSwitch {
     // Stop, Delete or the deadline may have taken the switch while the holder was read.
     if (!operation.current()) {
       await holder!.kill(session.id, action.nextLaunchId).catch(() => undefined);
-      return fail(`The switch to ${WORDS[action.to]} was cancelled; send a message or Resume to start the session.`);
+      return fail(`The switch to ${WORDS[action.to]} was canceled; send a message or Resume to start the session.`);
     }
 
     if (start === 'unknown') {
@@ -288,7 +288,7 @@ export class ClaudeSwitch {
   /**
    * How the new terminal leg starts, as `CodeModeRunner`'s start check reads it: `ready` at its launch's first marker, `prompt` while its screen
    * shows a prompt, such as folder trust, `gone` once it exited, `unknown` when the holder cannot be read. With neither a marker nor a prompt
-   * past the start-prompt wait, or once the switch was cancelled, it is `ready`, since only a prompt on screen says it waits; without
+   * past the start-prompt wait, or once the switch was canceled, it is `ready`, since only a prompt on screen says it waits; without
    * `operation`, recovery's single look, the same holds at once.
    */
   async #startOf(holder: HolderAccess, leg: Session, operation: SessionOperation | null): Promise<'ready' | 'prompt' | 'gone' | 'unknown'> {

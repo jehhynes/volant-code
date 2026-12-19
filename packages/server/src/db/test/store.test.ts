@@ -1234,7 +1234,7 @@ describe('Store', () => {
       { id: 1, ticketId: 1, path: 'D:/wt/a', branch: '1-a', linkedBy: 'convention', linkedAt: 10 },
     ]);
 
-    // The same folder spelt as git prints it on Windows is the same entry, which keeps its spelling, so its ticks and pick stay with it.
+    // The same folder spelled as git prints it on Windows is the same entry, which keeps its spelling, so its ticks and pick stay with it.
     store.work.linkWorktree({ ticketId: ticket.id, path: 'd:\\WT\\a\\', branch: '1-a', linkedBy: 'report', linkedAt: 30 }, 'win32');
     expect(store.work.worktreesFor(ticket.id)).toEqual([
       { id: 1, ticketId: 1, path: 'D:/wt/a', branch: '1-a', linkedBy: 'report', linkedAt: 30 },

@@ -78,7 +78,7 @@ ol.hist-pinned { padding-top: calc(var(--vc-space) * 3.5); }
   & > :last-child::before { bottom: 0; height: auto; }
 }
 .hist-day { padding: calc(var(--vc-space) * 3) 0 calc(var(--vc-space) * 0.5) calc(var(--hist-rail) + var(--vc-space) * 4); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); text-transform: uppercase; letter-spacing: 0.06em; color: var(--vc-muted); }
-/* An entry's time, dot and text start at its top, each centred on the text's first line (--hist-line, 2 px down): the time as a line as tall,
+/* An entry's time, dot and text start at its top, each centered on the text's first line (--hist-line, 2 px down): the time as a line as tall,
    the dot by its margin. */
 .hist-entry { --hist-line: calc(var(--vc-font-size) * 20 / 13); display: grid; grid-template-columns: var(--hist-time) 24px minmax(0, 1fr); column-gap: var(--hist-gap); padding: var(--vc-space) 0;
   & > .hist-dot { margin-top: calc(var(--vc-space) * 0.5 + (var(--hist-line) - var(--hist-dot)) / 2); }

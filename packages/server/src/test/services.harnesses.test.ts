@@ -313,7 +313,7 @@ describe('Codex sessions a roster read could not observe', () => {
 });
 
 describe('Codex sessions with a release pending', () => {
-  it('keeps a session the roster read finds mid-release when the release is cancelled, and ends it when a release completes', async () => {
+  it('keeps a session the roster read finds mid-release when the release is canceled, and ends it when a release completes', async () => {
     let status = 'idle';
     let gate: Promise<void> | null = null;
     let store: Store | null = null;
@@ -341,7 +341,7 @@ describe('Codex sessions with a release pending', () => {
     h.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     expect(h.store.sessions.session('s1')).toMatchObject({ harnessRecord: threadRecord(null), nativeSessionId: 's1-thread', state: 'idle' });
 
-    // The release waits on its thread read while the roster read runs; the thread then started a turn, so the release is cancelled.
+    // The release waits on its thread read while the roster read runs; the thread then started a turn, so the release is canceled.
     const held = deferred();
     gate = held.promise;
     status = 'active';
@@ -607,9 +607,9 @@ describe("Codex terminals in the holder", () => {
     h.services.stop(); h.store.close();
   });
 
-  it('ends it with an idle release, and keeps it when the thread started a turn and the release was cancelled', async () => {
+  it('ends it with an idle release, and keeps it when the thread started a turn and the release was canceled', async () => {
     let cancel = true;
-    const h = await codexSession(async () => (cancel ? { error: 'The Codex thread started a new turn; release was cancelled.', cancelled: true } : null));
+    const h = await codexSession(async () => (cancel ? { error: 'The Codex thread started a new turn; release was canceled.', canceled: true } : null));
 
     h.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     h.services.flow.send({ type: 'idle-release', sessionId: 's1' });

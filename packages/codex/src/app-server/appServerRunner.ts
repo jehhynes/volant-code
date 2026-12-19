@@ -566,7 +566,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
       const unobserved: string[] = [];
       for (const session of sessions) {
         if (session.nativeSessionId === null) continue;
-        // A pending release decides whether the session ends; it can still be cancelled by a new turn.
+        // A pending release decides whether the session ends; it can still be canceled by a new turn.
         if (session.releasing) { unobserved.push(session.id); continue; }
         // Checked as the read reaches the session, since joining the thread would hold a turn a stop ended while the read went through earlier ones.
         if (this.#stopBegan(session, stops)) { unobserved.push(session.id); continue; }
@@ -653,7 +653,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     try {
       const thread = await this.#readForStop(threadId);
       if (object(object(thread['thread'])['status'])['type'] === 'active') {
-        if (reason === 'release') return { error: 'The Codex thread started a new turn; release was cancelled.', cancelled: true };
+        if (reason === 'release') return { error: 'The Codex thread started a new turn; release was canceled.', canceled: true };
         const turns = await this.history(threadId);
         const active = turns.filter(t => t['status'] === 'inProgress');
         if (active.length === 0) return { error: 'Codex has not identified its running turn; try Stop session again.' };

@@ -126,10 +126,10 @@ describe('requests', () => {
     expect(await body).toBe('TimeoutError');
 
     const mine = new AbortController();
-    const cancelled = fetcher('/c', { signal: mine.signal }).catch((error: Error) => error.name);
+    const canceled = fetcher('/c', { signal: mine.signal }).catch((error: Error) => error.name);
 
     mine.abort(new DOMException('gone', 'AbortError'));
-    expect(await cancelled).toBe('AbortError');
+    expect(await canceled).toBe('AbortError');
     vi.useRealTimers();
   });
 });

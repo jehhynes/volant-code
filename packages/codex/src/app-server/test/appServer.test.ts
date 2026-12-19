@@ -680,7 +680,7 @@ describe('Codex app-server runner', () => {
 
   it('cancels a release when another turn started and leaves it subscribed without interrupting', async () => {
     const p=setup(()=>({thread:{status:{type:'active'}}}));
-    expect(await p.runner.stop({sessionId:'s1',shortId:'thread-1'},'release')).toMatchObject({cancelled:true});
+    expect(await p.runner.stop({sessionId:'s1',shortId:'thread-1'},'release')).toMatchObject({canceled:true});
     expect(p.sent.map(m=>m['method'])).toEqual(['initialize','initialized','thread/read']);
   });
 

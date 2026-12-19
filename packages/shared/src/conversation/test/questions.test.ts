@@ -17,7 +17,7 @@ const NEW = [
   '',
   '1. **Source registration.** Register a source as soon as you save it, or only after its connection check passes? {#source-registered}',
   '   Today Save registers it at once. I keep building the phone layout whichever you pick.',
-  "   - A) Register on save (recommended) — keeps today's behaviour; a broken voice shows an error the first time it speaks.",
+  "   - A) Register on save (recommended) — keeps today's behavior; a broken voice shows an error the first time it speaks.",
   '   - B) Register after the connection check — Save takes about 2 s longer.',
   '     A new source cannot be picked until its check plays.',
   '2. **Phone layout:** How should the source list look on a phone? {#phone-layout}',
@@ -43,7 +43,7 @@ describe('parsing questions', () => {
       context: 'Today Save registers it at once. I keep building the phone layout whichever you pick.',
       multi: false,
       options: [
-        { letter: 'A', label: 'Register on save', description: "keeps today's behaviour; a broken voice shows an error the first time it speaks.", recommended: true },
+        { letter: 'A', label: 'Register on save', description: "keeps today's behavior; a broken voice shows an error the first time it speaks.", recommended: true },
         { letter: 'B', label: 'Register after the connection check', description: 'Save takes about 2 s longer.\nA new source cannot be picked until its check plays.', recommended: false },
       ],
     });
@@ -102,7 +102,7 @@ describe('parsing questions', () => {
     expect(new Set(ledger.open).size).toBe(3);
   });
 
-  it('takes the option shapes Claude writes, a bold or parenthesised letter, a lower-case one, and lines that continue the context or an option', () => {
+  it('takes the option shapes Claude writes, a bold or parenthesized letter, a lower-case one, and lines that continue the context or an option', () => {
     const questions = parseQuestions('1) Scope\n   for this run\n**A)** Only the inbox\n(b) Everything\n  including the dock\nc) Nothing\n\n2. Name?\n   A. Short\n   B: Long');
 
     expect(questions.map((question) => [question.number, question.text, question.context, question.options.map((option) => `${option.letter} ${option.label}|${option.description}`)])).toEqual([

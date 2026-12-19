@@ -411,7 +411,7 @@ describe("Codex's conversation adapter", () => {
     c.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 2 } });
     expect(c.permissions.open(thread({ state: 'running' }))).toEqual([]);
 
-    // The cancelled turn's end may have come while no connection heard it: a read of the thread settles it.
+    // The canceled turn's end may have come while no connection heard it: a read of the thread settles it.
     const turnId = String((approvals.command['params'] as Json)['turnId']);
 
     c.turns([{ id: turnId, status: 'inProgress' }]);
@@ -441,7 +441,7 @@ describe("Codex's conversation adapter", () => {
     await c.permissions.answer(thread(), 'c1:0', { decision: 'd2' }, 'Phone', guard);
     c.reconnect('c2');
 
-    // A thread not materialized reads as no turns: the cancelled turn's end is unknown, so the hold stays.
+    // A thread not materialized reads as no turns: the canceled turn's end is unknown, so the hold stays.
     c.turns([]);
     await read();
     expect(c.permissions.blocker(thread())).toEqual({ requestId: 'c1:0' });

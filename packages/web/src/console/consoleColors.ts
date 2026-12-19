@@ -72,9 +72,9 @@ const hex = (rgb: readonly number[]): string => `#${rgb.map((part) => part.toStr
 /** The red, green and blue of xterm's 256-color palette entry `index`, 16 to 255. */
 export function paletteRgb(index: number): [number, number, number] {
   if (index >= 232) {
-    const grey = 8 + (index - 232) * 10;
+    const gray = 8 + (index - 232) * 10;
 
-    return [grey, grey, grey];
+    return [gray, gray, gray];
   }
 
   const cube = index - 16;
@@ -132,7 +132,7 @@ const rgbOf = (color: string): [number, number, number] | null =>
 const mix = (one: readonly number[], other: readonly number[], share: number): number[] => one.map((part, at) => Math.round(part * (1 - share) + other[at]! * share));
 
 /**
- * The color dim text in `color` takes on `background`: the color darkened until it has the minimum contrast, then faded towards the background
+ * The color dim text in `color` takes on `background`: the color darkened until it has the minimum contrast, then faded toward the background
  * by up to half, as xterm.js fades it, while it keeps `DIM_CONTRAST`. xterm.js fades a named color or the default by half after its minimum
  * contrast, which left dim text at 1.65:1 on the light background.
  */

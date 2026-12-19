@@ -23,7 +23,7 @@ export async function readLog(volantFolder: string, name: LogName, lines: number
   return readTail(join(volantFolder, LOG_FILES[name]), lines);
 }
 
-/** Reads the last lines of a file, working backwards within the byte limit. */
+/** Reads the last lines of a file, working backward within the byte limit. */
 export async function readTail(path: string, lines: number): Promise<LogTail> {
   let file;
   try {

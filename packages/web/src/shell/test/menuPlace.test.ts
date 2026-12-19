@@ -220,7 +220,7 @@ describe('placing the open menus', () => {
 });
 
 describe('where a tooltip shows', () => {
-  it('shows centred under its control, 6 px below it', () => {
+  it('shows centered under its control, 6 px below it', () => {
     expect(tipPlace(box(100, 10, 30, 20), { width: 80, height: 24 }, VIEW)).toEqual({ left: 75, top: 36, above: false });
   });
 

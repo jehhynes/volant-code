@@ -26,7 +26,7 @@ const rule = (selector: string): string => {
   return css.slice(at + 1, css.indexOf('}', at) + 1);
 };
 
-describe('GitHub-flavoured Markdown', () => {
+describe('GitHub-flavored Markdown', () => {
   it('draws every link in Markdown in the link color, visited or not, always underlined, with the focus ring on keyboard focus', () => {
     expect(rule('.body a, .body a:visited')).toBe('.body a, .body a:visited { color: var(--vc-link); text-decoration: underline; }');
     expect(rule('.body a:focus-visible')).toContain('outline: 1px solid var(--vc-focus);');

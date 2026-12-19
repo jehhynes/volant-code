@@ -151,7 +151,7 @@ describe('the theme copy', () => {
         const border = over(get('--vc-button-border'), surface);
         const [r, g, b] = [1, 3, 5].map((at) => parseInt(border.slice(at, at + 2), 16));
 
-        // Grey: no hue of its own, and visible on the surface without matching a label's weight.
+        // Gray: no hue of its own, and visible on the surface without matching a label's weight.
         expect(Math.max(r!, g!, b!) - Math.min(r!, g!, b!), `${scheme} border on ${surface}`).toBeLessThanOrEqual(2);
         expect(contrast(border, surface), `${scheme} border on ${surface}`).toBeGreaterThan(1.5);
         for (const [state, fill] of [['rest', surface], ['hover', get('--vc-button-secondary-hover')], ['pressed', get('--vc-selection')]] as const) {
@@ -218,7 +218,7 @@ describe('the theme copy', () => {
           }
         }
 
-        // A hovered work row: the list's hover fill over its pane, under the row's metadata grey. Only the list's rows are covered.
+        // A hovered work row: the list's hover fill over its pane, under the row's metadata gray. Only the list's rows are covered.
         const rowMuted = mix(colors.get('--vc-muted')!, colors.get('--vc-foreground')!, Number(hover![1]) / 100);
 
         expect(contrast(rowMuted, colors.get('--vc-hover')!, over(translucent(colors.get('--vc-content-translucent')!), dimmed)), `hovered row's muted text over a ${image} image in ${scheme}`).toBeGreaterThanOrEqual(4.5);
@@ -244,7 +244,7 @@ describe('the theme copy', () => {
     // The flyout tree lies over the diffs, and Server's sticky header over its rows, so both keep their fills.
     expect(css).not.toMatch(/page-background[^{]*tree-open/);
     expect(css).toMatch(/\.hs-head \{[^}]*background: var\(--vc-bar-background\)/);
-    // The hovered row's lighter grey is for the image only; without one the hover is unchanged.
+    // The hovered row's lighter gray is for the image only; without one the hover is unchanged.
     expect([...css.matchAll(/(?:\n|@media \(hover: hover\) \{ )([^{}\n]*\.row:hover[^{}\n]*)\{[^}]*--vc-row-muted/g)].map((rule) => rule[1]!.trim())).toEqual(['html.page-background .row:hover']);
   });
 
@@ -253,7 +253,7 @@ describe('the theme copy', () => {
     const { dark, light } = blocks();
     const [bar, content, chat] = ['--vc-bar-translucent', '--vc-content-translucent', '--vc-chat-translucent'].map((name) => alpha(light.get(name)!));
 
-    // Dark's conversation is as opaque as its bars, since its grey text needs 88% for 4.5:1 over a white image.
+    // Dark's conversation is as opaque as its bars, since its gray text needs 88% for 4.5:1 over a white image.
     expect(bar).toBeGreaterThan(chat!);
     expect(content).toBeGreaterThan(chat!);
 
@@ -272,7 +272,7 @@ describe('the theme copy', () => {
       expect(contrast(colors.get('--vc-terminal-cursor')!, background), `cursor in ${scheme}`).toBeGreaterThanOrEqual(3);
     }
 
-    // VS Code's light terminal palette: its white is a mid grey, so white text stays visible on a light background.
+    // VS Code's light terminal palette: its white is a mid gray, so white text stays visible on a light background.
     expect(blocks().light.get('--vc-terminal-white')).toBe('#555555');
   });
 
@@ -431,14 +431,14 @@ describe('the theme copy', () => {
     expect([lightColors.get('--vc-content'), lightColors.get('--vc-chrome')]).toEqual(['#FFFFFF', '#FAFAFD']);
   });
 
-  it("gives light its 2026 Light surfaces: content white, the conversation and its bars grey, and a selected row of its own that shows and stays readable", () => {
+  it("gives light its 2026 Light surfaces: content white, the conversation and its bars gray, and a selected row of its own that shows and stays readable", () => {
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const { light } = schemeVariables(PAGE_ASSETS['theme.css']!.body + css);
     const { light: colors } = blocks();
     const white = colors.get('--vc-content')!;
     const selected = light.get('--vc-row-selected')!;
 
-    // The conversation and its bars keep the side bar's color, the scheme's grey.
+    // The conversation and its bars keep the side bar's color, the scheme's gray.
     expect(css).toMatch(/(^|\n):root \{[^}]*--vc-chat-background: var\(--vc-chrome\);/);
     expect(css).toMatch(/(^|\n):root \{[^}]*--vc-bar-background: var\(--vc-chrome\);/);
     expect([light.get('--vc-chat-background'), light.get('--vc-bar-background')]).toEqual(['var(--vc-chrome)', 'var(--vc-chrome)']);

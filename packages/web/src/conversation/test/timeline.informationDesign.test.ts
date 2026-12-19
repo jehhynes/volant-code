@@ -141,7 +141,7 @@ describe('the conversation status row and question card', () => {
     expect(card.querySelector('.prompt-note')).toBeNull();
   });
 
-  it('centres the questions chip 8 px over the composer in the glass', () => {
+  it('centers the questions chip 8 px over the composer in the glass', () => {
     const chip = rule(css, '.question-waiting');
 
     expect(chip).toMatch(/position: absolute; z-index: var\(--vc-z-popover\); bottom: 100%; margin-bottom: 8px; left: 50%; transform: translateX\(-50%\)/);

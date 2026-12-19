@@ -289,9 +289,9 @@ export function message(facts: RangeFacts, files: readonly BlockFile[], classes:
 }
 
 const RISK =
-  'Risk: high means a likely serious failure if wrong: behaviour on a main path, stored data or its migration, security or permissions, a contract other code or users rely on, concurrency, or tests deleted or weakened. ' +
+  'Risk: high means a likely serious failure if wrong: behavior on a main path, stored data or its migration, security or permissions, a contract other code or users rely on, concurrency, or tests deleted or weakened. ' +
   'Rate high only when a reviewer should check it before merging; new optional types or contracts with no changed callers are low. ' +
-  'Medium means a behaviour change with a contained effect. Low means no behaviour change: a rename, an identical-behaviour refactor, docs, formatting, tests that only add cases, or styling. ' +
+  'Medium means a behavior change with a contained effect. Low means no behavior change: a rename, an identical-behavior refactor, docs, formatting, tests that only add cases, or styling. ' +
   'Rate the code, not its importance or the chance of unseen bugs. When unsure between two tiers, choose the higher.';
 
 /** The system prompt; `cut` adds that some text was cut. */

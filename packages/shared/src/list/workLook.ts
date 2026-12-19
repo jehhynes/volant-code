@@ -1,13 +1,21 @@
 // How the operator customizes a work item's look: its tile's colors, its letter, the icons the picker offers first, and how many work items
 // can be pinned to the side bar.
 
-/** The colors of a work item's tile, each drawn with a white icon or letter on it in both schemes (list.css). */
+/**
+ * The colors of a work item's tile, each drawn with a white icon or letter on it in both schemes (list.css). `grey` keeps its British spelling:
+ * stored rows, settings.json, History and pages of older builds hold it; `tileColorName` gives the shown name.
+ */
 export const TILE_COLORS = ['blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey'] as const;
 
 export type TileColor = (typeof TILE_COLORS)[number];
 
 /** The color of a tile whose work item has no color chosen. */
 export const DEFAULT_TILE_COLOR: TileColor = 'grey';
+
+/** A tile color's shown name. */
+export function tileColorName(color: string): string {
+  return color === 'grey' ? 'gray' : color;
+}
 
 /** Whether `value` names a tile color. */
 export function isTileColor(value: string): value is TileColor {
@@ -45,7 +53,7 @@ export type IconShapes = ReadonlyArray<readonly [tag: string, attributes: Readon
 
 /**
  * The page's file of the work item icons (Lucide's, packages/web/assets.mjs): each icon by name, as its shapes and the words its search matches,
- * comma-separated; and Lucide's licence.
+ * comma-separated; and Lucide's license.
  */
 export interface WorkIconFile {
   readonly license: string;

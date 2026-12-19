@@ -176,7 +176,7 @@ function Input({ shown, id, typed, on }: { shown: FieldView; id: string; typed: 
   }
 
   if (field.kind === 'color') {
-    return <ColorSwatches chosen={value} choose={(color) => on.edit(field, color ?? '')} labelledBy={`${id}-label`} {...(field.placeholder !== undefined && isTileColor(field.placeholder) ? { auto: field.placeholder } : {})} />;
+    return <ColorSwatches chosen={value} choose={(color) => on.edit(field, color ?? '')} labeledBy={`${id}-label`} {...(field.placeholder !== undefined && isTileColor(field.placeholder) ? { auto: field.placeholder } : {})} />;
   }
 
   if (field.kind === 'letter') {

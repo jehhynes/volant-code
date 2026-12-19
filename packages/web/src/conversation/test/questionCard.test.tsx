@@ -17,7 +17,7 @@ import { markdownHandlers } from '../../test/pageFixtures.js';
 const NEW = [
   '1. **Source registration.** Register on save, or after its connection check? {#source-registered}',
   '   Today Save registers it at once.',
-  "   - A) Register on save (recommended) — keeps today's behaviour.",
+  "   - A) Register on save (recommended) — keeps today's behavior.",
   '   - B) Register after the connection check — Save takes about 2 s longer.',
   '2. **Phone layout:** How should the list look? {#phone-layout}',
   '   - A) One card per source',
@@ -98,12 +98,12 @@ describe('the question card (design § 6)', () => {
     expect(view.querySelector('.qc-topic')?.textContent).toBe('Source registration');
     expect(view.querySelector('.qc-question')?.textContent).toBe('Register on save, or after its connection check?');
     expect(view.querySelector('.qc-context')?.textContent).toBe('Today Save registers it at once.');
-    expect([...view.querySelectorAll('.qc-option')].map((one) => one.textContent)).toEqual(["Register on saveRecommendedKeeps today's behaviour.", 'Register after the connection checkSave takes about 2 s longer.']);
+    expect([...view.querySelectorAll('.qc-option')].map((one) => one.textContent)).toEqual(["Register on saveRecommendedKeeps today's behavior.", 'Register after the connection checkSave takes about 2 s longer.']);
     expect([...view.querySelectorAll('.qc-option')].map((one) => [one.getAttribute('role'), one.querySelector('.qc-mark')?.className, one.querySelector('.qc-mark')?.getAttribute('aria-hidden')])).toEqual(Array(2).fill(['radio', 'qc-mark qc-mark-radio', 'true']));
     expect(view.querySelector('.qc-letter, .qc-summary, .qc-chip')).toBeNull();
     expect(view.querySelector('.qc-options')?.getAttribute('role')).toBe('radiogroup');
     expect(view.querySelector('.qc-hint')).toBeNull();
-    // The Comment field is always there, empty, and labelled.
+    // The Comment field is always there, empty, and labeled.
     const comment = view.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
 
     expect(comment.value).toBe('');

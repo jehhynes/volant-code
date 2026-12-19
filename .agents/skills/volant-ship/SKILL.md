@@ -21,9 +21,9 @@ description: Integrate a Volant Code task into main only when the operator expli
 
 ## CI results
 
-Wait for the run to finish. If a macOS job was skipped or cancelled, inspect the annotations with `gh run view <id>` and the job steps with `gh run view <id> --json jobs`.
+Wait for the run to finish. If a macOS job was skipped or canceled, inspect the annotations with `gh run view <id>` and the job steps with `gh run view <id> --json jobs`.
 
-Ignore a skipped or cancelled macOS job only when no steps ran and GitHub confirms it could not assign a hosted runner. A queue delay warning alone is insufficient. If every other required job passed, continue shipping even if GitHub marked the run failed. Report which macOS checks did not run.
+Ignore a skipped or canceled macOS job only when no steps ran and GitHub confirms it could not assign a hosted runner. A queue delay warning alone is insufficient. If every other required job passed, continue shipping even if GitHub marked the run failed. Report which macOS checks did not run.
 
 Fix any other failure on `main` before other work.
 

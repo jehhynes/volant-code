@@ -9,7 +9,7 @@ const NEW = [
   '',
   '1. **Source registration.** Register a source as soon as you save it, or only after its connection check passes? {#source-registered}',
   '   Today Save registers it at once. I keep building the phone layout whichever you pick.',
-  "   - A) Register on save (recommended) — keeps today's behaviour; a broken voice shows an error the first time it speaks.",
+  "   - A) Register on save (recommended) — keeps today's behavior; a broken voice shows an error the first time it speaks.",
   '   - B) Register after the connection check — Save takes about 2 s longer.',
   '     A new source cannot be picked until its check plays.',
   '2. **Phone layout:** How should the source list look on a phone? {#phone-layout}',

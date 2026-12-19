@@ -12,7 +12,7 @@
   & .address-host { color: var(--vc-foreground); }
   & .address-warning { color: var(--vc-warning); }
   & .address-note { flex: none; color: var(--vc-muted); white-space: nowrap; }
-  /* Open in browser for a refused page: a labelled button the bar's height, its class's outline (`emphasis`). */
+  /* Open in browser for a refused page: a labeled button the bar's height, its class's outline (`emphasis`). */
   & .address-open { flex: none; min-height: var(--vc-target, var(--vc-control-height-compact)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); white-space: nowrap; cursor: pointer;
     @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
   }

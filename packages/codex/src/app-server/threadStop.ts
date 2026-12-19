@@ -49,7 +49,7 @@ export class CodexStop {
 
     const failure = await this.ports.thread.stop({ sessionId: action.sessionId, shortId: action.shortId, ...(action.launchId == null ? {} : { launchId: action.launchId }) }, action.reason);
 
-    // A Codex terminal is a subscriber of the thread, which keeps a released thread loaded in the daemon, so it ends with the session; a cancelled
+    // A Codex terminal is a subscriber of the thread, which keeps a released thread loaded in the daemon, so it ends with the session; a canceled
     // release or a failed Stop leaves the session live, and its terminal with it.
     if (failure === null || this.ports.session(action.sessionId) === null) {
       await this.ports.consoles.end(action.sessionId, action.launchId);

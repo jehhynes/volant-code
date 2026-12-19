@@ -118,17 +118,17 @@ export function placeMenus(root: { querySelectorAll(selector: string): Iterable<
 const TIP_GAP = 6;
 
 /**
- * Where a tooltip of `size` shows for `anchor` in a viewport of `view`: centred under it, or above when below has no room and above has more,
+ * Where a tooltip of `size` shows for `anchor` in a viewport of `view`: centered under it, or above when below has no room and above has more,
  * moved sideways to stay `MARGIN` inside the viewport.
  */
 export function tipPlace(anchor: Box, size: { width: number; height: number }, view: { width: number; height: number }): { left: number; top: number; above: boolean } {
   const below = view.height - anchor.bottom - TIP_GAP - MARGIN;
   const room = anchor.top - TIP_GAP - MARGIN;
   const above = size.height > below && room > below;
-  const centred = (anchor.left + anchor.right - size.width) / 2;
+  const centered = (anchor.left + anchor.right - size.width) / 2;
 
   return {
-    left: Math.round(Math.max(MARGIN, Math.min(centred, view.width - MARGIN - size.width))),
+    left: Math.round(Math.max(MARGIN, Math.min(centered, view.width - MARGIN - size.width))),
     top: Math.round(above ? anchor.top - TIP_GAP - size.height : anchor.bottom + TIP_GAP),
     above,
   };

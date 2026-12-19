@@ -3,7 +3,7 @@ import { PAGE_ASSETS } from '@volant/web';
 import { COMMON_ICONS } from '@volant/shared/list/workLook';
 import type { WorkIconFile } from '@volant/shared/list/workLook';
 import { mount, unmount } from '../../shell/island.js';
-import { iconMatches, IconSvg, WorkTile } from '../workIcon.js';
+import { ColorSwatches, iconMatches, IconSvg, WorkTile } from '../workIcon.js';
 
 describe('work item icons', () => {
   const hosts: HTMLElement[] = [];
@@ -17,7 +17,7 @@ describe('work item icons', () => {
 
   afterEach(() => hosts.splice(0).forEach(unmount));
 
-  it("ships Lucide's icons with their licence, every common icon among them, and shapes the tile draws", () => {
+  it("ships Lucide's icons with their license, every common icon among them, and shapes the tile draws", () => {
     const file = JSON.parse(PAGE_ASSETS['work-icons.json']!.body) as WorkIconFile;
     const names = Object.keys(file.icons);
 
@@ -52,7 +52,7 @@ describe('work item icons', () => {
     expect(iconMatches(icons, 'kettle')).toEqual([]);
   });
 
-  it("draws an icon's shapes and nothing else they carry, and a tile in its color, grey without one, with its letter or else the fallback while it has no icon", () => {
+  it("draws an icon's shapes and nothing else they carry, and a tile in its color, gray without one, with its letter or else the fallback while it has no icon", () => {
     const host = draw(
       <IconSvg
         shapes={[
@@ -85,5 +85,12 @@ describe('work item icons', () => {
       ['work-tile tile-grey', '<span class="work-tile-letter emoji">🚀</span>'],
       ['work-tile tile-grey', '<i class="logo"></i>'],
     ]);
+  });
+
+  it("names the grey swatch and an Auto in grey as gray, keeping the stored 'grey' as its value", () => {
+    const host = draw(<ColorSwatches chosen="" choose={() => {}} labeledBy="label" auto="grey" />);
+    const swatch = (color: string) => host.querySelector<HTMLElement>(`.color-swatch[data-color="${color}"]`)!;
+
+    expect([swatch('').dataset['tip'], swatch('grey').dataset['tip'], swatch('grey').getAttribute('aria-label'), swatch('teal').dataset['tip']]).toEqual(['Auto: gray', 'gray', 'gray', 'teal']);
   });
 });

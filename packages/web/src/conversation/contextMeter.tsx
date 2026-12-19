@@ -57,7 +57,7 @@ export interface ContextMeterActions {
   escape(): void;
 }
 
-/** A grey bar filled to `fill`, 0 to 1. */
+/** A gray bar filled to `fill`, 0 to 1. */
 const Bar = ({ fill }: { fill: number }) => (
   <div class="context-bar">
     <i style={{ width: `${(fill * 100).toFixed(1)}%` }} />
