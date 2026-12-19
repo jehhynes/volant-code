@@ -157,3 +157,12 @@ Linux, agy 1.5.32 and Chrome 158.0.8127.107. The isolated server used a scratch 
 - **Pass:** a New session conversation whose first turn ended on a question card moved to Blocked on you (count 1) with "Answer a question", the amber dot and the bell's count. Answering it moved the conversation to In progress with the idle mark and cleared the bell.
 - **Pass:** a second card left unanswered past the idle release ended the session ("Session ended."); the conversation stayed in Blocked on you with the blocked mark and the dot. Answering the card resumed the session, and its turn's end without a card returned the conversation to In progress, idle.
 - **Not run:** the needs-you toast and sound, Codex and Antigravity sessions, and a structured Claude session.
+
+## Session and work item names from reply title lines, 2026-12-19
+
+- **Setup.** An isolated server built from feat/conversation-titles (tree 3b4ab6875) with its own `--home` and `--config`, Claude Code 2.1.353 (structured, Haiku 5.5), Codex CLI 0.178.0 (default model), a scratch git repo, Chromium through the Playwright CLI. Codex's scratch `CODEX_HOME` sat at a short drive path, since a long one passes the app-server socket's path limit.
+- **First reply names it: pass.** A Claude New session titled from its first sentence ("I keep losing track of which notes belong to which meeting") became "Group meeting notes by front-matter date" in the list, header and session dropdown after the first reply; no `[title` text showed. A Codex New session did the same ("Group meeting notes by date with counts").
+- **Redirect: pass.** A message that replaced the goal renamed the work item and the session to "Back up repo to zip via script".
+- **Later session: pass.** A Codex session started with New session in this work item… named itself "Commit current changes" in the dropdown; the work item kept "Back up repo to zip via script". The database held each session's `title` and the title line's `titleOrigin`, named `session` in that build and `reply` once `session new` took `session` for its given title.
+- **Seen.** Before its first reply a Codex-only session's header read "Interactive session". `server.js --stop` left the terminal host, two `claude -p` processes and the Codex daemon running. An earlier attempt whose `server.js install` ignored `--config` ran about 18 s with default settings, so Antigravity was detected and its global hooks file was rewritten; the file afterwards held only the operator's own entry.
+- **Not run:** Antigravity, a Claude `/rename`, a server restart.
