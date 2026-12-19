@@ -1,5 +1,5 @@
 /**
- * The line under a message or a reply, drawn by the web page for every message and reply: its marks on the left and its time at the right. The copy button and error marks always show; the
+ * The line under a message or a reply, drawn by the web page for every message and reply: its time, then its marks. The copy button and error marks always show; the
  * optional marks (a dictated message's) and every item's time show only with Show message details on; without it only the
  * first item after a day's divider shows its time, and the others show theirs only while hovered (HoverTime).
  */
@@ -35,17 +35,19 @@ export function stamped(timed: boolean, details: boolean, divider: boolean): boo
 }
 
 /**
- * The line: a reply's Show less first (`lead`), its marks, and, when `shown`, its time at the right; with `hover`, a time
- * not shown sits there while hovered, so the line is always drawn and keeps its room. Nothing with none.
+ * The line, in one order: a reply's Show less (`lead`), its time, its marks (Copy first), its actions. A time not shown is drawn only with
+ * `hover`, to show while the item is hovered: `'first'` in the time's place, where the line ends at the right edge or the item's own line,
+ * or `'last'` after the marks, so a reply's Copy keeps the left edge. Nothing with none.
  */
-export function MetaLine({ marks, lead = null, at, shown, hover = false }: { marks: readonly (VNode | null)[]; lead?: VNode | null; at: number; shown: boolean; hover?: boolean }) {
+export function MetaLine({ marks, lead = null, at, shown, hover = false }: { marks: readonly (VNode | null)[]; lead?: VNode | null; at: number; shown: boolean; hover?: 'first' | 'last' | false }) {
   const left = marks.filter((mark) => mark !== null);
 
-  return left.length === 0 && lead === null && !shown && !hover ? null : (
+  return left.length === 0 && lead === null && !shown && hover === false ? null : (
     <div class="meta">
       {lead}
+      {shown ? <StampTime at={at} /> : hover === 'first' ? <HoverTime at={at} /> : null}
       {left.length === 0 ? null : <span class="meta-marks">{left}</span>}
-      {shown ? <StampTime at={at} /> : hover ? <HoverTime at={at} /> : null}
+      {!shown && hover === 'last' ? <HoverTime at={at} /> : null}
     </div>
   );
 }

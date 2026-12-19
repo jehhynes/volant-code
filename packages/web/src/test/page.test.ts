@@ -201,11 +201,12 @@ describe('drawing', () => {
     expect(host.querySelector('li[data-id="m2"] .delivery.uncertain')).not.toBeNull();
     const hover = (id: string): string => [...host.querySelectorAll(`li[data-id="${id}"] .hover-time`)].map((time) => `${time.parentElement!.className}:${time.textContent}`).join();
     expect(hover('m1')).toBe('');
-    expect(hover('r1')).toBe('meta-marks:9:05 AM');
-    expect(host.querySelector('li[data-id="r1"] .hover-time')!.previousElementSibling!.className).toBe('copy');
-    // Every message keeps a meta line, its time at the line's end, beside its marks or alone.
+    expect(hover('r1')).toBe('meta:9:05 AM');
+    // A reply's Copy keeps the left edge: its hovered time follows it.
+    expect(host.querySelector('li[data-id="r1"] .hover-time')!.previousElementSibling!.className).toBe('meta-marks');
+    // Every message keeps a meta line, its time first, before its marks or alone.
     expect(hover('m2')).toBe('meta:10:00 AM');
-    expect(host.querySelector('li[data-id="m2"] .meta')!.lastElementChild!.className).toBe('hover-time');
+    expect(host.querySelector('li[data-id="m2"] .meta')!.firstElementChild!.className).toBe('hover-time');
     expect(hover('m3')).toBe('meta:11:00 AM');
     expect(host.querySelectorAll('.timeline [data-tip^="2026-"]:not(.stamp)')).toHaveLength(0);
 
@@ -216,15 +217,15 @@ describe('drawing', () => {
     expect(host.querySelector('.hover-time')).toBeNull();
   });
 
-  it("puts a message's and a reply's metadata on one line under it, the reply's copy button first and the time at the right", () => {
+  it("puts a message's and a reply's metadata on one line under it, the time first, then the copy button and the marks", () => {
     const host = document.createElement('div');
 
     host.innerHTML = html(timelineOf({ ...pageState([message('m1', 1, { delivery: 'uncertain', error: 'Check the terminal.' }), reply('r1', 120_000)]), messageTimes: true }, timelineUi()));
     expect([...host.querySelector('li[data-id="m1"] > .bubble')!.children].map((child) => child.className)).toEqual(['box', 'meta']);
-    expect([...host.querySelector('li[data-id="m1"] .meta')!.children].map((child) => child.className)).toEqual(['meta-marks', 'stamp']);
+    expect([...host.querySelector('li[data-id="m1"] .meta')!.children].map((child) => child.className)).toEqual(['stamp', 'meta-marks']);
     expect([...host.querySelector('li[data-id="r1"]')!.children].map((child) => child.className)).toEqual(['body', 'meta']);
     expect([...host.querySelector('li[data-id="r1"] .meta-marks')!.children].map((child) => child.className)).toEqual(['copy']);
-    expect(host.querySelector('li[data-id="r1"] .meta > :last-child')?.className).toBe('stamp');
+    expect([...host.querySelector('li[data-id="r1"] .meta')!.children].map((child) => child.className)).toEqual(['stamp', 'meta-marks']);
   });
 
   it('draws the primary response once, then its details when the whole reply shows, and a reply that is all primary response as only that', () => {

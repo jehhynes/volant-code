@@ -157,6 +157,37 @@ describe('the conversation column', () => {
     await page.context().close();
   });
 
+  it('draws each meta line from its item\'s edge, a progress reply\'s on its own line of text, and moves nothing when an item is hovered', async () => {
+    const page = await open(1280, 900, '?fold=0');
+    const [box] = await edges(page, '#composer .composer');
+    const tops = () => page.evaluate(() => [...document.querySelectorAll('.timeline > li')].map((item) => Math.round(item.getBoundingClientRect().top + document.querySelector('.scroll')!.scrollTop)));
+    const before = await tops();
+
+    // A reply's line starts with Copy at the column's left edge; a message's ends at its right edge.
+    expect(new Set((await edges(page, '.reply:not(.aside) > .meta .copy')).map((one) => one.left))).toEqual(new Set([box!.left]));
+    expect(new Set((await edges(page, '.message .meta')).map((one) => one.right))).toEqual(new Set([box!.right]));
+    // A progress reply has no line under it: its time and Copy end its first line of text, Copy at the column's right edge.
+    const asides = await page.evaluate(() => [...document.querySelectorAll('.reply.aside')].map((item) => {
+      const body = item.querySelector(':scope > .body')!.getBoundingClientRect();
+      const meta = item.querySelector(':scope > .meta')!.getBoundingClientRect();
+      const copy = item.querySelector(':scope > .meta .copy')!;
+
+      return { within: meta.top >= body.top - 4 && meta.bottom <= body.bottom + 4, right: Math.round(copy.getBoundingClientRect().right), copy: getComputedStyle(copy).visibility };
+    }));
+
+    expect(asides.length).toBeGreaterThan(0);
+    expect(new Set(asides.map((one) => `${one.within} ${one.right} ${one.copy}`))).toEqual(new Set([`true ${box!.right} hidden`]));
+
+    for (const selector of ['.reply.aside', '.reply:not(.aside)', '.message', '.from-session']) {
+      await page.locator(selector).first().hover();
+      expect(await tops(), selector).toEqual(before);
+    }
+
+    await page.locator('.reply.aside').first().hover();
+    expect(await page.locator('.reply.aside').first().locator('.copy').evaluate((copy) => getComputedStyle(copy).visibility)).toBe('visible');
+    await page.context().close();
+  });
+
   it('keeps the composer box in a conversation column under 600 px beside a wide list', async () => {
     const page = await open(1040, 900, '?end=permission');
     const [box] = await edges(page, '#composer .composer');

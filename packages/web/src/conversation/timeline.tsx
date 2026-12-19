@@ -97,7 +97,7 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
           <div class={`box${/^\/[\w:.-]+(\s|$)/.test(item.text) ? ' command' : ''}`}>{item.text}</div>
         )}
         {/* Every message has its meta line, so its time, shown or shown while hovered, has room under the bubble at its right. */}
-        <MetaLine marks={marks} at={item.at} shown={shown} hover />
+        <MetaLine marks={marks} at={item.at} shown={shown} hover="first" />
       </div>
     </li>
   );
@@ -302,10 +302,12 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
         )}
       </MarkdownBody>
       <MetaLine
-        marks={item.provisional ? [] : [<CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />, shown ? null : <HoverTime at={item.at} />]}
+        marks={item.provisional ? [] : [<CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />]}
         lead={toggle}
         at={item.at}
         shown={shown}
+        // A progress reply's line ends its own line of text, the time before Copy; a reply's Copy keeps the left edge, a hovered time after it.
+        hover={item.provisional ? false : item.kind === 'aside' ? 'first' : 'last'}
       />
       {card}
     </li>

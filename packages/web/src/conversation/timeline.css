@@ -18,20 +18,21 @@
   }
 }
 .stamp { white-space: nowrap; cursor: default; }
-/* The one line under a message or a reply: its marks from the text's left edge, the copy button first on a reply, its time at the right end. */
+/* The one line under a message or a reply, from the item's text edge in one order: Show less, time, Copy, marks, actions. Under a message's
+   bubble it ends at the right edge. */
 .meta { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); min-height: calc(var(--vc-font-size) * 16 / 13); margin-top: var(--vc-space); color: var(--vc-muted); font-size: var(--vc-em-meta); line-height: calc(var(--vc-font-size) * 16 / 13);
-  & > :is(.stamp, .hover-time):last-child { flex: none; margin-left: auto; }
+  & > .stamp { flex: none; }
   & .codicon { font-size: var(--vc-icon-small); }
   & .voice-mark, & .delivery { display: inline-flex; flex: none; align-items: center; gap: var(--vc-gap-icon); white-space: nowrap; cursor: default; }
   & .copy { flex: none; width: var(--vc-icon); height: var(--vc-icon-large); padding: 0; margin: 0;
     & .codicon { font-size: var(--vc-icon); }
   }
 }
-/* An item's time when it is not shown (HoverTime): it keeps its place, after a reply's copy button or at the right end of the meta line
-   under a message's bubble, and shows while the item is hovered or holds the focus. */
+/* An item's time when it is not shown (HoverTime): it keeps its place, after a reply's copy button or first on the meta line under a
+   message's bubble, and shows while the item is hovered or holds the focus. */
 .hover-time { flex: none; visibility: hidden; white-space: nowrap; cursor: default; }
 @media (hover: hover) { :is(.reply, .message, .from-session):is(:hover, :focus-within) .hover-time { visibility: visible; } }
-.meta-marks { display: flex; flex: 1 1 auto; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0; overflow: hidden; }
+.meta-marks { display: flex; flex: 0 1 auto; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0; overflow: hidden; }
 .delivery.uncertain { color: var(--vc-warning); }
 /* A held message's reason may be long, so it shortens rather than pushing the time off the line. */
 .meta .delivery.held { flex: 0 1 auto; min-width: 0; color: var(--vc-muted);
@@ -54,14 +55,21 @@
   & .bubble { position: relative; display: flex; flex-direction: column; align-items: flex-end; max-width: 85%;
     & > .meta { align-self: stretch; }
   }
-  & .meta-marks { justify-content: flex-end; }
+  & .meta { justify-content: flex-end; }
   & .box { max-width: 100%; margin: 0; border-radius: var(--vc-radius-bubble) var(--vc-radius-bubble) var(--vc-roundness) var(--vc-radius-bubble); background: var(--vc-message-bubble); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3); white-space: pre-wrap; overflow-wrap: anywhere;
     &.command { font-family: var(--vc-code-font); }
   }
   &.provisional .box { opacity: 0.7; }
 }
 .reply {
-  &.aside { color: var(--vc-muted); font-size: var(--vc-em-detail); }
+  /* A progress reply keeps its time and Copy at the end of its own line, so a run of them stays tight and hovering one moves nothing. Copy
+     shows while it is hovered or holds the focus. */
+  &.aside { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: calc(var(--vc-space) * 2); color: var(--vc-muted);
+    & > .body { flex: 1 1 0; min-width: 0; font-size: var(--vc-em-detail); }
+    & > .meta { flex: none; min-height: 0; margin-top: 0; }
+    & > :not(.body, .meta) { flex: 0 0 100%; }
+    @media (hover: hover) { &:not(:hover, :focus-within) .copy { visibility: hidden; } }
+  }
   /* Fold reply details: a folded reply shows the first two lines of its details fading into the background; a click or a tap anywhere on it
      opens it, as Show more does. */
   &.folded > .body { cursor: pointer; }
