@@ -393,7 +393,8 @@ function itemMark(kind: Mark | null, issue: PageRowIssue | null): PageRow['mark'
   }
 
   if (kind === 'blocked') {
-    // Only a turn that ended without a done report blocks with neither error nor warning, a routine stop.
+    // A turn that ended without a done report, or a session work item whose session ended while its question card waited, blocks with neither
+    // error nor warning, a routine stop.
     if (issue === null || issue.tone === 'muted') {
       return { kind, glyph: MARK_GLYPHS.blocked, title: issue?.text ?? MARK_TITLES.blocked, tone: 'muted' };
     }

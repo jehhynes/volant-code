@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
-import { groupOf, holdsSlot, markOf, QUESTION_CARD, waitsOnQuestion } from '../../../../domain/src/list/group.js';
+import { groupOf, holdsSlot, markOf, needsYou, QUESTION_CARD, turnOf, waitsOnQuestion } from '../../../../domain/src/list/group.js';
+import { newlyNeeding } from '../../alerts/needs.js';
+import type { Snapshot } from '../../read-model/snapshot.js';
 import { sessionViewOf } from '../../../../domain/src/harnesses/harness.js';
 import { HARNESSES, heldRecord, threadRecord } from '../../../../domain/src/harnesses/test/harnesses.js';
 import { Rig, issue, playbooks, settings } from './flowRig.js';
@@ -35,6 +37,88 @@ function row(h: Rig) {
 }
 
 describe('a turn that ends with an unanswered question card', () => {
+  /** A session work item from New session, held, whose first turn ran and ended on a question card. */
+  function asking(): { h: Rig; id: string } {
+    const h = rig();
+    const start = h.act({ type: 'new-session', repoRoot: 'D:/folder' })[0] as Extract<FlowAction, { type: 'start-session' }>;
+    const id = held(h, start);
+
+    h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
+    h.questionCards.add(id);
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+
+    return { h, id };
+  }
+
+  /** The row of a session work item, and as the needs-you rules read it, with its unsnoozed ticket. */
+  const own = (h: Rig) => ({ ...row(h), session: true });
+  const needing = (h: Rig) => ({ ...own(h), ticket: { snoozed: false } });
+
+  it('puts a session work item in Blocked on you on the operator\'s turn, alerting once, until the card is settled', () => {
+    const { h, id } = asking();
+
+    expect(h.store.sessions.session(id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
+    expect(h.item(1)).toMatchObject({ status: 'running', readyAt: null });
+    expect([groupOf(own(h)), markOf(own(h)), turnOf(own(h)), needsYou(needing(h)), holdsSlot(own(h))]).toEqual(['blocked', 'question', 'operator', true, false]);
+
+    // The alert goes once: on the change from running to waiting, not again while the card stays open.
+    const snapshot = (item: object) => ({ workItems: [item] }) as unknown as Snapshot;
+    const runningRow = { ...needing(h), sessions: own(h).sessions.map((one) => ({ ...one, state: 'running' as const, stateDetail: null })) };
+    expect(newlyNeeding(snapshot(runningRow), snapshot(needing(h)))).toHaveLength(1);
+    expect(newlyNeeding(snapshot(needing(h)), snapshot(needing(h)))).toHaveLength(0);
+
+    // The last card dismissed while idle: the flow runner's questionsSettled sends this idle marker.
+    h.questionCards.delete(id);
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+    expect(h.store.sessions.session(id)?.stateDetail).toBeNull();
+    expect([groupOf(own(h)), markOf(own(h)), turnOf(own(h))]).toEqual(['progress', 'idle', null]);
+
+    // A reply's turn that ends without a card leaves it with no turn too.
+    h.questionCards.add(id);
+    h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
+    expect(h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null })).toEqual([]);
+    expect(turnOf(own(h))).toBe('operator');
+    h.questionCards.delete(id);
+    h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
+    expect(turnOf(own(h))).toBe('agent');
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+    expect([h.status(1), markOf(own(h)), turnOf(own(h))]).toEqual(['running', 'idle', null]);
+    h.store.close();
+  });
+
+  it.each(['release', 'holder loss'] as const)('keeps a session work item on the operator\'s turn when its session ends by %s while it waits on a card', (end) => {
+    const { h, id } = asking();
+
+    if (end === 'release') {
+      h.act({ type: 'idle-release', sessionId: id });
+      h.act({ type: 'stop-succeeded', sessionId: id, reason: 'release', shortId: `${id}-short` });
+    } else {
+      h.act({ type: 'session-ended', sessionId: id, cause: MESSAGES.holderStopped });
+    }
+
+    expect(h.store.sessions.session(id)?.state).toBe('ended');
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: null, readyAt: null });
+    expect([groupOf(own(h)), markOf(own(h)), turnOf(own(h))]).toEqual(['blocked', 'blocked', 'operator']);
+
+    // A reply resumes it and runs a turn; a later card puts it back in Blocked on you, not Ready for review.
+    h.act({ type: 'resumed', sessionId: id, launchId: 'launch-2' });
+    h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
+    expect(h.item(1)).toMatchObject({ status: 'running', readyAt: null });
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+    expect([groupOf(own(h)), markOf(own(h)), turnOf(own(h))]).toEqual(['blocked', 'question', 'operator']);
+    h.store.close();
+  });
+
+  it('leaves a session work item whose session ends without a card open, with no turn', () => {
+    const { h, id } = asking();
+
+    h.questionCards.delete(id);
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+    h.act({ type: 'session-ended', sessionId: id, cause: MESSAGES.holderStopped });
+    expect([h.status(1), markOf(own(h)), turnOf(own(h))]).toEqual(['running', 'idle', null]);
+    h.store.close();
+  });
+
   it('leaves the work item running with the Answer a question mark in Blocked on you, holding no slot, until the next message runs a turn', () => {
     const h = rig();
     const id = heldTask(h);
@@ -112,6 +196,25 @@ describe('a turn that ends with an unanswered question card', () => {
     // The child's end settles it as a run that ended without its report: dev:question offers review.
     h.act({ type: 'state-observed', sessionId: child, state: 'idle', detail: null });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without reporting review.' });
+  });
+
+  it("keeps a session work item on the operator's turn when its parent ends on an open card while a child works", () => {
+    const h = rig();
+    const start = h.act({ type: 'new-session', repoRoot: 'D:/folder' })[0] as Extract<FlowAction, { type: 'start-session' }>;
+    const parent = held(h, start);
+    const child = h.started(h.send({ type: 'child-start', sessionId: parent, prompt: 'Review.', harness: 'codex', label: 'Codex' }).actions[0], 'c1short');
+    const own = () => ({ ...row(h), session: true });
+
+    h.questionCards.add(parent);
+    h.act({ type: 'state-observed', sessionId: parent, state: 'idle', detail: null });
+    h.act({ type: 'stop-succeeded', sessionId: parent, reason: 'release' });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: null });
+
+    // The child's end leaves it blocked, so the unanswered card stays the operator's turn.
+    h.act({ type: 'state-observed', sessionId: child, state: 'idle', detail: null });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: null });
+    expect([groupOf(own()), turnOf(own())]).toEqual(['blocked', 'operator']);
+    h.store.close();
   });
 
   it('settles as before for a report, an unassigned ticket, or a server that reads no cards, and waits on a session work item\'s card too', () => {

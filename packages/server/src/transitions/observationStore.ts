@@ -1,6 +1,6 @@
 import type { SessionQueries } from '../db/sessions.js';
 import type { ChildResultQueries } from '../db/childResults.js';
-import { activeChild } from '@volant/domain/list/group';
+import { activeChild, QUESTION_CARD } from '@volant/domain/list/group';
 import type { LimitReading, Session, WorkItem } from '@volant/domain/model';
 import { itemHarness } from '@volant/domain/transitions/starts';
 import { adoptIdentity, childrenSettled, idleRelease, LIMIT_SKIPPED, ofLaunch, switchStale, switchStepped, limitAttempted, limitFound, limitTimeout, listedSession, modelSwitched, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
@@ -152,14 +152,24 @@ export function ended(store: ObservationStore, context: ObservationContext, sess
   } else if (session.outcome === 'done') {
     return;
   } else if (item.status === 'running') {
+    const own = settled(store, item).session;
+    const held = returnsToItsApproval(store, item);
+
+    // A session work item's session that ends without a report leaves it open for a resume, except while its question card waits: then it
+    // is blocked, still the operator's turn, even while a child works, since the parent's end has cleared the card's wait. The ended session
+    // passed here keeps the detail its end clears.
+    if (own && !held && session.stateDetail === QUESTION_CARD) {
+      block(store, context.now, item.id, null);
+      return;
+    }
+
     if (waitsOnChildren(store, item.id, session.id)) {
       return;
     }
 
-    if (returnsToItsApproval(store, item)) {
+    if (held) {
       restoreApproval(store, context.now, item.id, null);
-    } else if (!settled(store, item).session) {
-      // A session work item's session that ends without a report leaves it open for a resume.
+    } else if (!own) {
       endRun(store, context.now, item.id, session, false);
     }
   }

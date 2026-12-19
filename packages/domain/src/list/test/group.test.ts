@@ -132,6 +132,13 @@ describe('turnOf', () => {
     expect(turnOf(conversation)).toBeNull();
   });
 
+  it("gives a session work item whose turn ended on an unanswered question card to the operator, in Blocked on you", () => {
+    const conversation = { ...item('running'), session: true, sessions: [{ state: 'idle' as SessionState, stateDetail: QUESTION_CARD, outcome: null, view: view('idle') }], doneReason: null, approvalSends: false, approval: null, ticket: { snoozed: false } };
+
+    expect([groupOf(conversation), markOf(conversation), turnOf(conversation), needsYou(conversation)]).toEqual(['blocked', 'question', 'operator', true]);
+    expect(needsYou({ ...conversation, ticket: { snoozed: true } })).toBe(false);
+  });
+
   it('leaves an idle promptless standalone session without a turn until it runs a turn', () => {
     for (const state of ['idle', 'ended'] as const) {
       const conversation = { ...item('running', state), sessions: [{ state, outcome: null, promptless: true, view: view(state) }], doneReason: null, approvalSends: false, approval: null, ticket: { snoozed: false } };
