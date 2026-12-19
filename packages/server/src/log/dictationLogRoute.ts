@@ -1,12 +1,18 @@
-// The page's dictation ends in the server log: one line for each recognition that ended on a page, without its words, so the operator can see
-// in the log viewer why dictation stops; and one for each release of the microphone stream the page holds open between dictations on iPhone and iPad.
-import { DICTATION_END, MIC_RELEASED } from '@volant/shared/routes/logRoutes';
-import type { DictationEndLine, MicReleasedLine } from '@volant/shared/routes/logRoutes';
+// The page's lines in the server log, without words: one for each recognition that ended on a page, so the operator can see in the log viewer
+// why dictation stops; one for each release of the microphone stream the page holds open between dictations on iPhone and iPad; and one error
+// line for each error the page did not catch.
+import { DICTATION_END, MIC_RELEASED, PAGE_ERROR } from '@volant/shared/routes/logRoutes';
+import type { DictationEndLine, MicReleasedLine, PageErrorLine } from '@volant/shared/routes/logRoutes';
+import type { LogLevel } from '@volant/domain/contract/log';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 
-/** How many lines one page may log in {@link DICTATION_WINDOW_MS}; the rest of that time's lines are counted, then dropped. */
+/**
+ * How many dictation lines, and how many error lines, one page may log in {@link DICTATION_WINDOW_MS}; the rest of that time's lines are
+ * counted, then dropped. Each has its own count, so an error burst does not crowd out dictation lines.
+ */
 export const DICTATION_LINES = 30;
+export const PAGE_ERROR_LINES = 10;
 export const DICTATION_WINDOW_MS = 60_000;
 
 const seconds = (ms: number): string => `${(ms / 1_000).toFixed(1)}s`;
@@ -55,30 +61,46 @@ export function micReleasedLine(line: MicReleasedLine): string {
   ].join(' ');
 }
 
+/** The log line for an error the page did not catch. */
+export function pageErrorLine(line: PageErrorLine): string {
+  return [
+    `Page error: kind=${line.kind} name=${line.name}`,
+    `at=${line.frames.length === 0 ? 'none' : line.frames.join(',')}`,
+    `browser=${JSON.stringify(line.browser)}`,
+    `app=${line.installed ? 'installed' : 'browser'}`,
+    ...(line.lateMs >= 1_000 ? [`sentLate=${seconds(line.lateMs)}`] : []),
+  ].join(' ');
+}
+
 /**
- * `page-dictation-end` and `page-mic-released`: write a page's dictation end and microphone release to the server log, together at most
- * {@link DICTATION_LINES} a minute from each page.
+ * `page-dictation-end`, `page-mic-released` and `page-error`: write a page's dictation end and microphone release, together at most
+ * {@link DICTATION_LINES} a minute from each page, and its errors, at most {@link PAGE_ERROR_LINES} a minute, to the server log.
  */
-export function dictationLogRoutes(log: (line: string) => void, now: () => number): RouteHandler[] {
-  const windows = new Map<string, { from: number; lines: number }>();
-  /** Whether the page may log another line now. */
-  const admit = (key: string): boolean => {
-    const at = now();
+export function dictationLogRoutes(log: (line: string, level?: LogLevel) => void, now: () => number): RouteHandler[] {
+  /** Whether the page keyed `key` may log another line now, at most `limit` a window, saying the lines dropped once the window ends. */
+  const budget = (limit: number, dropped: (lines: number) => string) => {
+    const windows = new Map<string, { from: number; lines: number }>();
 
-    for (const [page, window] of windows) {
-      if (at - window.from >= DICTATION_WINDOW_MS) {
-        if (window.lines > DICTATION_LINES) log(`Dictation ended: ${window.lines - DICTATION_LINES} more lines from one page were not logged`);
-        windows.delete(page);
+    return (key: string): boolean => {
+      const at = now();
+
+      for (const [page, window] of windows) {
+        if (at - window.from >= DICTATION_WINDOW_MS) {
+          if (window.lines > limit) log(dropped(window.lines - limit), 'warn');
+          windows.delete(page);
+        }
       }
-    }
 
-    const window = windows.get(key) ?? { from: at, lines: 0 };
+      const window = windows.get(key) ?? { from: at, lines: 0 };
 
-    windows.set(key, window);
-    window.lines++;
+      windows.set(key, window);
+      window.lines++;
 
-    return window.lines <= DICTATION_LINES;
+      return window.lines <= limit;
+    };
   };
+  const admit = budget(DICTATION_LINES, (lines) => `Dictation ended: ${lines} more lines from one page were not logged`);
+  const admitError = budget(PAGE_ERROR_LINES, (lines) => `Page error: ${lines} more errors from one page were not logged`);
 
   return [
     handleRoute(DICTATION_END, async (line, { key }) => {
@@ -89,6 +111,11 @@ export function dictationLogRoutes(log: (line: string) => void, now: () => numbe
     handleRoute(MIC_RELEASED, async (line, { key }) => {
       if (!admit(key)) return { status: 200, body: { logged: false } };
       log(micReleasedLine(line));
+      return { status: 200, body: { logged: true } };
+    }),
+    handleRoute(PAGE_ERROR, async (line, { key }) => {
+      if (!admitError(key)) return { status: 200, body: { logged: false } };
+      log(pageErrorLine(line), 'error');
       return { status: 200, body: { logged: true } };
     }),
   ];

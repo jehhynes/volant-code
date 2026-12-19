@@ -2,11 +2,12 @@
 // recognition listens at a time (`MicGroup`), on iPhone and iPad with the microphone stream held open between dictations (heldMicrophone.ts),
 // and each end goes to the server log as one line without its words (`page-dictation-end`), so the operator can see why dictation stops, as
 // does each release of the held stream (`page-mic-released`). A line the page cannot send yet waits, up to `DICTATION_LOG_WAITING`, for the
-// connection.
+// connection (pageLog.ts).
 import { DICTATION_BROWSER_CHARS, DICTATION_END, MIC_RELEASED } from '@volant/shared/routes/logRoutes';
 import type { DictationEndLine, MicReleasedLine } from '@volant/shared/routes/logRoutes';
 import type { Route } from '@volant/shared/routes/route';
-import type { Called } from '../connection/call.js';
+import { logQueue, MAX_LATE_MS } from '../shell/pageLog.js';
+import type { Logged } from '../shell/pageLog.js';
 import { MicGroup } from './dictation.js';
 import type { DictationEnd } from './dictation.js';
 import { heldMicrophone } from './heldMicrophone.js';
@@ -17,8 +18,6 @@ export type MicName = DictationEndLine['mic'];
 /** How many lines wait for the connection; the oldest goes first. */
 export const DICTATION_LOG_WAITING = 20;
 
-/** The longest wait the log line can say. */
-const MAX_LATE_MS = 86_400_000;
 /** The longest distance the log line can say. */
 const MAX_PX = 100_000;
 
@@ -28,8 +27,6 @@ export interface VoiceBrowser {
   readonly onLine: boolean;
   readonly userAgentData?: { readonly brands?: ReadonlyArray<{ brand: string; version: string }>; readonly mobile?: boolean } | undefined;
 }
-
-type Logged = Promise<Called<{ logged: boolean }, { status: number; body: Record<string, unknown> }>>;
 
 export interface PageVoicePorts {
   callRoute<Line extends DictationEndLine | MicReleasedLine>(route: Route<Line, { logged: boolean }>, input: Line): Logged;
@@ -79,41 +76,8 @@ export interface PageVoice {
 export const quietVoice = (): PageVoice => ({ mics: new MicGroup(), microphone: null, report: () => {} });
 
 export function pageVoice({ callRoute, connection, installed, now, browser, document, held = null }: PageVoicePorts, signal: AbortSignal): PageVoice {
-  /** Each line waiting, which `send` sends saying how late it is. */
-  const waiting: Array<{ send(lateMs: number): Logged; at: number }> = [];
-  let sending = false;
-
-  /** Sends the oldest line waiting, then the next; a line the server did not get waits for the connection's next change. */
-  const send = (): void => {
-    const next = waiting[0];
-
-    if (sending || next === undefined || !connection.connected() || signal.aborted) {
-      return;
-    }
-
-    sending = true;
-    void next.send(Math.min(Math.max(0, now() - next.at), MAX_LATE_MS)).then((answer) => {
-      sending = false;
-
-      if ('failed' in answer && answer.failed.status === 0) {
-        return;
-      }
-
-      // Taken, or refused, which a try again would not change.
-      if (waiting[0] === next) waiting.shift();
-      send();
-    });
-  };
-
-  /** Adds a line to send, the oldest dropped past {@link DICTATION_LOG_WAITING}. */
-  const add = (line: { send(lateMs: number): Logged; at: number }): void => {
-    waiting.push(line);
-    if (waiting.length > DICTATION_LOG_WAITING) waiting.shift();
-    send();
-  };
+  const add = logQueue({ connection, now }, DICTATION_LOG_WAITING, signal);
   const clamp = (ms: number): number => Math.min(Math.max(0, Math.round(ms)), MAX_LATE_MS);
-
-  signal.addEventListener('abort', connection.subscribe(send));
 
   const microphone =
     held === null
@@ -126,7 +90,7 @@ export function pageVoice({ callRoute, connection, installed, now, browser, docu
             released: (reason, heldMs, dictations) => {
               const line = { reason: codeOf(reason), heldMs: clamp(heldMs), dictations: Math.min(dictations, 100_000), browser: browserName(browser), installed: installed() };
 
-              add({ send: (lateMs) => callRoute(MIC_RELEASED, { ...line, lateMs }), at: now() });
+              add((lateMs) => callRoute(MIC_RELEASED, { ...line, lateMs }));
             },
           },
           signal,
@@ -162,7 +126,7 @@ export function pageVoice({ callRoute, connection, installed, now, browser, docu
         connection: codeOf(connection.state()),
       };
 
-      add({ send: (lateMs) => callRoute(DICTATION_END, { ...line, lateMs }), at: now() });
+      add((lateMs) => callRoute(DICTATION_END, { ...line, lateMs }));
     },
   };
 }

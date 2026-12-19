@@ -27,6 +27,7 @@ import { conversationKind as newConversationKind } from '../conversation/convers
 import { cardDictation } from '../conversation/cardDictation.js';
 import { dictationRecognition, onIos } from '../conversation/dictation.js';
 import { pageVoice } from '../conversation/pageVoice.js';
+import { pageErrors } from './pageErrors.js';
 import { earlierItems } from '../conversation/earlierItems.js';
 import { holdToTalk, PORTRAIT_QUERY, TOUCH_QUERY } from '../conversation/holdToTalk.js';
 import { cardsSending, interactions } from '../conversation/interactions.js';
@@ -395,10 +396,12 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const earlier = earlierItems(callRoute, link, session);
   const cards = cardLinks(store, panel, session, link, tabs, earlier);
   // The page's three mics (pageVoice.ts): one recognition at a time, on iPhone and iPad with the microphone held open between dictations, and
-  // each end in the server log.
+  // each end in the server log. The page's log lines, its errors' too (pageErrors.ts), go to its own environment, whichever is shown.
   const media = navigator.mediaDevices as MediaDevices | undefined;
   const heldMic = onIos(navigator) && typeof media?.getUserMedia === 'function' ? { getUserMedia: (constraints: { audio: true }) => media.getUserMedia(constraints), window } : null;
-  const voice = pageVoice({ callRoute, connection: link, installed: standalone, now: () => deps.now(), browser: navigator, document, held: heldMic }, signal);
+  const voice = pageVoice({ callRoute: own.callRoute, connection: own.link, installed: standalone, now: () => deps.now(), browser: navigator, document, held: heldMic }, signal);
+
+  pageErrors({ callRoute: own.callRoute, connection: own.link, installed: standalone, now: () => deps.now(), browser: navigator, window }, signal);
   const composer = composerFeature(
     { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp }, signal, voice },
     {
