@@ -30,6 +30,8 @@ export interface RosterDeps {
   activity: Pick<Activity, 'run'>;
   track: Track;
   send(event: FlowEvent): void;
+  /** When the state the flow last observed for the session changed (`FlowRunner.observedRevision`). */
+  observedRevision(sessionId: string): number;
   /** Runs a release's stop, as the flow runs a stop action. */
   stop(action: StopSession): Promise<void>;
   /** Whether the server stopped, so a read in flight sends nothing more. */
@@ -80,9 +82,12 @@ export class Roster {
 
     this.reading = this.deps.activity
       .run('the session roster is being read', async () => {
+        let first = true;
+
         do {
           this.again = false;
-          await this.readSessions();
+          await this.readSessions(first);
+          first = false;
           if (!this.deps.stopped()) await this.deps.held.read();
         } while (this.again);
       })
@@ -143,7 +148,8 @@ export class Roster {
     }
   }
 
-  private async readSessions(): Promise<void> {
+  /** Reads the started sessions once; `first` says whether a session observed again during this read may read it once more at once. */
+  private async readSessions(first: boolean): Promise<void> {
     const { sessions: store, lanes } = this.deps;
     // Awaited only when a start is unsettled, so a read with none reaches the runners in the same tick.
     const retried = this.deps.starts.retry();
@@ -171,11 +177,13 @@ export class Roster {
     const lost: string[] = [];
     const idle: string[] = [];
     const idleSince: Record<string, number> = {};
-    // A question reported while the reads ran makes their result stale for that session, which the next read decides. A held session
-    // resumed, or being resumed, meanwhile is left to the next timed read and its markers. Checked once all harnesses' reads are done,
-    // since the event applies them together.
-    const marks = (session: Session | null) => session?.question?.id ?? '';
-    const asked = new Map(sessions.map((session) => [session.id, marks(session)]));
+    // A question reported while the reads ran makes their result stale for that session, which the next read decides. So does a state the
+    // flow took in meanwhile, as a marker of a turn that started, since the harness may have answered before it: a state it applied, a turn
+    // end it holds back until the conversation is read, or a new turn that dropped such a held turn end. A held session resumed, or being resumed, meanwhile is left to the next timed
+    // read and its markers. Checked once all harnesses' reads are done, since the event applies them together.
+    const questions = (session: Session | null) => session?.question?.id ?? '';
+    const states = (session: Session | null) => (session === null ? '' : `${this.deps.observedRevision(session.id)} ${session.state} ${session.stateDetail ?? ''} ${session.stateAt}`);
+    const asked = new Map(sessions.map((session) => [session.id, { question: questions(session), state: states(session) }]));
     const endedBefore = new Set(sessions.filter((session) => session.state === 'ended').map((session) => session.id));
 
     // Read together, so no harness's read, such as Claude's with the limit it attaches to a turn end, waits for another's to start.
@@ -200,17 +208,15 @@ export class Roster {
       checked.push(...own.filter((session) => !read.unobserved.includes(session.id)).map((session) => session.id));
     }
 
-    const stale = new Set(sessions.filter((session) => marks(store.session(session.id)) !== asked.get(session.id)).map((session) => session.id));
-
-    if (stale.size > 0) {
-      this.again = true;
-    }
-
     // A session that ended during the read, as by Stop, was read live before its end, so the read says nothing about it.
-    for (const session of sessions) {
-      if (!stillAsked(checks.get(session.id)!, store.session(session.id), session)) {
-        stale.add(session.id);
-      }
+    const gone = new Set(sessions.filter((session) => !stillAsked(checks.get(session.id)!, store.session(session.id), session)).map((session) => session.id));
+    const questioned = sessions.filter((session) => questions(store.session(session.id)) !== asked.get(session.id)!.question);
+    const observedAgain = sessions.filter((session) => !gone.has(session.id) && states(store.session(session.id)) !== asked.get(session.id)!.state);
+    const stale = new Set([...gone, ...questioned.map((session) => session.id), ...observedAgain.map((session) => session.id)]);
+
+    // A session observed again reads once more at once; one that keeps changing waits for the next timed read rather than holding this one.
+    if (questioned.length > 0 || (first && observedAgain.length > 0)) {
+      this.again = true;
     }
 
     const fresh = checked.filter((id) => !stale.has(id));

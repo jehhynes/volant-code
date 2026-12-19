@@ -159,6 +159,52 @@ describe('Code Mode sessions', () => {
     services.stop();
   });
 
+  it("drops a held turn end once the next turn started and ended, though the store shows the state it was held in", async () => {
+    const { services, activity, store } = setup(config({ harnesses: { claude: { codeMode: true } } }), () => T0, { codeMode: fakeRunner() });
+
+    services.flow.send({ type: 'new-session', prompt: 'held', repoRoot: 'D:/git/widgets' });
+    await activity.settled();
+    const id = store.sessions.activeSessions()[0]!.id;
+    const release: Array<() => void> = [];
+    services.flow.setConversationReader({ read: () => {}, catchUp: () => new Promise<void>((resolve) => void release.push(resolve)) });
+    const turn = () => new Promise((resolve) => setImmediate(resolve));
+
+    // Turn A ends, turn B starts and ends while A's conversation read waits; the store still shows A running.
+    services.flow.send({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+    services.flow.send({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
+    services.flow.send({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+    const { stateAt } = store.sessions.session(id)!;
+    release[0]!();
+    await turn();
+    expect(store.sessions.session(id)).toMatchObject({ state: 'running', stateAt });
+    release[1]!();
+    await activity.settled();
+    expect(store.sessions.session(id)?.state).toBe('idle');
+    services.stop();
+  });
+
+  it('counts each change of the state it observed, also one the store does not show yet, and no repeat', async () => {
+    const { services, activity, store } = setup(config({ harnesses: { claude: { codeMode: true } } }), () => T0, { codeMode: fakeRunner() });
+
+    services.flow.send({ type: 'new-session', prompt: 'held', repoRoot: 'D:/git/widgets' });
+    await activity.settled();
+    const id = store.sessions.activeSessions()[0]!.id;
+    services.flow.setConversationReader({ read: () => {}, catchUp: () => new Promise<void>(() => {}) });
+
+    services.flow.send({ type: 'state-observed', sessionId: id, state: 'waiting', detail: null });
+    const waiting = services.flow.observedRevision(id);
+    services.flow.send({ type: 'state-observed', sessionId: id, state: 'waiting', detail: null });
+    expect(services.flow.observedRevision(id)).toBe(waiting);
+    // A held turn end, and the new turn that drops it, leave the store as it was.
+    services.flow.send({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+    const held = services.flow.observedRevision(id);
+    services.flow.send({ type: 'state-observed', sessionId: id, state: 'waiting', detail: null });
+    expect(store.sessions.session(id)?.state).toBe('waiting');
+    expect(held).toBeGreaterThan(waiting);
+    expect(services.flow.observedRevision(id)).toBeGreaterThan(held);
+    services.stop();
+  });
+
   it("settles each held session of a roster read once its own read is in, and drops one whose next turn started meanwhile", async () => {
     const { services, activity, store } = setup(config({ harnesses: { claude: { codeMode: true } } }), () => T0, { codeMode: fakeRunner() });
 

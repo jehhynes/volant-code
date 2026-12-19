@@ -14,7 +14,7 @@ function session(id: string, patch: Partial<Session> = {}): Session {
  * The roster over stored sessions of one harness, `acme`, whose read `observe` answers, built from its declared ports alone; `leftOut` says which
  * sessions the lanes hold reads off, as one whose late start a Stop ran for.
  */
-function roster(stored: Map<string, Session>, observe: (sessions: Session[]) => Promise<Observations>, leftOut: (sessionId: string) => boolean = () => false) {
+function roster(stored: Map<string, Session>, observe: (sessions: Session[]) => Promise<Observations>, leftOut: (sessionId: string) => boolean = () => false, revisions = new Map<string, number>()) {
   const harnesses = registry<Pick<HarnessKind, 'observe' | 'stopTarget'>>();
   const sent: FlowEvent[] = [];
   let reads = 0;
@@ -32,6 +32,7 @@ function roster(stored: Map<string, Session>, observe: (sessions: Session[]) => 
     activity: new Activity(),
     track: () => {},
     send: (event) => sent.push(event),
+    observedRevision: (id) => revisions.get(id) ?? 0,
     stop: async () => {},
     stopped: () => false,
     log: () => {},
@@ -146,6 +147,69 @@ describe('the session roster', () => {
     expect(r.sent).toEqual([
       { type: 'roster', sessions: [{ sessionId: 's1', state: 'idle', detail: null }], checked: ['s1'] },
       { type: 'roster', sessions: [{ sessionId: 's1', state: 'idle', detail: null }, { sessionId: 's2', state: 'idle', detail: null }], checked: ['s1', 's2'] },
+    ]);
+  });
+
+  it.each([
+    ['state', { state: 'idle' }],
+    ['detail', { stateDetail: 'permission prompt' }],
+    ['state time', { stateAt: 20 }],
+  ] as const)('leaves out a session whose %s changed while its harness read it, and reads it once more', async (_name, patch) => {
+    const stored = new Map([['s1', session('s1', { stateAt: 10, stateDetail: null })], ['s2', session('s2', { stateAt: 10, stateDetail: null })]]);
+    let first = true;
+    const r = roster(stored, async (sessions) => {
+      if (first) {
+        first = false;
+        stored.set('s2', { ...stored.get('s2')!, ...patch });
+      }
+
+      return observed(sessions);
+    });
+
+    await r.read.read();
+    expect(r.reads()).toBe(2);
+    expect(r.sent).toEqual([
+      { type: 'roster', sessions: [{ sessionId: 's1', state: 'idle', detail: null }], checked: ['s1'] },
+      { type: 'roster', sessions: [{ sessionId: 's1', state: 'idle', detail: null }, { sessionId: 's2', state: 'idle', detail: null }], checked: ['s1', 's2'] },
+    ]);
+  });
+
+  it('leaves out a session the flow took a state in for while its harness read it, though the store does not show it yet, as a deferred turn end', async () => {
+    const stored = new Map([['s1', session('s1')]]);
+    const revisions = new Map([['s1', 1]]);
+    let first = true;
+    const r = roster(
+      stored,
+      async (sessions) => {
+        if (first) {
+          first = false;
+          revisions.set('s1', 2);
+        }
+
+        return observed(sessions);
+      },
+      undefined,
+      revisions,
+    );
+
+    await r.read.read();
+    expect(r.sent).toEqual([{ type: 'roster', sessions: [{ sessionId: 's1', state: 'idle', detail: null }], checked: ['s1'] }]);
+    expect(r.reads()).toBe(2);
+  });
+
+  it('reads a session observed again on every read once more at once, then leaves it to the next timed read', async () => {
+    const stored = new Map([['s1', session('s1')], ['s2', session('s2', { stateAt: 0 })]]);
+    const r = roster(stored, async (sessions) => {
+      stored.set('s2', { ...stored.get('s2')!, stateAt: stored.get('s2')!.stateAt + 1 });
+
+      return observed(sessions);
+    });
+
+    await r.read.read();
+    expect(r.reads()).toBe(2);
+    expect(r.sent).toEqual([
+      { type: 'roster', sessions: [{ sessionId: 's1', state: 'idle', detail: null }], checked: ['s1'] },
+      { type: 'roster', sessions: [{ sessionId: 's1', state: 'idle', detail: null }], checked: ['s1'] },
     ]);
   });
 

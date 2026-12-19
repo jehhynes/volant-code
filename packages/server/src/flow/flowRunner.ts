@@ -87,6 +87,9 @@ export class FlowRunner {
   private conversation: ConversationReader = { read: () => {}, catchUp: () => null };
   /** The state each live session's latest marker or roster entry showed, so a held turn end yields to a later state, such as its next turn (`deferTurnEnds`); `apply` drops a session once it ends. */
   private readonly observed = new Map<string, SessionState>();
+  /** When the state the flow last observed for each live session changed, in the order of the changes (`observedRevision`). */
+  private readonly revisions = new Map<string, number>();
+  private revision = 0;
   /** New session in this work item…'s waits on the sessions in a turn it stopped. */
   private readonly stopWaits = new Set<{ sessionId: string; settle(failure: string | null): void }>();
 
@@ -109,12 +112,22 @@ export class FlowRunner {
    */
   send(event: FlowEvent, done?: (result: FlowResult) => void): FlowResult {
     for (const { sessionId, state } of event.type === 'state-observed' ? [event] : event.type === 'roster' ? event.sessions : []) {
+      if (this.observed.get(sessionId) !== state) this.revisions.set(sessionId, ++this.revision);
       this.observed.set(sessionId, state);
     }
 
     const now = this.deferTurnEnds(event);
 
     return now === null ? { actions: [], refused: null } : this.apply(now, done);
+  }
+
+  /**
+   * When the state the flow last observed for the session, by a marker or a roster entry, last changed; 0 for never. A read asked before then
+   * is older than that state, even one the store does not show, as a turn end held back (`deferTurnEnds`) or a new turn that dropped it
+   * (`Roster`). A repeat of the same state, as an ignored marker sent again, changes nothing.
+   */
+  observedRevision(sessionId: string): number {
+    return this.revisions.get(sessionId) ?? 0;
   }
 
   /**
@@ -326,6 +339,7 @@ export class FlowRunner {
 
     for (const [id, read] of reads) {
       const { state, stateAt } = store.sessions.session(id)!;
+      const revision = this.observedRevision(id);
       const held: FlowEvent = event.type === 'roster' ? { type: 'roster', sessions: event.sessions.filter((entry) => entry.sessionId === id), checked: [id] } : event;
 
       this.deps.track('conversations are being read', () =>
@@ -338,7 +352,8 @@ export class FlowRunner {
 
             const now = store.sessions.session(id);
 
-            if (now !== null && now.state === state && now.stateAt === stateAt && this.observed.get(id) === 'idle') {
+            // A later state, even one the store does not show, as a next turn whose own end is held too, drops it.
+            if (now !== null && now.state === state && now.stateAt === stateAt && this.observedRevision(id) === revision) {
               this.apply(held);
             }
           }),
@@ -419,7 +434,10 @@ export class FlowRunner {
     for (const id of this.observed.keys()) {
       const session = store.sessions.session(id);
 
-      if (session === null || session.state === 'ended') this.observed.delete(id);
+      if (session === null || session.state === 'ended') {
+        this.observed.delete(id);
+        this.revisions.delete(id);
+      }
     }
 
     // The event is in the store, so an action a pause for a restart holds back runs once the server resumes, as after a failed handover.
