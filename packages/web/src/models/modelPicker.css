@@ -86,17 +86,19 @@
   & .mp-level-value { color: var(--vc-muted); }
 }
 .mp-spin { color: var(--vc-muted); }
-.mp-dots { display: inline-flex; align-items: center; border-radius: var(--vc-radius-capsule);
+.mp-dots { --mp-track: 24px; display: inline-flex; align-items: center; border-radius: var(--vc-radius-capsule);
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 2px; }
   &[aria-disabled="true"] { opacity: 0.5; }
-  /* The dots from the first through the chosen one sit on one rounded track: a higher level includes the lower ones. */
-  & button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: none; background: transparent; cursor: pointer;
-    &::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--vc-muted); }
-    &.in { background: color-mix(in srgb, var(--vc-foreground) 12%, transparent); }
-    &.in.first { border-radius: var(--vc-radius-capsule) 0 0 var(--vc-radius-capsule); }
-    &.on { border-radius: 0 var(--vc-radius-capsule) var(--vc-radius-capsule) 0; &::after { width: 12px; height: 12px; background: var(--vc-foreground); } }
-    &.first.on { border-radius: var(--vc-radius-capsule); }
-    @media (hover: hover) { &:hover:not(.on)::after { background: var(--vc-foreground); } &:hover:not(.in) { background: var(--vc-hover); border-radius: 50%; } }
+  /* The dots from the first through the chosen one sit on one rounded track (::before), a higher level including the lower ones; the track
+     is --mp-track tall, thinner than a phone's 44 px button around it. */
+  & button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 24px; padding: 0; border: none; background: transparent; cursor: pointer;
+    &::before { content: ""; position: absolute; top: 50%; right: 0; left: 0; height: var(--mp-track); transform: translateY(-50%); }
+    &::after { content: ""; position: relative; width: 5px; height: 5px; border-radius: 50%; background: var(--vc-muted); }
+    &.in::before { background: color-mix(in srgb, var(--vc-foreground) 12%, transparent); }
+    &.in.first::before { border-radius: var(--vc-radius-capsule) 0 0 var(--vc-radius-capsule); }
+    &.on { &::before { border-radius: 0 var(--vc-radius-capsule) var(--vc-radius-capsule) 0; } &::after { width: 12px; height: 12px; background: var(--vc-foreground); } }
+    &.first.on::before { border-radius: var(--vc-radius-capsule); }
+    @media (hover: hover) { &:hover:not(.on)::after { background: var(--vc-foreground); } &:hover:not(.in)::before { background: var(--vc-hover); border-radius: var(--vc-radius-capsule); } }
   }
   &[aria-disabled="true"] button { cursor: default; }
 }
@@ -126,21 +128,18 @@
 .mp-flyout-title { margin: 0; padding: var(--vc-space) calc(var(--vc-space) * 1.5) var(--vc-space) calc(var(--vc-space) * 2.5); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 /* During a turn nothing takes a pick: the rows read muted, the chosen one as it is. */
 .mp-frozen-on .mp-main .mp-row:not(.chosen) { opacity: 0.55; }
-/* On a phone each level is a 44 px square touch target; Effort's dots wrap under its label where the rail beside them leaves no more room,
-   extreme levels included. */
+/* On a phone each level is a 40 × 44 px touch target around a 28 px track; Effort's dots wrap under its label where the rail beside them
+   leaves no more room, extreme levels included. */
 .mp-sheet .mp-level { flex-wrap: wrap; row-gap: var(--vc-space); }
-.mp-sheet .mp-dots { flex: none; border-radius: var(--vc-radius-capsule);
-  & button { flex: none; width: 44px; height: 44px;
-    &.in.first { border-radius: var(--vc-radius-capsule) 0 0 var(--vc-radius-capsule); }
-    &.on { border-radius: 0 var(--vc-radius-capsule) var(--vc-radius-capsule) 0; &::after { width: 14px; height: 14px; } }
-    &.first.on { border-radius: var(--vc-radius-capsule); }
-    &::after { width: 5px; height: 5px; }
-  }
+.mp-sheet .mp-dots { --mp-track: 28px; flex: none;
+  & button { flex: none; width: 40px; height: 44px; }
 }
 /* Forced colours drop fills: the track is outlined and the dots keep system colours, the chosen one in Highlight. */
 @media (forced-colors: active) {
   .mp-dots button {
-    &.in { border: 1px solid ButtonText; border-width: 1px 0; &.first { border-left-width: 1px; } &.on { border-right-width: 1px; } }
+    &.in::before { border: 1px solid ButtonText; border-width: 1px 0; }
+    &.in.first::before { border-left-width: 1px; }
+    &.in.on::before { border-right-width: 1px; }
     &::after { forced-color-adjust: none; background: ButtonText; }
     &.on::after { background: Highlight; }
   }
