@@ -38,6 +38,8 @@ import { questionIndex } from '../conversation/questions.js';
 import { useServicesHome, T0, home, playbook, writeMarker, PLAYBOOKS, config, ok, fail, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './servicesFixtures.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { LINK_KINDS } from './linkKinds.js';
+import { ChildResults } from '../conversation/childResults.js';
+import { RESULT_SETTLE_MS } from '@volant/domain/conversation/childResults';
 import { WORK_ACTIONS } from './workActions.js';
 import { claudeService } from './claudeService.js';
 
@@ -1092,5 +1094,118 @@ describe('stop through a harness registered at run time', () => {
     expect(h.store.sessions.session('s9')).toMatchObject({ state: 'running' });
     expect(h.store.work.workItem(1)).toMatchObject({ error: 'Stop failed: gone is not a harness.' });
     h.services.stop();
+  });
+});
+
+describe('a Codex child whose turn starts while the roster reads it', () => {
+  it("ends its parent's result at the turn's end with the reply, not at the roster read's older idle", async () => {
+    let clock = T0;
+    let status = 'idle';
+    let holdRead = false;
+    let answerRead = (): void => undefined;
+    let store: Store | null = null;
+    let services: Services | null = null;
+    let deliver = (_message: Json): void => undefined;
+    const reads: string[] = [];
+    // A thread/read the test holds answers with the status from when it was asked, as Codex's read from before the turn started.
+    const answers: Record<string, () => Json | Promise<Json>> = {
+      initialize: () => ({}),
+      'thread/start': () => ({ thread: { id: 'c1-thread' } }),
+      'thread/name/set': () => ({}),
+      'turn/start': () => ({ turn: { id: 't1', status: 'inProgress' } }),
+      'thread/read': () => {
+        const answer = { thread: { id: 'c1-thread', status: { type: status } } };
+        reads.push(status);
+        if (!holdRead) return answer;
+        holdRead = false;
+        return new Promise((resolve) => { answerRead = () => resolve(answer); });
+      },
+      'thread/turns/list': () => ({ data: [] }),
+    };
+    const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => {
+      deliver = receive;
+      return {
+        close: () => {},
+        ping: async () => true,
+        send(message) {
+          if (message['id'] === undefined || message['method'] === undefined) return;
+          const answer = answers[String(message['method'])];
+          void Promise.resolve(answer === undefined ? null : answer()).then((result) => receive(result === null ? { id: message['id'], error: { code: -32601, message: 'unexpected' } } : { id: message['id'], result }));
+        },
+      };
+    } });
+    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail) => { services!.flow.send({ type: 'state-observed', sessionId, state, detail }); }, now: () => clock });
+    const h = setup(config({ harness: 'codex' }), () => clock, { codexAppServer });
+    store = h.store;
+    services = h.services;
+    h.services.flow.setConversationReader({ read: () => {}, catchUp: () => null });
+    h.services.flow.send({ type: 'new-session', prompt: 'Review it', repoRoot: join(home, 'repo') });
+    await h.activity.settled();
+    const child = h.store.sessions.session('s1')!;
+    // s1 is the child of the work item's parent session p1, its first turn done; no harness reads p1 here.
+    const { currentAt: _currentAt, currents: _currents, ...row } = child;
+    h.store.sessions.insertSession({ ...row, id: 'p1', harness: 'unread', nativeSessionId: 'thread-p1', kind: 'task', state: 'running', startedAt: T0 + 1 });
+    h.store.sessions.updateSession('s1', { kind: 'child', parentId: 'p1' });
+    deliver({ method: 'turn/started', params: { threadId: 'c1-thread', turn: { id: 't1', status: 'inProgress' } } });
+    deliver({ method: 'turn/completed', params: { threadId: 'c1-thread', turn: { id: 't1', status: 'completed' } } });
+    await h.activity.settled();
+    expect(h.store.sessions.session('s1')?.state).toBe('idle');
+
+    const sent: string[] = [];
+    const later: Array<() => void> = [];
+    const results = new ChildResults({
+      results: h.store.results,
+      sessions: h.store.sessions,
+      work: h.store.work,
+      conversations: h.store.conversations,
+      harnessLabel: (harness) => (harness === 'codex' ? 'Codex' : 'Claude'),
+      message: (_from, _to, text) => (sent.push(text), { queued: false, id: `m-${sent.length}` }),
+      note: () => {},
+      folder: join(home, 'results'),
+      writeFile: () => {},
+      now: () => clock,
+      later: (_ms, check) => void later.push(check),
+      settle: () => {},
+      log: () => {},
+    });
+    /** The result checks run after the turn end stood `RESULT_SETTLE_MS`, as the server's change listener and timer run them. */
+    const stood = () => {
+      results.check();
+      clock += RESULT_SETTLE_MS;
+      for (const check of later.splice(0)) check();
+      results.check();
+    };
+
+    // The timed roster read asks for the thread's state before the parent's message starts a turn.
+    clock += 1_000;
+    holdRead = true;
+    const read = h.services.roster.read();
+    await vi.waitFor(() => expect(reads).toHaveLength(1), { interval: 1 });
+
+    clock += 100;
+    h.store.conversations.addMessage({ id: 'm1', sessionId: 's1', workItemId: child.workItemId, at: clock, origin: 'typed', text: '[from parent Codex session p1]\nRound 2', transcriptUuid: null, provisional: false, withdrawn: false, delivery: 'sent', error: null, opId: 'm1', pastedAt: clock, fromSession: 'p1' });
+    results.opened('s1', 'p1', 'm1');
+    status = 'active';
+    // The marker applies at once; the services' activity waits for the held read.
+    deliver({ method: 'turn/started', params: { threadId: 'c1-thread', turn: { id: 't2', status: 'inProgress' } } });
+    expect(h.store.sessions.session('s1')?.state).toBe('running');
+
+    // The read answers with the idle state from before the turn.
+    clock += 100;
+    answerRead();
+    await read;
+    await h.activity.settled();
+    expect(h.store.sessions.session('s1')?.state).toBe('running');
+    stood();
+    expect(sent).toEqual([]);
+
+    clock += 10_000;
+    h.store.conversations.addReply({ id: 'r1', sessionId: 's1', workItemId: child.workItemId, at: clock, kind: 'reply', answers: null, opening: 'No findings.', source: 'transcript', withdrawn: false, transcriptUuid: 'r1' });
+    status = 'idle';
+    deliver({ method: 'turn/completed', params: { threadId: 'c1-thread', turn: { id: 't2', status: 'completed' } } });
+    await h.activity.settled();
+    stood();
+    expect(sent).toEqual(['[from child Codex session s1] finished:\nNo findings.']);
+    h.services.stop(); h.store.close(); appServer.close();
   });
 });
