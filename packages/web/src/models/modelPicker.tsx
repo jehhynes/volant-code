@@ -264,7 +264,6 @@ function LevelRow({ level }: { level: Level }) {
   );
 }
 
-/** Speed at the bar's left: a segment per tier, as Standard | Fast, the chosen one pressed and a faster one marked with a bolt. */
 /** A speed's icon: play triangles, one for the standard speed and one more for each faster tier, as fast-forward, up to three. */
 function SpeedIcon({ rank }: { rank: number }) {
   const paths = ['M4 3l8 5-8 5z', 'M1 3l7 5-7 5zM8 3l7 5-7 5z', 'M.5 4l5 4-5 4zM5.5 4l5 4-5 4zM10.5 4l5 4-5 4z'];
@@ -542,7 +541,6 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
                     >
                       <span class="mp-tick">{on ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}</span>
                       <span class="mp-name">{model.label}</span>
-                      <span class="mp-sub">{windowOf(model)}</span>
                     </div>
                   );
                 })}
@@ -563,6 +561,58 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
             </p>
           )}
         </div>
+        {speedLevel === null || flyout !== 'speed' ? null : (
+          <div ref={flyoutBox} class="mp-flyout mp-speed-flyout" role="group" aria-label="Speed">
+            <p class="mp-flyout-title">Speed</p>
+            {speedLevel.choices.map((one, rank) => {
+              const on = one.value === speedLevel.chosen;
+              return (
+                <div
+                  class={`mp-row mp-mode${on ? ' chosen' : ''}`}
+                  role="menuitemradio"
+                  aria-checked={on}
+                  aria-disabled={speedLevel.blocked ? 'true' : undefined}
+                  tabIndex={-1}
+                  data-action="speed"
+                  data-value={one.value}
+                  onClick={() => pickSpeed(one.value)}
+                  onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget && (event.preventDefault(), pickSpeed(one.value))}
+                >
+                  <span class="mp-tick">{on ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}</span>
+                  <SpeedIcon rank={rank} />
+                  <span class="mp-name">{one.text}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {modes === undefined || flyout !== 'modes' ? null : (
+          <div ref={flyoutBox} class="mp-flyout" role="group" aria-label="Permissions">
+            <p class="mp-flyout-title">Permissions</p>
+            {modes.choices.map((one) => {
+              const on = one.value === modes.chosen;
+              return (
+                <div
+                  class={`mp-row mp-mode${on ? ' chosen' : ''}${one.bypass === true ? ' warn' : ''}`}
+                  role="menuitemradio"
+                  aria-checked={on}
+                  aria-disabled={modeOff ? 'true' : undefined}
+                  data-tip={modes.blocked}
+                  tabIndex={-1}
+                  data-action="permission-mode"
+                  data-mode={one.value}
+                  onClick={() => pickMode(one)}
+                  onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget && (event.preventDefault(), pickMode(one))}
+                >
+                  <span class="mp-tick">{on ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}</span>
+                  <ModeIcon choice={one} />
+                  <span class="mp-name">{one.label}</span>
+                </div>
+              );
+            })}
+            {modes.blocked === undefined ? null : <p class="mp-note">{modes.blocked}</p>}
+          </div>
+        )}
       </div>
       {speedLevel === null && modes === undefined ? null : (
         <div class="mp-foot">
@@ -602,67 +652,8 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
               <span class="codicon codicon-chevron-up" aria-hidden="true"></span>
             </button>
           )}
-          {speedLevel === null || flyout !== 'speed' ? null : (
-            <div ref={flyoutBox} class="mp-flyout mp-speed-flyout" role="group" aria-label="Speed">
-              <p class="mp-flyout-title">Speed</p>
-              {speedLevel.choices.map((one, rank) => {
-                const on = one.value === speedLevel.chosen;
-
-                return (
-                  <div
-                    class={`mp-row mp-mode${on ? ' chosen' : ''}`}
-                    role="menuitemradio"
-                    aria-checked={on}
-                    aria-disabled={speedLevel.blocked ? 'true' : undefined}
-                    tabIndex={-1}
-                    data-action="speed"
-                    data-value={one.value}
-                    onClick={() => pickSpeed(one.value)}
-                    onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget && (event.preventDefault(), pickSpeed(one.value))}
-                  >
-                    <span class="mp-tick">{on ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}</span>
-                    <SpeedIcon rank={rank} />
-                    <span class="mp-name">{one.text}</span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          {modes === undefined || flyout !== 'modes' ? null : (
-            <div ref={flyoutBox} class="mp-flyout" role="group" aria-label="Permissions">
-              <p class="mp-flyout-title">Permissions</p>
-              {modes.choices.map((one) => {
-                const on = one.value === modes.chosen;
-
-                return (
-                  <div
-                    class={`mp-row mp-mode${on ? ' chosen' : ''}${one.bypass === true ? ' warn' : ''}`}
-                    role="menuitemradio"
-                    aria-checked={on}
-                    aria-disabled={modeOff ? 'true' : undefined}
-                    data-tip={modes.blocked}
-                    tabIndex={-1}
-                    data-action="permission-mode"
-                    data-mode={one.value}
-                    onClick={() => pickMode(one)}
-                    onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget && (event.preventDefault(), pickMode(one))}
-                  >
-                    <span class="mp-tick">{on ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}</span>
-                    <ModeIcon choice={one} />
-                    <span class="mp-name">{one.label}</span>
-                  </div>
-                );
-              })}
-              {modes.blocked === undefined ? null : <p class="mp-note">{modes.blocked}</p>}
-            </div>
-          )}
         </div>
       )}
     </div>
   );
-}
-
-/** A row's context window, as 1M or 200k; null where the list names none. */
-function windowOf(model: ShownModel): string | null {
-  return model.contextWindow === undefined ? null : model.contextWindow >= 1_000_000 ? `${model.contextWindow / 1_000_000}M` : `${Math.round(model.contextWindow / 1000)}k`;
 }

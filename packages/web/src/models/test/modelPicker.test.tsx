@@ -73,7 +73,6 @@ const tabs = () => [...host.querySelectorAll('.mp-rail button')].map((one) => [o
 const strip = () => [...host.querySelectorAll('.mp-level-label')].map((one) => one.textContent);
 const title = () => host.querySelector('.mp-title')?.textContent;
 const segments = (label: string) => [...host.querySelectorAll(`.mp-dots[aria-label="${label}"] button`)].map((one) => [one.getAttribute('aria-label'), one.getAttribute('aria-checked')]);
-/** The bar's Speed: each tier's value, pressed or not; null without one. */
 /** Speed's rows as [value, checked, name], read by opening its flyout and closing it again; null with no Speed button. */
 const speedRows = (): string[][] | null => {
   if (host.querySelector('[data-action="speed-menu"]') === null) return null;
