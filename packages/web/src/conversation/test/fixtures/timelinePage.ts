@@ -1,7 +1,7 @@
 // The page for timelineLayout.int.test.ts, bundled for a real browser: the whole page, started as entry.ts starts it, over a fake server that
 // opens one work item whose conversation holds one of every kind of item. `?end=` chooses what ends it (working, activity, permission, question,
 // native-permission, prompt, server, background, idle), `?updates=1` gives its first turn nine progress replies, `?times=1` shows message times
-// and `?fold=0` turns Fold reply details off.
+// `?typed=1` types the answer to the first card as a message, and `?fold=0` turns Fold reply details off.
 import { startPage } from '../../../main.js';
 import { LINK_KINDS } from '../../../test/linkKinds.js';
 
@@ -48,7 +48,7 @@ items.push(msg('[from Volant Code]\nYour message to laptop:s-51 was delivered.',
 items.push(reply('Allowed once from Android · Chrome.', { kind: 'note' }));
 const r2primary = 'The importer is fine. Two decisions before I commit.';
 const r2 = reply(r2primary + qText, { primaryResponse: r2primary + qText, at: now - 3 * 3_600_000 }) as { id: string }; items.push(r2);
-const answerMsg = msg('[answers]\n- other-callers: Fix the three other callers now, or leave them? → A) Fix them now\n- release-note: Add one? → B) No', { at: now - 3 * 3_600_000 + 60_000 }) as { id: string }; items.push(answerMsg);
+const answerMsg = msg(params.get('typed') === '1' ? 'Fix them now, and no release note.' : '[answers]\n- other-callers: Fix the three other callers now, or leave them? → A) Fix them now\n- release-note: Add one? → B) No', { at: now - 3 * 3_600_000 + 60_000 }) as { id: string }; items.push(answerMsg);
 items.push(reply('Fixing the other callers.', { kind: 'aside', at: now - 3 * 3_600_000 + 120_000 }));
 const r3primary = 'All four callers now parse as UTC, and the plan is written up.';
 items.push(reply(r3primary + '\n\n[Plan](plan.md)\n\nOne more thing to settle.\n\n1. **Push.** Push the branch now? {#push-now}\n   Nothing is pushed yet.\n   - A) Push now (recommended) — opens CI.\n   - B) Wait — keep it local.\n\nThe suite passes either way.', { primaryResponse: null, at: now - 2 * 3_600_000 }));

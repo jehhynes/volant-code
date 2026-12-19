@@ -56,7 +56,7 @@
     & > .meta { align-self: stretch; }
   }
   & .meta { justify-content: flex-end; }
-  & .box { max-width: 100%; margin: 0; border-radius: var(--vc-radius-bubble) var(--vc-radius-bubble) var(--vc-roundness) var(--vc-radius-bubble); background: var(--vc-message-bubble); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3); white-space: pre-wrap; overflow-wrap: anywhere;
+  & .box { max-width: 100%; margin: 0; border-radius: var(--vc-radius-card); background: var(--vc-message-bubble); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3); white-space: pre-wrap; overflow-wrap: anywhere;
     &.command { font-family: var(--vc-code-font); }
   }
   &.provisional .box { opacity: 0.7; }

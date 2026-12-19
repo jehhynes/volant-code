@@ -194,6 +194,29 @@ describe('the conversation column', () => {
     await page.context().close();
   });
 
+  it('draws what the operator said on one tint surface: a message, a slash command, an answer message and the reference above a typed answer', async () => {
+    const surface = (page: Page, selector: string) => page.evaluate((selector) => [...document.querySelectorAll(selector)].map((element) => {
+      const style = getComputedStyle(element);
+
+      return [style.backgroundColor, style.borderTopLeftRadius, style.borderBottomRightRadius, style.borderTopWidth, style.borderLeftWidth, style.paddingLeft].join(' ');
+    }), selector);
+    const page = await open(1280, 900);
+    const boxes = await surface(page, '.message .box');
+
+    expect(await page.locator('.message .box.answers').count()).toBe(1);
+    expect(await page.locator('.message .box.command').count()).toBe(1);
+    expect(new Set(boxes).size).toBe(1);
+    expect(boxes[0]).toMatch(/ 8px 8px 0px 0px 12px$/);
+    await page.context().close();
+
+    const typed = await open(1280, 900, '?typed=1');
+    const [box] = await edges(typed, '#composer .composer');
+
+    expect(await surface(typed, '.answer-ref')).toEqual([boxes[0]]);
+    expect((await edges(typed, '.answer-ref'))[0]!.right).toBe(box!.right);
+    await typed.context().close();
+  });
+
   it('starts each fold\'s chevron and the turn\'s row at the column\'s left edge, the label after the chevron and an opened session message under its label', async () => {
     const page = await open(1280, 900, '?end=activity');
     const [box] = await edges(page, '#composer .composer');

@@ -24,11 +24,13 @@
 .reply .body > :first-child > :first-child { margin-top: 0; }
 .reply .body > :last-child > :last-child { margin-bottom: 0; }
 
-/* Above a message that answered a question card: a quoted line per question answered, which goes to the card. Each line keeps to one line, the
+/* What the operator said is on one surface: the tint, with a card's corners, as wide as its text (timeline.css .message .box), an answer
+   message and the reference above a typed answer included.
+   Above a message that answered a question card: a quoted line per question answered, which goes to the card. Each line keeps to one line, the
    question giving way before the answer. */
-.answer-ref { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 0.25); box-sizing: border-box; max-width: 100%; margin: 0 0 var(--vc-space) auto; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2); border: none; border-left: 2px solid var(--vc-border); border-radius: var(--vc-radius-small); background: transparent; color: var(--vc-muted); font: inherit; font-size: var(--vc-em-meta); text-align: left; cursor: pointer;
-  &:focus-visible { color: var(--vc-foreground); background: var(--vc-toolbar-hover); outline: none; }
-  @media (hover: hover) { &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); outline: none; } }
+.answer-ref { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 0.25); box-sizing: border-box; max-width: 100%; margin: 0 0 var(--vc-space) auto; padding: var(--vc-space) calc(var(--vc-space) * 3); border: none; border-radius: var(--vc-radius-card); background: var(--vc-message-bubble); color: var(--vc-muted); font: inherit; font-size: var(--vc-em-meta); text-align: left; cursor: pointer;
+  &:focus-visible { color: var(--vc-foreground); outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+  @media (hover: hover) { &:hover { color: var(--vc-foreground); } }
 }
 .answer-ref-line { display: flex; gap: var(--vc-gap-icon); min-width: 0; white-space: nowrap; }
 .answer-ref-mark { flex: none; }

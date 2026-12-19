@@ -158,10 +158,10 @@
  * - radius-control: a button, a field, a row, a code block.
  * - radius-container: a framed group of rows (a Settings or dialog card, held sessions), an option.
  * - radius-popover: a menu, a dialog, a toast, the composer.
- * - radius-card: a card in a conversation or History: a question card, a request, the now card.
+ * - radius-card: a card in a conversation or History: a question card, a request, the now card; and a message's bubble.
  * - radius-pill: a pill, a count.
  * - radius-capsule: a chip whose ends are half circles at any height.
- * - radius-bubble: a message bubble's, and a phone's dialog sheet's, round corners.
+ * - radius-bubble: a phone's dialog sheet's round corners.
  */
 :root {
   --vc-radius-small: calc(var(--vc-roundness) * 0.5);

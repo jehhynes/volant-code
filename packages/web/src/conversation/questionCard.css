@@ -121,9 +121,7 @@
   &:focus-visible { outline: none; text-decoration: underline; }
   @media (hover: hover) { &:hover { outline: none; text-decoration: underline; } }
 }
-/* The Answers bubble: an answer message, its tag hidden, a line per question, "Short question: Choice". Its box matches the card's corners,
-   padding and border, without the tail corner of our other messages. */
-.message .box.answers { border: 1px solid color-mix(in srgb, var(--vc-button) 35%, transparent); border-radius: var(--vc-radius-card); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); }
+/* The Answers bubble: an answer message, its tag hidden, a line per question, "Short question: Choice", in the bubble our other messages have. */
 .answers-bubble { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 1.5); }
 .answers-head { display: flex; align-items: baseline; gap: calc(var(--vc-space) * 2.5); min-width: 0; font-size: 0.82em; line-height: 1.5; }
 .answers-title { overflow: hidden; color: var(--qc-muted); text-overflow: ellipsis; white-space: nowrap; }
