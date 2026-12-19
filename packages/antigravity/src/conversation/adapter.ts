@@ -232,7 +232,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
       const rows = (await screenLines(snapshot)).drawn;
       const prompt = readPrompt(rows);
 
-      return { prompt: prompt === null ? null : screenPrompt(prompt), rows, rev: snapshot.rev, keyAt: snapshot.keyAt };
+      return { prompt: prompt === null ? null : screenPrompt(prompt), rows: [...rows], rev: snapshot.rev, keyAt: snapshot.keyAt };
     },
     keys: promptKeys,
     same: (one, other) => one.id === other.id,

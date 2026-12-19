@@ -47,8 +47,7 @@ describe('commandOutput', () => {
   });
 });
 
-// Runs that wait out a key Claude Code does not answer (`KEY_WAIT_MS`) take several seconds; on Windows two of them pass 5 s.
-describe('typeCommands', { timeout: 20_000 }, () => {
+describe('typeCommands', () => {
   it('types each command and Enter under one hold of the lane, and answers "Switch model?" with Enter', async () => {
     const terminal = commandTerminal({ asks: {} });
     const { io: ports, lane } = io(terminal);

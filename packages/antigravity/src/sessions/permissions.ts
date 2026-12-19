@@ -128,7 +128,7 @@ export class AgyPermissions {
 
     const rows = (await screenLines(snapshot)).drawn;
 
-    return { rows, rev: snapshot.rev, keyAt: snapshot.keyAt, prompt: readPrompt(rows), interrupted: readScreen(rows).interrupted };
+    return { rows: [...rows], rev: snapshot.rev, keyAt: snapshot.keyAt, prompt: readPrompt(rows), interrupted: readScreen(rows).interrupted };
   }
 
   #see(session: Session, read: Read | null, now: number): void {
