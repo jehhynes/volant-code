@@ -61,7 +61,10 @@ export class AgyObserver {
   }
 
   readonly #logs = new Map<string, LaunchLog>();
-  readonly #screens = new Map<string, { at: number; screen: AgyScreen | null }>();
+  /** Each session's last screen, with the hook it was read under; a later hook's turn reads the screen again. */
+  readonly #screens = new Map<string, { at: number; read: number; last: HookEvent | null; screen: AgyScreen | null }>();
+  /** Counts screen reads as they begin, so an older read that answers late yields to a newer one. */
+  #screenReads = 0;
   /** Each launch's turn the screen showed interrupted, by the hook it ran on and when the interrupt was first seen; a newer hook replaces it. */
   readonly #interrupts = new Map<string, { last: HookEvent; at: number }>();
 
@@ -87,11 +90,15 @@ export class AgyObserver {
   async state(session: Pick<Session, 'id' | 'launchId' | 'state'>): Promise<{ observed: Observed | null; hooks: LaunchHooks } | null> {
     if (session.launchId == null) return null;
 
-    const hooks = this.hooks(session.launchId);
+    const before = this.hooks(session.launchId);
     const pipe = this.acp(session.launchId);
-    if (pipe) return { hooks, observed: pipe.marker()?.observed ?? hookState(hooks) ?? { state: 'idle' as const, detail: null } };
+    if (pipe) return { hooks: before, observed: pipe.marker()?.observed ?? hookState(before) ?? { state: 'idle' as const, detail: null } };
+    const reads = hookState(before)?.state === 'running';
+    const shown = reads ? await this.#screen(session.id, before.last) : null;
+    const hooks = reads ? this.hooks(session.launchId) : before;
+    // A hook that came while the screen was read leaves it unclear which turn the screen shows, so this read decides by the hooks alone.
+    const screen = hooks === before ? shown : null;
     const base = hookState(hooks);
-    const screen = base?.state === 'running' ? await this.#screen(session.id) : null;
     const observed = reconcile(hooks, screen) ?? (hooks.last === null && (session.state === 'running' || session.state === 'waiting') ? { state: 'idle' as const, detail: null } : null);
 
     if (base?.state === 'running' && observed?.state === 'idle' && hooks.last !== null && this.#interrupts.get(session.launchId)?.last !== hooks.last) {
@@ -119,13 +126,14 @@ export class AgyObserver {
     return { at: hooks.last.at, observed: hookState(hooks) };
   }
 
-  /** The screen as last read, read again once `SCREEN_MS` passed; null when it could not be read. */
-  async #screen(sessionId: string): Promise<AgyScreen | null> {
+  /** The screen as last read under the hook `last`, read again once `SCREEN_MS` passed or another hook came; null when it could not be read. */
+  async #screen(sessionId: string, last: HookEvent | null): Promise<AgyScreen | null> {
     const now = this.ports.now();
-    const last = this.#screens.get(sessionId);
+    const cached = this.#screens.get(sessionId);
 
-    if (last !== undefined && now - last.at < SCREEN_MS) return last.screen;
+    if (cached !== undefined && cached.last === last && now - cached.at < SCREEN_MS) return cached.screen;
 
+    const read = ++this.#screenReads;
     let screen: AgyScreen | null = null;
 
     try {
@@ -136,7 +144,12 @@ export class AgyObserver {
       // An unread screen keeps the hooks' state.
     }
 
-    this.#screens.set(sessionId, { at: now, screen });
+    const newer = this.#screens.get(sessionId);
+
+    // A read that began after this one answered first; its screen is the newer state.
+    if (newer !== undefined && newer.read > read) return newer.screen;
+
+    this.#screens.set(sessionId, { at: now, read, last, screen });
 
     return screen;
   }

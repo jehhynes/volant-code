@@ -177,6 +177,14 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
 
       const read = await observer.state(session);
       const state = read?.observed;
+      const now = sessions.session(session.id);
+
+      // The roster may have observed the session while its screen was read; its state is then newer than this reading, which the next poll
+      // compares again without what this one would have sent.
+      if (now === null || now.launchId !== session.launchId || now.state !== session.state || now.stateDetail !== session.stateDetail || now.stateAt !== session.stateAt) {
+        sent.delete(session.id);
+        continue;
+      }
 
       if (state == null) continue;
 

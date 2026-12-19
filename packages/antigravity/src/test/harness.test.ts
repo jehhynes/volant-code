@@ -77,7 +77,7 @@ describe('Antigravity’s declaration and view', () => {
 });
 
 describe('Antigravity as a harness', () => {
-  function create(stored: Session[], options: { usage?: string; typedAt?: number | null } = {}) {
+  function create(stored: Session[], options: { usage?: string; typedAt?: number | null; onScreen?: () => void; now?: () => number } = {}) {
     const folder = mkdtempSync(join(tmpdir(), 'volant-agy-'));
     const sent: HarnessEvent[] = [];
     const readRoster = vi.fn(async () => {});
@@ -119,7 +119,7 @@ describe('Antigravity as a harness', () => {
       rules: () => '',
       holder: async (): Promise<HolderLookup> => ({ gone: true }),
       onHolderGone: () => {},
-      terminals: { screen: async () => (options.typedAt === undefined ? null : { data: '', cols: 120, rows: 40, keyAt: options.typedAt }), typedAt: () => undefined, read: async () => {} },
+      terminals: { screen: async () => (options.onScreen?.(), options.typedAt === undefined ? null : { data: '', cols: 120, rows: 40, keyAt: options.typedAt }), typedAt: () => undefined, read: async () => {} },
       lanes: { resume: async () => null, terminal: async () => null, ending: () => false, resuming: () => false, resumeInFlight: () => false },
       guard: () => {},
       readRoster,
@@ -127,7 +127,7 @@ describe('Antigravity as a harness', () => {
       run: (_reason: string, work: () => Promise<unknown>) => work(),
       track: () => {},
       repeated: { warn: () => {}, recovered: () => {} },
-      now: () => 0,
+      now: options.now ?? (() => 0),
       log: () => {},
     } as unknown as HarnessPorts<HolderLookup>;
 
@@ -149,6 +149,45 @@ describe('Antigravity as a harness', () => {
 
     expect(t.sent).toEqual([{ type: 'state-observed', sessionId: 's1', state: 'running', detail: null, launchId: 'L1' }]);
     expect(t.readRoster).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends no state a poll read once the roster observed the session while its screen was read', async () => {
+    const stored = [held({ state: 'idle', stateAt: 1 })];
+    // The roster takes the session's turn in while the poll reads its screen.
+    const t = create(stored, { onScreen: () => void (stored[0] = { ...stored[0]!, state: 'running', stateAt: 2 }) });
+
+    writeFileSync(join(t.folder, 'activity', 'L1.agy.jsonl'), `${JSON.stringify({ e: 'PreInvocation', at: 1, cid: 'conv-1', root: 'conv-1' })}\n`);
+
+    const adapter = t.runtime.conversation({ store: { sessions: { session: () => null } } } as unknown as ConversationPorts);
+    const polled = stored[0]!;
+
+    await adapter.poll([polled]);
+    expect(t.sent).toEqual([]);
+  });
+
+  it("sends the next turn's state after a poll it skipped for a roster read, though an earlier poll sent the same state", async () => {
+    const stored = [held({ state: 'idle', stateAt: 1 })];
+    let clock = 0;
+    let during = (): void => undefined;
+    const t = create(stored, { onScreen: () => during(), now: () => clock });
+
+    writeFileSync(join(t.folder, 'activity', 'L1.agy.jsonl'), `${JSON.stringify({ e: 'PreInvocation', at: 1, cid: 'conv-1', root: 'conv-1' })}\n`);
+    const adapter = t.runtime.conversation({ store: { sessions: { session: () => null } } } as unknown as ConversationPorts);
+    const running = { type: 'state-observed', sessionId: 's1', state: 'running', detail: null, launchId: 'L1' };
+
+    await adapter.poll([stored[0]!]);
+    expect(t.sent).toEqual([running]);
+    // The flow applied it; the roster then finds the turn ended while the next poll reads the screen.
+    stored[0] = { ...stored[0]!, state: 'running', stateAt: 2 };
+    during = () => void (stored[0] = { ...stored[0]!, state: 'idle', stateAt: 3 });
+    clock = 2_000;
+    await adapter.poll([stored[0]!]);
+    expect(t.sent).toEqual([running]);
+    // The next turn's hooks show it running again.
+    during = () => undefined;
+    clock = 4_000;
+    await adapter.poll([stored[0]!]);
+    expect(t.sent).toEqual([running, running]);
   });
 
   it('prepares a launch and a held record, lists its models, refuses a start whose variant the list lacks, and ends a held session the holder lost', async () => {

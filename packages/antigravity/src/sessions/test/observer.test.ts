@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyHooks, hookState, LaunchLog, parseEvent, withEvent } from '../events.js';
 import type { HookEvent } from '../events.js';
 import { AgyObserver, reconcile } from '../observer.js';
@@ -95,5 +95,74 @@ describe('AgyObserver', () => {
     expect((await observer.state({ id: 's3', launchId: 'L3', state: 'failed' }))?.observed).toBeNull();
     observer.keep([]);
     expect(new LaunchLog(join(folder, 'activity', 'none.agy.jsonl')).read().last).toBeNull();
+  });
+  it('takes the screen of a read that began later over an older read that answers after it', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'volant-agy-'));
+    const answers: Array<(snapshot: { data: string; cols: number; rows: number }) => void> = [];
+    const recorded = (name: string) => ({ data: readFileSync(join(FIXTURES, `screen-${name}.txt`), 'utf8').split('\n').join('\r\n'), cols: 120, rows: 40 });
+
+    dirs.push(folder);
+    mkdirSync(join(folder, 'activity'));
+    writeFileSync(join(folder, 'activity', 'L1.agy.jsonl'), `${JSON.stringify({ e: 'PreInvocation', at: 1, cid: PARENT, root: PARENT })}\n`);
+
+    const observer = new AgyObserver({ volantFolder: folder, now: () => 0, screen: () => new Promise((resolve) => void answers.push(resolve)) });
+    const older = observer.state({ id: 's1', launchId: 'L1', state: 'running' });
+    const newer = observer.state({ id: 's1', launchId: 'L1', state: 'running' });
+
+    await vi.waitFor(() => expect(answers).toHaveLength(2), { interval: 1 });
+    answers[1]!(recorded('running'));
+    expect((await newer)?.observed).toEqual({ state: 'running', detail: null });
+    answers[0]!(recorded('permission'));
+    expect((await older)?.observed).toEqual({ state: 'running', detail: null });
+  });
+  it('decides by the hooks alone when a hook came while the screen was read, keeping the interrupt a newer read found', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'volant-agy-'));
+    const answers: Array<(snapshot: { data: string; cols: number; rows: number }) => void> = [];
+    const recorded = (name: string) => ({ data: readFileSync(join(FIXTURES, `screen-${name}.txt`), 'utf8').split('\n').join('\r\n'), cols: 120, rows: 40 });
+    const log = join(folder, 'activity', 'L1.agy.jsonl');
+
+    dirs.push(folder);
+    mkdirSync(join(folder, 'activity'));
+    writeFileSync(log, `${JSON.stringify({ e: 'PreInvocation', at: 1, cid: PARENT, root: PARENT })}\n`);
+
+    const observer = new AgyObserver({ volantFolder: folder, now: () => 0, screen: () => new Promise((resolve) => void answers.push(resolve)) });
+    const older = observer.state({ id: 's1', launchId: 'L1', state: 'running' });
+
+    await vi.waitFor(() => expect(answers).toHaveLength(1), { interval: 1 });
+    writeFileSync(log, `${JSON.stringify({ e: 'PreToolUse', at: 2, cid: PARENT, root: PARENT, tool: 'run_command' })}\n`, { flag: 'a' });
+    const newer = observer.state({ id: 's1', launchId: 'L1', state: 'running' });
+
+    await vi.waitFor(() => expect(answers).toHaveLength(2), { interval: 1 });
+    answers[1]!(recorded('interrupted'));
+    expect((await newer)?.observed).toEqual({ state: 'idle', detail: null });
+    answers[0]!(recorded('running'));
+    expect((await older)?.observed).toEqual({ state: 'running', detail: null });
+    expect(observer.marker('L1')).toEqual({ at: 0, observed: { state: 'idle', detail: null } });
+  });
+
+  it('takes no interrupt the screen showed for a turn whose next turn began while it was read', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'volant-agy-'));
+    const log = join(folder, 'activity', 'L1.agy.jsonl');
+    let answer: ((snapshot: { data: string; cols: number; rows: number }) => void) | undefined;
+
+    dirs.push(folder);
+    mkdirSync(join(folder, 'activity'));
+    writeFileSync(log, `${JSON.stringify({ e: 'PreInvocation', at: 1, cid: PARENT, root: PARENT })}\n`);
+
+    let answers = 0;
+    const observer = new AgyObserver({ volantFolder: folder, now: () => 0, screen: () => new Promise((resolve) => void (answers++, answer = resolve)) });
+    const read = observer.state({ id: 's1', launchId: 'L1', state: 'running' });
+
+    await vi.waitFor(() => expect(answers).toBe(1), { interval: 1 });
+    writeFileSync(log, `${JSON.stringify({ e: 'PreInvocation', at: 2, cid: PARENT, root: PARENT })}\n`, { flag: 'a' });
+    answer!({ data: readFileSync(join(FIXTURES, 'screen-interrupted.txt'), 'utf8').split('\n').join('\r\n'), cols: 120, rows: 40 });
+    expect((await read)?.observed).toEqual({ state: 'running', detail: null });
+    expect(observer.marker('L1')?.observed).toEqual({ state: 'running', detail: null });
+    // The next poll, within SCREEN_MS, reads the screen again under the new hook rather than reusing the old turn's.
+    const next = observer.state({ id: 's1', launchId: 'L1', state: 'running' });
+    await vi.waitFor(() => expect(answers).toBe(2), { interval: 1 });
+    answer!({ data: readFileSync(join(FIXTURES, 'screen-running.txt'), 'utf8').split('\n').join('\r\n'), cols: 120, rows: 40 });
+    expect((await next)?.observed).toEqual({ state: 'running', detail: null });
+    expect(observer.marker('L1')?.observed).toEqual({ state: 'running', detail: null });
   });
 });
