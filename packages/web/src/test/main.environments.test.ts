@@ -469,7 +469,7 @@ describe('a page that reaches two environments', () => {
     await click('.icon-strip [data-action="icon-strip-task-manager"]');
     // Sessions reads both environments, naming each row's; its picker, in the page's bar after its title, checks both. The navigation has none.
     await vi.waitFor(() => expect(posted('/held-list')).toEqual(['/v1/conversation/held-list', `${LAPTOP}/v1/conversation/held-list`]));
-    const rows = () => [...root.querySelectorAll('tr.held-row')].map((row) => [row.querySelector('.tm-environment-name')?.textContent ?? null, row.getAttribute('data-session')]);
+    const rows = () => [...root.querySelectorAll('.hs-row')].map((row) => [row.querySelector('.hs-env [role="img"]')?.getAttribute('aria-label') ?? null, row.getAttribute('data-session')]);
 
     await vi.waitFor(() => expect(rows()).toEqual([['This computer', 'd1'], ['laptop', 'l1']]));
     expect(root.querySelector('.side-head .environment-picker')).toBeNull();

@@ -144,7 +144,9 @@ describe('the load meter', () => {
     expect(rows[0]!.querySelector('.load-row-this')?.textContent).toBe('This computer');
     expect([...rows[4]!.querySelectorAll('.load-value')].map((one) => [one.className, one.textContent])).toEqual([
       ['load-value high', '95%'],
-      ['load-value normal', '6.4 of 16 GB'],
+      ['load-value normal load-ram-long', '6.4 of 16 GB'],
+      // RAM's percentage alone, which only Server's narrow load line shows (load.css).
+      ['load-value normal load-ram-short', '40%'],
     ]);
     expect(rows[4]!.querySelector('.load-own')?.textContent).toBe('Volant Code 2.4 GB, 3 sessions');
 

@@ -118,9 +118,9 @@ function Sparkline({ load }: { load: EnvironmentLoad }): VNode {
 }
 
 /** A value in its level's colour, after its level's icon. */
-function Value({ level, text }: { level: Level; text: string }): VNode {
+function Value({ level, text, form = '' }: { level: Level; text: string; form?: string }): VNode {
   return (
-    <span class={`load-value ${level}`}>
+    <span class={`load-value ${level}${form === '' ? '' : ` ${form}`}`}>
       {level === 'normal' ? null : <span class={`codicon codicon-${LEVEL_ICON[level]}`} aria-hidden="true"></span>}
       {text}
     </span>
@@ -144,7 +144,9 @@ function Measures({ load, detail = false }: { load: EnvironmentLoad; detail?: bo
         <span class="load-bar-used" style={{ width: `${Math.min(100, ramOf(load))}%` }}></span>
         <span class="load-bar-own" style={{ width: `${Math.min(100, (own / last.memTotal) * 100)}%` }}></span>
       </span>
-      <Value level={load.ram} text={ramText(last.memUsed, last.memTotal)} />
+      <Value level={load.ram} text={ramText(last.memUsed, last.memTotal)} form="load-ram-long" />
+      {/* Server's narrow load line shows RAM as a percentage alone (load.css). */}
+      <Value level={load.ram} text={percent(ramOf(load))} form="load-ram-short" />
       <span class="load-own">
         <span class="load-own-swatch" aria-hidden="true"></span>
         {detail ? `Volant Code ${bytes(own)}: ${parts.join(', ')}` : `Volant Code ${bytes(own)}, ${sessions}`}

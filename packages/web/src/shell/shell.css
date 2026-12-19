@@ -117,7 +117,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    viewer.ts) paints its fill one hairline above itself. At a fractional scale, such as 125% or 150%, Chrome snaps the scrolled content and the
    stuck box to device pixels apart, which left a device pixel of the content showing between the box and the bar above the scroller while it
    scrolled; the scroller clips the extra hairline wherever no gap opens. */
-:is(.group-head, .hist-toolbar, .tm-table thead th)::before { content: ''; position: absolute; inset: auto 0 100% 0; height: var(--vc-hairline); background: inherit; pointer-events: none; }
+:is(.group-head, .hist-toolbar, .hs-head)::before { content: ''; position: absolute; inset: auto 0 100% 0; height: var(--vc-hairline); background: inherit; pointer-events: none; }
 /* A box stuck to a scroller's bottom (Settings' Save bar) paints it a hairline below itself, for the same reason. */
 :is(.settings-page-inner > .settings-bar)::after { content: ''; position: absolute; inset: 100% 0 auto 0; height: var(--vc-hairline); background: inherit; pointer-events: none; }
 /* A spinner (a codicon-modifier-spin codicon or the mic's starting ring): its box stands still and clips its paint, and only its::before turns,
@@ -286,7 +286,7 @@ html.page-background {
   & #root.wide > .detail { --vc-tab-surface: var(--vc-content-translucent); background: var(--vc-content-translucent); }
   & :is(.settings-main, .settings-nav, #panel.task-manager-pane) { background: transparent; }
   /* The pane is the one translucent layer: bars, the pinned tree and tables inside it paint nothing or a thin tint, not a second fill. */
-  & :is(.header, .list-header, .settings-head, .wt-list-head, .artifact-head, .tm-table-wrap) { background: transparent; }
+  & :is(.header, .list-header, .settings-head, .wt-list-head, .artifact-head, .hs-table) { background: transparent; }
   & .diff-view.tree-pinned > .changes-tree { background: transparent; }
   & .diff-view.tree-pinned .tree-item.branch { background: var(--vc-hover); }
   & .body.md-doc th { background: var(--vc-hover); }

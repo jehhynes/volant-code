@@ -61,11 +61,28 @@
 .load-own { grid-column: 2 / 4; display: flex; align-items: center; gap: calc(var(--vc-space) * 1.25); min-width: 0; color: var(--vc-muted); font-size: var(--vc-text-caption); }
 .load-own-swatch { flex: none; width: 8px; height: 8px; border-radius: calc(var(--vc-roundness) * 0.5); background: var(--vc-foreground); }
 
-/* Server's load line for the environment it shows, above its sessions. */
-.load-line { box-sizing: border-box; max-width: 480px; padding: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 3); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); background: var(--vc-chrome);
+/* RAM's percentage alone, which only Server's narrow load line shows. */
+.load-value.load-ram-short { display: none; }
+
+/* Server's load line for an environment it shows, in Sessions' frame of load lines (heldSessions.css), which gives its border. */
+.load-line { flex: 1 1 auto; box-sizing: border-box; min-width: 0;
   & > .load-measures { margin-top: 0; }
   & > .load-row-why { margin-top: 0; }
-  & .load-bar-own { border-right-color: var(--vc-chrome); }
+  & .load-bar-own { border-right-color: var(--vc-raised); }
+}
+/* Where Sessions is narrow, as on a phone, CPU and RAM share one line, each a small picture and a percentage. */
+@container sessions (max-width: 699px) {
+  .load-line { flex: 0 1 auto; margin-left: auto;
+    /* Why a line has no readings starts under its environment's name. */
+    &:has(> .load-row-why) { flex-basis: 100%; margin-left: 0; }
+  }
+  .load-line > .load-measures { display: flex; align-items: center; gap: calc(var(--vc-space) * 1.5); }
+  .load-line .load-spark { display: none; }
+  .load-line .load-bar { flex: none; width: 40px; }
+  .load-line .load-key:not(:first-child) { margin-left: calc(var(--vc-space) * 2); }
+  .load-line .load-value { min-width: 30px; }
+  .load-line :is(.load-own, .load-ram-long) { display: none; }
+  .load-line .load-value.load-ram-short { display: inline-flex; }
 }
 
 /* Server's environment picker's note while Busy or High. */

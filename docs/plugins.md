@@ -51,7 +51,7 @@ export default function start(host) {
 ```
 
 - `App({ environment, projects, phone })`: the app's view, for the environment its picker chose. Reload and a new choice draw it anew.
-- `gauge`: `Strip` in the icon strip's gauge area, and optional `Line({ address })` above Server's sessions and `note(address)` in Server's environment picker. Every plugin with a gauge draws its `Strip` in load order; the first with `Line` or `note` draws those.
+- `gauge`: `Strip` in the icon strip's gauge area, and optional `Line({ address })` above Server's sessions, inside Sessions' frame, which names its environment (a line laid out by `@container sessions`, compact under 700 px) and `note(address)` in Server's environment picker. Every plugin with a gauge draws its `Strip` in load order; the first with `Line` or `note` draws those.
 - `server`: `{ label, Page }`, an entry named `label` in Server's navigation after Server log, on every layout, whose page draws `Page({ address })` for the environment Server log's picker chose, with no picker of its own in its bar, edge to edge with no side padding of the pane, so it lays out its own. A page whose plugin goes away shows Sessions in its place. Only the page's own environment's modules run, so the entry shows only where that environment runs the plugin; a module there that collects nothing itself can still draw what a paired environment sends.
 - `stop()`: ends what `start` began, before a new build starts and when the plugin goes off.
 

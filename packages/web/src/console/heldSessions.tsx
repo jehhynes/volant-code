@@ -1,6 +1,7 @@
 // Server, from the icon strip, More actions or a notice's Review: the `held` slice, which holds whether it is open, the page it shows and what
 // Sessions lists and asks, its commands, and Server's navigation, heads and pages.
 // Only this module writes the slice.
+import { createPortal } from 'preact';
 import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { HeldView } from '@volant/shared/routes/heldRoutes';
@@ -12,7 +13,9 @@ import { MachineIcon } from '../connection/machineIcon.js';
 import { LogViewer, type LogViewerProps } from '../log/logViewer.js';
 import type { Store } from '../shell/store.js';
 import { isPhone } from '../shell/layout.js';
-import { MenuButton, MenuRow } from '../shell/menu.js';
+import { MenuButton, MenuRow, PopupButton } from '../shell/menu.js';
+import { copyText } from '../shell/clipboard.js';
+import { ModalFrame } from '../dialogs/modalFrame.js';
 import { SideNav, SideNavEntry } from '../shell/sideNav.js';
 import { showToast } from '../shell/toast.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
@@ -331,8 +334,9 @@ export function heldSessions(store: Store, environments: HeldEnvironments, signa
     ask: (row: HeldRow): void => {
       if (!slice.get().busy) update({ stopping: row });
     },
-    /** Cancel takes the question away and reads the list again. */
+    /** Cancel takes the question away and reads the list again; nothing once Stop is on its way, which it can no longer call back. */
     cancel: (): void => {
+      if (slice.get().busy) return;
       update({ stopping: null });
       void refresh();
     },
@@ -389,15 +393,15 @@ export function heldSessions(store: Store, environments: HeldEnvironments, signa
 
 export type HeldSessions = ReturnType<typeof heldSessions>;
 
-const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: string; readonly numeric?: boolean }> = [
+const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: string; readonly numeric?: boolean; readonly tip?: string }> = [
   { key: 'item', label: 'Work item' },
-  { key: 'environment', label: 'Environment' },
+  { key: 'environment', label: 'Environment', tip: 'Environment' },
   { key: 'state', label: 'State' },
   { key: 'memory', label: 'Memory', numeric: true },
   { key: 'idle', label: 'Idle', numeric: true },
   { key: 'clients', label: 'Terminals', numeric: true },
   { key: 'cwd', label: 'Folder' },
-  { key: 'session', label: 'Volant Code ID' },
+  { key: 'session', label: 'ID', tip: 'Volant Code ID' },
   { key: 'nativeSessionId', label: 'Agent ID' },
 ];
 
@@ -440,7 +444,7 @@ export function ServerHead({ held, plugins = [], pickers = {} }: { held: HeldSes
       <button type="button" class="icon settings-back" aria-label="Server" data-tip="Server" onClick={() => held.back()}>
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
-      <h2 class="settings-title">{pagesOf(plugins).find(({ page }) => page === state.page)?.label ?? PAGES[0].label}</h2>
+      <h2 class="settings-title server-page-title">{pagesOf(plugins).find(({ page }) => page === state.page)?.label ?? PAGES[0].label}</h2>
       {picker}
       {state.page !== 'sessions' ? null : (
         <button type="button" class="icon server-refresh" data-action="list-held-refresh" data-tip="Refresh" aria-label="Refresh" disabled={state.busy} onClick={() => held.refresh()}>
@@ -451,62 +455,217 @@ export function ServerHead({ held, plugins = [], pickers = {} }: { held: HeldSes
   );
 }
 
-/** A value's cell: its label, which only the list shows (heldSessions.css), then its value. */
-const Cell = ({ class: classes, label, value }: { class: string; label: string; value: string }): VNode => (
-  <td role="cell" class={classes} data-tip={value}>
-    <span class="tm-label">{label} </span>
-    <span class="tm-value">{value}</span>
-  </td>
-);
-
-/** An environment's icon and name, in a row's Environment cell and over its load line. */
+/** An environment's icon and name: a row's Environment cell, a load line's name and Stop's question. */
 const EnvironmentName = ({ environment }: { environment: EnvironmentChoice }): VNode => (
-  <span class="tm-environment">
+  <span class="hs-environment">
     <MachineIcon icon={environment.icon} />
-    <span class="tm-environment-name">{environment.name}</span>
+    <span class="hs-environment-name">{environment.name}</span>
   </span>
 );
 
+/** The mark before a state's word: a dot while it runs, a ring while it waits, a spinner while it starts, a dotted ring once it ended. */
+const StateMark = ({ row }: { row: HeldRow }): VNode => {
+  const look = row.exited || row.state === 'exited' || row.state === 'ended' ? 'off' : row.state === 'running' || row.state === 'live' ? 'on' : row.state === 'starting' ? 'starting' : 'idle';
+
+  return look === 'starting' ? <span class="codicon codicon-loading codicon-modifier-spin hs-state-mark" aria-hidden="true"></span> : <span class={`hs-dot ${look}`} aria-hidden="true"></span>;
+};
+
+/** A row's work item: its link, led by the briefcase, or a child session's mark in its place, or "No work item". */
+const ItemCell = ({ row, onOpen }: { row: HeldRow; onOpen(): void }): VNode => {
+  const child = row.parent === undefined ? null : `Child of ${row.parent.name}`;
+  const icon = child === null ? <WorkItemIcon class="hs-item-icon" /> : <span class="codicon codicon-type-hierarchy-sub hs-item-icon" role="img" aria-label={child}></span>;
+
+  return (
+    <div role="cell" class="hs-cell hs-item" data-tip={child === null ? row.item : `${row.item} · ${child}`}>
+      {row.workItemId != null ? (
+        <button type="button" class="hs-item-link" data-action="task-manager-open-item" data-work-item={String(row.workItemId)} onClick={onOpen}>
+          {icon}
+          <span class="hs-item-text">{row.item}</span>
+        </button>
+      ) : (
+        <span class="hs-item-none">
+          {child === null ? null : icon}
+          <span class="hs-item-text">{row.item}</span>
+        </span>
+      )}
+    </div>
+  );
+};
+
+/** A measure's cell: its value over its caption in the list; the table's header names it, the caption kept for screen readers. */
+const Stat = ({ name, label, value, none }: { name: string; label: string; value: string; none: boolean }): VNode => (
+  <div role="cell" class={`hs-cell hs-stat ${name}`}>
+    <span class={`hs-value${none ? ' none' : ''}`}>{value}</span>
+    <span class="hs-label">{label}</span>
+  </div>
+);
+
+/** The total of the memory values Sessions can read, as `1.5 GB` or `640 MB`. */
+export function totalMemory(rows: readonly HeldRow[]): string {
+  const total = rows.reduce((sum, row) => sum + Math.max(0, parseMemoryBytes(row.memory)), 0);
+
+  return total >= 1024 ** 3 ? `${(total / 1024 ** 3).toFixed(1)} GB` : `${Math.round(total / 1024 ** 2)} MB`;
+}
+
+/** A value More actions shows: its caption and full value, with Copy unless it has none. */
+interface Fact {
+  readonly label: string;
+  readonly value: string;
+  readonly copy: boolean;
+}
+
+const factsOf = (row: HeldRow): Fact[] => [
+  { label: 'Folder', value: row.cwd, copy: true },
+  { label: 'Volant Code ID', value: row.session, copy: true },
+  { label: 'Agent ID', value: row.nativeSessionId, copy: row.nativeSessionId !== '-' && row.nativeSessionId !== '' },
+  // The terminals attached to its console, which a phone's row leaves to here (operator decision 2026-12-19).
+  { label: 'Terminals', value: String(row.clients), copy: false },
+  ...(row.parent === undefined ? [] : [{ label: 'Parent', value: row.parent.name, copy: false }]),
+];
+
+/** Copies a fact's value, saying "Copied." only once the browser took it. */
+const copy = async (fact: Fact): Promise<void> => {
+  const copied = await copyText(fact.value);
+
+  showToast(copied ? 'Copied.' : `${fact.label} could not be copied.`, copied ? 'default' : 'danger');
+};
+
 /**
- * Server's page: Sessions, with each shown environment's load line (`load`), the sortable table and Stop's confirmation, the server log, or a
- * plugin's page for the picked environment (`address`). Its Environment column and the load lines' names show while more than one environment
- * shows.
+ * More actions' contents: the row's folder and IDs in full, each with Copy, then Stop, disabled while a Stop is on its way or the session has
+ * exited. In the menu each Copy is a menu item the arrow keys reach, named by its caption and value; in the phone's sheet ordinary buttons.
+ */
+const RowActions = ({ row, inMenu, busy, done, stop }: { row: HeldRow; inMenu: boolean; busy: boolean; done(): void; stop(): void }): VNode => (
+  <>
+    {factsOf(row).map((fact) => (
+      <div class="hs-fact" key={fact.label} role={inMenu ? 'none' : undefined}>
+        <span class="hs-fact-label" aria-hidden={inMenu && fact.copy ? 'true' : undefined}>
+          {fact.label}
+        </span>
+        <span class={`hs-fact-value${fact.label === 'Parent' || fact.label === 'Terminals' ? ' plain' : ''}`} aria-hidden={inMenu && fact.copy ? 'true' : undefined}>
+          {fact.value}
+        </span>
+        {fact.copy ? (
+          <button
+            type="button"
+            class="icon hs-copy"
+            role={inMenu ? 'menuitem' : undefined}
+            data-action="held-copy"
+            data-copy={fact.label}
+            data-tip="Copy"
+            aria-label={`Copy ${fact.label} ${fact.value}`}
+            onClick={() => {
+              done();
+              void copy(fact);
+            }}
+          >
+            <span class="codicon codicon-copy" aria-hidden="true"></span>
+          </button>
+        ) : inMenu ? (
+          // Read in the menu as a disabled item, which the arrow keys pass over.
+          <button type="button" class="sr-only" role="menuitem" disabled>{`${fact.label}: ${fact.value}`}</button>
+        ) : null}
+      </div>
+    ))}
+    <div class="menu-separator" role="separator"></div>
+    {inMenu ? (
+      <MenuRow class="danger hs-stop" action="list-held-stop" data={{ 'data-id': row.session }} icon="debug-stop" label="Stop" disabled={busy || row.exited} onClick={stop} />
+    ) : (
+      // The phone's sheet is a dialog, not a menu: an ordinary button, drawn as the menu's row.
+      <button type="button" class="menu-row danger hs-stop" data-action="list-held-stop" data-id={row.session} disabled={busy || row.exited} onClick={stop}>
+        <span class="menu-gutter" aria-hidden="true">
+          <span class="codicon codicon-debug-stop"></span>
+        </span>
+        <span class="title">
+          <span class="title-text">Stop</span>
+        </span>
+      </button>
+    )}
+  </>
+);
+
+/** Server's sort: the column and its direction. */
+type Sort = { readonly column: SortColumn; readonly direction: SortDirection };
+
+/** Sessions opens with the heaviest sessions first (operator decision 2026-12-19). */
+const DEFAULT_SORT: Sort = { column: 'memory', direction: 'desc' };
+
+/**
+ * Server's page: Sessions, the server log, or a plugin's page for the picked environment (`address`). Sessions shows each shown environment's
+ * load line (`load`), named while more than one shows, the count of open sessions, and a row per session: a list of three lines where the page
+ * is narrow, a table from 700 px (heldSessions.css). Each row's More actions holds its folder and IDs and Stop, whose question is a dialog, a
+ * sheet on a phone, drawn into the page's sheet host (`sheet`).
  */
 export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkItem, phone = false, sheet, plugins = [], address = '' }: { held: HeldSessions; load?: (address: string) => ComponentChild; fetch: typeof fetch; onOpenWorkItem(workItemId: number, address: string): void; plugins?: readonly PluginServerPage[]; address?: string } & Pick<LogViewerProps, 'phone' | 'sheet'>): VNode {
   const state = held.get();
   const plugin = plugins.find(({ page }) => page === state.page);
   const stopping = state.stopping;
-  const cancel = useRef<HTMLButtonElement>(null);
-  const [picked, setSort] = useState<{ column: SortColumn; direction: SortDirection } | null>(null);
+  const pane = useRef<HTMLDivElement>(null);
+  const [picked, setSort] = useState<Sort>(DEFAULT_SORT);
+  // The row whose More actions shows as a phone's sheet, and the row whose ⋯ takes the focus back once its sheet or Stop's question goes.
+  const [sheetRow, setSheetRow] = useState<string | null>(null);
+  const [returnTo, setReturnTo] = useState<string | null>(null);
   const environments = held.shown();
   const many = environments.length > 1;
   const columns = many ? COLUMNS : COLUMNS.filter(({ key }) => key !== 'environment');
   // A sort by Environment lapses while one environment shows.
-  const sort = picked !== null && columns.some(({ key }) => key === picked.column) ? picked : null;
-  const sortName = sort === null ? 'Sort' : `Sort: ${COLUMNS.find(({ key }) => key === sort.column)!.label}, ${sort.direction === 'asc' ? 'ascending' : 'descending'}`;
+  const sort = columns.some(({ key }) => key === picked.column) ? picked : null;
+  const label = (column: SortColumn): string => COLUMNS.find(({ key }) => key === column)!.tip ?? COLUMNS.find(({ key }) => key === column)!.label;
+  const sortName = sort === null ? 'Sort' : `Sort: ${label(sort.column)}, ${sort.direction === 'asc' ? 'ascending' : 'descending'}`;
   const loads = environments.flatMap((environment) => ((line) => (line === null || line === undefined ? [] : [{ environment, line }]))(load(environment.address)));
-
-  // The Stop confirmation takes focus as it shows.
-  useLayoutEffect(() => {
-    if (stopping !== null) cancel.current?.focus();
-  }, [stopping]);
-
   const toggleSort = (column: SortColumn): void => {
-    setSort((current) => (current !== null && current.column === column ? { column, direction: current.direction === 'asc' ? 'desc' : 'asc' } : { column, direction: 'asc' }));
-  };
+    const numeric = COLUMNS.find(({ key }) => key === column)?.numeric === true;
 
+    // A measure sorts highest first on its first press, text from A.
+    setSort((current) => (sort !== null && current.column === column ? { column, direction: current.direction === 'asc' ? 'desc' : 'asc' } : { column, direction: numeric ? 'desc' : 'asc' }));
+  };
   const listed = state.rows?.filter((row) => environments.some((one) => one.address === row.environment.address)) ?? null;
   const rows = listed === null ? null : nestHeldRows(sort === null ? listed : sortHeldRows(listed, sort.column, sort.direction));
-
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape' && stopping !== null && !event.defaultPrevented) {
-      event.preventDefault();
-      held.cancel();
-    }
+  const sheetOf = rows?.find((row) => heldKey(row) === sheetRow) ?? null;
+  const sync = sheet?.sync;
+  const ask = (row: HeldRow): void => {
+    setSheetRow(null);
+    setReturnTo(heldKey(row));
+    held.ask(row);
   };
 
+  // A sheet whose row went, as its environment failed a read or Sessions read anew, does not come back with the row.
+  useLayoutEffect(() => {
+    if (sheetRow !== null && sheetOf === null) setSheetRow(null);
+  }, [sheetRow, sheetOf]);
+  // The page's layers take in the sheet and the dialog drawn into its host.
+  useLayoutEffect(() => sync?.(), [sheetOf !== null, stopping !== null, sync]);
+  // The row's ⋯ takes the focus back once its sheet and Stop's question are gone.
+  useLayoutEffect(() => {
+    if (returnTo === null || sheetOf !== null || stopping !== null) return;
+    [...(pane.current?.querySelectorAll<HTMLElement>('[data-action="held-more"]') ?? [])].find((one) => one.dataset['key'] === returnTo)?.focus();
+    setReturnTo(null);
+  }, [returnTo, sheetOf, stopping]);
+
+  const portal = (content: VNode | null): ComponentChild => (content === null || sheet === undefined ? content : createPortal(content, sheet.host));
+  const more = (row: HeldRow): VNode => {
+    const key = heldKey(row);
+    const button = { look: 'icon', class: 'hs-more', action: 'held-more', data: { 'data-key': key }, name: 'More actions', title: 'More actions', icon: 'ellipsis' } as const;
+
+    return phone ? (
+      <PopupButton
+        {...button}
+        popup="dialog"
+        open={sheetRow === key}
+        onClick={() => {
+          setReturnTo(key);
+          setSheetRow(key);
+        }}
+      />
+    ) : (
+      <MenuButton as="span" anchor="menu-anchor hs-more-anchor" {...button} menu="hs-row-menu" menuName="More actions">
+        {(close) => <RowActions row={row} inMenu busy={state.busy} done={() => close(true)} stop={() => (close(), ask(row))} />}
+      </MenuButton>
+    );
+  };
+  const closeSheet = (): void => setSheetRow(null);
+
   return (
-    <div class={`task-manager${state.page === 'log' ? ' log-active' : ''}`} onKeyDown={onKeyDown}>
+    <div ref={pane} class={`task-manager${state.page === 'log' ? ' log-active' : ''}`}>
       {plugin !== undefined ? (
         <div class="server-plugin-page" data-page={plugin.page}>
           {plugin.draw(address)}
@@ -516,15 +675,15 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
         <LogViewer key={address} fetch={read} phone={phone} sheet={sheet} />
       ) : (
         <>
-          {loads.map(({ environment, line }) =>
-            many ? (
-              <div class="server-load" key={environment.address}>
-                <EnvironmentName environment={environment} />
-                {line}
-              </div>
-            ) : (
-              line
-            ),
+          {loads.length === 0 ? null : (
+            <div class={`server-loads${many ? ' named' : ''}`} role="group" aria-label="Load">
+              {loads.map(({ environment, line }) => (
+                <div class="server-load" key={environment.address}>
+                  {many ? <EnvironmentName environment={environment} /> : null}
+                  {line}
+                </div>
+              ))}
+            </div>
           )}
           {state.error === null ? null : (
             <p class="dialog-error" role="alert">
@@ -536,20 +695,6 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
               {error}
             </p>
           ))}
-          {stopping === null ? null : (
-            <div class="held-confirm" role="group" aria-label="Confirm Stop">
-              <h3 class="dialog-title">{`${stopping.orphan ? `Stop open session ${stopping.session}` : `Stop the open session of ${stopping.item}`}${many ? ` on ${stopping.environment.name}` : ''}?`}</h3>
-              <p class="dialog-detail">{`Session ${stopping.session} in ${stopping.cwd}. Its process ends and anything it is doing stops.`}</p>
-              <div class="dialog-buttons">
-                <button ref={cancel} type="button" class="dialog-button" data-action="list-held-cancel" disabled={state.busy} onClick={() => held.cancel()}>
-                  Cancel
-                </button>
-                <button type="button" class="dialog-button primary danger" data-action="list-held-confirm" disabled={state.busy} onClick={() => void held.stop()}>
-                  Stop
-                </button>
-              </div>
-            </div>
-          )}
           {rows === null ? (
             state.listErrors.length === 0 ? (
               <p class="task-manager-empty" role="status">
@@ -560,85 +705,120 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
             state.listErrors.length === 0 ? <p class="task-manager-empty">No open sessions.</p> : null
           ) : (
             <>
-              {/* The list's sort, in place of the table's headers, which the list hides (heldSessions.css). */}
-              <div class="tm-sort-bar">
-                <MenuButton as="span" look="bar" class="tm-sort-menu-button" action="held-sort" name={sortName} title={sortName} icon="list-ordered" label={sort === null ? 'Sort' : columns.find(({ key }) => key === sort.column)!.label} menu="tm-sort-menu" menuName="Sort by">
+              <div class="hs-bar">
+                <span class="hs-count">
+                  <b>{rows.length}</b> {rows.length === 1 ? 'session' : 'sessions'} · <b>{totalMemory(rows)}</b>
+                </span>
+                {/* The list's sort, in place of the table's headers; from 1080 px every column has its header and it hides (heldSessions.css). */}
+                <MenuButton as="span" anchor="menu-anchor hs-sort-anchor" look="bar" class="hs-sort-menu-button" action="held-sort" name={sortName} title={sortName} icon="list-ordered" label={sort === null ? 'Sort' : label(sort.column)} after={sort === null ? undefined : <span class={`codicon codicon-arrow-${sort.direction === 'asc' ? 'up' : 'down'} hs-sort-arrow`} aria-hidden="true"></span>} menu="hs-sort-menu" menuName="Sort by">
                   {() =>
                     columns.map((column) => (
-                      <MenuRow
-                        check="radio"
-                        checked={sort?.column === column.key}
-                        data={{ 'data-sort': column.key }}
-                        label={column.label}
-                        note={sort?.column === column.key ? (sort.direction === 'asc' ? 'Ascending' : 'Descending') : undefined}
-                        onClick={() => toggleSort(column.key)}
-                      />
+                      <MenuRow check="radio" checked={sort?.column === column.key} data={{ 'data-sort': column.key }} label={label(column.key)} note={sort?.column === column.key ? (sort.direction === 'asc' ? 'Ascending' : 'Descending') : undefined} onClick={() => toggleSort(column.key)} />
                     ))
                   }
                 </MenuButton>
               </div>
-              <div class="tm-table-wrap">
-                {/* The roles stay explicit, since the list lays the table's parts out as boxes, which drops their implicit roles. */}
-                <table class="tm-table" role="table" aria-label="Open sessions">
-                  <thead role="rowgroup">
-                    <tr role="row">
-                      {columns.map((column) => {
-                        const active = sort?.column === column.key;
-                        const ariaSort = active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined;
+              <div class={`hs-table${many ? '' : ' one-env'}`} role="table" aria-label="Open sessions">
+                <div class="hs-head" role="row">
+                  {columns.map((column) => {
+                    const active = sort?.column === column.key;
 
-                        return (
-                          <th key={column.key} role="columnheader" scope="col" class={`tm-head-${column.key}${column.numeric ? ' tm-num' : ''}`} aria-sort={ariaSort}>
-                            <button type="button" class="tm-sort" data-sort={column.key} onClick={() => toggleSort(column.key)}>
-                              <span>{column.label}</span>
-                              {active ? <span class={`codicon codicon-arrow-${sort.direction === 'asc' ? 'up' : 'down'} tm-sort-icon`} aria-hidden="true"></span> : null}
-                            </button>
-                          </th>
-                        );
-                      })}
-                      <th role="columnheader" scope="col" class="tm-col-action">
-                        Action
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody role="rowgroup">
-                    {rows.map((row) => (
-                      <tr role="row" class={`held-row${row.parent === undefined ? '' : ' child-row'}`} key={heldKey(row)} data-session={row.session} data-environment={row.environment.address}>
-                        <td role="cell" class="tm-item" data-tip={row.parent === undefined ? row.item : `${row.item} · Child of ${row.parent.name}`}>
-                          {row.parent === undefined ? null : <span class="codicon codicon-type-hierarchy-sub tm-child-mark" role="img" aria-label={`Child of ${row.parent.name}`}></span>}
-                          {row.workItemId != null ? (
-                            <button type="button" class="tm-item-link" data-action="task-manager-open-item" data-work-item={String(row.workItemId)} data-tip={row.item} onClick={() => onOpenWorkItem(row.workItemId!, row.environment.address)}>
-                              <WorkItemIcon class="tm-item-icon" />
-                              <span class="tm-item-text">{row.item}</span>
-                            </button>
-                          ) : (
-                            <span class={`tm-item-text${row.orphan ? ' tm-muted' : ''}`}>{row.item}</span>
-                          )}
-                        </td>
-                        {many ? (
-                          <td role="cell" class="tm-environment-cell" data-tip={row.environment.name}>
-                            <EnvironmentName environment={row.environment} />
-                          </td>
-                        ) : null}
-                        <td role="cell" class="tm-state-cell" data-tip={row.state}>
-                          <span class={`tm-state${row.exited ? ' exited' : ''}`}>{row.state}</span>
-                        </td>
-                        <Cell class="tm-memory tm-num tm-mono" label="Memory" value={row.memory} />
-                        <Cell class="tm-idle tm-num tm-mono" label="Idle" value={row.idle} />
-                        <Cell class="tm-clients tm-num tm-mono" label="Terminals" value={String(row.clients)} />
-                        <Cell class="tm-path" label="Folder" value={row.cwd} />
-                        <Cell class="tm-session tm-id tm-mono" label="Volant Code ID" value={row.session} />
-                        <Cell class="tm-native tm-id tm-mono" label="Agent ID" value={row.nativeSessionId} />
-                        <td role="cell" class="tm-col-action">
-                          <button type="button" class="dialog-button danger tm-stop" data-action="list-held-stop" data-id={row.session} disabled={state.busy || row.exited} onClick={() => held.ask(row)}>
-                            Stop
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    return (
+                      <div role="columnheader" class={`hs-h hs-h-${column.key}${column.numeric ? ' num' : ''}`} key={column.key} aria-label={column.tip ?? column.label} aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+                        <button type="button" class="hs-sort" data-sort={column.key} data-tip={column.tip} onClick={() => toggleSort(column.key)}>
+                          {column.key === 'environment' ? <span class="codicon codicon-vm" aria-hidden="true"></span> : <span>{column.label}</span>}
+                          {active ? <span class={`codicon codicon-arrow-${sort.direction === 'asc' ? 'up' : 'down'} hs-sort-arrow`} aria-hidden="true"></span> : null}
+                        </button>
+                      </div>
+                    );
+                  })}
+                  <div role="columnheader" class="hs-h hs-h-actions">
+                    <span class="sr-only">Actions</span>
+                  </div>
+                </div>
+                {rows.map((row) => (
+                  <div role="row" class={`hs-row${row.exited ? ' exited' : ''}${row.parent === undefined ? '' : ' child-row'}`} key={heldKey(row)} data-session={row.session} data-environment={row.environment.address}>
+                    <ItemCell row={row} onOpen={() => onOpenWorkItem(row.workItemId!, row.environment.address)} />
+                    {many ? (
+                      // The environment's icon alone, its name in the tooltip, leaving the room to the folder (operator decision 2026-12-19).
+                      <div role="cell" class="hs-cell hs-env" data-tip={row.environment.name}>
+                        <span class="hs-environment" role="img" aria-label={row.environment.name}>
+                          <MachineIcon icon={row.environment.icon} />
+                        </span>
+                      </div>
+                    ) : null}
+                    <div role="cell" class="hs-cell hs-state" data-state={row.state}>
+                      <StateMark row={row} />
+                      <span>{row.state}</span>
+                    </div>
+                    <Stat name="memory" label="Memory" value={row.memory} none={parseMemoryBytes(row.memory) < 0} />
+                    <Stat name="idle" label="Idle" value={row.idle} none={parseIdleSeconds(row.idle) < 0} />
+                    <Stat name="clients" label="Terminals" value={String(row.clients)} none={row.clients === 0} />
+                    {/* The folder and the ID share the work item's second line in the middle table (heldSessions.css). */}
+                    <div role="none" class="hs-where">
+                      <div role="cell" class="hs-cell hs-folder" data-tip={row.cwd}>
+                        <span class="codicon codicon-folder" aria-hidden="true"></span>
+                        <span class="hs-path">
+                          <bdi>{row.cwd}</bdi>
+                        </span>
+                      </div>
+                      <div role="cell" class="hs-cell hs-id" data-tip={`Volant Code ID ${row.session}`}>
+                        {row.session}
+                      </div>
+                    </div>
+                    <div role="cell" class="hs-cell hs-agent" data-tip={row.nativeSessionId}>
+                      {row.nativeSessionId}
+                    </div>
+                    <div role="cell" class="hs-cell hs-actions">
+                      {more(row)}
+                    </div>
+                  </div>
+                ))}
               </div>
             </>
+          )}
+          {portal(
+            sheetOf === null ? null : (
+              <ModalFrame title="More actions" subtitle={sheetOf.item} titleId="held-more-title" dismiss={closeSheet} escape={closeSheet} close wide="hs-more-sheet">
+                <div class="hs-row-menu in-sheet">
+                  <RowActions row={sheetOf} inMenu={false} busy={state.busy} done={closeSheet} stop={() => ask(sheetOf)} />
+                </div>
+              </ModalFrame>
+            ),
+          )}
+          {portal(
+            stopping === null ? null : (
+              <ModalFrame
+                title="Stop this session?"
+                titleId="held-stop-title"
+                dismiss={() => held.cancel()}
+                escape={() => held.cancel()}
+                focus='[data-action="list-held-cancel"]'
+                wide="hs-stop-dialog"
+                buttons={
+                  <>
+                    <button type="button" class="dialog-button" data-action="list-held-cancel" disabled={state.busy} onClick={() => held.cancel()}>
+                      Cancel
+                    </button>
+                    <button type="button" class="dialog-button primary danger" data-action="list-held-confirm" disabled={state.busy} onClick={() => void held.stop()}>
+                      Stop
+                    </button>
+                  </>
+                }
+              >
+                <div class="hs-stop-what">
+                  <span class={`hs-stop-item${stopping.workItemId == null ? ' none' : ''}`}>
+                    {stopping.workItemId == null ? null : stopping.parent === undefined ? <WorkItemIcon class="hs-item-icon" /> : <span class="codicon codicon-type-hierarchy-sub hs-item-icon" aria-hidden="true"></span>}
+                    <span>{stopping.item}</span>
+                  </span>
+                  <span class="hs-stop-where">
+                    <EnvironmentName environment={stopping.environment} />
+                    <span class="hs-stop-id">{stopping.session}</span>
+                  </span>
+                </div>
+                <p class="dialog-detail">Its process ends and anything it is doing stops.</p>
+              </ModalFrame>
+            ),
           )}
         </>
       )}

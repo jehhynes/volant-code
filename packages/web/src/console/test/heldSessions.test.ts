@@ -88,7 +88,7 @@ describe("Server's plugin pages", () => {
     draw();
     expect([...host.querySelectorAll('.settings-nav-entry')].map((entry) => entry.getAttribute('data-page'))).toEqual(['sessions', 'log', 'plugin:quotas']);
     // Each of Server's own pages has its picker in its bar, before Sessions' Refresh.
-    expect([...host.querySelectorAll('.settings-main-head > *')].map((one) => one.getAttribute('data-picker') ?? one.className)).toEqual(['icon settings-back', 'settings-title', 'sessions', 'icon server-refresh']);
+    expect([...host.querySelectorAll('.settings-main-head > *')].map((one) => one.getAttribute('data-picker') ?? one.className)).toEqual(['icon settings-back', 'settings-title server-page-title', 'sessions', 'icon server-refresh']);
     act(() => host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-page="log"]')!.click());
     draw();
     expect(host.querySelector('[data-picker]')?.getAttribute('data-picker')).toBe('log');
@@ -141,14 +141,19 @@ describe('Sessions across environments', () => {
     const draw = (): void => {
       void act(() => render(h(ServerPane, { held, load: (address: string) => (address === BUILD.address ? null : h('p', { class: 'load-line' }, `load ${address}`)), fetch: (() => {}) as never, onOpenWorkItem: (id: number, address: string) => opened.push([id, address]) }), host));
     };
-    const rows = () => [...host.querySelectorAll('tr.held-row')].map((row) => `${row.querySelector('.tm-environment-name')?.textContent ?? '-'} ${row.getAttribute('data-session')}`);
+    const rows = () => [...host.querySelectorAll('.hs-row')].map((row) => `${row.querySelector('.hs-env [role="img"]')?.getAttribute('aria-label') ?? '-'} ${row.getAttribute('data-session')}`);
+    /** Opens a row's More actions and chooses Stop. */
+    const stopRow = (selector: string): void => {
+      act(() => host.querySelector<HTMLButtonElement>(`${selector} [data-action="held-more"]`)!.click());
+      act(() => host.querySelector<HTMLButtonElement>('.hs-row-menu [data-action="list-held-stop"]')!.click());
+    };
     const end = (): void => {
       ended.abort();
       render(null, host);
       host.remove();
     };
 
-    return { held, posts, lists, refusals, reached, draw, rows, host, opened, end, hold: (on: boolean) => (holding = on), release: () => waits.splice(0).forEach((go) => go()), refuseStop: (why: string) => (stopRefusal = why) };
+    return { held, posts, lists, refusals, reached, draw, rows, stopRow, host, opened, end, hold: (on: boolean) => (holding = on), release: () => waits.splice(0).forEach((go) => go()), refuseStop: (why: string) => (stopRefusal = why) };
   };
 
   it("lists every shown environment's sessions with an Environment column and named load lines, and drops an unchecked one's", async () => {
@@ -160,14 +165,14 @@ describe('Sessions across environments', () => {
     expect(posts.map(([address]) => address)).toEqual([DESK.address, LAPTOP.address, BUILD.address]);
     // Laptop's child nests under laptop's own s1, not under desk's.
     expect(rows()).toEqual(['desk s1', 'laptop s1', 'laptop c1', 'build b1']);
-    expect([...host.querySelectorAll('thead th')].map((cell) => cell.textContent?.trim()).slice(0, 2)).toEqual(['Work item', 'Environment']);
+    expect([...host.querySelectorAll('.hs-head [role="columnheader"]')].map((cell) => cell.getAttribute('aria-label')).slice(0, 2)).toEqual(['Work item', 'Environment']);
     // A load line per environment with one, each named; build has none, so no empty heading.
-    expect([...host.querySelectorAll('.server-load')].map((one) => [one.querySelector('.tm-environment-name')?.textContent, one.querySelector('.load-line')?.textContent])).toEqual([['desk', `load ${DESK.address}`], ['laptop', `load ${LAPTOP.address}`]]);
+    expect([...host.querySelectorAll('.server-load')].map((one) => [one.querySelector('.hs-environment-name')?.textContent, one.querySelector('.load-line')?.textContent])).toEqual([['desk', `load ${DESK.address}`], ['laptop', `load ${LAPTOP.address}`]]);
     // Sorted by Environment, by its name.
-    act(() => host.querySelector<HTMLButtonElement>('button.tm-sort[data-sort="environment"]')!.click());
+    act(() => host.querySelector<HTMLButtonElement>('button.hs-sort[data-sort="environment"]')!.click());
     draw();
     expect(rows()).toEqual(['build b1', 'desk s1', 'laptop s1', 'laptop c1']);
-    act(() => host.querySelector<HTMLButtonElement>(`tr[data-environment="${LAPTOP.address}"] [data-action="task-manager-open-item"]`)!.click());
+    act(() => host.querySelector<HTMLButtonElement>(`.hs-row[data-environment="${LAPTOP.address}"] [data-action="task-manager-open-item"]`)!.click());
     expect(opened).toEqual([[1, LAPTOP.address]]);
 
     // Unchecking laptop drops its rows at once and reads the others again; one failing says so by name while the other's rows show.
@@ -189,7 +194,7 @@ describe('Sessions across environments', () => {
     held.toggleEnvironment(BUILD.address);
     await flush();
     draw();
-    expect([held.shown().map((one) => one.name), rows(), host.querySelector('.server-load'), host.querySelector('.load-line')?.textContent]).toEqual([['desk'], ['- s1'], null, `load ${DESK.address}`]);
+    expect([held.shown().map((one) => one.name), rows(), host.querySelector('.server-load .hs-environment'), host.querySelector('.load-line')?.textContent]).toEqual([['desk'], ['- s1'], null, `load ${DESK.address}`]);
     // A sort by Environment lapses with its column.
     expect([host.querySelector('[data-action="held-sort"]')?.getAttribute('aria-label'), host.querySelector('[aria-sort]')]).toEqual(['Sort', null]);
     // The last one shown stays checked.
@@ -205,21 +210,21 @@ describe('Sessions across environments', () => {
   });
 
   it("stops a session through its own environment alone, naming it, and says when that environment is no longer reached", async () => {
-    const { held, posts, reached, draw, host, end } = setup();
+    const { held, posts, reached, draw, stopRow, host, end } = setup();
 
     held.open('sessions');
     await flush();
     draw();
-    act(() => host.querySelector<HTMLButtonElement>(`tr[data-environment="${LAPTOP.address}"][data-session="s1"] [data-action="list-held-stop"]`)!.click());
+    stopRow(`.hs-row[data-environment="${LAPTOP.address}"][data-session="s1"]`);
     draw();
-    expect(host.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop the open session of item s1 on laptop?');
+    expect([host.querySelector('.hs-stop-dialog .dialog-title')?.textContent, host.querySelector('.hs-stop-what')?.textContent]).toEqual(['Stop this session?', 'item s1laptops1']);
     posts.length = 0;
     await held.stop();
     expect(posts.filter(([, name]) => name.endsWith('held-stop'))).toEqual([[LAPTOP.address, expect.stringContaining('held-stop'), { id: 's1' }]]);
 
     // Laptop gone before the confirmation: nothing goes to another environment.
     draw();
-    act(() => host.querySelector<HTMLButtonElement>(`tr[data-environment="${LAPTOP.address}"][data-session="s1"] [data-action="list-held-stop"]`)!.click());
+    stopRow(`.hs-row[data-environment="${LAPTOP.address}"][data-session="s1"]`);
     reached.delete(LAPTOP.address);
     posts.length = 0;
     await held.stop();
@@ -229,12 +234,12 @@ describe('Sessions across environments', () => {
   });
 
   it("keeps a Stop's outcome when the environments shown change while it waits, naming the environment that refused", async () => {
-    const { held, reached, draw, host, hold, release, refuseStop, end } = setup();
+    const { held, reached, draw, stopRow, host, hold, release, refuseStop, end } = setup();
 
     held.open('sessions');
     await flush();
     draw();
-    act(() => host.querySelector<HTMLButtonElement>(`tr[data-environment="${LAPTOP.address}"][data-session="s1"] [data-action="list-held-stop"]`)!.click());
+    stopRow(`.hs-row[data-environment="${LAPTOP.address}"][data-session="s1"]`);
     refuseStop('No open session s1.');
     hold(true);
     const stopped = held.stop();
@@ -244,6 +249,10 @@ describe('Sessions across environments', () => {
     reached.delete(BUILD.address);
     held.reconcile();
     expect(held.get().busy).toBe(true);
+    // Stop is on its way: its question no longer cancels.
+    draw();
+    act(() => host.querySelector<HTMLButtonElement>('[data-action="list-held-cancel"]')!.click());
+    expect(held.get().stopping?.session).toBe('s1');
     hold(false);
     release();
     await stopped;
@@ -254,12 +263,12 @@ describe('Sessions across environments', () => {
   });
 
   it('names the environment of a Stop that answers after Sessions came to show another', async () => {
-    const { held, reached, draw, host, hold, release, refuseStop, end } = setup();
+    const { held, reached, draw, stopRow, hold, release, refuseStop, end } = setup();
 
     held.open('sessions', LAPTOP.address);
     await flush();
     draw();
-    act(() => host.querySelector<HTMLButtonElement>('[data-action="list-held-stop"][data-id="s1"]')!.click());
+    stopRow('.hs-row[data-session="s1"]');
     refuseStop('No open session s1.');
     hold(true);
     const stopped = held.stop();
@@ -273,6 +282,115 @@ describe('Sessions across environments', () => {
     await stopped;
     expect(held.get().error).toBe('laptop: No open session s1.');
     end();
+  });
+
+  it("marks each state, moves through More actions with the arrow keys, and on a phone shows it and Stop's question as sheets in the page's host", async () => {
+    const { held, lists, draw, host, end } = setup();
+
+    lists[DESK.address] = [view('r', { state: 'running' }), view('l', { state: 'live' }), view('w', { state: 'waiting' }), view('i', { state: 'idle' }), view('st', { state: 'starting' }), view('e', { state: 'ended' }), view('x', { state: 'exited', exited: true }), view('o', { state: 'other' })];
+    held.open('sessions', DESK.address);
+    await flush();
+    draw();
+    expect([...host.querySelectorAll('.hs-row')].map((row) => [row.querySelector('.hs-state')?.textContent, row.querySelector('.hs-dot')?.className.replace('hs-dot ', '') ?? 'spinner', row.classList.contains('exited')])).toEqual([
+      ['running', 'on', false],
+      ['live', 'on', false],
+      ['waiting', 'idle', false],
+      ['idle', 'idle', false],
+      ['starting', 'spinner', false],
+      ['ended', 'off', false],
+      ['exited', 'off', true],
+      ['other', 'idle', false],
+    ]);
+
+    // The menu's arrow keys reach each Copy, then Stop.
+    act(() => host.querySelector<HTMLButtonElement>('.hs-row[data-session="r"] [data-action="held-more"]')!.click());
+    const menu = host.querySelector<HTMLElement>('.hs-row-menu')!;
+    const order: string[] = [];
+
+    for (let step = 0; step < 4; step++) {
+      act(() => void (document.activeElement ?? menu).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })));
+      order.push(document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '');
+    }
+    expect([menu.getAttribute('role'), order]).toEqual(['menu', ['Copy Folder D:/a', 'Copy Volant Code ID r', 'Copy Agent ID n-r', 'Stop']]);
+    end();
+
+    // A phone: More actions is a sheet in the page's host, with plain buttons; Stop closes it and asks in a sheet of its own.
+    const phone = setup();
+    const sheet = document.body.appendChild(document.createElement('div'));
+    const sync = vi.fn();
+    const drawPhone = (): void => void act(() => render(h(ServerPane, { held: phone.held, phone: true, sheet: { host: sheet, sync }, fetch: (() => {}) as never, onOpenWorkItem: () => {} }), phone.host));
+
+    phone.held.open('sessions', DESK.address);
+    await flush();
+    drawPhone();
+    act(() => phone.host.querySelector<HTMLButtonElement>('[data-action="held-more"]')!.click());
+    drawPhone();
+    expect([sheet.querySelector('.hs-more-sheet .dialog-title')?.textContent, sheet.querySelector('.dialog-subtitle')?.textContent, sheet.querySelector('[data-action="held-copy"]')?.getAttribute('role') ?? null, sheet.querySelectorAll('[data-action="held-copy"]').length, sync.mock.calls.length > 0]).toEqual(['More actions', 'item s1', null, 3, true]);
+    act(() => sheet.querySelector<HTMLButtonElement>('[data-action="list-held-stop"]')!.click());
+    drawPhone();
+    expect([sheet.querySelector('.hs-more-sheet'), sheet.querySelectorAll('.dialog').length, document.activeElement?.getAttribute('data-action')]).toEqual([null, 1, 'list-held-cancel']);
+    act(() => sheet.querySelector<HTMLButtonElement>('[data-action="list-held-cancel"]')!.click());
+    drawPhone();
+    expect([sheet.querySelector('.dialog'), document.activeElement?.getAttribute('data-action')]).toEqual([null, 'held-more']);
+    phone.end();
+    sheet.remove();
+  });
+
+  it("passes over a child's parent and an agent ID with nothing to copy on its way to Stop, and drops a phone's sheet whose row went", async () => {
+    const { held, lists, draw, host, end } = setup();
+
+    lists[LAPTOP.address] = [view('s1'), view('c1', { parent: { id: 's1', name: 'session s1' }, nativeSessionId: '-' })];
+    held.open('sessions', LAPTOP.address);
+    await flush();
+    draw();
+    act(() => host.querySelector<HTMLButtonElement>('.hs-row[data-session="c1"] [data-action="held-more"]')!.click());
+    const menu = host.querySelector<HTMLElement>('.hs-row-menu')!;
+    const order: string[] = [];
+
+    for (let step = 0; step < 3; step++) {
+      act(() => void (document.activeElement ?? menu).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })));
+      order.push(document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '');
+    }
+    expect(order).toEqual(['Copy Folder D:/a', 'Copy Volant Code ID c1', 'Stop']);
+    expect([...menu.querySelectorAll('[role="menuitem"]:disabled')].map((one) => one.textContent)).toEqual(['Agent ID: -', 'Terminals: 0', 'Parent: session s1']);
+    end();
+
+    // A phone's More actions goes with its row and stays gone once the row is back.
+    const phone = setup();
+    const sheet = document.body.appendChild(document.createElement('div'));
+    const drawPhone = (): void => void act(() => render(h(ServerPane, { held: phone.held, phone: true, sheet: { host: sheet, sync: () => {} }, fetch: (() => {}) as never, onOpenWorkItem: () => {} }), phone.host));
+
+    phone.held.open('sessions', DESK.address);
+    await flush();
+    drawPhone();
+    act(() => phone.host.querySelector<HTMLButtonElement>('[data-action="held-more"]')!.click());
+    drawPhone();
+    expect(sheet.querySelector('.hs-more-sheet [data-action="list-held-stop"]')?.getAttribute('role')).toBeNull();
+    phone.refusals[DESK.address] = 'No holder.';
+    phone.held.refresh();
+    await flush();
+    drawPhone();
+    drawPhone();
+    expect(sheet.querySelector('.hs-more-sheet')).toBeNull();
+    delete phone.refusals[DESK.address];
+    phone.held.refresh();
+    await flush();
+    drawPhone();
+    expect([phone.host.querySelectorAll('.hs-row').length, sheet.querySelector('.hs-more-sheet')]).toEqual([1, null]);
+    // Nor once Sessions reads anew, as when another environment goes, which drops the rows while it reads.
+    act(() => phone.host.querySelector<HTMLButtonElement>('[data-action="held-more"]')!.click());
+    drawPhone();
+    expect(sheet.querySelector('.hs-more-sheet')).not.toBeNull();
+    phone.reached.delete(LAPTOP.address);
+    phone.held.toggleEnvironment(BUILD.address);
+    drawPhone();
+    drawPhone();
+    expect([phone.held.get().rows, sheet.querySelector('.hs-more-sheet')]).toEqual([null, null]);
+    await flush();
+    drawPhone();
+    expect([phone.host.querySelectorAll('.hs-row').length > 0, sheet.querySelector('.hs-more-sheet')]).toEqual([true, null]);
+    phone.end();
+    sheet.remove();
   });
 
   it('claims no open sessions while a read failed', async () => {
@@ -330,6 +448,12 @@ describe('Sessions across environments', () => {
 });
 
 describe('heldSessions (Server)', () => {
+  /** Opens a row's More actions and chooses Stop. */
+  const askStop = async (session: string): Promise<void> => {
+    await click(`.hs-row[data-session="${session}"] [data-action="held-more"]`);
+    await click('.hs-row-menu [data-action="list-held-stop"]');
+  };
+
   it('lists held sessions in the Server table from the icon strip and Review, confirms Stop, refreshes, and shows server refusals verbatim', async () => {
     const { page, source } = start(false);
     const orphan = { session: 'orphan', item: 'No work item', workItemId: null, nativeSessionId: '-', cwd: 'D:/scratch/<folder>', state: 'live', idle: '2h 5m', memory: '128 MB', clients: 0, orphan: true, exited: false };
@@ -351,60 +475,61 @@ describe('heldSessions (Server)', () => {
     expect(root.querySelector('.task-manager')?.textContent).toContain('Loading…');
     list();
     await flush();
-    expect(root.querySelectorAll('tr.held-row')).toHaveLength(3);
-    expect([...root.querySelectorAll('table.tm-table thead th')].map((cell) => cell.textContent?.trim())).toEqual([
-      'Work item',
-      'State',
-      'Memory',
-      'Idle',
-      'Terminals',
-      'Folder',
-      'Volant Code ID',
-      'Agent ID',
-      'Action',
-    ]);
-    // Each value's label shows only in the list; the table's headers name them.
-    expect([...root.querySelectorAll('tr.held-row')[0]!.querySelectorAll('td')].slice(0, 8).map((cell) => cell.querySelector('.tm-value')?.textContent ?? cell.textContent)).toEqual([
-      'No work item',
-      'live',
-      '128 MB',
-      '2h 5m',
-      '0',
-      'D:/scratch/<folder>',
-      'orphan',
-      '-',
-    ]);
-    expect([...root.querySelector('tr.held-row td[data-tip="D:/scratch/<folder>"]')!.children].map((one) => [one.className, one.textContent])).toEqual([['tm-label', 'Folder '], ['tm-value', 'D:/scratch/<folder>']]);
-    expect(root.querySelector('tr.held-row[data-session="owned"] [data-action="task-manager-open-item"]')?.textContent).toBe('gh 8 · Fix login');
+    expect(root.querySelectorAll('.hs-row')).toHaveLength(3);
+    expect([...root.querySelectorAll('.hs-head [role="columnheader"]')].map((cell) => cell.textContent?.trim())).toEqual(['Work item', 'State', 'Memory', 'Idle', 'Terminals', 'Folder', 'ID', 'Agent ID', 'Actions']);
+    // Opened heaviest first; cells in the headers' order, each measure with its caption, which the table keeps for screen readers alone.
+    expect([...root.querySelectorAll('.hs-row')].map((row) => row.getAttribute('data-session'))).toEqual(['orphan', 'owned', 'exited']);
+    expect([...root.querySelectorAll('.hs-row')[0]!.querySelectorAll('[role="cell"]')].slice(0, 8).map((cell) => cell.textContent)).toEqual(['No work item', 'live', '128 MBMemory', '2h 5mIdle', '0Terminals', 'D:/scratch/<folder>', 'orphan', '-']);
+    expect(root.querySelector('.hs-row[data-session="owned"] [data-action="task-manager-open-item"]')?.textContent).toBe('gh 8 · Fix login');
     // A row's work item link leads with the work item's briefcase; its name stays the work item's.
-    expect(root.querySelector('tr.held-row[data-session="owned"] [data-action="task-manager-open-item"] > .codicon')?.className).toBe('codicon codicon-briefcase tm-item-icon');
-    expect(root.querySelector('tr.held-row[data-session="owned"] [data-action="task-manager-open-item"]')?.getAttribute('data-tip')).toBe('gh 8 · Fix login');
-    expect([...root.querySelectorAll('tr.held-row [data-action="list-held-stop"]')].map((button) => [button.textContent, button.classList.contains('danger')])).toEqual([['Stop', true], ['Stop', true], ['Stop', true]]);
-    expect(root.querySelector<HTMLButtonElement>('[data-action="list-held-stop"][data-id="exited"]')!.disabled).toBe(true);
+    expect(root.querySelector('.hs-row[data-session="owned"] [data-action="task-manager-open-item"] > .codicon')?.className).toBe('codicon codicon-briefcase hs-item-icon');
+    expect(root.querySelector('.hs-row[data-session="owned"] .hs-item')?.getAttribute('data-tip')).toBe('gh 8 · Fix login');
+    // Stop is in each row's More actions, after the folder and IDs, each with Copy; an exited session's is disabled.
+    expect(root.querySelector('.hs-row [data-action="list-held-stop"]')).toBeNull();
+    await click('.hs-row[data-session="exited"] [data-action="held-more"]');
+    expect([...root.querySelectorAll('.hs-row-menu .hs-fact')].map((one) => [one.querySelector('.hs-fact-label')?.textContent, one.querySelector('.hs-fact-value')?.textContent, one.querySelector('[data-action="held-copy"]')?.getAttribute('aria-label') ?? null])).toEqual([
+      ['Folder', 'D:/scratch/<folder>', 'Copy Folder D:/scratch/<folder>'],
+      ['Volant Code ID', 'exited', 'Copy Volant Code ID exited'],
+      ['Agent ID', 'native-8', 'Copy Agent ID native-8'],
+      ['Terminals', '2', null],
+    ]);
+    expect(root.querySelector<HTMLButtonElement>('.hs-row-menu [data-action="list-held-stop"]')!.disabled).toBe(true);
+    // Copy says so only once the browser took it.
+    const writes: string[] = [];
+    let refuse = false;
+
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => (refuse ? Promise.reject(new Error('denied')) : void writes.push(text)) } });
+    await click('.hs-row-menu [data-copy="Agent ID"]');
+    await vi.waitFor(() => expect(root.querySelector('#toast .toast-default')?.textContent).toContain('Copied.'));
+    expect([writes, root.querySelector('.hs-row-menu')]).toEqual([['native-8'], null]);
+    refuse = true;
+    await click('.hs-row[data-session="exited"] [data-action="held-more"]');
+    await click('.hs-row-menu [data-copy="Folder"]');
+    await vi.waitFor(() => expect(root.querySelector('#toast')?.textContent).toContain('Folder could not be copied.'));
+    await click('.hs-row[data-session="exited"] [data-action="held-more"]');
     // An exited session has nothing to stop: its disabled Stop asks nothing.
-    await click('[data-action="list-held-stop"][data-id="exited"]');
-    expect(root.querySelector('.held-confirm')).toBeNull();
-    await click('[data-action="list-held-stop"][data-id="orphan"]');
-    expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop open session orphan?');
-    expect(root.querySelector('.held-confirm .dialog-detail')?.textContent).toBe('Session orphan in D:/scratch/<folder>. Its process ends and anything it is doing stops.');
+    await click('.hs-row-menu [data-action="list-held-stop"]');
+    expect(root.querySelector('.hs-stop-dialog')).toBeNull();
+    await askStop('orphan');
+    expect([root.querySelector('.hs-row-menu'), root.querySelector('.hs-stop-dialog .dialog-title')?.textContent, root.querySelector('.hs-stop-what')?.textContent, root.querySelector('.hs-stop-dialog .dialog-detail')?.textContent]).toEqual([null, 'Stop this session?', 'No work itemThis computerorphan', 'Its process ends and anything it is doing stops.']);
     expect(document.activeElement?.textContent).toBe('Cancel');
-    // Escape cancels the inline Stop confirmation.
-    act(() => void root.querySelector('.task-manager')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    // Escape cancels the Stop question, and ⋯ takes the focus back.
+    act(() => void root.querySelector('.hs-stop-dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
     await rendered();
-    expect(root.querySelector('.held-confirm')).toBeNull();
+    expect([root.querySelector('.hs-stop-dialog'), document.activeElement?.closest('.hs-row')?.getAttribute('data-session'), document.activeElement?.getAttribute('data-action')]).toEqual([null, 'orphan', 'held-more']);
     expect(posts.some((post) => post.url.endsWith('/held-stop'))).toBe(false);
-    await click('[data-action="list-held-stop"][data-id="owned"]');
-    expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop the open session of gh 8 · Fix login?');
+    await askStop('owned');
+    expect(root.querySelector('.hs-stop-what')?.textContent).toBe('gh 8 · Fix loginThis computerowned');
     answers['/held-stop'] = { status: 404, body: { error: 'No open session owned.' } };
     await click('[data-action="list-held-confirm"]');
     await vi.waitFor(() => expect(root.querySelector('.dialog-error')?.textContent).toBe('No open session owned.'));
-    await click('[data-action="list-held-stop"][data-id="orphan"]');
+    await askStop('orphan');
     answers['/held-stop'] = { status: 200, body: { stopped: 'orphan' } };
     answers['/held-list'] = { status: 200, body: { held: [] } };
     await click('[data-action="list-held-confirm"]');
     await vi.waitFor(() => expect(root.querySelector('.task-manager')?.textContent).toContain('No open sessions.'));
     expect(posts.filter((post) => post.url.endsWith('/held-stop')).map((post) => post.body['id'])).toEqual(['owned', 'orphan']);
-    expect(root.querySelector('#toast .toast-default')?.textContent).toContain('Stopped open session orphan.');
+    await vi.waitFor(() => expect(root.querySelector('#toast')?.textContent).toContain('Stopped open session orphan.'));
     await click('[data-action="bottom-bar-work"]');
     expect(root.querySelector('.task-manager')).toBeNull();
     await review();
@@ -443,31 +568,29 @@ describe('heldSessions (Server)', () => {
     expect(root.classList.contains('wide')).toBe(false);
     expect(root.classList.contains('off-conversation')).toBe(true);
 
-    // Sort by Memory ascending then descending.
-    const rowOrder = () => [...root.querySelectorAll<HTMLElement>('tr.held-row')].map((row) => row.dataset['session']);
+    // Opened heaviest first; a measure's first press sorts it highest first, the next lowest first.
+    const rowOrder = () => [...root.querySelectorAll<HTMLElement>('.hs-row')].map((row) => row.dataset['session']);
+    const sortOf = (key: string) => root.querySelector(`button.hs-sort[data-sort="${key}"]`)?.closest('[role="columnheader"]')?.getAttribute('aria-sort') ?? null;
 
-    await click('button.tm-sort[data-sort="memory"]');
-    expect(root.querySelector('button.tm-sort[data-sort="memory"]')?.closest('th')?.getAttribute('aria-sort')).toBe('ascending');
-    expect(rowOrder()).toEqual(['s-none', 's-small', 's-big']);
+    expect([sortOf('memory'), rowOrder()]).toEqual(['descending', ['s-big', 's-small', 's-none']]);
+    await click('button.hs-sort[data-sort="memory"]');
+    expect([sortOf('memory'), rowOrder()]).toEqual(['ascending', ['s-none', 's-small', 's-big']]);
 
-    await click('button.tm-sort[data-sort="memory"]');
-    expect(root.querySelector('button.tm-sort[data-sort="memory"]')?.closest('th')?.getAttribute('aria-sort')).toBe('descending');
-    expect(rowOrder()).toEqual(['s-big', 's-small', 's-none']);
+    // Sort by Idle, highest first; text sorts from A.
+    await click('button.hs-sort[data-sort="idle"]');
+    expect([sortOf('idle'), sortOf('memory'), rowOrder()]).toEqual(['descending', null, ['s-big', 's-small', 's-none']]);
+    await click('button.hs-sort[data-sort="item"]');
+    expect([sortOf('item'), rowOrder()]).toEqual(['ascending', ['s-small', 's-big', 's-none']]);
+    await click('button.hs-sort[data-sort="idle"]');
 
-    // Sort by Idle ascending.
-    await click('button.tm-sort[data-sort="idle"]');
-    expect(root.querySelector('button.tm-sort[data-sort="idle"]')?.closest('th')?.getAttribute('aria-sort')).toBe('ascending');
-    expect(root.querySelector('button.tm-sort[data-sort="memory"]')?.closest('th')?.getAttribute('aria-sort')).toBeNull();
-    expect(rowOrder()).toEqual(['s-none', 's-small', 's-big']);
-
-    // The list's Sort menu shares the headers' sort: it names the column and direction, checks its row, and a second press turns it round.
-    expect(root.querySelector('[data-action="held-sort"]')?.getAttribute('aria-label')).toBe('Sort: Idle, ascending');
+    // The Sort menu shares the headers' sort: it names the column and direction, checks its row, and a second press turns it round.
+    expect(root.querySelector('[data-action="held-sort"]')?.getAttribute('aria-label')).toBe('Sort: Idle, descending');
     await click('[data-action="held-sort"]');
-    expect([...root.querySelectorAll('.tm-sort-menu .menu-row')].filter((one) => one.getAttribute('aria-checked') === 'true').map((one) => one.getAttribute('data-sort'))).toEqual(['idle']);
-    await click('.tm-sort-menu .menu-row[data-sort="idle"]');
+    expect([...root.querySelectorAll('.hs-sort-menu .menu-row')].filter((one) => one.getAttribute('aria-checked') === 'true').map((one) => one.getAttribute('data-sort'))).toEqual(['idle']);
+    await click('.hs-sort-menu .menu-row[data-sort="idle"]');
     // Its radio rows leave it open, so a second press turns the order round.
-    expect(root.querySelector('.tm-sort-menu .menu-row[data-sort="idle"]')?.getAttribute('aria-checked')).toBe('true');
-    expect([root.querySelector('[data-action="held-sort"]')?.getAttribute('aria-label'), root.querySelector('button.tm-sort[data-sort="idle"]')?.closest('th')?.getAttribute('aria-sort'), rowOrder()]).toEqual(['Sort: Idle, descending', 'descending', ['s-big', 's-small', 's-none']]);
+    expect(root.querySelector('.hs-sort-menu .menu-row[data-sort="idle"]')?.getAttribute('aria-checked')).toBe('true');
+    expect([root.querySelector('[data-action="held-sort"]')?.getAttribute('aria-label'), sortOf('idle'), rowOrder()]).toEqual(['Sort: Idle, ascending', 'ascending', ['s-none', 's-small', 's-big']]);
 
     // Clicking the icon strip button again closes Server and restores the detail column.
     await click('[data-action="icon-strip-task-manager"]');
@@ -517,29 +640,28 @@ describe('heldSessions (Server)', () => {
     await click('[data-action="icon-strip-task-manager"]');
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
-    const button = root.querySelector<HTMLElement>('[data-action="list-held-stop"]')!;
+    const button = root.querySelector<HTMLElement>('[data-action="held-more"]')!;
 
     button.focus();
     await rendered();
     answers['/held-list'] = { status: 200, body: { held: [{ ...row, state: 'idle', clients: 0 }] } };
     await vi.advanceTimersByTimeAsync(5000);
     await rendered();
-    expect(root.querySelector('tr.held-row')?.textContent).toContain('idle');
+    expect(root.querySelector('.hs-row')?.textContent).toContain('idle');
     expect(document.activeElement).toBe(button);
     let refreshDone: () => void = () => {};
 
     answers['/held-list'] = { status: 200, body: { held: [row] }, wait: new Promise<void>((resolve) => (refreshDone = resolve)) };
     await vi.advanceTimersByTimeAsync(5000);
     await rendered();
-    expect((button as HTMLButtonElement).disabled).toBe(false);
     expect(document.activeElement).toBe(button);
     refreshDone();
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
-    await click('[data-action="list-held-stop"]');
+    await askStop('s');
     await vi.advanceTimersByTimeAsync(10000);
     await rendered();
-    expect(root.querySelector('.held-confirm')).not.toBeNull();
+    expect(root.querySelector('.hs-stop-dialog')).not.toBeNull();
     await click('[data-action="list-held-cancel"]');
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
@@ -570,18 +692,17 @@ describe('heldSessions (Server)', () => {
     answers['/held-list'] = { status: 200, body: { held: [row] }, wait: new Promise<void>((resolve) => (release = resolve)) };
     await vi.advanceTimersByTimeAsync(5000);
     await rendered();
-    await click('[data-action="list-held-stop"]');
+    await askStop('s');
     answers['/held-stop'] = { status: 200, body: { stopped: 's' } };
     await click('[data-action="list-held-confirm"]');
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
-    expect(root.querySelector('#toast .toast-default')?.textContent).toContain('Stopped open session s.');
-    expect(root.querySelector<HTMLButtonElement>('[data-action="list-held-stop"]')!.disabled).toBe(false);
+    expect([root.querySelector('#toast .toast-default')?.textContent, root.querySelector('.hs-stop-dialog')]).toEqual([expect.stringContaining('Stopped open session s.'), null]);
     answers['/held-list'] = { status: 200, body: { held: [] } };
     release();
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
-    expect(root.querySelector('tr.held-row')).toBeNull();
+    expect(root.querySelector('.hs-row')).toBeNull();
     expect(root.querySelector('.task-manager')?.textContent).toContain('No open sessions.');
     page.close();
   });
@@ -761,7 +882,7 @@ describe('heldSessions (Server)', () => {
     await click('[data-action="icon-strip-task-manager"]');
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
-    await click('[data-action="list-held-stop"]');
+    await askStop('s');
     const asked = reads();
 
     await vi.advanceTimersByTimeAsync(20000);
@@ -770,7 +891,7 @@ describe('heldSessions (Server)', () => {
     await click('[data-action="list-held-cancel"]');
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
-    expect(root.querySelector('.held-confirm')).toBeNull();
+    expect(root.querySelector('.hs-stop-dialog')).toBeNull();
     expect(reads()).toBe(asked + 1);
     page.close();
   });

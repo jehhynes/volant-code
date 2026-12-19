@@ -3,6 +3,8 @@
    then Sessions' Refresh. */
 .settings-head > .server-title { flex: 1 0 auto; }
 .settings-main-head > .environment-picker { margin-left: auto; }
+/* The page's name keeps its width; the picker after it gives way. */
+.settings-head.settings-main-head > .server-page-title { flex: none; }
 .server-refresh { margin-left: auto;
   .environment-picker + & { margin-left: 0; }
   &:disabled { opacity: 0.5; background: transparent; cursor: default; }
@@ -17,103 +19,176 @@
 }
 .task-manager-empty { margin: calc(var(--vc-space) * 2) 0; color: var(--vc-muted); }
 
-.held-confirm { min-width: 0; padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); background: var(--vc-raised, transparent);
-  & .dialog-title { margin: 0 0 calc(var(--vc-space) * 2); padding: 0; }
-  & .dialog-detail { margin: 0 0 calc(var(--vc-space) * 3); }
+/* Text only screen readers read: a value's name where the table's header gives it. */
+.hs-table .sr-only, .hs-row-menu .sr-only, .hs-h .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* An environment's icon and name: a row's Environment cell, a load line's name, Stop's question. */
+.hs-environment { display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 1.5); min-width: 0; max-width: 100%; color: var(--vc-muted);
+  & > .hs-environment-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
-.tm-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--vc-border); border-radius: var(--vc-radius-container); background: var(--vc-content); }
-.tm-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--vc-text-body); text-align: left; }
-/* Fixed shares of the width, so every column fits and a long value clips with its tooltip; without Environment the rest share its tenth. */
-.tm-head-item { width: 20%; }
-.tm-head-environment { width: 10%; }
-.tm-head-state { width: 7%; }
-.tm-head-memory { width: 7%; }
-.tm-head-idle { width: 6%; }
-.tm-head-clients { width: 7%; }
-.tm-head-cwd { width: 17%; }
-.tm-head-session { width: 9%; }
-.tm-head-nativeSessionId { width: 11%; }
-.tm-table th.tm-col-action { width: 84px; }
-.tm-table thead th { position: sticky; top: 0; z-index: 1; padding: 0; border-bottom: 1px solid var(--vc-border); background: var(--vc-bar-background); color: var(--vc-muted); font-size: var(--vc-text-secondary); font-weight: var(--vc-weight-strong); white-space: nowrap; }
-.tm-table thead th.tm-col-action { padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); text-align: right; }
-.tm-sort { display: inline-flex; overflow: hidden; text-overflow: ellipsis; align-items: center; gap: var(--vc-space); width: 100%; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); border: none; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer;
-  @media (hover: hover) { &:hover { color: var(--vc-foreground); background: var(--vc-hover); } }
-}
-.tm-num .tm-sort { justify-content: flex-end; }
-.tm-sort-icon { flex: none; font-size: var(--vc-text-secondary); }
-
-.tm-table tbody tr { border-top: 1px solid var(--vc-border);
-  &:first-child { border-top: none; }
-  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
-}
-.tm-table tbody td { padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2); overflow: hidden; vertical-align: middle; white-space: nowrap; text-overflow: ellipsis; user-select: text; }
-.tm-num { text-align: right; font-variant-numeric: tabular-nums; }
-.tm-mono { font-family: var(--vc-code-font); font-size: var(--vc-text-secondary); }
-.tm-muted { color: var(--vc-muted); }
-
-.tm-item { overflow: hidden; text-overflow: ellipsis; }
-.tm-item-link { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); max-width: 100%; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
-  @media (hover: hover) { &:hover { color: var(--vc-link-hover); text-decoration: underline; } }
-}
-.tm-item-icon { flex: none; }
-.tm-item-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tm-state { display: inline-block; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-control); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent); font-size: var(--vc-text-secondary); line-height: 1.2;
-  &.exited { color: var(--vc-muted); }
-}
-.tm-path, .tm-id { color: var(--vc-muted); }
-.tm-col-action { text-align: right; }
-.tm-table td.tm-col-action { overflow: visible; }
-/* The table's headers name its values; only the list labels them, and only the list has the Sort menu. */
-.tm-label, .tm-sort-bar { display: none; }
-.tm-stop { padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2.5); }
-
-/* A child session's row sits indented under its parent's, after the child mark. */
-.tm-table .child-row .tm-item {
-  padding-left: calc(var(--vc-space) * 5);
+/* The load lines: one framed group, an environment per line, side by side where the page is wide. The load meter draws each line's measures. */
+.server-loads { display: grid; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); background: var(--vc-raised); }
+.server-load { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) calc(var(--vc-space) * 3); min-width: 0; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 3);
+  & + & { border-top: 1px solid var(--vc-raised-border); }
+  & > .hs-environment { flex: 1 0 auto; color: var(--vc-foreground); font-weight: var(--vc-weight-strong); }
 }
 
-.tm-child-mark {
-  margin-right: var(--vc-space);
-  opacity: 0.7;
+/* The count of open sessions and their memory, then the Sort menu. */
+.hs-bar { display: flex; align-items: center; gap: calc(var(--vc-space) * 3); min-height: var(--vc-control-height-large);
+  & > .menu-anchor { flex: none; }
 }
-/* The link clips beside the child mark rather than after it, which would show the cell's ellipsis alone. */
-.child-row .tm-item-link { max-width: calc(100% - 1em - var(--vc-space)); }
-
-/* An environment's icon and name: a row's Environment cell, and the name over its load line while Sessions shows more than one. */
-.tm-environment { display: inline-flex; align-items: center; gap: var(--vc-space); min-width: 0; max-width: 100%; color: var(--vc-muted);
-  & > .tm-environment-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hs-count { flex: 1; min-width: 0; overflow: hidden; color: var(--vc-muted); text-overflow: ellipsis; white-space: nowrap;
+  & b { color: var(--vc-foreground); font-weight: var(--vc-weight-strong); }
 }
-.server-load { display: flex; flex-direction: column; gap: var(--vc-space);
-  & > .tm-environment { font-size: var(--vc-text-secondary); font-weight: var(--vc-weight-strong); }
-}
+.hs-sort-arrow { font-size: var(--vc-icon-small); }
 
 /*
- * Narrower than the table's columns need, each session is a card: the work item and its state; its environment while more than one shows;
- * its memory, idle and terminals, each labelled, with Stop at the end; its folder; and its two IDs, a line each. Values wrap rather than clip,
- * so all of them show, and the measures wrap onto more lines on a narrow phone.
+ * The rows, a list where the page is narrow: each session three lines, its work item; its state, its environment while more than one shows,
+ * and its folder clipped at its start; its memory and idle time, each value with its caption after it, with More actions at the end. Every
+ * line starts at the row's edge, where the work item's icon starts.
  */
-@container sessions (max-width: 1139px) {
-  .tm-sort-bar { display: flex; }
-  .tm-table-wrap { overflow: visible; border: none; background: transparent; }
-  .tm-table, .tm-table tbody { display: block; }
-  .tm-table thead { display: none; }
-  .tm-table tbody tr.held-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) calc(var(--vc-space) * 3); margin-bottom: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 3); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-container); background: var(--vc-content);
-    &:first-child { border-top: 1px solid var(--vc-border); }
-    &.child-row { margin-left: calc(var(--vc-space) * 5); }
+.hs-table { border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); background: var(--vc-content); }
+.hs-head { display: none; }
+.hs-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: calc(var(--vc-space) * 3); padding: calc(var(--vc-space) * 2.75) calc(var(--vc-space) * 3) calc(var(--vc-space) * 3);
+  & + & { border-top: 1px solid var(--vc-raised-border); }
+  /* Line breaks: before the second line and before the third. */
+  &::before, &::after { content: ""; flex: 0 0 100%; height: calc(var(--vc-space) * 1.5); }
+  &::before { order: 2; }
+  &::after { order: 6; }
+}
+.hs-cell { min-width: 0; }
+.hs-item { order: 1; flex: 1 0 100%; display: flex; }
+.hs-item-link, .hs-item-none { display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 1.5); min-width: 0; max-width: 100%; font-size: var(--vc-text-heading); font-weight: var(--vc-weight-medium); }
+.hs-item-link { padding: 0; border: none; background: transparent; color: var(--vc-link); text-align: left; cursor: pointer;
+  @media (hover: hover) { &:hover > .hs-item-text { text-decoration: underline; } }
+}
+.hs-item-none { color: var(--vc-muted); }
+.hs-item-icon { flex: none; }
+.hs-item-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-state { order: 3; flex: none; display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 1.5); font-size: var(--vc-text-secondary); white-space: nowrap; }
+.hs-env { order: 4; flex: none; display: flex; font-size: var(--vc-text-secondary); }
+.hs-where { order: 5; flex: 1 1 0; display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); min-width: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+.hs-folder { display: flex; align-items: center; gap: var(--vc-space); min-width: 0;
+  & > .codicon { flex: none; font-size: var(--vc-icon-small); }
+}
+/* A path clips at its start, so its last folder shows. */
+.hs-path { min-width: 0; overflow: hidden; direction: rtl; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.hs-id, .hs-agent { display: none; overflow: hidden; font-family: var(--vc-code-font); font-size: var(--vc-text-secondary); text-overflow: ellipsis; white-space: nowrap; color: var(--vc-muted); }
+.hs-stat { order: 7; flex: 1 1 0; display: flex; align-items: baseline; gap: calc(var(--vc-space) * 1.5); padding-left: calc(var(--vc-space) * 3); border-left: 1px solid var(--vc-raised-border);
+  &.memory { flex-grow: 1.25; padding-left: 0; border-left: none; }
+  /* The list leaves Terminals to More actions; the table has its column. */
+  &.clients { display: none; }
+}
+.hs-value { font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap;
+  &.none { color: var(--vc-muted); font-weight: normal; }
+}
+.hs-label { color: var(--vc-muted); font-size: var(--vc-text-caption); line-height: 1.3; white-space: nowrap; }
+.hs-actions { order: 8; flex: none; align-self: center; margin: calc(var(--vc-space) * -2) calc(var(--vc-space) * -2) calc(var(--vc-space) * -2) 0; }
+/* ⋯ is a touch target of its own on a phone. */
+.hs-more { min-width: var(--vc-target, 28px); min-height: var(--vc-target, 28px); }
+.hs-row.exited :is(.hs-item-text, .hs-value, .hs-state) { color: var(--vc-muted); }
+
+/* A state's mark: a filled dot while it runs, a ring while it waits, a dotted ring once it ended. */
+.hs-dot { flex: none; box-sizing: border-box; width: 8px; height: 8px; border: 1.5px solid var(--vc-muted); border-radius: 50%;
+  &.on { border: none; background: var(--vc-success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--vc-success) 22%, transparent); }
+  &.off { border-style: dotted; }
+}
+.hs-state-mark { font-size: var(--vc-icon-small); color: var(--vc-link); }
+
+/* More actions: the row's folder and IDs in full with Copy, then Stop; a menu under ⋯, a sheet on a phone. */
+.menu.hs-row-menu { width: 360px; max-width: calc(100vw - 32px); padding: calc(var(--vc-space) * 1.5); }
+.hs-fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.25) var(--vc-space) calc(var(--vc-space) * 1.25) calc(var(--vc-space) * 2.5); }
+.hs-fact-label { grid-column: 1 / -1; color: var(--vc-muted); font-size: var(--vc-text-caption); }
+.hs-fact-value { font-family: var(--vc-code-font); font-size: var(--vc-text-secondary); line-height: 1.45; overflow-wrap: anywhere; user-select: text;
+  &.plain { font-family: var(--vc-font); font-size: var(--vc-text-body); }
+}
+.hs-copy { align-self: start; margin: calc(var(--vc-space) * -1) 0; }
+.hs-row-menu .menu-row.danger:not(:disabled) { color: var(--vc-error); }
+.hs-row-menu .menu-row.danger:not(:disabled) .codicon { color: var(--vc-error); }
+.hs-row-menu.in-sheet { display: flex; flex-direction: column; padding-bottom: calc(var(--vc-space) * 2);
+  & .hs-fact { padding: calc(var(--vc-space) * 1.5) 0; }
+  & .hs-fact-value { font-size: var(--vc-text-body); }
+  & .hs-copy { margin: calc(var(--vc-space) * -3) calc(var(--vc-space) * -2.5) calc(var(--vc-space) * -3) 0; }
+  & .menu-separator { margin: calc(var(--vc-space) * 2) 0 var(--vc-space); }
+  & .menu-row { padding-left: 0; }
+}
+
+/* Stop's question: what it stops, where, and its ID. */
+.hs-stop-what { display: flex; flex-direction: column; gap: var(--vc-space); margin: 0 0 calc(var(--vc-space) * 3); padding: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 3); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); background: var(--vc-raised); }
+.hs-stop-item { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 1.5); font-weight: var(--vc-weight-medium); overflow-wrap: anywhere;
+  & > .hs-item-icon { margin-top: calc((1lh - var(--vc-icon-large)) / 2); color: var(--vc-muted); }
+  &.none { color: var(--vc-muted); }
+}
+.hs-stop-where { display: flex; align-items: center; gap: calc(var(--vc-space) * 3); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+.hs-stop-id { font-family: var(--vc-code-font); }
+
+/* A very narrow phone draws the rows a little tighter. */
+@container sessions (max-width: 340px) {
+  .hs-row { column-gap: calc(var(--vc-space) * 2); }
+  .hs-stat { padding-left: calc(var(--vc-space) * 2); }
+  .hs-value { font-size: var(--vc-text-heading); }
+}
+
+/* From 700 px a table: the folder and ID sit on a second line under the work item until 1080 px gives them and the agent ID their columns. */
+@container sessions (min-width: 700px) {
+  .server-loads { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .server-load { flex-direction: column; align-items: stretch; gap: calc(var(--vc-space) * 1.5); padding: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 3.5);
+    & + & { border-top: none; border-left: 1px solid var(--vc-raised-border); }
+    & > .hs-environment { flex: none; }
   }
-  .tm-table tbody td { display: block; min-width: 0; padding: 0; overflow: visible; white-space: normal; text-align: left; overflow-wrap: anywhere; }
-  .tm-table .child-row .tm-item { padding-left: 0; }
-  /* The work item fills its line but for the state, so what follows starts a line of its own. */
-  .tm-table td.tm-item { order: 1; flex: 1 1 calc(100% - 8em); display: flex; align-items: center; }
-  .tm-item-link, .tm-item-text { white-space: normal; }
-  .tm-item-link { flex: 0 1 auto; min-width: 0; max-width: none; }
-  .tm-child-mark { flex: none; }
-  .tm-state-cell { order: 2; flex: none; margin-left: auto; }
-  .tm-environment-cell { order: 3; flex: 1 0 100%; }
-  .tm-table td:is(.tm-memory, .tm-idle, .tm-clients) { order: 4; flex: none; white-space: nowrap; }
-  .tm-table td.tm-col-action { order: 5; width: auto; margin-left: auto; }
-  .tm-path, .tm-session, .tm-native { order: 6; flex: 1 0 100%; }
-  .tm-label { display: inline; color: var(--vc-muted); font-family: var(--vc-font); font-size: var(--vc-text-secondary); }
-  .tm-stop { min-height: var(--vc-target, auto); }
+  .hs-table { --hs-cols: [item] minmax(180px, 1fr) [env] 40px [state] 92px [memory] 92px [idle] 76px [clients] 84px [act] 56px;
+    &.one-env { --hs-cols: [item] minmax(180px, 1fr) [state] 92px [memory] 92px [idle] 76px [clients] 84px [act] 56px; }
+  }
+  .hs-head { position: sticky; top: calc(var(--vc-space) * -4); z-index: 2; display: grid; grid-template-columns: var(--hs-cols); border-bottom: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container) var(--vc-radius-container) 0 0; background: var(--vc-bar-background); color: var(--vc-muted); font-size: var(--vc-text-secondary); font-weight: var(--vc-weight-strong); }
+  .hs-h { display: flex; min-width: 0;
+    &.num { justify-content: flex-end; }
+    &[aria-sort] { color: var(--vc-foreground); }
+  }
+  .hs-h-item { grid-column: item; } .hs-h-environment { grid-column: env; } .hs-h-state { grid-column: state; } .hs-h-memory { grid-column: memory; } .hs-h-idle { grid-column: idle; } .hs-h-clients { grid-column: clients; } .hs-h-actions { grid-column: act; }
+  /* Folder, ID and Agent ID have no column yet: their headers and the agent ID's cell stay for screen readers, so headers and cells pair. */
+  .hs-h:is(.hs-h-cwd, .hs-h-session, .hs-h-nativeSessionId), .hs-agent { display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Their sort buttons take no focus while hidden; the Sort menu sorts by them. */
+  .hs-h:is(.hs-h-cwd, .hs-h-session, .hs-h-nativeSessionId) > .hs-sort { visibility: hidden; }
+  .hs-sort { display: inline-flex; align-items: center; gap: var(--vc-space); min-width: 0; padding: calc(var(--vc-space) * 2); border: none; background: transparent; color: inherit; font: inherit; white-space: nowrap; cursor: pointer;
+    @media (hover: hover) { &:hover { color: var(--vc-foreground); background: var(--vc-hover); } }
+  }
+  .hs-h-item > .hs-sort { padding-left: calc(var(--vc-space) * 3); }
+  .hs-row { display: grid; grid-template-columns: var(--hs-cols); gap: 0; min-height: 50px; padding: 0;
+    &::before, &::after { content: none; }
+    @media (hover: hover) { &:hover { background: var(--vc-hover); } }
+  }
+  .hs-item { grid-area: 1 / item; align-self: end; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 0.25) calc(var(--vc-space) * 3); }
+  .hs-item-link, .hs-item-none { font-size: var(--vc-text-body); }
+  .hs-where { grid-area: 2 / item; align-self: start; padding: calc(var(--vc-space) * 0.25) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); }
+  .hs-id { display: block; flex: none; }
+  .hs-folder { flex: 0 1 auto; }
+  :is(.hs-env, .hs-state, .hs-stat, .hs-actions) { grid-row: 1 / 3; align-self: center; padding: 0 calc(var(--vc-space) * 2); font-size: var(--vc-text-body); }
+  .hs-env { grid-column: env; } .hs-state { grid-column: state; }
+  .hs-stat { align-items: flex-end; border: none;
+    &.memory { grid-column: memory; padding-left: calc(var(--vc-space) * 2); }
+    &.idle { grid-column: idle; } &.clients { display: flex; grid-column: clients; }
+  }
+  .hs-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .hs-value { font-size: var(--vc-text-body); font-weight: normal; }
+  .hs-stat.memory > .hs-value { font-weight: var(--vc-weight-strong); }
+  .hs-actions { grid-column: act; display: flex; justify-content: flex-end; margin: 0; padding-right: calc(var(--vc-space) * 2.5); }
+}
+@container sessions (min-width: 1080px) {
+  .hs-table { --hs-cols: [item] minmax(200px, 1fr) [env] 40px [state] 88px [memory] 88px [idle] 72px [clients] 80px [folder] minmax(120px, 0.4fr) [id] 72px [agent] 100px [act] 56px;
+    &.one-env { --hs-cols: [item] minmax(200px, 1fr) [state] 88px [memory] 88px [idle] 72px [clients] 80px [folder] minmax(120px, 0.4fr) [id] 72px [agent] 100px [act] 56px; }
+  }
+  .hs-h:is(.hs-h-cwd, .hs-h-session, .hs-h-nativeSessionId) { display: flex; position: static; width: auto; height: auto; overflow: visible; clip-path: none;
+    & > .hs-sort { visibility: visible; }
+  }
+  .hs-h-cwd { grid-column: folder; } .hs-h-session { grid-column: id; } .hs-h-nativeSessionId { grid-column: agent; }
+  .hs-sort-anchor { display: none; }
+  .hs-row { min-height: 38px; }
+  .hs-item { grid-row: 1; align-self: center; padding: 0 calc(var(--vc-space) * 2) 0 calc(var(--vc-space) * 3); }
+  .hs-where { display: contents; }
+  :is(.hs-env, .hs-state, .hs-stat, .hs-actions) { grid-row: 1; }
+  :is(.hs-folder, .hs-id, .hs-agent) { grid-row: 1; align-self: center; padding: 0 calc(var(--vc-space) * 2); }
+  .hs-folder { grid-column: folder; & > .codicon { display: none; } }
+  .hs-id { grid-column: id; }
+  .hs-agent { display: block; position: static; width: auto; height: auto; overflow: hidden; clip-path: none; grid-column: agent; }
 }
