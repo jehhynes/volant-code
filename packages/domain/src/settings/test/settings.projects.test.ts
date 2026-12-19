@@ -97,7 +97,7 @@ describe("each settings entry's project", () => {
 });
 
 describe('autoStartOf', () => {
-  it("takes the project's autoStart, else sessions.autoStart, else on", () => {
+  it("takes sessions.autoStart, on by default, and while it is on the project's autoStart, on by default", () => {
     const of = (value: unknown, project: string | null) => {
       const settings = parse(value);
 
@@ -106,7 +106,7 @@ describe('autoStartOf', () => {
 
     expect(of({ projects: PROJECTS }, 'acme-shop')).toBe(true);
     expect(of({ sessions: { autoStart: false }, projects: PROJECTS }, 'acme-shop')).toBe(false);
-    expect(of({ sessions: { autoStart: false }, projects: { ...PROJECTS, 'acme-shop': { name: 'ACME Shop', autoStart: true } } }, 'acme-shop')).toBe(true);
+    expect(of({ sessions: { autoStart: false }, projects: { ...PROJECTS, 'acme-shop': { name: 'ACME Shop', autoStart: true } } }, 'acme-shop')).toBe(false);
     expect(of({ projects: { ...PROJECTS, 'acme-shop': { name: 'ACME Shop', autoStart: false } } }, 'acme-shop')).toBe(false);
     expect(of({ sessions: { autoStart: false } }, null)).toBe(false);
     expect(of({ projects: { 'acme-shop': { name: 'ACME Shop', autoStart: 'yes' } } }, 'acme-shop')).toEqual({ errors: ['projects.acme-shop.autoStart must be true or false.'] });

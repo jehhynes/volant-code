@@ -5,7 +5,7 @@ import type { FlowAction } from '../flow.js';
 import { only } from './flowFixtures.js';
 import { Rig, issue, playbooks, settings } from './flowRig.js';
 
-// `sessions.autoStart` off: work that would queue without the operator waits in Not started; what the operator starts, and what is queued already, is unchanged.
+// Auto-start off (`autoStartOf`): work that would queue without the operator waits in Not started; what the operator starts, and what is queued already, is unchanged.
 
 const triageId = (action: FlowAction | undefined) => (action as Extract<FlowAction, { type: 'triage' }>).triageId;
 const succeeded = (h: Rig, action: FlowAction | undefined) => h.act({ type: 'triage-succeeded', triageId: triageId(action), context: 'c', playbook: 'support:defect', immediacy: null, severity: null, model: null });
@@ -25,7 +25,15 @@ describe('auto-start off', () => {
     expect(h.item(1)).toMatchObject({ status: 'running', error: null });
   });
 
-  it("reads the ticket's project's own switch before the sessions default", () => {
+  it("leaves it unstarted while sessions.autoStart is off even when the project's own switch is on", () => {
+    const h = new Rig({ settings: { ...settings({ sessions: { autoStart: false } }), projects: { p: { name: 'P', managedBy: null, autoStart: true } } } });
+    const [triage] = h.poll(issue('1'));
+
+    expect(succeeded(h, triage)).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'unstarted', error: AUTO_START_OFF });
+  });
+
+  it("reads the ticket's project's own switch while sessions.autoStart is on", () => {
     const h = new Rig({ settings: { ...settings({ sessions: { autoStart: true } }), projects: { p: { name: 'P', managedBy: null, autoStart: false } } } });
     const [triage] = h.poll(issue('1'));
 
@@ -86,7 +94,17 @@ describe('auto-start off', () => {
       expect(items(h)).toMatchObject([{ playbook: 'ops:cleanup', status: 'unstarted', error: AUTO_START_OFF, queuedAt: null }]);
     });
 
-    it("reads the schedule's project's own switch before the sessions default", () => {
+    it("leaves a due run unstarted while sessions.autoStart is off even when the project's own switch is on", () => {
+      const h = new Rig({ settings: { ...settings({ schedules: { cleanup: WEEKLY }, sessions: { autoStart: false } }), projects: { p: { name: 'P', managedBy: null, autoStart: true } } }, playbooks: playbooks(undefined, OPS) });
+
+      h.now = at(15, 10);
+      h.act({ type: 'tick' });
+      h.now = at(16, 12);
+      expect(h.act({ type: 'tick' })).toEqual([]);
+      expect(items(h)).toMatchObject([{ status: 'unstarted', error: AUTO_START_OFF }]);
+    });
+
+    it("reads the schedule's project's own switch while sessions.autoStart is on", () => {
       const h = new Rig({ settings: { ...settings({ schedules: { cleanup: WEEKLY }, sessions: { autoStart: true } }), projects: { p: { name: 'P', managedBy: null, autoStart: false } } }, playbooks: playbooks(undefined, OPS) });
 
       h.now = at(15, 10);

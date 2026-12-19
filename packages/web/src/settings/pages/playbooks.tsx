@@ -3,6 +3,7 @@ import { type Json, type JsonObject, clone } from '@volant/shared/routes/setting
 import { Errors } from '../fieldRows.js';
 import { type Field, SEGMENT, type Section, type SectionView, defaultHarness, fieldView, getAt, isObject, json, readField, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
+import { AUTO_START_HELD, autoStartAllowed } from './sessions.js';
 import { type NavEntry, type PageButton, type PageView, type SettingsPage, add, fieldMessage, group, item, named, newPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
 import { modelRefOf, storedModelRef } from '@volant/shared/models';
@@ -221,12 +222,12 @@ interface TableCell {
 }
 
 /** The checkbox columns of a namespace's playbook table: the task columns when it has a task playbook, Rates when it has a triage one. */
-function tableColumns(playbooks: readonly PlaybookFields[]): TableColumn[] {
+function tableColumns(playbooks: readonly PlaybookFields[], autoStart: boolean): TableColumn[] {
   const kinds = new Set(playbooks.map((playbook) => playbook.kind));
   const columns: TableColumn[] = [];
 
   if (kinds.has('task')) {
-    columns.push({ path: 'autoStart', label: 'Auto-start', help: AUTO_START_HELP, group: 'Start' });
+    columns.push({ path: 'autoStart', label: 'Auto-start', help: autoStart ? AUTO_START_HELP : AUTO_START_HELD, group: 'Start' });
     columns.push({ path: 'requiresWorktree', label: 'Needs a worktree', help: REQUIRES_WORKTREE_HELP, group: 'Start' });
 
     for (const report of REPORT_FIELDS) {
@@ -250,8 +251,11 @@ function playbookFieldValue(playbook: PlaybookFields, path: string): Json | unde
   return path.startsWith('reports.') ? playbook.kind === 'task' && playbook.reports.includes(path.slice('reports.'.length)) : playbookJson(playbook)[path];
 }
 
-/** A playbook's checkbox in a table column, or null when the column does not apply to its kind. Sends is enabled only with Approval. */
-function tableCell(playbook: PlaybookFields, path: string): TableCell | null {
+/**
+ * A playbook's checkbox in a table column, or null when the column does not apply to its kind. Sends is enabled only with Approval, and
+ * Auto-start only while `sessions.autoStart` (`autoStart`) is on, shown off otherwise.
+ */
+function tableCell(playbook: PlaybookFields, path: string, autoStart: boolean): TableCell | null {
   if (playbook.kind === 'triage') {
     return path === 'rates' ? { checked: playbook.rates, enabled: true } : null;
   }
@@ -262,6 +266,10 @@ function tableCell(playbook: PlaybookFields, path: string): TableCell | null {
 
   if (path === 'approvalSends') {
     return { checked: playbook.approvalSends, enabled: playbook.reports.includes('approval') };
+  }
+
+  if (path === 'autoStart' && !autoStart) {
+    return { checked: false, enabled: false };
   }
 
   return { checked: playbookFieldValue(playbook, path) === true, enabled: true };
@@ -422,7 +430,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
   const modes = declared?.permissionModes ?? [];
 
   // Each on/off setting is a switch row with its description, as on every other page.
-  fields.push({ path: 'autoStart', label: 'Auto-start', kind: 'boolean', help: AUTO_START_HELP });
+  fields.push({ path: 'autoStart', label: 'Auto-start', kind: 'boolean', ...(autoStartAllowed(state) ? { help: AUTO_START_HELP } : { help: AUTO_START_HELD, disabled: true }) });
   fields.push({ path: 'requiresWorktree', label: 'Needs a worktree', kind: 'boolean', help: REQUIRES_WORKTREE_HELP });
   fields.push({ path: 'concurrency', label: 'Session concurrency', kind: 'integer', help: CONCURRENCY_HELP, hint: 'No limit' });
   fields.push(...REPORT_FIELDS.map((report): Field => ({ path: `reports.${report.kind}`, label: report.label, kind: 'boolean', help: report.help })));
@@ -709,7 +717,8 @@ function namespacePage(state: EditorState, space: string): PageView {
   }
 
   const playbooks = names.map((name) => ({ name, read: readPlaybook(state.playbookEntry(name)) }));
-  const columns = tableColumns(playbooks.map((entry) => entry.read.fields).filter((fields): fields is PlaybookFields => fields !== null));
+  const allowed = autoStartAllowed(state);
+  const columns = tableColumns(playbooks.map((entry) => entry.read.fields).filter((fields): fields is PlaybookFields => fields !== null), allowed);
   const rows = playbooks.map((entry) => {
     const errors = playbookErrors(state, entry.name);
 
@@ -717,7 +726,7 @@ function namespacePage(state: EditorState, space: string): PageView {
       name: entry.name,
       label: entry.name.slice(entry.name.indexOf(':') + 1),
       description: entry.read.fields?.description ?? '',
-      cells: columns.map((column) => (entry.read.fields === null ? null : tableCell(entry.read.fields, column.path))),
+      cells: columns.map((column) => (entry.read.fields === null ? null : tableCell(entry.read.fields, column.path, allowed))),
       dirty: playbookDirty(state, entry.name),
       errors: errors.length === 0 && entry.read.error !== null ? [entry.read.error] : errors,
     };

@@ -15,7 +15,7 @@ import { modelName } from '@volant/shared/models';
 
 export const NO_TASK_PLAYBOOKS = 'No task playbooks to choose from.';
 export const NOTHING_NEW = 'Nothing new since the earlier work item';
-/** Why work that would have queued by itself waits in Not started: `sessions.autoStart` was off. */
+/** Why work that would have queued by itself waits in Not started: its project's auto-start (`autoStartOf`) was off. */
 export const AUTO_START_OFF = 'Auto-start was off, so it waits for Start.';
 
 /** Why triage's automatic start waits in an environment that does not manage the project, which starts nothing by itself. */
@@ -218,7 +218,7 @@ export interface ResultRecords extends FailureRecords {
   /** The ticket's repository and its source's default repository, '' when either is unknown. */
   repo: string;
   defaultRepository: string;
-  /** `sessions.autoStart`: off, a playbook that starts by itself waits for Start instead. */
+  /** The project's auto-start (`autoStartOf`): off, a playbook that starts by itself waits for Start instead. */
   autoStart: boolean;
   /** Whether this environment manages the project; one that does not starts nothing by itself. */
   manages: boolean;

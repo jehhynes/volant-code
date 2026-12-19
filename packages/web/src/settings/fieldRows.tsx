@@ -88,7 +88,7 @@ export function FieldRow({ field: shown, view, on }: { field: FieldView; view: V
   if (field.kind === 'boolean') {
     return (
       <div class="settings-row boolean" data-path={field.path}>
-        <SwitchRow id={id} label={field.label} required={required} help={field.help} checked={shown.checked} disabled={false} onChange={(checked) => on.edit(field, '', checked)} />
+        <SwitchRow id={id} label={field.label} required={required} help={field.help} checked={shown.checked} disabled={field.disabled === true} onChange={(checked) => on.edit(field, '', checked)} />
         {shown.errors.length === 0 ? null : (
           <div class="settings-row-errors">
             <Errors errors={shown.errors} />

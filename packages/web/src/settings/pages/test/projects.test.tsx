@@ -532,17 +532,26 @@ describe("Settings › a project's General page", () => {
     expect([host.querySelector('.settings-page-heading')?.textContent, value('settings-project-key'), host.querySelector('[data-action="settings-project"]')?.getAttribute('aria-label')]).toEqual(['General', 'acme-storefront', 'Project: ACME Storefront']);
   });
 
-  it("shows the project's own Auto-start on General, following Sessions' Default auto-start while it sets none, and writes the project's key", async () => {
-    await open({ projects: { acme: { name: 'ACME' }, contoso: { name: 'Contoso', autoStart: true } }, sessions: { nodePath: 'node', autoStart: false } });
+  it("shows the project's own Auto-start on General, on while it sets none, and writes the project's key", async () => {
+    await open({ projects: { acme: { name: 'ACME' }, contoso: { name: 'Contoso', autoStart: false } }, sessions: { nodePath: 'node' } });
     const box = (key: string) => host.querySelector<HTMLInputElement>(`[data-path="projects.${key}.autoStart"] input`)!;
 
     await projectPage('acme');
-    expect(box('acme').checked).toBe(false);
+    expect(box('acme').checked).toBe(true);
     box('acme').click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(checked().projects).toEqual({ acme: { name: 'ACME', autoStart: true }, contoso: { name: 'Contoso', autoStart: true } });
+    expect(checked().projects).toEqual({ acme: { name: 'ACME', autoStart: false }, contoso: { name: 'Contoso', autoStart: false } });
     await projectPage('contoso');
-    expect(box('contoso').checked).toBe(true);
+    expect(box('contoso').checked).toBe(false);
+  });
+
+  it("shows the project's Auto-start off and fixed while Sessions' Auto-start is off", async () => {
+    await open({ projects: { acme: { name: 'ACME', autoStart: true } }, sessions: { nodePath: 'node', autoStart: false } });
+    await projectPage('acme');
+
+    const box = host.querySelector<HTMLInputElement>('[data-path="projects.acme.autoStart"] input')!;
+
+    expect([box.checked, box.disabled]).toEqual([false, true]);
   });
 
   it('names the environment it edits beside its title while the page reaches two or more', async () => {

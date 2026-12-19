@@ -6,6 +6,7 @@ import { environmentName } from '../../connection/environment.js';
 import { projectColor, projectInitials } from '../../list/projectsMenu.js';
 import { isTileColor } from '@volant/shared/list/workLook';
 import type { EditorState } from '../settingsModel.js';
+import { AUTO_START_HELD, autoStartAllowed } from './sessions.js';
 import { type PageButton, type SettingsPage, add, entryPages, item, named, newPage, settingsPage } from '../settingsPage.js';
 
 /**
@@ -79,9 +80,12 @@ function projectFields(state: EditorState, key: string): Section[] {
           path: `projects.${key}.autoStart`,
           label: 'Auto-start',
           kind: 'boolean',
-          help: "Work from triage or a schedule starts by itself when its playbook says so; off, it waits in Not started. The list header's switch sets the same. Unset, it follows Sessions' Default auto-start.",
-          // Unset, the project follows `sessions.autoStart`, on by default (domain `autoStartOf`).
-          fallback: getAt(state.value ?? undefined, 'sessions.autoStart') !== false,
+          help: autoStartAllowed(state)
+            ? "Work from triage or a schedule starts by itself when its playbook says so; off, it waits in Not started. The list header's switch sets the same. On by default."
+            : AUTO_START_HELD,
+          // Unset, the project's work starts by itself while `sessions.autoStart` is on (domain `autoStartOf`).
+          fallback: true,
+          ...(autoStartAllowed(state) ? {} : { disabled: true }),
         },
       ],
     },

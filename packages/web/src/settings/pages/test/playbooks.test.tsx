@@ -384,6 +384,36 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev:triage');
   });
 
+  it("shows a playbook's Auto-start off and fixed while Sessions' Auto-start is off, keeping its stored value until that is on again", async () => {
+    answers['page-settings-read'] = { status: 200, body: config({ ...file, sessions: { nodePath: 'node', autoStart: false } }) };
+    await open();
+    entry('dev').click();
+    await settle();
+
+    const cell = () => host.querySelector<HTMLInputElement>('tbody[data-playbook="dev:build"] input[aria-label$=": Auto-start"]')!;
+
+    expect([cell().checked, cell().disabled]).toEqual([false, true]);
+    expect(host.querySelector('.settings-table thead tr:last-child th:nth-child(2)')?.getAttribute('data-tip')).toBe('Off while Settings › Sessions › Auto-start is off; turn that on to let work start by itself.');
+
+    entry('build').click();
+    await settle();
+    expect([control<HTMLInputElement>('autoStart').checked, control<HTMLInputElement>('autoStart').disabled]).toEqual([false, true]);
+    expect(host.querySelector('[data-path="autoStart"] .settings-help')?.textContent).toBe('Off while Settings › Sessions › Auto-start is off; turn that on to let work start by itself.');
+
+    // An unrelated edit saves the playbook with its own Auto-start as stored.
+    control<HTMLInputElement>('requiresWorktree').click();
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().playbooks['dev:build']).toMatchObject({ autoStart: true, requiresWorktree: true });
+
+    entry('Sessions').click();
+    await settle();
+    control<HTMLInputElement>('sessions.autoStart').click();
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    entry('build').click();
+    await settle();
+    expect([control<HTMLInputElement>('autoStart').checked, control<HTMLInputElement>('autoStart').disabled]).toEqual([true, false]);
+  });
+
   it('New playbook takes a namespace and a name, keeps its fields out of the file until Create, and Delete asks naming the open work items', async () => {
     await open();
     entry('+ New playbook').click();

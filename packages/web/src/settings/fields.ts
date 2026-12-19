@@ -30,6 +30,8 @@ export interface Field {
   options?: readonly FieldOption[];
   fallback?: boolean;
   listDefault?: readonly string[];
+  /** Drawn off and not changeable, its stored value kept, as a playbook's Auto-start while `sessions.autoStart` is off. */
+  disabled?: boolean;
   /** A `model` field's companions, the paths of the harness, effort and speed it edits with it as one Model and harness selector. */
   companions?: { readonly harness?: string; readonly effort?: string; readonly speed?: string };
 }
@@ -232,7 +234,7 @@ export function fieldView(field: Field, value: Json | undefined, errors: string[
           : typeof value === 'string'
             ? value
             : JSON.stringify(value);
-  const checked = typeof value === 'boolean' ? value : field.fallback === true;
+  const checked = field.disabled !== true && (typeof value === 'boolean' ? value : field.fallback === true);
   const selected = typeof value === 'string' ? value : (field.placeholder ?? '');
 
   return { field, text: shown, checked, selected, errors };

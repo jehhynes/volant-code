@@ -22,8 +22,8 @@ export interface SessionSettings {
   /** Where a session writes an artifact nobody gave a place (`artifactsDir`); empty for none. */
   artifactsFolder: string;
   /**
-   * Work that would queue without the operator's action, from triage or a schedule, queues; off, it waits in Not started. The default for a
-   * project that sets no `autoStart` of its own (`autoStartOf`).
+   * This environment's auto-start: off, work that would queue without the operator's action, from triage or a schedule, waits in Not started
+   * whatever its project and playbook say (`autoStartOf`).
    */
   autoStart: boolean;
 }
@@ -91,7 +91,7 @@ export interface ProjectSettings {
   name: string;
   /** Null while left out, when the environment that loads the project manages it. */
   managedBy: ManagedBy | null;
-  /** Whether work from triage or a schedule starts by itself; left out, `sessions.autoStart` decides (`autoStartOf`). */
+  /** Whether work from triage or a schedule starts by itself while `sessions.autoStart` is on; left out, it does (`autoStartOf`). */
   autoStart?: boolean;
   /** Its tile's colour; left out, the page hashes the key into one. */
   color?: TileColor;
@@ -880,9 +880,9 @@ export function manages(projects: Readonly<Record<string, ProjectSettings>>, pro
   return managedBy === null || managedBy.id === environmentId;
 }
 
-/** Whether work from triage or a schedule of `project` starts by itself: the project's `autoStart`, else `sessions.autoStart`. */
+/** Whether work from triage or a schedule of `project` starts by itself: `sessions.autoStart` on and the project's `autoStart` not off. */
 export function autoStartOf(settings: Pick<Settings, 'projects' | 'sessions'>, project: string | null): boolean {
-  return (project === null ? undefined : settings.projects[project]?.autoStart) ?? settings.sessions.autoStart;
+  return settings.sessions.autoStart && (project === null ? undefined : settings.projects[project]?.autoStart) !== false;
 }
 
 /** The project of the source `name`'s tickets: the source's, else the first project, else none, as for a source settings no longer name. */

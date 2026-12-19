@@ -172,8 +172,8 @@ describe('two environments', () => {
     // The desk's classifier chooses dev:develop.
     const classify: Exec = async (file, args, options) => (args[0] === '-p' && !args.includes('--input-format') ? { code: 0, stdout: JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:develop' } }), stderr: '', missing: false, timedOut: false } : withWhois(file, args, options));
 
-    // Auto-start is off at first, so the desk's own work item waits for Start.
-    writeSettings({ sessions: { autoStart: false }, harnesses: CHOSEN, sources, playbooks, projects: { acme: { name: 'ACME' } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
+    // The project's auto-start is off at first, so the desk's own work item waits for Start.
+    writeSettings({ harnesses: CHOSEN, sources, playbooks, projects: { acme: { name: 'ACME', autoStart: false } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
 
     const desk = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: classify, makeSource: () => ({ source: source(true) }) } });
 

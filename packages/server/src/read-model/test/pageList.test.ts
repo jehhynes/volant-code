@@ -177,12 +177,13 @@ describe('rowsOf and projectCatalog', () => {
   });
 
   it("lists every project settings name, with whether a row of it is the operator's turn and its auto-start", () => {
-    const settings = { projects: { acme: { name: 'ACME', managedBy: null }, contoso: { name: 'Contoso', managedBy: null, autoStart: true } }, sessions: { autoStart: false } } as never;
+    const settings = (autoStart: boolean) => ({ projects: { acme: { name: 'ACME', managedBy: null, autoStart: false }, contoso: { name: 'Contoso', managedBy: null } }, sessions: { autoStart } }) as never;
 
-    expect(projectCatalog(settings, groups)).toEqual([
+    expect(projectCatalog(settings(true), groups)).toEqual([
       { key: 'acme', name: 'ACME', managedBy: null, waiting: true, autoStart: false },
       { key: 'contoso', name: 'Contoso', managedBy: null, waiting: false, autoStart: true },
     ]);
+    expect(projectCatalog(settings(false), groups).map((one) => one.autoStart)).toEqual([false, false]);
   });
 });
 

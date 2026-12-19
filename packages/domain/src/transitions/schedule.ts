@@ -97,8 +97,8 @@ export interface RunChanges {
 }
 
 /**
- * A run: queued when the operator asked for it (`start` true), or when its playbook starts automatically and `sessions.autoStart` is on (`start`
- * holds it), else unstarted, with the reason when only `sessions.autoStart` held it; failed without a task playbook.
+ * A run: queued when the operator asked for it (`start` true), or when its playbook starts automatically and its project's auto-start
+ * (`autoStartOf`, which `start` holds) is on, else unstarted, with the reason when only auto-start held it; failed without a task playbook.
  */
 function run(playbook: SchedulePlaybook, schedule: ScheduleSettings, start: true | { autoStart: boolean }, now: number): RunChanges {
   const failed = playbook === null ? `Playbook ${schedule.playbook} is not loaded.` : playbook.kind !== 'task' ? `${schedule.playbook} is not a task playbook.` : null;

@@ -32,9 +32,9 @@ export const SESSIONS_FIELDS: readonly Field[] = [
   { key: 'concurrency', label: 'Session concurrency', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run; an approved work item’s start does not.', default: 2, min: 1, max: 10 },
   {
     key: 'autoStart',
-    label: 'Default auto-start',
+    label: 'Auto-start',
     type: 'boolean',
-    help: "Auto-start for a project that sets none of its own on its General page or with the list header's switch. On by default.",
+    help: "Lets work from triage or a schedule start by itself on this environment, for each project and playbook that turns it on. Off, it waits in Not started, and the list header's switch hides unless another environment allows it. On by default.",
     default: true,
   },
   { key: 'nodePath', label: 'Node.js path', type: 'path', help: 'The Node.js that hooks and session reports run: its full path, with no spaces, when the agents’ PATH does not include it.', default: 'node' },

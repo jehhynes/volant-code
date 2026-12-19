@@ -144,7 +144,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-main-head .settings-crumb')).toBeNull();
     expect(host.querySelector('#settings-page-lede')?.textContent).toBe('How playbook and ad-hoc sessions run.');
     expect(headings()).toEqual([]);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Session concurrency', 'Default auto-start', 'Artifact folder']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Session concurrency', 'Auto-start', 'Artifact folder']);
     // A clean file has nothing to say, so the bar and its Save and Discard do not show.
     expect(host.querySelector('.settings-bar')).toBeNull();
     expect(button('Save')).toBeUndefined();
