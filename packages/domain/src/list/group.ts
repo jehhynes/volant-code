@@ -64,14 +64,14 @@ export function waitsOnCard(session: { state: Session['state']; stateDetail?: st
 
 /**
  * `triage` is the work item's latest triage, or null when it has none. `asksApproval`: a session's first message to another environment waits for the
- * operator's Allow.
+ * operator's Allow. `session`: it is a session work item (`isSession`).
  */
-type Grouped = Pick<WorkItem, 'status' | 'readyAt' | 'interactive'> & { sessions: (Pick<Session, 'state' | 'outcome' | 'promptless' | 'rateLimit'> & { stateDetail?: string | null })[]; triage: Pick<Triage, 'error'> | null; asksApproval?: boolean };
+type Grouped = Pick<WorkItem, 'status' | 'readyAt'> & { session?: boolean; sessions: (Pick<Session, 'state' | 'outcome' | 'promptless' | 'rateLimit'> & { stateDetail?: string | null })[]; triage: Pick<Triage, 'error'> | null; asksApproval?: boolean };
 
-/** Standalone sessions remain open while their session waits for another message. */
+/** Standalone sessions remain open while their session waits for another message; one whose question card waits on the operator is not idle. */
 function idleStandalone(item: Grouped): boolean {
   const latest = item.sessions.at(-1);
-  return item.status === 'running' && (item.interactive || latest?.promptless === true) && (latest?.state === 'idle' || latest?.state === 'ended');
+  return item.status === 'running' && (item.session === true || latest?.promptless === true) && (latest?.state === 'idle' || latest?.state === 'ended') && !waitsOnCard(latest);
 }
 
 /** The work item failed because its latest triage failed, so Retry triages it again and it waits in Unstarted. */
@@ -296,14 +296,6 @@ export function triageLabel(source: string, namespaces: Record<string, string>):
   const namespace = namespaces[source] ?? '';
 
   return namespace === '' ? 'triage' : `${namespace}:triage`;
-}
-
-/**
- * The playbook slot of an ad-hoc work item, by how it was made: `session` for a standalone session, `registered` for one with
- * no prompt, which only a session registered under an earlier server made, else `ad-hoc`.
- */
-export function adhocLabel(item: { prompted: boolean; interactive?: boolean | undefined }): 'ad-hoc' | 'registered' | 'session' {
-  return item.interactive === true ? 'session' : item.prompted ? 'ad-hoc' : 'registered';
 }
 
 /** The prompt a work item without a playbook runs, an ad-hoc one's, which a start draft edits and History shows; else null. */

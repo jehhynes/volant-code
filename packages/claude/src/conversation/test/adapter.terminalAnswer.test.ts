@@ -43,7 +43,7 @@ function answering(options: { stall?: boolean; prompt?: string; refuseAfter?: nu
     {
       store: {
         sessions: { session: () => session },
-        work: { workItem: () => ({ id: 1, ticketId: 1, interactive: true }) as WorkItem, ticket: () => ({ id: 1, source: 'adhoc' }) as Ticket },
+        work: { workItem: () => ({ id: 1, ticketId: 1, playbook: null }) as WorkItem, ticket: () => ({ id: 1, source: 'adhoc' }) as Ticket },
         conversations,
       },
       transcripts: new ClaudeTranscripts(join(dir, 'projects')),

@@ -54,6 +54,16 @@ export function applySessionReport(store: ReportStore, config: ReportConfig, too
 }
 
 /**
+ * Why a child of the work item refuses a done or review report, or null: the work item settles only once its children have. The report service
+ * asks before its other checks, so this refusal comes first; the report's transition asks again.
+ */
+export function childRefusal(sessions: Pick<SessionQueries, 'sessionsFor'>, kind: string, workItemId: number): string | null {
+  const working = kind === 'done' || kind === 'review' ? activeChild(sessions.sessionsFor(workItemId)) : null;
+
+  return working === null ? null : `Stop ${working.id} or let it finish first.`;
+}
+
+/**
  * Loads the records a report transition declares, runs it, and writes the changes it returns with the report's History fact; returns the
  * refusal, or null. The caller has authorized the session's report. A work item a done report makes done ends its
  * held sessions, whose releases go to `context.actions`.
@@ -61,11 +71,10 @@ export function applySessionReport(store: ReportStore, config: ReportConfig, too
 export function applyReport(store: ReportStore, config: ReportConfig, kind: string, tool: ReportTool, session: Session, input: Record<string, unknown>, context: StatusContext): string | null {
   const { now } = context;
   const reads = tool.reads ?? [];
-  // The work item settles only once its children have: a done or review report waits for them.
-  const working = kind === 'done' || kind === 'review' ? activeChild(store.sessions.sessionsFor(session.workItemId)) : null;
+  const working = childRefusal(store.sessions, kind, session.workItemId);
 
   if (working !== null) {
-    return `Stop ${working.id} or let it finish first.`;
+    return working;
   }
 
   const records: { session: Session } & Partial<ReportReads> = { session };

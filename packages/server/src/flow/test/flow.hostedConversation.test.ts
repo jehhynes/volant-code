@@ -3,6 +3,7 @@ import type { FlowAction } from '../flow.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { liveSessions } from '../../transitions/startsStore.js';
 import { Rig, settings } from './flowRig.js';
+import { legacyPrompt } from '../../test/legacyPrompt.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions.map((action) => action.type)).toEqual([type]);
@@ -59,7 +60,8 @@ describe('empty standalone sessions', () => {
 
     const other = new Rig();
 
-    other.act({ type: 'adhoc', prompt: 'New session', repoRoot: 'D:/scratch' });
+    // An ad-hoc work item with a playbook is no session work item, so its conversation never titles it.
+    other.store.work.updateWorkItem(legacyPrompt(other.store.work, { prompt: 'New session', repoRoot: 'D:/scratch' }, other.now), { playbook: 'dev:develop' });
     other.act({ type: 'conversation-title', workItemId: 1, text: 'Renamed' });
     expect(other.store.work.ticket(other.item(1).ticketId)?.title).toBe('New session');
   });

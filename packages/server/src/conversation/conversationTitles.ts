@@ -1,4 +1,4 @@
-import { builtInSource } from '@volant/domain/sources/builtInSources';
+import { isSession } from '@volant/domain/sources/builtInSources';
 import { NEW_SESSION_TITLE } from '@volant/domain/transitions/adhoc';
 import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { WorkQueries } from '../db/work.js';
@@ -16,7 +16,7 @@ export function conversationTitles(work: Pick<WorkQueries, 'workItem' | 'ticket'
       const item = work.workItem(workItemId);
       const ticket = item === null ? null : work.ticket(item.ticketId);
 
-      if (ticket !== null && builtInSource(ticket.source)?.conversationTitles === true && ticket.title === NEW_SESSION_TITLE && item?.interactive) {
+      if (item !== null && ticket !== null && isSession(item, ticket) && ticket.title === NEW_SESSION_TITLE) {
         send({ type: 'conversation-title', workItemId, text });
       }
     },

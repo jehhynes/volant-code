@@ -5,8 +5,7 @@ import { applyChildStart, permissionStartRefusal, scheduleStarts, startSession }
 import type { StartSession, StartEvent } from '@volant/domain/transitions/sessionStart';
 import type { StartConfig } from '../transitions/startsStore.js';
 import { SETUP_AT_LIMIT } from '@volant/domain/transitions/limit';
-import { applySchedules } from '../transitions/scheduleStore.js';
-import { sourceCommand } from './sourceCommands.js';
+import { applyRunSchedule, applySchedules } from '../transitions/scheduleStore.js';
 import type { RunScheduleEvent } from '@volant/domain/transitions/schedule';
 import type { Harness, Session } from '@volant/domain/model';
 import { Refusal } from '@volant/domain/transitions/domain';
@@ -35,7 +34,7 @@ import type { ClaimEvent, EnvironmentClaimEvent } from '../transitions/claimStor
 import type { StartTicketEvent } from '@volant/domain/transitions/startTicket';
 import { applyStartTicket } from '../transitions/startTicketStore.js';
 import type { NoticeAnswer } from '@volant/shared/routes/linkRoutes';
-import type { AdhocEvent, ConversationTitleEvent } from '@volant/domain/transitions/adhoc';
+import type { ConversationTitleEvent, NewSessionEvent } from '@volant/domain/transitions/adhoc';
 import { applyConversationTitle, applyNewSession } from '../transitions/adhocStore.js';
 import type { Store } from '../db/store.js';
 import { autoStartOf, manages, soleProject, sourceProject } from '@volant/domain/settings/settings';
@@ -80,7 +79,7 @@ export type FlowEvent =
   | DoneCheckedEvent
   | StopResultEvent
   | WorktreeFoundEvent
-  | (AdhocEvent & { attachPrompt?: (workItemId: number) => string })
+  | (NewSessionEvent & { attachPrompt?: (workItemId: number) => string })
   | ConversationTitleEvent
   | RunScheduleEvent
   | WorkItemCommandEvent
@@ -245,9 +244,9 @@ class Flow {
       throw new Refusal(event.type === 'run-schedule' ? `Run schedules of ${name} in the environment that manages it; this one does not.` : `Work the pool of ${name} in the environment that manages it; this one does not.`);
     }
 
-    const command = sourceCommand(event);
-    if (command !== null) return this.applied(command.apply(store, event, { now, project: ('project' in event ? event.project : undefined) ?? soleProject(context.settings.projects) ?? '', schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, harnessRefusal: (harness) => (harness === undefined ? null : context.harnessRefusal(harness)) }));
     switch (event.type) {
+      case 'run-schedule':
+        return this.applied(applyRunSchedule(store, { schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks }, event, now));
       case 'poll':
         return applyPoll(store, event, writes, sourceProject(context.settings, event.source), manages);
       case 'claim':

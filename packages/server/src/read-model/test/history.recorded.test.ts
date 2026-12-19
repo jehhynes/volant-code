@@ -17,7 +17,7 @@ import { historyView } from '../history.js';
 import type { HistoryView } from '../history.js';
 import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
-import { askByEarlierServer, moveByEarlierServer, queueByEarlierServer } from './snapshotFixtures.js';
+import { askByEarlierServer, moveByEarlierServer, promptByEarlierBuild, queueByEarlierServer } from './snapshotFixtures.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -336,7 +336,7 @@ function sessionRun(): Run {
 function adhocRun(): Run {
   const run = new Run();
 
-  run.send({ type: 'adhoc', prompt: 'Fix the badge\nIt counts twice.', repoRoot: 'D:/git/app', start: true });
+  run.send({ type: 'new-session', prompt: 'Fix the badge\nIt counts twice.', repoRoot: 'D:/git/app' });
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
   moveByEarlierServer(run.store, run.now, 's1', { source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Inbox badge', url: ISSUE.url, playbook: 'dev:fix' });
   run.send({ type: 'worktree-found', source: 'github', sourceKey: '77', path: 'D:/git/app.worktrees/badge', branch: 'badge' });
@@ -351,7 +351,8 @@ function adhocRun(): Run {
   run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-r', shortId: 'rrr00000' });
   run.send({ type: 'claim', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: false, assigned: false });
   run.send({ type: 'claim', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: true, assigned: false });
-  run.send({ type: 'adhoc', prompt: 'Tidy the docs', repoRoot: 'D:/git/app' });
+  promptByEarlierBuild(run.store, run.now, { prompt: 'Tidy the docs', repoRoot: 'D:/git/app' });
+  run.now += MINUTE;
   run.send({ type: 'start', workItemId: 3, prompt: '  Tidy the docs and the README.  ' });
 
   return run;

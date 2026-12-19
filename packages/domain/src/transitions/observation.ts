@@ -138,13 +138,16 @@ export const status = (item: WorkItem, patch: StatusPatch, approval?: 'pending')
 export const block = (item: WorkItem, cause: string): SessionStep => status(item, { status: 'blocked', error: cause });
 export const restoreApproval = (item: WorkItem, cause: string | null): SessionStep => status(item, { status: 'in-review', error: cause });
 
+/** A work item a session's end settles; `session`: it is a session work item (`isSession`), which a successful end without a report leaves open. */
+export type SettledItem = WorkItem & { session: boolean };
+
 /** A session observed in a state, with the records its turn's end or start decides. */
 export interface StateRecords {
   session: Session;
   /** What the session waits on, as its harness reads it. */
   waitsOn: HarnessSessionView['waitsOn'];
   /** The session's work item when the session is its latest and it is not done. */
-  item: WorkItem | null;
+  item: SettledItem | null;
   approval: Pick<Approval, 'state'> | null;
   doneCheck: DoneCheck | null;
   /** The work item's ticket has a worktree. */
@@ -165,7 +168,7 @@ export interface StateRecords {
 
 /**
  * Whether a turn of this held task session that ends now would leave a question card unanswered and would otherwise settle its running work item
- * as finished or blocked. A standalone session, an unassigned ticket, a pending approval and a report decide as before.
+ * as finished or blocked, or open for a session work item. An unassigned ticket, a pending approval and a report decide as before.
  */
 function asksInCard({ session, item, approval, questionCard }: StateRecords): boolean {
   // A child's card waits on the operator whatever its work item's state, since nothing else answers it.
@@ -173,7 +176,7 @@ function asksInCard({ session, item, approval, questionCard }: StateRecords): bo
     return item !== null && questionCard();
   }
 
-  return session.kind === 'task' && session.outcome === null && item !== null && item.status === 'running' && item.unassignedAt === null && approval?.state !== 'pending' && item.interactive !== true && questionCard();
+  return session.kind === 'task' && session.outcome === null && item !== null && item.status === 'running' && item.unassignedAt === null && approval?.state !== 'pending' && questionCard();
 }
 
 /**
@@ -253,19 +256,22 @@ export function observeState(records: StateRecords, state: LiveState, given: str
   if (TURN_ENDED.includes(state) && current.outcome === null && item.status === 'running' && !atLimit) {
     const cause = state === 'failed' ? `The turn failed: ${detail ?? 'unknown error'}.` : null;
 
-    // A standalone session offers no done report, so a turn that ends leaves it open.
     // A turn that asked in a question card leaves the work item running, waiting on the answer.
-    if (cause === null && (item.interactive === true || detail === QUESTION_CARD)) {
+    if (cause === null && detail === QUESTION_CARD) {
       return { steps, observations };
     }
 
     if (item.unassignedAt !== null) {
       steps.push({ type: 'work', item, step: { type: 'done' } });
+    } else if (cause === null && records.deferred?.() === true) {
+      // While a child works for it, the parent's successful turn end waits, also to return to a held review: the child's result starts its
+      // next turn, or the child's end settles it (childrenSettled).
+      return { steps, observations };
     } else if (reopensApproval) {
       steps.push(restoreApproval(item, cause));
     } else if (cause === null) {
-      // While a child works for it, the parent's turn end waits: the child's result starts its next turn, or the child's end settles it.
-      if (records.deferred?.() === true) {
+      // A session work item's turn that ends without a report leaves it open for the operator's next message.
+      if (item.session) {
         return { steps, observations };
       }
 
@@ -286,7 +292,7 @@ export function observeState(records: StateRecords, state: LiveState, given: str
 
 /** What settles a work item once its children have: its current session, its approval, and whether a child or a result still holds it. */
 export interface ChildrenRecords {
-  item: WorkItem;
+  item: SettledItem;
   parent: Session | null;
   approval: Pick<Approval, 'state'> | null;
   deferred: boolean;
@@ -302,11 +308,16 @@ export function childrenSettled({ item, parent, approval, deferred }: ChildrenRe
     return [];
   }
 
-  if (item.status !== 'running' || item.interactive === true || item.unassignedAt !== null || deferred) {
+  if (item.status !== 'running' || item.unassignedAt !== null || deferred) {
     return [];
   }
 
-  return [returnsToApproval(item, approval) ? restoreApproval(item, null) : { type: 'work', item, step: { type: 'end-run', session: parent } }];
+  if (returnsToApproval(item, approval)) {
+    return [restoreApproval(item, null)];
+  }
+
+  // A session work item's run that ended without a report stays open.
+  return item.session ? [] : [{ type: 'work', item, step: { type: 'end-run', session: parent } }];
 }
 
 /**

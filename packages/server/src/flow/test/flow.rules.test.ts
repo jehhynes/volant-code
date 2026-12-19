@@ -4,6 +4,7 @@ import { MESSAGES } from '../flow.js';
 import { Rig, defaultRepositoryIdentity, MINUTE, T0, issue, playbooks, settings } from './flowRig.js';
 import { CONTRACT, only } from './flowFixtures.js';
 import { heldRecord } from '../../../../domain/src/harnesses/test/harnesses.js';
+import { legacyPrompt } from '../../test/legacyPrompt.js';
 
 describe("limits and the work item's own session", () => {
   it('ends only the sessions a roster read looked for, so a start confirmed during the read survives it', () => {
@@ -248,9 +249,11 @@ describe('operator actions', () => {
 });
 
 describe('ad-hoc', () => {
-  it('starts the typed prompt in the chosen repo as the operator when asked to, numbering tickets locally', () => {
+  it('starts a queued typed prompt in its repo as the operator, numbering tickets locally', () => {
     const h = new Rig({ settings: settings({ sessions: { concurrency: 1 } }) });
-    const start = only(h.act({ type: 'adhoc', prompt: '  Write hello.txt\nthen report done', repoRoot: 'D:/scratch', start: true }), 'start-session');
+
+    legacyPrompt(h.store.work, { prompt: '  Write hello.txt\nthen report done', repoRoot: 'D:/scratch', start: true }, h.now);
+    const start = only(h.act({ type: 'tick' }), 'start-session');
 
     expect(start).toEqual({
       type: 'start-session',
@@ -261,8 +264,9 @@ describe('ad-hoc', () => {
       cwd: 'D:/scratch',
       prompt: '  Write hello.txt\nthen report done',
       // No playbook: done waits for a review.
-      contract: CONTRACT('s1', ['stage', 'worktree', 'done', 'review', 'link'], true),
-      name: 'volant · ad-hoc · adhoc 1',
+      contract: CONTRACT('s1', ['stage', 'worktree', 'done-after-review', 'review', 'link']),
+      // A session work item's session takes its harness's own name.
+      name: '',
       permissionMode: 'auto',
       model: 'claude-opus-5-5',
       effort: null,
@@ -277,7 +281,8 @@ describe('ad-hoc', () => {
     expect(h.store.work.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', title: 'Write hello.txt', repoRoot: 'D:/scratch' });
     expect(h.item(1)).toMatchObject({ playbook: null, taskPrompt: '  Write hello.txt\nthen report done', status: 'running' });
 
-    h.act({ type: 'adhoc', prompt: 'Second', repoRoot: 'D:/scratch', start: true });
+    legacyPrompt(h.store.work, { prompt: 'Second', repoRoot: 'D:/scratch', start: true }, h.now);
+    h.act({ type: 'tick' });
     expect(h.store.work.ticket(2)).toMatchObject({ sourceKey: '2', ref: '#2' });
     expect(h.status(2)).toBe('queued');
 
@@ -285,24 +290,16 @@ describe('ad-hoc', () => {
     expect(h.send({ type: 'retry', workItemId: 2 }).refused).toBe('The work item has not failed.');
   });
 
-  it('leaves the work item unstarted until Start when not asked to start', () => {
+  it('starts an unstarted typed prompt with its prompt as the first message', () => {
     const h = new Rig();
 
-    expect(h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch' })).toEqual([]);
+    legacyPrompt(h.store.work, { prompt: 'Write hello.txt', repoRoot: 'D:/scratch' }, h.now);
     expect(h.item(1)).toMatchObject({ status: 'unstarted', queuedAt: null, runStartedAt: null, taskPrompt: 'Write hello.txt' });
 
     const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
 
     expect(start).toMatchObject({ workItemId: 1, kind: 'task', cwd: 'D:/scratch', prompt: 'Write hello.txt' });
     expect(h.status(1)).toBe('running');
-  });
-
-  it('refuses an empty prompt or no repo', () => {
-    const h = new Rig();
-
-    expect(h.send({ type: 'adhoc', prompt: ' \n', repoRoot: 'D:/x' }).refused).toBe('The prompt is empty.');
-    expect(h.send({ type: 'adhoc', prompt: 'Hi', repoRoot: '' }).refused).toBe('Choose a repo for the prompt.');
-    expect(h.store.work.tickets('adhoc')).toEqual([]);
   });
 
   it('fails a start from a source whose tickets name no repository and that sets none', () => {
@@ -542,7 +539,7 @@ describe('agents', () => {
 
     expect(start).toMatchObject({ harness: 'codex', permissionMode: 'auto', model: 'gpt-6', prompt: '/plan-feature 1' });
     // As a Claude session's: Codex asks in a card too, so it has no question report.
-    expect(start.contract).toBe(CONTRACT('s1', ['stage', 'link']));
+    expect(start.contract).toBe(CONTRACT('s1', ['stage', 'link', 'finish']));
     expect(h.store.sessions.session('s1')).toMatchObject({ harness: 'codex' });
 
     h.started(start);
@@ -552,7 +549,7 @@ describe('agents', () => {
   it("takes sessions.harness for a playbook that names none and for an ad-hoc prompt, and a playbook's own mode and model over the harness's", () => {
     const h = new Rig({ settings: settings({ harness: 'codex' }), playbooks: playbooks(['triage:github', 'dev:question']) });
 
-    const adhoc = only(h.act({ type: 'adhoc', prompt: 'Fix it', repoRoot: 'D:/git/widgets', start: true }), 'start-session');
+    const adhoc = only(h.act({ type: 'new-session', prompt: 'Fix it', repoRoot: 'D:/git/widgets' }), 'start-session');
 
     expect(adhoc).toMatchObject({ harness: 'codex', permissionMode: 'auto', model: 'gpt-5.5' });
 

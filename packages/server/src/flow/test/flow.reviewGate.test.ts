@@ -37,7 +37,7 @@ function started(h: Rig, playbook: string): { session: string; start: Start } {
 
 /** A started ad-hoc task: no playbook, so the review gate applies. */
 function adhoc(h: Rig): { session: string; start: Start } {
-  const start = startOf(h.act({ type: 'adhoc', prompt: 'Fix the build', repoRoot: 'D:/scratch', start: true }));
+  const start = startOf(h.act({ type: 'new-session', prompt: 'Fix the build', repoRoot: 'D:/scratch' }));
 
   return { session: h.started(start), start };
 }
@@ -169,8 +169,9 @@ describe('the review gate', () => {
     h.act({ type: 'state-observed', sessionId: followUp, state: 'idle', detail: null });
     expect(h.status(1)).toBe('done');
 
+    // A session work item opens running.
     h.act({ type: 'reopen', workItemId: 1 });
-    expect(h.status(1)).toBe('finished');
+    expect(h.status(1)).toBe('running');
     expect(h.approval(1)).toBeNull();
     expect(h.store.sessions.session(followUp)!.reports).toEqual(['stage', 'worktree', 'done', 'link', 'review']);
 
@@ -213,7 +214,7 @@ describe('Reopen and New session in a done work item', () => {
     const session = settled(h);
 
     h.act({ type: 'reopen', workItemId: 1 });
-    expect(h.status(1)).toBe('finished');
+    expect(h.status(1)).toBe('running');
     expect(h.approval(1)).toBeNull();
     h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     expect(h.report(session, { kind: 'done' }).refused).toBe(REVIEW_FIRST);
@@ -266,6 +267,33 @@ describe('Reopen and New session in a done work item', () => {
     n.act({ type: 'state-observed', sessionId: idle, state: 'idle', detail: null });
     n.act({ type: 'mark-done', workItemId: 1 });
     expect(startOf(n.act({ type: 'item-session', workItemId: 1, prompt: 'One more thing' })).contract).toContain(CLOSED);
+  });
+
+  it('let a reply in the earlier session that reported done settle the new run: its failed turn blocks with why', () => {
+    const h = new Rig();
+    const first = settled(h);
+    const second = h.started(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'One more thing' })), 'again123');
+
+    h.act({ type: 'state-observed', sessionId: second, state: 'idle', detail: null });
+    h.store.sessions.updateSession(first, { state: 'idle', released: false });
+    h.act({ type: 'pick-session', workItemId: 1, sessionId: first });
+    expect(h.store.sessions.session(first)).toMatchObject({ outcome: null });
+    h.act({ type: 'state-observed', sessionId: first, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: first, state: 'failed', detail: 'overloaded' });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'The turn failed: overloaded.' });
+  });
+
+  it("end a done check of a session a later one replaced, so it cannot settle the new run", () => {
+    const h = gatedRig();
+    const { session: first } = started(h, 'support:defect');
+
+    h.report(first, { kind: 'done', assigned: true });
+    h.act({ type: 'state-observed', sessionId: first, state: 'idle', detail: null });
+    expect(h.store.sessions.doneCheck(first)).not.toBeNull();
+    h.started(startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'One more thing' })), 'again123');
+    h.act({ type: 'mark-done', workItemId: 1 });
+    h.act({ type: 'reopen', workItemId: 1 });
+    expect(h.store.sessions.doneCheck(first)).toBeNull();
   });
 
   it('leave a settled review dropped when the new session fails to start, and return to a kept one', () => {

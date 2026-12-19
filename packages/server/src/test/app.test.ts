@@ -24,7 +24,7 @@ import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
 import type { ServiceParts } from '../root.js';
-import { useAppHome, routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start, inProject, CHOSEN , fromSession } from './appFixtures.js';
+import { useAppHome, routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start, inProject, CHOSEN, fromSession, promptRow } from './appFixtures.js';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
@@ -275,7 +275,7 @@ describe('createServerApp', () => {
     const lines: string[] = [];
     const app = await start((line) => lines.push(line));
 
-    app.services.flow.send({ type: 'adhoc', prompt: 'Fix it', repoRoot: gone, start: true });
+    app.services.flow.send({ type: 'new-session', prompt: 'Fix it', repoRoot: gone });
     await app.activity.settled();
 
     const item = app.services.snapshot().workItems[0]!;
@@ -322,7 +322,7 @@ describe('createServerApp', () => {
     // A report the server cannot read is still recorded refused for the session it names.
     const store = app.store;
 
-    app.services.flow.send({ type: 'adhoc', prompt: 'p', repoRoot: 'D:/scratch', start: false });
+    promptRow(app, 'p');
     store.sessions.insertSession({
       id: 's1', workItemId: 1, kind: 'task', harness: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
       question: null, reports: [], retiredIds: [], nativeSessionId: 'n', shortId: 'n', harnessRecord: heldRecord(true), launchId: 'l',

@@ -1253,7 +1253,7 @@
             "text": "scratch",
             "title": "scratch"
           },
-          "playbook": "ad-hoc",
+          "playbook": "session",
           "standIn": true,
           "links": [],
           "returned": 0,
@@ -1391,7 +1391,7 @@
           ],
           "main": "Start",
           "opens": [],
-          "search": "Tidy the docs · scratch 1 · ad-hoc · Not started",
+          "search": "Tidy the docs · scratch 1 · session · Not started",
           "band": null,
           "questions": 0,
           "history": {

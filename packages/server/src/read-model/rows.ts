@@ -1,4 +1,4 @@
-import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, retryOffered, reviewOrder, triageLabel, turnOf, waitingInBackground, waitsOnQuestion } from '@volant/domain/list/group';
+import { activeSession, blocksOnYou, groupOf, holdsSlot, retryOffered, reviewOrder, triageLabel, turnOf, waitingInBackground, waitsOnQuestion } from '@volant/domain/list/group';
 import type { FlowEvent } from '../flow/flow.js';
 import { pathSeparators } from '../files/pathRules.js';
 import type { SourcePlugin } from '@volant/domain/contract/source';
@@ -243,10 +243,10 @@ export function priorityTitle(triage: Rating): string | null {
   return isPriority(triage) ? `Urgency: ${triage!.immediacy ?? '?'}   Severity: ${triage!.severity ?? '?'}` : null;
 }
 
-/** The playbook a row names: `<namespace>:triage` while triage runs, else the chosen playbook, an ad-hoc work item's origin, or empty before triage. */
+/** The playbook a row names: `<namespace>:triage` while triage runs, else the chosen playbook, `session` for a session work item, or empty before triage. */
 export function playbookText(entry: WorkItemView | PoolView, namespaces: Record<string, string>): string {
   if ('status' in entry) {
-    return entry.status === 'triaging' ? triageLabel(entry.ticket.source, namespaces) : (entry.playbook ?? (builtInSource(entry.ticket.source)?.originLabels === true || entry.moved ? adhocLabel({ prompted: entry.taskPrompt !== null, interactive: entry.interactive }) : ''));
+    return entry.status === 'triaging' ? triageLabel(entry.ticket.source, namespaces) : (entry.playbook ?? (builtInSource(entry.ticket.source)?.sessions === true || entry.moved ? 'session' : ''));
   }
 
   // A snoozed ticket is never triaged, so a missing triage is not shown as running.

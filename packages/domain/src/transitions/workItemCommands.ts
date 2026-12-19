@@ -1,5 +1,6 @@
 import { failedAtTriage, ownPrompt, retries } from '../list/group.js';
 import type { Approval, Session, SessionMode, Ticket, Triage, WorkItem, WorkItemStatus, Harness } from '../model.js';
+import { isSession } from '../sources/builtInSources.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { NewWorkItem, Outcome, StatusPatch } from './domain.js';
@@ -189,7 +190,8 @@ export function changeStart({ item, ticket, playbooks, sessions }: ChangeStartRe
 }
 
 export interface RetryRecords {
-  item: Pick<WorkItem, 'id' | 'status' | 'interactive'> | null;
+  /** `session`: it is a session work item (`isSession`). */
+  item: (Pick<WorkItem, 'id' | 'status'> & { session: boolean }) | null;
   /** The work item's latest session, or null. */
   latest: Pick<Session, 'kind' | 'state'> | null;
   /** Whether the work item's ticket has a worktree linked. */
@@ -225,10 +227,10 @@ export function retry({ item, latest, worktree, triage }: RetryRecords, event: E
   }
 
   if (event.harness !== undefined) {
-    return latest?.kind !== 'setup' || worktree || item.interactive === true || failedAtTriage({ ...item, triage }) ? { refused: SETUP_ONLY } : { changes: { next: 'setup', harness: event.harness } };
+    return latest?.kind !== 'setup' || worktree || failedAtTriage({ ...item, triage }) ? { refused: SETUP_ONLY } : { changes: { next: 'setup', harness: event.harness } };
   }
 
-  if (item.interactive === true) {
+  if (item.session) {
     return { changes: { next: 'start' } };
   }
 
@@ -239,10 +241,10 @@ export function retry({ item, latest, worktree, triage }: RetryRecords, event: E
 const DONE_CLEARED = { doneAt: null, doneReason: null, arrivedAt: null, warning: null, unassignedAt: null } as const satisfies Partial<NewWorkItem>;
 
 export interface ReopenRecords {
-  item: Pick<WorkItem, 'id' | 'status' | 'interactive' | 'playbook' | 'taskPrompt'> | null;
+  item: Pick<WorkItem, 'id' | 'status' | 'playbook' | 'taskPrompt'> | null;
   /** The work items of its ticket, and the ticket; empty and null with no work item. */
   ticketItems: readonly Pick<WorkItem, 'id' | 'status'>[];
-  ticket: Pick<Ticket, 'claimKey'> | null;
+  ticket: Pick<Ticket, 'claimKey' | 'source'> | null;
   /** Its latest session, or null. */
   latest: Pick<Session, 'id' | 'kind' | 'state' | 'outcome'> | null;
   /** Its latest task session, or null. */
@@ -261,7 +263,7 @@ export interface ReopenChanges {
 
 /**
  * a done work item opens where its work stands: running while its task session is in a turn, `in-review` for an approval that
- * waited when it became done, else `finished`, or `running` for a standalone session; without a task session it waits for Start, or for
+ * waited when it became done, else `finished`, or `running` for a session work item; without a task session it waits for Start, or for
  * triage. A turn holds that approval. Any other approval goes with the run reset.
  */
 export function reopen({ item, ticketItems, ticket, latest, task, approval, playbooks }: ReopenRecords, event: Extract<WorkItemCommandEvent, { type: 'reopen' }>): Outcome<ReopenChanges> {
@@ -279,7 +281,7 @@ export function reopen({ item, ticketItems, ticket, latest, task, approval, play
   const session = latest !== null && latest.outcome !== null && latest.outcome !== 'opened' ? { id: latest.id, patch: { outcome: null, outcomeDetail: null } } : null;
   const turnEnded = latest !== null && (TURN_ENDED.includes(latest.state) || latest.state === 'ended');
   const kept = latest?.kind === 'task' && approval?.state === 'kept';
-  const status: WorkItemStatus = item.interactive === true ? (kept && turnEnded ? 'in-review' : 'running') : latest?.kind !== 'task'
+  const status: WorkItemStatus = isSession(item, ticket) ? (task === null ? 'unstarted' : kept && turnEnded ? 'in-review' : 'running') : latest?.kind !== 'task'
     ? item.playbook !== null || item.taskPrompt !== null ? 'unstarted' : 'triaging'
     : turnEnded ? (kept ? 'in-review' : 'finished') : 'running';
 

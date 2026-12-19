@@ -9,7 +9,7 @@ import type { CodeHost, StackPull } from '@volant/domain/contract/codeHost';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { createServerApp } from '../root.js';
 import { isolateGit, makeRepo, removeRepos } from '../changes/test/gitFixture.js';
-import { useAppHome, closers, noCli, routeOf, runningSession, start, temp, writeSettings , fromSession } from './appFixtures.js';
+import { useAppHome, closers, noCli, routeOf, runningSession, start, temp, writeSettings, fromSession, promptRow } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 
@@ -28,7 +28,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
 
     const app = await start();
 
-    app.services.flow.send({ type: 'adhoc', prompt: 'Fix alpha', repoRoot: repo.root, start: false });
+    promptRow(app, 'Fix alpha', { repoRoot: repo.root });
     await app.activity.settled();
 
     const page = app.page!.opened();
@@ -88,7 +88,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     const repo = makeRepo({ 'a.txt': 'a\n' });
     const app = await start();
 
-    app.services.flow.send({ type: 'adhoc', prompt: 'Fix alpha', repoRoot: repo.root, start: false });
+    promptRow(app, 'Fix alpha', { repoRoot: repo.root });
     await app.activity.settled();
 
     const page = app.page!.opened();

@@ -122,7 +122,7 @@ export function stopSucceeded({ session, item, approval }: EndRecords, event: Ex
     {
       type: 'session',
       sessionId: session.id,
-      patch: { state: 'ended', released: true, releasing: false, question: null, stateAt: now, endedAt: now, ...(stopped && session.outcome === null ? { outcome: 'stopped' as const, outcomeDetail: STOPPED } : {}) },
+      patch: { state: 'ended', released: true, releasing: false, question: null, stateAt: now, stateDetail: null, endedAt: now, ...(stopped && session.outcome === null ? { outcome: 'stopped' as const, outcomeDetail: STOPPED } : {}) },
     },
   ];
 

@@ -3,14 +3,15 @@ import type { HarnessRecord } from '@volant/domain/model';
 import type { SwitchStep } from '@volant/domain/contract/harness';
 import type { FlowAction } from '../flow.js';
 import { Rig } from './flowRig.js';
+import { legacyPrompt } from '../../test/legacyPrompt.js';
 
 type Start = Extract<FlowAction, { type: 'start-session' }>;
 
-/** A started ad-hoc Claude session, its launch and its stored record. */
+/** A started Claude task session of an ad-hoc work item with a playbook, whose turn end settles it; its launch and its stored record. */
 function running(): { h: Rig; sessionId: string; launch: string; record: HarnessRecord } {
   const h = new Rig();
 
-  h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch', start: false, harness: 'claude' });
+  h.store.work.updateWorkItem(legacyPrompt(h.store.work, { prompt: 'Write hello.txt', repoRoot: 'D:/scratch', harness: 'claude' }, h.now), { playbook: 'dev:question' });
 
   const start = h.act({ type: 'start', workItemId: 1 }).find((action): action is Start => action.type === 'start-session')!;
   const sessionId = h.started(start);

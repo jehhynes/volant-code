@@ -3,7 +3,7 @@ import { Rig, issue, MINUTE } from './flowRig.js';
 
 function setup() {
   const h = new Rig();
-  const action = h.act({ type: 'adhoc', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo', start: true })[0];
+  const action = h.act({ type: 'new-session', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo' })[0];
   const sessionId = h.started(action);
   h.store.work.updateWorkItem(h.store.sessions.session(sessionId)!.workItemId, { playbook: 'support:defect' });
   const event = { type: 'claim' as const, sessionId, source: 'github', sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url: 'https://github.com/acme/widgets/issues/7', key: 'issue:assignment-1', release: false, assigned: true };
@@ -127,7 +127,7 @@ describe('claims', () => {
     const { h, event } = setup();
     h.act(event);
     const owner = h.store.sessions.session(event.sessionId)!.workItemId;
-    const sessionId = h.started(h.act({ type: 'adhoc', prompt: 'Other work', repoRoot: 'D:/repo', start: true })[0]);
+    const sessionId = h.started(h.act({ type: 'new-session', prompt: 'Other work', repoRoot: 'D:/repo' })[0]);
     const other = { ...event, sessionId };
     const withoutPlaybook = h.send(other).refused;
     h.store.work.updateWorkItem(h.store.sessions.session(sessionId)!.workItemId, { playbook: 'dev:question' });

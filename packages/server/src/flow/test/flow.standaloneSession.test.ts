@@ -18,15 +18,15 @@ function only(actions: FlowAction[]) {
   return starts[0] as Extract<FlowAction, { type: 'start-session' }>;
 }
 
-describe('standalone interactive sessions', () => {
+describe('standalone sessions', () => {
   it('starts empty in its own work item with the chosen harness and model', () => {
     const h = new Rig();
     const action = start(h, 'codex', { id: 'gpt-6.2-sol' });
     const item = h.item(1);
 
     expect(action).toMatchObject({ harness: 'codex', model: 'gpt-6.2-sol', cwd: 'D:/git/widgets-app', prompt: '' });
-    expect(action.contract).not.toContain('- `done`');
-    expect(item).toMatchObject({ interactive: true, status: 'running', taskPrompt: null, model: { id: 'gpt-6.2-sol' } });
+    expect(action.contract).toContain('\n- `done`, only after your `review` report, when');
+    expect(item).toMatchObject({ playbook: null, status: 'running', taskPrompt: null, model: { id: 'gpt-6.2-sol' } });
     expect(h.store.sessions.session(action.sessionId)).toMatchObject({ requested: { id: 'gpt-6.2-sol' }, launched: 'gpt-6.2-sol' });
     expect(h.store.work.ticket(item.ticketId)).toMatchObject({ title: 'New session' });
     expect(h.store.sessions.session(action.sessionId)).toMatchObject({ promptless: true });
@@ -38,8 +38,8 @@ describe('standalone interactive sessions', () => {
     const item = h.item(1);
 
     expect(action).toMatchObject({ harness: 'codex', prompt: 'Please find why the inbox badge counts archived threads. Then fix it.' });
-    expect(action.contract).not.toContain('- `done`');
-    expect(item).toMatchObject({ interactive: true, status: 'running', taskPrompt: 'Please find why the inbox badge counts archived threads. Then fix it.', titleOrigin: 'generated' });
+    expect(action.contract).toContain('\n- `done`, only after your `review` report, when');
+    expect(item).toMatchObject({ playbook: null, status: 'running', taskPrompt: 'Please find why the inbox badge counts archived threads. Then fix it.', titleOrigin: 'generated' });
     expect(h.store.work.ticket(item.ticketId)?.title).toBe('find why the inbox badge counts archived threads');
     expect(h.store.sessions.session(action.sessionId)).toMatchObject({ promptless: false });
     // The first send's summary does not replace it; the harness's name does.
@@ -111,7 +111,7 @@ describe('standalone interactive sessions', () => {
   it('refuses a blank or overlong model before creating an item', () => {
     const h = new Rig();
     expect(h.send({ type: 'new-session', repoRoot: 'D:/git/widgets-app', harness: 'codex', model: { id: ' ' } }).refused).toBe('Choose a model name under 200 characters.');
-    expect(h.send({ type: 'adhoc', prompt: 'x', repoRoot: 'D:/git/widgets-app', harness: 'codex', model: { id: 'm'.repeat(201) } }).refused).toBe('Choose a model name under 200 characters.');
+    expect(h.send({ type: 'new-session', prompt: 'x', repoRoot: 'D:/git/widgets-app', harness: 'codex', model: { id: 'm'.repeat(201) } }).refused).toBe('Choose a model name under 200 characters.');
     expect(h.send({ type: 'new-session', repoRoot: 'D:/git/widgets-app', harness: 'claude', model: { follow: ' ' } }).refused).toBe('Choose a model name under 200 characters.');
     expect(h.store.work.adhocKeys()).toHaveLength(0);
   });
@@ -150,16 +150,12 @@ describe('standalone interactive sessions', () => {
 
   it('keeps a task\'s model through its start and Retry', () => {
     const h = new Rig();
-    // Queued, it starts at once while a slot is free.
-    const first = only(h.act({ type: 'adhoc', prompt: 'Sweep the logs', repoRoot: 'D:/git/widgets-app', start: true, harness: 'codex', model: { id: ' gpt-6.2-sol ' } }));
-    expect(h.item(1)).toMatchObject({ interactive: false, model: { id: 'gpt-6.2-sol' }, taskPrompt: 'Sweep the logs' });
+    const first = only(h.act({ type: 'new-session', prompt: 'Sweep the logs', repoRoot: 'D:/git/widgets-app', harness: 'codex', model: { id: ' gpt-6.2-sol ' } }));
+    expect(h.item(1)).toMatchObject({ model: { id: 'gpt-6.2-sol' }, taskPrompt: 'Sweep the logs' });
     expect(first).toMatchObject({ harness: 'codex', model: 'gpt-6.2-sol', prompt: 'Sweep the logs' });
     expect(first.contract).toContain('\n- `done`, only after your `review` report, when');
     h.act({ type: 'session-start-failed', sessionId: first.sessionId, message: 'Daemon unavailable' });
     expect(only(h.act({ type: 'retry', workItemId: 1 }))).toMatchObject({ model: 'gpt-6.2-sol', prompt: 'Sweep the logs' });
-    // Waiting for Start, it keeps the model too, a followed family as followed.
-    h.act({ type: 'adhoc', prompt: 'Later', repoRoot: 'D:/git/widgets-app', start: false, model: { follow: ' opus ' } });
-    expect(h.item(2)).toMatchObject({ status: 'unstarted', model: { follow: 'opus' } });
   });
 
   it('deletes its work item while retaining the ticket history', () => {

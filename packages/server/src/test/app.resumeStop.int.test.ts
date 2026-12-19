@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
-import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, promptRow, routeOf, temp, writeSettings } from './appFixtures.js';
 import { testRoot } from './roots.js';
 import { useServicesHome, deferred, fakeRunner } from './servicesFixtures.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
@@ -73,7 +73,7 @@ describe('Stop while a resume runs, through the page with the snapshot worker', 
     const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     closers.push(() => store.close());
-    app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: temp.home, start: true });
+    promptRow(app, 'held', { repoRoot: temp.home, start: true });
     await app.activity.settled();
     store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1', state: 'ended', endedAt: 0, released: true });
 
@@ -172,7 +172,7 @@ describe('Stop while a resume checks the session before its spawn, through the p
     const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     closers.push(() => store.close());
-    app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: temp.home, start: true });
+    promptRow(app, 'held', { repoRoot: temp.home, start: true });
     await app.activity.settled();
     store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1', state: 'ended', endedAt: 0, released: true, lastTree: tree });
 

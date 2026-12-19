@@ -252,7 +252,7 @@
         {
           "key": "w2",
           "workItemId": 2,
-          "title": "Ad-hoc prompt",
+          "title": "Session",
           "status": "Not started",
           "tone": "accent",
           "facts": [
@@ -353,18 +353,17 @@
             {
               "key": "7:3",
               "at": 1791378360000,
-              "category": "you",
-              "icon": "add",
-              "text": "You created a new session",
+              "category": "session",
+              "icon": "terminal",
+              "text": "Work item created: Running",
               "lines": [
-                "Work item created: Queued",
-                "Task session starting in D:/git/app",
-                "Status: Queued → Running"
+                "Title from: — → the first message",
+                "Task session starting in D:/git/app"
               ],
               "detail": null,
               "shortId": "bbb22222",
               "links": [],
-              "tone": "accent",
+              "tone": null,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -432,16 +431,14 @@
             {
               "key": "7:t",
               "at": 1791378360000,
-              "category": "you",
-              "icon": "add",
-              "text": "You created a new session",
-              "lines": [
-                "Volant Code first saw the ticket, assigned to you"
-              ],
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Volant Code first saw the ticket, assigned to you",
+              "lines": [],
               "detail": null,
               "shortId": null,
               "links": [],
-              "tone": "accent",
+              "tone": null,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -881,7 +878,7 @@
         {
           "key": "w8",
           "workItemId": 8,
-          "title": "Ad-hoc prompt",
+          "title": "Session",
           "status": "Not started",
           "tone": "accent",
           "facts": [
@@ -960,7 +957,7 @@
         {
           "key": "w9",
           "workItemId": 9,
-          "title": "Ad-hoc prompt",
+          "title": "Session",
           "status": "Queued",
           "tone": null,
           "facts": [

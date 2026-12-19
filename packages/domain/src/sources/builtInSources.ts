@@ -1,4 +1,4 @@
-// Volant Code's built-in sources: the ad-hoc source, whose tickets prompts and New session make, and
+// Volant Code's built-in sources: the ad-hoc source, whose tickets New session makes, and
 // schedules, with one ticket per schedule. Neither polls or is configured under `sources`. Their names are stored as a ticket's source and show in its key, its workspace file's name and `{{ticket.source}}`, so they never change; only this module names them.
 
 /** The ad-hoc source's name. */
@@ -13,10 +13,8 @@ export interface BuiltInSource {
   sourcesEntry: { refused: string };
   /** Whether its tickets are keyed by their folder's name and number, such as `app 3`, rather than by their source and key. */
   folderKeys: boolean;
-  /** Whether its work items without a playbook are labelled by how they were made: a prompt or a standalone session. */
-  originLabels: boolean;
-  /** Whether a standalone session's ticket takes its title from the session's conversation. */
-  conversationTitles: boolean;
+  /** Whether its work items without a playbook are session work items: standalone conversations, titled by their conversation. */
+  sessions: boolean;
   /** Whether its tickets' work items are runs that settings' schedules make, which repeat by design. */
   scheduledRuns: boolean;
   /** Whether its work items keep the playbook they were made with, so Start offers no other. */
@@ -24,18 +22,22 @@ export interface BuiltInSource {
 }
 
 const BUILT_IN: readonly BuiltInSource[] = [
-  { name: ADHOC_SOURCE, sourcesEntry: { refused: 'list its folder in Settings › Repositories.' }, folderKeys: true, originLabels: true, conversationTitles: true, scheduledRuns: false, fixedPlaybook: false },
+  { name: ADHOC_SOURCE, sourcesEntry: { refused: 'list its folder in Settings › Repositories.' }, folderKeys: true, sessions: true, scheduledRuns: false, fixedPlaybook: false },
   {
     name: SCHEDULE_SOURCE,
     sourcesEntry: { refused: 'schedules are set under schedules.' },
     folderKeys: false,
-    originLabels: false,
-    conversationTitles: false,
+    sessions: false,
     scheduledRuns: true,
     fixedPlaybook: true,
   },
 ];
 const BY_NAME = new Map(BUILT_IN.map((source) => [source.name, source]));
+
+/** Whether the work item is a session work item: one without a playbook of a source whose tickets are standalone sessions. */
+export function isSession(item: { playbook: string | null }, ticket: { source: string }): boolean {
+  return item.playbook === null && builtInSource(ticket.source)?.sessions === true;
+}
 
 /** The built-in sources' names, which no configured source or repository label may take. */
 export const BUILT_IN_SOURCES: readonly string[] = BUILT_IN.map((source) => source.name);

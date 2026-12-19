@@ -4,6 +4,7 @@ import type { SessionLaunch } from '../../../../domain/src/contract/harness.js';
 import { usedSlots, nextStart, queueWaits } from '../../../../domain/src/transitions/starts.js';
 import type { LiveSession, QueuedItem, StartRecords } from '../../../../domain/src/transitions/starts.js';
 import { Rig, playbooks, settings } from '../../flow/test/flowRig.js';
+import { legacyPrompt } from '../../test/legacyPrompt.js';
 
 // The scheduler and the wait reasons run on records built here: no store, no settings, no rig.
 
@@ -11,7 +12,7 @@ const NOW = 1_000_000_000;
 const HOUR = 3_600_000;
 
 /** Session `id` of work item `item` on ticket `ticket`, the work item's latest, running its turn in the acme harness. */
-function live(id: string, item: number, ticket: number, change: { state?: LiveSession['state']; status?: LiveSession['item']['status']; playbook?: string | null; harness?: string; rateLimit?: SessionLimit | null; latest?: string; outcome?: 'opened' | null; interactive?: boolean; snoozed?: boolean; host?: string | null } = {}): LiveSession {
+function live(id: string, item: number, ticket: number, change: { state?: LiveSession['state']; status?: LiveSession['item']['status']; playbook?: string | null; harness?: string; rateLimit?: SessionLimit | null; latest?: string; outcome?: 'opened' | null; session?: boolean; snoozed?: boolean; host?: string | null } = {}): LiveSession {
   const state = change.state ?? 'running';
 
   return {
@@ -21,8 +22,8 @@ function live(id: string, item: number, ticket: number, change: { state?: LiveSe
     state,
     harness: change.harness ?? 'acme',
     rateLimit: change.rateLimit ?? null,
-    item: { id: item, ticketId: ticket, status: change.status ?? 'running', playbook: change.playbook ?? 'dev:develop', interactive: change.interactive ?? false, latest: { id: change.latest ?? id, state, outcome: change.outcome ?? null, stateDetail: null } },
-    ticket: { snoozed: change.snoozed ?? false },
+    item: { id: item, ticketId: ticket, status: change.status ?? 'running', playbook: change.session === true ? null : (change.playbook ?? 'dev:develop'), latest: { id: change.latest ?? id, state, outcome: change.outcome ?? null, stateDetail: null } },
+    ticket: { snoozed: change.snoozed ?? false, source: change.session === true ? 'adhoc' : 'github' },
   };
 }
 
@@ -78,9 +79,9 @@ describe('slots', () => {
     expect(nextStart(records(free, [queued(9, 9)], 1), NOW)).toBe(9);
   });
 
-  it('holds a slot for a standalone session only while it is in a turn', () => {
-    expect(usedSlots([live('s1', 1, 1, { interactive: true, state: 'idle' }), live('s2', 2, 2, { interactive: true, state: 'idle' })])).toBe(0);
-    expect(usedSlots([live('s1', 1, 1, { interactive: true, state: 'starting' }), live('s2', 2, 2, { interactive: true, state: 'running' })])).toBe(2);
+  it('holds a slot for a session work item only while it is in a turn', () => {
+    expect(usedSlots([live('s1', 1, 1, { session: true, state: 'idle' }), live('s2', 2, 2, { session: true, state: 'idle' })])).toBe(0);
+    expect(usedSlots([live('s1', 1, 1, { session: true, state: 'starting' }), live('s2', 2, 2, { session: true, state: 'running' })])).toBe(2);
   });
 });
 
@@ -233,9 +234,10 @@ describe('the start request', () => {
 
   it("stores and sends the harness's own launch for a start and a retry, and nothing the harness did not choose", () => {
     const { h, asked } = acme();
-    h.act({ type: 'adhoc', prompt: 'Tidy the README', repoRoot: 'D:/git/acme', model: { id: 'acme-1' } });
+    // A playbook's work item, whose Retry queues it, started with a model of acme's.
+    h.store.work.updateWorkItem(legacyPrompt(h.store.work, { prompt: 'Tidy the README', repoRoot: 'D:/git/acme' }, h.now), { playbook: 'support:defect' });
 
-    const [start] = h.act({ type: 'start', workItemId: 1 });
+    const [start] = h.act({ type: 'start', workItemId: 1, choice: { model: { id: 'acme-1' } } });
     expect(start).toMatchObject({ type: 'start-session', harness: 'acme', launchId: 'acme-launch-1' });
     expect(start).not.toHaveProperty('harnessRecord');
     expect(h.store.sessions.session('s1')).toMatchObject({ harness: 'acme', launchId: 'acme-launch-1', nativeSessionId: null, harnessRecord: null });
@@ -263,7 +265,7 @@ describe('the start request', () => {
     const h = new Rig();
     listed(h);
     setHarness(h, { model: { follow: 'acme' }, effort: 'high', speed: 'fast' });
-    h.act({ type: 'adhoc', prompt: 'Tidy the README', repoRoot: 'D:/git/acme' });
+    legacyPrompt(h.store.work, { prompt: 'Tidy the README', repoRoot: 'D:/git/acme' }, h.now);
 
     // A followed family launches its newest listed ID, never the alias, with the effort and speed it takes.
     expect(h.act({ type: 'start', workItemId: 1 })).toMatchObject([{ type: 'start-session', model: 'acme-3', effort: 'high', speed: 'fast' }]);
@@ -289,7 +291,7 @@ describe('the start request', () => {
   it('fails a start with no model chosen, before anything is prepared for it, and starts nothing', () => {
     const h = new Rig();
     setHarness(h, { model: '' });
-    h.act({ type: 'adhoc', prompt: 'Tidy the README', repoRoot: 'D:/git/acme' });
+    legacyPrompt(h.store.work, { prompt: 'Tidy the README', repoRoot: 'D:/git/acme' }, h.now);
 
     expect(h.act({ type: 'start', workItemId: 1 })).toEqual([]);
     expect(h.item(1)).toMatchObject({ status: 'failed', error: expect.stringMatching(/^No model is chosen/) });
@@ -305,7 +307,7 @@ describe('the start request', () => {
     const h = new Rig();
     listed(h);
     setHarness(h, { model: { follow: 'mythos' } });
-    h.act({ type: 'adhoc', prompt: 'Tidy the README', repoRoot: 'D:/git/acme' });
+    legacyPrompt(h.store.work, { prompt: 'Tidy the README', repoRoot: 'D:/git/acme' }, h.now);
 
     expect(h.act({ type: 'start', workItemId: 1 })).toEqual([]);
     expect(h.item(1)).toMatchObject({ status: 'failed', error: expect.stringMatching(/^No listed model is the newest mythos/) });
@@ -314,7 +316,7 @@ describe('the start request', () => {
   it('starts a harness that chooses nothing with no launch, leaving the server to refuse an unknown harness', () => {
     const { h } = acme();
     h.settings.models.default.harness = 'acme-retired';
-    h.act({ type: 'adhoc', prompt: 'Tidy the docs', repoRoot: 'D:/git/acme', model: { id: 'acme-1' } });
+    legacyPrompt(h.store.work, { prompt: 'Tidy the docs', repoRoot: 'D:/git/acme', model: { id: 'acme-1' } }, h.now);
 
     const [start] = h.act({ type: 'start', workItemId: 1 });
     expect(start).toMatchObject({ type: 'start-session', harness: 'acme-retired' });

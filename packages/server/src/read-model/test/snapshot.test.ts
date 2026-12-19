@@ -139,7 +139,7 @@ describe('session views', () => {
 
 describe("rows' line 2", () => {
   /** The rows of a store holding one work item per ticket of `tickets`, with GitHub's default repository acme/widgets. */
-  function rows(tickets: Array<{ source: string; key: string; ref?: string; repo?: string; repoRoot?: string; playbook: string | null; status?: WorkItemStatus; prompt?: string; interactive?: boolean }>) {
+  function rows(tickets: Array<{ source: string; key: string; ref?: string; repo?: string; repoRoot?: string; playbook: string | null; status?: WorkItemStatus; prompt?: string }>) {
     const store = migrated.open();
     const base = inputs();
     const settings = {
@@ -159,7 +159,7 @@ describe("rows' line 2", () => {
     for (const one of tickets) {
       const ticket = store.work.insertTicket({ project: 'p', source: one.source, sourceKey: one.key, ref: one.ref ?? '', repo: one.repo ?? '', sourceId: null, title: one.key, url: one.source === 'adhoc' ? '' : `https://example.test/${one.key}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: one.repoRoot ?? '' } as never);
 
-      store.work.insertWorkItem({ ticketId: ticket.id, playbook: one.playbook, status: one.status ?? 'unstarted', taskPrompt: one.prompt ?? null, interactive: one.interactive ?? false, createdAt: T0 } as never);
+      store.work.insertWorkItem({ ticketId: ticket.id, playbook: one.playbook, status: one.status ?? 'unstarted', taskPrompt: one.prompt ?? null, createdAt: T0 } as never);
     }
 
     const snapshot = buildSnapshot(store, { ...base, settings }, BUILT_IN_HARNESSES);
@@ -172,7 +172,7 @@ describe("rows' line 2", () => {
     { source: 'github', key: 'contoso-labs/app#7', ref: 'contoso-labs/app#7', repo: 'contoso-labs/app', playbook: 'dev:fix-bug' },
     { source: 'zoho', key: '104233', ref: '#104233', playbook: null, status: 'triaging' as const },
     { source: 'adhoc', key: '12', ref: '#12', repoRoot: 'd:\\git\\app\\packages\\poller', playbook: null, prompt: 'Fix the poller' },
-    { source: 'adhoc', key: '13', ref: '#13', repoRoot: 'D:/scratch/notes', playbook: null, interactive: true },
+    { source: 'adhoc', key: '13', ref: '#13', repoRoot: 'D:/scratch/notes', playbook: null },
   ];
 
   it('names each repository, qualifying a name two known repositories share, and a folder no repository holds by its name', () => {
@@ -204,10 +204,10 @@ describe("rows' line 2", () => {
     expect(shown.get('18941')).not.toHaveProperty('standIn');
     expect(['104233', '12', '13'].map((title) => [shown.get(title)!.playbook, shown.get(title)!.standIn])).toEqual([
       ['support:triage', true],
-      ['ad-hoc', true],
+      ['session', true],
       ['session', true],
     ]);
-    expect(shown.get('12')!.search).toContain('ad-hoc');
+    expect(shown.get('12')!.search).toContain('session');
     expect(shown.get('104233')!.search).toContain('support:triage');
   });
 });

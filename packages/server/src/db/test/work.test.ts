@@ -77,7 +77,6 @@ const WORK_ITEM_ROW = {
   readyAt: 15,
   guidance: null,
   harness: null,
-  interactive: 0,
   titleOrigin: null,
   lastHarnessName: null,
   model: '{"follow":"opus"}',
@@ -128,8 +127,6 @@ const TRIAGE_ROW = {
 const DONE_SEARCH_ROW = {
   id: 3,
   playbook: 'dev:fix',
-  prompted: 1,
-  interactive: 0,
   first: 1,
   name: 'App fix',
   title: 'Fix the app',
@@ -154,7 +151,7 @@ describe('work row decoders', () => {
   });
 
   it('read a work item with its flags', () => {
-    expect(decodeWorkItem(WORK_ITEM_ROW)).toEqual({ ...WORK_ITEM_ROW, interactive: false, startRequested: false, model: { follow: 'opus' }, startChoice: { harness: 'codex', model: { id: 'gpt-9' }, effort: 'high' } });
+    expect(decodeWorkItem(WORK_ITEM_ROW)).toEqual({ ...WORK_ITEM_ROW, startRequested: false, model: { follow: 'opus' }, startChoice: { harness: 'codex', model: { id: 'gpt-9' }, effort: 'high' } });
   });
 
   it('read a triage', () => {
@@ -207,8 +204,6 @@ describe('work row decoders', () => {
     expect(decodeDoneSearchEntry(DONE_SEARCH_ROW)).toEqual({
       id: 3,
       playbook: 'dev:fix',
-      prompted: true,
-      interactive: false,
       first: true,
       name: 'App fix',
       ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', adhocKey: null },
@@ -220,7 +215,7 @@ describe('work row decoders', () => {
   it('refuse a work item or done search row whose column has the wrong type, naming the column', () => {
     expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, status: null })).toThrow("A workItems row's status is not text.");
     expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, createdAt: null })).toThrow("A workItems row's createdAt is not a number.");
-    expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, interactive: null })).toThrow("A workItems row's interactive is not 0 or 1.");
+    expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, startRequested: null })).toThrow("A workItems row's startRequested is not 0 or 1.");
     expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, doneReason: 1 })).toThrow("A workItems row's doneReason is not text.");
     // A model ID stored before the column held references, and a preference with a field the schema does not take.
     expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, model: 'opus' })).toThrow(/^A workItems row's model .*is not a JSON model reference\.$/);
@@ -338,14 +333,14 @@ describe('WorkQueries', () => {
     db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy, linkedAt) VALUES (?, ?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7b', 'fix-7b', 'report', 3);
     db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy, linkedAt) VALUES (?, ?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7c', null, 'report', 4);
 
-    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', harness: null, interactive: false, titleOrigin: null, lastHarnessName: null, model: null, startChoice: null, startPrompt: null, effort: null, speed: null, name: null, icon: null, letter: null, color: null, pinnedAt: null, mode: null });
+    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', harness: null, titleOrigin: null, lastHarnessName: null, model: null, startChoice: null, startPrompt: null, effort: null, speed: null, name: null, icon: null, letter: null, color: null, pinnedAt: null, mode: null });
     expect(work.workItem(99)).toBeNull();
     expect(work.workItemsForTicket(ticket.id).map((one) => one.id)).toEqual([parent.id, child.id]);
     expect(work.workItemsWithStatus('done').map((one) => one.id)).toEqual([parent.id]);
     expect(work.workItems(21).map((one) => one.id)).toEqual([child.id]);
     expect(work.workItems(20).map((one) => one.id)).toEqual([child.id, parent.id]);
     expect(work.doneSearchEntries(0, 100)).toEqual([
-      { id: parent.id, playbook: 'dev:fix', prompted: true, interactive: false, first: true, name: null, ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', adhocKey: null }, branches: ['fix-7b', 'fix-7'], links: [] },
+      { id: parent.id, playbook: 'dev:fix', first: true, name: null, ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', adhocKey: null }, branches: ['fix-7b', 'fix-7'], links: [] },
     ]);
   });
 
@@ -662,9 +657,9 @@ describe('WorkQueries', () => {
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
 
     expect(() => work.updateWorkItem(99, { status: 'done' })).toThrow('No workItems row with id 99.');
-    db.exec('UPDATE workItems SET interactive = 5');
-    expect(() => work.workItem(item.id)).toThrow("A workItems row's interactive is not 0 or 1.");
-    expect(() => work.workItemsForTicket(ticket.id)).toThrow("A workItems row's interactive is not 0 or 1.");
+    db.exec('UPDATE workItems SET startRequested = 5');
+    expect(() => work.workItem(item.id)).toThrow("A workItems row's startRequested is not 0 or 1.");
+    expect(() => work.workItemsForTicket(ticket.id)).toThrow("A workItems row's startRequested is not 0 or 1.");
   });
 
   it('fails reading a stored ticket that does not hold one, rather than returning it', () => {

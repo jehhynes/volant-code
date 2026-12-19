@@ -15,9 +15,9 @@ describe('pageList', () => {
     ['idle', 'idle', 'Idle'],
     ['ended', 'idle', 'Idle'],
     ['running', 'running', 'Working'],
-  ] as const)('shows the phase of a prompted interactive conversation whose session is %s', (state, kind, title) => {
+  ] as const)('shows the phase of a prompted session work item whose session is %s', (state, kind, title) => {
     const held = session({ harnessRecord: heldRecord(true), state, promptless: false, released: state === 'ended', endedAt: state === 'ended' ? NOW : null });
-    const view = snapshot([item(1, { interactive: true, taskPrompt: 'Reply with OK', playbook: null, sessions: [held] })]);
+    const view = snapshot([item(1, { session: true, taskPrompt: 'Reply with OK', playbook: null, sessions: [held] })]);
     const groups = pageList(readModel(view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view);
 
     expect(groups.find((group) => group.key === 'progress')?.rows).toMatchObject([{ mark: { kind, title }, details: [{ text: title }] }]);

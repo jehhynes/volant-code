@@ -69,7 +69,7 @@ describe('auto-start off', () => {
   it('queues an ad-hoc prompt the operator asked to start', () => {
     const h = new Rig({ settings: settings({ sessions: { autoStart: false } }) });
 
-    expect(only(h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch', start: true }), 'start-session').workItemId).toBe(1);
+    expect(only(h.act({ type: 'new-session', prompt: 'Write hello.txt', repoRoot: 'D:/scratch' }), 'start-session').workItemId).toBe(1);
   });
 
   describe('schedules', () => {

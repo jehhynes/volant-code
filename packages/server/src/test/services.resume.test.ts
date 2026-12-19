@@ -78,7 +78,7 @@ describe('Code Mode sessions', () => {
 
       const context = setup(cfg, () => clock.now, { codeMode }, new FakeCodex(), {}, { holder: { connect: async () => connection, lockHeld: async () => true }, ...extra });
 
-      context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+      context.services.flow.send({ type: 'new-session', prompt: 'held', repoRoot: 'D:/git/widgets' });
       await context.activity.settled();
       context.store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1' });
 
@@ -131,7 +131,7 @@ describe('Code Mode sessions', () => {
     it('refuses with the holder lookup failure', async () => {
       const { services, activity, store } = setup(config(), () => T0, { codeMode: resumer() }, new FakeCodex(), {}, { holder: { connect: async () => Promise.reject(new Error('refused')), lockHeld: async () => true } });
 
-      services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+      services.flow.send({ type: 'new-session', prompt: 'held', repoRoot: 'D:/git/widgets' });
       await activity.settled();
       store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1' });
       mkdirSync(join(home, '.volant'), { recursive: true });
@@ -260,7 +260,7 @@ describe('Code Mode sessions', () => {
       const context = await holding(codeMode);
 
       endIt(context);
-      context.services.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
+      context.services.flow.send({ type: 'new-session', prompt: 'other', repoRoot: 'D:/git/widgets' });
       await context.activity.settled();
       context.store.sessions.updateSession('s2', { harnessRecord: heldRecord(true), launchId: 'launch-s2' });
       context.entries.push(held('s2'));
@@ -372,7 +372,7 @@ describe('Code Mode sessions', () => {
       const resumeHeld = codeMode.resumeHeld!;
 
       endIt(context);
-      context.services.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
+      context.services.flow.send({ type: 'new-session', prompt: 'other', repoRoot: 'D:/git/widgets' });
       await context.activity.settled();
       context.store.sessions.updateSession('s2', { harnessRecord: heldRecord(true), launchId: 'launch-s2' });
       context.entries.push(held('s2'));
@@ -434,7 +434,7 @@ describe('Code Mode sessions', () => {
 
       endIt(context);
       context.store.sessions.updateSession('s1', { launchId: 'launch-stored' });
-      context.services.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
+      context.services.flow.send({ type: 'new-session', prompt: 'other', repoRoot: 'D:/git/widgets' });
       await context.activity.settled();
       context.store.sessions.updateSession('s2', { harnessRecord: heldRecord(true), launchId: 'launch-s2' });
       context.entries.splice(0, 1, held('s1'), held('s2'));
@@ -658,7 +658,7 @@ describe('Code Mode sessions', () => {
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', launchId });
 
       // A roster read before the spawn answers, which reads the holder for another live session, leaves the resumed process to the resume.
-      context.services.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
+      context.services.flow.send({ type: 'new-session', prompt: 'other', repoRoot: 'D:/git/widgets' });
       await context.activity.settled();
       context.store.sessions.updateSession('s2', { harnessRecord: heldRecord(true), launchId: 'launch-s2' });
       context.entries.push(held('s2'));
@@ -888,7 +888,7 @@ describe('Code Mode sessions', () => {
           const context = await holding(codeMode);
           const order: string[] = [];
 
-          context.services.flow.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
+          context.services.flow.send({ type: 'new-session', prompt: 'other', repoRoot: 'D:/git/widgets' });
           await context.activity.settled();
           context.store.sessions.updateSession('s2', { harnessRecord: heldRecord(true), launchId: 'launch-2' });
           context.entries.splice(0, 1, held('s1'), held('s2'), held('o1'));

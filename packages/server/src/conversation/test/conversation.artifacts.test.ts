@@ -411,9 +411,10 @@ describe('the web page in the window scope rule', () => {
     expect(view.view.workItems).toHaveLength(3);
   });
 
-  it('names an untitled interactive conversation in the page header', () => {
+  it("names a session work item's untitled conversation in the page header", () => {
     const { pageEvents, store, scopes, service, openPage } = setup();
-    store.work.updateWorkItem(3, { interactive: true, playbook: null, taskPrompt: 'Reply with OK' });
+    store.work.updateTicket(store.work.workItem(3)!.ticketId, { source: 'adhoc' });
+    store.work.updateWorkItem(3, { playbook: null, taskPrompt: 'Reply with OK' });
     store.sessions.updateSession('s3', { shortId: 'abc123' });
     const page = openPage();
     select(scopes, service, page.key, { workItemId: 3 });

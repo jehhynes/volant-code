@@ -1,4 +1,5 @@
 import { holdsSlot } from '../list/group.js';
+import { isSession } from '../sources/builtInSources.js';
 import { harnessLimitUntil } from './limit.js';
 import type { QueueWait, Session, SessionState, Ticket, WorkItem, Harness } from '../model.js';
 import { taskPlaybook } from '../settings/playbook.js';
@@ -15,11 +16,11 @@ export const TURN_IN_PROGRESS: readonly SessionState[] = ['starting', 'running',
 
 /** A session that has not ended, with its work item and ticket as the queue reads them. */
 export type LiveSession = Pick<Session, 'id' | 'kind' | 'shortId' | 'state' | 'harness' | 'rateLimit'> & {
-  item: Pick<WorkItem, 'id' | 'ticketId' | 'status' | 'playbook' | 'interactive'> & {
+  item: Pick<WorkItem, 'id' | 'ticketId' | 'status' | 'playbook'> & {
     /** The work item's latest session. */
     latest: Pick<Session, 'id' | 'state' | 'outcome' | 'stateDetail'>;
   };
-  ticket: Pick<Ticket, 'snoozed'>;
+  ticket: Pick<Ticket, 'snoozed' | 'source'>;
 };
 
 /**
@@ -49,7 +50,7 @@ export interface StartRecords extends QueueRecords {
 
 /**
  * Live sessions that hold a slot: each work item's active session, while the work item runs, not waiting on a question, and not snoozed.
- * A standalone session stays open between turns, so it holds a slot only while its session is in a turn. With `playbook`, only its sessions count.
+ * A session work item stays open between turns, so it holds a slot only while its session is in a turn. With `playbook`, only its sessions count.
  */
 export function usedSlots(live: readonly LiveSession[], playbook?: string): number {
   return live.filter(
@@ -57,7 +58,7 @@ export function usedSlots(live: readonly LiveSession[], playbook?: string): numb
       item.latest.id === id &&
       !ticket.snoozed &&
       holdsSlot({ status: item.status, sessions: [item.latest] }) &&
-      (item.interactive !== true || TURN_IN_PROGRESS.includes(state)) &&
+      (!isSession(item, ticket) || TURN_IN_PROGRESS.includes(state)) &&
       (playbook === undefined || item.playbook === playbook),
   ).length;
 }

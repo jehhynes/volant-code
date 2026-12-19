@@ -55,6 +55,8 @@ function reporting(ops: SessionOps = {}) {
   // The work item's playbook, which a test can make ask for a review before done, and its approval.
   const playbooks = new Map<string, { kind: 'task'; reviewBeforeDone?: true }>([['dev:fix', { kind: 'task' }]]);
   const gate: { approval: Approval | null } = { approval: null };
+  // The work item's child sessions, which a test can add.
+  const children: Session[] = [];
   const ticket = { id: 1, source: 'github', sourceKey: '5', ref: '#5' } as Ticket;
   const sent: FlowEvent[] = [];
   const refused: Array<{ event: FlowEvent; message: string }> = [];
@@ -69,7 +71,7 @@ function reporting(ops: SessionOps = {}) {
 
   harnesses.add('acme', { session: () => ops, instructions: {} } as unknown as HarnessKind);
   const deps: ReportServiceDeps = {
-    sessions: { session: (id) => (id === session.id ? session : null), sessionsFor: () => [session], doneChecks: () => checks },
+    sessions: { session: (id) => (id === session.id ? session : null), sessionsFor: () => [session, ...children], doneChecks: () => checks },
     work: { workItem: (id) => (id === item.id ? item : null), ticket: (id) => (id === ticket.id ? ticket : null), worktreesFor: () => [], approval: () => gate.approval },
     playbooks: () => playbooks,
     reports: reportTools(),
@@ -143,6 +145,7 @@ function reporting(ops: SessionOps = {}) {
     gitCalls,
     playbooks,
     gate,
+    children,
   };
 }
 
@@ -249,6 +252,26 @@ describe('session reports', () => {
     expect(done(r.service.sessionContract(r.session))).toBe('- `done`, when every part of the work item is complete and this session has nothing left to do.');
     expect(await r.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
     expect(r.sent).toEqual([{ type: 'report', sessionId: 's1', report: { kind: 'done', assigned: false } }]);
+  });
+
+  it('refuses done and review for an active child before the closed review gate, without reading the source, then done for the gate once the child idles', async () => {
+    const r = reporting();
+    const child = { id: 'c1', workItemId: 1, kind: 'child', state: 'running', stateDetail: null } as Session;
+
+    r.session.reports = ['done', 'review'];
+    r.playbooks.get('dev:fix')!.reviewBeforeDone = true;
+    r.children.push(child);
+    r.reads.push(Promise.resolve(assigned(false)));
+
+    expect(await r.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: 'Stop c1 or let it finish first.' });
+    expect(await r.report({ sessionId: 's1', kind: 'review', summary: 'Fixed' })).toEqual({ refused: 'Stop c1 or let it finish first.' });
+    expect(r.reads).toHaveLength(1);
+    expect(r.sent).toEqual([]);
+
+    child.state = 'idle';
+    expect(await r.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: "Report `review` first; `done` follows the operator's review." });
+    expect(r.reads).toHaveLength(1);
+    expect(r.sent).toEqual([]);
   });
 
   it('names the report command with the Node.js the settings give and the Volant Code folder in forward slashes', () => {

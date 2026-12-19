@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rig, playbooks, settings } from './flowRig.js';
 import type { FlowEvent } from '../flow.js';
+import { legacyPrompt } from '../../test/legacyPrompt.js';
 import { threadRecord } from '../../../../domain/src/harnesses/test/harnesses.js';
 
 describe('session harness choice', () => {
@@ -26,13 +27,12 @@ describe('session harness choice', () => {
 
   it('keeps an ad-hoc choice through a delayed start, failure and retry', () => {
     const h = new Rig({ settings: settings({ harness: 'codex' }) });
-    h.act({ type: 'adhoc', prompt: 'Work', repoRoot: 'D:/folder', harness: 'codex' });
+    legacyPrompt(h.store.work, { prompt: 'Work', repoRoot: 'D:/folder', harness: 'codex' }, h.now);
     expect(h.item(1)).toMatchObject({ harness: 'codex', status: 'unstarted' });
     h.settings.models.default.harness = 'claude';
     expect(h.act({ type: 'start', workItemId: 1 })).toMatchObject([{ type: 'start-session', harness: 'codex' }]);
     h.act({ type: 'session-start-failed', sessionId: 's1', message: 'temporary failure' });
     expect(h.act({ type: 'retry', workItemId: 1 })).toMatchObject([{ type: 'start-session', harness: 'codex' }]);
-    expect(h.send({ type: 'adhoc', prompt: 'No', repoRoot: 'D:/folder', harness: null } as unknown as FlowEvent).refused).toBe('Choose Claude or Codex.');
     h.store.close();
   });
 
@@ -41,7 +41,7 @@ describe('session harness choice', () => {
       settings: settings({ harness: 'claude' }),
       playbooks: playbooks([], { 'dev:review': { description: 'Review', template: 'Review.', permissionMode: 'acceptEdits', model: 'claude-sonnet-5' } }),
     });
-    h.started(h.act({ type: 'adhoc', prompt: 'Implement', repoRoot: 'D:/git/widgets', start: true, harness: 'codex' })[0]);
+    h.started(h.act({ type: 'new-session', prompt: 'Implement', repoRoot: 'D:/git/widgets', harness: 'codex' })[0]);
     expect(h.store.sessions.session('s1')?.harness).toBe('codex');
     h.store.work.updateWorkItem(1, { playbook: 'dev:review' });
     h.act({ type: 'report', sessionId: 's1', report: { kind: 'review', prompt: 'Publish', summary: 'Ready', report: null } });
@@ -59,7 +59,8 @@ describe('session harness choice', () => {
     const first = h.act({ type: 'new-session', repoRoot: 'D:/folder', harness: 'claude' })[0];
     h.started(first);
     h.act({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
-    expect(h.act({ type: 'adhoc', prompt: 'Wait', repoRoot: 'D:/folder', start: true, harness: 'claude' })).toEqual([]);
+    legacyPrompt(h.store.work, { prompt: 'Wait', repoRoot: 'D:/folder', start: true, harness: 'claude' }, h.now);
+    expect(h.act({ type: 'tick' })).toEqual([]);
     expect(h.item(2)).toMatchObject({ status: 'queued', harness: 'claude' });
     expect(h.act({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null })).toMatchObject([{ type: 'start-session', harness: 'claude' }]);
     h.store.close();

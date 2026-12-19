@@ -1,3 +1,6 @@
+import { sendLegacyPrompt } from './legacyPrompt.js';
+import { soleProject } from '@volant/domain/settings/settings';
+import type { LegacyPrompt } from './legacyPrompt.js';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -127,6 +130,11 @@ export function fakeHarnesses(runner?: SessionRunner): Contributions['harnesses'
   ];
 }
 
+/** An unstarted ad-hoc work item a typed prompt made before New session replaced it (`legacyPrompt`), in the settings' first project; returns its ID. */
+export function promptRow(app: { services: Services; store: Store }, prompt: string, legacy: Partial<LegacyPrompt> = {}): number {
+  return sendLegacyPrompt(app.store, app.services.flow, { prompt, repoRoot: 'D:/scratch', project: soleProject(app.services.config.current().settings.projects) ?? '', ...legacy });
+}
+
 /**
  * An unstarted ad-hoc work item in `cwd` given a running held Claude session, as a start leaves it, with the ad-hoc reports and no process; returns
  * the session's ID.
@@ -134,7 +142,7 @@ export function fakeHarnesses(runner?: SessionRunner): Contributions['harnesses'
 export function runningSession(app: { services: Services; store: Store }, cwd: string, id = 'held-1'): string {
   const store = app.store;
 
-  app.services.flow.send({ type: 'adhoc', prompt: 'Prepare fix', repoRoot: cwd, start: false });
+  promptRow(app, 'Prepare fix', { repoRoot: cwd });
   const ticket = store.work.tickets('adhoc').at(-1)!;
 
   store.sessions.insertSession({
@@ -208,7 +216,7 @@ export const needingIn = (app: Awaited<ReturnType<typeof start>>) => async (titl
   // The in-thread snapshot builder runs at the setImmediate a change asks for and publishes in the microtasks after it, before this one.
   const published = () => new Promise((done) => setImmediate(done));
 
-  app.services.flow.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
+  promptRow(app, title);
   await app.activity.settled();
   await published();
 
@@ -217,7 +225,7 @@ export const needingIn = (app: Awaited<ReturnType<typeof start>>) => async (titl
 
   writer.work.updateWorkItem(id, { status: 'in-review' });
   writer.close();
-  app.services.flow.send({ type: 'adhoc', prompt: `${title} (rebuild)`, repoRoot: 'D:/scratch', start: false });
+  promptRow(app, `${title} (rebuild)`);
   await app.activity.settled();
   await published();
   return id;

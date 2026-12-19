@@ -629,7 +629,7 @@
             "text": "app",
             "title": "app"
           },
-          "playbook": "ad-hoc",
+          "playbook": "session",
           "standIn": true,
           "links": [],
           "returned": 0,
@@ -767,7 +767,7 @@
           ],
           "main": "Start",
           "opens": [],
-          "search": "Fix the flaky test · app 1 · ad-hoc · Not started",
+          "search": "Fix the flaky test · app 1 · session · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -978,7 +978,7 @@
             "text": "scratch",
             "title": "scratch"
           },
-          "playbook": "ad-hoc",
+          "playbook": "session",
           "standIn": true,
           "links": [],
           "returned": 0,
@@ -1116,7 +1116,7 @@
           ],
           "main": "Start",
           "opens": [],
-          "search": "Tidy the docs · scratch 4 · ad-hoc · Not started",
+          "search": "Tidy the docs · scratch 4 · session · Not started",
           "band": null,
           "questions": 0,
           "history": {
@@ -1148,7 +1148,7 @@
             "text": "app",
             "title": "app"
           },
-          "playbook": "ad-hoc",
+          "playbook": "session",
           "standIn": true,
           "links": [],
           "returned": 0,
@@ -1296,7 +1296,7 @@
           ],
           "main": null,
           "opens": [],
-          "search": "Update the changelog · app 5 · ad-hoc · Not started",
+          "search": "Update the changelog · app 5 · session · Not started",
           "band": null,
           "questions": 0,
           "history": {

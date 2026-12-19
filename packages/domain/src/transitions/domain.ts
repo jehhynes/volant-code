@@ -33,14 +33,6 @@ export interface Made {
 /** A transition's refusal, or what it made and its History fact, which the flow records once the event's other writes are done. */
 export type Applied<Fact> = { refused: string } | { made: Made | null; fact: Fact | null };
 
-/** An operator command a built-in source's module owns: its transition, applied to `store` with what it reads besides. */
-export interface SourceCommand<Event, Store, Context, Fact> {
-  apply: (store: Store, event: Event, context: Context) => Applied<Fact>;
-}
-
-/** Source commands keyed by their event's type, so each takes only the event of the type it is kept under. */
-export type SourceCommands<Event extends { type: string }, Store, Context, Fact> = { [Type in Event['type']]: SourceCommand<Extract<Event, { type: Type }>, Store, Context, Fact> };
-
 /**
  * A sixth pin, a delete while a session starts, Triage again while triage runs and a Customize that changes nothing: refusals that say only
  * "not now" or that nothing changed, not that anything failed.

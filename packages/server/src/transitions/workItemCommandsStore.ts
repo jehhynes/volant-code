@@ -5,10 +5,12 @@ import type { Applied } from '@volant/domain/transitions/domain';
 import { itemHarness, queueWaits } from '@volant/domain/transitions/starts';
 import { freshRefusal, liveWorktree, permissionStartRefusal, queueRecords, queuedItem, startSession } from './startsStore.js';
 import type { QueueStore, StartContext, StartStore } from './startsStore.js';
-import { block, endHeldSessions, endRun, markDone, queue, restoreApproval, returnsToItsApproval, setStatus } from './statusStore.js';
+import { block, endHeldSessions, endRun, markDone, queue, restoreApproval, returnsToItsApproval, setStatus, waitsOnChildren } from './statusStore.js';
+import type { ChildResultQueries } from '../db/childResults.js';
 import type { StatusContext, StatusStore } from './statusStore.js';
 import type { Session } from '@volant/domain/model';
 import { QUESTION_CARD } from '@volant/domain/list/group';
+import { isSession } from '@volant/domain/sources/builtInSources';
 import { changeStart, itemSession, markedDone, pickSession, reopen, retry, start } from '@volant/domain/transitions/workItemCommands';
 import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCommands';
 import type { RunResetChanges } from '@volant/domain/transitions/approval';
@@ -101,7 +103,7 @@ export function applyRetry(
   const item = store.work.workItem(event.workItemId);
   const outcome = retry(
     {
-      item,
+      item: item === null ? null : { ...item, session: isSession(item, ticketOf(store, item)) },
       latest: item === null ? null : (store.sessions.sessionsFor(item.id).at(-1) ?? null),
       worktree: item !== null && liveWorktree(store.work, context.isFolder, item.ticketId) !== null,
       triage: item === null ? null : (store.work.triagesFor(item.id).at(-1) ?? null),
@@ -115,7 +117,7 @@ export function applyRetry(
 
   switch (outcome.changes.next) {
     case 'start': {
-      // A standalone session starts again at once, in its own harness, as a manual start.
+      // A session work item starts again at once, in its own harness, as a manual start.
       const refused = context.harnessRefusal(itemHarness(context.settings, context.playbooks, item!));
 
       if (refused !== null) {
@@ -146,8 +148,15 @@ export function applyRetry(
   return null;
 }
 
-/** Writes a run reset (`runReset`): drops the approval and widens the latest task session's reports as it says. */
+/**
+ * Writes a run reset (`runReset`): drops the approval and widens the latest task session's reports as it says. A done check left from the
+ * last run, as one of a session a later one replaced, no longer settles the new run.
+ */
 function writeRunReset(store: CommandStore, workItemId: number, reset: RunResetChanges): void {
+  for (const session of store.sessions.sessionsFor(workItemId)) {
+    store.sessions.endDoneCheck(session.id);
+  }
+
   if (reset.dropApproval) {
     store.work.deleteApproval(workItemId);
   }
@@ -288,12 +297,15 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
   return { made: sessionId === null ? null : { workItemId: event.workItemId, sessionId }, fact: carried };
 }
 
+/** What a reply in an earlier session reads and writes: the status area's store, and the child results its settlement waits on. */
+type PickStore = StatusStore & { results: Pick<ChildResultQueries, 'pending'> };
+
 /**
  * A reply in an earlier session: makes it the work item's session, then applies the end rule to the work item's sessions, which releases the
  * session it replaced once that one's turn has ended; one in a turn runs on, and its turn's end releases it. `refusesMessages` is why the session
  * takes no message, from its harness's view.
  */
-export function applyPickSession(store: StatusStore, context: StatusContext & { refusesMessages(session: Session): string | null }, event: Extract<WorkItemCommandEvent, { type: 'pick-session' }>): Applied<CommandFact> {
+export function applyPickSession(store: PickStore, context: StatusContext & { refusesMessages(session: Session): string | null }, event: Extract<WorkItemCommandEvent, { type: 'pick-session' }>): Applied<CommandFact> {
   const item = store.work.workItem(event.workItemId);
   const sessions = item === null ? [] : store.sessions.sessionsFor(item.id);
   const named = sessions.find((one) => one.id === event.sessionId);
@@ -313,15 +325,22 @@ export function applyPickSession(store: StatusStore, context: StatusContext & { 
   // cancelled; one already running ends it, and the reply then resumes it.
   store.sessions.updateSession(session.id, { currentAt: session.currentAt, currents: [...(named?.currents ?? []), session.currentAt], ...(named?.releasing === true && !named.released ? { releasing: false } : {}) });
 
-  if (run !== null) {
-    // As a turn's start after its end: an outcome or done check from before no longer settles the work item.
+  // As a turn's start after its end: an outcome or done check from before no longer settles the work item. The reply is new work for a
+  // session whose turn has ended too, so its done report, superseded by a later session or from a run since reopened, or its stop no longer
+  // decides its next turn's end; a failure stays, shown until a resume runs a turn.
+  const cleared = run !== null || named?.outcome === 'done' || named?.outcome === 'stopped';
+
+  if (cleared) {
     store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
     store.sessions.endDoneCheck(session.id);
+  }
+
+  if (run !== null) {
     setStatus(store, context.now, event.workItemId, { status: 'running', error: null }, run.approval ?? undefined);
   }
 
   if (settle && item !== null && named !== undefined) {
-    settleOnPicked(store, context, item, named);
+    settleOnPicked(store, context, item, cleared ? { ...named, outcome: null, outcomeDetail: null } : named);
   }
 
   endHeldSessions(store, context, event.workItemId);
@@ -331,21 +350,21 @@ export function applyPickSession(store: StatusStore, context: StatusContext & { 
 /**
  * A work item running for the session a reply replaced follows the picked one, whose turn has ended, as observeState and ended settle it at
  * that turn's or process's end: a failed turn or session blocks it with why, so a resume the reply cannot make leaves that failure shown, not
- * the replaced session's run. A standalone session's or a question card's wait leaves it running, as a turn end does.
+ * the replaced session's run. A question card's wait, a child still working or its result waiting, or a session work item's successful end
+ * without a report, leaves it running, as a turn end does.
  */
-function settleOnPicked(store: StatusStore, context: StatusContext, item: WorkItem, picked: Session): void {
+function settleOnPicked(store: PickStore, context: StatusContext, item: WorkItem, picked: Session): void {
   const cause = picked.state === 'failed' ? `The turn failed: ${picked.stateDetail ?? 'unknown error'}.` : picked.outcome === 'failed' ? picked.outcomeDetail : null;
 
   if (item.unassignedAt !== null) {
     markDone(store, context, item.id, 'unassigned', null);
-  } else if (picked.outcome === 'done' || (cause === null && (item.interactive === true || picked.stateDetail === QUESTION_CARD))) {
-    // A done report settles through its recheck.
+  } else if (cause === null && (picked.stateDetail === QUESTION_CARD || waitsOnChildren(store, item.id, picked.id))) {
     return;
   } else if (returnsToItsApproval(store, item)) {
     restoreApproval(store, context.now, item.id, cause);
   } else if (cause !== null) {
     block(store, context.now, item.id, cause);
-  } else {
+  } else if (!isSession(item, store.work.ticket(item.ticketId)!)) {
     endRun(store, context.now, item.id, picked, picked.state !== 'ended');
   }
 }

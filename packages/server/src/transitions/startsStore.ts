@@ -8,6 +8,7 @@ import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { Registry } from '@volant/shared/registry';
 import type { ReportTool } from '@volant/domain/reports/reports';
 import { repoOf, ticketRoot } from '@volant/domain/git/repo';
+import { isSession } from '@volant/domain/sources/builtInSources';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from '@volant/domain/settings/template';
 import { itemHarness, nextStart, playbookHarness } from '@volant/domain/transitions/starts';
 import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from '@volant/domain/transitions/starts';
@@ -208,7 +209,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
 
   const id = context.newSessionId();
   const values = templateValues(ticket, repoOf(settings, ticket), store.work.triagesFor(item.id).filter((entry) => entry.playbook !== null).at(-1)?.context ?? '', context.report);
-  const interactive = item.interactive === true;
+  const session = isSession(item, ticket);
   let prompt: string;
 
   if (fresh !== null) {
@@ -235,7 +236,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   } else if (playbook === null) {
     // A conversation's first message starts only its first session that takes it: a retry after a failed start sends it again, one after a
     // session ran opens an empty conversation.
-    prompt = interactive && store.sessions.sessionsFor(item.id).some((one) => !startFailed(one)) ? '' : (item.taskPrompt ?? '');
+    prompt = session && store.sessions.sessionsFor(item.id).some((one) => !startFailed(one)) ? '' : (item.taskPrompt ?? '');
   } else if (kind === 'task' && item.startPrompt != null) {
     // Start's edited prompt replaces the playbook's template for this task session.
     prompt = item.startPrompt;
@@ -258,7 +259,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   // another takes the sessions' own.
   const native = harness === playbookHarness(settings, context.playbooks, item);
   const launchPlaybook = native ? playbook : null;
-  const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook).filter((report) => !interactive || (report !== 'done' && report !== 'review'));
+  const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook);
   const support = context.modes(harness);
   const declared = context.harnessSettings(harness);
   // A fresh choice wins, then Start's choice for a task session in its harness, then the work item's own while it has no playbook, then the
@@ -335,7 +336,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     harnessRecord: launch.harnessRecord ?? null,
     launchId: launch.launchId ?? null,
     permissionMode,
-    promptless: interactive && prompt === '',
+    promptless: session && prompt === '',
     requested: choice.requested,
     launched: choice.launched,
     effort: choice.effort,
@@ -354,7 +355,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     ...(resolved.repo !== null && cwd === repoRoot ? { clone: resolved.repo } : {}),
     prompt: full,
     contract: sessionContract(id, context.report, reports, context.reports, kind, reviewGate(kind, item, context.playbooks, approval)),
-    name: interactive ? '' : sessionName(kind, item, ticket),
+    name: session ? '' : sessionName(kind, item, ticket),
     permissionMode,
     model: choice.launched,
     effort: choice.effort,

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Session, WorkItem } from '../../model.js';
+import type { Session } from '../../model.js';
 import { adoptIdentity, idleRelease, limitFound, modelSwitched, observeState, sessionEnded } from '../observation.js';
 import { sessionLine } from '../sessionHistory.js';
-import type { StateRecords } from '../observation.js';
+import type { SettledItem, StateRecords } from '../observation.js';
 
 // The transitions run on records built here: no store, no settings, no rig.
 
@@ -18,11 +18,11 @@ function session(patch: Partial<Session> = {}): Session {
   };
 }
 
-function item(patch: Partial<WorkItem> = {}): WorkItem {
+function item(patch: Partial<SettledItem> = {}): SettledItem {
   return {
     id: 1, ticketId: 1, playbook: 'dev:develop', status: 'running', taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null,
-    createdAt: NOW - 20 * MINUTE, statusAt: NOW - 10 * MINUTE, runStartedAt: NOW - 10 * MINUTE, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null, ...patch,
-  } as WorkItem;
+    createdAt: NOW - 20 * MINUTE, statusAt: NOW - 10 * MINUTE, runStartedAt: NOW - 10 * MINUTE, readyAt: null, arrivedAt: null, doneAt: null, doneReason: null, session: false, ...patch,
+  } as SettledItem;
 }
 
 function records(patch: Partial<StateRecords> = {}): StateRecords {

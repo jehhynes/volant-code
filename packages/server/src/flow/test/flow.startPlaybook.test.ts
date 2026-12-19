@@ -3,6 +3,7 @@ import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
 import { playbookChoices } from '../../../../domain/src/settings/playbook.js';
 import { Rig, issue, playbooks, settings } from './flowRig.js';
+import { legacyPrompt } from '../../test/legacyPrompt.js';
 
 const OTHER = { 'dev:other': { description: 'Work out what the ticket needs', reports: ['playbook'], template: '/route-ticket {{ticket.sourceKey}}' } };
 
@@ -89,7 +90,7 @@ describe('Start with guidance… chooses the playbook', () => {
 
   it("refuses another playbook for an ad-hoc work item and a scheduled run, which keeps its schedule's", () => {
     const adhoc = new Rig();
-    adhoc.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch' });
+    legacyPrompt(adhoc.store.work, { prompt: 'Write hello.txt', repoRoot: 'D:/scratch' }, adhoc.now);
 
     expect(adhoc.send({ type: 'start', workItemId: 1, playbook: 'dev:question' }).refused).toBe('The playbook of this work item cannot change.');
     expect(adhoc.item(1)).toMatchObject({ status: 'unstarted', playbook: null });

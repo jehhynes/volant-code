@@ -151,7 +151,7 @@ function retryInForm(item: WorkItemView): ActionForm | null {
   // The harnesses a manual start may use, which a Signed out or Checking one is.
   const labels = Object.entries(item.harnessLabels).flatMap(([id, label]) => (startAllowed(item.harnessStatuses[id] ?? 'checking', 'manual') ? [label] : []));
 
-  if (!retryOffered(item) || item.sessions.at(-1)?.kind !== 'setup' || item.worktrees.some((worktree) => isWorktree(worktree.path)) || item.interactive === true || !labels.some((label) => label !== item.harnessLabels[item.latestHarness])) {
+  if (!retryOffered(item) || item.sessions.at(-1)?.kind !== 'setup' || item.worktrees.some((worktree) => isWorktree(worktree.path)) || !labels.some((label) => label !== item.harnessLabels[item.latestHarness])) {
     return null;
   }
 

@@ -84,8 +84,6 @@ export interface TicketBlocker {
 export interface WorkItem {
   /** The operator's Start, sent from another environment's page before triage chose a playbook: a successful triage queues the work item. */
   startRequested?: boolean;
-  /** An empty, interactive session that stays open between turns. */
-  interactive?: boolean;
   /** Model chosen when this ad-hoc work item was created, its own while it has no playbook; null uses the harness's settings. */
   model?: ModelRef | null;
   /** The effort and speed chosen with `model`, its pending choice until a session takes it; null for the inherited ones. */

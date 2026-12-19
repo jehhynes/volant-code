@@ -13,7 +13,7 @@ import type { LinkState, SourceIcon } from '@volant/shared/routes/listHeaderRout
  * The snapshot every window and the read model are built from: a pure projection of the store and the runtime's
  * inputs, so the server can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
-import { builtInSource } from '@volant/domain/sources/builtInSources';
+import { builtInSource, isSession } from '@volant/domain/sources/builtInSources';
 import { effectiveFocus } from '@volant/domain/transitions/focus';
 import { defaultRepository, ticketRepository } from '@volant/domain/git/repo';
 import type { TicketRepository } from '@volant/domain/git/repo';
@@ -106,6 +106,8 @@ export interface WorkItemView extends WorkItem {
   returned: number;
   /** The ad-hoc work item an earlier server moved onto this ticket: its first work item, because an ad-hoc ticket has one. */
   moved: boolean;
+  /** It is a session work item (`isSession`). */
+  session: boolean;
   /** The playbook's `approvalSends`: Approve sends the work. */
   approvalSends: boolean;
   /** A session's first message to another environment waits for the operator's Allow (`messageApprovals`); absent otherwise. */
@@ -337,6 +339,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
       comments: comments.get(item.id) ?? [],
       returned: returned(siblings.filter((other) => other.id < item.id), item.playbook, ticket),
       moved: ticket.adhocKey !== null && siblings[0]?.id === item.id,
+      session: isSession(item, ticket),
       approvalSends: taskPlaybook(playbooks, item.playbook)?.approvalSends === true,
       ...(asking.has(item.id) ? { asksApproval: true as const } : {}),
       waits: item.status === 'queued' ? queueWaits(queue, { ...item, ticket, harness: itemHarness(settings, playbooks, item), approved: approval?.approved === true }, inputs.now) : [],

@@ -1,7 +1,8 @@
-import { awaitsRecheck } from '@volant/domain/list/group';
+import { activeChild, awaitsRecheck } from '@volant/domain/list/group';
 import type { ApprovalState, Session, WorkItem } from '@volant/domain/model';
 import type { StopReason, StopTarget } from '@volant/domain/contract/harness';
 import type { SessionQueries } from '../db/sessions.js';
+import type { ChildResultQueries } from '../db/childResults.js';
 import type { WorkQueries } from '../db/work.js';
 import { keptWhenDone, returnsToApproval } from '@volant/domain/transitions/approval';
 import { statusChangePatch } from '@volant/domain/transitions/domain';
@@ -82,6 +83,14 @@ export function endRun(store: StatusWork, now: number, id: number, session: Sess
   } else {
     setStatus(store, now, id, { status: 'finished', error: null });
   }
+}
+
+/**
+ * Whether the work item's settlement waits on its children: a child is active, or a result for `sessionId`, its current session, is open or
+ * waits for delivery. The child's end settles it then (`childrenSettled`).
+ */
+export function waitsOnChildren(store: { sessions: Pick<SessionQueries, 'sessionsFor'>; results: Pick<ChildResultQueries, 'pending'> }, workItemId: number, sessionId: string): boolean {
+  return activeChild(store.sessions.sessionsFor(workItemId)) !== null || store.results.pending(sessionId);
 }
 
 /** Makes the work item done, by its session's report, the operator, or its ticket leaving, and ends its held sessions whose turn has ended. */

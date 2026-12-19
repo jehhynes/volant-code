@@ -1,5 +1,6 @@
 import type { Session } from '@volant/domain/model';
 import type { StopAction, StopFailure } from '@volant/domain/contract/harness';
+import { sendLegacyPrompt } from './legacyPrompt.js';
 import { describe, expect, it, vi } from 'vitest';
 import { useServicesHome, T0, config, setup, fakeRunner } from './servicesFixtures.js';
 
@@ -19,7 +20,7 @@ function inTurn(h: ReturnType<typeof setup>, stop: () => Promise<StopFailure | n
       await settle(await stop());
     },
   });
-  h.services.flow.send({ type: 'adhoc', prompt: 'acme work', repoRoot: 'D:/git/widgets', start: false });
+  sendLegacyPrompt(h.store, h.services.flow, { prompt: 'acme work', repoRoot: 'D:/git/widgets' }, T0);
   h.store.sessions.insertSession(session);
 
   return stops;

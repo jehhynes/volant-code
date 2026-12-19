@@ -17,6 +17,7 @@ import type { SourcesService } from '../sources/service.js';
 import type { ReportBody } from '@volant/shared/routes/controlRoutes';
 import type { SessionStarts } from './sessionStarts.js';
 import { callerRefused, REPORT_WORDS } from './callerCheck.js';
+import { childRefusal } from '../reports/reportsStore.js';
 import type { CredentialQueries } from '../db/credentials.js';
 import { redactCredentials } from '@volant/domain/reports/credential';
 import { reviewGate, reviewGateRefusal } from '@volant/domain/transitions/approval';
@@ -117,6 +118,13 @@ export class ReportService {
 
     if (early !== null) {
       return refuse(early);
+    }
+
+    const session = this.deps.sessions.session(sessionId);
+    const working = session === null ? null : childRefusal(this.deps.sessions, kind, session.workItemId);
+
+    if (working !== null) {
+      return refuse(working);
     }
 
     const check = this.deps.reports.get(kind)?.check;

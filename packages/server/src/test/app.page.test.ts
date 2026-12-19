@@ -23,7 +23,7 @@ import { gitBashRoot, reportBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { ServiceParts } from '../root.js';
-import { useAppHome, routeOf, temp, closers, noCli, fakeHarnesses, writeSettings, start, runningSession } from './appFixtures.js';
+import { useAppHome, routeOf, temp, closers, noCli, fakeHarnesses, writeSettings, start, runningSession, promptRow } from './appFixtures.js';
 import { heldRecord, NOT_HELD } from '@volant/claude';
 import { recordPath } from '@volant/holder';
 import type { SessionEntry } from '@volant/holder';
@@ -60,7 +60,7 @@ describe('createServerApp', () => {
     writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const app = await start();
 
-    app.services.flow.send({ type: 'adhoc', prompt: 'Rotate the signing key', repoRoot: 'D:/scratch', start: false });
+    promptRow(app, 'Rotate the signing key');
     await app.activity.settled();
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
     const old = Date.now() - 90 * 86_400_000;
@@ -68,7 +68,7 @@ describe('createServerApp', () => {
     writer.work.updateWorkItem(1, { status: 'done', doneAt: old, doneReason: 'operator' });
     writer.close();
     // Another work item builds a snapshot without the old one.
-    app.services.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
+    promptRow(app, 'Something else');
     await app.activity.settled();
 
     // The page's search further back finds the rows the snapshot left out, as the page's rows.
@@ -91,7 +91,7 @@ describe('createServerApp', () => {
     const first = await reopened();
 
     for (const prompt of ['Background work', 'Registered work', 'Exec work']) {
-      first.services.flow.send({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: false });
+      promptRow(first, prompt);
     }
     await first.activity.settled();
     await first.close();
@@ -150,9 +150,9 @@ describe('createServerApp', () => {
     const places = (await routeOf(app, FOLDERS.path)({ pageKey: page })).body as { recent: string[] };
     expect(places.recent).toEqual([realpathSync.native(other), realpathSync.native(temp.home)]);
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
-    expect(writer.work.workItem(1)).toMatchObject({ interactive: true, model: { id: 'gpt-6.2-sol' } });
-    expect(writer.work.workItem(2)).toMatchObject({ interactive: true, taskPrompt: 'Find the bug' });
-    expect(writer.work.workItem(3)).toMatchObject({ interactive: true, model: { id: 'gpt-6.2-sol' }, taskPrompt: 'Sweep the logs' });
+    expect(writer.work.workItem(1)).toMatchObject({ playbook: null, model: { id: 'gpt-6.2-sol' } });
+    expect(writer.work.workItem(2)).toMatchObject({ playbook: null, taskPrompt: 'Find the bug' });
+    expect(writer.work.workItem(3)).toMatchObject({ playbook: null, model: { id: 'gpt-6.2-sol' }, taskPrompt: 'Sweep the logs' });
     writer.close();
   });
 
@@ -288,7 +288,7 @@ describe('createServerApp', () => {
     const app = await start();
     const page = app.page!.opened(false, 'sign-in-a');
 
-    app.services.flow.send({ type: 'adhoc', prompt: 'Unheld', repoRoot: temp.home, start: false });
+    promptRow(app, 'Unheld', { repoRoot: temp.home });
 
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
@@ -309,7 +309,7 @@ describe('createServerApp', () => {
     const app = await start();
     const page = app.page!.opened(false, 'sign-in-a');
 
-    app.services.flow.send({ type: 'adhoc', prompt: 'Unheld', repoRoot: temp.home, start: false });
+    promptRow(app, 'Unheld', { repoRoot: temp.home });
 
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
 
@@ -407,7 +407,7 @@ describe('createServerApp', () => {
     const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: (url) => opened.push(url), openCode: (target) => { opened.push(`code ${target}`); } } });
 
     closers.push(() => app.close());
-    app.services.flow.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
+    promptRow(app, 'Fix the badge');
     await app.activity.settled();
 
     const ticketId = (app.services.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
@@ -416,7 +416,7 @@ describe('createServerApp', () => {
     writer.work.addLink({ ticketId, label: 'PR #5', target: 'https://github.com/o/r/pull/5', reportedAt: 1, mentioned: false });
     writer.close();
     // Another work item builds a snapshot with the link.
-    app.services.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
+    promptRow(app, 'Something else');
     await app.activity.settled();
 
     const page = app.page!.opened();
@@ -455,7 +455,7 @@ describe('createServerApp', () => {
     const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: () => { throw new Error('must not open a URL'); }, openCode } });
 
     closers.push(() => app.close());
-    app.services.flow.send({ type: 'adhoc', prompt: 'Fix the $5 badge', repoRoot: 'D:/scratch', start: false });
+    promptRow(app, 'Fix the $5 badge');
     await app.activity.settled();
 
     const worktree = join(temp.home, 'wt-101');
@@ -475,7 +475,7 @@ describe('createServerApp', () => {
     writer.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: report, state: 'none', approved: false });
     writer.close();
     // Another work item builds a snapshot with the worktree and the report, at the setImmediate it asks for, so the page selects in the worktree.
-    app.services.flow.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
+    promptRow(app, 'Something else');
     await app.activity.settled();
     await new Promise((done) => setImmediate(done));
 
@@ -520,7 +520,7 @@ describe('createServerApp', () => {
     writeFileSync(keys, 'fake token');
     store.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: keys, state: 'none', approved: false });
     store.close();
-    app.services.flow.send({ type: 'adhoc', prompt: 'A third', repoRoot: 'D:/scratch', start: false });
+    promptRow(app, 'A third');
     await app.activity.settled();
     expect(await local(keys)).toEqual(outside);
 
@@ -562,7 +562,7 @@ describe('createServerApp', () => {
     const start = () => createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     const first = await start();
 
-    for (const prompt of ['Reply', 'Gone']) first.services.flow.send({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: false });
+    for (const prompt of ['Reply', 'Gone']) promptRow(first, prompt);
     await first.activity.settled();
     await first.close();
 
@@ -620,7 +620,7 @@ describe('createServerApp', () => {
     closers.push(() => app.close());
 
     for (const title of ['First', 'Second']) {
-      app.services.flow.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
+      promptRow(app, title);
       await app.activity.settled();
     }
 
@@ -658,7 +658,7 @@ describe('createServerApp', () => {
     writer.work.updateWorkItem(2, { doneAt: Date.now() - 90 * 86_400_000 });
     writer.close();
     // Another work item builds a list without it.
-    app.services.flow.send({ type: 'adhoc', prompt: 'Third', repoRoot: 'D:/scratch', start: false });
+    promptRow(app, 'Third');
     await app.activity.settled();
     expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a8', workItemId: 2, id: 'reopen' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.', code: 'not-offered' } });
   });
@@ -668,7 +668,7 @@ describe('createServerApp', () => {
     const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
-    for (const prompt of ['Fix the inbox badge', 'Two', 'Three', 'Four', 'Five', 'Six']) app.services.flow.send({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: false });
+    for (const prompt of ['Fix the inbox badge', 'Two', 'Three', 'Four', 'Five', 'Six']) promptRow(app, prompt);
     await app.activity.settled();
 
     const page = app.page!.opened();
@@ -720,7 +720,7 @@ describe('createServerApp', () => {
     const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: workActionRegistry([...BUILT_IN_ACTIONS, archive]) }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
-    app.services.flow.send({ type: 'adhoc', prompt: 'First', repoRoot: 'D:/scratch', start: false });
+    promptRow(app, 'First');
     await app.activity.settled();
 
     const page = app.page!.opened();

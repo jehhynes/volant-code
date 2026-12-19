@@ -17,7 +17,7 @@ import { historyView } from '../history.js';
 import { pageList, readModel } from '../readModel.js';
 import { buildSnapshot } from '../snapshot.js';
 import { windowOf } from '../../access/workspaces.js';
-import { inputs, moveByEarlierServer, queueByEarlierServer } from './snapshotFixtures.js';
+import { inputs, moveByEarlierServer, promptByEarlierBuild, queueByEarlierServer } from './snapshotFixtures.js';
 import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
@@ -93,9 +93,9 @@ function recordedRun(): Run {
   queueByEarlierServer(run.store, run.now, 's1', { repo: null, title: null }, { followUp: { prompt: 'Fix the flaky test\nIn store.test.ts', title: 'Fix the flaky test', repoRoot: 'D:/git/app' } });
   run.now += MINUTE;
   run.send({ type: 'delete', workItemId: 1 });
-  // A typed prompt that starts at once, moved by an earlier server's ticket report onto a GitHub ticket with a playbook;
+  // A session that starts at once, moved by an earlier server's ticket report onto a GitHub ticket with a playbook;
   // it holds the slot.
-  run.send({ type: 'adhoc', prompt: 'Fix the badge\nIt counts twice.', repoRoot: 'D:/git/app', start: true });
+  run.send({ type: 'new-session', prompt: 'Fix the badge\nIt counts twice.', repoRoot: 'D:/git/app' });
   run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-2', shortId: 'bbb22222' });
   moveByEarlierServer(run.store, run.now, 's2', { source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Inbox badge counts twice', url: 'https://example.com/acme/app/issues/77', playbook: 'dev:fix' });
   // Schedules: first seen, a run that comes due, starts and reports done, a time skipped while that run is open, Run now for each, the
@@ -112,9 +112,11 @@ function recordedRun(): Run {
   run.send({ type: 'run-schedule', name: 'review' });
   // A standalone session.
   run.send({ type: 'new-session', repoRoot: 'D:/scratch', prompt: 'Explain the badge' });
-  // Typed prompts that wait for Start, and that wait for a free slot.
-  run.send({ type: 'adhoc', prompt: 'Tidy the docs', repoRoot: 'D:/scratch' });
-  run.send({ type: 'adhoc', prompt: 'Update the changelog', repoRoot: 'D:/git/app', start: true });
+  // Typed prompts an earlier build kept, waiting for Start, and waiting for a free slot.
+  promptByEarlierBuild(run.store, run.now, { prompt: 'Tidy the docs', repoRoot: 'D:/scratch', project: 'p' });
+  run.now += MINUTE;
+  promptByEarlierBuild(run.store, run.now, { prompt: 'Update the changelog', repoRoot: 'D:/git/app', start: true, project: 'p' });
+  run.now += MINUTE;
   run.settings = settingsOf({ cleanup: { ...DAILY, at: '13:00' } });
   run.send({ type: 'tick' });
 

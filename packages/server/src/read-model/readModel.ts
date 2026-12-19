@@ -247,7 +247,7 @@ export function actionRowOf(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Sna
 }
 
 /** What the search box matches in a row: the work item's name, the ticket's title, key, linked pull requests and issues, playbook, group and branch. */
-export function searchText(entry: Pick<WorkItemView, 'name' | 'ticket' | 'links' | 'status' | 'playbook' | 'taskPrompt' | 'moved' | 'worktrees'> | PoolView, group: RowGroup, snapshot: Pick<Snapshot, 'namespaces' | 'repoKeys'>, linkKinds: LinkKinds): string {
+export function searchText(entry: Pick<WorkItemView, 'name' | 'ticket' | 'links' | 'status' | 'playbook' | 'moved' | 'worktrees'> | PoolView, group: RowGroup, snapshot: Pick<Snapshot, 'namespaces' | 'repoKeys'>, linkKinds: LinkKinds): string {
   return ['status' in entry ? (entry.name ?? '') : '', entry.ticket.title, searchDescription(entry as WorkItemView | PoolView, group, snapshot.namespaces, linkKinds, snapshot.repoKeys), 'status' in entry ? entry.worktrees.flatMap((worktree) => (worktree.branch === null ? [] : [worktree.branch])).join(' ') : ''].filter((part) => part !== '').join(' · ');
 }
 

@@ -10,7 +10,7 @@ import { readModel } from '../read-model/readModel.js';
 import { buildSnapshot } from '../read-model/snapshot.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import type { SnapshotReply, SnapshotRequest } from '../read-model/snapshotWorker.js';
-import { useAppHome, closers, noCli, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, noCli, temp, writeSettings, promptRow } from './appFixtures.js';
 import { until } from './helpers.js';
 import { testRoot } from './roots.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
@@ -48,7 +48,7 @@ describe('the snapshot worker', () => {
     const store = Store.open(join(temp.home, '.volant', 'volant.db'));
     closers.push(() => store.close());
 
-    app.services.flow.send({ type: 'adhoc', prompt: 'Two sessions', repoRoot: temp.home, start: false });
+    promptRow(app, 'Two sessions', { repoRoot: temp.home });
     const ticketId = store.work.tickets('adhoc').at(-1)!.id;
     const workItemId = store.work.workItemsForTicket(ticketId)[0]!.id;
     const session = { workItemId, kind: 'task', cwd: temp.home, state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] } satisfies Partial<Session>;
@@ -58,7 +58,7 @@ describe('the snapshot worker', () => {
     store.work.addLink({ ticketId, label: 'Fix', target: 'https://github.com/acme/app/pull/12', reportedAt: 0, mentioned: false });
     store.work.addLink({ ticketId, label: 'Bug', target: 'https://github.com/acme/app/issues/7', reportedAt: 0, mentioned: false });
     // A change asks the worker for a build, which now reads both sessions and both links.
-    app.services.flow.send({ type: 'adhoc', prompt: 'Rebuild', repoRoot: temp.home, start: false });
+    promptRow(app, 'Rebuild', { repoRoot: temp.home });
 
     const built = await until(() => {
       const reply = replies.filter((one): one is Extract<SnapshotReply, { snapshot: string }> => 'snapshot' in one).at(-1);

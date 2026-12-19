@@ -5,7 +5,8 @@ import type { LimitReading, Session, WorkItem } from '@volant/domain/model';
 import { itemHarness } from '@volant/domain/transitions/starts';
 import { adoptIdentity, childrenSettled, idleRelease, LIMIT_SKIPPED, ofLaunch, switchStale, switchStepped, limitAttempted, limitFound, limitTimeout, listedSession, modelSwitched, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
 import type { ObservedSession } from '@volant/domain/contract/harness';
-import type { FlowView, ObservationEvent, SessionChanges, SessionStep, StateRecords } from '@volant/domain/transitions/observation';
+import type { FlowView, ObservationEvent, SessionChanges, SessionStep, SettledItem, StateRecords } from '@volant/domain/transitions/observation';
+import { isSession } from '@volant/domain/sources/builtInSources';
 import { sessionStarted, startFailed, startPending, startUnconfirmed } from '@volant/domain/transitions/sessionStart';
 import type { StartEvent } from '@volant/domain/transitions/sessionStart';
 import { limitFact } from '@volant/domain/transitions/sessionHistory';
@@ -17,7 +18,7 @@ import { stop, stopFailed, stopSucceeded } from '@volant/domain/transitions/sess
 import type { StopCandidate, StopEvent, StopResultEvent } from '@volant/domain/transitions/sessionStop';
 import { liveWorktree, startSession } from './startsStore.js';
 import type { StartContext, StartStore } from './startsStore.js';
-import { block, endHeld, endRun, fail, markDone, queue, release, restoreApproval, returnsToItsApproval, setStatus, stopOf } from './statusStore.js';
+import { block, endHeld, endRun, fail, markDone, queue, release, restoreApproval, returnsToItsApproval, setStatus, stopOf, waitsOnChildren } from './statusStore.js';
 
 /** What the session observation transitions read and write. */
 export interface ObservationStore extends StartStore {
@@ -40,6 +41,11 @@ export function latest(store: Pick<ObservationStore, 'work' | 'sessions'>, sessi
   return item.status !== 'done' && store.sessions.sessionsFor(item.id).at(-1)?.id === session.id ? item : null;
 }
 
+/** The work item with whether it is a session work item, which settles as `SettledItem` says. */
+function settled(store: Pick<ObservationStore, 'work'>, item: WorkItem): SettledItem {
+  return { ...item, session: isSession(item, store.work.ticket(item.ticketId)!) };
+}
+
 /** The session's work item while it is not done. */
 function openItem(store: Pick<ObservationStore, 'work'>, session: Session): WorkItem | null {
   const item = store.work.workItem(session.workItemId)!;
@@ -49,7 +55,8 @@ function openItem(store: Pick<ObservationStore, 'work'>, session: Session): Work
 
 function stateRecords(store: ObservationStore, context: ObservationContext, session: Session): StateRecords {
   const child = session.kind === 'child';
-  const item = child ? openItem(store, session) : latest(store, session);
+  const open = child ? openItem(store, session) : latest(store, session);
+  const item = open === null ? null : settled(store, open);
   const sessions = () => (item === null ? [] : store.sessions.sessionsFor(item.id));
   const parent = child ? (sessions().at(-1) ?? null) : null;
 
@@ -142,12 +149,17 @@ export function ended(store: ObservationStore, context: ObservationContext, sess
   // A done report with its ticket still assigned leaves the work item open until the recheck or the ticket leaving settles it.
   if (item.unassignedAt !== null) {
     markDone(store, context, item.id, 'unassigned', null);
-  } else if (session.outcome === 'done' || item.interactive === true) {
+  } else if (session.outcome === 'done') {
     return;
   } else if (item.status === 'running') {
+    if (waitsOnChildren(store, item.id, session.id)) {
+      return;
+    }
+
     if (returnsToItsApproval(store, item)) {
       restoreApproval(store, context.now, item.id, null);
-    } else {
+    } else if (!settled(store, item).session) {
+      // A session work item's session that ends without a report leaves it open for a resume.
       endRun(store, context.now, item.id, session, false);
     }
   }
@@ -425,7 +437,7 @@ export function settleAfterChildren(store: ObservationStore, context: Observatio
   const sessions = store.sessions.sessionsFor(item.id);
   const parent = sessions.at(-1) ?? null;
 
-  write(store, context, childrenSettled({ item, parent, approval: store.work.approval(item.id), deferred: activeChild(sessions) !== null || (parent !== null && store.results.pending(parent.id)) }));
+  write(store, context, childrenSettled({ item: settled(store, item), parent, approval: store.work.approval(item.id), deferred: waitsOnChildren(store, item.id, parent?.id ?? '') }));
 }
 
 /** Applies the server's second read of a ticket whose session reported done. */

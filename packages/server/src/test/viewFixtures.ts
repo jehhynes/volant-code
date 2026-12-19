@@ -83,6 +83,7 @@ export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemVie
     comments: [],
     returned: 0,
     moved: false,
+    session: false,
     approvalSends: false,
     reopenable: true,
     playbookChoices: [],

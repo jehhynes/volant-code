@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { ownPrompt } from '../../../../domain/src/list/group.js';
 import { Rig, issue, playbooks } from './flowRig.js';
+import { legacyPrompt } from '../../test/legacyPrompt.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions).toHaveLength(1);
@@ -16,7 +17,7 @@ function startEvent(h: Rig) {
 describe('Start with prompt…', () => {
   it('runs the edited prompt, keeps it for later starts and logs its text with the start', () => {
     const h = new Rig();
-    h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch' });
+    legacyPrompt(h.store.work, { prompt: 'Write hello.txt', repoRoot: 'D:/scratch' }, h.now);
 
     const start = only(h.act({ type: 'start', workItemId: 1, prompt: '  Write hello.txt\nthen report done\n' }), 'start-session');
 
@@ -31,7 +32,7 @@ describe('Start with prompt…', () => {
   it('logs no prompt for an unchanged, blank or missing one, and keeps the typed prompt', () => {
     for (const prompt of ['Write hello.txt', '  Write hello.txt\n', '', null, undefined]) {
       const h = new Rig();
-      h.act({ type: 'adhoc', prompt: '  Write hello.txt', repoRoot: 'D:/scratch' });
+      legacyPrompt(h.store.work, { prompt: '  Write hello.txt', repoRoot: 'D:/scratch' }, h.now);
 
       expect(only(h.act({ type: 'start', workItemId: 1, ...(prompt === undefined ? {} : { prompt }) }), 'start-session').prompt).toBe('  Write hello.txt');
       expect(h.item(1).taskPrompt).toBe('  Write hello.txt');
@@ -61,13 +62,13 @@ describe('Start with prompt…', () => {
 
   it('shows the prompt in History for a work item without a playbook only', () => {
     const adhoc = new Rig();
-    adhoc.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch' });
-    expect(adhoc.store.ticketHistory(1)!.workItems).toMatchObject([{ prompted: true, prompt: 'Write hello.txt' }]);
+    legacyPrompt(adhoc.store.work, { prompt: 'Write hello.txt', repoRoot: 'D:/scratch' }, adhoc.now);
+    expect(adhoc.store.ticketHistory(1)!.workItems).toMatchObject([{ prompt: 'Write hello.txt' }]);
 
     const triaged = new Rig();
     triaged.triaged(triaged.poll(issue('1'))[0], 'dev:question');
     triaged.act({ type: 'start', workItemId: 1 });
-    expect(triaged.store.ticketHistory(1)!.workItems).toMatchObject([{ prompted: true, prompt: null }]);
+    expect(triaged.store.ticketHistory(1)!.workItems).toMatchObject([{ prompt: null }]);
   });
 
   it('reads the prompt of a work item without a playbook', () => {

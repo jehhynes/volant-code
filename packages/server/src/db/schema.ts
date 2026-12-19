@@ -450,6 +450,13 @@ export const MIGRATIONS: readonly string[] = [
   // 151: a review opens the review gate until Reopen, which used to keep a settled one. Kept: a review the work item waits on, one a run holds
   // or Reopen restores, and an approved one, whose prompt the next start or a Retry runs.
   `DELETE FROM approvals WHERE state = 'none' AND approved = 0 AND (SELECT status FROM workItems WHERE workItems.id = approvals.workItemId) <> 'in-review';`,
+  // 152: New session work items are session work items, which the session work item rule finds without a flag, and their task sessions now
+  // offer the review and done reports a filter took from them.
+  `UPDATE sessions SET reports = CASE reports WHEN '' THEN 'done' ELSE reports || ',done' END
+    WHERE kind = 'task' AND instr(',' || reports || ',', ',done,') = 0 AND workItemId IN (SELECT id FROM workItems WHERE interactive = 1);
+  UPDATE sessions SET reports = CASE reports WHEN '' THEN 'review' ELSE reports || ',review' END
+    WHERE kind = 'task' AND instr(',' || reports || ',', ',review,') = 0 AND workItemId IN (SELECT id FROM workItems WHERE interactive = 1);
+  ALTER TABLE workItems DROP COLUMN interactive;`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -527,7 +534,6 @@ export const SCHEMA = `
     readyAt INTEGER,
     guidance TEXT,
     harness TEXT,
-    interactive INTEGER NOT NULL DEFAULT 0,
     titleOrigin TEXT,
     lastHarnessName TEXT,
     model TEXT,

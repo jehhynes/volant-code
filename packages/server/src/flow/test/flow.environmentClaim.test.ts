@@ -92,7 +92,7 @@ describe("another environment's claim", () => {
 
   it("is refused for a session's claim of the assignment, and a session's claim is refused for the environment's", () => {
     const h = new Rig();
-    const action = h.act({ type: 'adhoc', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo', start: true })[0];
+    const action = h.act({ type: 'new-session', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo' })[0];
     const sessionId = h.started(action);
 
     h.store.work.updateWorkItem(h.store.sessions.session(sessionId)!.workItemId, { playbook: 'support:defect' });
@@ -119,7 +119,7 @@ describe("another environment's claim", () => {
 
   it("is not released by a session's late release of the assignment it held before", () => {
     const h = new Rig();
-    const action = h.act({ type: 'adhoc', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo', start: true })[0];
+    const action = h.act({ type: 'new-session', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo' })[0];
     const sessionId = h.started(action);
     const reporter = h.store.sessions.session(sessionId)!.workItemId;
 

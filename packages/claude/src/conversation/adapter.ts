@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { builtInSource } from '@volant/domain/sources/builtInSources';
+import { isSession } from '@volant/domain/sources/builtInSources';
 import { seconds } from '@volant/core/log';
 import { sessionName } from '@volant/domain/transitions/sessionStart';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
@@ -572,7 +572,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     if (this.deps.harnessTitle === undefined || session.kind === 'child') return null;
     const item = this.deps.store.work.workItem(session.workItemId);
     const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
-    return item === null || ticket === null || builtInSource(ticket.source)?.conversationTitles !== true || !item.interactive ? null : { item, ticket };
+    return item === null || ticket === null || !isSession(item, ticket) ? null : { item, ticket };
   }
 
   /** Keeps the latest manual and automatic title among the lines, other than the session's own name. */

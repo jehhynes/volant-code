@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { adhocLabel } from '../../../../domain/src/list/group.js';
 import { Rig, MINUTE, issue, settings } from './flowRig.js';
 
 /** A started dev:question task session for ticket 1, running in its background process. */
@@ -62,7 +61,7 @@ describe('delete', () => {
 
   it('stops a Codex thread while it starts, before Codex has given its thread ID, so the server ends it once the start returns', () => {
     const h = new Rig({ settings: settings({ harness: 'codex' }) });
-    const start = h.act({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/scratch', start: true })[0] as { sessionId: string };
+    const start = h.act({ type: 'new-session', prompt: 'Do work', repoRoot: 'D:/scratch' })[0] as { sessionId: string };
 
     expect(h.store.sessions.session(start.sessionId)).toMatchObject({ state: 'starting', nativeSessionId: null });
     expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, harness: 'codex', shortId: null, reason: 'operator' }]);
@@ -72,7 +71,7 @@ describe('delete', () => {
   it('keeps the ticket with its links, its worktree and the record of the delete', () => {
     const h = new Rig();
     // An ad-hoc session may send any report.
-    const session = h.started(h.act({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/scratch', start: true })[0]);
+    const session = h.started(h.act({ type: 'new-session', prompt: 'Do work', repoRoot: 'D:/scratch' })[0]);
     expect(h.report(session, { kind: 'link', label: 'Issue', target: 'https://github.com/o/r/issues/1' }).refused).toBeNull();
     expect(h.report(session, { kind: 'worktree', path: 'D:/wt/1', branch: '1-fix' }).refused).toBeNull();
 

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { ClaudeConversationAdapter } from '@volant/claude';
 import { busyWith, until } from './helpers.js';
-import { useAppHome, fakeHarnesses, noCli, temp, toggleSource, writeSettings } from './appFixtures.js';
+import { useAppHome, fakeHarnesses, noCli, promptRow, temp, toggleSource, writeSettings } from './appFixtures.js';
 import { useServicesHome, deferred, fakeRunner, issue } from './servicesFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
@@ -195,7 +195,7 @@ describe('stopping the server', () => {
     });
     const app = await createServerApp({ contributions: { harnesses: fakeHarnesses(runner), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
-    app.services.flow.send({ type: 'adhoc', prompt: 'Build it', repoRoot: temp.home, start: true });
+    promptRow(app, 'Build it', { repoRoot: temp.home, start: true });
     await until(() => (busyWith(app.activity).includes('a session is starting') ? true : null));
 
     const stop = closing(app);

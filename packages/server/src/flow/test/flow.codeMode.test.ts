@@ -43,7 +43,7 @@ function heldSetup(h: Rig): string {
 }
 
 describe('sessions.codeMode', () => {
-  const adhoc = (h: Rig, prompt = 'Write hello.txt') => only(h.act({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: true }), 'start-session');
+  const adhoc = (h: Rig, prompt = 'Write hello.txt') => only(h.act({ type: 'new-session', prompt, repoRoot: 'D:/scratch' }), 'start-session');
 
   it('starts a held Claude session without Code Mode while it is off, with its Claude session ID and launch stored before the start', () => {
     const h = new Rig();

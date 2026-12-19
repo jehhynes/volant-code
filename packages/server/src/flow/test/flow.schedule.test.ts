@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduleSettings } from '../../../../domain/src/settings/settings.js';
-import type { SourceCommands } from '../../../../domain/src/transitions/domain.js';
-import { ADHOC_COMMANDS } from '../../transitions/adhocStore.js';
-import type { RunScheduleEvent } from '../../../../domain/src/transitions/schedule.js';
 import { Rig, MINUTE, playbooks, settings } from './flowRig.js';
 
 // Local times, because schedules run at their time where the operator is. Thursday 15 October 2026.
@@ -210,10 +207,4 @@ describe('schedules', () => {
     h.now = at(17, 6) + MINUTE;
     expect(h.act({ type: 'tick' })).toMatchObject([{ type: 'start-session' }]);
   });
-
 });
-
-// A source's command is kept under its own event's type, so another type's event never reaches it.
-// @ts-expect-error The prompt's command does not take Run now's event.
-const wrongCommand: SourceCommands<RunScheduleEvent, never, never, unknown> = { 'run-schedule': ADHOC_COMMANDS.adhoc };
-void wrongCommand;

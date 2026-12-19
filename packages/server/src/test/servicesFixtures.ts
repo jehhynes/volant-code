@@ -583,8 +583,8 @@ export function fakeRunner(overrides: Partial<SessionRunner> = {}): SessionRunne
 export async function twoSessions(codeMode: SessionRunner) {
   const context = setup(config(), () => T0, { codeMode });
 
-  context.services.flow.send({ type: 'adhoc', prompt: 'background', repoRoot: 'D:/git/widgets', start: true });
-  context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+  context.services.flow.send({ type: 'new-session', prompt: 'background', repoRoot: 'D:/git/widgets' });
+  context.services.flow.send({ type: 'new-session', prompt: 'held', repoRoot: 'D:/git/widgets' });
   await context.activity.settled();
   context.store.sessions.updateSession('s1', { harnessRecord: null, launchId: null });
   context.store.sessions.updateSession('s2', { harnessRecord: heldRecord(true), launchId: 'launch-2' });
@@ -614,7 +614,7 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
     log: () => {},
   }));
 
-  services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+  services.flow.send({ type: 'new-session', prompt: 'held', repoRoot: 'D:/git/widgets' });
   await activity.settled();
   services.flow.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
   const session = store.sessions.activeSessions()[0]!;

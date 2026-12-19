@@ -5,7 +5,7 @@ import { OTHER_PROJECT, PAGE_PROJECTS, SELECT } from '@volant/shared/routes/sele
 import { AUTO_START_SET } from '@volant/shared/routes/listHeaderRoutes';
 import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
 import { until } from './helpers.js';
-import { closers, routeOf, start, temp, useAppHome, writeSettings } from './appFixtures.js';
+import { closers, routeOf, start, temp, useAppHome, writeSettings, promptRow } from './appFixtures.js';
 
 useAppHome();
 
@@ -25,7 +25,7 @@ async function twoProjects() {
   writeSettings(TWO);
   const app = await start();
   const published = () => new Promise((done) => setImmediate(done));
-  const made = (project: string, prompt: string): number => app.services.flow.send({ type: 'adhoc', project, prompt, repoRoot: `D:/${project}`, start: false }).made!.workItemId;
+  const made = (project: string, prompt: string): number => promptRow(app, prompt, { project, repoRoot: `D:/${project}` });
   const ids = { acme: made('acme', 'Fix the acme badge'), contoso: made('contoso', 'Fix the contoso form') };
 
   await app.activity.settled();
@@ -98,7 +98,7 @@ describe('several projects in one environment', () => {
     writer.work.updateWorkItem(ids.acme, { status: 'in-review' });
     writer.work.updateWorkItem(ids.contoso, { status: 'in-review' });
     writer.close();
-    app.services.flow.send({ type: 'adhoc', project: 'acme', prompt: 'Rebuild', repoRoot: 'D:/acme', start: false });
+    promptRow(app, 'Rebuild', { repoRoot: 'D:/acme', project: 'acme' });
     await app.activity.settled();
     await published();
     await until(() => (needs().length > 0 ? true : null));

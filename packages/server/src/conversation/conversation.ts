@@ -1,7 +1,8 @@
 import { shownTitle } from '@volant/domain/model';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, MessageSender } from '@volant/domain/conversation/conversation';
-import type { Harness, Session } from '@volant/domain/model';
+import type { Harness, Session, WorkItem } from '@volant/domain/model';
+import { isSession } from '@volant/domain/sources/builtInSources';
 import type { HarnessSessionView, TerminalPrompt, TitleReader } from '@volant/domain/contract/harness';
 import type { Store } from '../db/store.js';
 import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, ModelSwitch, ModelSwitching, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
@@ -128,12 +129,12 @@ interface PlannedChoice {
   consent: Restart;
 }
 
-function sessionType(kind: Session['kind'], interactive: boolean): string {
-  return kind === 'setup' ? 'Worktree setup session' : kind === 'child' ? 'Child session' : interactive ? 'Interactive session' : 'Task session';
+function sessionType(kind: Session['kind'], standalone: boolean): string {
+  return kind === 'setup' ? 'Worktree setup session' : kind === 'child' ? 'Child session' : standalone ? 'Interactive session' : 'Task session';
 }
 
 /** `session` as the page's composer and dropdown show it, from `shown`, its harness's view of it. */
-export function sessionView(session: Session, shown: HarnessSessionView, current: boolean, interactive = false): Omit<SessionView, 'context' | 'interactions'> {
+export function sessionView(session: Session, shown: HarnessSessionView, current: boolean, standalone = false): Omit<SessionView, 'context' | 'interactions'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
   // A message to an ended session resumes it first, unless its start never gave it an ID or its harness cannot resume it (`messageResumes`).
@@ -144,7 +145,7 @@ export function sessionView(session: Session, shown: HarnessSessionView, current
     harness: session.harness,
     id: session.id,
     kind: session.kind,
-    title: `${sessionType(session.kind, interactive)} ${session.shortId ?? session.id}`,
+    title: `${sessionType(session.kind, standalone)} ${session.shortId ?? session.id}`,
     state,
     waitingFor,
     launch: session.launchId ?? null,
@@ -522,15 +523,22 @@ export class ConversationService {
     }
   }
 
+  /** Whether `item` is a session work item, whose task sessions are named interactive. */
+  #standalone(item: WorkItem | null): boolean {
+    const ticket = item === null ? null : this.deps.work.ticket(item.ticketId);
+
+    return item !== null && ticket !== null && isSession(item, ticket);
+  }
+
   /**
    * A session's name on the page's dropdown: a child's own (`#shownName`), as its first message is its parent's; else the one its CLI gives it
    * (`SessionTitles`), else, until it has one, its first message that stands, cut to its first sentence as a new conversation's title is, else
    * its session type; never its ID, which for a Codex thread is a long UUID.
    */
-  #sessionName(session: Session, interactive: boolean): string {
+  #sessionName(session: Session, standalone: boolean): string {
     if (session.kind === 'child') return this.#shownName(session);
 
-    return this.#titles.title(session) ?? (summarizeMessage(this.deps.conversations.firstMessageText(session.id) ?? '') || sessionType(session.kind, interactive));
+    return this.#titles.title(session) ?? (summarizeMessage(this.deps.conversations.firstMessageText(session.id) ?? '') || sessionType(session.kind, standalone));
   }
 
   /**
@@ -580,7 +588,7 @@ export class ConversationService {
   /** The adapter of the session's harness; none for a session its harness takes no messages for, as one it does not hold or one of a harness not registered. */
   #adapter(session: Session): ConversationAdapter | undefined { return this.deps.harnessView(session).noMessages === null ? this.#adapters.get(session.harness) : undefined; }
 
-  #view(session: Session, interactive = this.deps.work.workItem(session.workItemId)?.interactive === true): SessionView {
+  #view(session: Session, standalone = this.#standalone(this.deps.work.workItem(session.workItemId))): SessionView {
     const adapter = this.#adapter(session);
     const shown = this.deps.harnessView(session);
     // Native requests come from a session in structured mode, and a prompt in the terminal from one in terminal mode, only when its adapter reads the prompts its sessions show.
@@ -598,7 +606,7 @@ export class ConversationService {
     // reports context is not called one that never does.
     const reports = this.#adapters.get(session.harness)?.context !== undefined;
     const parent = session.parentId == null ? null : this.deps.sessions.session(session.parentId);
-    const view = { ...sessionView(session, shown, true, interactive), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
+    const view = { ...sessionView(session, shown, true, standalone), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
@@ -963,7 +971,8 @@ export class ConversationService {
 
     const all = this.deps.sessions.sessionsFor(item.id);
     const session = all.at(-1) ?? null;
-    const view = session === null ? null : this.#view(session, item.interactive === true);
+    const standalone = isSession(item, ticket);
+    const view = session === null ? null : this.#view(session, standalone);
     // The earlier sessions newest first by their start, whichever of them was current before.
     const spans = currentSpans(all);
     const earlier = all
@@ -974,7 +983,7 @@ export class ConversationService {
 
         const parent = one.parentId == null ? undefined : all.find((other) => other.id === one.parentId);
 
-        return { ...sessionEntry(one, this.#sessionName(one, item.interactive === true), this.deps.harnessView(one)), spans: spans.get(one.id) ?? [], ...(stage === null ? {} : { stage }), ...(parent === undefined ? {} : { parentName: this.#shownName(parent) }) };
+        return { ...sessionEntry(one, this.#sessionName(one, standalone), this.deps.harnessView(one)), spans: spans.get(one.id) ?? [], ...(stage === null ? {} : { stage }), ...(parent === undefined ? {} : { parentName: this.#shownName(parent) }) };
       });
 
     return {
@@ -985,7 +994,7 @@ export class ConversationService {
       conversation: view?.conversation ?? null,
       unread: session === null ? 0 : this.deps.conversations.unreadCount(session.id),
       ...(view?.harness === undefined ? {} : { harness: view.harness }),
-      ...(session === null ? {} : { sessionTitle: this.#sessionName(session, item.interactive === true), sessionSpans: spans.get(session.id) ?? [] }),
+      ...(session === null ? {} : { sessionTitle: this.#sessionName(session, standalone), sessionSpans: spans.get(session.id) ?? [] }),
       ...(earlier.length === 0 ? {} : { sessions: earlier }),
     };
   }

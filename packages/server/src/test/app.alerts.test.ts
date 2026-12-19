@@ -54,7 +54,7 @@ describe('createServerApp', () => {
     writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }], voice: { enabled: true } });
     const app = await start(() => {});
 
-    app.services.flow.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
+    app.services.flow.send({ type: 'new-session', prompt: 'Primary', repoRoot: 'D:/scratch' });
     await app.activity.settled();
 
     const key = app.page!.opened();

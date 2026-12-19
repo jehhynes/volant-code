@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
+import { legacyPrompt, sendLegacyPrompt } from './legacyPrompt.js';
 import { useServicesHome, T0, config, fakeRunner, heldStatuses, setup } from './servicesFixtures.js';
 
 useServicesHome();
@@ -53,7 +54,7 @@ describe("a start's harness status", () => {
     const statuses: Record<string, HarnessStatus> = { claude: 'signed-out' };
     const h = withStatuses(statuses);
 
-    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    sendLegacyPrompt(h.store, h.services.flow, { prompt: 'Do it', repoRoot: 'D:/repo', start: true }, T0);
     await h.activity.settled();
 
     expect(h.store.work.workItem(1)).toMatchObject({ status: 'queued' });
@@ -75,8 +76,9 @@ describe("a start's harness status", () => {
     const statuses: Record<string, HarnessStatus> = {};
     const h = withStatuses(statuses);
 
-    // Scheduled while Ready; the harness signs out before the start runs.
-    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    // Scheduled while Ready; the harness signs out before the start runs. A playbook's work item, which Retry queues; a session work item's starts at once.
+    h.store.work.updateWorkItem(legacyPrompt(h.store.work, { prompt: 'Do it', repoRoot: 'D:/repo', start: true }, T0), { playbook: 'dev:develop' });
+    h.services.flow.send({ type: 'tick' });
     statuses['claude'] = 'signed-out';
     await h.activity.settled();
 
@@ -104,7 +106,7 @@ describe("a start's harness status", () => {
     const statuses: Record<string, HarnessStatus> = {};
     const h = withStatuses(statuses);
 
-    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    sendLegacyPrompt(h.store, h.services.flow, { prompt: 'Do it', repoRoot: 'D:/repo', start: true }, T0);
     statuses['claude'] = 'checking';
     await h.activity.settled();
 

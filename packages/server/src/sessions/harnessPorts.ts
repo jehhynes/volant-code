@@ -4,6 +4,7 @@ import type { FlowEvent } from '../flow/flow.js';
 import type { RepeatedLog } from '@volant/core/log';
 import type { Store } from '../db/store.js';
 import type { LogLevel } from '@volant/domain/contract/log';
+import { isSession } from '@volant/domain/sources/builtInSources';
 import type { Session } from '@volant/domain/model';
 import type { Registry } from '@volant/shared/registry';
 import { artifactsDir } from '@volant/core/folders/paths';
@@ -105,9 +106,10 @@ export function harnessPorts(deps: HarnessPortsDeps, id: string, declaration: Ha
       // As at its start (startSession), a session in another harness than the work item's takes neither its playbook's options nor its model.
       const native = session.harness === playbookHarness(settings, playbooks, item);
       const options = launchOptions(settings, native ? playbook : null, session.kind, session.harness, deps.harnesses.get(session.harness)?.settings);
-      const name = sessionName(session.kind, item, store.work.ticket(item.ticketId)!);
+      const ticket = store.work.ticket(item.ticketId)!;
+      const name = sessionName(session.kind, item, ticket);
 
-      return { permissionMode: session.permissionMode ?? options.permissionMode, label: `${name} ${session.nativeSessionId ?? ''}`, contract: deps.reports.sessionContract(session), name: item.interactive ? '' : name };
+      return { permissionMode: session.permissionMode ?? options.permissionMode, label: `${name} ${session.nativeSessionId ?? ''}`, contract: deps.reports.sessionContract(session), name: isSession(item, ticket) ? '' : name };
     },
     contract: (session) => deps.reports.sessionContract(session),
     // The conversation rules, with the lines of the session's harness.

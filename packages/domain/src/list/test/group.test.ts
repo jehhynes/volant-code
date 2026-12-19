@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeChild, activeSession, adhocLabel, asksApproval, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, blocksOnYou, failedAtTriage, groupOf, holdsSlot, inReview, markOf, needsYou, QUESTION_CARD, reviewOrder, sessionIcon, triageLabel, turnOf, waitingInBackground, waitsOnCard } from '../group.js';
+import { activeChild, activeSession, asksApproval, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, blocksOnYou, failedAtTriage, groupOf, holdsSlot, inReview, markOf, needsYou, QUESTION_CARD, reviewOrder, sessionIcon, triageLabel, turnOf, waitingInBackground, waitsOnCard } from '../group.js';
 import { MARK_ICONS, MARK_TONES, SESSION_ICONS, SESSION_TONES } from '@volant/shared/list/marks';
 import type { SessionOutcome, SessionState, WorkItemStatus } from '../../model.js';
 import type { DoneReason } from '@volant/shared/list/marks';
@@ -115,6 +115,8 @@ describe('a question card waiting on its answer', () => {
     expect(markOf(card('running'))).toBe('question');
     expect(needsYou(card('running'))).toBe(true);
     expect(holdsSlot(card('running'))).toBe(false);
+    // A session work item's idle session asking in a card is not idle between turns.
+    expect([groupOf({ ...card('running'), session: true }), markOf({ ...card('running'), session: true }), needsYou({ ...card('running'), session: true })]).toEqual(['blocked', 'question', true]);
   });
 
   it('is no question once the work item has moved on', () => {
@@ -125,8 +127,8 @@ describe('a question card waiting on its answer', () => {
 });
 
 describe('turnOf', () => {
-  it.each(['idle', 'ended'] as const)('gives a prompted interactive conversation no turn when its session is %s', (state) => {
-    const conversation = { ...item('running', state), interactive: true };
+  it.each(['idle', 'ended'] as const)('gives a prompted session work item no turn when its session is %s', (state) => {
+    const conversation = { ...item('running', state), session: true };
     expect(turnOf(conversation)).toBeNull();
   });
 
@@ -256,16 +258,6 @@ describe('triageLabel', () => {
   });
 });
 
-describe('adhocLabel', () => {
-  it('names an ad-hoc work item by how it was made, including one an earlier server made for a registered session', () => {
-    expect(adhocLabel({ prompted: true })).toBe('ad-hoc');
-    expect(adhocLabel({ prompted: false })).toBe('registered');
-    // A standalone session, with or without a first message, is not a registered session or an ad-hoc prompt.
-    expect(adhocLabel({ prompted: false, interactive: true })).toBe('session');
-    expect(adhocLabel({ prompted: true, interactive: true })).toBe('session');
-  });
-});
-
 describe('sessionIcon', () => {
   it('draws each session state with the icon of the mark that means the same, and keeps check for Done', () => {
     expect(SESSION_ICONS[sessionIcon('running')]).toBe(`${MARK_ICONS.running}~spin`);
@@ -299,17 +291,17 @@ describe('a background session waiting on the operator', () => {
     const running = { ...item('running', 'waiting', 'running'), sessions: [permission, ...item('running', 'running').sessions] };
 
     expect(waitingInBackground(running)).toBe(permission);
-    expect([groupOf(running), blocksOnYou(running), turnOf(running), markOf({ ...running, interactive: false, doneReason: null, approvalSends: false, approval: null })]).toEqual(['blocked', true, 'operator', 'permission']);
+    expect([groupOf(running), blocksOnYou(running), turnOf(running), markOf({ ...running, session: false, doneReason: null, approvalSends: false, approval: null })]).toEqual(['blocked', true, 'operator', 'permission']);
     expect(groupOf({ ...running, readyAt: 1000 })).toBe('blocked');
     // A question prompt marks a question.
-    expect(markOf({ ...item('finished', 'waiting', 'idle'), interactive: false, doneReason: null, approvalSends: false, approval: null })).toBe('question');
+    expect(markOf({ ...item('finished', 'waiting', 'idle'), session: false, doneReason: null, approvalSends: false, approval: null })).toBe('question');
   });
 
   it('wakes an idle standalone session\'s work item, which otherwise has no turn', () => {
-    const standalone = { ...item('running', 'waiting', 'idle'), interactive: true };
+    const standalone = { ...item('running', 'waiting', 'idle'), session: true };
 
     expect(turnOf(standalone)).toBe('operator');
-    expect(turnOf({ ...item('running', 'ended', 'idle'), interactive: true })).toBeNull();
+    expect(turnOf({ ...item('running', 'ended', 'idle'), session: true })).toBeNull();
   });
 
   it('leaves the current session to decide the concurrency slot, and a done work item done', () => {
@@ -333,7 +325,7 @@ describe('a child session', () => {
     const asking = { ...item('running', 'idle'), sessions: [child('idle', QUESTION_CARD), parent] };
 
     expect(waitingInBackground(asking)).toBe(asking.sessions[0]);
-    expect([groupOf(asking), markOf({ ...asking, interactive: false, doneReason: null, approvalSends: false, approval: null })]).toEqual(['blocked', 'question']);
+    expect([groupOf(asking), markOf({ ...asking, session: false, doneReason: null, approvalSends: false, approval: null })]).toEqual(['blocked', 'question']);
     // An earlier session that is not a child keeps its card to itself.
     expect(waitingInBackground({ ...asking, sessions: [{ ...child('idle', QUESTION_CARD), kind: 'task' as const }, parent] })).toBeNull();
   });
@@ -360,7 +352,7 @@ describe("a message held for the operator's Allow", () => {
   });
 
   it("gives an idle standalone session's work item to the operator, which has no turn otherwise", () => {
-    const standalone = { ...item('running', 'idle'), interactive: true };
+    const standalone = { ...item('running', 'idle'), session: true };
 
     expect(turnOf(standalone)).toBeNull();
     expect(turnOf(holding(standalone))).toBe('operator');

@@ -5,6 +5,8 @@ import type { SnapshotInputs } from '../snapshot.js';
 import { HARNESS_STATUSES, HARNESSES } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
+import { legacyPrompt } from '../../test/legacyPrompt.js';
+import type { LegacyPrompt } from '../../test/legacyPrompt.js';
 
 export const T0 = Date.UTC(2026, 10, 19, 12);
 
@@ -110,7 +112,7 @@ export function queueByEarlierServer(store: Store, at: number, sessionId: string
       const key = String(Math.max(0, ...store.work.adhocKeys().map(Number)) + 1);
       const ticket = store.work.insertTicket({ ...adhocIdentity(key, repoRoot), project: 'p', ref: `#${key}`, sourceId: 'task', title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: at, lastPolledAt: null });
 
-      store.work.insertWorkItem({ ticketId: ticket.id, interactive: false, model: null, playbook: null, status: 'unstarted', taskPrompt: prompt, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: at, statusAt: at, readyAt: null, runStartedAt: null, arrivedAt: null, doneAt: null, doneReason: null });
+      store.work.insertWorkItem({ ticketId: ticket.id, model: null, playbook: null, status: 'unstarted', taskPrompt: prompt, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: at, statusAt: at, readyAt: null, runStartedAt: null, arrivedAt: null, doneAt: null, doneReason: null });
       child = { childTicketId: ticket.id, childRef: ticket.ref, childTitle: ticket.title };
     }
 
@@ -133,5 +135,16 @@ export function askByEarlierServer(store: Store, at: number, sessionId: string, 
     store.sessions.updateSession(sessionId, { question: { id: 'q1', text } });
     store.recordFact({ type: 'report', report: { kind: 'question', text } });
     store.endEvent();
+  });
+}
+
+/** A typed prompt as an earlier build logged it: its ad-hoc ticket and work item (`legacyPrompt`), and the `adhoc-created` fact History shows. */
+export function promptByEarlierBuild(store: Store, at: number, legacy: LegacyPrompt): number {
+  return store.transaction(() => {
+    store.beginEvent({ at, type: 'adhoc', actor: 'operator', ticketId: null, workItemId: null, sessionId: null, triageId: null }, { logWithoutChanges: true });
+    const id = legacyPrompt(store.work, legacy, at);
+    store.recordFact({ type: 'adhoc-created' });
+    store.endEvent();
+    return id;
   });
 }

@@ -3,12 +3,16 @@ import type { FlowAction } from '../flow.js';
 import { REPORT } from './flowRig.js';
 
 
-/** The report contract offering `reports`, written out so a change to the contract shows here; `closed` with a closed review gate. */
-export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', 'done', 'review', 'link'], closed = false) => {
-  const lines: Record<string, string[]> = {
+/**
+ * The report contract with the fixed lines `lines` names, in the contract's order, written out so a change to the contract shows here:
+ * `done-after-review` is done's line while the review gate is closed, and `finish` the closing line of a contract with neither done nor review.
+ */
+export const CONTRACT = (id: string, lines: string[] = ['stage', 'worktree', 'done', 'review', 'link']) => {
+  const fixed: Record<string, string[]> = {
     stage: ["- `stage <headline>`, when you start a new phase of the work: it sets your state's headline, written as the `[state]` rule says."],
     worktree: ['- `worktree <path>`, when you create or move to a worktree.'],
-    done: [`- \`done\`, ${closed ? 'only after your `review` report, ' : ''}when every part of the work item is complete and this session has nothing left to do.`],
+    done: ['- `done`, when every part of the work item is complete and this session has nothing left to do.'],
+    'done-after-review': ['- `done`, only after your `review` report, when every part of the work item is complete and this session has nothing left to do.'],
     review: [
       "- `review --summary <text> [--prompt <prompt>] [--report <absolute path>]`, when the work is ready for the operator's review; then end your turn.",
       '  - The summary says what is ready in at most 8 words, without counts.',
@@ -18,14 +22,13 @@ export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', '
     ],
     link: ['- `link --label <text> --target <url>`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one.'],
     playbook: ["- `playbook <name>`, when you hand the work to another playbook's skill, such as dev:review-pr."],
+    finish: ['', 'When the work is finished, end your turn; the operator reviews it.'],
   };
-  const finish = reports.includes('done') || reports.includes('review') ? [] : ['', 'When the work is finished, end your turn; the operator reviews it.'];
 
   return [
     'Report to Volant Code with these commands:',
     `Run \`${REPORT} <command> ${id} <arguments>\`, where \`<command> <arguments>\` is one of:`,
-    ...Object.keys(lines).filter((kind) => reports.includes(kind)).flatMap((kind) => lines[kind]!),
-    ...finish,
+    ...Object.keys(fixed).filter((line) => lines.includes(line)).flatMap((line) => fixed[line]!),
     '',
     'Start and message other sessions with these commands:',
     `Run \`${REPORT.replace(/report$/, 'session')} <command> ${id} <arguments>\`, where \`<command> <arguments>\` is one of:`,

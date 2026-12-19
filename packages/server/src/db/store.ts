@@ -62,12 +62,11 @@ export interface HistoryEvent extends Omit<EventRecord, 'triageId'> {
 /** Everything recorded about a ticket, for History. */
 export interface TicketHistory {
   ticket: Ticket;
-  /** Newest first, each with its sessions, triages and kept states oldest first; no task prompt. */
   /**
-   * `prompted`: the work item has a task prompt, which a session registered under an earlier server lacks; `prompt`: the prompt of an ad-hoc or task work
+   * Newest first, each with its sessions, triages and kept states oldest first; no task prompt. `prompt`: the prompt of an ad-hoc or task work
    * item, which has no ticket elsewhere to show it.
    */
-  workItems: (Omit<WorkItem, 'taskPrompt'> & { prompted: boolean; prompt: string | null; sessions: Session[]; triages: HistoryTriage[]; states: ConversationState[] })[];
+  workItems: (Omit<WorkItem, 'taskPrompt'> & { prompt: string | null; sessions: Session[]; triages: HistoryTriage[]; states: ConversationState[] })[];
   /** Pool triages no pick attached to a work item, oldest first. */
   poolTriages: HistoryTriage[];
   /** Newest link first. */
@@ -455,7 +454,6 @@ export class Store {
     const triages = this.work.triagesForTicket(ticketId).map(({ context: _context, ...triage }) => triage);
     const workItems = this.work.workItemsForTicket(ticketId).reverse().map(({ taskPrompt, ...item }) => ({
       ...item,
-      prompted: taskPrompt !== null,
       prompt: ownPrompt({ playbook: item.playbook, taskPrompt }),
       // In start order, which History lists them in, whichever is current.
       sessions: this.sessions.sessionsFor(item.id).sort((a, b) => a.startedAt - b.startedAt),

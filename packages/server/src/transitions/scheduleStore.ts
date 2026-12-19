@@ -1,5 +1,5 @@
 import type { CommandFact } from '@volant/domain/transitions/commandHistory';
-import type { Applied, SourceCommands } from '@volant/domain/transitions/domain';
+import type { Applied } from '@volant/domain/transitions/domain';
 import type { ServerFact } from '@volant/domain/transitions/serverHistory';
 import type { FactLog } from '@volant/domain/transitions/historyLine';
 import type { RecordFact } from '@volant/domain/transitions/facts';
@@ -79,13 +79,6 @@ export function applyRunSchedule(store: ScheduleStore, context: ScheduleContext,
 
   return { made: { workItemId: writeRun(store, ticketId!, outcome.changes) }, fact: outcome.fact };
 }
-
-/** The schedules' operator commands the flow applies by their event's type: Run now. */
-export const SCHEDULE_COMMANDS: SourceCommands<RunScheduleEvent, ScheduleStore, ScheduleContext & { now: number }, CommandFact> = {
-  'run-schedule': {
-    apply: (store, event, context) => applyRunSchedule(store, context, event, context.now),
-  },
-};
 
 function scheduleEvent(now: number, ticketId: number | null): EventRecord {
   return { at: now, type: 'schedule', actor: 'server', ticketId, workItemId: null, sessionId: null, triageId: null };

@@ -1365,7 +1365,7 @@
         {
           "key": "w2",
           "workItemId": 2,
-          "title": "Ad-hoc prompt",
+          "title": "Session",
           "status": "Not started",
           "tone": "accent",
           "facts": [
@@ -1445,7 +1445,7 @@
         {
           "key": "w3",
           "workItemId": 3,
-          "title": "Ad-hoc prompt",
+          "title": "Session",
           "status": "Not started",
           "tone": "accent",
           "facts": [

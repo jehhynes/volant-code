@@ -53,9 +53,9 @@ describe('windowOf', () => {
     const before = windowOf(item(7, { ticket: adhoc, sessions: ended }), W, BUILT_IN_KEY_LABELS)!;
     const after = windowOf(item(7, { ticket: moved, sessions: ended }), W, BUILT_IN_KEY_LABELS)!;
 
-    expect(row(item(7, { playbook: null, taskPrompt: null, ticket: moved, moved: true, focus: null })).playbook).toBe('registered');
+    expect(row(item(7, { playbook: null, taskPrompt: null, ticket: moved, moved: true, focus: null })).playbook).toBe('session');
     expect(row(item(7, { playbook: null, taskPrompt: null, ticket: moved, moved: true, focus: null })).ticket).toBe('gh 115');
-    // A later work item of the ticket whose triage chose no playbook is unnamed, not registered.
+    // A later work item of the ticket whose triage chose no playbook is unnamed.
     expect(row(item(8, { status: 'failed', playbook: null, taskPrompt: null, ticket: moved, moved: false, focus: null })).playbook).toBe('');
     expect(after.name).toMatch(/^adhoc-3-widgets-[0-9a-f]{6}$/);
     expect(after.name).toBe(before.name);

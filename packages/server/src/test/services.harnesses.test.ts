@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer as createNetServer } from 'node:net';
+import { sendLegacyPrompt } from './legacyPrompt.js';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { conversationRules, markerState, projectSlug, readMarkers, isHeld } from '@volant/claude';
@@ -164,7 +165,7 @@ describe('Codex app-server resume', () => {
     // A Codex client the test answers, which no request leaves.
     const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
     const h = setup(cfg, () => T0, { appServer });
-    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: 'D:/repo' });
     await h.activity.settled();
     const started = h.store.sessions.session('s1')!;
     expect(started).toMatchObject({ harnessRecord: threadRecord(null) });
@@ -175,7 +176,7 @@ describe('Codex app-server resume', () => {
 
   it('offers a Codex session no question report, since it asks in a card as a Claude session does', async () => {
     const h = setup(config({ harness: 'codex' }));
-    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: 'D:/repo' });
     await h.activity.settled();
 
     expect(h.store.sessions.session('s1')!.reports).toContain('stage');
@@ -194,7 +195,7 @@ describe('Codex app-server resume', () => {
       return {};
     });
     const h = setup(config({ harness: 'codex' }), () => T0, { appServer, codexAppServer: undefined });
-    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: home, start: true });
+    h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: home });
     await h.activity.settled();
 
     expect(h.store.sessions.session('s1')).toMatchObject({ nativeSessionId: 'thread-1' });
@@ -208,10 +209,10 @@ describe('Codex app-server resume', () => {
     const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
     const listen = vi.spyOn(appServer, 'listen');
     const h = setup(config({ harness: 'codex' }), () => T0, { appServer });
-    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: 'D:/repo' });
     await h.activity.settled();
     const thread = h.store.sessions.session('s1')!;
-    h.services.flow.send({ type: 'adhoc', prompt: 'Other', repoRoot: 'D:/repo', start: false });
+    sendLegacyPrompt(h.store, h.services.flow, { prompt: 'Other', repoRoot: 'D:/repo' }, T0);
     const other = h.store.work.workItemsForTicket(h.store.work.tickets('adhoc').at(-1)!.id)[0]!;
     h.store.sessions.insertSession({ ...thread, id: 'claude-1', workItemId: other.id, harness: 'claude', harnessRecord: null, startedAt: T0 + 1 });
     const titles: Array<[number, string]> = [];
@@ -268,7 +269,7 @@ describe('Codex app-server resume', () => {
     const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
     const listen = vi.spyOn(appServer, 'listen');
     const h = setup(config({ harness: 'codex' }), () => T0, { appServer });
-    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: 'D:/repo' });
     await h.activity.settled();
     const thread = h.store.sessions.session('s1')!;
     const { currentAt: _currentAt, currents: _currents, ...row } = thread;
@@ -317,7 +318,7 @@ describe('Codex sessions a roster read could not observe', () => {
       installHooks: async () => null,
     };
     const h = setup(config({ harness: 'codex' }), () => T0, { codexAppServer });
-    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: 'D:/repo' });
     await h.activity.settled();
     await h.services.roster.read();
     expect(h.store.sessions.session('s1')).toMatchObject({ harnessRecord: threadRecord(null), state: 'idle' });
@@ -353,7 +354,7 @@ describe('Codex sessions with a release pending', () => {
     const h = setup(config({ harness: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     vi.spyOn(CodexTerminals.prototype, 'end').mockResolvedValue();
-    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
+    h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: join(home, 'repo') });
     await h.activity.settled();
     h.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     expect(h.store.sessions.session('s1')).toMatchObject({ harnessRecord: threadRecord(null), nativeSessionId: 's1-thread', state: 'idle' });
@@ -432,10 +433,12 @@ describe('Codex turn ends during a failed restart onto a new build', () => {
       adapters: (_changed, sink) => new Map([['codex', new CodexConversationAdapter({ appServer, runner: codexAppServer, store: h.store, sessionByNativeId: (id) => h.store.sessions.sessionByNativeId(id, 'codex'), sink, now: () => T0, log: () => {}, viewChanged: () => service.sessionsChanged() })]]),
     });
     h.services.flow.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
-    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
+    h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: join(home, 'repo') });
     await h.activity.settled();
     deliver({ method: 'turn/started', params: { threadId: 's1-thread', turn: { id: 't1', status: 'inProgress' } } });
     const item = h.store.sessions.session('s1')!.workItemId;
+    // A playbook's work item, whose turn end settles it or waits on a question card, which a session work item's does not.
+    h.store.work.updateWorkItem(item, { playbook: 'dev:develop' });
     expect(h.store.sessions.session('s1')).toMatchObject({ harnessRecord: threadRecord(null), state: 'running' });
     expect(h.store.work.workItem(item)?.status).toBe('running');
 
@@ -517,7 +520,7 @@ describe("Codex terminals in the holder", () => {
     };
     const h = setup(config({ harness: 'codex' }), () => T0, { codexAppServer });
 
-    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: 'D:/repo' });
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ harnessRecord: threadRecord(null), nativeSessionId: 's1-thread' });
 
@@ -610,7 +613,7 @@ describe("Codex's Console terminal, a terminal of its own beside its thread", ()
     }) });
     const h = setup(config({ harness: 'codex' }), () => T0, { codexAppServer, appServer });
 
-    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: 'D:/repo' });
     await h.activity.settled();
     h.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
 
@@ -716,7 +719,7 @@ describe('rate limits', () => {
     Object.assign(context.holder, { snapshot: async () => ({ data: '', cols: 80, rows: 24, rev: 1, keyAt: typed_.keyAt }) });
     await context.services.held.read();
     context.services.flow.setConversationReader({ read: () => {}, catchUp: () => null, continueAfterLimit: (sessionId, text, guard) => (typed.push(`${sessionId}: ${text}`), guards.push(guard), null) });
-    context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+    context.services.flow.send({ type: 'new-session', prompt: 'held', repoRoot: 'D:/git/widgets' });
     await context.activity.settled();
 
     const session = context.store.sessions.activeSessions()[0]!;
@@ -812,8 +815,8 @@ describe('rate limits', () => {
     const codexAppServer = runner();
     const context = setup(config({ harness: 'codex' }), () => now, { codexAppServer });
 
-    context.services.flow.send({ type: 'adhoc', prompt: 'one', repoRoot: 'D:/git/widgets', start: true });
-    context.services.flow.send({ type: 'adhoc', prompt: 'two', repoRoot: 'D:/git/widgets', start: true });
+    context.services.flow.send({ type: 'new-session', prompt: 'one', repoRoot: 'D:/git/widgets' });
+    context.services.flow.send({ type: 'new-session', prompt: 'two', repoRoot: 'D:/git/widgets' });
     await context.activity.settled();
     context.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
     context.services.flow.send({ type: 'state-observed', sessionId: 's2', state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: null, resetsAt: T0 + 7_200_000, exact: true, cli: false, message: null } });
@@ -847,7 +850,7 @@ describe('rate limits', () => {
     });
     const context = setup(config({ harness: 'codex' }), () => now, { codexAppServer });
 
-    context.services.flow.send({ type: 'adhoc', prompt: 'one', repoRoot: 'D:/git/widgets', start: true });
+    context.services.flow.send({ type: 'new-session', prompt: 'one', repoRoot: 'D:/git/widgets' });
     await context.activity.settled();
     context.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: null, resetsAt: T0 + 60_000, exact: true, cli: false, message: null } });
     now = T0 + 3_600_000;
@@ -1000,7 +1003,7 @@ describe('stop through a harness registered at run time', () => {
     const h = setup(config(), () => T0, { codeMode: fakeRunner() });
     const stops = acme(h, () => null);
 
-    h.services.flow.send({ type: 'adhoc', prompt: 'acme work', repoRoot: 'D:/git/widgets', start: false });
+    sendLegacyPrompt(h.store, h.services.flow, { prompt: 'acme work', repoRoot: 'D:/git/widgets' }, T0);
     h.store.sessions.insertSession(session('acme'));
     expect(h.services.flow.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
     await h.activity.settled();
@@ -1014,7 +1017,7 @@ describe('stop through a harness registered at run time', () => {
     const h = setup(config(), () => T0, { codeMode: fakeRunner() });
 
     acme(h, () => ({ error: 'The acme daemon did not answer.' }));
-    h.services.flow.send({ type: 'adhoc', prompt: 'acme work', repoRoot: 'D:/git/widgets', start: false });
+    sendLegacyPrompt(h.store, h.services.flow, { prompt: 'acme work', repoRoot: 'D:/git/widgets' }, T0);
     h.store.sessions.insertSession(session('acme'));
     expect(h.services.flow.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
     await h.activity.settled();

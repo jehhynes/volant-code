@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
-import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings, promptRow } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { testRoot } from './roots.js';
@@ -53,7 +53,7 @@ describe('Restart and resume, through the page with the snapshot worker', () => 
     const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     closers.push(() => store.close());
-    app.services.flow.send({ type: 'adhoc', prompt: 'Held work', repoRoot: temp.home, start: true });
+    promptRow(app, 'Held work', { repoRoot: temp.home, start: true });
     await app.activity.settled();
     store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1' });
     app.services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
@@ -118,7 +118,7 @@ describe('Restart and resume, through the page', () => {
     app.conversation!(page, (frame) => frames.push(frame));
 
     // A work item built once, and the holder restarting.
-    app.services.flow.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: temp.home, start: false });
+    promptRow(app, 'Fix the badge', { repoRoot: temp.home });
     await app.services.held.list();
     expect(app.services.held.restart()).toBeNull();
     await vi.waitFor(() => expect(app.services.snapshotInputs().holder?.restart?.state).toBe('running'), withinTest());

@@ -21,6 +21,7 @@ import { migrated } from '../../test/migrated.js';
 import { threadRecord } from '@volant/codex';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 import { moveByEarlierServer } from './snapshotFixtures.js';
+import { legacyPrompt } from '../../test/legacyPrompt.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -173,7 +174,7 @@ describe('History model', () => {
   it("words a start's model choice after its playbook, before its guidance", () => {
     const run = new Run();
 
-    run.send({ type: 'adhoc', prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' });
+    legacyPrompt(run.store.work, { prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' }, run.now);
     run.send({ type: 'start', workItemId: 1, guidance: 'Be brief.', choice: { harness: 'codex', model: { id: 'gpt-9' }, effort: 'high' } });
 
     expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries.at(-1)).toMatchObject({ text: 'You started it, in codex with GPT-9 · high, with guidance', detail: 'Be brief.' });
@@ -184,7 +185,7 @@ describe('History model', () => {
 
     // Claude, the harness the start runs in, holds it queued.
     run.waits = { claude: 'Claude is signed out.' };
-    run.send({ type: 'adhoc', prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' });
+    legacyPrompt(run.store.work, { prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' }, run.now);
     run.send({ type: 'start', workItemId: 1 });
     expect(run.store.work.workItem(1)?.status).toBe('queued');
     run.send({ type: 'change-start', workItemId: 1, playbook: null, guidance: 'Be brief.', choice: { effort: 'high' }, mode: null });
@@ -194,7 +195,7 @@ describe('History model', () => {
 
     // Once its session started, nothing changes.
     run.waits = {};
-    run.send({ type: 'adhoc', prompt: 'Fix the cache', repoRoot: 'D:/git/widgets' });
+    legacyPrompt(run.store.work, { prompt: 'Fix the cache', repoRoot: 'D:/git/widgets' }, run.now);
     run.send({ type: 'start', workItemId: 2 });
     expect(run.store.work.workItem(2)?.status).toBe('running');
     expect(run.send({ type: 'change-start', workItemId: 2, playbook: null, guidance: 'Be brief.', choice: null, mode: null })).toMatchObject({ refused: START_CHANGE_LATE });
@@ -204,7 +205,7 @@ describe('History model', () => {
   it("shows an ad-hoc work item's prompt, the edited one after an edited start, and no prompt for a playbook's or a new session", () => {
     const run = new Run();
 
-    run.send({ type: 'adhoc', prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' });
+    legacyPrompt(run.store.work, { prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' }, run.now);
     expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.prompt).toBe('Fix the <badge>');
 
     run.send({ type: 'start', workItemId: 1, prompt: 'Fix the <badge>\nin the inbox' });
@@ -218,14 +219,14 @@ describe('History model', () => {
     expect(historyView(approvedRun().history(), T0, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.prompt).toBeNull();
   });
 
-  it('titles an ad-hoc section by how the work item was made', () => {
+  it('titles a session work item\'s section Session, whether a typed prompt or New session made it', () => {
     const run = new Run();
 
-    run.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/git/widgets' });
+    legacyPrompt(run.store.work, { prompt: 'Fix the badge', repoRoot: 'D:/git/widgets' }, run.now);
     run.send({ type: 'new-session', repoRoot: 'D:/git/widgets' });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-9', shortId: 'feed1234' });
 
-    expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.title).toBe('Ad-hoc prompt');
+    expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.title).toBe('Session');
     expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.title).toBe('Session');
 
     // An earlier server's ticket report keeps the section's origin, and its entry hides the ticket's own field changes.

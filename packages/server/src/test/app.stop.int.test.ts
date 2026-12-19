@@ -3,7 +3,7 @@ import { Worker } from 'node:worker_threads';
 import { Store } from '../db/store.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
-import { useAppHome, noCli, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, noCli, temp, writeSettings, promptRow } from './appFixtures.js';
 import { testRoot } from './roots.js';
 
 useAppHome();
@@ -31,7 +31,7 @@ describe('stopping the server', () => {
     const app = await createServerApp({ contributions, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, snapshotWorker: script });
 
     // A change asks the worker for a build, which is still running when the stop begins.
-    app.services.flow.send({ type: 'adhoc', prompt: 'Build it', repoRoot: 'D:/scratch', start: false });
+    promptRow(app, 'Build it');
     await app.close();
 
     expect(events).toEqual(['worker ended', 'store closed']);

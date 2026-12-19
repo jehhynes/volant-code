@@ -92,14 +92,14 @@ describe('Change start…', () => {
 
 describe('Retry and Mark done', () => {
   const RETRY = { type: 'retry', workItemId: 4 } as const;
-  const failed = { id: 4, status: 'failed' as const, interactive: false };
+  const failed = { id: 4, status: 'failed' as const, session: false };
   const ended = { kind: 'setup' as const, state: 'ended' as const };
   const none = { latest: null, worktree: false, triage: null };
 
   it('queues a failed work item, triages one that failed at triage, and starts a standalone session again at once', () => {
     expect(retry({ item: failed, ...none }, RETRY)).toEqual({ changes: { next: 'queue' } });
     expect(retry({ item: failed, ...none, triage: { error: 'The classifier timed out.' } }, RETRY)).toEqual({ changes: { next: 'triage' } });
-    expect(retry({ item: { ...failed, interactive: true }, ...none, triage: { error: 'x' } }, RETRY)).toEqual({ changes: { next: 'start' } });
+    expect(retry({ item: { ...failed, session: true }, ...none, triage: { error: 'x' } }, RETRY)).toEqual({ changes: { next: 'start' } });
   });
 
   it('queues a blocked setup whatever stopped it, and refuses another blocked work item', () => {
@@ -142,13 +142,14 @@ describe('Retry and Mark done', () => {
 
 describe('Reopen', () => {
   const REOPEN = { type: 'reopen', workItemId: 4 } as const;
+  const ADHOC = { claimKey: null, source: 'adhoc' };
   const OPENED = { doneAt: null, doneReason: null, arrivedAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null };
 
   function records(change: Partial<ReopenRecords> = {}): ReopenRecords {
     return {
-      item: { id: 4, status: 'done', interactive: false, playbook: 'dev:develop', taskPrompt: null },
+      item: { id: 4, status: 'done', playbook: 'dev:develop', taskPrompt: null },
       ticketItems: [{ id: 4, status: 'done' }],
-      ticket: { claimKey: null },
+      ticket: { claimKey: null, source: 'github' },
       latest: { id: 's1', kind: 'task', state: 'idle', outcome: 'stopped' },
       task: { id: 's1', reports: ['stage', 'done', 'review', 'link'] },
       approval: null,
@@ -168,26 +169,28 @@ describe('Reopen', () => {
     expect(reopen(records({ approval: { state: 'none' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'finished' } } });
   });
 
-  it('waits for Start or triage without a task session, keeps an opened outcome, and runs a standalone session', () => {
+  it('waits for Start or triage without a task session, keeps an opened outcome, and runs a session work item', () => {
     expect(reopen(records({ latest: { id: 's1', kind: 'setup', state: 'ended', outcome: 'done' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'unstarted' } } });
-    expect(reopen(records({ item: { id: 4, status: 'done', interactive: false, playbook: null, taskPrompt: null }, latest: null, task: null }), REOPEN)).toEqual({
+    expect(reopen(records({ item: { id: 4, status: 'done', playbook: null, taskPrompt: null }, latest: null, task: null }), REOPEN)).toEqual({
       changes: { session: null, status: { status: 'triaging', ...OPENED }, reset: { dropApproval: false, reports: null } },
     });
     expect(reopen(records({ latest: { id: 's1', kind: 'task', state: 'idle', outcome: 'opened' } }), REOPEN)).toMatchObject({ changes: { session: null } });
-    expect(reopen(records({ item: { id: 4, status: 'done', interactive: true, playbook: null, taskPrompt: 'hi' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' } } });
+    expect(reopen(records({ item: { id: 4, status: 'done', playbook: null, taskPrompt: 'hi' }, ticket: ADHOC }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' } } });
+    // An earlier build's typed prompt marked done before its start has no task session, so it waits for Start, which runs its prompt.
+    expect(reopen(records({ item: { id: 4, status: 'done', playbook: null, taskPrompt: 'hi' }, ticket: ADHOC, latest: null, task: null }), REOPEN)).toMatchObject({ changes: { status: { status: 'unstarted' } } });
   });
 
   it('restores a standalone session’s kept review first: in review after its turn, held by a turn under way', () => {
-    const standalone = { id: 4, status: 'done' as const, interactive: true, playbook: null, taskPrompt: 'hi' };
+    const standalone = { id: 4, status: 'done' as const, playbook: null, taskPrompt: 'hi' };
 
-    expect(reopen(records({ item: standalone, approval: { state: 'kept' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'in-review' }, reset: { dropApproval: false } } });
-    expect(reopen(records({ item: standalone, approval: { state: 'kept' }, latest: { id: 's1', kind: 'task', state: 'running', outcome: null } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' }, approval: 'pending' } });
-    expect(reopen(records({ item: standalone, approval: { state: 'none' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' }, reset: { dropApproval: true } } });
+    expect(reopen(records({ item: standalone, ticket: ADHOC, approval: { state: 'kept' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'in-review' }, reset: { dropApproval: false } } });
+    expect(reopen(records({ item: standalone, ticket: ADHOC, approval: { state: 'kept' }, latest: { id: 's1', kind: 'task', state: 'running', outcome: null } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' }, approval: 'pending' } });
+    expect(reopen(records({ item: standalone, ticket: ADHOC, approval: { state: 'none' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' }, reset: { dropApproval: true } } });
   });
 
   it('drops a settled review, closing the review gate, and lets the latest task session report review where it reports done', () => {
     const gated = new Map<string, Pick<Playbook, 'kind' | 'name'> & { reviewBeforeDone?: true }>([...PLAYBOOKS, ['dev:gated', { kind: 'task' as const, name: 'dev:gated', reviewBeforeDone: true as const }]]);
-    const item = (playbook: string | null) => ({ id: 4, status: 'done' as const, interactive: false, playbook, taskPrompt: null });
+    const item = (playbook: string | null) => ({ id: 4, status: 'done' as const, playbook, taskPrompt: null });
     // An approved follow-up offers no review.
     const followUp = { id: 's2', reports: ['stage', 'worktree', 'done', 'link'] };
 
@@ -206,9 +209,9 @@ describe('Reopen', () => {
   });
 
   it('refuses an open work item, an earlier one of its ticket, a claimed ticket and an unknown work item', () => {
-    expect(reopen(records({ item: { id: 4, status: 'blocked', interactive: false, playbook: 'dev:develop', taskPrompt: null } }), REOPEN)).toEqual({ refused: 'The work item is not done.' });
+    expect(reopen(records({ item: { id: 4, status: 'blocked', playbook: 'dev:develop', taskPrompt: null } }), REOPEN)).toEqual({ refused: 'The work item is not done.' });
     expect(reopen(records({ ticketItems: [{ id: 4, status: 'done' }, { id: 7, status: 'done' }] }), REOPEN)).toEqual({ refused: 'Only the latest work item of a ticket with no open work item can be reopened.' });
-    expect(reopen(records({ ticket: { claimKey: 'assignment-1' } }), REOPEN)).toEqual({ refused: "Another session claims the ticket's assignment." });
+    expect(reopen(records({ ticket: { claimKey: 'assignment-1', source: 'github' } }), REOPEN)).toEqual({ refused: "Another session claims the ticket's assignment." });
     expect(reopen(records({ item: null, ticket: null }), REOPEN)).toEqual({ refused: 'Unknown work item 4.' });
   });
 });

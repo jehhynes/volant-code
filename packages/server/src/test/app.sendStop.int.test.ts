@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { useTempDir, RULE } from '../conversation/test/conversationFixtures.js';
-import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, promptRow, routeOf, temp, writeSettings } from './appFixtures.js';
 import { testRoot } from './roots.js';
 import { useServicesHome, deferred, fakeRunner } from './servicesFixtures.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
@@ -79,7 +79,7 @@ describe('Stop while a message is being sent, through the page with the snapshot
     const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     closers.push(() => store.close());
-    app.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: temp.home, start: true });
+    promptRow(app, 'held', { repoRoot: temp.home, start: true });
     await app.activity.settled();
     store.sessions.updateSession('s1', { harnessRecord: heldRecord(true), launchId: 'launch-1', state: 'idle', nativeSessionId: 's1-native' });
 

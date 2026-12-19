@@ -554,6 +554,7 @@ describe('Store', () => {
       UPDATE workItems SET model = '"default"', startChoice = '{"harness":"claude","model":"default","effort":"high"}' WHERE id = ${id};
       DROP TABLE changeIntents;
       DROP TABLE sessionCredentials;
+      ALTER TABLE workItems ADD COLUMN interactive INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE states ADD COLUMN body TEXT;
       ALTER TABLE states ADD COLUMN turnEnded INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE states ADD COLUMN seenAt INTEGER;
@@ -583,7 +584,7 @@ describe('Store', () => {
     store.close();
 
     const raw = new DatabaseSync(path);
-    raw.exec(`DROP TABLE sessionCredentials; ${MESSAGES_BEFORE_141} PRAGMA user_version = 138;`);
+    raw.exec(`DROP TABLE sessionCredentials; ALTER TABLE workItems ADD COLUMN interactive INTEGER NOT NULL DEFAULT 0; ${MESSAGES_BEFORE_141} PRAGMA user_version = 138;`);
     raw.close();
 
     Store.open(path).close();
@@ -791,6 +792,45 @@ describe('Store', () => {
     store.close();
   });
 
+  it('migrates a database at version 151 to 152: New session task sessions offer review and done, other ad-hoc sessions keep their offers, and the interactive flag is gone', () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 151, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 151 - FIRST_VERSION).join(' ')}`);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, project, repoRoot) VALUES (1, 'adhoc', '1', 'New session', '', 1, 0, 'p', 'D:/a'), (2, 'adhoc', '2', 'Fix it', '', 1, 0, 'p', 'D:/a');
+      INSERT INTO workItems (id, ticketId, status, createdAt, interactive) VALUES (1, 1, 'running', 1, 1), (2, 2, 'running', 1, 0), (3, 2, 'done', 1, 0);
+      DELETE FROM workItems WHERE id = 3;
+      INSERT INTO approvals (workItemId, prompt, summary, state, approved) VALUES (2, '/publish', 'S', 'none', 1);
+      INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released, reports) VALUES
+        ('s1', 1, 'task', 'claude', 'D:/a', 'ended', 1, 1, 1, 'stage,worktree,link'),
+        ('s2', 1, 'task', 'claude', 'D:/a', 'idle', 2, 2, 0, ''),
+        ('s3', 1, 'task', 'claude', 'D:/a', 'idle', 3, 3, 0, 'stage,done,link'),
+        ('s4', 2, 'task', 'codex', 'D:/a', 'idle', 1, 1, 0, 'stage,worktree,done,link');
+      INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released, reports, parentId) VALUES ('c1', 1, 'child', 'codex', 'D:/a', 'idle', 1, 1, 0, 'link', 's3');`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(version(path)).toBe(SCHEMA_VERSION);
+    expect(['s1', 's2', 's3', 'c1', 's4'].map((id) => store.sessions.session(id)!.reports)).toEqual([
+      ['stage', 'worktree', 'link', 'done', 'review'],
+      ['done', 'review'],
+      ['stage', 'done', 'link', 'review'],
+      // A child keeps its offers, and an ad-hoc item's approved follow-up offers no review.
+      ['link'],
+      ['stage', 'worktree', 'done', 'link'],
+    ]);
+    expect(store.work.workItem(1)).not.toHaveProperty('interactive');
+    expect(store.work.approval(2)?.approved).toBe(true);
+    // The work items' AUTOINCREMENT counter is kept, so a deleted work item's ID is not used again.
+    expect(store.work.insertWorkItem({ ticketId: 1, playbook: null, status: 'done', createdAt: 2 } as never).id).toBe(4);
+    store.close();
+
+    const after = new DatabaseSync(path);
+    expect(after.prepare("SELECT COUNT(*) AS columns FROM pragma_table_info('workItems') WHERE name = 'interactive'").get()).toEqual({ columns: 0 });
+    after.close();
+  });
+
   it('rolls a migration back, leaving the database at the version before it, when a row then references a missing one, as foreign keys are off while it runs', () => {
     const path = join(dir, 'volant.db');
 
@@ -852,7 +892,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 151. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 152. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -868,8 +908,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 151. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [152, 'The database is schema version 152, and this build needs version 151. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 152. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [153, 'The database is schema version 153, and this build needs version 152. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -891,7 +931,7 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 151\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 152\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);

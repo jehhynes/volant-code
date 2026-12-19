@@ -82,10 +82,6 @@ export function updateRow<T, R>(
 export interface DoneSearchEntry {
   id: number;
   playbook: string | null;
-  /** Whether it has a task prompt. */
-  prompted: boolean;
-  /** Whether it is a standalone session. */
-  interactive: boolean;
   /** Whether it is its ticket's first work item. */
   first: boolean;
   /** The operator's name for it, or null. */
@@ -146,7 +142,6 @@ const WORK_ITEM: Columns<WorkItem> = {
   guidance: optionalText,
   // A harness ID, which the harness registry resolves; an unregistered one still reads, so it is not checked here.
   harness: optionalText,
-  interactive: flag,
   startRequested: flag,
   titleOrigin: optional(oneOf<NonNullable<WorkItem['titleOrigin']>>({ 'harness-manual': true, 'harness-auto': true, generated: true })),
   lastHarnessName: optionalText,
@@ -255,8 +250,6 @@ export function decodeDoneSearchEntry(row: StoredRow): DoneSearchEntry {
   return {
     id: read(number, 'workItems', 'id'),
     playbook: read(optionalText, 'workItems', 'playbook'),
-    prompted: read(flag, 'workItems', 'prompted'),
-    interactive: read(flag, 'workItems', 'interactive'),
     first: read(flag, 'workItems', 'first'),
     name: read(optionalText, 'workItems', 'name'),
     ticket: {
@@ -373,7 +366,7 @@ export class WorkQueries {
     );
     this.#pinnedWorkItems = db.prepare('SELECT id FROM workItems WHERE pinnedAt IS NOT NULL ORDER BY pinnedAt, id');
     this.#doneSearchEntries = db.prepare(
-      `SELECT w.id, w.playbook, w.taskPrompt IS NOT NULL AS prompted, w.interactive, w.name,
+      `SELECT w.id, w.playbook, w.name,
         w.id = (SELECT MIN(f.id) FROM workItems f WHERE f.ticketId = w.ticketId) AS first,
         t.title, t.source, t.sourceKey, t.adhocKey,
         (SELECT json_group_array(b.branch) FROM (SELECT branch FROM worktrees WHERE ticketId = w.ticketId AND branch IS NOT NULL ORDER BY linkedAt DESC, id DESC) b) AS branches,

@@ -45,8 +45,8 @@ function adapter(batchBytes: number, screen: ClaudeConversationDeps['screen'] = 
     {
       store: {
         sessions: { session: (sessionId) => sessions.get(sessionId) ?? null },
-        // An ad-hoc work item, whose titles Claude Code names.
-        work: { workItem: (id) => (id === 1 ? ({ id: 1, ticketId: 1, interactive: true } as WorkItem) : null), ticket: (id) => (id === 1 ? ({ id: 1, source: 'adhoc' } as Ticket) : null) },
+        // A session work item, whose titles Claude Code names.
+        work: { workItem: (id) => (id === 1 ? ({ id: 1, ticketId: 1, playbook: null } as WorkItem) : null), ticket: (id) => (id === 1 ? ({ id: 1, source: 'adhoc' } as Ticket) : null) },
         conversations,
       },
       transcripts: new ClaudeTranscripts(join(dir, 'projects'), batchBytes),

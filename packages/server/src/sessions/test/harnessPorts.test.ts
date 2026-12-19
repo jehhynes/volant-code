@@ -53,6 +53,14 @@ describe('resumeLaunch', () => {
 
     expect(adhoc.store.sessions.session(claude.sessionId)).toMatchObject({ launched: 'claude-set' });
   });
+
+  it('resumes a session work item with no name, as it started', () => {
+    const h = new Rig();
+    const start = startOf(h.act({ type: 'new-session', repoRoot: 'D:/scratch', prompt: 'Hello' }));
+
+    expect(start.name).toBe('');
+    expect(resumed(h, start.sessionId)).toMatchObject({ name: '', contract: 'contract' });
+  });
 });
 
 describe('harnessDefects', () => {

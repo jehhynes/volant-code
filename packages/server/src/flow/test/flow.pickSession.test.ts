@@ -94,7 +94,9 @@ describe('a reply in an earlier session (pick-session)', () => {
     const standalone = new Rig();
     const two = replaced(standalone);
 
-    standalone.store.work.updateWorkItem(1, { interactive: true });
+    // A session work item: an ad-hoc ticket's work item with no playbook.
+    standalone.store.work.updateTicket(1, { source: 'adhoc' });
+    standalone.store.work.updateWorkItem(1, { playbook: null });
     standalone.store.sessions.updateSession(two.first, { state: 'failed', stateDetail: 'overloaded', released: false });
     standalone.act({ type: 'pick-session', workItemId: 1, sessionId: two.first });
     expect(standalone.item(1)).toMatchObject({ status: 'blocked', error: 'The turn failed: overloaded.' });

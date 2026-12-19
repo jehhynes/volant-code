@@ -1012,18 +1012,17 @@
             {
               "key": "1:1",
               "at": 1791378000000,
-              "category": "you",
-              "icon": "add",
-              "text": "You created a new session",
+              "category": "session",
+              "icon": "terminal",
+              "text": "Work item created: Running",
               "lines": [
-                "Work item created: Queued",
-                "Task session starting in D:/git/app",
-                "Status: Queued → Running"
+                "Title from: — → the first message",
+                "Task session starting in D:/git/app"
               ],
               "detail": null,
               "shortId": "abc12345",
               "links": [],
-              "tone": "accent",
+              "tone": null,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1107,16 +1106,14 @@
             {
               "key": "1:t",
               "at": 1791378000000,
-              "category": "you",
-              "icon": "add",
-              "text": "You created a new session",
-              "lines": [
-                "Volant Code first saw the ticket, assigned to you"
-              ],
+              "category": "ticket",
+              "icon": "issues",
+              "text": "Volant Code first saw the ticket, assigned to you",
+              "lines": [],
               "detail": null,
               "shortId": null,
               "links": [],
-              "tone": "accent",
+              "tone": null,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1420,7 +1417,7 @@
         {
           "key": "w3",
           "workItemId": 3,
-          "title": "Ad-hoc prompt",
+          "title": "Session",
           "status": "Queued",
           "tone": null,
           "facts": [

@@ -38,7 +38,7 @@ async function asking(answering?: (line: Record<string, unknown>, holder: Return
     {
       store: {
         sessions: { session: () => leg.stored() },
-        work: { workItem: () => ({ id: 1, ticketId: 1, interactive: true }) as WorkItem, ticket: () => ({ id: 1, source: 'adhoc' }) as Ticket },
+        work: { workItem: () => ({ id: 1, ticketId: 1, playbook: null }) as WorkItem, ticket: () => ({ id: 1, source: 'adhoc' }) as Ticket },
         conversations,
       },
       transcripts: new ClaudeTranscripts(join(dir, 'projects')),

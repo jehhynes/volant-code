@@ -57,7 +57,7 @@ describe('standalone sessions on the page', () => {
     /** A standalone session with a Code Mode session. */
     const standalone = (sessionId: string, status = 'running') => {
       const ticket = store.work.insertTicket({ project: 'p', source: 'adhoc', sourceKey: sessionId, ref: `#${sessionId}`, sourceId: null, title: 'New session', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' });
-      const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status, createdAt: NOW, interactive: true } as never);
+      const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status, createdAt: NOW } as never);
       const one = session({ id: sessionId, workItemId: workItem.id, cwd: 'D:/w12', harnessRecord: heldRecord(true), nativeSessionId: `n-${sessionId}`, state: 'idle' });
 
       store.sessions.insertSession(one as StoredSession);

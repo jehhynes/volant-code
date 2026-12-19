@@ -11,7 +11,6 @@ import type { Session, WorkItemStatus } from '@volant/domain/model';
 import type { HarnessSessionView, WaitKind } from '@volant/domain/contract/harness';
 import { factLine } from '@volant/domain/transitions/facts';
 import { builtInSource } from '@volant/domain/sources/builtInSources';
-import { adhocLabel } from '@volant/domain/list/group';
 import { DONE_WORDS } from '@volant/shared/list/marks';
 import { reportTools } from '@volant/domain/reports/reports';
 import type { Registry } from '@volant/shared/registry';
@@ -116,7 +115,6 @@ export const STATUS_WORDS: Record<WorkItemStatus, string> = {
 };
 
 /** An ad-hoc work item's section title, by how it was made; only an earlier server registered sessions. */
-const ADHOC_SECTIONS: Record<ReturnType<typeof adhocLabel>, string> = { 'ad-hoc': 'Ad-hoc prompt', registered: 'Registered session', session: 'Session' };
 
 /** The statuses an earlier server logged, by the status that replaced them. */
 const EARLIER_STATUSES: Readonly<Record<string, WorkItemStatus>> = { 'awaiting-approval': 'in-review' };
@@ -679,7 +677,7 @@ export function historyView(history: TicketHistory, now: number, harnesses: Hist
   const waiting = waitingTimes(history, builder, now);
   const sections: Section[] = history.workItems.map((item) => {
     // A moved ticket's ad-hoc work item is its first, because an ad-hoc ticket has one.
-    const playbook = item.playbook ?? (builtInSource(ticket.source)?.originLabels === true || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? ADHOC_SECTIONS[adhocLabel(item)] : 'No playbook yet');
+    const playbook = item.playbook ?? (builtInSource(ticket.source)?.sessions === true || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? 'Session' : 'No playbook yet');
     const facts = [`Created ${timeText(item.createdAt, now)}`];
 
     if (item.doneAt !== null) {

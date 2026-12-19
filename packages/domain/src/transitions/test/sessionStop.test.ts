@@ -67,7 +67,7 @@ describe('Stop', () => {
 describe('a stop result', () => {
   const SUCCEEDED = { type: 'stop-succeeded', sessionId: 's1', reason: 'operator' } as const;
   const FAILED = { type: 'stop-failed', sessionId: 's1', reason: 'operator', message: 'no such pane' } as const;
-  const ENDED = { state: 'ended', released: true, releasing: false, question: null, stateAt: NOW, endedAt: NOW };
+  const ENDED = { state: 'ended', released: true, releasing: false, question: null, stateAt: NOW, stateDetail: null, endedAt: NOW };
 
   it("ends the session and blocks its work item as stopped by the operator, or returns it to the approval it waited on", () => {
     expect(stopSucceeded({ session: session(), item: item(), approval: null }, SUCCEEDED, NOW)).toEqual({

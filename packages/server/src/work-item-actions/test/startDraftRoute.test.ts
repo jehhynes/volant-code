@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Rig, issue, playbooks } from '../../flow/test/flowRig.js';
+import { legacyPrompt } from '../../test/legacyPrompt.js';
 import { startDraft } from '../startDraftRoute.js';
 import type { StartDraftDeps } from '../startDraftRoute.js';
 
@@ -28,11 +29,11 @@ describe('start-draft', () => {
 
   it("gives an ad-hoc work item its own choice and mode and no playbook, refuses a playbook it cannot run, and answers a started work item for New session in this work item…", () => {
     const h = new Rig();
-    h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch', harness: 'codex', effort: 'low', start: false });
+    h.store.work.updateWorkItem(legacyPrompt(h.store.work, { prompt: 'Write hello.txt', repoRoot: 'D:/scratch', harness: 'codex' }, h.now), { effort: 'low' });
 
     expect(h.item(1).status).toBe('unstarted');
     expect(startDraft(deps(h), 1, null)).toEqual({ playbook: null, playbooks: [], own: { harness: 'codex', effort: 'low' }, mode: null, startChoice: null, guidance: null, prompt: null });
-    h.act({ type: 'adhoc', prompt: 'Write bye.txt', repoRoot: 'D:/scratch', harness: 'claude', mode: 'structured', start: false });
+    h.store.work.updateWorkItem(legacyPrompt(h.store.work, { prompt: 'Write bye.txt', repoRoot: 'D:/scratch', harness: 'claude' }, h.now), { mode: 'structured' });
     expect(startDraft(deps(h), 2, null)).toMatchObject({ own: { harness: 'claude' }, mode: 'structured' });
 
     const t = new Rig();

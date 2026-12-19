@@ -570,7 +570,7 @@ export interface ResumeLaunch {
   label: string;
   /** The session's report contract. */
   contract: string;
-  /** The session's name, which a promptless session's fresh start takes; empty for an interactive work item. */
+  /** The session's name, which a promptless session's fresh start takes; empty for a session work item. */
   name: string;
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { Rig, issue, settings } from './flowRig.js';
+import { legacyPrompt } from '../../test/legacyPrompt.js';
 
 type Start = Extract<FlowAction, { type: 'start-session' }>;
 
@@ -19,7 +20,7 @@ function switching(mode: 'terminal' | 'structured'): Rig {
 
 /** An ad-hoc task in `harness` waiting for Start, with `mode` kept for its next session; returns its work item. */
 function waiting(h: Rig, harness: string, mode: 'terminal' | 'structured' | null): number {
-  h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch', start: false, harness });
+  legacyPrompt(h.store.work, { prompt: 'Write hello.txt', repoRoot: 'D:/scratch', harness }, h.now);
   h.store.work.updateWorkItem(1, { mode });
   return 1;
 }

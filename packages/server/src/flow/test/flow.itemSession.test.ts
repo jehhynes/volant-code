@@ -5,6 +5,7 @@ import type { FlowAction } from '../flow.js';
 import { Rig, issue, playbooks, settings } from './flowRig.js';
 import { IN_TURN_AGAIN, ITEM_SESSION_STATUS } from '../../../../domain/src/transitions/workItemCommands.js';
 import { heldRecord, threadRecord } from '../../../../domain/src/harnesses/test/harnesses.js';
+import { legacyPrompt } from '../../test/legacyPrompt.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions.map((action) => action.type)).toEqual([type]);
@@ -79,8 +80,8 @@ describe("New session in this work item… in a work item", () => {
 
     expect(other).toMatchObject({ harness: 'claude', harnessRecord: heldRecord(false), cwd: 'D:/scratch' });
     expect(h.store.sessions.sessionsFor(1).map((one) => one.harness)).toEqual(['codex', 'codex', 'claude']);
-    // The conversation stays a conversation: no done report, as its first session.
-    expect(h.store.sessions.session(other.sessionId)!.reports).not.toContain('done');
+    // The conversation stays a session work item, offered review and done as its first session.
+    expect(h.store.sessions.session(other.sessionId)!.reports).toEqual(expect.arrayContaining(['done', 'review']));
   });
 
   it("starts in the chosen model; with Default, in the playbook's model only in the playbook's harness, else in the harness's setting", () => {
@@ -354,8 +355,8 @@ describe("New session in this work item… in a work item", () => {
     expect(h.send({ type: 'item-session', workItemId: 1, prompt: '   ' })).toEqual({ actions: [], refused: 'Write the first message of the new conversation.' });
     expect(h.store.sessions.sessionsFor(1)).toHaveLength(2);
 
-    h.act({ type: 'adhoc', prompt: 'First', repoRoot: 'D:/scratch' });
-    h.act({ type: 'adhoc', prompt: 'Second', repoRoot: 'D:/scratch' });
+    legacyPrompt(h.store.work, { prompt: 'First', repoRoot: 'D:/scratch' }, h.now);
+    legacyPrompt(h.store.work, { prompt: 'Second', repoRoot: 'D:/scratch' }, h.now);
     only(h.act({ type: 'start', workItemId: 2 }), 'start-session');
     h.act({ type: 'start', workItemId: 3 });
     expect(h.item(3).status).toBe('queued');

@@ -40,7 +40,7 @@ async function handoffWorld() {
   const folder = join(home, 'widgets');
 
   mkdirSync(folder);
-  h.services.flow.send({ type: 'adhoc', prompt: 'Add a retry to the upload.', repoRoot: folder, start: true });
+  h.services.flow.send({ type: 'new-session', prompt: 'Add a retry to the upload.', repoRoot: folder });
   await h.activity.settled();
 
   const first = h.store.sessions.sessionsFor(1)[0]!;

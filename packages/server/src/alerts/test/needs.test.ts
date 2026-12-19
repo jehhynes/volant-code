@@ -54,6 +54,7 @@ function item(id: number, status: WorkItemView['status'], patch: Partial<WorkIte
     doneReason: null,
     comments: [],
     moved: false,
+    session: false,
     approvalSends: false,
     reopenable: false,
     playbookChoices: [],

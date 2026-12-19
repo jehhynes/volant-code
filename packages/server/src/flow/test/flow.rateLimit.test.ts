@@ -311,7 +311,7 @@ describe('a held session at a limit', () => {
 describe('the end of a wait nothing will continue', () => {
   it('stops waiting when the work item becomes done, so its app-server thread or held session is released', () => {
     const h = new Rig({ settings: settings({ harness: 'codex' }) });
-    const action = h.act({ type: 'adhoc', prompt: 'Do work', repoRoot: 'D:/scratch', start: true })[0] as Extract<FlowAction, { type: 'start-session' }>;
+    const action = h.act({ type: 'new-session', prompt: 'Do work', repoRoot: 'D:/scratch' })[0] as Extract<FlowAction, { type: 'start-session' }>;
 
     h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: 'thread-1', shortId: 'thread-1' });
     h.act({ type: 'state-observed', sessionId: action.sessionId, state: 'failed', detail: 'rate_limit', limit: USAGE });

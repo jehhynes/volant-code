@@ -10,7 +10,7 @@ import { CONTRACT, QUESTION_REPORTS, FINISH, BOTH, only } from './flowFixtures.j
 describe('sessions', () => {
   it.each([true, false])('sets a pending-start warning and clears only its own warning on failure: %s', matching => {
     const h = new Rig();
-    const start = only(h.act({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/scratch', start: true }), 'start-session');
+    const start = only(h.act({ type: 'new-session', prompt: 'Do it', repoRoot: 'D:/scratch' }), 'start-session');
     h.act({ type: 'session-start-pending', sessionId: start.sessionId, message: 'Unconfirmed start' });
     expect(h.store.sessions.session(start.sessionId)?.stateDetail).toBe('Unconfirmed start');
     expect(h.item(start.workItemId).warning).toBe('Unconfirmed start');
@@ -548,7 +548,7 @@ describe('sessions', () => {
     const h = new Rig();
     h.triaged(h.poll(issue('7'))[0], 'dev:question');
     h.act({ type: 'mark-done', workItemId: 1 });
-    const sessionId = h.started(h.act({ type: 'adhoc', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo', start: true })[0]);
+    const sessionId = h.started(h.act({ type: 'new-session', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo' })[0]);
     h.store.work.updateWorkItem(h.store.sessions.session(sessionId)!.workItemId, { playbook: 'dev:develop' });
     h.act({ type: 'claim', sessionId, source: 'github', sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url: 'https://github.com/acme/widgets/issues/7', key: 'issue:assignment-1', release: false, assigned: true });
 
@@ -592,7 +592,7 @@ describe('sessions', () => {
   it('runs an ad-hoc task’s approved prompt in its chosen folder after it reports a worktree', () => {
     const h = new Rig();
     const repoRoot = 'D:/repo';
-    const session = h.started(only(h.act({ type: 'adhoc', prompt: 'Prepare the change', repoRoot, start: true }), 'start-session'));
+    const session = h.started(only(h.act({ type: 'new-session', prompt: 'Prepare the change', repoRoot }), 'start-session'));
     h.report(session, { kind: 'worktree', path: 'D:/wt/change', branch: 'change' });
     expect(h.store.work.worktreesFor(1)[0]?.path).toBe('D:/wt/change');
     h.report(session, { kind: 'review', prompt: '/publish', summary: null, report: null });

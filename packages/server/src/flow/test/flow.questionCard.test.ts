@@ -97,16 +97,33 @@ describe('a turn that ends with an unanswered question card', () => {
     h.store.close();
   });
 
-  it('settles as before for a standalone session, a report, an unassigned ticket, or a server that reads no cards', () => {
-    // A standalone session stays open between turns and shows no question.
+  it('settles once a child finishes after the idle release ended a parent that asked in a card, clearing the card as a roster loss does', () => {
+    const h = rig();
+    const parent = heldTask(h);
+    const child = h.started(h.send({ type: 'child-start', sessionId: parent, prompt: 'Review.', harness: 'codex', label: 'Codex' }).actions[0], 'c1short');
+
+    h.questionCards.add(parent);
+    h.act({ type: 'state-observed', sessionId: parent, state: 'idle', detail: null });
+    expect([h.store.sessions.session(parent)?.stateDetail, h.status(1)]).toEqual([QUESTION_CARD, 'running']);
+    h.act({ type: 'stop-succeeded', sessionId: parent, reason: 'release' });
+    expect(h.store.sessions.session(parent)).toMatchObject({ state: 'ended', stateDetail: null });
+    expect(h.status(1)).toBe('running');
+
+    // The child's end settles it as a run that ended without its report: dev:question offers review.
+    h.act({ type: 'state-observed', sessionId: child, state: 'idle', detail: null });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without reporting review.' });
+  });
+
+  it('settles as before for a report, an unassigned ticket, or a server that reads no cards, and waits on a session work item\'s card too', () => {
+    // A session work item, open between turns, waits on its card's answer.
     const standalone = rig();
     const conversation = standalone.act({ type: 'new-session', repoRoot: 'D:/folder' })[0] as Extract<FlowAction, { type: 'start-session' }>;
     standalone.act({ type: 'session-started', sessionId: conversation.sessionId, nativeSessionId: 'n', shortId: 'n-short', launchId: 'launch-1' });
     standalone.questionCards.add(conversation.sessionId);
     standalone.act({ type: 'state-observed', sessionId: conversation.sessionId, state: 'running', detail: null });
     standalone.act({ type: 'state-observed', sessionId: conversation.sessionId, state: 'idle', detail: null });
-    expect(standalone.store.sessions.session(conversation.sessionId)?.stateDetail).toBeNull();
-    expect(markOf(row(standalone))).toBe('idle');
+    expect(standalone.store.sessions.session(conversation.sessionId)?.stateDetail).toBe(QUESTION_CARD);
+    expect([standalone.status(1), markOf({ ...row(standalone), session: true })]).toEqual(['running', 'question']);
     standalone.store.close();
 
     // A review report decides the turn.

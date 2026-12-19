@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer as createNetServer } from 'node:net';
+import { sendLegacyPrompt } from './legacyPrompt.js';
 import { delimiter, join } from 'node:path';
 import { MARKER_MS, MARKER_SETTLE_MS, MARKER_WATCH_RETRY_MS, conversationRules, markerState, projectSlug, readMarkers, heldRecord } from '@volant/claude';
 import type { RosterEntry, Exec, ExecResult } from '@volant/claude';
@@ -375,8 +376,8 @@ describe('Services', () => {
     const codexAppServer = fakeRunner({ reconcile: settles('codexAppServer') });
     const { store, services, activity } = setup(config(), () => T0, { codeMode, codexAppServer });
 
-    services.flow.send({ type: 'adhoc', prompt: 'Claude work', repoRoot: 'D:/git/widgets', start: true, harness: 'claude' });
-    services.flow.send({ type: 'adhoc', prompt: 'Codex work', repoRoot: 'D:/git/widgets', start: true, harness: 'codex' });
+    services.flow.send({ type: 'new-session', prompt: 'Claude work', repoRoot: 'D:/git/widgets', harness: 'claude' });
+    services.flow.send({ type: 'new-session', prompt: 'Codex work', repoRoot: 'D:/git/widgets', harness: 'codex' });
     await activity.settled();
     // The server stopped before either start returned: the Claude session keeps the IDs stored before its spawn, and the Codex one the thread ID and
     // short ID its runner stores together once the daemon creates the thread.
@@ -400,8 +401,8 @@ describe('Services', () => {
     const codeMode = fakeRunner();
     const { store, services, activity } = setup(config({ concurrency: 1 }), () => T0, { codeMode });
 
-    services.flow.send({ type: 'adhoc', prompt: 'First', repoRoot: 'D:/git/widgets', start: true });
-    services.flow.send({ type: 'adhoc', prompt: 'Second', repoRoot: 'D:/git/widgets', start: true });
+    sendLegacyPrompt(store, services.flow, { prompt: 'First', repoRoot: 'D:/git/widgets', start: true }, T0);
+    sendLegacyPrompt(store, services.flow, { prompt: 'Second', repoRoot: 'D:/git/widgets', start: true }, T0);
     await activity.settled();
     expect(codeMode.starts).toEqual(['s1']);
     expect(store.work.workItem(2)).toMatchObject({ status: 'queued' });
@@ -421,10 +422,12 @@ describe('Services', () => {
     const codexAppServer = fakeRunner();
     const { store, services, activity } = setup(config({ concurrency: 3 }), () => T0, { codeMode, codexAppServer });
 
-    services.flow.send({ type: 'adhoc', prompt: 'Claude work', repoRoot: 'D:/git/widgets', start: true, harness: 'claude' });
-    services.flow.send({ type: 'adhoc', prompt: 'Codex work', repoRoot: 'D:/git/widgets', start: true, harness: 'codex' });
-    services.flow.send({ type: 'adhoc', prompt: 'Held work', repoRoot: 'D:/git/widgets', start: true, harness: 'claude' });
+    services.flow.send({ type: 'new-session', prompt: 'Claude work', repoRoot: 'D:/git/widgets', harness: 'claude' });
+    services.flow.send({ type: 'new-session', prompt: 'Codex work', repoRoot: 'D:/git/widgets', harness: 'codex' });
+    services.flow.send({ type: 'new-session', prompt: 'Held work', repoRoot: 'D:/git/widgets', harness: 'claude' });
     await activity.settled();
+    // Work items of a playbook, which a session that ends without its report blocks; a session work item's stays open.
+    for (const id of [1, 2]) store.work.updateWorkItem(id, { playbook: 'dev:develop' });
     // A database an earlier server left: a session it ran with claude --bg and one with codex exec, beside a held one.
     store.sessions.updateSession('s1', { harnessRecord: null, launchId: null });
     store.sessions.updateSession('s2', { harnessRecord: null });
@@ -891,8 +894,8 @@ describe('follow-up actions of a turn end during a failed restart onto a new bui
     const held = fakeRunner();
     const { services, activity, store } = setup(config({ concurrency: 1 }), () => T0, { codeMode: held });
 
-    services.flow.send({ type: 'adhoc', prompt: 'first', repoRoot: 'D:/git/widgets', start: true });
-    services.flow.send({ type: 'adhoc', prompt: 'second', repoRoot: 'D:/git/widgets', start: true });
+    sendLegacyPrompt(store, services.flow, { prompt: 'first', repoRoot: 'D:/git/widgets', start: true }, T0);
+    sendLegacyPrompt(store, services.flow, { prompt: 'second', repoRoot: 'D:/git/widgets', start: true }, T0);
     await activity.settled();
     expect(held.starts).toEqual(['s1']);
     expect(store.work.workItemsWithStatus('queued')).toHaveLength(1);

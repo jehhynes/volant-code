@@ -2184,7 +2184,7 @@
         "ticket": "adhoc 22",
         "sourceKind": "adhoc",
         "url": "",
-        "playbook": "ad-hoc",
+        "playbook": "session",
         "standIn": true,
         "links": [],
         "returned": 0,
@@ -2322,7 +2322,7 @@
         ],
         "main": "Start",
         "opens": [],
-        "search": "Issue <22> · adhoc 22 · ad-hoc · Not started",
+        "search": "Issue <22> · adhoc 22 · session · Not started",
         "band": null,
         "questions": 0,
         "history": {
