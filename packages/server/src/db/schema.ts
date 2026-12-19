@@ -478,6 +478,13 @@ export const MIGRATIONS: readonly string[] = [
   // 154: `workItems.titleOrigin` takes `session`, the title `session new` gave, which an older build cannot read; the version alone changes, so
   // that build refuses the database whole instead of failing on such a work item.
   '',
+  // 155: the name a session's reply gives it with a `[title: …]` line. A work item named by a Codex thread name, which earlier servers took as a
+  // name given in the harness though Codex gives one itself, takes it as the harness's own title, so its session's title line replaces it; one a
+  // Claude session ran in keeps it, as a Claude /rename may have given it.
+  `ALTER TABLE sessions ADD COLUMN title TEXT;
+  UPDATE workItems SET titleOrigin = 'harness-auto' WHERE titleOrigin = 'harness-manual'
+    AND EXISTS (SELECT 1 FROM sessions s WHERE s.workItemId = workItems.id AND s.kind = 'task' AND s.harness = 'codex')
+    AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.workItemId = workItems.id AND s.kind = 'task' AND s.harness = 'claude');`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -704,6 +711,7 @@ export const SCHEMA = `
     parentId TEXT REFERENCES sessions(id) ON DELETE CASCADE,
     permissionMode TEXT,
     name TEXT,
+    title TEXT,
     CHECK ((kind = 'child') = (parentId IS NOT NULL))
   );
   CREATE INDEX sessionsByWorkItem ON sessions (workItemId);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reportTools } from '../../reports/reports.js';
-import { TRIAGE_VARIABLES, render, renderTaskPrompt, sessionContract, sessionPrompt, templateError, triagePrompt } from '../template.js';
+import { TITLE_RULE, TRIAGE_VARIABLES, render, renderTaskPrompt, sessionContract, sessionPrompt, templateError, triagePrompt } from '../template.js';
 
 describe('render', () => {
   it('replaces variables, with or without inner spaces, and does not re-scan values', () => {
@@ -32,6 +32,15 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
     expect(lines(sessionContract('s-2', 'R', ['link', 'review', 'done', 'worktree', 'stage'], TOOLS, 'child'))).toEqual(['stage <headline>', 'worktree <path>', 'done', 'review --summary <text> [--prompt <prompt>] [--report <absolute path>]', 'link --label <text> --target <url>']);
     expect(sessionContract('s-2', 'R', ['stage', 'link'], TOOLS, 'task')).toContain('\n\nWhen the work is finished, end your turn; the operator reviews it.\n\n');
     expect(sessionContract('s-3', 'R', ['stage', 'review', 'link'], TOOLS, 'task')).not.toContain('end your turn; the operator reviews it');
+  });
+
+  it("asks a session work item's task session to name itself with a title line, and no other session", () => {
+    const terms = { gate: 'off', approveInNewSession: false } as const;
+
+    expect(sessionContract('s-2', 'R', ['stage'], TOOLS, 'task', { ...terms, titles: true }).endsWith(`\n\n${TITLE_RULE}`)).toBe(true);
+    expect(TITLE_RULE).toContain('at most 8 words');
+    expect(sessionContract('s-2', 'R', ['stage'], TOOLS, 'task', { ...terms, titles: false })).not.toContain('[title:');
+    expect(sessionContract('s-2', 'R', ['stage'], TOOLS, 'child')).not.toContain('[title:');
   });
 
   it('lists nothing for a report an earlier server offered a session, such as the task, claim and question reports', () => {

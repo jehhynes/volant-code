@@ -194,7 +194,7 @@ export function playbookOptions(tools: Registry<ReportTool>): { kind: string; la
 }
 
 /** The terms of a session that is not gated and whose review's prompt Approve sends to it. */
-const NO_TERMS: ContractTerms = { gate: 'off', approveInNewSession: false };
+const NO_TERMS: ContractTerms = { gate: 'off', approveInNewSession: false, titles: false };
 
 /**
  * The session's contract lines: those of the reports it offers, in registry order, with the closed gate's lines where it can report `review`,

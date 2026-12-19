@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -117,6 +117,16 @@ describe('AgyConversationAdapter', () => {
     expect(t.replies[0]).toEqual({ nativeId: `${CONVERSATION}:3`, text: 'The working tree is clean (`git status --short` returned no output).', aside: false });
     expect(t.messages).toHaveLength(new Set(t.messages.map((one) => one.nativeId)).size);
     expect(t.notes).toEqual([]);
+  });
+
+  it("passes a planner response's title line to the sink as written, which the server's conversation log reads as the session's name", async () => {
+    const t = adapter();
+    const step = { step_index: 21, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-15T02:08:00Z', model: 'gemini-4-hydrogen-low', content: 'Planned.\n\n[title: Count unread mail per folder]' };
+
+    appendFileSync(t.path, `${JSON.stringify(step)}\n`);
+    await t.subject.poll([session()]);
+
+    expect(t.replies.at(-1)).toEqual({ nativeId: `${CONVERSATION}:21`, text: 'Planned.\n\n[title: Count unread mail per folder]', aside: false });
   });
 
   it('reads nothing for a session that never reported its conversation', async () => {

@@ -75,6 +75,7 @@ const SESSION: Columns<Session> = {
   currents: json((value): value is number[] => Array.isArray(value) && value.every((one) => typeof one === 'number'), 'a JSON list of times'),
   parentId: optionalText,
   name: optionalText,
+  title: optionalText,
 };
 
 /** A work item's sessions in the order every reader takes: its child sessions first, as none is ever current, then by when each became current. */

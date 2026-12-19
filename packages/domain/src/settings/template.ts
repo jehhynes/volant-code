@@ -104,8 +104,12 @@ Pass any text holding ", $, a backtick or a line break as a quoted "@<file>" nam
 
   return `Report to Volant Code with these commands:
 Run \`${report} <command> ${sessionId} <arguments>\`, where \`<command> <arguments>\` is one of:
-${contractLines(tools, reports, terms).join('\n')}${finish}${commands}`;
+${contractLines(tools, reports, terms).join('\n')}${finish}${commands}${terms?.titles === true ? `\n\n${TITLE_RULE}` : ''}`;
 }
+
+/** How a session work item's task session names itself, which names the work item when it is its first (`namingSession`). */
+export const TITLE_RULE =
+  'Name this session with a line `[title: <title>]` of its own in your first reply, and again when the operator redirects the work entirely: the whole goal in at most 8 words, such as `[title: Agent-written conversation titles]`.';
 
 /**
  * The first message of one session: the task prompt with its session ID filled in, then the operator's guidance from Start.

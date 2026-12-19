@@ -12,7 +12,7 @@ import { isSession } from '@volant/domain/sources/builtInSources';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from '@volant/domain/settings/template';
 import { itemHarness, nextStart, playbookHarness } from '@volant/domain/transitions/starts';
 import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from '@volant/domain/transitions/starts';
-import { HOLDER_STOPPED } from '@volant/domain/transitions/observation';
+import { startFailed } from '@volant/domain/transitions/observation';
 import { retryOffered } from '@volant/domain/list/group';
 import { SETUP_ONLY } from '@volant/domain/transitions/workItemCommands';
 import { contractTerms } from '@volant/domain/transitions/approval';
@@ -106,11 +106,6 @@ export interface StartContext extends StartConfig, StatusContext {
 export interface StartStore extends StatusStore {
   work: StatusStore['work'] & Pick<WorkQueries, 'worktreesFor' | 'reposBySource' | 'triagesFor'>;
   sessions: StatusStore['sessions'] & Pick<SessionQueries, 'insertSession' | 'session'>;
-}
-
-/** Whether a session ended at its start, refused before its first message was taken, rather than after it ran (`sessionStartFailed`). */
-function startFailed(session: Session): boolean {
-  return session.outcome === 'failed' && session.outcomeDetail !== HOLDER_STOPPED;
 }
 
 /** Why New session in this work item… cannot start a task session where its playbook needs a worktree and none is linked. */
@@ -355,7 +350,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     cwd,
     ...(resolved.repo !== null && cwd === repoRoot ? { clone: resolved.repo } : {}),
     prompt: full,
-    contract: sessionContract(id, context.report, reports, context.reports, kind, contractTerms(kind, item, context.playbooks, approval)),
+    contract: sessionContract(id, context.report, reports, context.reports, kind, contractTerms(kind, item, ticket, context.playbooks, approval)),
     name: session ? '' : sessionName(kind, item, ticket),
     permissionMode,
     model: choice.launched,

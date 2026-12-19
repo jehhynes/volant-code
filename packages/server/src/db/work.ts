@@ -143,7 +143,7 @@ const WORK_ITEM: Columns<WorkItem> = {
   // A harness ID, which the harness registry resolves; an unregistered one still reads, so it is not checked here.
   harness: optionalText,
   startRequested: flag,
-  titleOrigin: optional(oneOf<NonNullable<WorkItem['titleOrigin']>>({ 'harness-manual': true, 'harness-auto': true, generated: true, session: true })),
+  titleOrigin: optional(oneOf<NonNullable<WorkItem['titleOrigin']>>({ 'harness-manual': true, 'harness-auto': true, generated: true, session: true, reply: true })),
   lastHarnessName: optionalText,
   model: optionalModelRef,
   startChoice: optionalModelPreference,

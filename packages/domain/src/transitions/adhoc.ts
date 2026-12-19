@@ -18,8 +18,11 @@ export const NEW_SESSION_TITLE = 'New session';
  * the operator's otherwise. `title`: the title that session gave it, which the harness's own title does not replace.
  */
 export type NewSessionEvent = { type: 'new-session'; project?: string; repoRoot: string; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode; permissionMode?: string; by?: string; title?: string };
-/** A title for a standalone session's conversation: its harness's, as `origin` says, from session `sessionId`, or its first message's when absent. */
-export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'harness-manual' | 'harness-auto'; sessionId?: string };
+/**
+ * A title for a session work item: session `sessionId`'s name from its harness or its reply's `[title: …]` line (`reply`), as `origin` says, or
+ * its first message's when absent.
+ */
+export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'harness-manual' | 'harness-auto' | 'reply'; sessionId?: string };
 
 /** A short label while the harness has not named the conversation, or for a session that has no title of its own. */
 export function summarizeMessage(message: string): string {
@@ -144,11 +147,8 @@ export interface TitleRecords {
   ticket: Pick<Ticket, 'id' | 'source' | 'title'> | null;
   /** The name a task session of the work item starts with, which a harness's own title of it repeats. */
   sessionName: string;
-  /**
-   * The event's session: whether it is the work item's current session, and whether it continues an earlier one, as a handoff or a new
-   * session in the work item does. Null for an event that names no session.
-   */
-  session: { current: boolean; continues: boolean } | null;
+  /** Whether the event's session is the one that names the work item (`namingSession`); null for an event that names no session. */
+  naming: boolean | null;
 }
 
 export interface TitleChanges {
@@ -157,18 +157,25 @@ export interface TitleChanges {
 }
 
 /**
- * Keeps a standalone session's label current with its harness, preferring a manually chosen harness name; its first message titles it only
- * while it has the new session's title. Only the current session's harness titles it, and a session that continues an earlier one, whose
- * harness titles it from the handoff or its first message, replaces a title only with a name given in its harness. Null when the title stays.
+ * Names a session work item after the session that names it (`namingSession`), whose own name is, by precedence, a name given in its harness,
+ * then its reply's `[title: …]` line; a title the session whose `session new` made the work item gave it outlasts that line. Its first message
+ * titles it only while it has the new session's title and no name yet. A harness's own automatic title never replaces a given name or a
+ * reply's. Null when the title stays.
  */
-export function conversationTitle({ item, ticket, sessionName, session }: TitleRecords, event: ConversationTitleEvent): TitleChanges | null {
-  if (item === null || ticket === null || !isSession(item, ticket)) return null;
-  if (session !== null && (!session.current || (session.continues && event.origin === 'harness-auto' && ticket.title !== NEW_SESSION_TITLE))) return null;
+export function conversationTitle({ item, ticket, sessionName, naming }: TitleRecords, event: ConversationTitleEvent): TitleChanges | null {
+  if (item === null || ticket === null || !isSession(item, ticket) || naming === false) return null;
   const { origin } = event;
   const title = origin === undefined ? summarizeMessage(event.text) : event.text.trim();
-  if (title === '' || (title === item.lastHarnessName && origin === item.titleOrigin) || (origin !== undefined && title === sessionName) || (origin === undefined && ticket.title !== NEW_SESSION_TITLE)) return null;
-  // A name given in the harness, or by the session that made the work item, outlasts the harness's own title.
-  if (origin === 'harness-auto' && (item.titleOrigin === 'harness-manual' || item.titleOrigin === 'session')) return null;
-  if (origin === undefined && (item.titleOrigin?.startsWith('harness') || item.titleOrigin === 'session')) return null;
-  return { ticket: { id: ticket.id, title }, workItem: { id: item.id, patch: { titleOrigin: origin ?? 'generated', ...(origin === undefined ? {} : { lastHarnessName: title }) } } };
+  if (title === '') return null;
+
+  if (origin === undefined) {
+    if (ticket.title !== NEW_SESSION_TITLE || item.titleOrigin != null) return null;
+  } else if (origin === 'reply') {
+    // A name given in the harness, or by the session whose `session new` made the work item, outlasts a title line.
+    if (item.titleOrigin === 'harness-manual' || item.titleOrigin === 'session' || (title === ticket.title && item.titleOrigin === 'reply')) return null;
+  } else if ((title === item.lastHarnessName && origin === item.titleOrigin) || title === sessionName || (origin === 'harness-auto' && (item.titleOrigin === 'harness-manual' || item.titleOrigin === 'session' || item.titleOrigin === 'reply'))) {
+    return null;
+  }
+
+  return { ticket: { id: ticket.id, title }, workItem: { id: item.id, patch: { titleOrigin: origin ?? 'generated', ...(origin === 'harness-manual' || origin === 'harness-auto' ? { lastHarnessName: title } : {}) } } };
 }

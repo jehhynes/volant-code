@@ -1,3 +1,4 @@
+import { TITLE_RULE } from '@volant/domain/settings/template';
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
@@ -26,6 +27,7 @@ describe('standalone sessions', () => {
 
     expect(action).toMatchObject({ harness: 'codex', model: 'gpt-6.2-sol', cwd: 'D:/git/widgets-app', prompt: '' });
     expect(action.contract).toContain('\n- `done`, only after your `review` report, when');
+    expect(action.contract.endsWith(`\n\n${TITLE_RULE}`)).toBe(true);
     expect(item).toMatchObject({ playbook: null, status: 'running', taskPrompt: null, model: { id: 'gpt-6.2-sol' } });
     expect(h.store.sessions.session(action.sessionId)).toMatchObject({ requested: { id: 'gpt-6.2-sol' }, launched: 'gpt-6.2-sol' });
     expect(h.store.work.ticket(item.ticketId)).toMatchObject({ title: 'New session' });
@@ -49,14 +51,17 @@ describe('standalone sessions', () => {
     expect(h.store.work.ticket(item.ticketId)?.title).toBe('Inbox badge fix');
   });
 
-  it("keeps the work item's title through a handoff: the new session's automatic title and an earlier session's titles do not replace it", () => {
+  it("follows its first task session's name through a handoff, and a later session names only itself", () => {
     const h = new Rig();
     const first = h.started(start(h, 'claude', null, 'Please find why the inbox badge counts archived threads.'));
-    const item = h.item(1);
-    const title = () => h.store.work.ticket(item.ticketId)?.title;
+    const item = () => h.item(1);
+    const title = () => h.store.work.ticket(item().ticketId)?.title;
 
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Inbox badge fix', origin: 'harness-auto' });
-    expect(title()).toBe('Inbox badge fix');
+    // The first reply's title line names it, and a reply after the operator redirects the work names it again.
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Inbox badge counts archived threads', origin: 'reply' });
+    expect([title(), item().titleOrigin, item().lastHarnessName]).toEqual(['Inbox badge counts archived threads', 'reply', null]);
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Unread counts across folders', origin: 'reply' });
+    expect(title()).toBe('Unread counts across folders');
     // The flow stops the session before the handoff's new one starts.
     h.store.sessions.updateSession(first, { state: 'ended', outcome: 'stopped' });
     h.now += 60_000;
@@ -64,15 +69,58 @@ describe('standalone sessions', () => {
     const next = h.act({ type: 'item-session', workItemId: 1, prompt: 'Read the handoff file', harness: 'codex', carried: { label: 'Claude Code', messages: 2, tokens: 10 } }).find((action) => action.type === 'start-session');
     const second = h.started(next);
 
-    // The handed-off session's harness titles it from the handoff prompt.
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Continue from handoff file', origin: 'harness-auto' });
-    expect(title()).toBe('Inbox badge fix');
-    // A name the operator gives in the new session's harness still applies.
+    // The later session, such as one that ships the work, names only itself, by its title line or a name given in its harness.
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Ship the unread counts fix', origin: 'reply' });
     h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Badge counts', origin: 'harness-manual' });
-    expect(title()).toBe('Badge counts');
-    // Reading the ended session again reports its own titles, which no longer name the work item.
+    expect(title()).toBe('Unread counts across folders');
+    // A name given in the first session's harness still names it, and its later title lines do not replace that name.
     h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Inbox badge rename', origin: 'harness-manual' });
-    expect(title()).toBe('Badge counts');
+    expect([title(), item().lastHarnessName]).toEqual(['Inbox badge rename', 'Inbox badge rename']);
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Something else', origin: 'reply' });
+    expect(title()).toBe('Inbox badge rename');
+  });
+
+  it('keeps a name that reads "New session" when a later message arrives, and titles from the first message only while it has no name', () => {
+    const h = new Rig();
+    const first = h.started(start(h, 'claude', null));
+    const title = () => h.store.work.ticket(h.item(1).ticketId)?.title;
+
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'New session', origin: 'reply' });
+    h.act({ type: 'conversation-title', workItemId: 1, text: 'Please fix the plug icon. It shows twice.' });
+    expect([title(), h.item(1).titleOrigin]).toEqual(['New session', 'reply']);
+  });
+
+  it('keeps the first session naming the work item after it fails mid-turn, and a later session never titles it from its first message', () => {
+    const h = new Rig();
+    const first = h.started(start(h, 'claude', null));
+    const title = () => h.store.work.ticket(h.item(1).ticketId)?.title;
+
+    h.store.conversations.addReply({ id: 'r1', sessionId: first, workItemId: 1, at: h.now, kind: 'reply', answers: null, opening: 'Hi.', primaryResponse: 'Hi.', source: 'transcript', withdrawn: false, transcriptUuid: 'u1' });
+    h.store.sessions.updateSession(first, { state: 'ended', outcome: 'failed', outcomeDetail: 'Claude exited with code 1' });
+    h.now += 60_000;
+    const second = h.started(h.act({ type: 'item-session', workItemId: 1, prompt: 'Carry on', harness: 'codex' }).find((action) => action.type === 'start-session'));
+
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Please carry on with the badge.' });
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Ship the badge fix', origin: 'reply' });
+    expect(title()).toBe('New session');
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Inbox badge counts', origin: 'reply' });
+    expect(title()).toBe('Inbox badge counts');
+  });
+
+  it('names a session work item after a session retried after a failed start, which ran, and never after the failed one', () => {
+    const h = new Rig();
+    const first = start(h, 'claude', null, 'Look around');
+
+    // A warning Codex gave before the start failed is Volant Code's note, not a reply, so the failed session never ran.
+    h.store.conversations.addReply({ id: 'n1', sessionId: first.sessionId, workItemId: 1, at: h.now, kind: 'note', answers: null, opening: 'Codex warns: slow disk', primaryResponse: null, source: 'transcript', withdrawn: false, transcriptUuid: null });
+    h.act({ type: 'session-start-failed', sessionId: first.sessionId, message: 'Daemon unavailable' });
+    h.now += 60_000;
+    const second = h.started(only(h.act({ type: 'retry', workItemId: 1 })));
+
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first.sessionId, text: 'Failed start', origin: 'reply' });
+    expect(h.store.work.ticket(h.item(1).ticketId)?.title).not.toBe('Failed start');
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Repository tour', origin: 'reply' });
+    expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Repository tour');
   });
 
   it("lets the harness title a session retried after a failed start, which continues no conversation", () => {

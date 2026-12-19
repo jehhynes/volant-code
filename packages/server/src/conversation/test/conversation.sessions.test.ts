@@ -255,7 +255,7 @@ describe("a message from a paired environment's session or from Volant Code", { 
 
   it("is stored with its sender, labelled by it, typed as a session's message and never counted as the operator's", async () => {
     const added: string[] = [];
-    const { service, store, open } = setupSend(undefined, { messageAdded: (_workItemId, text) => void added.push(text) });
+    const { service, store, open } = setupSend(undefined, { messageAdded: (_workItemId, _sessionId, text) => void added.push(text) });
     const { frames } = open(2);
 
     expect(service.sessionMessage(PEER, 's2', TEXT)).toEqual({ queued: true, id: 'm-2' });

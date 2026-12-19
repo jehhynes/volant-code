@@ -183,6 +183,16 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(ordered.map(i=>i.type)).toEqual(['message','reply']);
     expect(p.store.conversations.latestReplies('s1',10)[0]?.answers).toBe(ordered[0]!.id);
   });
+  it("names a Codex session from its agent message's title line and passes the name on, without showing the tag",async()=>{
+    const named:Array<{sessionId:string;title:string}>=[];
+    const p=setup(undefined,undefined,{sessionTitled:(_workItemId,sessionId,title)=>void named.push({sessionId,title})});
+    const reply=recorded.reply['params'] as Json;
+    const item={...(reply['item'] as Json),id:'titled-1',text:'Planned.\n\n[title: Count unread mail per folder]'};
+    p.turns([{items:[item]}]);
+    await p.service.poll();
+    expect(p.store.conversations.latestReplies('s1',10)[0]?.opening).toBe('Planned.');
+    expect([p.store.sessions.session('s1')?.title,named]).toEqual(['Count unread mail per folder',[{sessionId:'s1',title:'Count unread mail per folder'}]]);
+  });
   it('holds back a turn end while a thread is not followed or live items wait, and catches up on request',async()=>{
     const p=setup();
     const s1=()=>p.store.sessions.session('s1')!;

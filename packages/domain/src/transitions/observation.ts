@@ -96,6 +96,25 @@ export const TURN_ENDED: readonly SessionState[] = ['idle', 'failed'];
 
 export const SETUP_WITHOUT_WORKTREE = 'Setup ended without a worktree.';
 export const HOLDER_STOPPED = 'The terminal holder stopped.';
+
+/** Whether a session ended at its start, refused before its first message was taken, rather than after it ran (`sessionStartFailed`). */
+export function startFailed(session: Pick<Session, 'outcome' | 'outcomeDetail'>): boolean {
+  return session.outcome === 'failed' && session.outcomeDetail !== HOLDER_STOPPED;
+}
+
+/**
+ * The work item's session whose name names a session work item: its first task session, in the order they were added, that did not fail at
+ * its start, so a retried start names it; one that failed after it replied still names it. A later task session, as one that ships the work,
+ * names only itself. `replied` says whether a session stored a reply. Undefined before one was added.
+ */
+export function namingSession<S extends Pick<Session, 'id' | 'kind' | 'startedAt' | 'currents' | 'outcome' | 'outcomeDetail'>>(sessions: readonly S[], replied: (sessionId: string) => boolean): S | undefined {
+  // A task session's first entry in `currents` is the time it was added, which rises with each session the work item adds.
+  const added = (one: S): number => one.currents?.[0] ?? one.startedAt;
+
+  return sessions
+    .filter((one) => one.kind === 'task' && !(startFailed(one) && !replied(one.id)))
+    .reduce<S | undefined>((first, one) => (first === undefined || added(one) < added(first) ? one : first), undefined);
+}
 export const LIMIT_SKIPPED = 'You typed in the session during its usage-limit wait, so Volant Code did not continue it.';
 export const LIMIT_TIMED_OUT = 'The usage-limit wait timed out: attempts to continue the session did not start a turn.';
 

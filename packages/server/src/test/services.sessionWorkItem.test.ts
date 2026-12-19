@@ -1,3 +1,4 @@
+import { TITLE_RULE } from '@volant/domain/settings/template';
 import { describe, expect, it } from 'vitest';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import { config, heldStatuses, setup, useServicesHome } from './servicesFixtures.js';
@@ -18,6 +19,8 @@ describe('a session work item', () => {
 
     expect(contract).toContain(CLOSED);
     expect(contract).toContain('\n- `review --summary <text> [--prompt <prompt>]');
+    // The resume, and Codex's reinjection, which read this contract, ask its task session to name itself again.
+    expect(contract.endsWith(`\n\n${TITLE_RULE}`)).toBe(true);
     store.work.setApproval({ workItemId: session.workItemId, prompt: null, summary: 'Fixed', draft: null, state: 'none', approved: false, sessionId: null, sending: null });
     expect(services.reports.sessionContract(session)).toContain('\n- `done`, when');
   });

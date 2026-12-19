@@ -53,7 +53,9 @@ export type ConversationChange =
   | { type: 'reply'; reply: ConversationReply }
   | { type: 'state'; state: ConversationState }
   /** A reply's transcript copy names files outside the artifact folder as artifacts; each tag sent once per reply. */
-  | { type: 'artifacts'; replyId: string; artifacts: ArtifactTag[] };
+  | { type: 'artifacts'; replyId: string; artifacts: ArtifactTag[] }
+  /** A reply's transcript copy names its session with a `[title: …]` line; each title sent once per reply. */
+  | { type: 'title'; replyId: string; title: string };
 
 /** Where a published copy came from: a terminal's screen, a structured leg's stream, or the transcript, which replaces either in place. */
 export type Via = ConversationReply['source'];

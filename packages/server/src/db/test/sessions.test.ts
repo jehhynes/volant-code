@@ -44,6 +44,7 @@ const SESSION_ROW = {
   parentId: null,
   permissionMode: 'acceptEdits',
   name: null,
+  title: 'Fix the plug icon',
 };
 
 const NEW_SESSION: Session = {
@@ -165,6 +166,7 @@ describe('SessionQueries', () => {
       currents: [10],
       parentId: null,
       name: null,
+      title: null,
     });
     expect(sessions.session('s9')).toBeNull();
     expect(sessions.sessionsFor(1).map((one) => one.id)).toEqual(['s1', 's3']);

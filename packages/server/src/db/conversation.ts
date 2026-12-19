@@ -446,9 +446,12 @@ export class ConversationQueries implements ConversationStore {
     return row === undefined ? null : text.read(row['id'], 'messages', 'id');
   }
 
-  /** The text of a session's first message that was not withdrawn, the operator's or the prompt it started with, or null before it has one. */
+  /**
+   * The text of a session's first message that was not withdrawn, the operator's or the prompt it started with, or null before it has one;
+   * another session's messages and Volant Code's do not count.
+   */
   firstMessageText(sessionId: string): string | null {
-    const row = this.#get('SELECT text FROM messages WHERE sessionId = ? AND withdrawn = 0 ORDER BY ord LIMIT 1', sessionId);
+    const row = this.#get('SELECT text FROM messages WHERE sessionId = ? AND withdrawn = 0 AND fromSession IS NULL AND sender IS NULL ORDER BY ord LIMIT 1', sessionId);
 
     return row === undefined ? null : text.read(row['text'], 'messages', 'text');
   }
@@ -496,6 +499,11 @@ export class ConversationQueries implements ConversationStore {
    */
   firstMessageSince(sessionId: string, ord: number, at: number, except: string): ConversationMessage | null {
     return this.#messages('SELECT * FROM messages WHERE sessionId = ? AND ord > ? AND COALESCE(pastedAt, at) >= ? AND (fromSession IS NULL OR fromSession <> ?) ORDER BY ord LIMIT 1', sessionId, ord, at, except)[0] ?? null;
+  }
+
+  /** Whether the session's agent wrote a reply or an aside that stands; Volant Code's notes and withdrawn copies do not count. */
+  answered(sessionId: string): boolean {
+    return this.#get("SELECT 1 AS found FROM replies WHERE sessionId = ? AND kind IN ('reply', 'aside') AND withdrawn = 0 LIMIT 1", sessionId) !== undefined;
   }
 
   /** A session's newest replies, newest first. */

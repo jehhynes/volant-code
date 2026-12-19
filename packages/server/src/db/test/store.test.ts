@@ -292,7 +292,8 @@ describe('Store', () => {
 
     const after = new DatabaseSync(path);
     expect(after.prepare('SELECT id, harness, lastHarnessName, titleOrigin FROM workItems ORDER BY id').all()).toEqual([
-      { id: 1, harness: 'codex', lastHarnessName: 'Fix the badge', titleOrigin: 'harness-manual' },
+      // Migration 155 takes a Codex thread's name as the harness's own title.
+      { id: 1, harness: 'codex', lastHarnessName: 'Fix the badge', titleOrigin: 'harness-auto' },
       { id: 2, harness: null, lastHarnessName: null, titleOrigin: 'generated' },
     ]);
     // A harness's own record is kept as it was written.
@@ -903,6 +904,32 @@ describe('Store', () => {
     after.close();
   });
 
+  it('migrates a database at version 154 to 155: a session keeps the name its reply gives it, none for an existing one, across a reopen, and a Codex thread name stops counting as given', () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 154, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 154 - FIRST_VERSION).join(' ')}`);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, project, repoRoot) VALUES (1, 'adhoc', '1', 'New session', 'u1', 1, 0, 'p', ''), (2, 'adhoc', '2', 'Try again', 'u2', 1, 0, 'p', ''), (3, 'adhoc', '3', 'Renamed', 'u3', 1, 0, 'p', ''), (4, 'adhoc', '4', 'Handed off', 'u4', 1, 0, 'p', '');
+      INSERT INTO workItems (id, ticketId, status, createdAt, titleOrigin) VALUES (1, 1, 'running', 1, NULL), (2, 2, 'running', 1, 'harness-manual'), (3, 3, 'running', 1, 'harness-manual'), (4, 4, 'running', 1, 'harness-manual');
+      INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released, currentAt, currents) VALUES ('a1', 1, 'task', 'claude', 'D:/a', 'idle', 1, 1, 0, 1, '[1]'),
+        ('b1', 2, 'task', 'codex', 'D:/b', 'idle', 1, 1, 0, 1, '[1]'), ('c1', 3, 'task', 'codex', 'D:/c', 'idle', 1, 1, 0, 1, '[1]'), ('c2', 3, 'task', 'claude', 'D:/c', 'idle', 2, 2, 0, 2, '[2]'),
+        ('d1', 4, 'task', 'codex', 'D:/d', 'idle', 1, 1, 0, 1, '[1]'), ('d2', 4, 'task', 'antigravity', 'D:/d', 'idle', 2, 2, 0, 2, '[2]');`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(store.sessions.session('a1')?.title).toBeNull();
+    // A Codex thread's name no longer counts as one given in the harness, also after a handoff to Antigravity; a work item a Claude session also
+    // ran in keeps its name as given.
+    expect([1, 2, 3, 4].map((id) => store.work.workItem(id)?.titleOrigin)).toEqual([null, 'harness-auto', 'harness-manual', 'harness-auto']);
+    store.sessions.updateSession('a1', { title: 'Fix the plug icon' });
+    store.close();
+
+    const reopened = Store.open(path);
+    expect(reopened.sessions.session('a1')?.title).toBe('Fix the plug icon');
+    reopened.close();
+  });
+
   it('enforces foreign keys again once the migrations ran', () => {
     const path = join(dir, 'volant.db');
 
@@ -946,7 +973,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 154. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 155. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -962,8 +989,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 154. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [155, 'The database is schema version 155, and this build needs version 154. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 155. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [156, 'The database is schema version 156, and this build needs version 155. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -985,7 +1012,7 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 154\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 155\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);

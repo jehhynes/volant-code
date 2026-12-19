@@ -89,7 +89,12 @@ export interface WorkItem {
   /** The effort and speed chosen with `model`, its pending choice until a session takes it; null for the inherited ones. */
   effort?: string | null;
   speed?: string | null;
-  titleOrigin?: 'harness-manual' | 'harness-auto' | 'generated' | 'session' | null;
+  /**
+   * Where a session work item's title came from: its first message (`generated`), a title the session whose `session new` made it gave it (`session`), its naming session's reply `[title: …]` line (`reply`), a
+   * name given in that session's harness (`harness-manual`), or, before Volant Code stopped reading them, the harness's own title (`harness-auto`).
+   */
+  titleOrigin?: 'harness-manual' | 'harness-auto' | 'generated' | 'session' | 'reply' | null;
+  /** The last name a harness gave the work item's naming session, which the work item took. */
   lastHarnessName?: string | null;
   /** The operator's name for the work item, shown in place of its ticket's title (`shownTitle`); null or absent shows the ticket's title. */
   name?: string | null;
@@ -302,6 +307,8 @@ export interface Session {
   parentId?: string | null;
   /** The name its parent gave a child session (`session start --name`), which the page shows in place of its harness and short ID. */
   name?: string | null;
+  /** The name its latest reply's `[title: …]` line gives it; null or absent before one does. */
+  title?: string | null;
 }
 
 /** A session's record that only its harness writes and reads, such as the launch options it keeps across resumes; `version` says which form `data` has. */
