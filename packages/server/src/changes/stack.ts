@@ -2,6 +2,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { CodeHost, PullStack, StackPull, StackQuery, StackResult } from '@volant/domain/contract/codeHost';
 import type { Link } from '@volant/domain/model';
+import { endSentence } from '@volant/domain/sentence';
 import { isPullRequest, linkKey } from '@volant/domain/links/linkKinds';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { commitInfo, etagOf } from './changes.js';
@@ -695,7 +696,7 @@ export class PageStack {
 
     const reason = failed?.reason ?? `${target.host.label} could not be read.`;
     const text = used === null
-      ? `${target.host.label} could not be read: ${reason}.`
+      ? endSentence(`${target.host.label} could not be read: ${reason}`)
       : `${target.host.label} could not be read, so its stack is from`;
 
     return { pending: false, notice: { text, title: reason, at: used?.at ?? null } };

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import { parseSettings, PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
 import { retirePermissionModes } from '@volant/domain/settings/retiredModes';
+import { endSentence } from '@volant/domain/sentence';
 import { FIRST_VERSION, TICKET_PROJECT_VERSION } from '../db/schema.js';
 import { readText, settingsPath, writeAtomic } from './config.js';
 
@@ -121,7 +122,7 @@ export function projectPreflight({ configDir, database, harnesses, log }: Prefli
   try {
     text = readText(path);
   } catch (error) {
-    throw new PreflightStop(`${path} could not be read: ${(error as Error).message}. Make it readable, then start the server again.`);
+    throw new PreflightStop(`${endSentence(`${path} could not be read: ${(error as Error).message}`)} Make it readable, then start the server again.`);
   }
 
   if (text === null && version !== null) {
@@ -135,7 +136,7 @@ export function projectPreflight({ configDir, database, harnesses, log }: Prefli
   try {
     value = text === null ? {} : JSON.parse(text);
   } catch (error) {
-    throw new PreflightStop(`${path} is not valid JSON: ${(error as Error).message}. Fix it, then start the server again.`);
+    throw new PreflightStop(`${endSentence(`${path} is not valid JSON: ${(error as Error).message}`)} Fix it, then start the server again.`);
   }
 
   if (!isObject(value) || (value['projects'] !== undefined && !isObject(value['projects']))) {

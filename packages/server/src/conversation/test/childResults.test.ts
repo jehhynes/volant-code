@@ -176,7 +176,7 @@ describe('ChildResults', () => {
     store.sessions.updateSession('c1', { state: 'failed', stateDetail: 'rate_limit', stateAt: clock.now });
     results.check();
     settled();
-    expect(sent[1]).toEqual(['c1', 's1', '[from child Codex session c1] failed: The turn failed: rate_limit']);
+    expect(sent[1]).toEqual(['c1', 's1', '[from child Codex session c1] failed: The turn failed: rate_limit.']);
   });
 
   it('keeps a result a busy parent refused, and its later results behind it, for a later run, as after a restart', () => {

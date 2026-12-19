@@ -3,6 +3,7 @@ import type { ConversationMessage } from '@volant/domain/conversation/conversati
 import type { DeliveryOutcome, ModelSwitch, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
+import { endSentence } from '@volant/domain/sentence';
 import { isQuestion } from './requests.js';
 import { initializeAnswer } from './stream.js';
 
@@ -88,7 +89,7 @@ export class StructuredInput {
       } catch (error) {
         const unwritten = error instanceof HolderError && (error.refused || error.notSent);
 
-        done(unwritten ? { delivery: 'not-sent', error: error.message } : { delivery: 'uncertain', error: `The terminal host did not confirm the message: ${(error as Error).message}. Check whether Claude has it before sending it again.` });
+        done(unwritten ? { delivery: 'not-sent', error: error.message } : { delivery: 'uncertain', error: `${endSentence(`The terminal host did not confirm the message: ${(error as Error).message}`)} Check whether Claude has it before sending it again.` });
         return;
       }
 

@@ -18,7 +18,7 @@ describe('frozenNow', () => {
     expect(frozenNow(10_000, result, child('idle', 200, { stateDetail: QUESTION_CARD }), [])).toBeNull();
     expect(frozenNow(10_000, result, child('running', 300), [], { at: 200, failed: null })).toEqual({ outcome: 'done', cause: null });
     expect(frozenNow(200 + RESULT_SETTLE_MS - 1, result, child('running', 300), [], { at: 200, failed: null })).toBeNull();
-    expect(frozenNow(10_000, result, child('running', 300), [], { at: 200, failed: 'boom' })).toEqual({ outcome: 'failed', cause: 'The turn failed: boom' });
+    expect(frozenNow(10_000, result, child('running', 300), [], { at: 200, failed: 'boom' })).toEqual({ outcome: 'failed', cause: 'The turn failed: boom.' });
   });
 
   it('runs from the start until the child is idle after it, a turn with background work staying a turn', () => {
@@ -40,7 +40,7 @@ describe('frozenNow', () => {
   });
 
   it('fails with why for a failed turn, an ended child, a gone child and a message whose delivery is uncertain, and is stopped by a stop', () => {
-    expect(frozenNow(10_000, result, child('failed', 200, { stateDetail: 'rate_limit' }), [])).toEqual({ outcome: 'failed', cause: 'The turn failed: rate_limit' });
+    expect(frozenNow(10_000, result, child('failed', 200, { stateDetail: 'rate_limit' }), [])).toEqual({ outcome: 'failed', cause: 'The turn failed: rate_limit.' });
     expect(frozenNow(10_000, result, child('ended', 200, { outcome: 'stopped' }), [])).toEqual({ outcome: 'stopped', cause: CHILD_STOPPED });
     expect(frozenNow(10_000, result, child('ended', 200, { outcome: 'failed', outcomeDetail: 'Codex exited.' }), [])).toEqual({ outcome: 'failed', cause: 'Codex exited.' });
     expect(frozenNow(10_000, result, null, [])).toEqual({ outcome: 'failed', cause: 'The child session is gone.' });

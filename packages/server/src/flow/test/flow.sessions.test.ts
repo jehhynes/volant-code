@@ -256,6 +256,11 @@ describe('sessions', () => {
     h.act({ type: 'state-observed', sessionId: b.session, state: 'failed', detail: 'server_error' });
     expect(h.item(b.item)).toMatchObject({ status: 'blocked', error: 'The turn failed: server_error.' });
 
+    // A detail that is already a sentence keeps its own full stop.
+    h.act({ type: 'state-observed', sessionId: b.session, state: 'running', detail: null });
+    h.act({ type: 'state-observed', sessionId: b.session, state: 'failed', detail: 'Codex reported a system error.' });
+    expect(h.item(b.item)).toMatchObject({ status: 'blocked', error: 'The turn failed: Codex reported a system error.' });
+
     const c = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const d = running(c, '3', 'dev:finish');
     c.act({ type: 'roster', sessions: [] });

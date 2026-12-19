@@ -1,4 +1,5 @@
 import type { WorkQueries } from '../db/work.js';
+import { turnFailed } from '@volant/domain/sentence';
 import type { QueueWait, Ticket, WorkItem, Harness } from '@volant/domain/model';
 import type { StartKind } from '@volant/domain/harnesses/detection';
 import type { Applied } from '@volant/domain/transitions/domain';
@@ -354,7 +355,7 @@ export function applyPickSession(store: PickStore, context: StatusContext & { re
  * without a report, leaves it running, as a turn end does.
  */
 function settleOnPicked(store: PickStore, context: StatusContext, item: WorkItem, picked: Session): void {
-  const cause = picked.state === 'failed' ? `The turn failed: ${picked.stateDetail ?? 'unknown error'}.` : picked.outcome === 'failed' ? picked.outcomeDetail : null;
+  const cause = picked.state === 'failed' ? turnFailed(picked.stateDetail) : picked.outcome === 'failed' ? picked.outcomeDetail : null;
 
   if (item.unassignedAt !== null) {
     markDone(store, context, item.id, 'unassigned', null);

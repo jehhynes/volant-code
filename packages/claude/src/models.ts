@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { HarnessModel, HarnessModels, ModelProvider } from '@volant/shared/models';
 import type { Exec, HarnessValues, Launch } from '@volant/domain/contract/harness';
+import { endSentence } from '@volant/domain/sentence';
 import { claudeModel } from './transcript/context.js';
 import { claudeSettings } from './settings.js';
 import { codeModeEnvironment, codeModeSettings } from './sessions/codeMode.js';
@@ -22,7 +23,7 @@ export function parseModels(stdout: string, at: number): HarnessModels {
     if (!object(message) || message['type'] !== 'control_response' || !object(message['response'])) continue;
     const response = message['response'];
     if (response['request_id'] !== 'models') continue;
-    if (response['subtype'] !== 'success') throw new Error(`Claude Code refused the model request: ${text(response['error']) ? response['error'] : 'no reason given'}.`);
+    if (response['subtype'] !== 'success') throw new Error(endSentence(`Claude Code refused the model request: ${text(response['error']) ? response['error'] : 'no reason given'}`));
     const answer = response['response'];
     if (!object(answer) || !Array.isArray(answer['models'])) throw new Error(SHAPE);
     const models: HarnessModel[] = [];

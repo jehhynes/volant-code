@@ -594,7 +594,7 @@ describe('PageStack from GitHub', gitTimeout, () => {
     const repo = github();
     const result = await view(page(repo.root, { gh: () => async () => ({ error: 'GitHub did not answer.' }) }).stack);
 
-    expect(result.notice).toEqual({ text: 'GitHub could not be read: GitHub did not answer..', title: 'GitHub did not answer.', at: null });
+    expect(result.notice).toEqual({ text: 'GitHub could not be read: GitHub did not answer.', title: 'GitHub did not answer.', at: null });
     expect(names(result)[0]).toEqual(['s1', 'below', ['from local history']]);
   });
 

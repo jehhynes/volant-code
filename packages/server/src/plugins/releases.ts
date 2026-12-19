@@ -10,6 +10,7 @@ import type { Exec } from '@volant/domain/contract/harness';
 import type { PluginManifest } from '@volant/domain/contract/plugin';
 import { isReleasePin, PLUGIN_ID } from '@volant/domain/settings/settings';
 import type { ReleasePin } from '@volant/domain/settings/settings';
+import { endSentence } from '@volant/domain/sentence';
 import type { AddedPlugin, EnvironmentInstall, PluginUpdate } from '@volant/shared/routes/settingsRoutes';
 import { ArchiveError, extractArchive, LIMITS } from './archive.mjs';
 import { installsFolder, inventoryChanges, inventoryOf, ownFolder, readInstall, shownFolder, writeInstall } from './installs.js';
@@ -490,7 +491,7 @@ export class PluginReleases {
     try {
       writeInstall(home, id, record);
     } catch (error) {
-      return failed(`This computer's install record was not written: ${(error as Error).message}. Nothing was installed.`);
+      return failed(`${endSentence(`This computer's install record was not written: ${(error as Error).message}`)} Nothing was installed.`);
     }
 
     const { off: _off, ...kept } = before.entry ?? {};
@@ -618,11 +619,7 @@ export class PluginReleases {
 /** A repository's license as GitHub reports it, by its SPDX ID; null for none, or one GitHub could not name (`NOASSERTION`). */
 const licenseOf = (license: { spdx_id?: string } | null | undefined): string | null => (typeof license?.spdx_id === 'string' && license.spdx_id !== 'NOASSERTION' ? license.spdx_id : null);
 
-const sentence = (text: string): string => {
-  const capital = text.charAt(0).toUpperCase() + text.slice(1);
-
-  return /[.!?]$/.test(capital) ? capital : `${capital}.`;
-};
+const sentence = (text: string): string => endSentence(text.charAt(0).toUpperCase() + text.slice(1));
 
 /** A day, the least time between two update checks of Settings › Plugins. */
 const DAY_MS = 24 * 60 * 60_000;

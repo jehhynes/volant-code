@@ -5,6 +5,7 @@ import type { ModelSwitch } from '../contract/conversation.js';
 import { returnsToApproval } from './approval.js';
 import type { StatusPatch } from './domain.js';
 import { backoff, limitFor, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
+import { turnFailed } from '../sentence.js';
 import type { SessionFact, SessionObservation } from './sessionHistory.js';
 
 /**
@@ -254,7 +255,7 @@ export function observeState(records: StateRecords, state: LiveState, given: str
 
   // A session stopped at a limit continues after the reset, so its turn end leaves its work item running.
   if (TURN_ENDED.includes(state) && current.outcome === null && item.status === 'running' && !atLimit) {
-    const cause = state === 'failed' ? `The turn failed: ${detail ?? 'unknown error'}.` : null;
+    const cause = state === 'failed' ? turnFailed(detail) : null;
 
     // A turn that asked in a question card leaves the work item running, waiting on the answer.
     if (cause === null && detail === QUESTION_CARD) {

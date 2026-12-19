@@ -2,6 +2,7 @@ import type { Session } from '../model.js';
 import { waitsOnCard } from '../list/group.js';
 import type { ConversationMessage } from './conversation.js';
 import { childLine } from './sender.js';
+import { turnFailed } from '../sentence.js';
 
 /** How a child session's result ended: its turn finished, failed, or was stopped. */
 export type ResultOutcome = 'done' | 'failed' | 'stopped';
@@ -122,5 +123,5 @@ export function frozenNow(now: number, result: Pick<ChildResult, 'openedAt'>, ch
     return null;
   }
 
-  return end.failed !== null ? { outcome: 'failed', cause: `The turn failed: ${end.failed}` } : { outcome: 'done', cause: null };
+  return end.failed !== null ? { outcome: 'failed', cause: turnFailed(end.failed) } : { outcome: 'done', cause: null };
 }

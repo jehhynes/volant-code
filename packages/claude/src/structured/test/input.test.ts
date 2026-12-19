@@ -60,6 +60,15 @@ describe('a message to a structured leg (§6)', () => {
     expect(one.holder.writes.filter((line) => line['type'] === 'user')).toEqual([]);
   });
 
+  it('is uncertain when the terminal host does not confirm the write, ending its error once', async () => {
+    const one = await followed('multiturn');
+    const outcomes: DeliveryOutcome[] = [];
+
+    one.holder.writeError = new HolderError('The terminal host did not answer.');
+    await one.input.send(one.stored(), message('m-1'), 'hi', (outcome) => outcomes.push(outcome), guard());
+    expect(outcomes).toEqual([{ delivery: 'uncertain', error: 'The terminal host did not confirm the message: The terminal host did not answer. Check whether Claude has it before sending it again.' }]);
+  });
+
   it('left open by a stopped server is sent when the stream shows Claude took it, uncertain when not, and not sent when never written', async () => {
     const one = await followed('multiturn');
     const uuid = recordedUuid('multiturn', 0);

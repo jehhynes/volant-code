@@ -62,7 +62,8 @@ describe('parseModels', () => {
   it('fails clearly on refusals, absent responses and malformed entries instead of using a catalog', () => {
     expect(() => parseModels('not json\n{}', 1)).toThrow('did not answer');
     expect(() => parseModels(recorded.replace('"request_id":"models"', '"request_id":"other"'), 1)).toThrow('did not answer');
-    expect(() => parseModels(JSON.stringify({ type: 'control_response', response: { request_id: 'models', subtype: 'error', error: 'Unsupported' } }), 1)).toThrow('refused the model request: Unsupported');
+    expect(() => parseModels(JSON.stringify({ type: 'control_response', response: { request_id: 'models', subtype: 'error', error: 'Unsupported' } }), 1)).toThrow(/^Claude Code refused the model request: Unsupported\.$/);
+    expect(() => parseModels(JSON.stringify({ type: 'control_response', response: { request_id: 'models', subtype: 'error', error: 'Not signed in.' } }), 1)).toThrow(/^Claude Code refused the model request: Not signed in\.$/);
     for (const models of [null, {}, [null], [{ value: 'opus' }], [{ value: 'opus', displayName: 'Opus', resolvedModel: 3 }], [{ value: 'opus', displayName: 'Opus', supportedEffortLevels: [3] }]]) {
       expect(() => parseModels(answer(models), 1)).toThrow('in a form Volant Code does not read');
     }
