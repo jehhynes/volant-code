@@ -32,7 +32,6 @@ import { ClaudeTranscripts } from './transcript/file.js';
 import { INTERRUPT_TAIL_BYTES, interruptedAt } from './transcript/transcript.js';
 import { ClaudeConversationAdapter, claudePaths } from './conversation/adapter.js';
 import type { ClaudeConversationDeps } from './conversation/adapter.js';
-import { claudeUsageOnce, readUsage } from './usage/usage.js';
 import { claudeWindow, exportClaude } from './transcript/export.js';
 import { heldOf, heldRecord, isHeld, isStructured } from './sessions/record.js';
 import { randomUUID } from 'node:crypto';
@@ -210,7 +209,6 @@ export function claudeHarness(deps: {
   });
   const signals = new ClaudeSignals({ ...deps.signals, held: runner, transcripts });
   const markers = new MarkerWatch({ ...deps.markers, read: () => signals.read() });
-  const usage = claudeUsageOnce(() => readUsage(holder.launch(), deps.settingsPath, deps.exec));
   const titles = new ClaudeTitles({ transcripts, now: holder.now });
 
   return {
@@ -231,7 +229,7 @@ export function claudeHarness(deps: {
     oneShot: (input) => oneShot({ ...input, launch: deps.runners.launch(), settingsPath: deps.settingsPath }, deps.exec),
     prepare: claudeLaunch,
     conversation: ({ changed, ...ports }) => {
-      return new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, claudeUsage: usage, structured: { sessions: streams, input }, terminalPermissions: permissions }, changed);
+      return new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, structured: { sessions: streams, input }, terminalPermissions: permissions }, changed);
     },
     switchMode: (action, settle, operation) => switches.switchMode(action, settle, operation),
     start: (action) => runner.start(action),

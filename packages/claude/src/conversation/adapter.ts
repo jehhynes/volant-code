@@ -8,7 +8,7 @@ import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session, Ticket, WorkItem } from '@volant/domain/model';
 import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, ModelSwitch, ModelSwitching, PermissionRequests, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { TerminalPermissions } from '../terminal/permissions.js';
-import type { ContextView, HarnessContextDetails, SlashCommand, UsageWindow } from '@volant/shared/routes/sessionRoutes';
+import type { ContextDetails, ContextView, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import { interruptTurn, joinMessages, SessionInput, stepsText, terminalText } from '../terminal/input.js';
 import type { InputSteps, InterruptIo } from '../terminal/input.js';
 import { typeCommands } from '../terminal/command.js';
@@ -84,8 +84,6 @@ export interface ClaudeConversationDeps {
   /** Waits between screen reads while a message is typed; a timer by default. */
   sleep?(ms: number): Promise<void>;
   newId(): string;
-  /** Asks Claude Code once for the plan usage windows; without it no plan usage is read, as in tests. */
-  claudeUsage?(): Promise<{ windows: UsageWindow[] } | { error: string }>;
   /** Hears a title Claude Code gave the session. */
   harnessTitle?(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto', sessionId: string): void;
   /** A message counted as sent that its structured leg dropped before Claude took it. */
@@ -411,18 +409,9 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
 
     return context.read(this.#transcript(session));
   }
-  /**
-   * The context meter's details: the latest request's tokens from the end of the session's transcript, and the plan usage Claude Code reports
-   * when asked once; a failed usage read fails the details with its reason.
-   */
-  async details(session: Session): Promise<HarnessContextDetails> {
-    const usage = this.deps.claudeUsage === undefined ? { windows: null } : await this.deps.claudeUsage();
-
-    if ('error' in usage) {
-      throw new Error(usage.error);
-    }
-
-    return { harness: 'claude', parts: transcriptDetails(this.#transcript(session)).parts, windows: usage.windows };
+  /** The context meter's details: the latest request's tokens from the end of the session's transcript. */
+  details(session: Session): ContextDetails {
+    return { harness: 'claude', parts: transcriptDetails(this.#transcript(session)).parts };
   }
   async poll(sessions: Session[]): Promise<void> {
     const live = sessions.filter(session => this.supports(session) && session.nativeSessionId !== null && session.state !== 'starting');

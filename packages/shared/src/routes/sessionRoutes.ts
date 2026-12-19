@@ -12,14 +12,6 @@ import { modelRefSchema } from '../models.js';
 import type { ModelRef, SwitchFields } from '../models.js';
 import type { PermissionCard } from '../conversation/permission.js';
 
-/**
- * The context meter's details, which the page reads as its dialog opens (`context-details`): the harness's, and the
- * limit the session is stopped at.
- */
-export interface ContextDetails extends HarnessContextDetails {
-  readonly limit: { readonly kind: 'usage' | 'throttle'; readonly resetsAt: number | null } | null;
-}
-
 export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'ended';
 
 /**
@@ -239,11 +231,9 @@ export const PROMPT: Route<SessionRead, { prompt: ScreenPrompt | null }> = {
 
 const details: Schema<ContextDetails> = viewOf<ContextDetails>({
   parts: nullOr(objectOf<ContextParts>({ cacheRead: numberSchema, cacheWrite: nullOr(numberSchema), input: numberSchema, output: numberSchema, reasoning: nullOr(numberSchema) })),
-  windows: nullOr(arrayOf(objectOf<UsageWindow>({ minutes: nullOr(numberSchema), limit: nullOr(stringSchema), usedPercent: numberSchema, resetsAt: nullOr(numberSchema) }))),
-  limit: nullOr(objectOf<NonNullable<ContextDetails['limit']>>({ kind: oneOf('usage', 'throttle'), resetsAt: nullOr(numberSchema) })),
 });
 
-/** The context meter's details for the page's current session, read once on request, with the limit it is stopped at; 409 with why not. */
+/** The context meter's details for the page's current session, read once on request; 409 with why not. */
 export const CONTEXT_DETAILS: Route<SessionRead, { details: ContextDetails }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}context-details`,
@@ -313,20 +303,11 @@ export interface ContextParts {
   readonly reasoning: number | null;
 }
 
-/** A plan usage window: its length in minutes, null when not reported, the limit it belongs to when not the default, the share used and its reset. */
-export interface UsageWindow {
-  minutes: number | null;
-  limit: string | null;
-  usedPercent: number;
-  resetsAt: number | null;
-}
-
 /**
- * The context meter's details as a harness reads them: the latest request's tokens by kind, null when not known, and the plan usage
- * windows, null when Volant Code does not read plan usage and empty when none have been reported.
+ * The context meter's details, which the page reads as its dialog opens (`context-details`): the harness's latest request's tokens by kind,
+ * null when not known.
  */
-export interface HarnessContextDetails {
+export interface ContextDetails {
   readonly harness: string;
   readonly parts: ContextParts | null;
-  readonly windows: readonly Readonly<UsageWindow>[] | null;
 }

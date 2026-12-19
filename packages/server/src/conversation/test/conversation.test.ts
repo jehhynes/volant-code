@@ -10,7 +10,6 @@ import { currentSpans, sessionView } from '../conversation.js';
 import { QUESTIONS_SETTLE_MS } from '../questions.js';
 import { Activity } from '../../activity.js';
 import type { QuestionsView } from '@volant/shared/routes/questionRoutes';
-import type { UsageWindow } from '@volant/shared/routes/sessionRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { WorkItemView } from '../../read-model/snapshot.js';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
@@ -498,10 +497,8 @@ describe('ConversationService', () => {
       expect(items.at(-1)).toMatchObject({ type: 'reply', opening: 'Last.' });
     });
 
-    it('answers transcript usage, plan usage and the limit once for a Claude session\'s context details', async () => {
-      let usage: { windows: UsageWindow[] } | { error: string } = { windows: [{ minutes: 300, limit: null, usedPercent: 79, resetsAt: 1_800_000_000_000 }] };
-      const claudeUsage = vi.fn(async () => usage);
-      const { service, transcript, open, store } = setup(new FakeHeld(), { claudeUsage });
+    it("answers a Claude session's context details from its transcript, with an older page's fields empty, also while it is stopped at a limit", async () => {
+      const { service, transcript, open, store } = setup(new FakeHeld());
       const request = JSON.stringify({ type: 'assistant', effort: 'high', message: { model: 'claude-opus-5-5', usage: { input_tokens: 2_000, cache_creation_input_tokens: 14_000, cache_read_input_tokens: 598_000, output_tokens: 4_000 } } });
       const compacted = JSON.stringify({ type: 'system', subtype: 'compact_boundary', timestamp: '2026-11-26T20:00:00.000Z', compactMetadata: { trigger: 'auto', preTokens: 900_000, postTokens: 40_000 } });
 
@@ -515,25 +512,21 @@ describe('ConversationService', () => {
           details: {
             harness: 'claude',
             parts: { cacheRead: 598_000, cacheWrite: 14_000, input: 2_000, output: 4_000, reasoning: null },
-            windows: [{ minutes: 300, limit: null, usedPercent: 79, resetsAt: 1_800_000_000_000 }],
-            limit: null,
             // An older page's fields, empty.
             model: null,
             effort: null,
             usageNote: '',
+            windows: null,
+            limit: null,
           },
         },
       });
-      expect(claudeUsage).toHaveBeenCalledTimes(1);
 
-      // The limit the session is stopped at comes with the details; a usage read that fails fails them with its reason.
+      // A session stopped at a limit answers the same; the header says the limit.
       store.sessions.updateSession('s2', { rateLimit: { kind: 'usage', window: null, resetsAt: 1_800_000_600_000, exact: true, cli: true, message: null, since: NOW, at: NOW, launchId: null, attempts: 0, nextAt: NOW } });
-      expect(await contextDetailsVia(service, body)).toMatchObject({ status: 200, body: { details: { limit: { kind: 'usage', resetsAt: 1_800_000_600_000 } } } });
-      usage = { error: 'Claude Code did not answer the usage request; this version may not offer it.' };
-      expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Claude Code did not answer the usage request; this version may not offer it.' } });
+      expect(await contextDetailsVia(service, body)).toMatchObject({ status: 200, body: { details: { windows: null, limit: null } } });
       expect(await contextDetailsVia(service, { ...body, pageKey: 'forged' })).toMatchObject({ status: 403 });
       expect(await contextDetailsVia(service, { ...body, sessionId: 7 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, sessionId}.', code: 'invalid-input' } });
-      expect(claudeUsage).toHaveBeenCalledTimes(3);
     });
 
     it('lists skills past one read in one commands request', async () => {

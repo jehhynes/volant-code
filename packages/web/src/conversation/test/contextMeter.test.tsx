@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'preact';
-import { clockTime, ContextMeter, contextFill, contextTip, tokens, windowName } from '../contextMeter.js';
+import { ContextMeter, contextFill, contextTip, tokens } from '../contextMeter.js';
 import type { ContextDetailsState, ContextMenuState, ContextMeterActions } from '../contextMeter.js';
 import type { ContextDetails, ContextView } from '@volant/shared/routes/sessionRoutes';
 import { html } from '../../test/html.js';
 
 const noActions = (): ContextMeterActions => ({ toggle: vi.fn(), retry: vi.fn(), compact: vi.fn(), cancel: vi.fn(), confirm: vi.fn(), escape: vi.fn() });
 
-/** The meter's markup for a view, menu, Compact offer, details and time, with controls that do nothing. */
-const renderContextMeter = (view: ContextView | null, menu?: ContextMenuState, compact?: boolean, details?: ContextDetailsState, now?: number, unreported?: string): string =>
-  html(<ContextMeter view={view} {...(unreported === undefined ? {} : { unreported })} {...(menu === undefined ? {} : { menu })} {...(compact === undefined ? {} : { compact })} {...(details === undefined ? {} : { details })} {...(now === undefined ? {} : { now })} actions={noActions()} />);
+/** The meter's markup for a view, menu, Compact offer and details, with controls that do nothing. */
+const renderContextMeter = (view: ContextView | null, menu?: ContextMenuState, compact?: boolean, details?: ContextDetailsState, unreported?: string): string =>
+  html(<ContextMeter view={view} {...(unreported === undefined ? {} : { unreported })} {...(menu === undefined ? {} : { menu })} {...(compact === undefined ? {} : { compact })} {...(details === undefined ? {} : { details })} actions={noActions()} />);
 
 /** A Claude Sonnet 4.6 session's context: a 200k window. */
 const sonnet = (used: number): ContextView => ({ used, window: 200_000, model: 'claude-sonnet-4-6' });
@@ -47,7 +47,7 @@ describe('ContextMeter', () => {
     const host = document.createElement('div');
 
     host.innerHTML = html;
-    return [...host.querySelectorAll('.context-menu :is(.context-head, .context-sub, .context-line, .context-heading, .context-limit, .context-window > span, .context-error > span)')].map((one) => one.textContent!);
+    return [...host.querySelectorAll('.context-menu :is(.context-head, .context-sub, .context-line, .context-error > span)')].map((one) => one.textContent!);
   };
 
   it('draws only the ring, its details in its tooltip and accessible name, and its arc as long as the share of the window', () => {
@@ -84,65 +84,30 @@ describe('ContextMeter', () => {
     expect(actions(renderContextMeter(view, 'confirm', true))).toEqual(['toggle', 'compact-confirm', 'cancel']);
     expect(actions(renderContextMeter(view, 'open', false))).toEqual(['toggle']);
     expect(text(renderContextMeter(unknownModel(5_000, 'claude-next-9'), 'open'))).toEqual(['5k used', "Next 9's window size is unknown."]);
-    expect(text(renderContextMeter(null, 'open', false, { state: 'none' }, undefined, 'Antigravity'))).toEqual(['Antigravity does not report how much of the context window this session uses.']);
+    expect(text(renderContextMeter(null, 'open', false, { state: 'none' }, 'Antigravity'))).toEqual(['Antigravity does not report how much of the context window this session uses.']);
   });
 
   describe('details', () => {
-    const now = new Date(2026, 10, 26, 18, 0).getTime();
-    const claude: ContextDetails = {
-      harness: 'claude',
-      parts: { cacheRead: 598_000, cacheWrite: 14_000, input: 2_000, output: 4_000, reasoning: null },
-      windows: [
-        { minutes: 300, limit: null, usedPercent: 79, resetsAt: new Date(2026, 10, 26, 21, 50).getTime() },
-        { minutes: 10_080, limit: 'Fable', usedPercent: 0.4, resetsAt: null },
-      ],
-      limit: null,
-    };
+    const claude: ContextDetails = { harness: 'claude', parts: { cacheRead: 598_000, cacheWrite: 14_000, input: 2_000, output: 4_000, reasoning: null } };
 
     it('shimmers while they load, and shows a failure with Try again in place, the headline kept', () => {
       const view = sonnet(124_000);
-      const loading = renderContextMeter(view, 'open', true, { state: 'loading' }, now);
+      const loading = renderContextMeter(view, 'open', true, { state: 'loading' });
 
       expect(loading).toContain('<div class="context-loading" role="status" aria-label="Loading details"><i></i><i></i></div>');
       expect(actions(loading)).toEqual(['toggle', 'compact']);
-      const failed = renderContextMeter(view, 'open', true, { state: 'failed', error: 'Claude Code did not answer <b>' }, now);
+      const failed = renderContextMeter(view, 'open', true, { state: 'failed', error: 'Claude Code did not answer <b>' });
 
       expect(failed).toContain('<div class="context-error" role="alert"><span>Claude Code did not answer &lt;b&gt;</span>');
       expect(actions(failed)).toEqual(['toggle', 'retry', 'compact']);
       expect(text(failed)[0]).toBe('62% of context used');
       // Closed, the meter is the ring alone whatever the details hold.
-      expect(renderContextMeter(view, 'closed', true, { state: 'shown', details: claude }, now)).not.toContain('context-menu');
+      expect(renderContextMeter(view, 'closed', true, { state: 'shown', details: claude })).not.toContain('context-menu');
     });
 
-    it('shows the last reply on one line and each plan usage window with its share and reset', () => {
-      expect(text(renderContextMeter(sonnet(124_000), 'open', false, { state: 'shown', details: claude }, now)).slice(2)).toEqual([
-        'Last reply: 598k from cache, 16k new, 4k written',
-        'Plan usage',
-        '5-hour',
-        '79% used',
-        'Resets 9:50 PM',
-        'Weekly (Fable)',
-        '0% used',
-      ]);
-    });
-
-    it('leaves out each part without data, and leads Plan usage with the limit the session is stopped at', () => {
-      const none = { ...claude, parts: null, windows: null };
-
-      // No parts (as after a compaction) and no plan usage read: nothing below the headline.
-      for (const windows of [null, []]) {
-        expect(text(renderContextMeter(sonnet(18_000), 'open', false, { state: 'shown', details: { ...none, windows } }, now))).toEqual(['9% of context used', '18k of 200k tokens · 182k left']);
-      }
-      const stopped = { ...none, limit: { kind: 'usage' as const, resetsAt: new Date(2026, 10, 26, 16, 20).getTime() } };
-
-      expect(text(renderContextMeter(null, 'open', false, { state: 'shown', details: stopped }, now)).slice(1)).toEqual(['Plan usage', 'Usage limit reached. Resets 4:20 PM.']);
-      expect(text(renderContextMeter(null, 'open', false, { state: 'shown', details: { ...stopped, limit: { kind: 'throttle', resetsAt: null } } }, now)).at(-1)).toBe('Rate limited. Reset time unknown.');
-    });
-
-    it('names a window by its length, and says a time briefly', () => {
-      expect([300, 60, 10_080, 2_880, 90, null, 0].map((minutes) => windowName({ minutes, limit: null, usedPercent: 0, resetsAt: null }))).toEqual(['5-hour', '1-hour', 'Weekly', '2-day', '90-minute', 'Usage', 'Usage']);
-      expect(clockTime(new Date(2026, 10, 26, 9, 5).getTime(), now)).toBe('9:05 AM');
-      expect(clockTime(new Date(2026, 10, 27, 9, 5).getTime(), now)).toBe('Fri, Nov 27, 9:05 AM');
+    it('shows the last reply on one line, and nothing below the headline without it, as after a compaction', () => {
+      expect(text(renderContextMeter(sonnet(124_000), 'open', false, { state: 'shown', details: claude })).slice(2)).toEqual(['Last reply: 598k from cache, 16k new, 4k written']);
+      expect(text(renderContextMeter(sonnet(18_000), 'open', false, { state: 'shown', details: { ...claude, parts: null } }))).toEqual(['9% of context used', '18k of 200k tokens · 182k left']);
     });
   });
 

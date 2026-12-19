@@ -693,7 +693,7 @@ describe('the page in use', () => {
     source.emit('session', { session: session({ context: { used: 20_000, window: 200_000, model: 'claude-sonnet-4-6' } }) });
     await rendered();
     // The meter reads its details as it opens.
-    answers['/context-details'] = { status: 200, body: { details: { harness: 'claude', parts: null, windows: null, limit: null } } };
+    answers['/context-details'] = { status: 200, body: { details: { harness: 'claude', parts: null } } };
     await click('button.context-ring');
     expect(root.querySelector('.context-menu')).not.toBeNull();
     await blur();

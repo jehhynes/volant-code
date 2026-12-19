@@ -39,8 +39,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
   const appServer={generation:1,connection:'1',listen:(listener:(event:Json)=>void)=>{receive=listener;return ()=>{};},listenLost:()=>()=>{},request:vi.fn(async()=>({data:[]})),respond:vi.fn(async()=>{})};
   let turns:Json[]=[];
   let start:Json|null={model:null,approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'};
-  let windows:Json[]=[];
-  const runner={usageWindows:()=>windows,startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async(_session:{id:string}):Promise<Json>=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
+  const runner={startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async(_session:{id:string}):Promise<Json>=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
   const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
   const pageEvents=pageEventsOf(scopes,()=>now);
   const questions=questionsOf({store,pageScopes:scopes,pageEvents,harnessView:(session)=>sessionViewOf(BUILT_IN_HARNESSES,session),now:()=>now});
@@ -49,7 +48,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
   pageEvents.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{questions.stop();service.stop();store.close();});
   const body={pageKey:key,scopeGen:scopes.scope(key)!.scopeGen,sessionId:'s1',launch:'launch-1',opId:'op-1',text:'hello'};
-  return {store,service,pageEvents,scopes,adapter:()=>adapter,appServer,runner,key,other,body,frames,others,titles,emit:(event:Json)=>receive(event),turns:(value:Json[])=>{turns=value;},windows:(value:Json[])=>{windows=value;},advance:(ms=6_000)=>{now+=ms;},start:(value:Json|null)=>{start=value;}};
+  return {store,service,pageEvents,scopes,adapter:()=>adapter,appServer,runner,key,other,body,frames,others,titles,emit:(event:Json)=>receive(event),turns:(value:Json[])=>{turns=value;},advance:(ms=6_000)=>{now+=ms;},start:(value:Json|null)=>{start=value;}};
 }
 
 describe('Codex conversation adapter and shared service',()=>{
@@ -393,24 +392,21 @@ describe('Codex conversation adapter and shared service',()=>{
 });
 
 describe('Codex context details',()=>{
-  it('answers the last request by kind, the usage windows and the limit',async()=>{
+  it('answers the last request by kind, with an older page\'s fields empty, also while the session is stopped at a limit',async()=>{
     const p=setup();await p.service.poll();
     const body={pageKey:p.key,scopeGen:p.body.scopeGen,opId:'o1',sessionId:'s1'};
-    // Nothing read yet: no tokens and no windows.
+    // Nothing read yet: no tokens.
     p.start({model:'gpt-a',effort:'medium',approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'});
-    expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{harness:'codex',parts:null,windows:[],limit:null,model:null,effort:null,usageNote:''}}});
+    expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{harness:'codex',parts:null,model:null,effort:null,usageNote:'',windows:null,limit:null}}});
 
     p.emit({method:'thread/tokenUsage/updated',params:{threadId:'thread-1',turnId:'t1',tokenUsage:{total:{},last:{inputTokens:60_000,cachedInputTokens:50_000,outputTokens:2_000,reasoningOutputTokens:500,totalTokens:62_000},modelContextWindow:258_400}}});
-    p.windows([{minutes:300,limit:null,usedPercent:40,resetsAt:7_200_000}]);
     p.store.sessions.updateSession('s1',{rateLimit:{kind:'throttle',window:null,resetsAt:null,exact:false,cli:false,message:null,since:1_000,at:1_000,launchId:null,attempts:0,nextAt:2_000}});
     expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{
       harness:'codex',
       // The cached input is part of Codex's input, and the reasoning part of its output.
       parts:{cacheRead:50_000,cacheWrite:null,input:10_000,output:2_000,reasoning:500},
-      windows:[{minutes:300,limit:null,usedPercent:40,resetsAt:7_200_000}],
-      limit:{kind:'throttle',resetsAt:null},
       // An older page's fields, empty.
-      model:null,effort:null,usageNote:'',
+      model:null,effort:null,usageNote:'',windows:null,limit:null,
     }}});
     expect(await contextDetailsVia(p.service, {...body,pageKey:p.other})).toMatchObject({status:403});
   });

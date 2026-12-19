@@ -143,7 +143,7 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
   /**
    * Once per failed turn, the limit it failed at, sent after its state: a used-up limit of its model's group in a read of `agy usage` made
    * since, or a throttle its error names. How `agy` shows a used-up limit was not seen (AG31), so a turn that ends without an error is never
-   * taken for one; Plan usage still shows a used-up group.
+   * taken for one.
    */
   const readLimit = (session: Session, ended: Observed, at: number) => {
     const key = `${session.launchId}:${at}`;
@@ -249,6 +249,6 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
     contextWindow: async (model) => agyWindow(model),
     titles: { title: () => null },
     conversation: (conversationPorts) =>
-      new AgyConversationAdapter(conversationPorts, { observer, home: ports.osHome, models: () => list, observed, usage: () => usage.read(), messages: join(ports.volantFolder, 'messages') }),
+      new AgyConversationAdapter(conversationPorts, { observer, home: ports.osHome, models: () => list, observed, messages: join(ports.volantFolder, 'messages') }),
   };
 }

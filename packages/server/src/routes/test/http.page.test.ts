@@ -2627,7 +2627,7 @@ describe('the web page routes', () => {
     expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
     expect(posted).toEqual([]);
 
-    // It reads the context meter's details too, which start Claude Code on this computer for its plan usage.
+    // It reads the context meter's details too.
     for (const [path, body] of [[SEND.path, message], [CARD_DRAFT.path, draft], [CARD_DISMISS.path, dismissal], [PROMPT_KEY.path, key], [CONSOLE_INPUT.path, keys], [CONTEXT_DETAILS.path, read]] as const) {
       expect((await fromPhone(path, { pageKey: 'page-2', ...body })).status).toBe(200);
     }

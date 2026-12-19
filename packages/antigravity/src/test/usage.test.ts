@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { Exec } from '@volant/domain/contract/harness';
-import { AgyUsage, parseUsage, turnLimit, usageLimit, usageWindows, USAGE_FRESH_MS } from '../usage.js';
+import { AgyUsage, parseUsage, turnLimit, usageLimit, USAGE_FRESH_MS } from '../usage.js';
 
 const result = (code: number, stdout: string) => ({ code, stdout, stderr: '', missing: false, timedOut: false });
 const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'agy-usage.json'), 'utf8');
@@ -21,19 +21,6 @@ describe('agy usage', () => {
     expect(parseUsage('Gemini Models\tWeekly')).toBeNull();
     expect(parseUsage('{"command":{}}')).toBeNull();
     expect(parseUsage(JSON.stringify({ command: { data: { groups: [{ name: 'G', buckets: [{ window: '2d', remaining_fraction: 0.5 }, { window: 'x' }] }] } } }))).toEqual([{ group: 'G', models: '', window: '2d', remaining: 0.5, resetsAt: null }]);
-  });
-
-  it('names every group’s windows for a model no group lists, and reads other window lengths', () => {
-    expect(usageWindows(BUCKETS, null).map((one) => [one.minutes, one.limit])).toEqual([
-      [300, 'Gemini Models'],
-      [300, 'Claude and GPT models'],
-      [10_080, 'Gemini Models'],
-      [10_080, 'Claude and GPT models'],
-    ]);
-    expect(usageWindows([{ group: 'G', models: 'M', window: '2d', remaining: 0.25, resetsAt: null }, { group: 'G', models: 'M', window: 'odd', remaining: 1, resetsAt: null }], 'M')).toEqual([
-      { minutes: 2_880, limit: null, usedPercent: 75, resetsAt: null },
-      { minutes: null, limit: null, usedPercent: 0, resetsAt: null },
-    ]);
   });
 
   it('finds a turn’s used-up limit of its model’s group only, none for a model of no known group, else a throttle its error names', () => {

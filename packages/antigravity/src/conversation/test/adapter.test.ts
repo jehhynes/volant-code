@@ -11,14 +11,11 @@ import type { HookEvent, LaunchHooks } from '../../sessions/events.js';
 import { agy, showing, SWITCHED } from '../../terminal/test/agyTerminal.js';
 import type { AgyObserver } from '../../sessions/observer.js';
 import { normalize, parseVariants } from '../../models.js';
-import { parseUsage } from '../../usage.js';
-import type { UsageBucket } from '../../usage.js';
 import { agyRecord } from '../../view.js';
 
 const FIXTURES = join(import.meta.dirname, '..', '..', 'test', 'fixtures');
 const CONVERSATION = 'b1380de9-27b1-4f7e-bc66-092cc3c5a42d';
 const MODELS = { from: 'listed' as const, at: 0, providers: [], models: normalize(parseVariants(readFileSync(join(FIXTURES, 'agy-models.txt'), 'utf8'))) };
-const USAGE = parseUsage(readFileSync(join(FIXTURES, 'agy-usage.json'), 'utf8'))!;
 const dirs: string[] = [];
 
 afterEach(() => {
@@ -28,7 +25,7 @@ afterEach(() => {
 const session = (patch: Partial<Session> = {}): Session => ({ id: 's1', harness: 'antigravity', state: 'idle', launchId: 'L1', nativeSessionId: CONVERSATION, launched: 'gemini-4-hydrogen', effort: 'low', workItemId: 1, ...patch }) as Session;
 
 /** The adapter over a home whose `.gemini` holds the recorded transcript, with the sink and the server's ports recorded. */
-function adapter(stored = session(), hooks: LaunchHooks = emptyHooks(), usage: UsageBucket[] | { error: string } = USAGE) {
+function adapter(stored = session(), hooks: LaunchHooks = emptyHooks()) {
   const home = mkdtempSync(join(tmpdir(), 'volant-agy-home-'));
   const path = transcriptPath(home, CONVERSATION);
 
@@ -54,7 +51,7 @@ function adapter(stored = session(), hooks: LaunchHooks = emptyHooks(), usage: U
 
   const folder = join(home, '.volant', 'messages');
 
-  return { observer, subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed, usage: async () => usage, messages: folder }), path, folder, messages, replies, notes, switched, observed };
+  return { observer, subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed, messages: folder }), path, folder, messages, replies, notes, switched, observed };
 }
 
 describe('AgyConversationAdapter', () => {
@@ -236,26 +233,17 @@ describe('AgyConversationAdapter', () => {
     expect(t.switched).toHaveBeenLastCalledWith('s1', 'L1', neonSwitch, 'gemini-4-neon-high');
   });
 
-  it('sizes the context from the latest reply step, unknown after a compaction, and reads plan usage for the session’s model', async () => {
+  it('sizes the context from the latest reply step, unknown after a compaction, and gives its tokens as the details', async () => {
     const t = adapter();
 
     await t.subject.poll([session()]);
     expect(t.subject.context(session())).toEqual({ used: 2205 + 12109 + 24, window: 1_048_576, model: 'gemini-4-hydrogen-low' });
 
-    const details = await t.subject.details(session());
-
-    expect(details.parts).toEqual({ cacheRead: 12109, cacheWrite: null, input: 2205, output: 24, reasoning: null });
-    expect(details.windows).toEqual([
-      { minutes: 300, limit: null, usedPercent: 0, resetsAt: Date.parse('2026-12-16T04:20:40Z') },
-      { minutes: 10_080, limit: null, usedPercent: 1.3, resetsAt: Date.parse('2026-12-21T16:00:29Z') },
-      { minutes: 300, limit: 'Claude and GPT models', usedPercent: 0, resetsAt: null },
-      { minutes: 10_080, limit: 'Claude and GPT models', usedPercent: 0, resetsAt: null },
-    ]);
+    expect(t.subject.details(session())).toEqual({ harness: 'antigravity', parts: { cacheRead: 12109, cacheWrite: null, input: 2205, output: 24, reasoning: null } });
 
     writeFileSync(t.path, `${readFileSync(t.path, 'utf8')}${JSON.stringify({ step_index: 21, source: 'SYSTEM', type: 'CHECKPOINT', status: 'DONE', created_at: '2026-12-15T02:09:00Z', input_tokens: 14181, content: '# Resuming from a compaction' })}\n`);
     await t.subject.poll([session()]);
     expect(t.subject.context(session())).toBeNull();
-    await expect(adapter(session(), emptyHooks(), { error: 'agy usage did not answer.' }).subject.details(session())).rejects.toThrow('did not answer');
   });
 
   it('notes once what it cannot read whole: a second chunk of the transcript', async () => {

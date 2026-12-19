@@ -62,10 +62,11 @@ export const PAGE_ITEMS = 100;
 export const RELOAD_TO_ANSWER = 'Reload the page to answer.';
 /** How soon messages a harness held, as on a menu in the terminal, are tried again. */
 /**
- * The context details' fields a page of protocol 4 before 2026-12-15 still requires, empty, so a paired environment's older page shows the
- * details rather than a failed read. Drop them once the protocol's oldest version moves past such pages.
+ * The context details' fields an older page of protocol 4 still requires, empty: `model`, `effort` and `usageNote` before 2026-12-15, and
+ * the plan usage `windows` and `limit` before 2026-12-19, so a paired environment's older page shows the details rather than a failed read.
+ * Drop them once the protocol's oldest version moves past such pages.
  */
-const OLDER_PAGE_DETAILS = { model: null, effort: null, usageNote: '' };
+const OLDER_PAGE_DETAILS = { model: null, effort: null, usageNote: '', windows: null, limit: null };
 export const HELD_RETRY_MS = 1_000;
 
 /** How a session shows in a window's Conversation view: the page's view of it, with its harness typed, and its kind. */
@@ -2081,8 +2082,8 @@ export class ConversationService {
   }
 
   /**
-   * `context-details` (`CONTEXT_DETAILS`): the context meter's details for the page's session, read as the page's context dialog opens,
-   * with the limit the session is stopped at; 409 with the reason when they cannot be read.
+   * `context-details` (`CONTEXT_DETAILS`): the context meter's details for the page's session, read as the page's context dialog opens;
+   * 409 with the reason when they cannot be read.
    */
   async contextDetails({ sessionId }: SessionRead): Promise<ReplyTo<typeof CONTEXT_DETAILS>> {
     const session = this.deps.sessions.session(sessionId);
@@ -2093,7 +2094,7 @@ export class ConversationService {
     }
 
     try {
-      const details: ContextDetails = { ...(await adapter.details(session)), limit: session.rateLimit == null ? null : { kind: session.rateLimit.kind, resetsAt: session.rateLimit.resetsAt } };
+      const details: ContextDetails = await adapter.details(session);
 
       return { status: 200, body: { details: { ...details, ...OLDER_PAGE_DETAILS } } };
     } catch (error) {

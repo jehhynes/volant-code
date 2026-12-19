@@ -4,8 +4,7 @@
  */
 
 import { modelName } from '@volant/shared/models';
-import { timeAt } from '@volant/shared/time';
-import type { ContextDetails, ContextView, UsageWindow } from '@volant/shared/routes/sessionRoutes';
+import type { ContextDetails, ContextView } from '@volant/shared/routes/sessionRoutes';
 
 /** The details' state in the dialog: not read, being read, shown, or failed with the reason. */
 export type ContextDetailsState = { readonly state: 'none' } | { readonly state: 'loading' } | { readonly state: 'shown'; readonly details: ContextDetails } | { readonly state: 'failed'; readonly error: string };
@@ -44,28 +43,6 @@ const RING = 2 * Math.PI * 6;
 /** The menu's state: closed, open, or open asking to confirm Compact. */
 export type ContextMenuState = 'closed' | 'open' | 'confirm';
 
-/** A usage window's name by its length, as Codex's own panel names them: 5-hour, Weekly, else hours or days; with its limit when not the default. */
-export function windowName(window: UsageWindow): string {
-  const minutes = window.minutes;
-  const length =
-    minutes === null || minutes <= 0
-      ? 'Usage'
-      : minutes === 10_080
-        ? 'Weekly'
-        : minutes % 1_440 === 0
-          ? `${minutes / 1_440}-day`
-          : minutes % 60 === 0
-            ? `${minutes / 60}-hour`
-            : `${minutes}-minute`;
-
-  return window.limit === null ? length : `${length} (${window.limit})`;
-}
-
-/** A time as the details show it (`timeAt`). */
-export function clockTime(at: number, now: number): string {
-  return timeAt(at, now);
-}
-
 /** What the meter's controls do, given by the composer that draws it. */
 export interface ContextMeterActions {
   /** The ring: opens or closes the menu. */
@@ -80,9 +57,9 @@ export interface ContextMeterActions {
   escape(): void;
 }
 
-/** A thin grey bar filled to `fill`, 0 to 1. */
-const Bar = ({ fill, thin = false }: { fill: number; thin?: boolean }) => (
-  <div class={`context-bar${thin ? ' thin' : ''}`}>
+/** A grey bar filled to `fill`, 0 to 1. */
+const Bar = ({ fill }: { fill: number }) => (
+  <div class="context-bar">
     <i style={{ width: `${(fill * 100).toFixed(1)}%` }} />
   </div>
 );
@@ -117,8 +94,8 @@ function Headline({ view, unreported }: { view: ContextView | null | undefined; 
   );
 }
 
-/** The details below the headline: a shimmer while they load, the failure with Try again, else the last reply and plan usage, each left out without data. */
-function Details({ details, now, retry }: { details: ContextDetailsState; now: number; retry: () => void }) {
+/** The details below the headline: a shimmer while they load, the failure with Try again, else the last reply, left out without data. */
+function Details({ details, retry }: { details: ContextDetailsState; retry: () => void }) {
   if (details.state === 'loading') {
     return (
       <div class="context-loading" role="status" aria-label="Loading details">
@@ -143,28 +120,9 @@ function Details({ details, now, retry }: { details: ContextDetailsState; now: n
     return null;
   }
 
-  const { parts, limit } = details.details;
-  const windows = details.details.windows ?? [];
+  const { parts } = details.details;
 
-  return (
-    <>
-      {parts === null ? null : <div class="context-sub">{`Last reply: ${tokens(parts.cacheRead)} from cache, ${tokens(parts.input + (parts.cacheWrite ?? 0))} new, ${tokens(parts.output)} written`}</div>}
-      {limit === null && windows.length === 0 ? null : (
-        <div class="context-section">
-          <div class="context-heading">Plan usage</div>
-          {limit === null ? null : <div class="context-limit">{`${limit.kind === 'throttle' ? 'Rate limited.' : 'Usage limit reached.'} ${limit.resetsAt === null ? 'Reset time unknown.' : `Resets ${clockTime(limit.resetsAt, now)}.`}`}</div>}
-          {windows.map((window) => (
-            <div class="context-window">
-              <span>{windowName(window)}</span>
-              <span>{`${Math.round(window.usedPercent)}% used`}</span>
-              <Bar fill={Math.min(1, Math.max(0, window.usedPercent / 100))} thin />
-              {window.resetsAt === null ? null : <span class="context-reset">{`Resets ${clockTime(window.resetsAt, now)}`}</span>}
-            </div>
-          ))}
-        </div>
-      )}
-    </>
-  );
+  return parts === null ? null : <div class="context-sub">{`Last reply: ${tokens(parts.cacheRead)} from cache, ${tokens(parts.input + (parts.cacheWrite ?? 0))} new, ${tokens(parts.output)} written`}</div>;
 }
 
 /**
@@ -174,7 +132,7 @@ function Details({ details, now, retry }: { details: ContextDetailsState; now: n
  * `unreported`), and, for a session the composer can talk to (`compact`), Compact… at the foot, whose confirm replaces the foot before `/compact`
  * is sent. Each control names itself in `data-context`, so the composer can give it the focus.
  */
-export function ContextMeter({ view, unreported = null, menu = 'closed', compact = false, details = { state: 'none' }, now = Date.now(), actions }: { view: ContextView | null | undefined; unreported?: string | null; menu?: ContextMenuState; compact?: boolean; details?: ContextDetailsState; now?: number; actions: ContextMeterActions }) {
+export function ContextMeter({ view, unreported = null, menu = 'closed', compact = false, details = { state: 'none' }, actions }: { view: ContextView | null | undefined; unreported?: string | null; menu?: ContextMenuState; compact?: boolean; details?: ContextDetailsState; actions: ContextMeterActions }) {
   const fill = contextFill(view);
   const tip = contextTip(view, unreported);
   const escape = (event: KeyboardEvent): void => {
@@ -201,7 +159,7 @@ export function ContextMeter({ view, unreported = null, menu = 'closed', compact
       {button}
       <div class="glass context-menu" role="dialog" aria-label="Context window" tabIndex={-1} onKeyDown={escape}>
         <Headline view={view} unreported={unreported} />
-        <Details details={details} now={now} retry={actions.retry} />
+        <Details details={details} retry={actions.retry} />
         {!compact ? null : menu === 'confirm' ? (
           <div class="context-section">
             <div class="context-confirm">Compact now? Only a summary of the conversation stays.</div>

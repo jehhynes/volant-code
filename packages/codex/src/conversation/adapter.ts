@@ -10,7 +10,7 @@ import { STANDARD_SPEED } from '@volant/shared/models';
 import type { MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
 import { redactCredentials } from '@volant/domain/reports/credential';
-import type { ContextParts, ContextView, NativeRequest, HarnessContextDetails, SlashCommand } from '@volant/shared/routes/sessionRoutes';
+import type { ContextDetails, ContextParts, ContextView, NativeRequest, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionDecision } from '@volant/shared/conversation/permission';
 import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { AppServerError, object } from '../app-server/appServer.js';
@@ -233,9 +233,9 @@ export class CodexConversationAdapter implements ConversationAdapter {
   close(): void { this.#closed = true; this.#unlisten(); this.#unlistenLost(); this.#logs.clear(); this.#requests.clear(); this.#approvals.clear(); }
   commands(session: Session): SlashCommand[] { return this.#commands.get(session.id) ?? []; }
   context(session: Session): ContextView | null { return this.supports(session) ? (this.#contexts.get(session.id) ?? null) : null; }
-  /** The context meter's details: the latest request's tokens and the plan usage windows; the server adds the session's limit. */
-  details(session: Session): HarnessContextDetails {
-    return { harness: 'codex', parts: this.#parts.get(session.id) ?? null, windows: this.deps.runner.usageWindows() };
+  /** The context meter's details: the latest request's tokens. */
+  details(session: Session): ContextDetails {
+    return { harness: 'codex', parts: this.#parts.get(session.id) ?? null };
   }
   requests(session: Session): NativeRequest[] { return [...this.#requests.values()].filter(r => r.sessionId === session.id && r.connection === this.deps.appServer.connection).map(r => r.view); }
 

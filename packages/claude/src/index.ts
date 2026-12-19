@@ -8,7 +8,6 @@ export * from './sessions/transcript.js';
 export * from './sessions/codeMode.js';
 export * from './sessions/conversationRules.js';
 export * from './usage/limit.js';
-export * from './usage/usage.js';
 export * from './harness.js';
 export * from './sessions/instructions.js';
 export * from './settings.js';

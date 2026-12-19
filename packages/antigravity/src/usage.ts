@@ -1,7 +1,6 @@
 import { executableDirOnPath } from '@volant/core/exec';
 import type { Exec, Launch } from '@volant/domain/contract/harness';
 import type { LimitReading } from '@volant/domain/model';
-import type { UsageWindow } from '@volant/shared/routes/sessionRoutes';
 
 /** How long `agy usage` may take: it asks Google. */
 const USAGE_MS = 30_000;
@@ -45,24 +44,6 @@ export function parseUsage(stdout: string): UsageBucket[] | null {
   );
 }
 
-/** A window's length in minutes: `5h` is 300, `weekly` 10,080; null for another name. */
-function minutesOf(window: string): number | null {
-  if (window === 'weekly') return 10_080;
-
-  const match = /^(\d+)([hd])$/.exec(window);
-
-  return match === null ? null : Number(match[1]) * (match[2] === 'h' ? 60 : 1_440);
-}
-
-/** The plan usage windows: the model's group's first and unnamed, then each other group's named by it, each group's shortest first. */
-export function usageWindows(buckets: readonly UsageBucket[], label: string | null): UsageWindow[] {
-  const mine = (one: UsageBucket) => label !== null && one.models.includes(label);
-
-  return [...buckets]
-    .sort((a, b) => Number(mine(b)) - Number(mine(a)) || (minutesOf(a.window) ?? Infinity) - (minutesOf(b.window) ?? Infinity))
-    .map((one) => ({ minutes: minutesOf(one.window), limit: mine(one) ? null : one.group, usedPercent: Math.round((1 - one.remaining) * 1000) / 10, resetsAt: one.resetsAt }));
-}
-
 /**
  * The usage limit a turn ended at: a used-up limit of the model's group, the one that refreshes last, since the turn waits for every used-up
  * one. Null when none is used up, or for a model the latest list does not name, whose group is not known.
@@ -86,8 +67,8 @@ export function turnLimit(buckets: readonly UsageBucket[], label: string | null,
 }
 
 /**
- * Reads `agy usage --json`, at most once per `USAGE_FRESH_MS`; the last read stays while a new one fails. `notBefore` asks for a read made at
- * or after that time, as a turn end's limit needs, and gets the failure rather than an older read.
+ * Reads `agy usage --json`, reusing a read less than `USAGE_FRESH_MS` old unless it was made before `notBefore`; the last read stays while a new
+ * one fails. `notBefore` asks for a read made at or after that time, as a turn end's limit needs, and gets the failure rather than an older read.
  */
 export class AgyUsage {
   #last: { at: number; buckets: UsageBucket[] } | null = null;

@@ -50,7 +50,7 @@ export const COMMAND_MS = 20_000;
 export const NAVIGATION_MS = 10_000;
 /** One try of a message's send, which the page tries again with the same `opId` on a transient failure. */
 export const SEND_TRY_MS = 10_000;
-/** The context meter's details: Claude's plan usage comes from a Claude Code process the server gives 30 s. */
+/** The context meter's details: a paired environment of an older build still reads Claude's plan usage, from a Claude Code process it gives 30 s. */
 export const CONTEXT_DETAILS_MS = 40_000;
 /** An upload, which a slow phone connection needs for a large file. */
 export const UPLOAD_MS = 120_000;

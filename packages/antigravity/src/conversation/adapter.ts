@@ -15,11 +15,9 @@ import type {
 } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
 import type { HarnessModels } from '@volant/shared/models';
-import type { ContextView, HarnessContextDetails } from '@volant/shared/routes/sessionRoutes';
+import type { ContextDetails, ContextView } from '@volant/shared/routes/sessionRoutes';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
 import { agyWindow, variantOf, ANTIGRAVITY_ID, reverse, splitVariant } from '../models.js';
-import { usageWindows } from '../usage.js';
-import type { UsageBucket } from '../usage.js';
 import { agyOf } from '../view.js';
 import { agyMode, sharedMode } from '../settings.js';
 import { PERMISSION_MODES } from '@volant/domain/harnesses/harness';
@@ -53,8 +51,6 @@ export interface AgyConversationDeps {
   models(): HarnessModels | null;
   /** Hears each session's state as its hooks and screen give it, between roster reads. */
   observed(sessions: Session[]): Promise<void>;
-  /** `agy usage`, read at most once a minute. */
-  usage(): Promise<UsageBucket[] | { error: string }>;
   /** The folder that holds the text of each message from another session, which the session is told to read. */
   messages: string;
 }
@@ -315,17 +311,13 @@ export class AgyConversationAdapter implements ConversationAdapter {
     return null;
   }
 
-  /** The latest model call's tokens and the plan's usage windows from `agy usage`; throws why the usage was not read. */
-  async details(session: Session): Promise<HarnessContextDetails> {
+  /** The latest model call's tokens. */
+  details(session: Session): ContextDetails {
     const step = this.#lastCall(session);
-    const usage = await this.deps.usage();
-
-    if ('error' in usage) throw new Error(usage.error);
 
     return {
       harness: ANTIGRAVITY_ID,
       parts: step === null ? null : { cacheRead: step.tokens.cacheRead, cacheWrite: null, input: step.tokens.input, output: step.tokens.output, reasoning: null },
-      windows: usageWindows(usage, modelLabel(this.deps.models(), session.launched)),
     };
   }
 

@@ -1988,7 +1988,10 @@ describe("the context meter's menu", () => {
     const menu = () => slot.querySelector<HTMLElement>('.context-menu');
     const ring = () => slot.querySelector<HTMLButtonElement>('button.context-ring')!;
     const asked = () => calls.filter((one) => one.route === 'context-details').length;
-    const details = { details: { harness: 'claude', parts: { cacheRead: 15_000, cacheWrite: 4_000, input: 600, output: 400, reasoning: null }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], limit: null } };
+    // The details shown: the last reply's line, under the headline's.
+    const lastReply = () => [...menu()!.querySelectorAll('.context-sub')].find((one) => one.textContent!.startsWith('Last reply')) ?? null;
+    // As a server of an older build answers: plan usage windows and the limit the session is stopped at, which the page no longer shows.
+    const details = { details: { harness: 'claude', parts: { cacheRead: 15_000, cacheWrite: 4_000, input: 600, output: 400, reasoning: null }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], limit: { kind: 'usage', resetsAt: 1_800_000_000_000 } } };
 
     ring().click();
     await flush();
@@ -2004,9 +2007,9 @@ describe("the context meter's menu", () => {
     // Try again goes as the read starts; the dialog keeps the focus.
     expect(document.activeElement).toBe(menu());
     pending.shift()!.answer(details);
-    await vi.waitFor(() => expect(menu()!.querySelector('.context-section')).not.toBeNull());
-    expect(menu()!.textContent).toContain('Last reply: 15k from cache, 5k new, 400 written');
-    expect(menu()!.querySelector('.context-section')!.textContent).toBe('Plan usage5-hour12% used');
+    await vi.waitFor(() => expect(lastReply()?.textContent).toBe('Last reply: 15k from cache, 5k new, 400 written'));
+    expect(menu()!.textContent).not.toMatch(/Plan usage|5-hour|Usage limit|Resets/);
+    expect(menu()!.querySelector('.context-head')!.textContent).toBe('10% of context used');
     expect(slot.querySelector('[data-context="compact"]')).not.toBeNull();
 
     // An answer that comes after the page moved to another conversation is dropped, also once the page comes back.
@@ -2019,16 +2022,16 @@ describe("the context meter's menu", () => {
     page.show({ scope: { ...scope, scopeGen: 5 }, session: session({ context }) });
     if (menu() === null) ring().click();
     await flush();
-    expect(menu()!.querySelector('.context-section')).toBeNull();
+    expect(lastReply()).toBeNull();
     pending.shift()!.answer(details);
-    await vi.waitFor(() => expect(menu()!.querySelector('.context-section')).not.toBeNull());
+    await vi.waitFor(() => expect(lastReply()).not.toBeNull());
 
     // Closed and opened again, the menu asks anew.
     const before = asked();
 
     ring().click();
     ring().click();
-    expect([menu()!.querySelector('.context-section'), asked()]).toEqual([null, before + 1]);
+    expect([lastReply(), asked()]).toEqual([null, before + 1]);
     close();
   });
 
