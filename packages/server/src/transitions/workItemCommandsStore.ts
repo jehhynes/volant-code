@@ -11,6 +11,7 @@ import type { Session } from '@volant/domain/model';
 import { QUESTION_CARD } from '@volant/domain/list/group';
 import { changeStart, itemSession, markedDone, pickSession, reopen, retry, start } from '@volant/domain/transitions/workItemCommands';
 import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCommands';
+import type { RunResetChanges } from '@volant/domain/transitions/approval';
 import type { CommandFact } from '@volant/domain/transitions/commandHistory';
 import type { StopEvent, StopSession } from '@volant/domain/transitions/sessionStop';
 import type { StartSession } from '@volant/domain/transitions/sessionStart';
@@ -18,7 +19,7 @@ import { preference } from '@volant/domain/transitions/sessionStart';
 
 /** What the operator's commands on a work item read and write. */
 export interface CommandStore extends StartStore {
-  work: StartStore['work'] & QueueStore['work'] & Pick<WorkQueries, 'workItemsForTicket'>;
+  work: StartStore['work'] & QueueStore['work'] & Pick<WorkQueries, 'workItemsForTicket' | 'deleteApproval'>;
   sessions: StartStore['sessions'] & QueueStore['sessions'];
 }
 
@@ -145,16 +146,30 @@ export function applyRetry(
   return null;
 }
 
-/** Reopen: clears how the latest session ended and writes the status Reopen returns; returns the refusal, or null. */
-export function applyReopen(store: CommandStore, now: number, event: Extract<WorkItemCommandEvent, { type: 'reopen' }>): string | null {
+/** Writes a run reset (`runReset`): drops the approval and widens the latest task session's reports as it says. */
+function writeRunReset(store: CommandStore, workItemId: number, reset: RunResetChanges): void {
+  if (reset.dropApproval) {
+    store.work.deleteApproval(workItemId);
+  }
+
+  if (reset.reports !== null) {
+    store.sessions.updateSession(reset.reports.sessionId, { reports: reset.reports.reports });
+  }
+}
+
+/** Reopen: clears how the latest session ended, resets the run and writes the status Reopen returns; returns the refusal, or null. */
+export function applyReopen(store: CommandStore, context: Pick<StartContext, 'now' | 'playbooks'>, event: Extract<WorkItemCommandEvent, { type: 'reopen' }>): string | null {
   const item = store.work.workItem(event.workItemId);
+  const sessions = item === null ? [] : store.sessions.sessionsFor(item.id);
   const outcome = reopen(
     {
       item,
       ticketItems: item === null ? [] : store.work.workItemsForTicket(item.ticketId),
       ticket: item === null ? null : ticketOf(store, item),
-      latest: item === null ? null : (store.sessions.sessionsFor(item.id).at(-1) ?? null),
+      latest: sessions.at(-1) ?? null,
+      task: sessions.filter((one) => one.kind === 'task').at(-1) ?? null,
       approval: item === null ? null : store.work.approval(item.id),
+      playbooks: context.playbooks,
     },
     event,
   );
@@ -163,13 +178,14 @@ export function applyReopen(store: CommandStore, now: number, event: Extract<Wor
     return outcome.refused;
   }
 
-  const { session, status, approval } = outcome.changes;
+  const { session, status, approval, reset } = outcome.changes;
 
   if (session !== null) {
     store.sessions.updateSession(session.id, session.patch);
   }
 
-  setStatus(store, now, event.workItemId, status, approval);
+  writeRunReset(store, event.workItemId, reset);
+  setStatus(store, context.now, event.workItemId, status, approval);
   return null;
 }
 
@@ -199,7 +215,8 @@ export interface ItemSessionStops {
  * New session in this work item…: starts the session the transition asks for in the chosen harness, unless that harness refuses, at once
  * whatever the queue would wait for, since the operator asked for it. While a session of the ticket is in a turn it stops each with Stop
  * instead, once every refusal has been checked, and starts nothing: the caller sends the event again, with `afterStop`, once they ended. A
- * done work item's return to In progress is written after the start, which refuses before it writes anything.
+ * done work item's run reset is written before the start, whose contract reads the review gate, and its return to In progress after it; the
+ * start's refusals are checked before either (`freshRefusal`).
  */
 export function applyItemSession(store: CommandStore, context: StartContext & HarnessRefusals & ItemSessionStops, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Applied<CommandFact> {
   const item = store.work.workItem(event.workItemId);
@@ -211,6 +228,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
       approval: item === null ? null : store.work.approval(item.id),
       harness: item === null ? context.settings.models.default.harness : (store.sessions.sessionsFor(item.id).at(-1)?.harness ?? itemHarness(context.settings, context.playbooks, item)),
       itemSessions: item === null ? [] : store.sessions.sessionsFor(item.id),
+      playbooks: context.playbooks,
     },
     event,
   );
@@ -245,6 +263,10 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
   // The mode chosen for this session waits on the work item for its start, which takes it (workItems.mode).
   if (mode !== null) {
     store.work.updateWorkItem(item!.id, { mode });
+  }
+
+  if (reopened !== null) {
+    writeRunReset(store, event.workItemId, reopened.reset);
   }
 
   const sessionId = startSession(store, context, store.work.workItem(item!.id)!, { prompt, harness, model, effort, speed, ...(permissionMode === undefined ? {} : { permissionMode }) });

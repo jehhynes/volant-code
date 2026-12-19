@@ -323,6 +323,7 @@ export class WorkQueries {
   readonly #setApproval: StatementSync;
   readonly #setApprovalState: StatementSync;
   readonly #setApproved: StatementSync;
+  readonly #deleteApproval: StatementSync;
   readonly #commentsFor: StatementSync;
   readonly #addLink: StatementSync;
   readonly #findLink: StatementSync;
@@ -393,6 +394,7 @@ export class WorkQueries {
     );
     this.#setApprovalState = db.prepare('UPDATE approvals SET state = ? WHERE workItemId = ?');
     this.#setApproved = db.prepare('UPDATE approvals SET approved = ? WHERE workItemId = ?');
+    this.#deleteApproval = db.prepare('DELETE FROM approvals WHERE workItemId = ?');
     this.#addComment = db.prepare('INSERT INTO comments (workItemId, at, text) VALUES (?, ?, ?)');
     this.#commentsFor = db.prepare('SELECT * FROM comments WHERE workItemId = ? ORDER BY id');
     this.#addLink = db.prepare(
@@ -755,6 +757,11 @@ export class WorkQueries {
   /** Sets whether the operator approved the work item's approval; does nothing without one. */
   setApproved(workItemId: number, approved: boolean): void {
     this.#setApproved.run(approved ? 1 : 0, workItemId);
+  }
+
+  /** Deletes the work item's approval, if any. */
+  deleteApproval(workItemId: number): void {
+    this.#deleteApproval.run(workItemId);
   }
 
   addComment(comment: Omit<Comment, 'id'>): void {

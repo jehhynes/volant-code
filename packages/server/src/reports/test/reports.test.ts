@@ -4,6 +4,7 @@ import { contractLines, playbookOptions, reportLine, reportTool, reportTools, re
 import { reportInput } from '@volant/shared/reports/reportArgs';
 import type { ReportRecords, ReportTool } from '../../../../domain/src/reports/reports.js';
 import { sessionContract } from '../../../../domain/src/settings/template.js';
+import { reviewGateRefusal } from '../../../../domain/src/transitions/approval.js';
 import { Rig, issue, playbooks } from '../../flow/test/flowRig.js';
 
 const fixture = <T>(name: string): T => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')) as T;
@@ -16,10 +17,12 @@ function transition(kind: string): NonNullable<ReportTool['apply']> {
 }
 
 const RECORDS: ReportRecords = {
-  session: { id: 's1', workItemId: 3, kind: 'task', state: 'running', released: false, releasing: false, outcome: null },
+  session: { id: 's1', workItemId: 3, kind: 'task', state: 'running', released: false, releasing: false, outcome: null, reports: ['stage', 'done', 'review', 'link'] },
   ticketId: 7,
   latest: { id: 3, playbook: 'dev:fix', status: 'running', readyAt: null },
-  playbooks: new Map([['dev:fix', { kind: 'task' }], ['dev:review-pr', { kind: 'task' }], ['dev:triage', { kind: 'triage' }], ['ops:deploy', { kind: 'task' }]]),
+  item: { id: 3, playbook: 'dev:fix', status: 'running' },
+  playbooks: new Map([['dev:fix', { kind: 'task' }], ['dev:gated', { kind: 'task', reviewBeforeDone: true }], ['dev:review-pr', { kind: 'task' }], ['dev:triage', { kind: 'triage' }], ['ops:deploy', { kind: 'task' }]]),
+  approval: null,
   doneCheck: null,
 };
 const SUPERSEDED: ReportRecords = { ...RECORDS, latest: null };
@@ -40,6 +43,10 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
   - The report is the drafted text to review, written where you write artifacts; leave it out when nothing is drafted.
 - \`link --label <text> --target <url>\`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one.
 - \`playbook <name>\`, when you hand the work to another playbook's skill, such as dev:review-pr.`);
+    expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', 'closed')).toContain('\n- `done`, only after your `review` report, when every part of the work item is complete and this session has nothing left to do.\n');
+    // A session that cannot report review keeps the usual line; the server refuses its done report.
+    expect(sessionContract('s-1', command, ['done'], tools, 'task', 'closed')).toContain('\n- `done`, when every part of the work item is complete and this session has nothing left to do.');
+    expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', 'open')).toContain('\n- `done`, when every part of the work item is complete and this session has nothing left to do.\n');
     expect(sessionContract('s-1', command, ['stage', 'link'], tools, 'task')).toMatch(/\n- `link [^\n]*\n\nWhen the work is finished, end your turn; the operator reviews it\.\n\nStart and message other sessions/);
   });
 
@@ -123,11 +130,36 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
     expect(done({ ...RECORDS, session: { ...RECORDS.session, kind: 'setup' } }, { assigned: false }, 1000)).toEqual({ changes: { reportedDone: 's1' } });
   });
 
+  it("refuse a task session's done report, writing nothing, while its work item has no playbook or a reviewBeforeDone one and no review, and take it after", () => {
+    const done = transition('done');
+    const FIRST = "Report `review` first; `done` follows the operator's review.";
+    const gated = (item: { playbook: string | null }, change: Partial<ReportRecords> = {}): ReportRecords => ({ ...RECORDS, latest: { ...RECORDS.latest!, ...item }, item: { ...RECORDS.item, ...item }, ...change });
+
+    expect(done(gated({ playbook: 'dev:gated' }), { assigned: false }, 1000)).toEqual({ refused: FIRST });
+    expect(done(gated({ playbook: null }), { assigned: false }, 1000)).toEqual({ refused: FIRST });
+    // A superseded session of an open work item is held as well, so its outcome never settles the work item.
+    expect(done(gated({ playbook: null }, { latest: null }), { assigned: false }, 1000)).toEqual({ refused: FIRST });
+    // A session that cannot report review, as after a settings change, is told to leave done to the operator.
+    expect(done(gated({ playbook: 'dev:gated' }, { session: { ...RECORDS.session, reports: ['stage', 'done', 'link'] } }), { assigned: false }, 1000)).toEqual({
+      refused: "`done` needs a `review` report first, which this session's contract does not offer; Mark done instead.",
+    });
+    // A contract without done refuses the report before its transition, as for any report it does not offer.
+    expect(reviewGateRefusal({ kind: 'task', reports: ['stage', 'link'] }, { playbook: null, status: 'running' }, RECORDS.playbooks, null)).toBeNull();
+    // A review, or Approve's follow-up, opens the gate.
+    expect(done(gated({ playbook: 'dev:gated' }, { approval: { state: 'none' } }), { assigned: false }, 1000)).toEqual({ changes: { reportedDone: 's1', done: 3 } });
+    expect(done(gated({ playbook: null }, { approval: { state: 'pending' } }), { assigned: true }, 1000)).toEqual({ changes: { reportedDone: 's1', doneCheck: 's1' } });
+    // A playbook without reviewBeforeDone, and setup and child sessions, are never gated.
+    expect(done(RECORDS, { assigned: false }, 1000)).toEqual({ changes: { reportedDone: 's1', done: 3 } });
+    expect(done(gated({ playbook: null }, { session: { ...RECORDS.session, kind: 'setup' } }), { assigned: false }, 1000)).toEqual({ changes: { reportedDone: 's1' } });
+    expect(done(gated({ playbook: null }, { session: { ...RECORDS.session, kind: 'child' } }), { assigned: false }, 1000)).toEqual({ changes: { reportedDone: 's1' } });
+  });
+
   it("refuse a worktree that git does not list, a link the ticket's source refuses and a draft that is no artifact, and complete a done report with the second read and an approval with its draft's artifact", async () => {
     const read = {
       worktree: async (path: string) => (path === 'D:/wt/1' || path === 'D:/wt/2' ? { path, branch: 'fix-1' } : null),
       worktreeLinked: (_sessionId: string, path: string) => path === 'D:/wt/2',
       linkRefusal: async () => 'Not this repository.',
+      reviewGateRefusal: (sessionId: string) => (sessionId === 'gated' ? 'Report `review` first.' : null),
       stillAssigned: async () => true,
       artifact: (_sessionId: string, path: string) => (path === 'D:/case/reply.md' ? { name: '@4/reply.md' } : { refused: `${path} is not an artifact: no such file.` }),
     };
@@ -139,6 +171,7 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
     expect(await tools.get('worktree')!.check!({ path: 'D:/wt/2' }, 's1', read)).toEqual({ input: { path: 'D:/wt/2', branch: 'fix-1', again: true } });
     expect(await tools.get('link')!.check!({ label: 'PR', target: 'https://example.com/pull/2' }, 's1', read)).toEqual({ refused: 'Not this repository.' });
     expect(await tools.get('done')!.check!({}, 's1', read)).toEqual({ input: { assigned: true } });
+    expect(await tools.get('done')!.check!({}, 'gated', { ...read, stillAssigned: () => Promise.reject(new Error('A refused done report reads no source.')) })).toEqual({ refused: 'Report `review` first.' });
     expect(await tools.get('review')!.check!({ ...approval, report: 'D:/case/reply.md' }, 's1', read)).toEqual({ input: { ...approval, report: 'D:/case/reply.md', artifact: '@4/reply.md' } });
     expect(await tools.get('review')!.check!({ ...approval, report: 'D:/case/gone.md' }, 's1', read)).toEqual({ refused: 'D:/case/gone.md is not an artifact: no such file.' });
     expect(await tools.get('review')!.check!({ ...approval, report: null }, 's1', read)).toEqual({ input: { ...approval, report: null, artifact: null } });

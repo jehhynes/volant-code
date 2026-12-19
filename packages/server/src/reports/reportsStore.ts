@@ -19,7 +19,7 @@ export interface ReportStore extends FactLog<ReportFact> {
 }
 
 /** The records read from the session's work item. */
-const ITEM_READS: ReadonlySet<keyof ReportReads> = new Set(['ticketId', 'latest']);
+const ITEM_READS: ReadonlySet<keyof ReportReads> = new Set(['ticketId', 'latest', 'item']);
 
 /** What the server loads a report transition's declared records from, besides the store. */
 export interface ReportConfig {
@@ -82,6 +82,13 @@ export function applyReport(store: ReportStore, config: ReportConfig, kind: stri
       records.latest = item.status !== 'done' && (session.kind === 'child' || store.sessions.sessionsFor(item.id).at(-1)?.id === session.id) ? item : null;
     }
 
+    if (reads.includes('item')) {
+      records.item = item;
+    }
+  }
+
+  if (reads.includes('approval')) {
+    records.approval = store.work.approval(session.workItemId);
   }
 
   if (reads.includes('playbooks')) {

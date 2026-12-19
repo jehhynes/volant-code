@@ -447,6 +447,9 @@ export const MIGRATIONS: readonly string[] = [
   INSERT INTO approvalsNext (workItemId, prompt, summary, draft, state, approved) SELECT workItemId, prompt, summary, draft, state, approved FROM approvals;
   DROP TABLE approvals;
   ALTER TABLE approvalsNext RENAME TO approvals;`,
+  // 151: a review opens the review gate until Reopen, which used to keep a settled one. Kept: a review the work item waits on, one a run holds
+  // or Reopen restores, and an approved one, whose prompt the next start or a Retry runs.
+  `DELETE FROM approvals WHERE state = 'none' AND approved = 0 AND (SELECT status FROM workItems WHERE workItems.id = approvals.workItemId) <> 'in-review';`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */

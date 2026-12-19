@@ -19,6 +19,8 @@ import type { SessionStarts } from './sessionStarts.js';
 import { callerRefused, REPORT_WORDS } from './callerCheck.js';
 import type { CredentialQueries } from '../db/credentials.js';
 import { redactCredentials } from '@volant/domain/reports/credential';
+import { reviewGate, reviewGateRefusal } from '@volant/domain/transitions/approval';
+import type { GatePlaybooks } from '@volant/domain/transitions/approval';
 
 /** When the source is read again after a done report it lists as assigned; GitHub issue search lags an unassignment by seconds. */
 export const RECHECK_MS = 30_000;
@@ -29,7 +31,9 @@ export const REPORT_DEADLINE_MS = 9_000;
 /** What the session reports reach. */
 export interface ReportServiceDeps {
   sessions: Pick<SessionQueries, 'session' | 'sessionsFor' | 'doneChecks'>;
-  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'worktreesFor'>;
+  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'worktreesFor' | 'approval'>;
+  /** The loaded playbooks, read each time, which the review gate reads. */
+  playbooks(): GatePlaybooks;
   /** The report tools: the reports the server takes, their checks and transitions. */
   reports: Registry<ReportTool>;
   harnesses: Pick<Registry<Pick<HarnessKind, 'session'>>, 'get'>;
@@ -74,9 +78,12 @@ export class ReportService {
     return `${this.deps.nodePath()} "${this.deps.volantFolder.replaceAll('\\', '/')}/server.js" report`;
   }
 
-  /** The session's report contract. */
+  /** The session's report contract, with its review gate as it stands now. */
   sessionContract(session: Session): string {
-    return sessionContract(session.id, this.reportCommand(), session.reports, this.deps.reports, session.kind);
+    const item = this.deps.work.workItem(session.workItemId);
+    const gate = item === null ? 'off' : reviewGate(session.kind, item, this.deps.playbooks(), this.deps.work.approval(item.id));
+
+    return sessionContract(session.id, this.reportCommand(), session.reports, this.deps.reports, session.kind, gate);
   }
 
   /**
@@ -158,9 +165,18 @@ export class ReportService {
       worktree: (path) => reportedWorktree(path, this.deps.git),
       worktreeLinked: (sessionId, path) => this.worktreeLinked(sessionId, path),
       linkRefusal: (sessionId, target) => this.linkRefusal(sessionId, target),
+      reviewGateRefusal: (sessionId) => this.reviewGateRefusal(sessionId),
       stillAssigned: (sessionId) => this.stillAssigned(sessionId),
       artifact: (sessionId, path) => this.artifact(sessionId, path),
     };
+  }
+
+  /** Why the session's review gate refuses its done report, or null; the report's transition decides again in its transaction. */
+  private reviewGateRefusal(sessionId: string): string | null {
+    const session = this.deps.sessions.session(sessionId);
+    const item = session === null ? null : this.deps.work.workItem(session.workItemId);
+
+    return session === null || item === null ? null : reviewGateRefusal(session, item, this.deps.playbooks(), this.deps.work.approval(item.id));
   }
 
   /** Whether the session's ticket lists the worktree at `path` already, compared as `linkWorktree` compares them. */

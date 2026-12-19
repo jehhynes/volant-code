@@ -174,10 +174,10 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev:build');
     // Start and Reports are sections of switch rows, each with its description; Kind, Return of and Focus page wait under Advanced.
     expect([...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent)).toEqual(['About', 'Start', 'Review', 'Reports', 'Run as', 'Prompt', 'Advanced']);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Auto-start', 'Needs a worktree', 'Session concurrency', 'Group changes when ready for review', 'Done', 'Review', 'Worktree', 'Playbook', 'Approve publishes', 'Model and harness', 'Permission mode', 'Prompt']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Auto-start', 'Needs a worktree', 'Session concurrency', 'Group changes when ready for review', 'Done', 'Review', 'Worktree', 'Playbook', 'Approve publishes', 'Review before done', 'Model and harness', 'Permission mode', 'Prompt']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
-    expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-groupChanges', 'settings-field-reports_done', 'settings-field-reports_review', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
+    expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-groupChanges', 'settings-field-reports_done', 'settings-field-reports_review', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends', 'settings-field-reviewBeforeDone']);
     expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Models and harnesses: auto', 'acceptEdits', 'auto', 'bypassPermissions']);
     // One Model and harness selector, which inherits the harness in Models and harnesses and its model, which the server fills in; with none yet, it asks for one.
     expect(chooser().textContent).toBe('Choose a model in Claude');
@@ -207,6 +207,25 @@ describe('Settings playbooks', () => {
     expect(checked().playbooks['dev:build']).toEqual(file.playbooks['dev:build']);
     expect(entry('build').querySelector('.settings-dirty')).toBeNull();
     expect(host.querySelector('.settings-bar')).toBeNull();
+  });
+
+  it('shows Review before done only beside Done and Review, saves it, and drops it with either report', async () => {
+    answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
+    await open();
+    entry('build').click();
+    await settle();
+
+    host.querySelector<HTMLInputElement>('#settings-field-reviewBeforeDone')!.click();
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().playbooks['dev:build']).toEqual({ ...file.playbooks['dev:build'], reviewBeforeDone: true });
+    [...host.querySelectorAll<HTMLButtonElement>('button')].find((one) => one.textContent?.trim() === 'Save')!.click();
+    await settle();
+    expect((posts.filter((one) => one.name === 'page-settings-save').at(-1)!.body['value'] as { playbooks: Record<string, unknown> }).playbooks['dev:build']).toMatchObject({ reviewBeforeDone: true });
+
+    host.querySelector<HTMLInputElement>('#settings-field-reports_done')!.click();
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(host.querySelector('[data-path="reviewBeforeDone"]')).toBeNull();
+    expect(checked().playbooks['dev:build']).not.toHaveProperty('reviewBeforeDone');
   });
 
   it('shows a playbook listing the earlier approval report with Review checked, and saves an edit of another field with review', async () => {
@@ -384,7 +403,7 @@ describe('Settings playbooks', () => {
 
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev playbooks');
     expect(texts('.settings-table thead tr:first-child th')).toEqual(['', 'Start', 'Reports', '']);
-    expect(texts('.settings-table thead tr:last-child th')).toEqual(['Name', 'Auto-start', 'Needs a worktree', 'Done', 'Review', 'Approve publishes', 'Worktree', 'Playbook', 'Rate priority']);
+    expect(texts('.settings-table thead tr:last-child th')).toEqual(['Name', 'Auto-start', 'Needs a worktree', 'Done', 'Review', 'Approve publishes', 'Review before done', 'Worktree', 'Playbook', 'Rate priority']);
 
     const row = (name: string) => host.querySelector(`tbody[data-playbook="${name}"]`)!;
     const box = (name: string, label: string) => row(name).querySelector<HTMLInputElement>(`input[aria-label$=": ${label}"]`);
@@ -392,11 +411,16 @@ describe('Settings playbooks', () => {
     expect(box('dev:triage', 'Auto-start')).toBeNull();
     expect(box('dev:build', 'Rate priority')).toBeNull();
     expect(box('dev:build', 'Approve publishes')!.checked).toBe(true);
+    expect([box('dev:build', 'Review before done')!.checked, box('dev:build', 'Review before done')!.disabled]).toEqual([false, false]);
+    box('dev:build', 'Review before done')!.click();
+    await settle();
+    expect(box('dev:build', 'Review before done')!.checked).toBe(true);
 
     box('dev:build', 'Review')!.click();
     await settle();
     expect(box('dev:build', 'Approve publishes')!.checked).toBe(false);
     expect(box('dev:build', 'Approve publishes')!.disabled).toBe(true);
+    expect([box('dev:build', 'Review before done')!.checked, box('dev:build', 'Review before done')!.disabled]).toEqual([false, true]);
     box('dev:build', 'Needs a worktree')!.click();
     box('dev:triage', 'Rate priority')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);

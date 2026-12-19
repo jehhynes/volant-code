@@ -1,7 +1,8 @@
 import { statusChangePatch } from './domain.js';
 import type { NewWorkItem, Outcome } from './domain.js';
 import type { HistoryLine } from './historyLine.js';
-import type { Approval, ApprovalState, WorkItem } from '../model.js';
+import type { Approval, ApprovalState, Session, SessionKind, WorkItem } from '../model.js';
+import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
 
 /**
  * A work item's approval: what Approve does, and how a resumed run, a stop, Mark done and Reopen treat it.
@@ -81,4 +82,66 @@ export function returnsToApproval(item: Pick<WorkItem, 'status'>, approval: Pick
  */
 export function keptWhenDone(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'state' | 'approved'> | null, reported: boolean): boolean {
   return !reported && approval !== null && (returnsToApproval(item, approval) || (approval.approved && item.status === 'queued'));
+}
+
+/** The playbooks the review gate reads, by name. */
+export type GatePlaybooks = ReadonlyMap<string, Pick<Playbook, 'kind'> & Partial<Pick<TaskPlaybook, 'reviewBeforeDone'>>>;
+
+/** A session's review gate: `off` where `done` needs no review, else `closed` until the work item has a review and `open` after. */
+export type ReviewGate = 'off' | 'closed' | 'open';
+
+export const REVIEW_FIRST = "Report `review` first; `done` follows the operator's review.";
+
+export const REVIEW_NOT_OFFERED = "`done` needs a `review` report first, which this session's contract does not offer; Mark done instead.";
+
+/**
+ * A task session's `done` waits for a review report since the work item was last started or reopened when the work item has no playbook, or its
+ * current playbook sets `reviewBeforeDone`; setup and child sessions are never gated. The work item's approval is that review: Approve's
+ * follow-up and a Retry keep it, and the run reset drops it.
+ */
+export function reviewGate(kind: SessionKind, item: Pick<WorkItem, 'playbook'>, playbooks: GatePlaybooks, approval: Pick<Approval, 'state'> | null): ReviewGate {
+  if (kind !== 'task' || (item.playbook !== null && playbooks.get(item.playbook)?.reviewBeforeDone !== true)) {
+    return 'off';
+  }
+
+  return approval === null ? 'closed' : 'open';
+}
+
+/**
+ * Why a session's done report is refused by its review gate, or null; a done work item has no gate, and a contract without done refuses the
+ * report as it refuses any it does not offer.
+ */
+export function reviewGateRefusal(session: Pick<Session, 'kind' | 'reports'>, item: Pick<WorkItem, 'playbook' | 'status'>, playbooks: GatePlaybooks, approval: Pick<Approval, 'state'> | null): string | null {
+  if (item.status === 'done' || !session.reports.includes('done') || reviewGate(session.kind, item, playbooks, approval) !== 'closed') {
+    return null;
+  }
+
+  return session.reports.includes('review') ? REVIEW_FIRST : REVIEW_NOT_OFFERED;
+}
+
+/** What a run reset reads: the work item, the playbooks, its approval and its latest task session. */
+export interface RunResetRecords {
+  item: Pick<WorkItem, 'playbook'>;
+  playbooks: GatePlaybooks;
+  approval: Pick<Approval, 'state'> | null;
+  task: Pick<Session, 'id' | 'reports'> | null;
+}
+
+/** What a run reset writes: whether the approval goes, and the reports the latest task session is offered from now on, or null for no change. */
+export interface RunResetChanges {
+  dropApproval: boolean;
+  reports: { sessionId: string; reports: string[] } | null;
+}
+
+/**
+ * Reopen and a new session in a done work item start a new run, which needs a new review before `done`: the approval goes unless the reopen
+ * restores it (`restored`). A closed gate needs the latest task session to offer `review` where it offers `done`, so an approved follow-up,
+ * which was offered no review, can report one when resumed.
+ */
+export function runReset({ item, playbooks, approval, task }: RunResetRecords, restored: boolean): RunResetChanges {
+  const dropApproval = approval !== null && !restored;
+  const closed = reviewGate('task', item, playbooks, dropApproval ? null : approval) === 'closed';
+  const reports = closed && task !== null && task.reports.includes('done') && !task.reports.includes('review') ? { sessionId: task.id, reports: [...task.reports, 'review'] } : null;
+
+  return { dropApproval, reports };
 }

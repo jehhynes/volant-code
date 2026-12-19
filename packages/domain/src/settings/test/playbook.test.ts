@@ -134,6 +134,20 @@ describe('parsePlaybook', () => {
     expect(rates).toMatchObject({ playbook: { rates: true } });
   });
 
+  it('reads reviewBeforeDone only beside the done and review reports, and leaves it out while off', () => {
+    expect(parsePlaybook('dev:fix', { description: 'x', reports: ['done', 'review'], reviewBeforeDone: true, template: 'body' }, HARNESSES)).toMatchObject({ playbook: { reports: ['done', 'review'], reviewBeforeDone: true } });
+    expect(parsePlaybook('dev:fix', { description: 'x', reports: ['done', 'review'], reviewBeforeDone: false, template: 'body' }, HARNESSES)).not.toHaveProperty('playbook.reviewBeforeDone');
+
+    for (const reports of [['done'], ['review'], []]) {
+      expect(parsePlaybook('dev:fix', { description: 'x', reports, reviewBeforeDone: true, template: 'body' }, HARNESSES)).toEqual({
+        error: 'reviewBeforeDone applies only to a playbook whose reports include done and review.',
+        key: 'reviewBeforeDone',
+      });
+    }
+
+    expect(parsePlaybook('dev:fix', { description: 'x', reports: ['done', 'review'], reviewBeforeDone: 'yes', template: 'body' }, HARNESSES)).toEqual({ error: 'reviewBeforeDone must be true or false.', key: 'reviewBeforeDone' });
+  });
+
   it('reads the earlier approval report as review, once, with approvalSends, and warns that a save writes the new name', () => {
     const earlier = parsePlaybook('dev:review-pr', { description: 'x', reports: ['approval', 'done', 'review'], approvalSends: true, template: 'body' }, HARNESSES);
 

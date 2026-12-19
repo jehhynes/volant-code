@@ -615,7 +615,8 @@ describe('sessions', () => {
 
     h.act({ type: 'reopen', workItemId: item });
     expect(h.item(item)).toMatchObject({ status: 'finished' });
-    expect(h.approval(item)).toMatchObject({ state: 'none', prompt: '/publish' });
+    // Reopen starts a new run, which drops the settled review.
+    expect(h.approval(item)).toBeNull();
   });
 
   it('keeps no approval when an approved run is marked done while it runs, so Reopen does not offer Approve again', () => {

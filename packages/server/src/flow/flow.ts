@@ -361,7 +361,7 @@ class Flow {
       case 'mark-done':
         return refuseWith(applyMarkDone(store, writes, event));
       case 'reopen':
-        return refuseWith(applyReopen(store, now, event));
+        return refuseWith(applyReopen(store, writes, event));
       case 'retry':
         return refuseWith(applyRetry(store, { ...writes, harnessRefusal: (harness) => context.harnessRefusal(harness) }, event));
       case 'stop':

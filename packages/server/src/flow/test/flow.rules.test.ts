@@ -260,7 +260,8 @@ describe('ad-hoc', () => {
       kind: 'task',
       cwd: 'D:/scratch',
       prompt: '  Write hello.txt\nthen report done',
-      contract: CONTRACT('s1', ['stage', 'worktree', 'done', 'review', 'link']),
+      // No playbook: done waits for a review.
+      contract: CONTRACT('s1', ['stage', 'worktree', 'done', 'review', 'link'], true),
       name: 'volant · ad-hoc · adhoc 1',
       permissionMode: 'auto',
       model: 'claude-opus-5-5',

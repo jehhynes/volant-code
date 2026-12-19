@@ -154,7 +154,7 @@ describe('standalone interactive sessions', () => {
     const first = only(h.act({ type: 'adhoc', prompt: 'Sweep the logs', repoRoot: 'D:/git/widgets-app', start: true, harness: 'codex', model: { id: ' gpt-6.2-sol ' } }));
     expect(h.item(1)).toMatchObject({ interactive: false, model: { id: 'gpt-6.2-sol' }, taskPrompt: 'Sweep the logs' });
     expect(first).toMatchObject({ harness: 'codex', model: 'gpt-6.2-sol', prompt: 'Sweep the logs' });
-    expect(first.contract).toContain('\n- `done`, when');
+    expect(first.contract).toContain('\n- `done`, only after your `review` report, when');
     h.act({ type: 'session-start-failed', sessionId: first.sessionId, message: 'Daemon unavailable' });
     expect(only(h.act({ type: 'retry', workItemId: 1 }))).toMatchObject({ model: 'gpt-6.2-sol', prompt: 'Sweep the logs' });
     // Waiting for Start, it keeps the model too, a followed family as followed.

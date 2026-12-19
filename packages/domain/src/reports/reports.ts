@@ -6,7 +6,8 @@ import type { NewWorkItem, Outcome } from '../transitions/domain.js';
 import { awaitsRecheck } from '../list/group.js';
 import type { HistoryLine } from '../transitions/historyLine.js';
 import type { Approval, DoneCheck, Link, Session, WorkItem, Worktree } from '../model.js';
-import type { Playbook } from '../settings/playbook.js';
+import { reviewGateRefusal } from '../transitions/approval.js';
+import type { GatePlaybooks, ReviewGate } from '../transitions/approval.js';
 import { registry } from '@volant/shared/registry';
 import type { Registry } from '@volant/shared/registry';
 import type { ReportArg, ReportCommand } from '@volant/shared/reports/reportArgs';
@@ -72,15 +73,19 @@ export interface ReportReads {
   ticketId: number;
   /** The session's work item while the session is its latest and it is not done, else null. */
   latest: Pick<WorkItem, 'id' | 'playbook' | 'status' | 'readyAt'> | null;
+  /** The session's work item. */
+  item: Pick<WorkItem, 'id' | 'playbook' | 'status'>;
   /** The playbook catalog, by name. */
-  playbooks: ReadonlyMap<string, Pick<Playbook, 'kind'>>;
+  playbooks: GatePlaybooks;
+  /** The work item's approval, or null. */
+  approval: Pick<Approval, 'state'> | null;
   /** The session's pending done check, or null. */
   doneCheck: DoneCheck | null;
 }
 
 /** What a report transition reads: its session and the records it declares. */
 export type ReportRecords<R extends keyof ReportReads = keyof ReportReads> = {
-  session: Pick<Session, 'id' | 'workItemId' | 'kind' | 'state' | 'released' | 'releasing' | 'outcome'>;
+  session: Pick<Session, 'id' | 'workItemId' | 'kind' | 'state' | 'released' | 'releasing' | 'outcome' | 'reports'>;
 } & Pick<ReportReads, R>;
 
 /** What a report transition writes. */
@@ -112,6 +117,8 @@ export interface ReportReaders {
   worktreeLinked(sessionId: string, path: string): boolean;
   /** Why the ticket's source refuses a link the session reports, or null. */
   linkRefusal(sessionId: string, target: string): Promise<string | null>;
+  /** Why the session's review gate refuses its done report (`reviewGateRefusal`), or null. */
+  reviewGateRefusal(sessionId: string): string | null;
   /** Whether a fresh read still lists the session's ticket as assigned; `unchecked` when the lookup failed, which the second read settles. */
   stillAssigned(sessionId: string): Promise<boolean | 'unchecked'>;
   /**
@@ -124,9 +131,11 @@ export interface ReportReaders {
 export interface ReportTool<I = Record<string, unknown>, R extends keyof ReportReads = keyof ReportReads> extends ReportCommand {
   /** Its lines in the session's contract: its kind and arguments, which the contract's command takes, and when to send it. */
   contract: string;
+  /** Its lines instead while the session's review gate is closed and it offers `review`. */
+  closedContract?: string;
   /** Its checkbox in the playbook editor, for a report a playbook lists, in `order`. */
   option?: { order: number; label: string; help: string };
-  /** Reads before the transaction, which can refuse the report or complete its input. */
+  /** Reads before the transaction, which can refuse the report or complete its input; a refusal leaves nothing written or asked of a source. */
   check?(input: I, sessionId: string, read: ReportReaders): Promise<{ refused: string } | { input: I }>;
   /** The records its transition reads, which the server loads and no others. */
   reads?: readonly R[];
@@ -182,9 +191,11 @@ export function playbookOptions(tools: Registry<ReportTool>): { kind: string; la
     .map(({ kind, label, help }) => ({ kind, label, help }));
 }
 
-/** The session's contract lines: those of the reports it offers, in registry order. */
-export function contractLines(tools: Registry<ReportTool>, reports: readonly string[]): string[] {
-  return tools.all().flatMap(([kind, entry]) => (reports.includes(kind) ? [entry.contract] : []));
+/** The session's contract lines: those of the reports it offers, in registry order, with the closed gate's lines where it can report `review`. */
+export function contractLines(tools: Registry<ReportTool>, reports: readonly string[], gate: ReviewGate = 'off'): string[] {
+  const closed = gate === 'closed' && reports.includes('review');
+
+  return tools.all().flatMap(([kind, entry]) => (reports.includes(kind) ? [(closed ? entry.closedContract : undefined) ?? entry.contract] : []));
 }
 
 const stage = reportTool({
@@ -222,12 +233,24 @@ const done = reportTool({
   args: [],
   offer: 'playbook',
   contract: '- `done`, when every part of the work item is complete and this session has nothing left to do.',
+  closedContract: '- `done`, only after your `review` report, when every part of the work item is complete and this session has nothing left to do.',
   option: { order: 1, label: 'Done', help: 'The session closes the work item. When off, the work item moves to Ready for review when its turn ends.' },
-  check: async (_input, sessionId, read) => ({ input: { assigned: await read.stillAssigned(sessionId) } }),
-  reads: ['latest'],
-  // A read that still lists the ticket waits for the server's second read, because issue search lags an unassignment. A superseded or
-  // setup session's report sets only its outcome.
-  apply: ({ session, latest }, input) => {
+  // A closed review gate refuses before the ticket's source is read.
+  check: async (_input, sessionId, read) => {
+    const refused = read.reviewGateRefusal(sessionId);
+
+    return refused === null ? { input: { assigned: await read.stillAssigned(sessionId) } } : { refused };
+  },
+  reads: ['latest', 'item', 'playbooks', 'approval'],
+  // A closed review gate refuses it, writing nothing. A read that still lists the ticket waits for the server's second read, because issue
+  // search lags an unassignment. A superseded or setup session's report sets only its outcome.
+  apply: ({ session, latest, item, playbooks, approval }, input) => {
+    const refused = reviewGateRefusal(session, item, playbooks, approval);
+
+    if (refused !== null) {
+      return { refused };
+    }
+
     if (latest === null || session.kind !== 'task') {
       return { changes: { reportedDone: session.id } };
     }

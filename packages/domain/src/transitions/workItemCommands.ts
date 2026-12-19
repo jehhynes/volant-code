@@ -3,7 +3,8 @@ import type { Approval, Session, SessionMode, Ticket, Triage, WorkItem, WorkItem
 import { playbookRefusal } from '../settings/playbook.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { NewWorkItem, Outcome, StatusPatch } from './domain.js';
-import { returnsToApproval } from './approval.js';
+import { returnsToApproval, runReset } from './approval.js';
+import type { GatePlaybooks, RunResetChanges } from './approval.js';
 import { TURN_ENDED } from './observation.js';
 import { TURN_IN_PROGRESS } from './starts.js';
 import { trimmed } from './adhoc.js';
@@ -244,21 +245,26 @@ export interface ReopenRecords {
   ticket: Pick<Ticket, 'claimKey'> | null;
   /** Its latest session, or null. */
   latest: Pick<Session, 'id' | 'kind' | 'state' | 'outcome'> | null;
+  /** Its latest task session, or null. */
+  task: Pick<Session, 'id' | 'reports'> | null;
   approval: Pick<Approval, 'state'> | null;
+  playbooks: GatePlaybooks;
 }
 
-/** What Reopen writes: how the latest session ended, cleared, and the status with the approval a turn holds. */
+/** What Reopen writes: how the latest session ended, cleared, the status with the approval a turn holds, and the run reset. */
 export interface ReopenChanges {
   session: { id: string; patch: Pick<Session, 'outcome' | 'outcomeDetail'> } | null;
   status: StatusPatch;
   approval?: 'pending';
+  reset: RunResetChanges;
 }
 
 /**
  * a done work item opens where its work stands: running while its task session is in a turn, `in-review` for an approval that
- * waited when it became done, else `finished`; without a task session it waits for Start, or for triage. A turn holds that approval.
+ * waited when it became done, else `finished`, or `running` for a standalone session; without a task session it waits for Start, or for
+ * triage. A turn holds that approval. Any other approval goes with the run reset.
  */
-export function reopen({ item, ticketItems, ticket, latest, approval }: ReopenRecords, event: Extract<WorkItemCommandEvent, { type: 'reopen' }>): Outcome<ReopenChanges> {
+export function reopen({ item, ticketItems, ticket, latest, task, approval, playbooks }: ReopenRecords, event: Extract<WorkItemCommandEvent, { type: 'reopen' }>): Outcome<ReopenChanges> {
   if (item === null || ticket === null) {
     return { refused: `Unknown work item ${event.workItemId}.` };
   }
@@ -273,7 +279,7 @@ export function reopen({ item, ticketItems, ticket, latest, approval }: ReopenRe
   const session = latest !== null && latest.outcome !== null && latest.outcome !== 'opened' ? { id: latest.id, patch: { outcome: null, outcomeDetail: null } } : null;
   const turnEnded = latest !== null && (TURN_ENDED.includes(latest.state) || latest.state === 'ended');
   const kept = latest?.kind === 'task' && approval?.state === 'kept';
-  const status: WorkItemStatus = item.interactive === true ? 'running' : latest?.kind !== 'task'
+  const status: WorkItemStatus = item.interactive === true ? (kept && turnEnded ? 'in-review' : 'running') : latest?.kind !== 'task'
     ? item.playbook !== null || item.taskPrompt !== null ? 'unstarted' : 'triaging'
     : turnEnded ? (kept ? 'in-review' : 'finished') : 'running';
 
@@ -282,12 +288,13 @@ export function reopen({ item, ticketItems, ticket, latest, approval }: ReopenRe
       session,
       status: { status, ...DONE_CLEARED, error: null, queuedAt: null },
       ...(kept && !turnEnded ? { approval: 'pending' as const } : {}),
+      reset: runReset({ item, playbooks, approval, task }, kept),
     },
   };
 }
 
 export interface ItemSessionRecords {
-  item: Pick<WorkItem, 'id' | 'status'> | null;
+  item: Pick<WorkItem, 'id' | 'status' | 'playbook'> | null;
   /** The work items of its ticket, and the ticket; empty and null with no work item. */
   ticketItems: readonly Pick<WorkItem, 'id' | 'status'>[];
   ticket: Pick<Ticket, 'claimKey'> | null;
@@ -295,8 +302,9 @@ export interface ItemSessionRecords {
   approval: Pick<Approval, 'state'> | null;
   /** The harness of the work item's latest session, else the one its next session starts in. */
   harness: Harness;
-  /** The work item's sessions; another work item's of the same ticket are its own (multi-environment.md § Requirements this changes). */
-  itemSessions: readonly Pick<Session, 'id' | 'workItemId' | 'state'>[];
+  /** The work item's sessions, its current session last; another work item's of the same ticket are its own (multi-environment.md § Requirements this changes). */
+  itemSessions: readonly Pick<Session, 'id' | 'workItemId' | 'state' | 'kind' | 'reports'>[];
+  playbooks: GatePlaybooks;
 }
 
 /** What New session in this work item… starts; for a done work item, what its return to In progress clears. */
@@ -309,7 +317,8 @@ export interface ItemSessionChanges {
   speed: string | null;
   /** The new session's mode, kept on the work item for it (`workItems.mode`); null for its harness's setting. */
   mode: SessionMode | null;
-  reopened: { patch: Partial<NewWorkItem> } | null;
+  /** For a done work item: the run reset, written before the start, and what its return to In progress clears. */
+  reopened: { patch: Partial<NewWorkItem>; reset: RunResetChanges } | null;
   /** `pending` when the new session's run holds the work item's approval, so a run that ends without a report returns to it; else null. */
   approval: 'pending' | null;
   /** The work item's sessions in a turn, which Stop ends before the new session starts; none to start it now. */
@@ -339,7 +348,7 @@ export const RUNS_AGAIN = 'A session of this work item runs again since it was s
  * without a new report returns the work item to it, with Approve offered again, as after the operator resumes a session.
  * A handoff to another harness (`carried`) is the same, but also stops the work item's own sessions that have not ended.
  */
-export function itemSession({ item, ticketItems, ticket, approval, harness, itemSessions }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<ItemSessionChanges> {
+export function itemSession({ item, ticketItems, ticket, approval, harness, itemSessions, playbooks }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<ItemSessionChanges> {
   if (item === null || ticket === null) {
     return { refused: `Unknown work item ${event.workItemId}.` };
   }
@@ -373,8 +382,9 @@ export function itemSession({ item, ticketItems, ticket, approval, harness, item
   }
 
   // A stopped run that held the approval returns the work item to it, and the new session holds it again.
-  const reopened = item.status === 'done' ? { patch: { ...DONE_CLEARED } } : null;
   const held = item.status === 'done' ? approval?.state === 'kept' : returnsToApproval(item, approval);
+  const task = sessions.filter((one) => one.kind === 'task').at(-1) ?? null;
+  const reopened = item.status === 'done' ? { patch: { ...DONE_CLEARED }, reset: runReset({ item, playbooks, approval, task }, held) } : null;
 
   return { changes: { prompt, harness: event.harness ?? harness, model: event.model == null ? null : trimmed(event.model), effort: textOf(event.effort), speed: textOf(event.speed), mode: event.mode ?? null, reopened, approval: held ? 'pending' : null, stop } };
 }

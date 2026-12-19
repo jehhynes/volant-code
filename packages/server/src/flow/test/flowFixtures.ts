@@ -3,12 +3,12 @@ import type { FlowAction } from '../flow.js';
 import { REPORT } from './flowRig.js';
 
 
-/** The report contract offering `reports`, written out so a change to the contract shows here. */
-export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', 'done', 'review', 'link']) => {
+/** The report contract offering `reports`, written out so a change to the contract shows here; `closed` with a closed review gate. */
+export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', 'done', 'review', 'link'], closed = false) => {
   const lines: Record<string, string[]> = {
     stage: ["- `stage <headline>`, when you start a new phase of the work: it sets your state's headline, written as the `[state]` rule says."],
     worktree: ['- `worktree <path>`, when you create or move to a worktree.'],
-    done: ['- `done`, when every part of the work item is complete and this session has nothing left to do.'],
+    done: [`- \`done\`, ${closed ? 'only after your `review` report, ' : ''}when every part of the work item is complete and this session has nothing left to do.`],
     review: [
       "- `review --summary <text> [--prompt <prompt>] [--report <absolute path>]`, when the work is ready for the operator's review; then end your turn.",
       '  - The summary says what is ready in at most 8 words, without counts.',

@@ -4,7 +4,7 @@ import { reportTools } from '@volant/domain/reports/reports';
 import type { FlowEvent } from '../../flow/flow.js';
 import type { PolledTicket } from '@volant/domain/contract/source';
 import type { HarnessKind, SessionOps } from '@volant/domain/contract/harness';
-import type { Session, Ticket, WorkItem } from '@volant/domain/model';
+import type { Approval, Session, Ticket, WorkItem } from '@volant/domain/model';
 import { REPORT_CHECK_MS } from '../../sources/service.js';
 import { RECHECK_MS, REPORT_DEADLINE_MS, ReportService } from '../reportService.js';
 import type { ReportServiceDeps } from '../reportService.js';
@@ -51,7 +51,10 @@ function reporting(ops: SessionOps = {}) {
   const clock = { now: 0 };
   const slept: number[] = [];
   let timeout = deferred<void>();
-  const item = { id: 1, ticketId: 1, status: 'running' } as WorkItem;
+  const item = { id: 1, ticketId: 1, status: 'running', playbook: 'dev:fix' } as WorkItem;
+  // The work item's playbook, which a test can make ask for a review before done, and its approval.
+  const playbooks = new Map<string, { kind: 'task'; reviewBeforeDone?: true }>([['dev:fix', { kind: 'task' }]]);
+  const gate: { approval: Approval | null } = { approval: null };
   const ticket = { id: 1, source: 'github', sourceKey: '5', ref: '#5' } as Ticket;
   const sent: FlowEvent[] = [];
   const refused: Array<{ event: FlowEvent; message: string }> = [];
@@ -67,7 +70,8 @@ function reporting(ops: SessionOps = {}) {
   harnesses.add('acme', { session: () => ops, instructions: {} } as unknown as HarnessKind);
   const deps: ReportServiceDeps = {
     sessions: { session: (id) => (id === session.id ? session : null), sessionsFor: () => [session], doneChecks: () => checks },
-    work: { workItem: (id) => (id === item.id ? item : null), ticket: (id) => (id === ticket.id ? ticket : null), worktreesFor: () => [] },
+    work: { workItem: (id) => (id === item.id ? item : null), ticket: (id) => (id === ticket.id ? ticket : null), worktreesFor: () => [], approval: () => gate.approval },
+    playbooks: () => playbooks,
     reports: reportTools(),
     harnesses,
     credentials: store.credentials,
@@ -137,6 +141,8 @@ function reporting(ops: SessionOps = {}) {
     lookups,
     waits,
     gitCalls,
+    playbooks,
+    gate,
   };
 }
 
@@ -221,6 +227,28 @@ describe('session reports', () => {
     expect(await r.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
     expect(r.sent).toEqual([{ type: 'report', sessionId: 's1', report: { kind: 'done', assigned: false } }]);
     expect(r.logs).toEqual([`session s1: accepted its done report for #5 without checking github, which took over ${REPORT_CHECK_MS / 1000} s to answer`]);
+  });
+
+  it("refuses a done report before a review where the playbook asks for one, without reading the source, and words the contract's done line for it", async () => {
+    const r = reporting();
+    const done = (contract: string) => contract.split('\n').find((line) => line.startsWith('- `done`'));
+
+    r.session.reports = ['done', 'review'];
+    expect(done(r.service.sessionContract(r.session))).toBe('- `done`, when every part of the work item is complete and this session has nothing left to do.');
+    r.playbooks.get('dev:fix')!.reviewBeforeDone = true;
+    expect(done(r.service.sessionContract(r.session))).toBe('- `done`, only after your `review` report, when every part of the work item is complete and this session has nothing left to do.');
+
+    r.reads.push(Promise.resolve(assigned(false)));
+    expect(await r.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: "Report `review` first; `done` follows the operator's review." });
+    expect(r.reads).toHaveLength(1);
+    expect(r.sent).toEqual([]);
+    expect(r.refused).toEqual([{ event: { type: 'report', sessionId: 's1', report: { kind: 'done' } }, message: "Report `review` first; `done` follows the operator's review." }]);
+
+    // Once reviewed, as an approved follow-up is, the gate is open: the done line is the usual one and the source is read.
+    r.gate.approval = { workItemId: 1, prompt: '/publish', summary: null, draft: null, state: 'none', approved: true };
+    expect(done(r.service.sessionContract(r.session))).toBe('- `done`, when every part of the work item is complete and this session has nothing left to do.');
+    expect(await r.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
+    expect(r.sent).toEqual([{ type: 'report', sessionId: 's1', report: { kind: 'done', assigned: false } }]);
   });
 
   it('names the report command with the Node.js the settings give and the Volant Code folder in forward slashes', () => {
