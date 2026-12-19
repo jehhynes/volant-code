@@ -25,7 +25,7 @@ beforeAll(async () => {
       logLevel: 'silent',
     })
   ).outputFiles[0]!.text;
-  const css = ['theme.css', 'page.css'].map((name) => PAGE_ASSETS[name]!.body).join('\n');
+  const css = ['codicon.css', 'theme.css', 'page.css'].map((name) => PAGE_ASSETS[name]!.body).join('\n');
 
   html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>html, body { height: 100%; margin: 0; }</style><style>${css}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`;
   browser = await launchChromium('conversation layout check');
@@ -42,7 +42,12 @@ async function open(width: number, height: number, search = '', mobile = false):
   const errors: string[] = [];
 
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.route('http://localhost/**', (route) => route.fulfill({ contentType: 'text/html', body: html }));
+  // The icon fonts, which give a chevron and an icon their widths, are served under their hashed names.
+  await page.route('http://localhost/**', (route) => {
+    const font = /\/(codicon|volant-icons)[^/]*\.ttf$/.exec(new URL(route.request().url()).pathname);
+
+    return font === null ? route.fulfill({ contentType: 'text/html', body: html }) : route.fulfill({ contentType: 'font/ttf', body: Buffer.from(PAGE_ASSETS[`${font[1]}.ttf`]!.body, 'base64') });
+  });
   await page.goto(`http://localhost/page/${search}`);
 
   if (mobile) {
@@ -52,6 +57,7 @@ async function open(width: number, height: number, search = '', mobile = false):
   await page.waitForFunction(() => document.querySelector('#root .timeline > li') !== null, null, { timeout: 15_000 }).catch(() => {
     throw new Error(`The page did not draw the conversation.\n${errors.join('\n')}`);
   });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   return page;
 }
 
@@ -185,6 +191,37 @@ describe('the conversation column', () => {
 
     await page.locator('.reply.aside').first().hover();
     expect(await page.locator('.reply.aside').first().locator('.copy').evaluate((copy) => getComputedStyle(copy).visibility)).toBe('visible');
+    await page.context().close();
+  });
+
+  it('starts each fold\'s chevron and the turn\'s row at the column\'s left edge, the label after the chevron and an opened session message under its label', async () => {
+    const page = await open(1280, 900, '?end=activity');
+    const [box] = await edges(page, '#composer .composer');
+
+    // The chevron is the mark at the edge; the label follows it.
+    for (const fold of ['.from-fold', '.questions-fold']) {
+      const marks = await edges(page, `${fold} > summary > .fold-chevron`);
+      const labels = await edges(page, `${fold} > summary > .fold-chevron + *`);
+
+      expect(marks.length, fold).toBeGreaterThan(0);
+      expect(new Set(marks.map((one) => one.left)), fold).toEqual(new Set([box!.left]));
+      expect(labels.every((label, index) => label.left >= marks[index]!.right), fold).toBe(true);
+    }
+
+    expect((await edges(page, '.earlier-items > .codicon'))[0]!.left).toBe(box!.left);
+    expect((await edges(page, '.working > :first-child'))[0]!.left).toBe(box!.left);
+    // Closed, the chevron points right; opened, down, and the text and its actions start under the sender's icon.
+    const turned = () => page.locator('.from-fold > summary > .fold-chevron').first().evaluate((chevron) => getComputedStyle(chevron).transform);
+
+    expect(await turned()).toBe('none');
+    await page.locator('.from-fold > summary .from-gist').first().click();
+    await page.waitForTimeout(200);
+    expect(await turned()).toBe('matrix(0, 1, -1, 0, 0, 0)');
+    const [icon] = await edges(page, '.from-fold[open] > summary > .from-icon');
+
+    expect((await edges(page, '.from-fold[open] .from-text', true))[0]!.left).toBe(icon!.left);
+    expect(await page.locator('.from-fold[open] .from-body').first().evaluate((body) => getComputedStyle(body).borderLeftWidth)).toBe('0px');
+    expect(await page.locator('.from-fold[open] .from-actions .copy').first().isVisible()).toBe(true);
     await page.context().close();
   });
 

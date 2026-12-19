@@ -43,7 +43,7 @@
 }
 /* A divider: its label centred between two rules that reach the column's edges, the only centred thing in the conversation (operator
    decision 2026-12-19). A handoff's divider has its harness in the text colour and links to the session before it. */
-:is(.day, .continued, .still-open-title) { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); color: var(--vc-muted); font-size: var(--vc-em-secondary); text-align: center;
+:is(.day, .continued, .still-open-title) { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); color: var(--vc-muted); font-size: var(--vc-em-meta); text-align: center;
   &::before, &::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
 }
 .continued b { color: var(--vc-foreground); font-weight: var(--vc-weight-medium); }
@@ -74,10 +74,9 @@
      opens it, as Show more does. */
   &.folded > .body { cursor: pointer; }
 }
-.note { color: var(--vc-muted); font-size: var(--vc-em-detail); }
-/* A message from another session: one muted line at the reply's edge, as the turn's working line is, folded until opened (timeline.tsx
-   SessionMessage): its chevron, its sender's icon, who sent it, its first line cut with an ellipsis, and its time at the right. */
-.timeline > li.from-session { padding-left: var(--vc-space); }
+.note { color: var(--vc-muted); font-size: var(--vc-em-meta); }
+/* A message from another session: one muted line, a fold as the others are, closed until opened (timeline.tsx SessionMessage): its chevron
+   at the column's left edge, its sender's icon, who sent it, its first line cut with an ellipsis, and its time at the right. */
 .from-session {
   &.provisional { opacity: 0.7; }
   & > .from-fold > summary { display: flex; align-items: center; gap: var(--vc-gap-icon); min-height: var(--vc-target, var(--vc-choice-height)); margin: 0 calc(var(--vc-space) * -1); padding: 0 var(--vc-space); border-radius: var(--vc-radius-control); list-style: none; white-space: nowrap;
@@ -98,8 +97,8 @@
   & .delivery { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--vc-gap-icon); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   & .delivery.held { color: var(--vc-muted); }
   & .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; }
-  /* Opened: the text after the sender's line, under the line's chevron, then Open <sender> and Copy. */
-  & .from-body { margin: var(--vc-space) 0 0 calc(var(--vc-icon) / 2); padding: var(--vc-space) 0 var(--vc-space) calc(var(--vc-space) * 3); border-left: 2px solid var(--vc-input-border); color: var(--vc-foreground); }
+  /* Opened: the text after the sender's line, under the sender's icon, then Open <sender> and Copy. */
+  & .from-body { margin: var(--vc-gap-tight) 0 var(--vc-space) calc(var(--vc-icon) + var(--vc-gap-icon)); color: var(--vc-foreground); }
   & .from-text { white-space: pre-wrap; overflow-wrap: anywhere; }
   & .from-actions { display: flex; align-items: center; gap: calc(var(--vc-space) * 3); margin-top: var(--vc-space); color: var(--vc-muted); font-size: var(--vc-em-detail);
     & .from-open { min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
@@ -108,7 +107,7 @@
     & .copy { width: var(--vc-icon); height: var(--vc-icon-large); padding: 0; margin: 0; }
   }
 }
-.working { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); padding-left: var(--vc-space); font-weight: var(--vc-weight-medium);
+.working { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); font-size: var(--vc-em-detail); font-weight: var(--vc-weight-medium);
   & .codicon { color: var(--vc-progress); font-size: var(--vc-icon-large); }
 }
 /* The details after a folded reply's primary response draw in one box, opened or not, which only its height and mask tell apart, so opening a
@@ -153,7 +152,7 @@
   /* Background work after the turn ended: a quieter line than Thinking. */
   &.background { color: var(--vc-muted); font-weight: normal; }
 }
-.working-detail { color: var(--vc-muted); font-size: var(--vc-em-detail); }
+.working-detail { color: var(--vc-muted); }
 /* The tool a structured turn runs, on one line beside the spinner however long its command: a zero basis keeps the row's wrap from moving it
    under the spinner. */
 .working-activity { min-width: 0; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -6,7 +6,8 @@
 
 /* Text sizes as fractions of the theme's size, which the list item and the timeline keep: a reply's (`--vc-reply-scale`), its primary response
    included, as our messages' 110%, and its details' (`--vc-details-scale`), the theme's own size. Change a number here to resize every
-   reply's text or every reply's details, code, lists and tables included. */
+   reply's text or every reply's details, code, lists and tables included. Below them, activity (a progress reply, a session message's line,
+   the turn's row) is 92% and muted (--vc-em-detail), and meta lines, notes and divider labels are 85% (--vc-em-meta); a card keeps its own sizes. */
 :root {
   --vc-reply-scale: 1.1;
   --vc-details-scale: 1;
