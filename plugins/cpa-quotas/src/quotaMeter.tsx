@@ -308,47 +308,49 @@ export function quotaMeter(slice: PluginSlice<ReadonlyMap<string, Kept>>, deps: 
               </span>
             </div>
             {bannerError !== null ? <div class="quota-card-error" role="alert">{bannerError}</div> : null}
-            {providers.map((provider) => {
-              const outer = weightedPool(provider.accounts, 'five_hour');
-              const inner = weightedPool(provider.accounts, 'weekly');
-              const activeCount = provider.accounts.filter((a) => a.status === 'ok').length;
-              const totalWeight = provider.accounts.filter((a) => a.status !== 'disabled' && a.status !== 'error').reduce((s, a) => s + a.weight, 0);
+            <div class="quota-card-body">
+              {providers.map((provider) => {
+                const outer = weightedPool(provider.accounts, 'five_hour');
+                const inner = weightedPool(provider.accounts, 'weekly');
+                const activeCount = provider.accounts.filter((a) => a.status === 'ok').length;
+                const totalWeight = provider.accounts.filter((a) => a.status !== 'disabled' && a.status !== 'error').reduce((s, a) => s + a.weight, 0);
 
-              return (
-                <div class="quota-section" key={provider.id} data-provider={provider.id}>
-                  <div class="quota-section-head">
-                    <span class="quota-section-name">
-                      <span class={`quota-section-logo brand-${provider.id}`} aria-hidden="true">
-                        <svg viewBox="0 0 24 24">
-                          <path fill="currentColor" d={PROVIDER_ICONS[provider.id]} />
-                        </svg>
+                return (
+                  <div class="quota-section" key={provider.id} data-provider={provider.id}>
+                    <div class="quota-section-head">
+                      <span class="quota-section-name">
+                        <span class={`quota-section-logo brand-${provider.id}`} aria-hidden="true">
+                          <svg viewBox="0 0 24 24">
+                            <path fill="currentColor" d={PROVIDER_ICONS[provider.id]} />
+                          </svg>
+                        </span>
+                        <span class="icon-text">{provider.name}</span>
+                        {provider.accounts.length > 1 ? <span class="quota-section-count icon-text">{`${activeCount}/${provider.accounts.length} active`}</span> : null}
                       </span>
-                      <span class="icon-text">{provider.name}</span>
-                      {provider.accounts.length > 1 ? <span class="quota-section-count icon-text">{`${activeCount}/${provider.accounts.length} active`}</span> : null}
-                    </span>
-                    {outer !== null || inner !== null ? (
-                      <span class="quota-section-summary">
-                        {outer !== null ? (
-                          <span class="quota-section-stat">
-                            <span>5-hour</span>
-                            <span class={`quota-section-pct ${outer.level}`}>{`${Math.round(outer.percent)}%`}</span>
-                          </span>
-                        ) : null}
-                        {inner !== null ? (
-                          <span class="quota-section-stat">
-                            <span>Weekly</span>
-                            <span class={`quota-section-pct ${inner.level}`}>{`${Math.round(inner.percent)}%`}</span>
-                          </span>
-                        ) : null}
-                      </span>
-                    ) : null}
+                      {outer !== null || inner !== null ? (
+                        <span class="quota-section-summary">
+                          {outer !== null ? (
+                            <span class="quota-section-stat">
+                              <span>5-hour</span>
+                              <span class={`quota-section-pct ${outer.level}`}>{`${Math.round(outer.percent)}%`}</span>
+                            </span>
+                          ) : null}
+                          {inner !== null ? (
+                            <span class="quota-section-stat">
+                              <span>Weekly</span>
+                              <span class={`quota-section-pct ${inner.level}`}>{`${Math.round(inner.percent)}%`}</span>
+                            </span>
+                          ) : null}
+                        </span>
+                      ) : null}
+                    </div>
+                    {provider.accounts.map((account) => (
+                      <AccountRow key={account.id} provider={provider.id} account={account} totalWeight={totalWeight} showShare={provider.accounts.length > 1} now={ts} />
+                    ))}
                   </div>
-                  {provider.accounts.map((account) => (
-                    <AccountRow key={account.id} provider={provider.id} account={account} totalWeight={totalWeight} showShare={provider.accounts.length > 1} now={ts} />
-                  ))}
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         )}
       </Menu>

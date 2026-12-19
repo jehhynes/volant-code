@@ -154,6 +154,31 @@ describe('quotaMeter', () => {
     expect(refresh).toHaveBeenCalledWith('https://cpa.ts.net');
   });
 
+  it('scrolls only the card body: the head and the error banner sit outside it, the provider sections inside', () => {
+    const meter = quotaMeter(makeSlice<ReadonlyMap<string, Kept>>(new Map()), {
+      choices: () => CHOICES,
+      connected: () => true,
+      state: () => 'on',
+      refresh: async () => SNAPSHOT,
+      now: () => 1_700_000_010_000,
+    });
+
+    meter.hello('https://cpa.ts.net', { key: 'k1', host: 'mac-mini' });
+    meter.reading('https://cpa.ts.net', { ...SNAPSHOT, error: 'CLI Proxy API timed out' });
+
+    const root = document.createElement('div');
+
+    roots.push(root);
+    act(() => render(<meter.Strip />, root));
+    act(() => root.querySelector<HTMLButtonElement>('[data-action="quota-meter"]')!.click());
+
+    const card = root.querySelector('.quota-card')!;
+    const body = card.querySelector('.quota-card-body')!;
+
+    expect([...card.children].map((child) => child.className)).toEqual(['quota-card-head', 'quota-card-error', 'quota-card-body']);
+    expect(body.querySelectorAll('.quota-section').length).toBe(1);
+  });
+
   it('hides cached readings when the collector switches off or clears to viewer-only, and surfaces refresh failures in the card', async () => {
     let pluginState: 'on' | 'off' = 'on';
     const refresh = vi.fn(async () => {
