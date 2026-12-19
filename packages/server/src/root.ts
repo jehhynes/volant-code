@@ -834,6 +834,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     newId: randomUUID,
     resume: services.resumes.message,
     pick: (workItemId, sessionId) => flow.pickSession(workItemId, sessionId),
+    promptUnsent: (event) => void flow.send({ type: 'prompt-unsent', ...event }),
     ending: (sessionId) => (services.lanes.pending(sessionId, ENDS) ? services.lanes.enter(sessionId, 'send').then((hold) => hold.release()) : null),
     harnessView,
     models: (harness) => ({ label: registered.get(harness)?.label ?? harness, list: services.detection.modelList(harness) }),
@@ -948,7 +949,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     repositories.invalidate();
   });
   remote.read(settings().web);
-  flow.setConversationReader({ read: (sessionIds) => conversation.readNow(sessionIds), catchUp: (sessionId) => conversation.catchUp(sessionId), continueAfterLimit: (sessionId, text, guard) => conversation.continueAfterLimit(sessionId, text, guard) });
+  flow.setConversationReader({ read: (sessionIds) => conversation.readNow(sessionIds), catchUp: (sessionId) => conversation.catchUp(sessionId), continueAfterLimit: (sessionId, text, guard) => conversation.continueAfterLimit(sessionId, text, guard), dispatch: (messageId) => conversation.dispatch(messageId), refusesTyped: (session) => conversation.refusesTyped(session) });
 
   config.start();
   await pluginHost.sync(plugins.current);

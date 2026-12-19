@@ -31,7 +31,8 @@ const PLAYBOOKS: Record<string, unknown> = {
   'triage:github': { description: 'GitHub triage', kind: 'triage', template: 'Classify the GitHub issue.' },
   'triage:zoho': { description: 'Zoho triage', kind: 'triage', rates: true, template: 'Triage the support case.' },
   'dev:develop': { description: 'Plan and build the change', autoStart: true, requiresWorktree: true, reports: ['done', 'worktree'], template: '/plan-feature {{ticket.sourceKey}}' },
-  'dev:question': { description: 'Answer a question', permissionMode: 'acceptEdits', model: 'opus', reports: ['review'], template: 'Answer {{ticket.title}}.\n{{ticket.context}}' },
+  // Approve runs its review's prompt in a new session, as the approval tests that use it expect.
+  'dev:question': { description: 'Answer a question', permissionMode: 'acceptEdits', model: 'opus', reports: ['review'], approveInNewSession: true, template: 'Answer {{ticket.title}}.\n{{ticket.context}}' },
   'support:defect': { description: 'Research a defect', autoStart: true, reports: ['done'], template: 'Research {{ticket.sourceKey}} in {{ticket.url}}.' },
 };
 

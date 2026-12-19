@@ -298,7 +298,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
 }
 
 /** What a reply in an earlier session reads and writes: the status area's store, and the child results its settlement waits on. */
-type PickStore = StatusStore & { results: Pick<ChildResultQueries, 'pending'> };
+export type PickStore = StatusStore & { results: Pick<ChildResultQueries, 'pending'> };
 
 /**
  * A reply in an earlier session: makes it the work item's session, then applies the end rule to the work item's sessions, which releases the

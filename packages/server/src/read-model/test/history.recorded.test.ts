@@ -32,7 +32,7 @@ const SETTINGS: Settings = {
 function playbooks(): Map<string, Playbook> {
   const entries: Record<string, unknown> = {
     'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' },
-    'dev:question': { description: 'Answer a question', reports: ['review', 'worktree'], template: 'Answer {{ticket.title}}.' },
+    'dev:question': { description: 'Answer a question', reports: ['review', 'worktree'], approveInNewSession: true, template: 'Answer {{ticket.title}}.' },
     'dev:fix': { description: 'Fix a bug', autoStart: false, template: 'Fix {{ticket.title}}.' },
     'dev:handoff': { description: 'Hand off', reports: ['playbook'], template: 'Hand off {{ticket.title}}.' },
     'dev:close': { description: 'Close an issue', reports: ['done', 'review'], template: 'Close {{ticket.title}}.' },

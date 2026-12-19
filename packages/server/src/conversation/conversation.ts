@@ -49,6 +49,8 @@ import { EARLIER_SESSION, NOT_IN_SESSION } from '../access/pageScopes.js';
 import type { ChildResults } from './childResults.js';
 import type { PageScope, PageScopes, SessionScope, WorkItemScope } from '../access/pageScopes.js';
 import { SessionTitles } from './sessionTitles.js';
+import { APPROVED_PROMPT } from '@volant/domain/transitions/approval';
+import type { PromptUnsentDelivery, PromptUnsentEvent } from '@volant/domain/transitions/approval';
 
 
 /** What a conversation poll is, as a restart onto a new build or a stopping server names it while it waits. */
@@ -262,6 +264,7 @@ export type ScopeView = PageScope & { workItem: WorkItemEntry | null };
 export const NEWER_SESSION = 'Another session became the work item\'s session; the message was not sent.';
 const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
 const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send it again.';
+const RESTARTED_UNTYPED_PROMPT = 'The server restarted before typing it.';
 
 /** A card's answer message, with the answers it gives and the dismissals it tells. */
 export interface AnswerText {
@@ -310,6 +313,8 @@ export interface ConversationServiceDeps {
   messageAdded?(workItemId: number, text: string): void;
   /** Resumes an ended Codex app-server session before a message typed to it is sent; why not, or null. */
   resume?(sessionId: string): Promise<string | null>;
+  /** Tells the flow that a message carrying an approved prompt did not surely reach its session (`prompt-unsent`). */
+  promptUnsent?(event: Omit<PromptUnsentEvent, 'type'>): void;
   /** Makes an earlier session of the work item its session, before a reply in it is sent (`pick-session`): why not, or null. */
   pick?(workItemId: number, sessionId: string): string | null;
   /** Settles once the stops and releases in the session's lane have ended; null while none is pending. */
@@ -384,6 +389,16 @@ export class ConversationService {
   readonly #toGiveBack = new Map<string, ConversationMessage[]>();
 
   start(): void {
+    // An approved prompt a stopped server never pasted is settled not sent now, not when a window opens its session, so its work item says so.
+    for (const [sessionId, messages] of this.#leftOpen) {
+      const unpasted = messages.filter((message) => message.pastedAt === null && message.opId?.startsWith(APPROVED_PROMPT) === true);
+      const rest = messages.filter((message) => !unpasted.includes(message));
+
+      if (rest.length === 0) this.#leftOpen.delete(sessionId);
+      else this.#leftOpen.set(sessionId, rest);
+      for (const message of unpasted) this.#delivered(message.id, { delivery: 'not-sent', error: RESTARTED_UNTYPED_PROMPT });
+    }
+
     this.#timer ??= setInterval(() => void this.poll(), CONVERSATION_POLL_MS);
     this.#timer.unref();
   }
@@ -888,6 +903,16 @@ export class ConversationService {
 
     for (const message of settleDelivery(this.deps.conversations, sessionId, ids, evidence)) {
       this.#changed(sessionId, { type: 'message', message });
+      this.#promptUnsent(message);
+    }
+  }
+
+  /** Tells the flow when a message carrying an approved prompt did not surely reach its session, so its work item says so and offers Approve again. */
+  #promptUnsent(message: ConversationMessage, notSent?: string): void {
+    const delivery: PromptUnsentDelivery | null = notSent !== undefined ? 'not-sent' : message.delivery === 'uncertain' || message.delivery === 'unconfirmed' ? message.delivery : null;
+
+    if (delivery !== null && message.workItemId !== null && message.opId?.startsWith(APPROVED_PROMPT) === true) {
+      this.deps.promptUnsent?.({ workItemId: message.workItemId, sessionId: message.sessionId, messageId: message.id, delivery, error: notSent ?? message.error ?? '' });
     }
   }
 
@@ -1528,6 +1553,34 @@ export class ConversationService {
   }
 
   /**
+   * Types a stored message carrying Approve's prompt, as a reply typed in the composer is: it starts a turn, joins or queues behind the running
+   * one, and resumes a session the idle release ended; a one-line `/name` text goes as a slash command, as one chosen from the composer's list
+   * does, so a skill's prompt runs it. One the session takes no longer is not sent, which the flow hears (`promptUnsent`).
+   */
+  dispatch(messageId: string): void {
+    const message = this.deps.conversations.message(messageId);
+
+    if (message === null || message.delivery !== 'open' || this.#closed) {
+      return;
+    }
+
+    const session = this.deps.sessions.session(message.sessionId);
+    const refused = session === null ? SESSION_ENDED : this.refusesTyped(session);
+
+    if (refused !== null) {
+      this.#delivered(messageId, { delivery: 'not-sent', error: refused });
+      return;
+    }
+
+    this.#dispatch(session!, message, { command: SLASH_COMMAND.test(message.text) });
+  }
+
+  /** Why the session takes no message the server types now: its view's reason, or its adapter's while it has not ended, as `send` checks. */
+  refusesTyped(session: Session): string | null {
+    return this.refusesMessages(session) ?? (session.state === 'ended' ? null : (this.#adapter(session)?.cannotSend(session) ?? null));
+  }
+
+  /**
    * A message from session `from` to session `to`, whose text starts with the line naming its sender (`[from …]`), so the agent does not take it for
    * the operator's. It takes the operator's path: it starts a turn, joins or queues behind the running one, resumes a session the idle release
    * ended, and waits behind an open permission prompt. `queued` when it does not start a turn now.
@@ -1539,7 +1592,7 @@ export class ConversationService {
       return { refused: `Unknown session ${to}.` };
     }
 
-    const refused = this.refusesMessages(session) ?? (session.state === 'ended' ? null : (this.#adapter(session)?.cannotSend(session) ?? null));
+    const refused = this.refusesTyped(session);
 
     if (refused !== null) {
       return { refused };
@@ -1586,15 +1639,21 @@ export class ConversationService {
       ...(options.from === undefined ? {} : { fromSession: options.from }),
       ...(options.sender === undefined ? {} : { sender: options.sender }),
     };
-    const another = fromAnotherSession(added);
-    const typed = typedText(added);
 
     this.deps.conversations.addMessage(added);
     if (pageKey !== null) {
       this.#senders.set(added.id, pageKey);
     }
 
-    const message = this.deps.conversations.message(added.id)!;
+    return this.#dispatch(session, this.deps.conversations.message(added.id)!, options);
+  }
+
+  /** Queues the typing of a stored `open` message in its session's input (`#type`). */
+  #dispatch(session: Session, message: ConversationMessage, options: { command: boolean; guard?: () => string | null; choice?: PlannedChoice }): ConversationMessage {
+    const sessionId = session.id;
+    const launch = message.launch ?? null;
+    const another = fromAnotherSession(message);
+    const typed = typedText(message);
 
     this.#changed(sessionId, { type: 'message', message });
     // A message that carries a choice goes alone, and only while no turn runs that its change would reach: one applied in place, or carried with
@@ -1969,6 +2028,7 @@ export class ConversationService {
     // and the one that sent it puts its text back in the composer with why.
     if (outcome.delivery === 'not-sent') {
       this.deps.conversations.deleteMessage(id);
+      this.#promptUnsent(message, outcome.error);
 
       // Once the message is gone, so a result it carried no longer holds its parent's work item from settling.
       if (message.fromSession !== undefined) {
@@ -2014,6 +2074,7 @@ export class ConversationService {
     // A sent message waits for its harness confirmation.
     for (const settled of settleDelivery(this.deps.conversations, message.sessionId, [id], outcome.delivery === 'uncertain' ? { kind: 'uncertain', error: outcome.error } : { kind: 'sent' })) {
       this.#changed(message.sessionId, { type: 'message', message: settled });
+      this.#promptUnsent(settled);
     }
   }
 

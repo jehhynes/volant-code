@@ -35,7 +35,7 @@ const SETTINGS: Settings = {
 function playbooks(): Map<string, Playbook> {
   const entries: Record<string, unknown> = {
     'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' },
-    'dev:question': { description: 'Answer a question', reports: ['review'], template: 'Answer {{ticket.title}}.' },
+    'dev:question': { description: 'Answer a question', reports: ['review'], approveInNewSession: true, template: 'Answer {{ticket.title}}.' },
   };
 
   return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_HARNESSES) as { project: 'p', playbook: Playbook }).playbook]));

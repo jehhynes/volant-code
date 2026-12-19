@@ -218,6 +218,8 @@ const APPROVAL: Columns<Approval> = {
   draft: optionalText,
   state: oneOf<ApprovalState>({ pending: true, kept: true, none: true }),
   approved: flag,
+  sessionId: optionalText,
+  sending: optionalText,
 };
 
 /** Reads an `approvals` row; throws naming the column when the row does not hold an approval. */
@@ -316,6 +318,7 @@ export class WorkQueries {
   readonly #setApproval: StatementSync;
   readonly #setApprovalState: StatementSync;
   readonly #setApproved: StatementSync;
+  readonly #setSending: StatementSync;
   readonly #deleteApproval: StatementSync;
   readonly #commentsFor: StatementSync;
   readonly #addLink: StatementSync;
@@ -383,10 +386,11 @@ export class WorkQueries {
     this.#deleteWorkItem = db.prepare('DELETE FROM workItems WHERE id = ?');
     this.#approval = db.prepare('SELECT * FROM approvals WHERE workItemId = ?');
     this.#setApproval = db.prepare(
-      'INSERT OR REPLACE INTO approvals (workItemId, prompt, summary, draft, state, approved) VALUES (:workItemId, :prompt, :summary, :draft, :state, :approved)',
+      'INSERT OR REPLACE INTO approvals (workItemId, prompt, summary, draft, state, approved, sessionId, sending) VALUES (:workItemId, :prompt, :summary, :draft, :state, :approved, :sessionId, :sending)',
     );
     this.#setApprovalState = db.prepare('UPDATE approvals SET state = ? WHERE workItemId = ?');
     this.#setApproved = db.prepare('UPDATE approvals SET approved = ? WHERE workItemId = ?');
+    this.#setSending = db.prepare('UPDATE approvals SET sending = ? WHERE workItemId = ?');
     this.#deleteApproval = db.prepare('DELETE FROM approvals WHERE workItemId = ?');
     this.#addComment = db.prepare('INSERT INTO comments (workItemId, at, text) VALUES (?, ?, ?)');
     this.#commentsFor = db.prepare('SELECT * FROM comments WHERE workItemId = ? ORDER BY id');
@@ -750,6 +754,11 @@ export class WorkQueries {
   /** Sets whether the operator approved the work item's approval; does nothing without one. */
   setApproved(workItemId: number, approved: boolean): void {
     this.#setApproved.run(approved ? 1 : 0, workItemId);
+  }
+
+  /** Sets the message that carries the approved prompt to its session, or null once it settled; does nothing without one. */
+  setSending(workItemId: number, messageId: string | null): void {
+    this.#setSending.run(messageId, workItemId);
   }
 
   /** Deletes the work item's approval, if any. */

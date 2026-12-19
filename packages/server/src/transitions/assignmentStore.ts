@@ -27,6 +27,7 @@ export interface AssignmentStore extends FactLog<AssignmentFact> {
     | 'approval'
     | 'setApprovalState'
     | 'setApproved'
+    | 'setSending'
     | 'poolTriages'
     | 'runningTriages'
     | 'updateTriage'

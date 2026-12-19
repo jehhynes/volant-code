@@ -197,7 +197,7 @@ export interface Link {
  */
 export interface Approval {
   workItemId: number;
-  /** The prompt Approve starts a task session with; null for a review the operator answers in the session, which Approve does not take. */
+  /** The prompt Approve sends to the session that reported it, or starts a task session with; null for a review the operator answers in the session, which Approve does not take. */
   prompt: string | null;
   summary: string | null;
   /** The draft Approve publishes, which Open report opens: the name of the work item's artifact, or a file path stored before drafts were artifacts whose file was gone at the last start. */
@@ -205,6 +205,13 @@ export interface Approval {
   state: ApprovalState;
   /** Whether the operator approved it: set by Approve, cleared when the work item becomes done; only an approved approval's prompt runs. */
   approved: boolean;
+  /** The task session that reported it, which Approve sends the prompt to; null once that session is gone or when an upgrade could not tell. */
+  sessionId: string | null;
+  /**
+   * The message carrying the approved prompt to that session, from Approve until the session's turn takes it or its delivery fails, which holds
+   * Approve back meanwhile; null otherwise.
+   */
+  sending: string | null;
 }
 
 /**

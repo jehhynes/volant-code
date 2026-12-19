@@ -10,7 +10,7 @@ import type { RunScheduleEvent } from '@volant/domain/transitions/schedule';
 import type { Harness, Session } from '@volant/domain/model';
 import { Refusal } from '@volant/domain/transitions/domain';
 import type { Applied, Made } from '@volant/domain/transitions/domain';
-import type { ApproveEvent } from '@volant/domain/transitions/approval';
+import type { ApproveEvent, PromptUnsentEvent } from '@volant/domain/transitions/approval';
 import type { HistoryFact } from '@volant/domain/transitions/facts';
 import { HOLDER_STOPPED, LIMIT_TIMED_OUT, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE } from '@volant/domain/transitions/observation';
 import type { FlowView, ObservationEvent } from '@volant/domain/transitions/observation';
@@ -22,7 +22,7 @@ import { STOPPED } from '@volant/domain/transitions/sessionStop';
 import type { StopEvent, StopResultEvent, StopSession } from '@volant/domain/transitions/sessionStop';
 import { DONE_STILL_ASSIGNED } from '@volant/domain/transitions/doneCheck';
 import type { DoneCheckedEvent } from '@volant/domain/transitions/doneCheck';
-import { applyApprove } from '../transitions/approvalStore.js';
+import { applyApprove, applyPromptUnsent, settleApprovedPrompt } from '../transitions/approvalStore.js';
 import type { OperatorActionEvent } from '@volant/domain/transitions/operatorActions';
 import { applyOperatorAction, wakeSnoozes } from '../transitions/operatorActionsStore.js';
 import { applyDelete } from '../transitions/deletionStore.js';
@@ -88,12 +88,16 @@ export type FlowEvent =
   | ChildrenSettledEvent
   | DeleteEvent
   | ApproveEvent
+  | PromptUnsentEvent
   | StopEvent
   | OperatorActionEvent
   | StartTicketEvent
   | { type: 'tick' };
 
-export type FlowAction = TriageAction | StartSession | StopSession;
+/** Approve's prompt, stored as the operator's next message to the session that reported the review, which the server then types. */
+export type SendPrompt = { type: 'send-prompt'; workItemId: number; sessionId: string; messageId: string };
+
+export type FlowAction = TriageAction | StartSession | StopSession | SendPrompt;
 
 export interface FlowContext extends StartConfig {
   now: number;
@@ -110,6 +114,8 @@ export interface FlowContext extends StartConfig {
   stopTarget(session: Session): StopTarget | null;
   /** Why the session takes no message from the page, from its harness's view; null when it takes one. */
   refusesMessages?(session: Session): string | null;
+  /** Why the session takes no approved prompt now: `refusesMessages`, its conversation's adapter, and for an ended session its harness's resume; null when it takes one. */
+  refusesPrompt?(session: Session): string | null;
   /** Whether the session's conversation holds a question card no message has answered yet; none without it. */
   questionCard?(sessionId: string): boolean;
   /** Whether the server is resuming the ended session now, so Stop ends what the resume starts; none without it. */
@@ -166,6 +172,7 @@ export function handle(store: Store, given: FlowEvent, context: FlowContext): Fl
     }
 
     promoteCredentials(store, event);
+    settleApprovedPrompts(store, event);
     releaseUnownedClaims(store, context.now, (project) => managesProject(context, project));
     scheduleTriages(store, { playbooks: context.playbooks, sources: context.settings.sources, triage: context.settings.triage, manages: (project) => managesProject(context, project) }, flow.actions, context.now);
     scheduleStarts(store, flow.writes);
@@ -356,7 +363,21 @@ class Flow {
         return this.applied(applyChangeStart(store, writes, event));
       }
       case 'approve':
-        return refuseWith(applyApprove(store.work, store, event, now));
+        return refuseWith(
+          applyApprove(
+            store,
+            store,
+            {
+              ...writes,
+              playbooks: context.playbooks,
+              refusesPrompt: (session) => (context.refusesPrompt === undefined ? (context.refusesMessages?.(session) ?? null) : context.refusesPrompt(session)),
+              send: (message) => this.actions.push({ type: 'send-prompt', ...message }),
+            },
+            event,
+          ),
+        );
+      case 'prompt-unsent':
+        return applyPromptUnsent(store, store, event);
       case 'mark-done':
         return refuseWith(applyMarkDone(store, writes, event));
       case 'reopen':
@@ -421,6 +442,17 @@ function promoteCredentials(store: Store, event: FlowEvent): void {
     if (session?.launchId != null && session.state !== 'ended' && session.state !== 'starting') {
       store.credentials.promote(sessionId, session.launchId, event.type === 'roster');
     }
+  }
+}
+
+/** Ends the hold of an approved prompt whose session the event observed taking it (`settleApprovedPrompt`). */
+function settleApprovedPrompts(store: Store, event: FlowEvent): void {
+  const sessionIds = event.type === 'roster' ? event.sessions.map((entry) => entry.sessionId) : 'sessionId' in event && typeof event.sessionId === 'string' ? [event.sessionId] : [];
+
+  for (const sessionId of sessionIds) {
+    const session = store.sessions.session(sessionId);
+
+    if (session !== null) settleApprovedPrompt(store, session.workItemId);
   }
 }
 

@@ -148,6 +148,16 @@ describe('parsePlaybook', () => {
     expect(parsePlaybook('dev:fix', { description: 'x', reports: ['done', 'review'], reviewBeforeDone: 'yes', template: 'body' }, HARNESSES)).toEqual({ error: 'reviewBeforeDone must be true or false.', key: 'reviewBeforeDone' });
   });
 
+  it('reads approveInNewSession only beside the review report, and leaves it out while off', () => {
+    expect(parsePlaybook('dev:post', { description: 'x', reports: ['review'], approveInNewSession: true, template: 'body' }, HARNESSES)).toMatchObject({ playbook: { reports: ['review'], approveInNewSession: true } });
+    expect(parsePlaybook('dev:post', { description: 'x', reports: ['review'], approveInNewSession: false, template: 'body' }, HARNESSES)).not.toHaveProperty('playbook.approveInNewSession');
+    expect(parsePlaybook('dev:post', { description: 'x', reports: ['done'], approveInNewSession: true, template: 'body' }, HARNESSES)).toEqual({
+      error: 'approveInNewSession applies only to a playbook whose reports include review.',
+      key: 'approveInNewSession',
+    });
+    expect(parsePlaybook('dev:post', { description: 'x', reports: ['review'], approveInNewSession: 'yes', template: 'body' }, HARNESSES)).toEqual({ error: 'approveInNewSession must be true or false.', key: 'approveInNewSession' });
+  });
+
   it('reads the earlier approval report as review, once, with approvalSends, and warns that a save writes the new name', () => {
     const earlier = parsePlaybook('dev:review-pr', { description: 'x', reports: ['approval', 'done', 'review'], approvalSends: true, template: 'body' }, HARNESSES);
 

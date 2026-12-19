@@ -50,7 +50,7 @@ export function session(patch: Partial<Session> = {}): Session {
 
 /** A work item's approval of `/publish`, with no summary or draft unless the patch gives them. */
 export function approvalOf(workItemId: number, patch: Partial<Approval> = {}): Approval {
-  return { workItemId, prompt: '/publish', summary: null, draft: null, state: 'none', approved: false, ...patch };
+  return { workItemId, prompt: '/publish', summary: null, draft: null, state: 'none', approved: false, sessionId: null, sending: null, ...patch };
 }
 
 export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemView {

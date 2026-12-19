@@ -5,6 +5,8 @@ import { ChildResults } from '../childResults.js';
 import { sendVia } from './sessionRouteCalls.js';
 import { settleDelivery } from '../conversationLog.js';
 import type { MessageSender } from '@volant/domain/conversation/conversation';
+import { promptUnsentText } from '@volant/domain/transitions/approval';
+import { Rig } from '../../flow/test/flowRig.js';
 
 useTempDir();
 
@@ -112,6 +114,120 @@ describe('a message from another session', { timeout: 20_000 }, () => {
     results.check();
     await settled(() => expect(settles).toEqual([false]));
     expect(notes).toEqual([['s2', 'The claude session c1 finished; its result did not reach the claude session. Session ended.']]);
+  });
+});
+
+describe("Approve's prompt, which the flow stores as the operator's next message", { timeout: 20_000 }, () => {
+  type Unsent = { workItemId: number; sessionId: string; messageId: string; delivery: string; error: string };
+  const approved = (store: ReturnType<typeof setupSend>['store'], patch: { id?: string; text?: string; pastedAt?: number | null } = {}) => {
+    const id = patch.id ?? 'm-approve-2-1';
+
+    store.conversations.addMessage({ id, sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed', text: patch.text ?? '/review-pr pr:123 publish', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: `approve-${id}`, pastedAt: patch.pastedAt ?? null, launch: 'launch-1', answers: [] });
+    return id;
+  };
+
+  it('goes as a reply typed in the composer does, as the operator\'s, a slash command as one, and is typed once', async () => {
+    const unsent: Unsent[] = [];
+    const { service, store, held } = setupSend(undefined, { promptUnsent: (event) => void unsent.push(event) });
+    const id = approved(store);
+
+    service.dispatch(id);
+    await settled(() => expect(store.conversations.message(id)).toMatchObject({ sessionId: 's2', text: '/review-pr pr:123 publish', origin: 'typed', delivery: 'sent', answers: [] }));
+    expect(store.conversations.message(id)?.fromSession ?? null).toBeNull();
+    expect(store.conversations.message(id)?.sender ?? null).toBeNull();
+    expect(held.writes[0]).toBe('\u001b[200~/review-pr pr:123 publish\u001b[201~');
+    const typed = held.writes.length;
+
+    // A message no longer open is never typed again.
+    service.dispatch(id);
+    service.dispatch('m-gone');
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(held.writes).toHaveLength(typed);
+    expect(unsent).toEqual([]);
+  });
+
+  it('tells the flow, with why, when the session refuses it at once or later, or its resume fails, deleting it', async () => {
+    const unsent: Unsent[] = [];
+    const held = new FakeHeld();
+    const { service, store } = setupSend(held, { promptUnsent: (event) => void unsent.push(event), resume: async () => 'Codex is signed out.' });
+
+    store.sessions.updateSession('s2', { harness: 'retired' });
+    service.dispatch(approved(store, { id: 'm-approve-2-1' }));
+    expect(unsent).toEqual([{ workItemId: 2, sessionId: 's2', messageId: 'm-approve-2-1', delivery: 'not-sent', error: 'Volant Code has no harness retired, so this session takes no messages here.' }]);
+    expect(store.conversations.message('m-approve-2-1')).toBeNull();
+
+    // Its input cannot type, which Approve asks before it stores the prompt.
+    store.sessions.updateSession('s2', { harness: 'claude' });
+    held.cannotType_ = 'The terminal host is not connected.';
+    expect(service.refusesTyped(store.sessions.session('s2')!)).toBe('The terminal host is not connected.');
+    service.dispatch(approved(store, { id: 'm-approve-2-0' }));
+    expect(unsent.at(-1)).toMatchObject({ messageId: 'm-approve-2-0', delivery: 'not-sent', error: 'The terminal host is not connected.' });
+    held.cannotType_ = null;
+
+    held.refuse = 'Session ended.';
+    service.dispatch(approved(store, { id: 'm-approve-2-2' }));
+    await settled(() => expect(unsent.at(-1)).toEqual({ workItemId: 2, sessionId: 's2', messageId: 'm-approve-2-2', delivery: 'not-sent', error: 'Session ended.' }));
+    expect(store.conversations.message('m-approve-2-2')).toBeNull();
+
+    held.refuse = null;
+    store.sessions.updateSession('s2', { state: 'ended', released: true });
+    service.dispatch(approved(store, { id: 'm-approve-2-3' }));
+    await settled(() => expect(unsent.at(-1)).toEqual({ workItemId: 2, sessionId: 's2', messageId: 'm-approve-2-3', delivery: 'not-sent', error: 'Codex is signed out.' }));
+  });
+
+  it('tells the flow when a sent prompt goes unconfirmed, and nothing for another message', () => {
+    const unsent: Unsent[] = [];
+    const { service, store } = setupSend(undefined, { promptUnsent: (event) => void unsent.push(event) });
+    const id = approved(store);
+
+    store.conversations.addMessage({ id: 'm-other', sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed', text: 'hi', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'sent', error: null, opId: 'op-1', pastedAt: NOW, launch: 'launch-1', answers: [] });
+    store.conversations.updateMessage(id, { delivery: 'sent' });
+    service.delivery('s2', [id, 'm-other'], { kind: 'unconfirmed', error: 'No transcript line showed it.' });
+    expect(unsent).toEqual([{ workItemId: 2, sessionId: 's2', messageId: id, delivery: 'unconfirmed', error: 'No transcript line showed it.' }]);
+  });
+
+  it('records a prompt the session never confirmed after its turn ended the hold, in History and on the work item, leaving the review as it is', async () => {
+    let rig: Rig | null = null;
+    const held = new FakeHeld();
+    const { service, store } = setupSend(held, { promptUnsent: (event) => void rig!.send({ type: 'prompt-unsent', ...event }) });
+    const h = (rig = new Rig({ store }));
+
+    h.now = NOW + 10_000;
+    store.sessions.updateSession('s2', { state: 'idle', stateAt: NOW, turnAt: NOW });
+    store.work.updateWorkItem(2, { status: 'in-review', error: null });
+    store.work.setApproval({ workItemId: 2, prompt: '/publish', summary: 'Ready.', draft: null, state: 'none', approved: false, sessionId: 's2', sending: null });
+
+    const action = h.act({ type: 'approve', workItemId: 2 }).find((one) => one.type === 'send-prompt');
+    const id = action!.messageId;
+
+    service.dispatch(id);
+    await settled(() => expect(store.conversations.message(id)).toMatchObject({ delivery: 'sent', provisional: true }));
+
+    // Its turn starts, which ends the hold; the transcript never shows the prompt.
+    h.now += 1000;
+    h.act({ type: 'state-observed', sessionId: 's2', state: 'running', detail: null });
+    expect(store.work.approval(2)).toMatchObject({ state: 'pending', sending: null });
+    service.delivery('s2', [id], { kind: 'unconfirmed', error: 'No transcript line showed it.' });
+
+    expect(store.ticketHistory(store.work.workItem(2)!.ticketId)!.events.at(-1)).toMatchObject({ type: 'prompt-unsent', fact: { type: 'prompt-unsent', delivery: 'unconfirmed', error: 'No transcript line showed it.' } });
+    expect(store.work.workItem(2)).toMatchObject({ status: 'running', error: promptUnsentText('unconfirmed', 'No transcript line showed it.') });
+    expect(store.work.approval(2)).toMatchObject({ state: 'pending', sending: null, approved: false });
+  });
+
+  it('is settled not sent at once when a stopped server never pasted it, and a pasted one waits for a window as other messages do', async () => {
+    const unsent: Unsent[] = [];
+    const { store, make } = setupSend(undefined, { promptUnsent: (event) => void unsent.push(event) });
+
+    approved(store, { id: 'm-approve-2-1' });
+    approved(store, { id: 'm-approve-2-2', pastedAt: NOW });
+
+    const { service } = make();
+
+    service.start();
+    expect(unsent).toEqual([{ workItemId: 2, sessionId: 's2', messageId: 'm-approve-2-1', delivery: 'not-sent', error: 'The server restarted before typing it.' }]);
+    expect(store.conversations.message('m-approve-2-1')).toBeNull();
+    expect(store.conversations.message('m-approve-2-2')?.delivery).toBe('open');
+    await service.stop();
   });
 });
 

@@ -13,7 +13,7 @@ import type { StatusContext } from '../transitions/statusStore.js';
 
 /** The queries a report transition reads and writes, and History's facts. */
 export interface ReportStore extends FactLog<ReportFact> {
-  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'linkWorktree' | 'addLink' | 'updateWorkItem' | 'setApproval' | 'approval' | 'setApprovalState' | 'setApproved'>;
+  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'linkWorktree' | 'addLink' | 'updateWorkItem' | 'setApproval' | 'approval' | 'setApprovalState' | 'setApproved' | 'setSending'>;
   sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession' | 'doneCheck' | 'startDoneCheck' | 'endDoneCheck'>;
   conversations: Pick<ConversationQueries, 'setState'>;
 }

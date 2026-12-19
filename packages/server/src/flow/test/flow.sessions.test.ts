@@ -413,7 +413,7 @@ describe('sessions', () => {
     const h = new Rig();
     const a = running(h, '1');
 
-    expect(h.store.sessions.session(a.session)?.reports).toEqual(QUESTION_REPORTS);
+    expect(h.store.sessions.session(a.session)?.reports).toEqual(['stage', 'review', 'link']);
     expect(h.report(a.session, { kind: 'done' })).toEqual({ actions: [], refused: "This session's report contract does not offer the done report." });
     expect(h.report(a.session, { kind: 'worktree', path: 'D:/wt/1', branch: null }).refused).toBe("This session's report contract does not offer the worktree report.");
     expect(h.item(a.item)).toMatchObject({ status: 'running', doneAt: null });
@@ -589,18 +589,17 @@ describe('sessions', () => {
     expect(h.item(item).status).toBe('in-review');
   });
 
-  it('runs an ad-hoc task’s approved prompt in its chosen folder after it reports a worktree', () => {
+  it('sends a session work item’s approved prompt to the session that reported it, which the idle release ended, not to a new session', () => {
     const h = new Rig();
-    const repoRoot = 'D:/repo';
-    const session = h.started(only(h.act({ type: 'new-session', prompt: 'Prepare the change', repoRoot }), 'start-session'));
+    const session = h.started(only(h.act({ type: 'new-session', prompt: 'Prepare the change', repoRoot: 'D:/repo' }), 'start-session'));
     h.report(session, { kind: 'worktree', path: 'D:/wt/change', branch: 'change' });
-    expect(h.store.work.worktreesFor(1)[0]?.path).toBe('D:/wt/change');
     h.report(session, { kind: 'review', prompt: '/publish', summary: null, report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
+    expect(h.store.sessions.session(session)?.state).toBe('ended');
 
-    const approved = only(h.act({ type: 'approve', workItemId: 1 }), 'start-session');
-    expect(approved).toMatchObject({ prompt: '/publish', cwd: repoRoot });
+    expect(h.act({ type: 'approve', workItemId: 1 })).toEqual([{ type: 'send-prompt', workItemId: 1, sessionId: session, messageId: expect.stringMatching(/^m-approve-1-/) }]);
+    expect(h.store.sessions.sessionsFor(1).map((one) => one.id)).toEqual([session]);
   });
 
   it('reopens an approved run that reported done as finished, so Approve is not offered again', () => {
@@ -690,7 +689,12 @@ describe('sessions', () => {
   });
 
   it('starts the playbook, not the approval, once an approved run marked done during its setup is reopened', () => {
-    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:ask': { description: 'Ask first', reports: ['review', 'playbook'], template: 'Ask {{ticket.sourceKey}}.' } }) });
+    const h = new Rig({
+      playbooks: playbooks(undefined, {
+        'dev:ask': { description: 'Ask first', reports: ['review', 'playbook'], template: 'Ask {{ticket.sourceKey}}.' },
+        'dev:develop': { description: 'Plan and build the change', autoStart: true, requiresWorktree: true, reports: ['done', 'worktree', 'review'], approveInNewSession: true, template: '/plan-feature {{ticket.sourceKey}}' },
+      }),
+    });
     const { item, session } = running(h, '1', 'dev:ask');
     h.report(session, { kind: 'playbook', playbook: 'dev:develop' });
     h.report(session, { kind: 'review', prompt: '/publish', summary: null, report: null });

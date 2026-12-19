@@ -744,6 +744,13 @@ export class CodexConversationAdapter implements ConversationAdapter {
         const attachments: Json[] = [];
         if (guard.command === true && text.startsWith('/')) {
           const name = /^\/([^\s]+)/.exec(text)?.[1] ?? '';
+          // A resumed session's first poll may not have listed its skills yet, so the list loads before the name is resolved.
+          if (!this.#skillPaths.has(session.id)) {
+            try { await this.#skills(session); } catch (error) { done({ delivery: 'not-sent', error: `Codex did not list its skills for /${name}: ${String(error)}` }); return; }
+            const late = check();
+            if (holding.hold !== null) { done({ delivery: 'held', hold: holding.hold }); return; }
+            if (late !== null) { done({ delivery: 'not-sent', error: late }); return; }
+          }
           const path = this.#skillPaths.get(session.id)?.get(name);
           if (path === undefined) { done({ delivery: 'not-sent', error: `Codex does not offer /${name} here.` }); return; }
           attachments.push({ type: 'skill', name, path });

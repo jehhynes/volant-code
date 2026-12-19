@@ -629,6 +629,23 @@ describe("Codex's conversation adapter", () => {
     expect(c.runner.send).toHaveBeenCalledTimes(2);
   });
 
+  it('lists a resumed session\'s skills before it resolves a skill its poll has not listed yet, and says so when Codex cannot list them', async () => {
+    const c = setup();
+    let listing: Error | null = new Error('app-server is not connected');
+
+    c.appServer.request.mockImplementation(async (method) => {
+      if (method !== 'skills/list') return {};
+      if (listing !== null) throw listing;
+      return { data: [{ skills: [{ name: 'publish', path: 'D:/skills/publish', enabled: true }] }] };
+    });
+
+    expect(await c.send(thread(), c.message('m1'), '/publish pr:1', { command: true })).toEqual({ delivery: 'not-sent', error: 'Codex did not list its skills for /publish: Error: app-server is not connected' });
+    listing = null;
+    expect(await c.send(thread(), c.message('m2'), '/publish pr:1', { command: true })).toEqual({ delivery: 'sent' });
+    expect(c.runner.send).toHaveBeenLastCalledWith('thread-1', 'm2', '$publish pr:1', [{ type: 'skill', name: 'publish', path: 'D:/skills/publish' }], undefined, expect.any(Function));
+    expect(c.appServer.request.mock.calls.filter(([method]) => method === 'skills/list')).toHaveLength(2);
+  });
+
   it("sends a carried switch with its message's turn/start, records it once sent, and switches nothing on its own", async () => {
     const c = setup();
     const models = c.adapter.models;

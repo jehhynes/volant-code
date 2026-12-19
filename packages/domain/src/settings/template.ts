@@ -1,6 +1,6 @@
 import { contractLines } from '../reports/reports.js';
 import type { ReportTool } from '../reports/reports.js';
-import type { ReviewGate } from '../transitions/approval.js';
+import type { ContractTerms } from '../transitions/approval.js';
 import type { Registry } from '@volant/shared/registry';
 import type { FocusPage } from '../contract/source.js';
 import type { PlaybookChoice } from '../contract/harness.js';
@@ -82,10 +82,10 @@ export function triagePrompt(template: string, choices: readonly PlaybookChoice[
 /**
  * The report contract, which every process of the session gets in its system prompt, because a skill does not know its session ID or the
  * report commands: the command `report`, the session ID, then one line for each report the session may send; then, for a session that is not a
- * child, the session commands. Its headings are the text the operator's skills look for. `gate` is the session's review gate (`reviewGate`), read
- * at each start and resume.
+ * child, the session commands. Its headings are the text the operator's skills look for. `terms` are the session's review gate and what Approve
+ * does with a review's prompt (`contractTerms`), read at each start and resume.
  */
-export function sessionContract(sessionId: string, report: string, reports: readonly string[], tools: Registry<ReportTool>, kind: SessionKind, gate: ReviewGate = 'off'): string {
+export function sessionContract(sessionId: string, report: string, reports: readonly string[], tools: Registry<ReportTool>, kind: SessionKind, terms?: ContractTerms): string {
   const finish = reports.includes('done') || reports.includes('review') ? '' : kind === 'child' ? '\n\nWhen the work is finished, end your turn; your last reply goes to the session that started you.' : '\n\nWhen the work is finished, end your turn; the operator reviews it.';
   // The report command is `<node> "<folder>/server.js" report`, so the session command is the same program's.
   const session = report.replace(/ report$/, ' session');
@@ -103,7 +103,7 @@ Pass any text holding ", $, a backtick or a line break as a quoted "@<file>" nam
 
   return `Report to Volant Code with these commands:
 Run \`${report} <command> ${sessionId} <arguments>\`, where \`<command> <arguments>\` is one of:
-${contractLines(tools, reports, gate).join('\n')}${finish}${commands}`;
+${contractLines(tools, reports, terms).join('\n')}${finish}${commands}`;
 }
 
 /**

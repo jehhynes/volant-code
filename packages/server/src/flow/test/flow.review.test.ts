@@ -5,7 +5,7 @@ import { liveSessions } from '../../transitions/startsStore.js';
 import { HOUR, Rig, MINUTE, T0, issue, playbooks, settings } from './flowRig.js';
 
 // dev:question offers approval and done, so a resumed run can finish either way.
-const QUESTION = { 'dev:question': { description: 'Answer a question', reports: ['review', 'done'], template: 'Answer {{ticket.title}}.' } };
+const QUESTION = { 'dev:question': { description: 'Answer a question', reports: ['review', 'done'], approveInNewSession: true, template: 'Answer {{ticket.title}}.' } };
 
 /** Polls, triages and starts issue `key` as work item `id` with dev:question, returning its session. */
 function running(h: Rig, key: string, id: number): string {

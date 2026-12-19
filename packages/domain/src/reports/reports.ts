@@ -7,7 +7,7 @@ import { awaitsRecheck } from '../list/group.js';
 import type { HistoryLine } from '../transitions/historyLine.js';
 import type { Approval, DoneCheck, Link, Session, WorkItem, Worktree } from '../model.js';
 import { reviewGateRefusal } from '../transitions/approval.js';
-import type { GatePlaybooks, ReviewGate } from '../transitions/approval.js';
+import type { ContractTerms, GatePlaybooks } from '../transitions/approval.js';
 import { registry } from '@volant/shared/registry';
 import type { Registry } from '@volant/shared/registry';
 import type { ReportArg, ReportCommand } from '@volant/shared/reports/reportArgs';
@@ -133,6 +133,8 @@ export interface ReportTool<I = Record<string, unknown>, R extends keyof ReportR
   contract: string;
   /** Its lines instead while the session's review gate is closed and it offers `review`. */
   closedContract?: string;
+  /** Its lines instead where Approve runs a review's prompt in a new session (`approveInNewSession`). */
+  newSessionContract?: string;
   /** Its checkbox in the playbook editor, for a report a playbook lists, in `order`. */
   option?: { order: number; label: string; help: string };
   /** Reads before the transaction, which can refuse the report or complete its input; a refusal leaves nothing written or asked of a source. */
@@ -191,11 +193,17 @@ export function playbookOptions(tools: Registry<ReportTool>): { kind: string; la
     .map(({ kind, label, help }) => ({ kind, label, help }));
 }
 
-/** The session's contract lines: those of the reports it offers, in registry order, with the closed gate's lines where it can report `review`. */
-export function contractLines(tools: Registry<ReportTool>, reports: readonly string[], gate: ReviewGate = 'off'): string[] {
-  const closed = gate === 'closed' && reports.includes('review');
+/** The terms of a session that is not gated and whose review's prompt Approve sends to it. */
+const NO_TERMS: ContractTerms = { gate: 'off', approveInNewSession: false };
 
-  return tools.all().flatMap(([kind, entry]) => (reports.includes(kind) ? [(closed ? entry.closedContract : undefined) ?? entry.contract] : []));
+/**
+ * The session's contract lines: those of the reports it offers, in registry order, with the closed gate's lines where it can report `review`,
+ * and the new session's where Approve runs a review's prompt in one.
+ */
+export function contractLines(tools: Registry<ReportTool>, reports: readonly string[], terms: ContractTerms = NO_TERMS): string[] {
+  const closed = terms.gate === 'closed' && reports.includes('review');
+
+  return tools.all().flatMap(([kind, entry]) => (reports.includes(kind) ? [(closed ? entry.closedContract : undefined) ?? (terms.approveInNewSession ? entry.newSessionContract : undefined) ?? entry.contract] : []));
 }
 
 const stage = reportTool({
@@ -265,6 +273,15 @@ const done = reportTool({
       : { icon: 'pass-filled', text: 'Reported done', tone: 'success', says: ['outcome'] },
 });
 
+/** The review report's contract lines, with what Approve does with the prompt. */
+function reviewContract(approve: string): string {
+  return `- \`review --summary <text> [--prompt <prompt>] [--report <absolute path>]\`, when the work is ready for the operator's review; then end your turn.
+  - The summary says what is ready in at most 8 words, without counts.
+  - Without --prompt, the operator replies in this session.
+  - Give --prompt only when posting or publishing the work needs the operator's approval: ${approve}
+  - The report is the drafted text to review, written where you write artifacts; leave it out when nothing is drafted.`;
+}
+
 const review = reportTool({
   args: [
     { key: 'summary', flag: 'summary', meta: 'text', type: 'string', optional: true, bare: true },
@@ -272,11 +289,8 @@ const review = reportTool({
     { key: 'report', flag: 'report', meta: 'path', type: 'absolute', optional: true },
   ],
   offer: 'playbook',
-  contract: `- \`review --summary <text> [--prompt <prompt>] [--report <absolute path>]\`, when the work is ready for the operator's review; then end your turn.
-  - The summary says what is ready in at most 8 words, without counts.
-  - Without --prompt, the operator replies in this session.
-  - Give --prompt only when posting or publishing the work needs the operator's approval: Approve runs it in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.
-  - The report is the drafted text to review, written where you write artifacts; leave it out when nothing is drafted.`,
+  contract: reviewContract('Approve sends it to this session as the operator\'s next message, such as /review-pr pr:123 publish.'),
+  newSessionContract: reviewContract('Approve runs it in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.'),
   option: { order: 2, label: 'Review', help: 'The session can ask for your review, and can leave a prompt for you to approve, such as one that posts its draft.' },
   // The draft is an artifact of the work item, by name, which Open report opens in its tab.
   check: async (input, sessionId, read) => {
@@ -285,8 +299,8 @@ const review = reportTool({
     return 'refused' in named ? named : { input: { ...input, artifact: named.name } };
   },
   reads: ['latest', 'doneCheck'],
-  // The work is ready for review; with a prompt, Approve starts a new task session with it, and without one the operator replies in the
-  // session. A review after a done report the server has not confirmed replaces it; a superseded or setup session changes nothing.
+  // The work is ready for review; with a prompt, Approve sends it to this session, or starts a new task session with it, and without one the
+  // operator replies in the session. A review after a done report the server has not confirmed replaces it; a superseded or setup session changes nothing.
   apply: ({ session, latest, doneCheck }, input, now) => {
     if (latest === null || session.kind !== 'task') {
       return { changes: {} };
@@ -295,7 +309,7 @@ const review = reportTool({
     return {
       changes: {
         ...(awaitsRecheck(latest, session, doneCheck) ? { doneCheckDropped: session.id } : {}),
-        approval: { workItemId: latest.id, prompt: input.prompt, summary: input.summary, draft: input.artifact ?? null, state: 'none', approved: false },
+        approval: { workItemId: latest.id, prompt: input.prompt, summary: input.summary, draft: input.artifact ?? null, state: 'none', approved: false, sessionId: session.id, sending: null },
         workItem: { id: latest.id, patch: statusChangePatch(latest, { status: 'in-review', error: null }, now) },
       },
     };

@@ -5,7 +5,8 @@ import { REPORT } from './flowRig.js';
 
 /**
  * The report contract with the fixed lines `lines` names, in the contract's order, written out so a change to the contract shows here:
- * `done-after-review` is done's line while the review gate is closed, and `finish` the closing line of a contract with neither done nor review.
+ * `done-after-review` is done's line while the review gate is closed, `review-in-new-session` review's where Approve runs the prompt in a new
+ * session, and `finish` the closing line of a contract with neither done nor review.
  */
 export const CONTRACT = (id: string, lines: string[] = ['stage', 'worktree', 'done', 'review', 'link']) => {
   const fixed: Record<string, string[]> = {
@@ -14,6 +15,13 @@ export const CONTRACT = (id: string, lines: string[] = ['stage', 'worktree', 'do
     done: ['- `done`, when every part of the work item is complete and this session has nothing left to do.'],
     'done-after-review': ['- `done`, only after your `review` report, when every part of the work item is complete and this session has nothing left to do.'],
     review: [
+      "- `review --summary <text> [--prompt <prompt>] [--report <absolute path>]`, when the work is ready for the operator's review; then end your turn.",
+      '  - The summary says what is ready in at most 8 words, without counts.',
+      '  - Without --prompt, the operator replies in this session.',
+      "  - Give --prompt only when posting or publishing the work needs the operator's approval: Approve sends it to this session as the operator's next message, such as /review-pr pr:123 publish.",
+      '  - The report is the drafted text to review, written where you write artifacts; leave it out when nothing is drafted.',
+    ],
+    'review-in-new-session': [
       "- `review --summary <text> [--prompt <prompt>] [--report <absolute path>]`, when the work is ready for the operator's review; then end your turn.",
       '  - The summary says what is ready in at most 8 words, without counts.',
       '  - Without --prompt, the operator replies in this session.',
@@ -40,7 +48,8 @@ export const CONTRACT = (id: string, lines: string[] = ['stage', 'worktree', 'do
     'Pass any text holding ", $, a backtick or a line break as a quoted "@<file>" naming a file that holds it.',
   ].join('\n');
 };
-export const QUESTION_REPORTS = ['stage', 'review', 'link'];
+/** dev:question's contract lines: Approve runs its review's prompt in a new session. */
+export const QUESTION_REPORTS = ['stage', 'review-in-new-session', 'link'];
 /** A playbook whose session may report done. */
 export const FINISH = { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish {{ticket.sourceKey}}.' } };
 /** A playbook whose session may report review and done. */

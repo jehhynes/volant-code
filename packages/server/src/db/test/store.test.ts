@@ -748,11 +748,11 @@ describe('Store', () => {
     const store = Store.open(path);
     expect(version(path)).toBe(SCHEMA_VERSION);
     expect([store.work.approval(1), store.work.approval(2)]).toEqual([
-      { workItemId: 1, prompt: '/publish', summary: 'Post the answer', draft: '@1/reply.md', state: 'pending', approved: false },
-      { workItemId: 2, prompt: '/send', summary: null, draft: null, state: 'none', approved: true },
+      { workItemId: 1, prompt: '/publish', summary: 'Post the answer', draft: '@1/reply.md', state: 'pending', approved: false, sessionId: null, sending: null },
+      { workItemId: 2, prompt: '/send', summary: null, draft: null, state: 'none', approved: true, sessionId: null, sending: null },
     ]);
-    store.work.setApproval({ workItemId: 1, prompt: null, summary: 'Ready to read', draft: null, state: 'none', approved: false });
-    expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: null, summary: 'Ready to read', draft: null, state: 'none', approved: false });
+    store.work.setApproval({ workItemId: 1, prompt: null, summary: 'Ready to read', draft: null, state: 'none', approved: false, sessionId: null, sending: null });
+    expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: null, summary: 'Ready to read', draft: null, state: 'none', approved: false, sessionId: null, sending: null });
     expect(() => store.work.setApproved(1, true)).toThrow(/CHECK constraint failed/);
     expect(store.work.approval(1)?.approved).toBe(false);
     store.close();
@@ -788,7 +788,7 @@ describe('Store', () => {
     const store = Store.open(path);
     expect(version(path)).toBe(SCHEMA_VERSION);
     expect(items.filter(([id]) => store.work.approval(id) !== null).map(([id]) => id)).toEqual([1, 3, 4, 6, 7]);
-    expect(store.work.approval(6)).toEqual({ workItemId: 6, prompt: '/publish', summary: 'S6', draft: null, state: 'none', approved: true });
+    expect(store.work.approval(6)).toEqual({ workItemId: 6, prompt: '/publish', summary: 'S6', draft: null, state: 'none', approved: true, sessionId: null, sending: null });
     store.close();
   });
 
@@ -828,6 +828,60 @@ describe('Store', () => {
 
     const after = new DatabaseSync(path);
     expect(after.prepare("SELECT COUNT(*) AS columns FROM pragma_table_info('workItems') WHERE name = 'interactive'").get()).toEqual({ columns: 0 });
+    after.close();
+  });
+
+  it('migrates a database at version 152 to 153: a review takes the task session of its latest logged review report made while that session was current, with its summary, else none, and loses it when that session goes', () => {
+    const path = join(dir, 'volant.db');
+    const long = 'x'.repeat(2500);
+    const report = (summary: string | null, kind = 'review') => JSON.stringify({ type: 'report', report: { kind, ...(summary === null ? {} : { summary: summary.length > 2000 ? `${summary.slice(0, 2000)}…` : summary }) } });
+
+    databaseAt(path, 152, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 152 - FIRST_VERSION).join(' ')}`);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, project, repoRoot) VALUES (1, 'github', 'o/r#1', 'One', 'u1', 1, 0, 'p', ''), (2, 'github', 'o/r#2', 'Two', 'u2', 1, 0, 'p', ''), (3, 'github', 'o/r#3', 'Three', 'u3', 1, 0, 'p', ''), (4, 'github', 'o/r#4', 'Four', 'u4', 1, 0, 'p', ''), (5, 'github', 'o/r#5', 'Five', 'u5', 1, 0, 'p', ''), (6, 'github', 'o/r#6', 'Six', 'u6', 1, 0, 'p', '');
+      INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'in-review', 1), (2, 2, 'in-review', 1), (3, 3, 'in-review', 1), (4, 4, 'in-review', 1), (5, 5, 'in-review', 1), (6, 6, 'in-review', 1);
+      INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released, currentAt, currents) VALUES
+        ('a0', 1, 'setup', 'claude', 'D:/a', 'ended', 1, 1, 1, 1, '[1]'),
+        ('a1', 1, 'task', 'claude', 'D:/a', 'ended', 2, 2, 1, 2, '[2]'),
+        ('a2', 1, 'task', 'claude', 'D:/a', 'idle', 5, 5, 0, 5, '[5]'),
+        ('b1', 2, 'task', 'claude', 'D:/b', 'idle', 2, 2, 0, 2, '[2]'),
+        ('c1', 3, 'task', 'claude', 'D:/c', 'idle', 2, 2, 0, 2, '[2]'),
+        ('d1', 4, 'task', 'claude', 'D:/d', 'idle', 2, 2, 0, 2, '[2]'),
+        ('e1', 5, 'setup', 'claude', 'D:/e', 'idle', 2, 2, 0, 2, '[2]'),
+        ('g2', 6, 'task', 'claude', 'D:/g', 'idle', 1, 1, 0, 1, '[1]'),
+        ('g1', 6, 'task', 'claude', 'D:/g', 'idle', 5, 5, 0, 5, '[5]');
+      INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released, parentId, currentAt, currents) VALUES ('k1', 3, 'child', 'codex', 'D:/c', 'idle', 9, 9, 0, 'c1', 9, '[]');`);
+    const event = raw.prepare("INSERT INTO events (at, type, actor, ticketId, workItemId, sessionId, refused, fact) VALUES (?, 'report', 'session', ?, ?, ?, ?, ?)");
+    // 1: a1 reported the review and a2 replaced it since; a later refused report and an earlier one change nothing.
+    event.run(3, 1, 1, 'a1', null, report('Old', 'approval'));
+    event.run(4, 1, 1, 'a1', null, report('S1'));
+    event.run(6, 1, 1, 'a2', 'Refused.', report('S1'));
+    event.run(7, 1, 1, 'a2', null, report(null, 'progress'));
+    // 2: the latest review report is not the stored review's, as History lost the one that was.
+    event.run(3, 2, 2, 'b1', null, report('Older'));
+    // 3: a child's report is never the review's; 4: History cut the summary; 5: only a setup session reported.
+    event.run(3, 3, 3, 'c1', null, report(null));
+    event.run(10, 3, 3, 'k1', null, report(null));
+    event.run(3, 4, 4, 'd1', null, report(long));
+    event.run(3, 5, 5, 'e1', null, report('S5'));
+    // 6: g1, current since 5, reported the review; g2, which it replaced, reported one with the same summary later, which changed nothing.
+    event.run(6, 6, 6, 'g1', null, report(null));
+    event.run(8, 6, 6, 'g2', null, report(null));
+    raw.exec(`INSERT INTO approvals (workItemId, prompt, summary, state, approved) VALUES (1, '/publish', 'S1', 'none', 0), (2, '/publish', 'S2', 'none', 0), (3, '/publish', NULL, 'none', 0), (4, '/publish', '${long}', 'none', 0), (5, '/publish', 'S5', 'none', 0), (6, '/publish', NULL, 'none', 0);`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(version(path)).toBe(SCHEMA_VERSION);
+    expect([1, 2, 3, 4, 5, 6].map((id) => store.work.approval(id)?.sessionId)).toEqual(['a1', null, 'c1', 'd1', null, 'g1']);
+    expect(store.work.approval(1)?.sending).toBeNull();
+    store.work.setApproval({ ...store.work.approval(2)!, sessionId: 'b1' });
+    expect(store.work.approval(2)?.sessionId).toBe('b1');
+    store.close();
+
+    const after = new DatabaseSync(path);
+    after.exec("PRAGMA foreign_keys = ON; DELETE FROM sessions WHERE id = 'a1';");
+    expect(after.prepare('SELECT workItemId, sessionId FROM approvals WHERE workItemId <= 2 ORDER BY workItemId').all()).toEqual([{ workItemId: 1, sessionId: null }, { workItemId: 2, sessionId: 'b1' }]);
     after.close();
   });
 
@@ -892,7 +946,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 152. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 153. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -908,8 +962,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 152. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [153, 'The database is schema version 153, and this build needs version 152. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 153. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [154, 'The database is schema version 154, and this build needs version 153. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -931,7 +985,7 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 152\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 153\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);

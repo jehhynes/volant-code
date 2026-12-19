@@ -16,7 +16,7 @@ import type { StopSession } from '@volant/domain/transitions/sessionStop';
 
 /** What the status writes read and write. */
 export interface StatusStore {
-  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'updateWorkItem' | 'approval' | 'setApprovalState' | 'setApproved'>;
+  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'updateWorkItem' | 'approval' | 'setApprovalState' | 'setApproved' | 'setSending'>;
   sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession' | 'doneCheck' | 'endDoneCheck'>;
 }
 
@@ -118,6 +118,8 @@ export function markDone(store: StatusStore, context: StatusContext, id: number,
   setStatus(store, context.now, id, { status: 'done', doneAt: context.now, doneReason: reason, warning, queuedAt: null, arrivedAt }, kept ? 'kept' : undefined);
   // Done ends an approval's approval: a kept one waits for Approve again after Reopen, and one not kept runs no more.
   store.work.setApproved(id, false);
+  // An approved prompt still being sent no longer holds Approve, which a Reopen offers again.
+  store.work.setSending(id, null);
   endHeldSessions(store, context, id);
 }
 

@@ -457,6 +457,24 @@ export const MIGRATIONS: readonly string[] = [
   UPDATE sessions SET reports = CASE reports WHEN '' THEN 'review' ELSE reports || ',review' END
     WHERE kind = 'task' AND instr(',' || reports || ',', ',review,') = 0 AND workItemId IN (SELECT id FROM workItems WHERE interactive = 1);
   ALTER TABLE workItems DROP COLUMN interactive;`,
+  // 153: the session that reported a review, which Approve sends its prompt to, and the message carrying an approved prompt to it. A stored
+  // review takes the session of its work item's latest review report in History from a task session that was its current session then (by
+  // `currents`; a session that became current at the same time as another is not), as only such a report sets the review, when that report's
+  // summary, which History cuts at 2000 characters, is the review's; else none, and Approve says so.
+  `ALTER TABLE approvals ADD COLUMN sessionId TEXT REFERENCES sessions(id) ON DELETE SET NULL;
+  ALTER TABLE approvals ADD COLUMN sending TEXT;
+  UPDATE approvals SET sessionId = (
+    SELECT e.sessionId FROM events e
+    WHERE e.id = (
+        SELECT MAX(r.id) FROM events r JOIN sessions s ON s.id = r.sessionId AND s.workItemId = r.workItemId AND s.kind = 'task'
+        WHERE r.type = 'report' AND r.refused IS NULL AND r.workItemId = approvals.workItemId AND json_extract(r.fact, '$.report.kind') IN ('review', 'approval')
+          AND EXISTS (
+            SELECT 1 FROM json_each(s.currents) mine WHERE mine.value <= r.at
+              AND NOT EXISTS (
+                SELECT 1 FROM sessions o, json_each(o.currents) theirs
+                WHERE o.workItemId = s.workItemId AND o.id <> s.id AND o.kind <> 'child' AND theirs.value <= r.at AND theirs.value >= mine.value)))
+      AND (json_extract(e.fact, '$.report.summary') IS approvals.summary OR (length(approvals.summary) > 2000 AND json_extract(e.fact, '$.report.summary') = substr(approvals.summary, 1, 2000) || '…'))
+  );`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -603,6 +621,8 @@ export const SCHEMA = `
     draft TEXT,
     state TEXT NOT NULL DEFAULT 'none' CHECK (state IN ('pending', 'kept', 'none')),
     approved INTEGER NOT NULL DEFAULT 0 CHECK (approved IN (0, 1)),
+    sessionId TEXT REFERENCES sessions(id) ON DELETE SET NULL,
+    sending TEXT,
     CHECK (approved = 0 OR prompt IS NOT NULL)
   );
 

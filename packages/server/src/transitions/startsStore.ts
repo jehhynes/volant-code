@@ -15,7 +15,7 @@ import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from '@volan
 import { HOLDER_STOPPED } from '@volant/domain/transitions/observation';
 import { retryOffered } from '@volant/domain/list/group';
 import { SETUP_ONLY } from '@volant/domain/transitions/workItemCommands';
-import { reviewGate } from '@volant/domain/transitions/approval';
+import { contractTerms } from '@volant/domain/transitions/approval';
 import { Refusal } from '@volant/domain/transitions/domain';
 import { launchOptions, modelLayers, preference, sessionName, sessionReports, templateValues } from '@volant/domain/transitions/sessionStart';
 import { resolveChoice } from '@volant/domain/harnesses/models';
@@ -354,7 +354,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     cwd,
     ...(resolved.repo !== null && cwd === repoRoot ? { clone: resolved.repo } : {}),
     prompt: full,
-    contract: sessionContract(id, context.report, reports, context.reports, kind, reviewGate(kind, item, context.playbooks, approval)),
+    contract: sessionContract(id, context.report, reports, context.reports, kind, contractTerms(kind, item, context.playbooks, approval)),
     name: session ? '' : sessionName(kind, item, ticket),
     permissionMode,
     model: choice.launched,

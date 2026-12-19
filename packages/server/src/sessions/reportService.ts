@@ -20,7 +20,7 @@ import { callerRefused, REPORT_WORDS } from './callerCheck.js';
 import { childRefusal } from '../reports/reportsStore.js';
 import type { CredentialQueries } from '../db/credentials.js';
 import { redactCredentials } from '@volant/domain/reports/credential';
-import { reviewGate, reviewGateRefusal } from '@volant/domain/transitions/approval';
+import { contractTerms, reviewGateRefusal } from '@volant/domain/transitions/approval';
 import type { GatePlaybooks } from '@volant/domain/transitions/approval';
 
 /** When the source is read again after a done report it lists as assigned; GitHub issue search lags an unassignment by seconds. */
@@ -79,12 +79,12 @@ export class ReportService {
     return `${this.deps.nodePath()} "${this.deps.volantFolder.replaceAll('\\', '/')}/server.js" report`;
   }
 
-  /** The session's report contract, with its review gate as it stands now. */
+  /** The session's report contract, with its review gate and what Approve does as they stand now. */
   sessionContract(session: Session): string {
     const item = this.deps.work.workItem(session.workItemId);
-    const gate = item === null ? 'off' : reviewGate(session.kind, item, this.deps.playbooks(), this.deps.work.approval(item.id));
+    const terms = item === null ? undefined : contractTerms(session.kind, item, this.deps.playbooks(), this.deps.work.approval(item.id));
 
-    return sessionContract(session.id, this.reportCommand(), session.reports, this.deps.reports, session.kind, gate);
+    return sessionContract(session.id, this.reportCommand(), session.reports, this.deps.reports, session.kind, terms);
   }
 
   /**

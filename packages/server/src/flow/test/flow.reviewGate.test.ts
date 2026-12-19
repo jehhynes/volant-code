@@ -16,11 +16,15 @@ function startOf(actions: FlowAction[]): Start {
   return starts[0]!;
 }
 
-/** A rig whose `dev:gated` playbook asks for a review before done, and whose `dev:setup-gated` one also sets up a worktree first. */
+/**
+ * A rig whose `dev:gated` playbook asks for a review before done, whose `dev:gated-follow-up` one also runs an approved prompt in a new
+ * session, and whose `dev:setup-gated` one also sets up a worktree first.
+ */
 function gatedRig(): Rig {
   return new Rig({
     playbooks: playbooks(undefined, {
       'dev:gated': { description: 'Review first', reports: ['done', 'review'], reviewBeforeDone: true, template: 'Fix {{ticket.sourceKey}}.' },
+      'dev:gated-follow-up': { description: 'Review first, then publish in a new session', reports: ['done', 'review'], reviewBeforeDone: true, approveInNewSession: true, template: 'Fix {{ticket.sourceKey}}.' },
       'dev:setup-gated': { description: 'Set up, then review first', requiresWorktree: true, reports: ['done', 'review', 'worktree'], reviewBeforeDone: true, template: 'Fix {{ticket.sourceKey}}.' },
     }),
   });
@@ -150,9 +154,24 @@ describe('the review gate', () => {
     unchanged(h, session, 'running');
   });
 
-  it('opens for an approved follow-up, closes again on Reopen, and lets the resumed follow-up report review before done', () => {
+  it('stays open after Approve sends the prompt to the session that reported the review, so its done follows', () => {
     const h = new Rig();
-    const { session, start } = adhoc(h);
+    const { session } = adhoc(h);
+
+    h.report(session, { kind: 'review', summary: 'Ready to publish', prompt: '/publish', report: null });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    expect(h.act({ type: 'approve', workItemId: 1 })).toEqual([{ type: 'send-prompt', workItemId: 1, sessionId: session, messageId: expect.stringMatching(/^m-approve-1-/) }]);
+    expect(h.approval(1)).toMatchObject({ approved: false, sessionId: session });
+
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
+    expect(h.status(1)).toBe('running');
+    expect(h.report(session, { kind: 'done' }).refused).toBeNull();
+    expect(h.status(1)).toBe('done');
+  });
+
+  it('opens for an approved follow-up, closes again on Reopen, and lets the resumed follow-up report review before done', () => {
+    const h = gatedRig();
+    const { session, start } = started(h, 'dev:gated-follow-up');
 
     expect(start.contract).toContain(CLOSED);
     h.report(session, { kind: 'review', summary: 'Ready to publish', prompt: '/publish', report: null });
@@ -169,9 +188,9 @@ describe('the review gate', () => {
     h.act({ type: 'state-observed', sessionId: followUp, state: 'idle', detail: null });
     expect(h.status(1)).toBe('done');
 
-    // A session work item opens running.
+    // A playbook work item whose session's turn ended reopens finished.
     h.act({ type: 'reopen', workItemId: 1 });
-    expect(h.status(1)).toBe('running');
+    expect(h.status(1)).toBe('finished');
     expect(h.approval(1)).toBeNull();
     expect(h.store.sessions.session(followUp)!.reports).toEqual(['stage', 'worktree', 'done', 'link', 'review']);
 
@@ -186,8 +205,8 @@ describe('the review gate', () => {
   });
 
   it('keeps the gate open through a Retry of an approved follow-up whose start failed', () => {
-    const h = new Rig();
-    const { session } = adhoc(h);
+    const h = gatedRig();
+    const { session } = started(h, 'dev:gated-follow-up');
 
     h.report(session, { kind: 'review', summary: 'Ready to publish', prompt: '/publish', report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });

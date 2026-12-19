@@ -96,6 +96,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'triage-cancelled':
       return triageLine(fact);
     case 'approved':
+    case 'prompt-unsent':
       return approvalLine(fact);
     case 'report':
       // A report an earlier server logged as `approval` reads as the `review` that replaced it.

@@ -8,7 +8,7 @@ import type { LogLevel } from '@volant/domain/contract/log';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { HarnessKind, StopFailure } from '@volant/domain/contract/harness';
 import type { ReportTool } from '@volant/domain/reports/reports';
-import type { SessionMode, SessionState } from '@volant/domain/model';
+import type { Session, SessionMode, SessionState } from '@volant/domain/model';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { StopSession } from '@volant/domain/transitions/sessionStop';
 import type { Carried } from '@volant/domain/transitions/workItemCommands';
@@ -30,7 +30,7 @@ import { redactCredentials } from '@volant/domain/reports/credential';
 const STOPPING = 'The server is stopping, so no new session started.';
 
 /** What each flow action is doing, as a restart onto a new build names it while it waits. */
-const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': ENDING };
+const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': ENDING, 'send-prompt': 'an approved prompt is being sent' };
 
 /** How the flow reads a session's conversation before deciding its turn's end. */
 export interface ConversationReader {
@@ -40,6 +40,10 @@ export interface ConversationReader {
   catchUp(sessionId: string): Promise<void> | null;
   /** Types the text into the session as the server's own message after its usage limit; why not when it cannot. */
   continueAfterLimit?(sessionId: string, text: string, guard: () => string | null): string | null;
+  /** Types the stored message carrying an approved prompt, as a reply in its session is typed; its failure reaches the flow as `prompt-unsent`. */
+  dispatch?(messageId: string): void;
+  /** Why the session's conversation takes no message the server types now; null when it takes one. */
+  refusesTyped?(session: Session): string | null;
 }
 
 /** What applying events and running their actions reaches. */
@@ -64,7 +68,7 @@ export interface FlowRunnerDeps {
   /** Whether the resume guard holds leftover pids for the session, which Stop ends. */
   guarded(sessionId: string): boolean;
   /** Each harness's status as detection last found it, which starts check. */
-  detection: Pick<HarnessDetection, 'status' | 'reason' | 'waits' | 'modelList'>;
+  detection: Pick<HarnessDetection, 'status' | 'reason' | 'waits' | 'modelList' | 'resumeRefusal'>;
   activity: Pick<Activity, 'whenResumed'>;
   track: Track;
   /** Whether the server stopped, so a conversation read that ends later applies nothing. */
@@ -255,6 +259,15 @@ export class FlowRunner {
         return this.deps.starts.start(action);
       case 'stop-session':
         return this.stop(action);
+      case 'send-prompt':
+        // A failure, as when the harness refuses it since Approve, reaches the flow as `prompt-unsent`, which the work item shows.
+        if (this.conversation.dispatch === undefined) {
+          this.send({ type: 'prompt-unsent', workItemId: action.workItemId, sessionId: action.sessionId, messageId: action.messageId, delivery: 'not-sent', error: 'Nothing can send a message to the session.' });
+        } else {
+          this.conversation.dispatch(action.messageId);
+        }
+
+        return;
     }
   }
 
@@ -355,6 +368,11 @@ export class FlowRunner {
       }
     }
 
+    const refusesMessages = (session: Session): string | null => {
+      const view = sessionViewOf(harnesses.all(), session);
+
+      return view.noMessages ?? (session.state === 'ended' && !view.messageResumes ? CANNOT_RESUME : null);
+    };
     const result = store.transaction(() => {
       const environment = this.deps.environment?.();
       const handled = handle(store, event, {
@@ -380,11 +398,9 @@ export class FlowRunner {
         harnessWaits: this.deps.detection.waits(),
         stopTarget: (session) => harnesses.get(session.harness)?.stopTarget(session) ?? null,
         view: (session) => sessionViewOf(harnesses.all(), session),
-        refusesMessages: (session) => {
-          const view = sessionViewOf(harnesses.all(), session);
-
-          return view.noMessages ?? (session.state === 'ended' && !view.messageResumes ? CANNOT_RESUME : null);
-        },
+        refusesMessages: (session) => refusesMessages(session),
+        // Approve checks what the send checks, so it records no approval a send refuses at once.
+        refusesPrompt: (session) => refusesMessages(session) ?? this.conversation.refusesTyped?.(session) ?? (session.state === 'ended' ? this.deps.detection.resumeRefusal(session.harness) : null),
         harnessSettings: (harness) => harnesses.get(harness)?.settings,
         modelList: (harness) => this.deps.detection.modelList(harness),
         questionCard: (sessionId) => questionCardOpen(store, sessionId),

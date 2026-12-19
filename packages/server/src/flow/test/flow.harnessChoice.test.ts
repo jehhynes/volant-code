@@ -39,7 +39,7 @@ describe('session harness choice', () => {
   it('starts a playbook set on a chosen Codex work item in the harness its options were checked against', () => {
     const h = new Rig({
       settings: settings({ harness: 'claude' }),
-      playbooks: playbooks([], { 'dev:review': { description: 'Review', template: 'Review.', permissionMode: 'acceptEdits', model: 'claude-sonnet-5' } }),
+      playbooks: playbooks([], { 'dev:review': { description: 'Review', template: 'Review.', reports: ['review'], approveInNewSession: true, permissionMode: 'acceptEdits', model: 'claude-sonnet-5' } }),
     });
     h.started(h.act({ type: 'new-session', prompt: 'Implement', repoRoot: 'D:/git/widgets', harness: 'codex' })[0]);
     expect(h.store.sessions.session('s1')?.harness).toBe('codex');

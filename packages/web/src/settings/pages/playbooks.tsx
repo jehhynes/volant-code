@@ -28,6 +28,8 @@ interface TaskPlaybookFields {
   approvalSends: boolean;
   /** Refuses the session's done until it reports review; only beside both reports. */
   reviewBeforeDone: boolean;
+  /** Approve runs a review's prompt in a new session, not in the session that reported it; only beside review. */
+  approveInNewSession: boolean;
   /** Groups the work item's changes by intent when it enters Ready for review. */
   groupChanges: boolean;
   returnOf: string[];
@@ -54,7 +56,7 @@ interface UnknownKindPlaybookFields {
 
 export type PlaybookFields = TaskPlaybookFields | TriagePlaybookFields | UnknownKindPlaybookFields;
 
-export const EMPTY_PLAYBOOK: TaskPlaybookFields = { description: '', kind: 'task', autoStart: false, requiresWorktree: false, concurrency: null, permissionMode: null, model: null, effort: null, speed: null, reports: [], approvalSends: false, reviewBeforeDone: false, groupChanges: false, returnOf: [], template: '', harness: null, focus: null };
+export const EMPTY_PLAYBOOK: TaskPlaybookFields = { description: '', kind: 'task', autoStart: false, requiresWorktree: false, concurrency: null, permissionMode: null, model: null, effort: null, speed: null, reports: [], approvalSends: false, reviewBeforeDone: false, approveInNewSession: false, groupChanges: false, returnOf: [], template: '', harness: null, focus: null };
 
 /** The New playbook page's namespace, name and playbook. */
 export interface NewPlaybook {
@@ -80,6 +82,7 @@ const FOCUS_HELP = 'The page the work item’s Read first link opens for this pl
 const RETURN_OF_HELP = 'One playbook per line, such as dev:review-pr for dev:review-pr-followup. Rework also counts the ticket’s earlier work items with these playbooks.';
 const APPROVAL_SENDS_HELP = 'Approve posts or pushes the session’s work. When off, you publish it yourself, such as by pasting a reply, and Approve finishes up.';
 const REVIEW_BEFORE_DONE_HELP = 'The session’s done is refused until it reports review after the work item last started or reopened. Needs Done and Review.';
+const APPROVE_IN_NEW_SESSION_HELP = 'Approve runs the review’s prompt in a new session, which has no memory of the one that reported it. When off, Approve sends the prompt to that session as your next message. Needs Review.';
 const RATES_HELP = 'Triage stores urgency (its immediacy field) and severity, which these instructions must define. When off, it stores neither.';
 
 /** Whether a playbook listing `reports` can ask for a review before done: it lists both. */
@@ -108,6 +111,7 @@ function playbookJson(playbook: PlaybookFields): JsonObject {
     reports: [...playbook.reports],
     approvalSends: playbook.approvalSends,
     reviewBeforeDone: playbook.reviewBeforeDone,
+    approveInNewSession: playbook.approveInNewSession,
     groupChanges: playbook.groupChanges,
     returnOf: [...playbook.returnOf],
     focus: playbook.focus,
@@ -137,6 +141,7 @@ function playbookEntry(playbook: PlaybookFields): JsonObject {
     ...(playbook.reports.length ? { reports: [...playbook.reports] } : {}),
     ...(playbook.approvalSends ? { approvalSends: true } : {}),
     ...(playbook.reviewBeforeDone ? { reviewBeforeDone: true } : {}),
+    ...(playbook.approveInNewSession ? { approveInNewSession: true } : {}),
     ...(playbook.groupChanges ? { groupChanges: true } : {}),
     ...(playbook.returnOf.length ? { returnOf: [...playbook.returnOf] } : {}),
     ...(playbook.focus === null ? {} : { focus: playbook.focus }),
@@ -173,9 +178,9 @@ export function applyPlaybookField(playbook: PlaybookFields, key: string, input:
     const listed = [...playbook.reports.filter((report) => report !== kind), ...(checked ? [kind] : [])];
     const reports = REPORT_KINDS.filter((report) => listed.includes(report));
 
-    // The server accepts approvalSends only beside the review report, and reviewBeforeDone only beside done and review, so the draft drops
-    // them with the report.
-    return { ...playbook, reports, approvalSends: playbook.approvalSends && reports.includes('review'), reviewBeforeDone: playbook.reviewBeforeDone && gateable(reports) };
+    // The server accepts approvalSends and approveInNewSession only beside the review report, and reviewBeforeDone only beside done and
+    // review, so the draft drops them with the report.
+    return { ...playbook, reports, approvalSends: playbook.approvalSends && reports.includes('review'), reviewBeforeDone: playbook.reviewBeforeDone && gateable(reports), approveInNewSession: playbook.approveInNewSession && reports.includes('review') };
   }
 
   const orNull = (text: string): string | null => (text === '' ? null : text);
@@ -185,6 +190,7 @@ export function applyPlaybookField(playbook: PlaybookFields, key: string, input:
     case 'requiresWorktree':
     case 'approvalSends':
     case 'reviewBeforeDone':
+    case 'approveInNewSession':
     case 'groupChanges':
       return { ...playbook, [key]: checked };
     case 'harness':
@@ -247,6 +253,7 @@ function tableColumns(playbooks: readonly PlaybookFields[], autoStart: boolean):
       if (report.kind === 'review') {
         columns.push({ path: 'approvalSends', label: 'Approve publishes', help: APPROVAL_SENDS_HELP, group: 'Reports' });
         columns.push({ path: 'reviewBeforeDone', label: 'Review before done', help: REVIEW_BEFORE_DONE_HELP, group: 'Reports' });
+        columns.push({ path: 'approveInNewSession', label: 'Approve in a new session', help: APPROVE_IN_NEW_SESSION_HELP, group: 'Reports' });
       }
     }
   }
@@ -264,8 +271,9 @@ function playbookFieldValue(playbook: PlaybookFields, path: string): Json | unde
 }
 
 /**
- * A playbook's checkbox in a table column, or null when the column does not apply to its kind. Sends is enabled only with Review, Review
- * before done only with Done and Review, and Auto-start only while `sessions.autoStart` (`autoStart`) is on, shown off otherwise.
+ * A playbook's checkbox in a table column, or null when the column does not apply to its kind. Sends and Approve in a new session are enabled
+ * only with Review, Review before done only with Done and Review, and Auto-start only while `sessions.autoStart` (`autoStart`) is on, shown
+ * off otherwise.
  */
 function tableCell(playbook: PlaybookFields, path: string, autoStart: boolean): TableCell | null {
   if (playbook.kind === 'triage') {
@@ -276,8 +284,8 @@ function tableCell(playbook: PlaybookFields, path: string, autoStart: boolean): 
     return null;
   }
 
-  if (path === 'approvalSends') {
-    return { checked: playbook.approvalSends, enabled: playbook.reports.includes('review') };
+  if (path === 'approvalSends' || path === 'approveInNewSession') {
+    return { checked: playbook[path], enabled: playbook.reports.includes('review') };
   }
 
   if (path === 'reviewBeforeDone') {
@@ -292,7 +300,7 @@ function tableCell(playbook: PlaybookFields, path: string, autoStart: boolean): 
 }
 
 /** The keys of a playbook entry, which the server accepts and the page has fields for, in the order it writes them. */
-const PLAYBOOK_KEYS = [PROJECT_ENTRY_KEY, 'description', 'kind', 'autoStart', 'requiresWorktree', 'concurrency', 'reports', 'approvalSends', 'reviewBeforeDone', 'groupChanges', 'returnOf', 'focus', 'rates', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'template'];
+const PLAYBOOK_KEYS = [PROJECT_ENTRY_KEY, 'description', 'kind', 'autoStart', 'requiresWorktree', 'concurrency', 'reports', 'approvalSends', 'reviewBeforeDone', 'approveInNewSession', 'groupChanges', 'returnOf', 'focus', 'rates', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'template'];
 
 /**
  * An entry's fields, or null and why it cannot be read: it is not an object, has a key the server does not know, or a key has the wrong JSON
@@ -388,6 +396,7 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
     reports: [...new Set(list('reports').map(canonicalReport))],
     approvalSends: flag('approvalSends'),
     reviewBeforeDone: flag('reviewBeforeDone'),
+    approveInNewSession: flag('approveInNewSession'),
     groupChanges: flag('groupChanges'),
     returnOf: list('returnOf'),
     template: textOf('template') ?? '',
@@ -459,6 +468,10 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
 
   if (gateable(playbook.reports)) {
     fields.push({ path: 'reviewBeforeDone', label: 'Review before done', kind: 'boolean', help: REVIEW_BEFORE_DONE_HELP });
+  }
+
+  if (playbook.reports.includes('review')) {
+    fields.push({ path: 'approveInNewSession', label: 'Approve in a new session', kind: 'boolean', help: APPROVE_IN_NEW_SESSION_HELP });
   }
 
   fields.push({ path: 'groupChanges', label: 'Group changes when ready for review', kind: 'boolean', help: "When a work item on this playbook enters Ready for review, its changes are grouped by intent in the background with Settings › Triage's model, once, unless already grouped." });
@@ -706,7 +719,7 @@ function playbookPageSections(state: EditorState, playbook: PlaybookFields): Sec
     { heading: 'About', fields: of('description') },
     { heading: 'Start', fields: of('autoStart', 'requiresWorktree', 'concurrency') },
     { heading: 'Review', fields: of('groupChanges') },
-    { heading: 'Reports', fields: pick((path) => path.startsWith('reports.') || path === 'approvalSends' || path === 'reviewBeforeDone') },
+    { heading: 'Reports', fields: pick((path) => path.startsWith('reports.') || path === 'approvalSends' || path === 'reviewBeforeDone' || path === 'approveInNewSession') },
     { heading: 'Run as', fields: of('model', 'harness', 'effort', 'speed', 'permissionMode') },
     { heading: 'Prompt', fields: of('template') },
     { heading: 'Advanced', advanced: true, fields: of('kind', 'returnOf', 'focus') },

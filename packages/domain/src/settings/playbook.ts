@@ -42,6 +42,8 @@ export interface TaskPlaybook extends PlaybookBase {
   approvalSends: boolean;
   /** Refuses the session's `done` until it reports `review` (`reviewGate`); left out while off, the default. */
   reviewBeforeDone?: true;
+  /** Approve runs the review's prompt in a new task session (`approveInNewSession`), not as the operator's next message to the session that reported it; left out while off, the default. */
+  approveInNewSession?: true;
   /** Playbooks whose work this one's work comes back to, such as `dev:review-pr` for `dev:review-pr-followup`; Rework counts them too. */
   returnOf: string[];
   /** The page its focus must be on; null lets triage choose any page or comment. */
@@ -73,7 +75,7 @@ export type PlaybookResult = { playbook: Playbook; warnings?: Issue[] } | { erro
 const SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
 /** The key that names an entry's project, settings' `PROJECT_ENTRY_KEY`. */
 const PROJECT_KEY_FIELD = 'projectKey';
-const TASK_KEYS = ['autoStart', 'requiresWorktree', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'reports', 'approvalSends', 'reviewBeforeDone', 'returnOf', 'focus', 'groupChanges', 'concurrency'];
+const TASK_KEYS = ['autoStart', 'requiresWorktree', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'reports', 'approvalSends', 'reviewBeforeDone', 'approveInNewSession', 'returnOf', 'focus', 'groupChanges', 'concurrency'];
 // `projectKey` is checked with the file's other entries (`parseSettings`).
 const KEYS = ['description', 'kind', 'rates', 'template', PROJECT_KEY_FIELD, ...TASK_KEYS];
 
@@ -129,7 +131,7 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
     return { error: 'model must be a model ID or {"follow": family}.', key: 'model' };
   }
 
-  const flags = Object.fromEntries(['autoStart', 'requiresWorktree', 'rates', 'approvalSends', 'reviewBeforeDone', 'groupChanges'].map((key) => [key, flag(value, key)]));
+  const flags = Object.fromEntries(['autoStart', 'requiresWorktree', 'rates', 'approvalSends', 'reviewBeforeDone', 'approveInNewSession', 'groupChanges'].map((key) => [key, flag(value, key)]));
   const lists = Object.fromEntries(['reports', 'returnOf'].map((key) => [key, list(value, key)]));
   const invalid = [...Object.values(strings), ...Object.values(flags), ...Object.values(lists)].find((field) => field !== null && typeof field === 'object' && 'error' in field);
 
@@ -143,7 +145,7 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
   const permissionMode = strings['permissionMode'] as string | null;
   const focus = strings['focus'] as string | null;
   const template = (strings['template'] as string | null) ?? '';
-  const [autoStart, requiresWorktree, rates, approvalSends, reviewBeforeDone, groupChanges] = ['autoStart', 'requiresWorktree', 'rates', 'approvalSends', 'reviewBeforeDone', 'groupChanges'].map((key) => flags[key] as boolean) as [boolean, boolean, boolean, boolean, boolean, boolean];
+  const [autoStart, requiresWorktree, rates, approvalSends, reviewBeforeDone, approveInNewSession, groupChanges] = ['autoStart', 'requiresWorktree', 'rates', 'approvalSends', 'reviewBeforeDone', 'approveInNewSession', 'groupChanges'].map((key) => flags[key] as boolean) as [boolean, boolean, boolean, boolean, boolean, boolean, boolean];
   const listed = lists['reports'] as string[];
   // A report listed by an earlier name, such as `approval`, reads as its current one, which a save writes.
   const reports = [...new Set(listed.map(canonicalReport))];
@@ -199,6 +201,10 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
 
   if (approvalSends && !reports.includes('review')) {
     return { error: 'approvalSends applies only to a playbook whose reports include review.', key: 'approvalSends' };
+  }
+
+  if (approveInNewSession && !reports.includes('review')) {
+    return { error: 'approveInNewSession applies only to a playbook whose reports include review.', key: 'approveInNewSession' };
   }
 
   if (reviewBeforeDone && !(reports.includes('done') && reports.includes('review'))) {
@@ -263,6 +269,7 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
       reports: PLAYBOOK_REPORTS.filter((entry) => reports.includes(entry)),
       approvalSends,
       ...(reviewBeforeDone ? { reviewBeforeDone: true as const } : {}),
+      ...(approveInNewSession ? { approveInNewSession: true as const } : {}),
       returnOf,
       focus: focus as FocusPage | null,
       ...(groupChanges ? { groupChanges: true as const } : {}),
