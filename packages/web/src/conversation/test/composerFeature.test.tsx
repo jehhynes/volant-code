@@ -1590,6 +1590,26 @@ describe('New session in this work item…', () => {
     close();
   });
 
+  it('takes dictation into its first message, which Send posts', async () => {
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+
+    const { box, mic, send, composer, calls, pending, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { ...INHERITS, [LIST]: harnesses('claude') } });
+
+    composer.newSession();
+    await flush();
+    mic()!.click();
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['fix the login', true]);
+    expect(box.value).toBe('fix the login');
+
+    send().click();
+    await flush();
+    expect(calls.filter((one) => one.route === 'page-session').at(-1)?.body).toMatchObject({ text: 'fix the login' });
+    pending.shift()!.answer({ workItemId: 1, sessionId: 's2' });
+    await flush();
+    close();
+  });
+
   it("presets New session in this work item…'s harness to the session shown, an earlier one included, not to the work item's current one", async () => {
     const { type, send, calls, composer, close } = start({ session: session({ harness: 'codex' }) }, { hold: /page-session/, answers: { ...INHERITS, [LIST]: harnesses('claude') } });
 

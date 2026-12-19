@@ -125,7 +125,7 @@ export function newSessionDraft(
     },
     // Choosing a session leaves the draft; one sent with no answer stays kept over that choice and shows again, so only Cancel drops it.
     cancel: (shown, controls) => (shown.phase === 'unknown' ? { disabled: false, press: controls.cancel } : null),
-    dictates: false,
+    dictates: true,
     // Its first message needs text or a file.
     // It waits for what the session inherits too, so it never starts on a choice other than the chip's.
     ready: (_shown, text, files) => (text.trim() !== '' || files > 0) && slice.get()?.listed != null && slice.get()?.inherits?.answer != null && harnessOf(slice.get()!) !== '',

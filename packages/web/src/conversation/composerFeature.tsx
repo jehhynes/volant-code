@@ -305,7 +305,7 @@ export function composerFeature(
   };
   /**
    * Whether the box takes words, whether or not the page is connected now: the session shown takes messages, or the draft of another kind shown
-   * takes dictation; New session in this work item…'s draft has no session yet.
+   * takes dictation.
    */
   const takesWords = (): boolean => (other() !== null ? other()!.dictates && boxOff() === null : session.session()?.conversation === 'full');
   /** Why the draft of another kind shown takes no text now, its text kept (`DraftKindSpec.off`); null while it takes text. */
