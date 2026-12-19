@@ -37,12 +37,6 @@
 .answer-ref-question { flex: 0 1 auto; min-width: 2em; overflow: hidden; text-overflow: ellipsis; }
 .answer-ref-answer { flex: 0 1000 auto; min-width: 4em; overflow: hidden; text-overflow: ellipsis; font-weight: var(--vc-weight-medium); }
 
-/* A card's link to the message that answered it, at the end of its footer. */
-.question-link { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); max-width: 60%; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-link); font: inherit; font-size: var(--vc-em-meta); cursor: pointer;
-  &:focus-visible { text-decoration: underline; outline: none; background: var(--vc-toolbar-hover); }
-  @media (hover: hover) { &:hover { text-decoration: underline; outline: none; background: var(--vc-toolbar-hover); } }
-  & > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-}
 /* A card superseded by a later reply can no longer be answered, and is dimmed. */
 .question-card.superseded { opacity: 0.6; }
 

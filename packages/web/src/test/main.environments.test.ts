@@ -1263,11 +1263,11 @@ describe('a page that reaches two environments', () => {
     await click('#list .row[data-row="item:env-b/1"]');
     await shows(laptop, 'Laptop work', asking);
     expect(field().value).toBe('');
-    await click('.question-submit');
+    await click('.request .qc-primary');
     // Nothing typed for the laptop's request: nothing is sent.
     expect(answers()).toEqual([]);
     await type('laptop-secret');
-    await click('.question-submit');
+    await click('.request .qc-primary');
     await vi.waitFor(() => expect(answers()).toEqual([[`${LAPTOP}/v1/conversation/answer`, { q0: 'laptop-secret' }]]));
 
     // A secret answer is not kept once the page shows another session, so a request of the same ID asked again never shows it.
@@ -1275,7 +1275,7 @@ describe('a page that reaches two environments', () => {
     await shows(own, 'Desktop work', asking);
     expect(field().value).toBe('');
     await type('desktop-secret');
-    await click('.question-submit');
+    await click('.request .qc-primary');
     await vi.waitFor(() => expect(answers().at(-1)).toEqual(['/v1/conversation/answer', { q0: 'desktop-secret' }]));
 
     // The request ends: what was typed for it goes with it.

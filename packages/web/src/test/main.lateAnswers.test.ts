@@ -356,9 +356,9 @@ describe('the page against late answers', () => {
     await flush();
     expect(posts.find((post) => post.url.endsWith('/answer'))?.body).toMatchObject({ sessionId: 's1', requestId: 'p1', answer: 'accept', scopeGen: 3 });
 
-    root.querySelector<HTMLElement>('.question-option[data-value="8799"]')!.click();
+    root.querySelector<HTMLElement>('.request .qc-option[data-value="8799"]')!.click();
     await rendered();
-    root.querySelector<HTMLElement>('.question-submit')!.click();
+    root.querySelector<HTMLElement>('.request .qc-primary')!.click();
     await rendered();
     await flush();
     expect(root.querySelector('.toast.toast-default .toast-text')!.textContent).toBe('Answer "Key?" first.');
@@ -368,7 +368,7 @@ describe('the page against late answers', () => {
     secret.value = 'abc';
     secret.dispatchEvent(new Event('input', { bubbles: true }));
     await rendered();
-    root.querySelector<HTMLElement>('.question-submit')!.click();
+    root.querySelector<HTMLElement>('.request .qc-primary')!.click();
     await rendered();
     await flush();
     expect(posts.filter((post) => post.url.endsWith('/answer')).at(-1)?.body).toMatchObject({ requestId: 'q1', answer: { port: '8799', key: 'abc' } });

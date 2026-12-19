@@ -15,7 +15,7 @@
 .file-body > .empty { padding: 0 calc(var(--vc-space) * 3); }
 /* Why a file does not show, such as a paired device's refusal, in line with the head. */
 /* An artifact's card in the timeline (timeline.tsx). */
-.artifact-open { display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); background: transparent; color: inherit; text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
+.artifact-open { display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; font: inherit; text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover { background: var(--vc-hover); } }
 }
 .artifact-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

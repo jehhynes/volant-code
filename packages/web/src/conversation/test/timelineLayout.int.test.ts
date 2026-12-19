@@ -217,6 +217,48 @@ describe('the conversation column', () => {
     await typed.context().close();
   });
 
+  it('draws every card on one surface across the column: question card, artifact row, permission card, harness request, terminal prompt and message approval', async () => {
+    const seen = new Set<string>();
+
+    for (const end of ['permission', 'native-permission', 'question', 'prompt', 'server']) {
+      const page = await open(1280, 900, `?end=${end}`);
+      const [box] = await edges(page, '#composer .composer');
+      const cards = await page.evaluate(() => [...document.querySelectorAll('.question-card.qc, .artifact-open, .request')].map((card) => {
+        const style = getComputedStyle(card);
+        const rect = card.getBoundingClientRect();
+
+        return { edges: `${Math.round(rect.left)} ${Math.round(rect.right)}`, surface: [style.backgroundColor, style.borderTopColor, style.borderTopWidth, style.borderTopLeftRadius, style.paddingTop, style.paddingLeft].join(' ') };
+      }));
+
+      expect(await page.locator('.request').count(), end).toBe(1);
+      expect(new Set(cards.map((card) => card.edges)), end).toEqual(new Set([`${box!.left} ${box!.right}`]));
+      for (const card of cards) seen.add(card.surface);
+      await page.context().close();
+    }
+
+    expect([...seen]).toHaveLength(1);
+    expect([...seen][0]).toMatch(/ 1px 8px 10px 14px$/);
+  });
+
+  it('draws a harness\'s question and a terminal prompt\'s options as the question card\'s rows', async () => {
+    const row = (page: Page, selector: string) => page.locator(selector).first().evaluate((option) => {
+      const style = getComputedStyle(option);
+
+      return [style.borderTopWidth, style.borderTopLeftRadius, style.paddingLeft, style.backgroundColor, Math.round(option.getBoundingClientRect().width - option.parentElement!.getBoundingClientRect().width)].join(' ');
+    });
+    const card = await open(1280, 900);
+    const expected = await row(card, '.question-card.qc .qc-option:not(.qc-selected)');
+
+    await card.context().close();
+
+    for (const end of ['question', 'prompt']) {
+      const page = await open(1280, 900, `?end=${end}`);
+
+      expect(await row(page, '.request .qc-option:not(.qc-selected)'), end).toBe(expected);
+      await page.context().close();
+    }
+  });
+
   it('starts each fold\'s chevron and the turn\'s row at the column\'s left edge, the label after the chevron and an opened session message under its label', async () => {
     const page = await open(1280, 900, '?end=activity');
     const [box] = await edges(page, '#composer .composer');

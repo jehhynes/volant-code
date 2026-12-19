@@ -40,6 +40,21 @@ describe("a structured session's timeline", () => {
     expect(vi.mocked(second.actions.requestValue).mock.calls.at(-1)).toEqual(['L1:r2:q0', 'apple', true]);
   });
 
+  it("draws a harness's questions with the question card's rows in named groups, a typed answer's field outside its group, and one Submit", () => {
+    const request: NativeRequest = { shape: 'request', id: 'L1:r5', title: 'Codex asks', kind: 'question', questions: [{ id: 'q0', question: 'Which fruits?', options: ['apple', 'pear'], multiple: true }, { id: 'q1', question: 'Which port?', options: ['8765', '8799'] }, { id: 'q2', question: 'Key?', options: [], secret: true }], decisions: [] };
+    const { host } = drawn(session({ state: 'waiting', interactions: [request], modes: STRUCTURED }), new Map([['L1:r5:q0', 'pear'], ['L1:r5:q1', '8799']]));
+    const groups = [...host.querySelectorAll('.request .qc-options')];
+
+    // A question that takes several is a group of checkboxes, one that takes one a radio group, each named by its question; one with no option has none.
+    expect(groups.map((group) => [group.getAttribute('role'), group.getAttribute('aria-label'), [...group.children].map((option) => `${option.getAttribute('role')} ${option.getAttribute('aria-checked')} ${option.className}`)])).toEqual([
+      ['group', 'Which fruits?', ['checkbox false qc-option', 'checkbox true qc-option qc-selected']],
+      ['radiogroup', 'Which port?', ['radio false qc-option', 'radio true qc-option qc-selected']],
+    ]);
+    expect([...host.querySelectorAll('.request .qc-mark')].map((mark) => mark.className)).toEqual(['qc-mark qc-mark-checkbox', 'qc-mark qc-mark-checkbox', 'qc-mark qc-mark-radio', 'qc-mark qc-mark-radio']);
+    expect([...host.querySelectorAll<HTMLInputElement>('.request .question-other')].map((field) => [field.closest('.qc-options') === null, field.getAttribute('aria-label'), field.type])).toEqual([[true, 'Which port?: other answer', 'text'], [true, 'Key?', 'password']]);
+    expect([...host.querySelectorAll('.request .qc-footer button')].map((button) => `${button.className} ${button.textContent}`)).toEqual(['qc-primary Submit']);
+  });
+
   it('shows what the running turn does in place of Thinking, and Thinking without it', () => {
     expect(drawn(session({ state: 'running', modes: STRUCTURED, activity: 'Bash: npm test' })).host.querySelector('.working')?.textContent).toContain('Bash: npm test');
     expect(drawn(session({ state: 'running', modes: STRUCTURED, activity: 'Bash: npm test' })).host.querySelector('.working')?.textContent).not.toContain('Thinking');

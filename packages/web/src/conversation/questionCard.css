@@ -1,6 +1,10 @@
+/* The card surface, one for everything in the conversation that asks for or opens something: a question card, a permission card, a harness's
+   request, a terminal prompt, a message approval (.request) and an artifact's row. One border, corner, background and padding; what is in a
+   card is its own. */
+:where(.question-card.qc, .request, .artifact-open) { --qc-border: var(--vc-raised-border); --qc-accent: var(--vc-selected); box-sizing: border-box; padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-card); background: color-mix(in srgb, var(--vc-raised) 96%, var(--vc-foreground) 4%); color: var(--vc-foreground); }
 /* The question card (questionCard.ts). The card never scrolls or takes touch gestures of its own, so a
    vertical pan over it scrolls the conversation. */
-.question-card.qc { position: relative; --qc-border: var(--vc-raised-border); --qc-accent: var(--vc-selected); display: flex; flex-direction: column; gap: var(--vc-gap-stack); box-sizing: border-box; max-width: 760px; margin: calc(var(--vc-space) * 2) 0 var(--vc-space); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-card); background: color-mix(in srgb, var(--vc-raised) 96%, var(--vc-foreground) 4%); color: var(--vc-foreground); overflow: visible; touch-action: auto;
+.question-card.qc { position: relative; display: flex; flex-direction: column; gap: var(--vc-gap-stack); max-width: 760px; margin: calc(var(--vc-space) * 2) 0 var(--vc-space); overflow: visible; touch-action: auto;
   &.qc-collapsed { gap: 0; }
   &:focus { outline: none; }
   @media (prefers-reduced-motion: reduce) {
@@ -10,7 +14,7 @@
   &:focus-visible, &:focus-within { border-color: color-mix(in srgb, var(--qc-accent) 55%, var(--qc-border)); }
 }
 /* Header labels, short questions and notes: the description colour taken a little toward the background, quieter than the answers. */
-.question-card.qc, .answers-bubble { --qc-muted: color-mix(in srgb, var(--vc-muted) 85%, var(--vc-content, transparent)); }
+:is(.question-card.qc, .request, .answers-bubble) { --qc-muted: color-mix(in srgb, var(--vc-muted) 85%, var(--vc-content, transparent)); }
 .qc-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); min-width: 0; font-size: var(--vc-em-secondary); line-height: 1.5; }
 .qc-progress { overflow: hidden; color: var(--qc-muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .qc-dots { display: inline-flex; gap: var(--vc-space); }
@@ -91,7 +95,8 @@
 .qc-primary { margin-left: auto; padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button); color: var(--vc-button-foreground); font: inherit; font-weight: var(--vc-weight-strong); cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-hover); } }
 }
-.qc-secondary { padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
+/* A card's secondary button: Back, a permission card's and a request's decisions (.request-button), a prompt's Next and Cancel. */
+:is(.qc-secondary, .request-button) { padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-secondary-hover); } }
 }
 /* A disabled button loses the accent border too, so the first question's Back looks as disabled as Next before a pick. */
@@ -136,40 +141,23 @@
 /* A card under a reply or in Still open spans the composer's box (the operator's decision, 2026-11-27), as the conversation's column does
    (timeline.css); where text keeps the scroller's padding, the card reaches across it, so the conversation never pans sideways. */
 :is(.reply, .still-open) .question-card.qc { max-width: none; margin-left: calc(-1 * var(--vc-text-pad)); margin-right: calc(-1 * var(--vc-text-pad)); }
+.timeline .artifact-open { width: calc(100% + 2 * var(--vc-text-pad)); margin-left: calc(-1 * var(--vc-text-pad)); }
 .scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline, > .pane-box > .still-open) { scrollbar-gutter: stable both-edges; }
-.question-card { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 4); margin: calc(var(--vc-space) * 2) 0 var(--vc-space); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-card); background: var(--vc-input); }
-.question-block { display: flex; flex-direction: column; gap: var(--vc-gap-stack); }
-.question-text { font-weight: var(--vc-weight-medium); }
-.question-options { display: flex; flex-direction: column; gap: var(--vc-gap-tight); }
-.question-option { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2.5); padding: var(--vc-space); border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font-size: var(--vc-em-secondary); text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
-  @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-toolbar-hover); } }
-  &:disabled { cursor: default; }
-  &.dimmed { opacity: 0.6; }
-  /* The letter and its period in a column of their own, so a wrapped line starts under the option's text, and the mark centred on the first line
-     (1lh; 2 px where lh is unknown). */
-  & .question-letter { flex: none; min-width: 1.4em; }
+/* A harness's question in a request (timeline.tsx Request): the question card's question, option rows and Submit, and a field for a typed
+   answer; a terminal prompt's option shows its key where a row's mark is, and the terminal's current one is outlined. */
+.request-question { display: flex; flex-direction: column; gap: var(--vc-gap-stack);
+  & + & { margin-top: calc(var(--vc-space) * 4); }
 }
-.question-mark { display: flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: var(--vc-icon-large); height: var(--vc-icon-large); margin-top: calc(var(--vc-space) * 0.5); margin-top: calc((1lh - var(--vc-icon-large)) / 2); border: 1.5px solid color-mix(in srgb, var(--vc-muted) 60%, transparent); background: var(--vc-checkbox, transparent);
-  &.radio { border-radius: 50%; }
-  &.checked { border-color: var(--vc-button); }
-  &.checkbox.checked { background: var(--vc-button); color: var(--vc-button-foreground); }
+.request > .qc-footer { flex-wrap: wrap; margin-top: var(--vc-gap-stack); }
+.question-other { box-sizing: border-box; width: 100%; padding: var(--vc-field-padding-y) var(--vc-field-padding-x); border: 1px solid var(--qc-border, var(--vc-input-border)); border-radius: var(--vc-radius-control); outline: none; background: var(--vc-input); color: inherit; font: inherit;
+  &:focus { border-color: var(--qc-accent, var(--vc-border)); }
+  &::placeholder { color: var(--vc-placeholder); }
 }
-.radio-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--vc-button); }
-.question-letter { opacity: 0.6; }
-.question-option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.question-other { margin-top: calc(var(--vc-space) * 1.5); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); outline: none; background: var(--vc-content); color: inherit; font: inherit; font-size: var(--vc-em-secondary);
-  &:focus { border-color: var(--vc-border); }
-}
-.question-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--vc-gap-stack); }
-.question-error { flex: 1; color: var(--vc-error); font-size: var(--vc-em-secondary); }
-.question-state { color: var(--vc-muted); font-size: var(--vc-em-meta); }
-.question-submit { padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: none; border-radius: var(--vc-radius-control); background: var(--vc-button); color: var(--vc-button-foreground); font-weight: var(--vc-weight-strong); cursor: pointer; min-height: var(--vc-target, auto);
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
-}
+.prompt-key { flex: none; min-width: var(--vc-icon-large); color: var(--qc-muted); text-align: center; }
+.qc-option.current { border-color: var(--qc-accent); }
 /* A question card on a phone (design § 6): the full width of the timeline at 14 px. */
 :where(html.phone) .question-card.qc { max-width: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
 @media (hover: none), (pointer: coarse) {
-  .question-link { min-height: var(--vc-target); }
   /* A card's options are 56 px rows on touch (design § 6, Phone), their mark and text centred in the row as one block: wrapping makes
      align-content apply, and the text's zero flex basis keeps it on the mark's line, its first line still beside the mark. */
   .qc-option { min-height: 56px; flex-wrap: wrap; align-content: center; }

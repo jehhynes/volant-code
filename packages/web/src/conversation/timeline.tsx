@@ -355,16 +355,18 @@ function ArtifactRow({ artifact, now }: { artifact: ArtifactView; now: number })
   );
 }
 
-/** A radio's or a checkbox's mark, filled when checked. */
-function Mark({ multi, checked }: { multi: boolean; checked: boolean }) {
-  return multi ? (
-    <span class={`question-mark checkbox${checked ? ' checked' : ''}`} aria-hidden="true">
-      {checked ? <span class="codicon codicon-check"></span> : null}
-    </span>
-  ) : (
-    <span class={`question-mark radio${checked ? ' checked' : ''}`} aria-hidden="true">
-      {checked ? <span class="radio-dot"></span> : null}
-    </span>
+/**
+ * One option of a harness's question, drawn as a question card's option row is: its mark, a circle for one choice and a square for several,
+ * then its text.
+ */
+function RequestOption({ option, multi, checked, pick }: { option: string; multi: boolean; checked: boolean; pick(): void }) {
+  return (
+    <button type="button" class={`qc-option${checked ? ' qc-selected' : ''}`} role={multi ? 'checkbox' : 'radio'} aria-checked={checked} data-value={option} onClick={pick}>
+      <span class={`qc-mark qc-mark-${multi ? 'checkbox' : 'radio'}`} aria-hidden="true"></span>
+      <span class="qc-option-body">
+        <span class="qc-label">{option}</span>
+      </span>
+    </button>
   );
 }
 
@@ -706,7 +708,7 @@ function ConsoleLink(): VNode {
   return openConsole === null ? (
     <span class="prompt-note">Answer it in the terminal.</span>
   ) : (
-    <button type="button" class="prompt-option secondary" data-action="open-console" onClick={openConsole}>
+    <button type="button" class="qc-secondary" data-action="open-console" onClick={openConsole}>
       Open console
     </button>
   );
@@ -726,20 +728,24 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
         <span class={`codicon codicon-${waitingFor === 'permission' ? 'shield' : 'question'}`} aria-hidden="true"></span> {title}
       </div>
       <pre class="prompt-screen">{prompt.lines.join('\n')}</pre>
-      <div class="prompt-options">
+      {/* An option is a question card's row, pressed at once: its key in the mark's place, the terminal's current one outlined. */}
+      <div class="qc-options">
         {prompt.options.map((option) => (
-          <button type="button" class={`prompt-option${option.selected ? ' current' : ''}`} data-prompt-key={option.key} disabled={sending} onClick={() => actions.promptKey(option.key)}>
-            <span class="question-letter">{option.key}</span> {option.label}
+          <button type="button" class={`qc-option${option.selected ? ' current' : ''}`} data-prompt-key={option.key} disabled={sending} onClick={() => actions.promptKey(option.key)}>
+            <span class="prompt-key">{option.key}</span>{' '}
+            <span class="qc-option-body">
+              <span class="qc-label">{option.label}</span>
+            </span>
           </button>
         ))}
       </div>
-      <div class="question-footer">
+      <div class="qc-footer">
         {prompt.next ? (
-          <button type="button" class="prompt-option secondary" data-prompt-key="next" disabled={sending} onClick={() => actions.promptKey('next')}>
+          <button type="button" class="qc-secondary" data-prompt-key="next" disabled={sending} onClick={() => actions.promptKey('next')}>
             Next →
           </button>
         ) : null}
-        <button type="button" class="prompt-option secondary" data-prompt-key="escape" disabled={sending} onClick={() => actions.promptKey('escape')}>
+        <button type="button" class="qc-secondary" data-prompt-key="escape" disabled={sending} onClick={() => actions.promptKey('escape')}>
           Cancel (Esc)
         </button>
         {prompt.options.length > 0 ? null : <ConsoleLink />}
@@ -825,14 +831,11 @@ function Request({ request, values }: { request: NativeRequest; values: Readonly
 
         if (question.multiple === true) {
           return (
-            <div class="question-block" data-key={field} key={field}>
-              <div class="question-text">{question.question}</div>
-              <div class="question-options">
+            <div class="request-question" data-key={field} key={field}>
+              <div class="qc-question">{question.question}</div>
+              <div class="qc-options" role="group" aria-label={question.question}>
                 {question.options.map((option) => (
-                  <button type="button" class="question-option" role="checkbox" aria-checked={picked.includes(option)} data-value={option} onClick={() => actions.requestValue(field, toggle(option), true)}>
-                    <Mark multi={true} checked={picked.includes(option)} />
-                    <span class="question-option-text">{option}</span>
-                  </button>
+                  <RequestOption option={option} multi={true} checked={picked.includes(option)} pick={() => actions.requestValue(field, toggle(option), true)} />
                 ))}
               </div>
             </div>
@@ -840,22 +843,21 @@ function Request({ request, values }: { request: NativeRequest; values: Readonly
         }
 
         return (
-          <div class="question-block" data-key={field} key={field}>
-            <div class="question-text">{question.question}</div>
-            <div class="question-options">
-              {question.options.map((option) => (
-                <button type="button" class="question-option" role="radio" aria-checked={value === option} data-value={option} onClick={() => actions.requestValue(field, option, true)}>
-                  <Mark multi={false} checked={value === option} />
-                  <span class="question-option-text">{option}</span>
-                </button>
-              ))}
-              <input class="question-other request-field" type={(question.secret === true ? 'password' : 'text') as 'text'} data-field={field} placeholder={question.options.length === 0 ? 'Answer…' : 'Other…'} value={question.options.includes(value) ? '' : value} onInput={(event) => actions.requestValue(field, event.currentTarget.value, false)} />
-            </div>
+          <div class="request-question" data-key={field} key={field}>
+            <div class="qc-question">{question.question}</div>
+            {question.options.length === 0 ? null : (
+              <div class="qc-options" role="radiogroup" aria-label={question.question}>
+                {question.options.map((option) => (
+                  <RequestOption option={option} multi={false} checked={value === option} pick={() => actions.requestValue(field, option, true)} />
+                ))}
+              </div>
+            )}
+            <input class="question-other request-field" aria-label={question.options.length === 0 ? question.question : `${question.question}: other answer`} type={(question.secret === true ? 'password' : 'text') as 'text'} data-field={field} placeholder={question.options.length === 0 ? 'Answer…' : 'Other…'} value={question.options.includes(value) ? '' : value} onInput={(event) => actions.requestValue(field, event.currentTarget.value, false)} />
           </div>
         );
       })}
-      <div class="question-footer">
-        <button type="button" class="question-submit" disabled={sending} aria-busy={sending ? 'true' : undefined} onClick={() => answer(null)}>
+      <div class="qc-footer">
+        <button type="button" class="qc-primary" disabled={sending} aria-busy={sending ? 'true' : undefined} onClick={() => answer(null)}>
           {going(null) ? 'Sending…' : 'Submit'}
         </button>
       </div>

@@ -124,7 +124,7 @@ describe('the conversation status row and question card', () => {
     const card = document.createElement('div');
 
     card.innerHTML = html(h(TimelineActionsContext.Provider, { value: timelineHandlers() }, h(Prompt, { prompt: { id: 'p1', lines: [' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'], options: [{ key: '1', label: 'Yes', selected: true }, { key: '2', label: 'No', selected: false }], next: false }, title: 'Claude asks for permission', waitingFor: 'permission', sending: false })));
-    expect(card.querySelectorAll('.prompt-option:not(.secondary)')).toHaveLength(2);
+    expect(card.querySelectorAll('.qc-option')).toHaveLength(2);
     expect(card.querySelector('.prompt-note, [data-action="open-console"]')).toBeNull();
   });
 
@@ -133,7 +133,7 @@ describe('the conversation status row and question card', () => {
     const prompt = h(Prompt, { prompt: { id: 'p2', lines: [' Type your answer:'], options: [], next: false }, title: 'Claude asks you', waitingFor: 'question', sending: false });
 
     card.innerHTML = html(h(TimelineActionsContext.Provider, { value: timelineHandlers() }, prompt));
-    expect(card.querySelectorAll('.prompt-option:not(.secondary)')).toHaveLength(0);
+    expect(card.querySelectorAll('.qc-option')).toHaveLength(0);
     expect(card.querySelector('.prompt-note')!.textContent).toBe('Answer it in the terminal.');
 
     card.innerHTML = html(h(TimelineActionsContext.Provider, { value: { ...timelineHandlers(), openConsole: () => {} } }, prompt));

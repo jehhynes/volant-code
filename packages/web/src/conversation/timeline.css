@@ -156,16 +156,15 @@
 /* The tool a structured turn runs, on one line beside the spinner however long its command: a zero basis keeps the row's wrap from moving it
    under the spinner. */
 .working-activity { min-width: 0; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* A session's pending question or approval. */
-.request { margin-top: var(--vc-gap-stack); margin-bottom: var(--vc-gap-stack); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-card); background: var(--vc-input); }
+/* A session's pending question or approval, on the card surface (questionCard.css). */
+.request { margin-top: var(--vc-gap-stack); margin-bottom: var(--vc-gap-stack); }
 .request-title { display: flex; align-items: center; gap: var(--vc-gap-inline); font-weight: var(--vc-weight-medium); margin-bottom: var(--vc-gap-stack);
   & .codicon { color: var(--vc-warning); }
 }
 .request-actions { display: flex; gap: var(--vc-gap-stack); flex-wrap: wrap; }
 /* A permission card's field for the words that go with a decision, such as a Deny's reason: the question card's Other field, full width. */
-.request-reason { display: block; box-sizing: border-box; width: 100%; margin: 0 0 var(--vc-gap-stack); }
-.request-button { min-height: var(--vc-target, auto); padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
-  @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
+.request-reason { display: block; margin: 0 0 var(--vc-gap-stack); }
+.request-button {
   /* The button pressed, while its answer is on its way: its spinner before its label, at full strength. */
   &.going { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); }
   .request &.going:disabled { opacity: 1; }
@@ -209,14 +208,6 @@
 }
 /* A prompt a session waits on in its terminal: the screen's lines as the terminal draws them, then a button per option. */
 .prompt-screen { margin: calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5); max-height: 40vh; overflow: auto; border-radius: var(--vc-radius-control); background: var(--vc-terminal-background); color: var(--vc-terminal-foreground); font-family: var(--vc-code-font, monospace); font-size: calc(var(--vc-font-size) * 12 / 13); line-height: 1.35; white-space: pre; }
-.prompt-options { display: flex; flex-direction: column; gap: var(--vc-space); }
-.prompt-option { display: flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-button-padding-y) var(--vc-button-padding-x-compact); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input); color: var(--vc-foreground); text-align: left; cursor: pointer;
-  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
-  &.current { border-color: var(--vc-selected); }
-  &.secondary { display: inline-flex; background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); }
-  &:disabled { opacity: 0.5; cursor: default; }
-}
-.prompt-card .question-footer { flex-wrap: wrap; gap: var(--vc-gap-inline); }
 .prompt-note { color: var(--vc-muted); font-size: var(--vc-text-secondary); }
 @media (hover: none), (pointer: coarse) {
   /* A reply's copy button on the metadata line is left out, since the reply's text is selected and copied as the system does. */
