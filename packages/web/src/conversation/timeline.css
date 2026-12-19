@@ -47,7 +47,7 @@
   &::before, &::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
 }
 .continued b { color: var(--vc-foreground); font-weight: var(--vc-weight-medium); }
-.continued-from { padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
+.continued-from { min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
   @media (hover: hover) { &:hover { text-decoration: underline; } }
   &:focus-visible { outline: 1px solid var(--vc-focus); }
 }
@@ -63,12 +63,11 @@
 }
 .reply {
   /* A progress reply keeps its time and Copy at the end of its own line, so a run of them stays tight and hovering one moves nothing. Copy
-     shows while it is hovered or holds the focus. */
+     shows as a reply's does, while it is hovered or focused (markdown.css). */
   &.aside { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: calc(var(--vc-space) * 2); color: var(--vc-muted);
     & > .body { flex: 1 1 0; min-width: 0; font-size: var(--vc-em-detail); }
     & > .meta { flex: none; min-height: 0; margin-top: 0; }
     & > :not(.body, .meta) { flex: 0 0 100%; }
-    @media (hover: hover) { &:not(:hover, :focus-within) .copy { visibility: hidden; } }
   }
   /* Fold reply details: a folded reply shows the first two lines of its details fading into the background; a click or a tap anywhere on it
      opens it, as Show more does. */
@@ -88,12 +87,13 @@
   }
   & .from-icon.finished { color: var(--vc-success); }
   & .from-icon.failed { color: var(--vc-error); }
-  & .from-who { flex: none; color: var(--vc-foreground); }
-  & .from-name { padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
+  /* Who sent it keeps its width until the first line has given all of its own; then it shortens too, so the time stays in the column. */
+  & .from-who { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; color: var(--vc-foreground); }
+  & .from-name { min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
     @media (hover: hover) { &:is(button):hover { text-decoration: underline; } }
   }
   & span.from-name { color: inherit; cursor: inherit; }
-  & .from-gist { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  & .from-gist { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   & .delivery { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--vc-gap-icon); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   & .delivery.held { color: var(--vc-muted); }
   & .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; }
@@ -101,10 +101,12 @@
   & .from-body { margin: var(--vc-gap-tight) 0 var(--vc-space) calc(var(--vc-icon) + var(--vc-gap-icon)); color: var(--vc-foreground); }
   & .from-text { white-space: pre-wrap; overflow-wrap: anywhere; }
   & .from-actions { display: flex; align-items: center; gap: calc(var(--vc-space) * 3); margin-top: var(--vc-space); color: var(--vc-muted); font-size: var(--vc-em-detail);
-    & .from-open { min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
+    /* A long sender name wraps, so Copy stays in the column. */
+    & .from-open { min-width: 0; min-height: var(--vc-target, auto); overflow-wrap: anywhere; text-align: left; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
       @media (hover: hover) { &:hover { text-decoration: underline; } }
     }
-    & .copy { width: var(--vc-icon); height: var(--vc-icon-large); padding: 0; margin: 0; }
+    /* Copy shows without hover here: it is the opened message's own action. */
+    & .copy { width: var(--vc-target, var(--vc-icon)); height: var(--vc-target, var(--vc-icon-large)); padding: 0; margin: 0; opacity: 1; }
   }
 }
 .working { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); font-size: var(--vc-em-detail); font-weight: var(--vc-weight-medium);

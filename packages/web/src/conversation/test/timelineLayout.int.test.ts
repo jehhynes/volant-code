@@ -179,19 +179,26 @@ describe('the conversation column', () => {
       const meta = item.querySelector(':scope > .meta')!.getBoundingClientRect();
       const copy = item.querySelector(':scope > .meta .copy')!;
 
-      return { within: meta.top >= body.top - 4 && meta.bottom <= body.bottom + 4, right: Math.round(copy.getBoundingClientRect().right), copy: getComputedStyle(copy).visibility };
+      return { within: meta.top >= body.top - 4 && meta.bottom <= body.bottom + 4, right: Math.round(copy.getBoundingClientRect().right), copy: getComputedStyle(copy).opacity };
     }));
 
     expect(asides.length).toBeGreaterThan(0);
-    expect(new Set(asides.map((one) => `${one.within} ${one.right} ${one.copy}`))).toEqual(new Set([`true ${box!.right} hidden`]));
+    expect(new Set(asides.map((one) => `${one.within} ${one.right} ${one.copy}`))).toEqual(new Set([`true ${box!.right} 0`]));
 
     for (const selector of ['.timeline > .reply.aside', '.reply:not(.aside)', '.message', '.from-session']) {
       await page.locator(selector).first().hover();
       expect(await tops(), selector).toEqual(before);
     }
 
+    // Its Copy shows as a reply's does: while the progress reply is hovered, and when the keyboard reaches it.
+    const copy = page.locator('.timeline > .reply.aside').first().locator('.copy');
+
     await page.locator('.timeline > .reply.aside').first().hover();
-    expect(await page.locator('.timeline > .reply.aside').first().locator('.copy').evaluate((copy) => getComputedStyle(copy).visibility)).toBe('visible');
+    expect(await copy.evaluate((button) => getComputedStyle(button).opacity)).toBe('1');
+    await page.mouse.move(0, 0);
+    await page.locator('#composer textarea, #composer [contenteditable]').first().focus();
+    for (let presses = 0; presses < 200 && !(await copy.evaluate((button) => button === document.activeElement)); presses++) await page.keyboard.press('Shift+Tab');
+    expect(await copy.evaluate((button) => [button === document.activeElement, getComputedStyle(button).opacity])).toEqual([true, '1']);
     await page.context().close();
   });
 
@@ -267,11 +274,13 @@ describe('the conversation column', () => {
     // The chevron is the mark at the edge; the label follows it.
     for (const fold of ['.from-fold', '.questions-fold']) {
       const marks = await edges(page, `${fold} > summary > .fold-chevron`);
-      const labels = await edges(page, `${fold} > summary > .fold-chevron + *`);
+      // The label is the summary's first text: the sender's line, or "1 question — answer below".
+      const labels = await edges(page, `${fold} > summary`, true);
 
       expect(marks.length, fold).toBeGreaterThan(0);
+      expect(labels, fold).toHaveLength(marks.length);
       expect(new Set(marks.map((one) => one.left)), fold).toEqual(new Set([box!.left]));
-      expect(labels.every((label, index) => label.left >= marks[index]!.right), fold).toBe(true);
+      expect(labels.filter((label, index) => label.left >= marks[index]!.right && label.left - marks[index]!.right < 40), fold).toHaveLength(marks.length);
     }
 
     expect((await edges(page, '.earlier-items > .codicon'))[0]!.left).toBe(box!.left);
@@ -287,7 +296,7 @@ describe('the conversation column', () => {
 
     expect((await edges(page, '.from-fold[open] .from-text', true))[0]!.left).toBe(icon!.left);
     expect(await page.locator('.from-fold[open] .from-body').first().evaluate((body) => getComputedStyle(body).borderLeftWidth)).toBe('0px');
-    expect(await page.locator('.from-fold[open] .from-actions .copy').first().isVisible()).toBe(true);
+    expect(await page.locator('.from-fold[open] .from-actions .copy').first().evaluate((copy) => [copy.checkVisibility({ opacityProperty: true, visibilityProperty: true }), getComputedStyle(copy).opacity])).toEqual([true, '1']);
     await page.context().close();
   });
 
@@ -328,6 +337,82 @@ describe('the conversation column', () => {
 
         return [Math.round(second!.getBoundingClientRect().top - first!.getBoundingClientRect().bottom) + parseFloat(getComputedStyle(second!).paddingTop), parseFloat(getComputedStyle(last.nextElementSibling!).paddingTop)];
       }), fold).toEqual([2, 2]);
+      await page.context().close();
+    }
+  });
+
+  it('spaces items 12 px apart, 24 px before the operator\'s message and a divider, 8 px between our messages and 2 px within a run', async () => {
+    const page = await open(1280, 900, '?updates=1&tail=2');
+    // The gap between two items as drawn: from the end of what the one above draws to the start of what this one draws.
+    const gaps = await page.evaluate(() => {
+      const kind = (item: Element | null): string => (item === null ? 'start' : (['day', 'continued', 'message', 'from-session', 'aside', 'updates', 'note', 'artifact', 'working'].find((name) => item.classList.contains(name)) ?? 'reply'));
+      const drawn = (item: Element): { top: number; bottom: number } => {
+        const boxes = [...item.querySelectorAll('*')].filter((one) => one.checkVisibility()).map((one) => one.getBoundingClientRect()).filter((box) => box.height > 0);
+        const own = item.getBoundingClientRect();
+
+        // An item that is only text, as a divider or a note, draws its own content box.
+        return boxes.length === 0 || ['day', 'continued', 'note'].some((name) => item.classList.contains(name)) ? { top: own.top + parseFloat(getComputedStyle(item).paddingTop), bottom: own.bottom } : { top: Math.min(...boxes.map((box) => box.top)), bottom: own.bottom };
+      };
+
+      return [...new Set([...document.querySelectorAll('.timeline > li')].map((item) => `${kind(item.previousElementSibling)} > ${kind(item)}: ${item.previousElementSibling === null ? Math.round(parseFloat(getComputedStyle(item).paddingTop)) : Math.round(drawn(item).top - drawn(item.previousElementSibling).bottom)}`))].sort();
+    });
+    const wide = (pair: string) => /> (day|continued|message): /.test(pair);
+    const tight = (pair: string) => /^(aside|from-session|updates) > (aside|from-session|updates): /.test(pair);
+    // A box's edge may fall on half a pixel, so a gap reads within 1 px of its rule.
+    const within = (pair: string, rule: number): boolean => Math.abs(Number(pair.split(': ')[1]) - rule) <= 1;
+
+    expect(gaps.length).toBeGreaterThan(8);
+    for (const pair of gaps) {
+      expect(within(pair, pair.startsWith('start >') ? 0 : pair.startsWith('message > message') ? 8 : wide(pair) ? 24 : tight(pair) ? 2 : 12), pair).toBe(true);
+    }
+
+    expect(gaps.filter(tight).length).toBeGreaterThan(0);
+    await page.context().close();
+  });
+
+  it('gives every control of the conversation a 44 px target on a phone, option rows 56 px, with no sideways scroll', async () => {
+    const page = await open(390, 844, '?updates=1&end=question&typed=1&long=1', true);
+
+    await page.locator('.from-fold > summary .from-gist').first().click();
+    await page.locator('.reply.folded .reply-fade').first().click({ position: { x: 5, y: 5 } });
+    await page.locator('.reply-toggle[aria-expanded="true"]').first().waitFor();
+    const measured = await page.evaluate(() => {
+      const controls = ['.earlier-items', '.from-fold > summary', '.from-fold > summary button.from-name', '.updates-fold > summary', '.questions-fold > summary', '.reply-toggle[aria-expanded="true"]', '.continued-from', '.answer-ref', '.qc-cross-link', '.from-open', '.from-actions .copy', '.meta .resend', '.artifact-open', '.request .qc-primary', '.request .question-other', '.question-waiting'];
+      const heights = (selector: string): number[] => [...document.querySelectorAll(selector)].filter((control) => control.checkVisibility()).map((control) => Math.round(control.getBoundingClientRect().height));
+      const scroller = document.querySelector('.timeline')!.closest('.scroll')!;
+
+      return { missing: controls.filter((selector) => heights(selector).length === 0), short: controls.filter((selector) => heights(selector).some((height) => height < 44)), rows: heights('.qc-option'), overflow: scroller.scrollWidth - scroller.clientWidth };
+    });
+
+    expect(measured.missing).toEqual([]);
+    expect(measured.short).toEqual([]);
+    expect(measured.rows.length).toBeGreaterThan(2);
+    expect(Math.min(...measured.rows)).toBeGreaterThanOrEqual(56);
+    expect(measured.overflow).toBe(0);
+    await page.context().close();
+  });
+
+  it('keeps a long sender name, work item title, slash command and held reason inside the column, the time and actions still shown', async () => {
+    for (const [width, height, mobile] of [[1280, 900, false], [1040, 900, false], [390, 844, true]] as const) {
+      const page = await open(width, height, '?long=1&times=1', mobile);
+
+      // Opened, the message with the longest sender name shows Open <sender> and Copy.
+      await page.locator('.from-session', { hasText: 'unbroken' }).locator('summary .fold-chevron').click();
+      await page.locator('.from-fold[open] .from-actions .copy').waitFor();
+      const out = await page.evaluate(() => {
+        const column = document.querySelector('.timeline')!.getBoundingClientRect();
+        const scroller = document.querySelector('.timeline')!.closest('.scroll')!;
+        const beyond = [...document.querySelectorAll('.timeline > li, .from-fold > summary > *, .from-actions > *, .message .box, .message .meta > *, .meta .resend')].filter((one) => one.checkVisibility()).filter((one) => { const box = one.getBoundingClientRect(); return box.right > column.right + 0.5 || box.left < column.left - 4.5; }).map((one) => one.className);
+
+        return { beyond, overflow: scroller.scrollWidth - scroller.clientWidth, stamps: [...document.querySelectorAll('.from-fold > summary > .stamp')].filter((stamp) => stamp.getBoundingClientRect().width > 20).length, lines: document.querySelectorAll('.from-fold > summary').length, actions: [...document.querySelectorAll<HTMLElement>('.meta .resend, .from-actions > *')].filter((one) => one.checkVisibility()).map((one) => { const box = one.getBoundingClientRect(); const clip = one.closest('.meta-marks, .from-actions')!.getBoundingClientRect(); return `${one.textContent!.trim().slice(0, 12)}: ${box.width >= 14 && box.left >= clip.left - 0.5 && box.right <= clip.right + 0.5}`; }) };
+      });
+
+      expect(out.beyond, String(width)).toEqual([]);
+      expect(out.overflow, String(width)).toBe(0);
+      expect(out.lines, String(width)).toBe(5);
+      expect(out.stamps, String(width)).toBe(out.lines);
+      // The opened message's Open <sender> and Copy, then Open console and Send again under our two messages: each drawn whole.
+      expect(out.actions, String(width)).toEqual(['Open Codex s: true', ': true', 'Open console: true', 'Send again: true']);
       await page.context().close();
     }
   });

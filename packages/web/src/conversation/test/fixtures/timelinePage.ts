@@ -1,7 +1,8 @@
 // The page for timelineLayout.int.test.ts, bundled for a real browser: the whole page, started as entry.ts starts it, over a fake server that
 // opens one work item whose conversation holds one of every kind of item. `?end=` chooses what ends it (working, activity, permission, question,
 // native-permission, prompt, server, background, idle), `?updates=1` gives its first turn nine progress replies, `?tail=N` ends it with N more, `?times=1` shows message times,
-// `?typed=1` types the answer to the first card as a message, and `?fold=0` turns Fold reply details off.
+// `?typed=1` types the answer to the first card as a message, `?long=1` makes a sender's name, a work item's title, a slash command and a held
+// message's reason long, and `?fold=0` turns Fold reply details off.
 import { startPage } from '../../../main.js';
 import { LINK_KINDS } from '../../../test/linkKinds.js';
 
@@ -39,11 +40,13 @@ else {
   items.push(reply('Found the date parsing helper; checking its callers.', { kind: 'aside' }));
 }
 const r1 = reply(primary1 + details1, { primaryResponse: primary1 }); items.push(r1);
-items.push(msg('/compact', {}));
+const long = params.get('long') === '1';
+items.push(msg(long ? '/review-and-summarize-every-changed-file-in-the-export-and-import-packages:with-a-very-long-skill-name --base origin/main --head fix/export-dates' : '/compact', {}));
 items.push(msg('great, also please check the importer for the same thing', { origin: 'voice' }));
 items.push(msg('[from parent Claude session s1]\nCheck the importer for local-time parsing and report back.\nOnly read; change nothing.', { fromSession: 's1', sender: { name: 'Claude s1', workItemId: 1 } }));
 items.push(msg('[from child Codex session c1] finished:\nThe importer parses dates as UTC already. No change needed.\n\nChecked import/dates.ts and its 4 callers.', { fromSession: 'c1', sender: { name: 'Finder (importer)', workItemId: 1 } }));
-items.push(msg('[from child Codex session c2] failed: The harness exited with code 1.', { fromSession: 'c2', sender: { name: 'Codex c2', workItemId: 1 } }));
+items.push(msg('[from child Codex session c2] failed: The harness exited with code 1.', { fromSession: 'c2', sender: { name: long ? 'Finder (every caller of the date parsing helper in the export, import and reporting packages)' : 'Codex c2', workItemId: 1 } }));
+if (long) items.push(msg('[from Codex session s-9 on laptop · Rework the weekly summary so its dates follow the account time zone and not the server time zone]\nThe summary now reads the account time zone.', { fromSession: 's-9', sender: { name: 'Codex s-9-with-an-unbroken-identifier-that-is-longer-than-a-phone-is-wide-0123456789 on laptop', workItemId: 2 } }));
 items.push(msg('[from Volant Code]\nYour message to laptop:s-51 was delivered.', { sender: { name: 'Volant Code' } }));
 items.push(reply('Allowed once from Android · Chrome.', { kind: 'note' }));
 const r2primary = 'The importer is fine. Two decisions before I commit.';
@@ -53,7 +56,7 @@ items.push(reply('Fixing the other callers.', { kind: 'aside', at: now - 3 * 3_6
 const r3primary = 'All four callers now parse as UTC, and the plan is written up.';
 items.push(reply(r3primary + '\n\n[Plan](plan.md)\n\nOne more thing to settle.\n\n1. **Push.** Push the branch now? {#push-now}\n   Nothing is pushed yet.\n   - A) Push now (recommended) — opens CI.\n   - B) Wait — keep it local.\n\nThe suite passes either way.', { primaryResponse: null, at: now - 2 * 3_600_000 }));
 const r3 = items.at(-1) as { id: string };
-items.push(msg('Hold off on pushing; first run the full suite again.', { at: now - 3_500_000, delivery: 'open', hold: { on: 'permission', requestId: 'p1' } }));
+items.push(msg('Hold off on pushing; first run the full suite again.', { at: now - 3_500_000, delivery: 'open', hold: long ? { on: 'session', reason: 'the session is compacting its context and will take the message once the compaction of the whole conversation has finished' } : { on: 'permission', requestId: 'p1' } }));
 items.push(msg('And squash the two commits.', { at: now - 3_400_000, delivery: 'unconfirmed', error: 'No answer from the session.' }));
 // `?tail=N` ends the conversation with N progress replies, the agent's latest messages.
 for (const text of UPDATES.slice(0, Number(params.get('tail') ?? 0))) items.push(reply(text, { kind: 'aside' }));
@@ -82,7 +85,7 @@ const serverRequest = { kind: 'message-approval', id: 7, machine: 'laptop', targ
 const interactions = end === 'question' ? [nativeQuestion] : end === 'native-permission' ? [nativePermission] : end === 'prompt' ? [{ shape: 'terminal-prompt', title: 'Claude asks in its terminal' }] : [];
 const state = end === 'working' || end === 'activity' ? 'running' : end === 'idle' ? 'idle' : end === 'background' ? 'idle' : 'waiting';
 const session = { id: 's', title: 'Task session s', state, waitingFor: end === 'permission' || end === 'native-permission' ? 'permission' : end === 'question' || end === 'waiting' || end === 'prompt' ? 'question' : null, launch: 'L', current: true, conversation: 'full', reason: params.get('reason'), harness: 'claude', interactions, permissions: end === 'permission' ? [permission] : [], serverRequests: end === 'server' ? [serverRequest] : [], modes: { active: ['terminal'] }, background: end === 'background' ? { agents: 2, shells: 1, other: 0 } : null, limit: null, context: null, ...(end === 'activity' ? { activity: 'Bash: npm test -- --run packages/export' } : {}) };
-const scope = { kind: 'page', key: 'k', folder: '/w', title: 'Fix CSV export dates', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix CSV export dates', sessionId: 's', state, conversation: 'full', unread: 0 }, workItemId: 1, cwd: '/w', worktrees: ['/w'], sessionFolder: '/w', sessionId: 's' };
+const scope = { kind: 'page', key: 'k', folder: '/w', title: 'Fix CSV export dates', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix CSV export dates', sessionId: 's', state, conversation: 'full', unread: 0, sessions: [{ sessionId: 's0', startedAt: t0 - 86_400_000, harness: 'claude' }, { sessionId: 's', startedAt: t0, harness: 'claude' }] }, workItemId: 1, cwd: '/w', worktrees: ['/w'], sessionFolder: '/w', sessionId: 's' };
 const row = { workItemId: 1, ticketId: null, title: 'Fix CSV export dates', priority: null, time: null, ticket: 'gh 1', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: null };
 const hello = {
   key: 'pk',

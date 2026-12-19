@@ -4,7 +4,7 @@
 :where(.question-card.qc, .request, .artifact-open) { --qc-border: var(--vc-raised-border); --qc-accent: var(--vc-selected); box-sizing: border-box; padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-card); background: color-mix(in srgb, var(--vc-raised) 96%, var(--vc-foreground) 4%); color: var(--vc-foreground); }
 /* The question card (questionCard.ts). The card never scrolls or takes touch gestures of its own, so a
    vertical pan over it scrolls the conversation. */
-.question-card.qc { position: relative; display: flex; flex-direction: column; gap: var(--vc-gap-stack); max-width: 760px; margin: calc(var(--vc-space) * 2) 0 var(--vc-space); overflow: visible; touch-action: auto;
+.question-card.qc { position: relative; display: flex; flex-direction: column; gap: var(--vc-gap-stack); max-width: 760px; margin: calc(var(--vc-space) * 2) 0 0; overflow: visible; touch-action: auto;
   &.qc-collapsed { gap: 0; }
   &:focus { outline: none; }
   @media (prefers-reduced-motion: reduce) {
@@ -122,7 +122,7 @@
 /* An answered row is one line where it fits: "Short question: Choice". */
 .qc-answered .qc-row-detail { display: inline; color: var(--vc-foreground); font-weight: var(--vc-weight-strong); }
 /* The link between a card and its answer, at the right of the card's header and of the Answers bubble's, alike in both. */
-.qc-cross-link { flex: none; margin-left: auto; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
+.qc-cross-link { flex: none; min-height: var(--vc-target, auto); margin-left: auto; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
   &:focus-visible { outline: none; text-decoration: underline; }
   @media (hover: hover) { &:hover { outline: none; text-decoration: underline; } }
 }
@@ -149,7 +149,7 @@
   & + & { margin-top: calc(var(--vc-space) * 4); }
 }
 .request > .qc-footer { flex-wrap: wrap; margin-top: var(--vc-gap-stack); }
-.question-other { box-sizing: border-box; width: 100%; padding: var(--vc-field-padding-y) var(--vc-field-padding-x); border: 1px solid var(--qc-border, var(--vc-input-border)); border-radius: var(--vc-radius-control); outline: none; background: var(--vc-input); color: inherit; font: inherit;
+.question-other { box-sizing: border-box; width: 100%; min-height: var(--vc-target, auto); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); border: 1px solid var(--qc-border, var(--vc-input-border)); border-radius: var(--vc-radius-control); outline: none; background: var(--vc-input); color: inherit; font: inherit;
   &:focus { border-color: var(--qc-accent, var(--vc-border)); }
   &::placeholder { color: var(--vc-placeholder); }
 }
