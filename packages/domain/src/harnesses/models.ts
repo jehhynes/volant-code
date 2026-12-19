@@ -154,11 +154,11 @@ export function familyNewest(models: readonly HarnessModel[]): Set<string> {
 
 /**
  * Whether a model counts as an older generation, hidden until switched on: one its family has a newer model of, or a listed model in no family
- * and from no known model provider that no configured endpoint serves (the harness's own sign-in, or a harness that does not say which), such as
- * an early-access codename, unless the harness marks it its default; a configured endpoint's models are the operator's own.
+ * and from no known model provider, such as an early-access codename, unless the harness marks it its default. A configured endpoint does not
+ * exempt it: one that relays the harness's sign-in, as a local proxy set as Codex's `openai_base_url`, lists the sign-in's own models.
  */
 export function olderModel(model: HarnessModel, newest: ReadonlySet<string>): boolean {
-  return model.family === undefined ? model.from === 'listed' && model.via !== 'endpoint' && model.provider === undefined && !model.isDefault : !newest.has(model.id);
+  return model.family === undefined ? model.from === 'listed' && model.provider === undefined && !model.isDefault : !newest.has(model.id);
 }
 
 /**

@@ -35,9 +35,9 @@ const encodes = (svg: SVGElement, text: string): boolean => {
   });
 };
 
-/** A harnesses/status answer whose harnesses list models a selector can pick, each with no family, so a pick stores its ID. */
+/** A harnesses/status answer whose harnesses list models a selector can pick, each with no family, so a pick stores its ID, and from a model provider, so none is an older generation. */
 const pickable = () => {
-  const model = (harness: string, id: string, isDefault = false) => ({ harness, id, label: id, coding: null, efforts: [], speeds: [], isDefault, from: 'listed', hidden: false, via: 'endpoint', shown: true, rule: 'newest' });
+  const model = (harness: string, id: string, isDefault = false) => ({ harness, id, label: id, provider: harness, coding: null, efforts: [], speeds: [], isDefault, from: 'listed', hidden: false, via: null, shown: true, rule: 'newest' });
   const state = (id: string, models: string[]) => ({
     id, status: 'ready', reason: null, version: '2.0.0', minVersion: '2.0.0', found: 'path', path: `C:/bin/${id}.exe`, signIn: 'Plan', enabled: true, checkedAt: 1_000, detected: 'ready', signedIn: true, override: false,
     mark: { label: id, icon: 'M0 0' }, program: { name: id, install: { url: 'https://example.com', command: 'npm i' }, update: 'u', signIn: 's' },

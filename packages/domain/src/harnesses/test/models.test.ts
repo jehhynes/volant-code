@@ -141,15 +141,17 @@ describe('modelsShown', () => {
 });
 
 describe('olderModel', () => {
-  it("hides a listed codename in no family and from no known provider, as an older generation, but not the harness's default or an endpoint's model", () => {
+  it("hides a listed codename in no family and from no known provider, as an older generation, but not the harness's default", () => {
     const models = [model('big-2', { family: 'big' }), model('big-1', { family: 'big' }), model('paper-volcano-eap'), model('marked', { isDefault: true }), model('local', { via: 'endpoint' }), model('placed', { provider: 'acme' })];
     const newest = familyNewest(models);
 
-    expect(models.map((one) => [one.id, olderModel(one, newest)])).toEqual([['big-2', false], ['big-1', true], ['paper-volcano-eap', true], ['marked', false], ['local', false], ['placed', false]]);
+    expect(models.map((one) => [one.id, olderModel(one, newest)])).toEqual([['big-2', false], ['big-1', true], ['paper-volcano-eap', true], ['marked', false], ['local', true], ['placed', false]]);
     expect(modelsShown([model('paper-volcano-eap')], shownSwitches({ models: { 'paper-volcano-eap': 'shown' } }), undefined)[0]).toMatchObject({ shown: true, rule: 'you' });
     expect(modelsShown([model('paper-volcano-eap')], shownSwitches({}), undefined)[0]).toMatchObject({ shown: false, rule: 'older' });
     // A harness that does not say whether its sign-in or an endpoint serves it, as Codex without modelProvider/list, hides it too.
     expect(olderModel(model('paper-volcano-eap', { via: null }), newest)).toBe(true);
+    // Codex signed in through a local proxy set as its openai_base_url lists the sign-in's codenames as through an endpoint.
+    expect(modelsShown([model('paper-volcano-eap', { via: 'endpoint' })], shownSwitches({}), undefined)[0]).toMatchObject({ shown: false, rule: 'older' });
   });
 });
 
