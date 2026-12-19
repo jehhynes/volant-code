@@ -54,7 +54,8 @@ async function open(width: number, height: number, search = '', mobile = false):
     await page.getByText('Fix CSV export dates').first().click();
   }
 
-  await page.waitForFunction(() => document.querySelector('#root .timeline > li') !== null, null, { timeout: 15_000 }).catch(() => {
+  // On a phone the conversation's screen, composer included, shows only once the tap has opened it.
+  await page.waitForFunction(() => document.querySelector('#root .timeline > li')?.checkVisibility() === true && document.querySelector('#composer .composer')?.checkVisibility() === true, null, { timeout: 15_000 }).catch(() => {
     throw new Error(`The page did not draw the conversation.\n${errors.join('\n')}`);
   });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
