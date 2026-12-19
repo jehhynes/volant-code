@@ -1644,6 +1644,16 @@ export class ConversationService {
           // ended session on its record. A choice that fails gives the message back unsent.
           const choose = (current: Session): void => {
             if (options.choice === undefined) {
+              // A message from another session or from Volant Code goes to the session as it stands when it starts, on the launch a choice
+              // before it restarted it onto; the operator's goes to the launch the page sent it to.
+              const now = current.launchId ?? null;
+
+              if (another && current.state !== 'ended' && now !== launch) {
+                this.deps.conversations.updateMessage(message.id, { launch: now });
+                go(current, now);
+                return;
+              }
+
               go(current);
               return;
             }
@@ -1674,8 +1684,17 @@ export class ConversationService {
 
           if (again) {
             // A held message goes again to the launch it was given to, never resuming a session that ended meanwhile, with the switch its turn
-            // carries.
-            deliver(this.deps.sessions.session(sessionId) ?? session, this.deps.conversations.message(message.id)?.launch ?? launch, chosen?.carry ?? null, chosen?.inPlace ?? false);
+            // carries; one from another session or from Volant Code follows a choice that restarted the session meanwhile onto its new launch.
+            const current = this.deps.sessions.session(sessionId) ?? session;
+            const given = this.deps.conversations.message(message.id)?.launch ?? launch;
+            const now = current.launchId ?? null;
+
+            if (another && options.choice === undefined && current.state !== 'ended' && now !== given) {
+              this.deps.conversations.updateMessage(message.id, { launch: now });
+              deliver(current, now);
+            } else {
+              deliver(current, given, chosen?.carry ?? null, chosen?.inPlace ?? false);
+            }
           } else if (ending === null) {
             // As the session stands when the message starts, which a message with a choice before it may have changed.
             choose(this.deps.sessions.session(sessionId) ?? session);

@@ -308,6 +308,75 @@ describe('session permission modes', () => {
     await settled(() => expect(steps).toEqual(['mode bypassPermissions', 'effort high', 'Fix the build in bypassPermissions at high', 'Also this in bypassPermissions at high']));
   });
 
+  it("sends a message from another session, here or paired, or from Volant Code, queued behind a choice that restarts the session, on the launch the restart started", async () => {
+    let finish = (): void => {};
+    const restart = vi.fn(
+      (sessionId: string) =>
+        new Promise<null>((done) => {
+          finish = () => {
+            t.store.sessions.updateSession(sessionId, { launchId: 'launch-2', state: 'idle' });
+            done(null);
+          };
+        }),
+    );
+    const t = setupSend(undefined, { permissionModes: () => ['auto', 'bypassPermissions'], restart });
+    const adapter = t.service.adapter(t.store.sessions.session('s2')!)!;
+    const typed: string[] = [];
+
+    adapter.permissionsConfig = { switch: vi.fn(async () => {}) };
+    adapter.send = (session, message, _text, done, guard) => {
+      const refused = guard?.check?.() ?? null;
+
+      typed.push(`${message.text} at ${session.launchId ?? ''}${refused === null ? '' : ` refused: ${refused}`}`);
+      done(refused === null ? { delivery: 'sent' } : { delivery: 'not-sent', error: refused });
+    };
+    t.store.sessions.updateSession('s2', { permissionMode: 'auto', state: 'idle' });
+    const { key } = t.open(2);
+
+    expect((await sendChoice(t, key, 'mode', { permissionMode: 'bypassPermissions' })).status).toBe(200);
+    await settled(() => expect(restart).toHaveBeenCalled());
+    // Queued while the restart runs, for the launch the session had then.
+    expect(t.service.sessionMessage({ peer: { environment: 'env-laptop', session: 's-9', label: 'Codex s-9 on laptop' } }, 's2', '[from Codex session s-9 on laptop · Port]\nRun it.')).toMatchObject({ queued: true });
+    expect(t.service.sessionMessage({ server: true }, 's2', '[from Volant Code]\nYour message was sent.')).toMatchObject({ queued: true });
+    expect(t.service.sessionMessage('s1', 's2', '[from Claude session s1 · Fix the login bug]\nAlso this.')).toMatchObject({ queued: true });
+    finish();
+    await settled(() => expect(typed).toHaveLength(4));
+    expect(typed).toEqual(['Fix the build at launch-2', '[from Codex session s-9 on laptop · Port]\nRun it. at launch-2', '[from Volant Code]\nYour message was sent. at launch-2', '[from Claude session s1 · Fix the login bug]\nAlso this. at launch-2']);
+  });
+
+  it("sends a peer's message its harness held, once a choice the operator sent meanwhile restarted the session, on the new launch", async () => {
+    const restart = vi.fn(async (sessionId: string) => {
+      t.store.sessions.updateSession(sessionId, { launchId: 'launch-2', state: 'idle' });
+      return null;
+    });
+    const t = setupSend(undefined, { permissionModes: () => ['auto', 'bypassPermissions'], restart });
+    const adapter = t.service.adapter(t.store.sessions.session('s2')!)!;
+    const typed: string[] = [];
+    let held = false;
+
+    adapter.permissionsConfig = { switch: vi.fn(async () => {}) };
+    adapter.send = (session, message, _text, done, guard) => {
+      if (message.text.startsWith('[from Codex') && !held) {
+        held = true;
+        done({ delivery: 'held', hold: { on: 'session', reason: 'its turn runs' } });
+        return;
+      }
+
+      const refused = guard?.check?.() ?? null;
+
+      typed.push(`${message.text.split('\n')[0]!} at ${session.launchId ?? ''}${refused === null ? '' : ` refused: ${refused}`}`);
+      done(refused === null ? { delivery: 'sent' } : { delivery: 'not-sent', error: refused });
+    };
+    t.store.sessions.updateSession('s2', { permissionMode: 'auto', state: 'idle' });
+    const { key } = t.open(2);
+
+    t.service.sessionMessage({ peer: { environment: 'env-laptop', session: 's-9', label: 'Codex s-9 on laptop' } }, 's2', '[from Codex session s-9 on laptop · Port]\nRun it.');
+    await settled(() => expect(held).toBe(true));
+    expect((await sendChoice(t, key, 'mode', { permissionMode: 'bypassPermissions' })).status).toBe(200);
+    await settled(() => expect(typed).toHaveLength(2));
+    expect(typed).toEqual(['Fix the build at launch-2', '[from Codex session s-9 on laptop · Port] at launch-2']);
+  });
+
   it("records an ended session's permission mode for the resume its message starts, and offers none where it cannot resume", async () => {
     const resume = vi.fn(async (sessionId: string) => {
       t.store.sessions.updateSession(sessionId, { state: 'idle', launchId: 'launch-2' });
