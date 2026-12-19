@@ -933,6 +933,9 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     phone: () => isPhone(),
   });
 
+  // Server leaves a plugin's page for Sessions once no plugin adds that page.
+  signal.addEventListener('abort', plugins.subscribe(() => held.keep(plugins.serverPages().map(({ plugin }) => `plugin:${plugin}` as const))));
+
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
   // Which tab each pane shows. The column's fallbacks: History while it is open, else the kind that opens as the column's fallback
   // (`TabKind.openAsFallback`), Changes.

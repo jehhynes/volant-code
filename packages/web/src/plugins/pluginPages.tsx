@@ -1,12 +1,14 @@
 // Plugins' page modules: each plugin the page's own environment runs with a page module is imported from that environment
 // (`/page/plugin/<id>.mjs?h=<hash>`), its default export started with the page's `host`, and its contributions drawn in their places: an
-// app's view and a gauge (the strip's gauges, Server's line and its picker's notes). The page never runs code another environment served. A
+// app's view, a gauge (the strip's gauges, Server's line and its picker's notes) and a page in Server's navigation. The page never runs code
+// another environment served. A
 // new hash imports the new file and starts it again; an import that ends after the plugin went off or changed is dropped. A
 // module starts with the latest `hello` of each environment and its latest event from each since that `hello`, then each as it comes.
 import { Component } from 'preact';
 import type { ComponentChildren, ComponentType, VNode } from 'preact';
 import { PLUGIN_CALL, pluginPagePath } from '@volant/shared/routes/pluginRoutes';
 import type { PluginSlots } from '@volant/shared/routes/pluginRoutes';
+import type { PluginServerPage } from '../console/heldSessions.js';
 import { call } from '../connection/call.js';
 import type { EnvironmentChoice } from '../connection/dialogEnvironment.js';
 import type { Environment } from '../connection/environment.js';
@@ -62,6 +64,8 @@ export interface PluginPage {
   App?: ComponentType<AppProps>;
   /** The strip's gauges, with optional Server load line and picker note. */
   gauge?: { Strip: ComponentType; Line?: ComponentType<{ address: string }>; note?(address: string): VNode | undefined };
+  /** A page in Server's navigation, after Server log: its entry's label, and the page for the environment Server's picker chose. */
+  server?: { label: string; Page: ComponentType<{ address: string }> };
   /** Ends what `start` began, as the module stops. */
   stop?(): void;
 }
@@ -199,7 +203,21 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
       if (loaded.get(id) !== one) return;
       if (typeof module.default !== 'function') throw new Error(`its page module ${id}.mjs has no start function`);
 
-      one.page = (module.default as (host: PluginHost) => PluginPage)(hostOf(id, one)) ?? {};
+      const page = (module.default as (host: PluginHost) => PluginPage)(hostOf(id, one)) ?? {};
+      const server = page.server as unknown;
+
+      if (server !== undefined && !(typeof server === 'object' && server !== null && typeof (server as { label?: unknown }).label === 'string' && typeof (server as { Page?: unknown }).Page === 'function')) {
+        // The module started: it ends what it began before its failure leaves the page.
+        try {
+          page.stop?.();
+        } catch {
+          // A module that fails to stop is gone all the same.
+        }
+
+        throw new Error('its server page needs a label and a Page');
+      }
+
+      one.page = page;
       for (const { environment, hello } of hellos.values()) for (const handler of one.hellos) deliver(id, one, () => handler(environment, hello));
       for (const { environment, data } of latest.get(id)?.values() ?? []) for (const handler of one.events) deliver(id, one, () => handler(environment, data));
       drawn.set(drawn.get() + 1);
@@ -268,6 +286,9 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
     /** Every started plugin's gauge, in the order the environment lists its plugins, or why one failed since. */
     gauges: (): Array<{ plugin: string; gauge: NonNullable<PluginPage['gauge']> } | { plugin: string; error: string }> =>
       [...loaded].flatMap(([plugin, one]) => (one.page?.gauge === undefined ? [] : [one.error !== null ? { plugin, error: one.error } : { plugin, gauge: one.page.gauge }])),
+    /** Every started plugin's Server page, in the order the environment lists its plugins; one that failed since keeps its entry. */
+    serverPages: (): Array<{ plugin: string; server: NonNullable<PluginPage['server']>; error: string | null }> =>
+      [...loaded].flatMap(([plugin, one]) => (one.page?.server === undefined ? [] : [{ plugin, server: one.page.server, error: one.error }])),
     /** The first started plugin's gauge, in the order the environment lists its plugins, or why it failed since; null with none. */
     gauge: (): { plugin: string; gauge: NonNullable<PluginPage['gauge']> } | { plugin: string; error: string } | null => {
       const found = [...loaded].find(([, one]) => one.page?.gauge !== undefined);
@@ -304,6 +325,20 @@ export class PluginBoundary extends Component<{ fallback: (error: string) => Com
   override render(): ComponentChildren {
     return this.state.error === null ? this.props.children : this.props.fallback(this.state.error);
   }
+}
+
+/** The plugins' pages in Server's navigation, each drawn in a boundary, or why its plugin failed in its place. */
+export function serverPageParts(pages: Pick<PluginPages, 'serverPages' | 'failed'>): PluginServerPage[] {
+  return pages.serverPages().map(({ plugin, server: { label, Page }, error }) => ({
+    page: `plugin:${plugin}`,
+    label,
+    draw: (address) =>
+      error !== null ? <p class="error">{error}</p> : (
+        <PluginBoundary key={plugin} fallback={(message) => <p class="error">{message}</p>} failed={(message) => pages.failed(plugin, message)}>
+          <Page address={address} />
+        </PluginBoundary>
+      ),
+  }));
 }
 
 /** What the page draws of the gauge in its three places, each in a boundary, so a gauge that throws shows why in its place. */

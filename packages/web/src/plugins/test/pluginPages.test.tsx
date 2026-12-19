@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PluginSlots } from '@volant/shared/routes/pluginRoutes';
 import * as pluginExports from '../exports.js';
 import { Store } from '../../shell/store.js';
-import { gaugeParts, pluginPages } from '../pluginPages.js';
+import { gaugeParts, pluginPages, serverPageParts } from '../pluginPages.js';
 import type { PluginHost, PluginPage } from '../pluginPages.js';
 
 const OWN = { address: 'http://own.test', own: true, local: true, id: null };
@@ -175,6 +175,45 @@ describe('pluginPages', () => {
 
     act(() => render(<>{gaugeParts(pages.gauge()!, pages).strip}</>, root));
     expect(root.querySelector('.plugin-gauge-error')?.getAttribute('data-tip')).toBe('no reading. Update the plugin.');
+  });
+
+  it("lists every plugin's Server page in load order, draws each for the address given, and keeps a throwing page's failure to its own entry", async () => {
+    const Broken = (): null => {
+      throw new Error('no reading');
+    };
+    const { pages } = pagesOf(async (url) => ({
+      default: (): PluginPage =>
+        url.includes('broken') ? { server: { label: 'Broken', Page: Broken } } : { server: { label: 'Quotas', Page: ({ address }) => <p data-quotas={address}>Quotas</p> } },
+    }));
+
+    pages.sync([slot('broken', 'aa'), slot('quotas', 'bb')]);
+    await settle();
+
+    const [broken, quotas] = serverPageParts(pages);
+    const root = document.createElement('div');
+
+    expect([broken!.page, broken!.label, quotas!.page, quotas!.label]).toEqual(['plugin:broken', 'Broken', 'plugin:quotas', 'Quotas']);
+    roots.push(root);
+    act(() => render(<>{broken!.draw(LAPTOP.address)}{quotas!.draw(LAPTOP.address)}</>, root));
+    expect([root.querySelector('.error')?.textContent, root.querySelector('[data-quotas]')?.getAttribute('data-quotas')]).toEqual(['no reading. Update the plugin.', LAPTOP.address]);
+    expect(Object.fromEntries(pages.failures())).toEqual({ broken: 'no reading. Update the plugin.' });
+
+    // The failed plugin keeps its entry, which shows why; a plugin that goes away takes its entry with it.
+    expect(serverPageParts(pages).map(({ label }) => label)).toEqual(['Broken', 'Quotas']);
+    pages.sync([slot('quotas', 'bb')]);
+    expect(pages.serverPages().map(({ plugin }) => plugin)).toEqual(['quotas']);
+  });
+
+  it('refuses a malformed Server page at start, as a failure of that plugin alone, stopping the module once', async () => {
+    const stopped = vi.fn();
+    const { pages } = pagesOf(async (url) => ({ default: (): PluginPage => (url.includes('odd') ? ({ server: null, stop: stopped } as never) : { server: { label: 'Quotas', Page: () => null } }) }));
+
+    pages.sync([slot('odd', 'aa'), slot('quotas', 'bb')]);
+    await settle();
+
+    expect([Object.fromEntries(pages.failures()), serverPageParts(pages).map(({ label }) => label)]).toEqual([{ odd: 'its server page needs a label and a Page. Update the plugin.' }, ['Quotas']]);
+    pages.sync([slot('quotas', 'bb')]);
+    expect(stopped).toHaveBeenCalledTimes(1);
   });
 
   it('keeps why a module failed to import or start, with "Update the plugin.", and drops the style a failed start added', async () => {

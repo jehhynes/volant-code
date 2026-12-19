@@ -1,8 +1,10 @@
 import { rendered } from '../../test/rendered.js';
 import { describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
-import { nestHeldRows, parseIdleSeconds, parseMemoryBytes, sortHeldRows } from '../heldSessions.js';
-import type { HeldRow } from '../heldSessions.js';
+import { h, render } from 'preact';
+import { heldSessions, nestHeldRows, parseIdleSeconds, parseMemoryBytes, ServerHead, ServerNav, ServerPane, sortHeldRows } from '../heldSessions.js';
+import type { HeldRow, PluginServerPage } from '../heldSessions.js';
+import { Store } from '../../shell/store.js';
 import { posts, answers, root, start, flush, click, review, hello, header, orphans, listGroup, listRow } from '../../list/test/listHeaderFixtures.js';
 import { scope } from '../../test/pageFixtures.js';
 
@@ -53,6 +55,43 @@ describe('Server sorting helpers', () => {
     expect(sortHeldRows(rows, 'idle', 'desc').map((row) => row.session)).toEqual(['c', 'a', 'b', 'd']);
     expect(sortHeldRows(rows, 'clients', 'asc').map((row) => row.session)).toEqual(['b', 'c', 'a', 'd']);
     expect(sortHeldRows(rows, 'clients', 'desc').map((row) => row.session)).toEqual(['d', 'a', 'c', 'b']);
+  });
+});
+
+describe("Server's plugin pages", () => {
+  it("lists a plugin's page after Server log, names it in the bar, draws it for the picked address, and shows Sessions once its plugin is gone", async () => {
+    const reads: string[] = [];
+    const ended = new AbortController();
+    const held = heldSessions(new Store(), async (name) => (reads.push(name), { status: 200, body: { held: [] } }), ended.signal);
+    let plugins: PluginServerPage[] = [{ page: 'plugin:quotas', label: 'Subscriptions', draw: (address) => h('p', { 'data-quotas': address }, 'Quotas') }];
+    const host = document.body.appendChild(document.createElement('div'));
+    const draw = (): void => {
+      void act(() => render(h('div', null, h(ServerNav, { held, plugins }), h(ServerHead, { held, plugins }), h(ServerPane, { held, plugins, address: 'https://laptop.test', fetch: (() => {}) as never, onOpenWorkItem: () => {} })), host));
+    };
+
+    held.open();
+    await flush();
+    draw();
+    expect([...host.querySelectorAll('.settings-nav-entry')].map((entry) => entry.getAttribute('data-page'))).toEqual(['sessions', 'log', 'plugin:quotas']);
+
+    act(() => host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-page="plugin:quotas"]')!.click());
+    draw();
+    expect([host.querySelector('.settings-title')?.textContent, host.querySelector('[data-quotas]')?.getAttribute('data-quotas'), host.querySelector('[data-action="list-held-refresh"]')]).toEqual(['Subscriptions', 'https://laptop.test', null]);
+
+    // Still added: nothing changes. Gone: Sessions shows, its list read again, a phone's page drill kept.
+    const before = reads.length;
+
+    held.keep(['plugin:quotas']);
+    expect([held.get().page, reads.length]).toEqual(['plugin:quotas', before]);
+    plugins = [];
+    held.keep([]);
+    await flush();
+    draw();
+    expect(host.querySelector('.settings-nav-entry[data-page="plugin:quotas"]')).toBeNull();
+    expect([held.get().page, held.get().drill, reads.length, host.querySelector('.settings-title')?.textContent]).toEqual(['sessions', 'page', before + 1, 'Sessions']);
+    ended.abort();
+    render(null, host);
+    host.remove();
   });
 });
 

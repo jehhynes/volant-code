@@ -28,7 +28,7 @@ import type { HeaderDialog } from '../list/headerDialog.js';
 import { HeaderDialogs } from '../list/headerDialogs.js';
 import { AppHead, AppPane } from '../plugins/pluginApps.js';
 import type { PluginApps } from '../plugins/pluginApps.js';
-import { gaugeParts } from '../plugins/pluginPages.js';
+import { gaugeParts, serverPageParts } from '../plugins/pluginPages.js';
 import type { GaugeParts, PluginPages } from '../plugins/pluginPages.js';
 import { appOf } from './mainView.js';
 import { PhoneNavBar } from '../list/iconStrip.js';
@@ -384,11 +384,11 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       return [
         createPortal(barFrame(h(ServerSideHead, { switcher: switcher() }) as VNode), hosts.sideHead),
         createPortal(headerDialogs(), hosts.listDialog),
-        createPortal(barFrame(h(ServerHead, { held: header.held }) as VNode), hosts.head),
+        createPortal(barFrame(h(ServerHead, { held: header.held, plugins: serverPageParts(owners.plugins) }) as VNode), hosts.head),
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
         // Keyed by its environment, so its log reads anew from another.
-        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { key: address, load: gaugeLine(address), held: header.held, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }) }, null),
+        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { key: address, load: gaugeLine(address), held: header.held, plugins: serverPageParts(owners.plugins), address, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }) }, null),
       ];
     }
 
@@ -513,7 +513,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     return [
       h(RootClasses, null),
-      createPortal(view === 'settings' ? header.settings.SideNav() : view === 'task-manager' ? h(ServerNav, { held: header.held }) : view === 'worktrees' ? h(WorktreeList, null) : h(list.Rows, null), hosts.list),
+      createPortal(view === 'settings' ? header.settings.SideNav() : view === 'task-manager' ? h(ServerNav, { held: header.held, plugins: serverPageParts(owners.plugins) }) : view === 'worktrees' ? h(WorktreeList, null) : h(list.Rows, null), hosts.list),
       createPortal(h(list.IconStrip, { meters: gauges().map(({ id, parts }) => ({ id, strip: parts.strip })) }), hosts.iconStrip),
       createPortal(h(PhoneBar, null), hosts.phoneBar),
       h(composer.Shows, null),

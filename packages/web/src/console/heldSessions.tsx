@@ -17,13 +17,23 @@ import { WorkItemIcon } from '../shell/workItemIcon.js';
 /** A row of Server's Sessions table, as the server lists it. */
 export type HeldRow = Readonly<HeldView>;
 
-/** Server's pages, in its navigation's order; another page is one more entry. */
+/** Server's own pages, in its navigation's order; the plugins' pages follow them. */
 const PAGES = [
   { page: 'sessions', label: 'Sessions' },
   { page: 'log', label: 'Server log' },
 ] as const;
 
-export type ServerPage = (typeof PAGES)[number]['page'];
+/** A plugin's page in Server's navigation (pluginPages.tsx `serverPageParts`): its entry's label, and what it draws for the picked environment. */
+export interface PluginServerPage {
+  readonly page: `plugin:${string}`;
+  readonly label: string;
+  draw(address: string): ComponentChild;
+}
+
+export type ServerPage = (typeof PAGES)[number]['page'] | PluginServerPage['page'];
+
+/** Server's pages: its own, then the plugins'. */
+const pagesOf = (plugins: readonly PluginServerPage[]): ReadonlyArray<{ readonly page: ServerPage; readonly label: string }> => [...PAGES, ...plugins];
 
 /**
  * What Server holds: whether it is open, the page it shows, whether a phone shows its navigation or that page, the rows (null while they load),
@@ -234,6 +244,14 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
     },
     /** Closes Server and stops auto-refresh; pass `restoreFocus = true` when closed directly rather than by opening another item. */
     close,
+    /** Shows Sessions in place of a plugin's page that no plugin adds any longer (`pages`), keeping a phone's page or navigation. */
+    keep: (pages: readonly ServerPage[]): void => {
+      const { open: shown, page } = slice.get();
+
+      if (!shown || !page.startsWith('plugin:') || pages.includes(page)) return;
+      update({ page: 'sessions', stopping: null });
+      void refresh();
+    },
     /** Toggles Server open or closed. */
     toggle: (): void => {
       if (slice.get().open) {
@@ -316,13 +334,13 @@ export function ServerSideHead({ switcher }: { switcher: ComponentChild }): VNod
 }
 
 /** Server's navigation in the list's column, Settings' own (sideNav.tsx). */
-export function ServerNav({ held }: { held: HeldSessions }): VNode {
+export function ServerNav({ held, plugins = [] }: { held: HeldSessions; plugins?: readonly PluginServerPage[] }): VNode {
   const state = held.get();
 
   return (
     <SideNav label="Server pages">
       <div class="settings-nav-list">
-        {PAGES.map(({ page, label }) => (
+        {pagesOf(plugins).map(({ page, label }) => (
           <SideNavEntry current={state.page === page} data={{ 'data-page': page }} onClick={() => held.show(page)}>
             <span class="settings-nav-label">{label}</span>
           </SideNavEntry>
@@ -333,7 +351,7 @@ export function ServerNav({ held }: { held: HeldSessions }): VNode {
 }
 
 /** The page's bar in the main column: on a phone Back to Server's navigation, the page's name, and on Sessions Refresh, an icon button at its end. */
-export function ServerHead({ held }: { held: HeldSessions }): VNode {
+export function ServerHead({ held, plugins = [] }: { held: HeldSessions; plugins?: readonly PluginServerPage[] }): VNode {
   const state = held.get();
 
   return (
@@ -341,7 +359,7 @@ export function ServerHead({ held }: { held: HeldSessions }): VNode {
       <button type="button" class="icon settings-back" aria-label="Server" data-tip="Server" onClick={() => held.back()}>
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
-      <h2 class="settings-title">{PAGES.find(({ page }) => page === state.page)!.label}</h2>
+      <h2 class="settings-title">{pagesOf(plugins).find(({ page }) => page === state.page)?.label ?? PAGES[0].label}</h2>
       {state.page !== 'sessions' ? null : (
         <button type="button" class="icon server-refresh" data-action="list-held-refresh" data-tip="Refresh" aria-label="Refresh" disabled={state.busy} onClick={() => held.refresh()}>
           <span class={`codicon codicon-refresh${state.busy ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
@@ -351,9 +369,13 @@ export function ServerHead({ held }: { held: HeldSessions }): VNode {
   );
 }
 
-/** Server's page: Sessions, with the environment's load line (`load`), the sortable table and Stop's confirmation, or the server log. */
-export function ServerPane({ held, load = null, fetch: read, onOpenWorkItem, phone = false, sheet }: { held: HeldSessions; load?: ComponentChild; fetch: typeof fetch; onOpenWorkItem(workItemId: number): void } & Pick<LogViewerProps, 'phone' | 'sheet'>): VNode {
+/**
+ * Server's page: Sessions, with the environment's load line (`load`), the sortable table and Stop's confirmation, the server log, or a plugin's
+ * page for the picked environment (`address`).
+ */
+export function ServerPane({ held, load = null, fetch: read, onOpenWorkItem, phone = false, sheet, plugins = [], address = '' }: { held: HeldSessions; load?: ComponentChild; fetch: typeof fetch; onOpenWorkItem(workItemId: number): void; plugins?: readonly PluginServerPage[]; address?: string } & Pick<LogViewerProps, 'phone' | 'sheet'>): VNode {
   const state = held.get();
+  const plugin = plugins.find(({ page }) => page === state.page);
   const stopping = state.stopping;
   const cancel = useRef<HTMLButtonElement>(null);
   const [sort, setSort] = useState<{ column: SortColumn; direction: SortDirection } | null>(null);
@@ -378,7 +400,11 @@ export function ServerPane({ held, load = null, fetch: read, onOpenWorkItem, pho
 
   return (
     <div class={`task-manager${state.page === 'log' ? ' log-active' : ''}`} onKeyDown={onKeyDown}>
-      {state.page === 'log' ? (
+      {plugin !== undefined ? (
+        <div class="server-plugin-page" data-page={plugin.page}>
+          {plugin.draw(address)}
+        </div>
+      ) : state.page === 'log' ? (
         <LogViewer fetch={read} phone={phone} sheet={sheet} />
       ) : (
         <>
