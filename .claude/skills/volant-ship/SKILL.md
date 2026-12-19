@@ -50,15 +50,18 @@ When installing, confirm the main checkout is still clean at the verified revisi
 
 ## Clean up merged work
 
-1. [Free the worktree](#free-the-worktree) and confirm it is clean and its tip is an ancestor of local `main`. Inspect ignored files for any work that would be lost.
+1. [Free the worktree](#free-the-worktree) and confirm it is clean and its tip is an ancestor of local `main`. Inspect ignored files, including `node_modules`, for any work that would be lost.
 2. Copy the task's `.wip/<key>/` evidence to the main checkout's `.wip/shipped/<key>/` and verify the copy. Exclude credentials and disposable runtime data. Stop if the destination exists, unrelated work would be lost or any step fails.
-3. From the main checkout, run `git worktree remove <task-path>` and then `git branch -d <task-branch>`. Confirm the task folder no longer exists, as [Free the worktree](#free-the-worktree) step 4 says. Report the shipped commits, CI, installation result, archive path and cleanup status.
+3. From the main checkout, delete the task's `node_modules` as [Free the worktree](#free-the-worktree) step 4 says and run `git worktree remove <task-path>`. Whatever Git's exit, handle a remaining folder as that section's step 5 says. Once Git no longer lists the worktree, run `git branch -d <task-branch>`. Report the shipped commits, CI, installation result, archive path and cleanup status.
 
 ## Free the worktree
 
 A process whose current folder is in the worktree keeps Windows from deleting the folder, so `git worktree remove` leaves it behind. Idle child sessions hold it until the idle limit ends them: a Codex child's thread keeps its MCP servers there, and a Claude child its own process.
 
+Git for Windows follows the junctions npm makes for workspaces in `node_modules`: `git worktree remove` fails with "Directory not empty" when it deletes a junction's target first, and deletes files outside the worktree through a junction that points out. Node's `fs.rmSync` removes junctions and symlinks without following them, in every shell and OS. `node_modules` is ignored, so deleting it first leaves Git's check for untracked and modified files intact.
+
 1. Stop each of the task's child sessions that `session list` shows not ended with the `session stop` command, which ends an idle one too. Then run `session list` every 5 seconds until each shows ended, for at most 2 minutes; report any that does not end and do not remove the worktree.
 2. Stop the task's previews, servers, watchers and browser sessions.
 3. A session whose own folder is the worktree holds it until that session ends. Leave the folder in place and report it to the operator.
-4. After `git worktree remove` succeeds, a task folder can remain empty, since a stopped Codex thread unloads its MCP servers about a minute after it ends. While `git worktree list` no longer names it and it is empty, remove it without recursion (`Remove-Item <task-path>`, no `-Recurse`) every 10 seconds for at most 2 minutes. Leave a folder that is not empty, or that Git still names, and report it with the child sessions stopped, so the operator can end what holds it.
+4. After the steps above, and the checks that ship or discard require before removal, delete the worktree's `node_modules` from the main checkout with `node -e "require('node:fs').rmSync(process.argv[1], { recursive: true, force: true })" -- '<task-path>/node_modules'`. Run this step and step 5 in PowerShell or a POSIX shell, not cmd, so the single quotes pass the path literally. If it fails, run no `git worktree remove`; report the error.
+5. After `git worktree remove`, the task folder can remain empty, even when Git reports an error, since a stopped Codex thread unloads its MCP servers about a minute after it ends. While `git worktree list` no longer names it and it is empty, remove it without recursion (`node -e "require('node:fs').rmdirSync(process.argv[1])" -- '<task-path>'`, which fails on a folder that is not empty) every 10 seconds for at most 2 minutes. Leave a folder that is not empty, or that Git still names, and report it with the child sessions stopped, so the operator can end what holds it.
