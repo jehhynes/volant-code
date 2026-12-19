@@ -69,7 +69,7 @@ describe('text with markup characters', () => {
   });
 
   it("stays text in History's head", () => {
-    const host = drawn(renderHistory(null, null, AT, { key: 'gh 1', title: tricky('ticket'), sourceKind: null, sourceIcon: undefined, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' }));
+    const host = drawn(renderHistory(null, null, AT, { key: 'gh 1', title: tricky('ticket'), sourceKind: null, sourceIcon: undefined, playbook: null, status: null, needsYou: null, workItemId: 1 }));
 
     expect(host.querySelector('img')).toBeNull();
     expect(host.textContent).toContain(tricky('ticket'));

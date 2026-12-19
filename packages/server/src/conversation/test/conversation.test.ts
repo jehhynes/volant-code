@@ -467,6 +467,38 @@ describe('ConversationService', () => {
     expect(service.state({ workItemId: s2.workItemId, sessionId: 's2b' } as never)).toMatchObject({ headline: 'fixing tests', stale: 'session' });
   });
 
+  it("pins the work item's newest state from a session that is not a child, whichever session the page shows", async () => {
+    const { service, transcript, reply, open, store, scopes } = setup();
+    const s2 = store.sessions.session('s2')!;
+    const at = (sessionId: string) => ({ workItemId: s2.workItemId, sessionId }) as never;
+
+    store.sessions.insertSession({ ...s2, id: 'c2', nativeSessionId: 'nc2', shortId: null, kind: 'child', parentId: 's2', startedAt: s2.startedAt + 1, endedAt: null });
+    // A child's state never stands for the work item: alone it pins nothing, and the older state of an earlier parent outranks it.
+    store.conversations.setState({ id: 'child-1', sessionId: 'c2', workItemId: s2.workItemId, replyId: null, at: NOW - 60_000, headline: 'child work' });
+    expect(service.state(at('c2'))).toBeNull();
+    // An earlier parent session, with its own state.
+    store.sessions.insertSession({ ...s2, id: 's1b', nativeSessionId: 'n1b', shortId: null, state: 'ended', startedAt: s2.startedAt - 10, currentAt: s2.currentAt! - 10 });
+    store.conversations.setState({ id: 'early', sessionId: 's1b', workItemId: s2.workItemId, replyId: null, at: NOW - 120_000, headline: 'early work' });
+    expect(service.state(at('c2'))).toMatchObject({ sessionId: 's1b', headline: 'early work', stale: 'session' });
+    expect(service.state(at('s2'))).toMatchObject({ sessionId: 's1b', headline: 'early work' });
+
+    // A page showing the child hears the parent's state, read from its reply, before any other change refreshes it.
+    const mine = open(2);
+
+    expect(scopes.select(mine.key, s2.workItemId, 'c2')).toBe(true);
+    expect(scopes.scope(mine.key)?.sessionId).toBe('c2');
+    store.sessions.updateSession('s2', { state: 'running' });
+    transcript('D:/w12', 'n2', [reply('a1', 'Working.\n[state]\nparent work')]);
+    await service.poll();
+    expect(mine.frames.filter((frame) => frame.type === 'state').map((frame) => frame['state'])).toMatchObject([{ sessionId: 's2', headline: 'parent work', stale: null }]);
+    expect(service.state(at('c2'))).toMatchObject({ sessionId: 's2', headline: 'parent work' });
+
+    // The earlier parent with its older state shows the same state; once it is current again, the newer state stays, as the last state.
+    expect(service.state(at('s1b'))).toMatchObject({ sessionId: 's2', headline: 'parent work', stale: null });
+    store.sessions.updateSession('s1b', { currentAt: s2.currentAt! + 100 });
+    expect(service.state(at('s1b'))).toMatchObject({ sessionId: 's2', headline: 'parent work', stale: 'session' });
+  });
+
   describe('a transcript more than one bounded read behind', () => {
     const replies = (reply: (uuid: string, text: string) => string, count: number, from = 0) => Array.from({ length: count }, (_, n) => reply(`r${from + n}`, `Reply ${from + n}, ${'padding '.repeat(10)}`));
 

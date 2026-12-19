@@ -71,7 +71,7 @@ const view = (patch: Partial<HistoryView> = {}): HistoryView => ({
 });
 const open = (patch: Partial<HistoryOpen> = {}): HistoryOpen => ({ ticketId: 77, key: 'gh 77', view: view(), categories: CATEGORIES, error: null, ui: { ...EMPTY_HISTORY_UI }, ...patch });
 
-const HEAD: HistoryHead = { key: 'gh 77', title: 'Inbox badge from the row', sourceKind: 'github', sourceIcon: GITHUB_ICON, playbook: 'dev:build', status: 'Running', needsYou: null, workItemId: 1, sessionId: 's1' };
+const HEAD: HistoryHead = { key: 'gh 77', title: 'Inbox badge from the row', sourceKind: 'github', sourceIcon: GITHUB_ICON, playbook: 'dev:build', status: 'Running', needsYou: null, workItemId: 1 };
 const pinned = (patch: Partial<StateView> = {}): StateView => ({ id: 'st-1', sessionId: 's1', at: T0 - 4 * MINUTE, headline: '2/5 fixing tests', stale: null, shortId: 'abc12345', endedAt: null, ...patch });
 const draw = (o: HistoryOpen | null, state: StateView | null = null, head: Partial<HistoryHead> = {}, now = T0 + 25 * 60 * MINUTE, local = true): HTMLElement => {
   const root = document.createElement('div');
@@ -143,7 +143,7 @@ describe("the page's History", () => {
     expect(root.querySelector('.hist-now')?.closest('.hist-group')?.getAttribute('data-section')).toBe('w1');
   });
 
-  it('pins the state at the head of the open work item\'s timeline: Now, as of the last turn, the last state, or another session\'s', () => {
+  it('pins the state at the head of the open work item\'s timeline: Now, as of the last turn, or the last state', () => {
     let root = draw(open(), pinned(), {}, T0);
     const now = root.querySelector('.hist-now')!;
 
@@ -158,8 +158,9 @@ describe("the page's History", () => {
     expect(root.querySelector('.hist-now')?.className).toBe('hist-now stale');
     expect(root.querySelector('.hist-now-label')?.textContent).toBe('Last state');
     expect(root.querySelector('.hist-now-sub')?.textContent).toBe('Session abc12345 ended 9:30 AM · state from 4 min ago');
+    // Another session's state reads as any state: the sub line never depends on the session the page shows.
     root = draw(open(), pinned({ sessionId: 's0', shortId: '7c21', stale: 'session' }), {}, T0);
-    expect(root.querySelector('.hist-now-sub')?.textContent).toBe('From session 7c21 · 4 min ago');
+    expect(root.querySelector('.hist-now-sub')?.textContent).toBe('State from session 7c21 · 4 min ago');
     root = draw(open(), pinned({ sessionId: null, shortId: null, stale: 'session' }), {}, T0);
     expect(root.querySelector('.hist-now-sub')?.textContent).toBe('State from 4 min ago');
   });

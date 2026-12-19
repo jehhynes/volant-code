@@ -66,7 +66,7 @@ export const HistoryActionsContext = handlersContext<HistoryActions>('History');
 
 /**
  * What the page knows of the open work item before History loads, so the head shows at once: the key, title, source and playbook from its row
- * and scope, its mark as the status, whether it waits on the operator (`needsYou`), and the scoped work item and session.
+ * and scope, its mark as the status, whether it waits on the operator (`needsYou`), and the scoped work item.
  */
 export interface HistoryHead {
   key: string;
@@ -78,7 +78,6 @@ export interface HistoryHead {
   status: string | null;
   needsYou: string | null;
   workItemId: number | null;
-  sessionId: string | null;
 }
 
 /** More consecutive session state changes than this collapse into one row. */
@@ -459,10 +458,10 @@ function Items({ items, ui, pinned, local }: { items: Item[]; ui: HistoryUi; pin
 }
 
 /**
- * The pinned state, the head of the timeline's rail: Now while its session is the work item's latest, Last state once a newer
- * session started or with none; another session's names it. Its box spans the timeline, its time and dot on the rail.
+ * The pinned state, the head of the timeline's rail: the work item's, whichever session the page shows. Now while its session is the work
+ * item's latest, Last state once a newer session started or with none. Its box spans the timeline, its time and dot on the rail.
  */
-function Pinned({ state, head, now }: { state: StateView | null; head: HistoryHead; now: number }) {
+function Pinned({ state, now }: { state: StateView | null; now: number }) {
   if (state === null) {
     return (
       <li class="hist-now empty" key="now">
@@ -481,15 +480,12 @@ function Pinned({ state, head, now }: { state: StateView | null; head: HistoryHe
 
   const label = state.stale === 'session' ? 'Last state' : 'Now';
   const short = state.shortId ?? null;
-  const other = state.sessionId !== null && head.sessionId !== null && state.sessionId !== head.sessionId;
   const sub =
     state.sessionId === null
       ? `State from ${ago(state.at, now)}`
-      : other
-        ? `From session ${short ?? 'another session'} · ${ago(state.at, now)}`
-        : state.stale === 'session' && state.endedAt != null
-          ? `Session ${short ?? ''} ended ${timeAt(state.endedAt, now)} · state from ${ago(state.at, now)}`.replace('Session  ended', 'The session ended')
-          : `State from session ${short ?? ''} · ${ago(state.at, now)}`.replace('session  ·', 'the session ·');
+      : state.stale === 'session' && state.endedAt != null
+        ? `Session ${short ?? ''} ended ${timeAt(state.endedAt, now)} · state from ${ago(state.at, now)}`.replace('Session  ended', 'The session ended')
+        : `State from session ${short ?? ''} · ${ago(state.at, now)}`.replace('session  ·', 'the session ·');
 
   return (
     <li
@@ -647,7 +643,7 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
   const key = view?.key ?? open?.key ?? head.key;
   const title = view?.title ?? head.title;
   // A pool ticket has no work item, so no state.
-  const pinned = head.workItemId === null ? null : <Pinned state={state} head={head} now={now} />;
+  const pinned = head.workItemId === null ? null : <Pinned state={state} now={now} />;
   const pill =
     head.needsYou !== null ? (
       <span class="hist-pill tone-warning hist-needs-you">

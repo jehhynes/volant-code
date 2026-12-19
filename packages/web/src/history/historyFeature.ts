@@ -79,7 +79,6 @@ export function historyFeature({ store, post, signal, now, sheetHost }: HistoryP
       status: row?.mark?.title ?? null,
       needsYou: needsYou(row),
       workItemId: scope?.workItemId ?? row?.workItemId ?? null,
-      sessionId: scope?.sessionId ?? null,
     };
   };
 

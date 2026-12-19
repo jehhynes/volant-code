@@ -85,8 +85,8 @@ export type ReplyView = { type: 'reply'; provisional: boolean; unread: boolean; 
 export type ItemView = MessageView | ReplyView;
 
 /**
- * The state History shows at its top: the scoped session's latest, else its work item's latest from another session or
- * the migration. `stale` is `'session'` once a newer session of its work item started (`stateStale`).
+ * The state History shows at its top: its work item's latest from a session that is not a child, or the migration, whichever session the
+ * page shows. `stale` is `'session'` once a newer session of its work item started (`stateStale`).
  */
 export interface StateView {
   id: string;
@@ -895,7 +895,8 @@ export class ConversationService {
   #changed(sessionId: string, change: ConversationChange, also?: string, extra: { giveBack?: true } = {}): void {
     if (this.#closed) return;
     if (change.type === 'state') {
-      this.#stateChanged(this.deps.pageScopes.showing(sessionId));
+      // History pins the work item's state, so every page on the work item hears it, whichever of its sessions shows.
+      this.#stateChanged(change.state.workItemId === null ? [] : this.deps.pageScopes.listing(change.state.workItemId));
       // The list row shows the work item's state.
       this.deps.stateAdded?.();
       return;
@@ -1286,11 +1287,11 @@ export class ConversationService {
   }
 
   /**
-   * The state of a window's scope: its current session's latest, else its work item's latest from another session or
-   * the migration; else null.
+   * The state of a window's scope: its work item's latest from a session that is not a child, or the migration, whichever session the scope
+   * shows; else null. A child's state is the child's own and never stands for the work item.
    */
   state(scope: PageScope): StateView | null {
-    const latest = (scope.sessionId === null ? null : this.deps.conversations.latestState(scope.sessionId)) ?? (scope.workItemId === null ? null : this.deps.conversations.workItemState(scope.workItemId));
+    const latest = scope.workItemId === null ? null : this.deps.conversations.workItemState(scope.workItemId);
 
     const session = latest === null || latest.sessionId === null ? null : this.deps.sessions.session(latest.sessionId);
     const newest = session === null ? null : (this.deps.sessions.sessionsFor(session.workItemId).at(-1)?.id ?? null);

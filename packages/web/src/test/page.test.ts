@@ -22,7 +22,7 @@ import { artifact, GITHUB_ICON, listGroup, listRow, message, NOTHING, HARNESSES,
 import { stylesheet } from './css.js';
 
 /** History with no ticket History: the head and the pinned state alone. */
-const renderState = (state: StateView | null, now: number) => renderHistory(null, state, now, { key: 'gh 1', title: 'Fix it', sourceKind: null, sourceIcon: undefined, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' });
+const renderState = (state: StateView | null, now: number) => renderHistory(null, state, now, { key: 'gh 1', title: 'Fix it', sourceKind: null, sourceIcon: undefined, playbook: null, status: null, needsYou: null, workItemId: 1 });
 
 
 

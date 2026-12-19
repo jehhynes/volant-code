@@ -42,7 +42,7 @@ const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it'
 const workState = (patch: Partial<StateView> = {}): StateView => ({ id: 'st-1', sessionId: 's', at: AT, headline: 'Done', stale: null, ...patch });
 const state = (patch: Partial<Shown> = {}): Shown => ({ ...NOTHING, connected: true, scope, session: session({ harness: 'codex' } as Partial<SessionView>), ...patch });
 
-const HISTORY_HEAD: HistoryHead = { key: 'gh 1', title: 'Fix it', sourceKind: null, sourceIcon: undefined, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' };
+const HISTORY_HEAD: HistoryHead = { key: 'gh 1', title: 'Fix it', sourceKind: null, sourceIcon: undefined, playbook: null, status: null, needsYou: null, workItemId: 1 };
 
 describe('HTML from the shared renderers', () => {
   it('is found when a part draws it as text', () => {
