@@ -297,6 +297,12 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     }
   };
 
+  /** Binds the checked projects where not yet taken, sending again after a refusal; why the environment at `address` refused them, else null. */
+  const boundAt = async (address: string): Promise<string | null> => {
+    bindProjects();
+    return (await binding.get(address)) ?? null;
+  };
+
   signal.addEventListener('abort', listed.subscribe(bindProjects));
   signal.addEventListener('abort', environments.subscribe(bindProjects));
   const settingsShown = webSettings(store);
@@ -334,9 +340,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
       // A new stream's key is bound first, so the select is checked against the project the page shows, not the first project; a refused
       // bind opens nothing, which a select under the first project could.
-      bindProjects();
-
-      const unbound = (await binding.get(client.environment.address)) ?? null;
+      const unbound = await boundAt(client.environment.address);
 
       if (unbound !== null) {
         return { status: 0, error: unbound };
@@ -706,7 +710,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     // Each environment's repositories, and each project's schedules from its managing environment, which only it runs.
     list: {
       checked: () => listed.checked(),
-      lookOf: (project) => listed.lookOf(project),
+      projects: () => listed.projects(),
+      show: (project) => showProjects(() => listed.toggle(project)),
       headerOf: (address) => listed.headerOf(address),
       schedules: (project) => (listed.get().header?.schedules ?? []).filter((one) => (one.project ?? listed.checked()[0]) === project),
     },
@@ -718,6 +723,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
         return { post: postOf(project), address: client.environment.own ? null : client.environment.address, name: environmentName(client.environment) };
       },
+      bound: boundAt,
     },
     own: () => own.environment.address,
     selecting,

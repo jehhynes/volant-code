@@ -1,7 +1,7 @@
 // The list header's New session: a composer draft of the `new-work-item` kind (kindDrafts.ts), shown in the conversation's place while the
 // `newSessionCover` slice names it; its text goes when it closes, its project, environment, folder, model choice and schedule stay for this page
-// only (operator decision 2026-12-12). Its chips (newSessionChips.tsx) choose the project while several are checked, which starts empty,
-// the environment, the folder, the harness and model, and Run as with each schedule's Run now; its button starts an interactive session or runs the schedule. The `newSession` slice holds the shown draft's choices and what its environment listed for it, and the
+// only (operator decision 2026-12-12). Its chips (newSessionChips.tsx) choose the project while the page reaches several, preset to the one
+// checked, else empty, a pick of an unchecked one checking it (operator decision 2026-12-19); the environment, the folder, the harness and model, and Run as with each schedule's Run now; its button starts an interactive session or runs the schedule. The `newSession` slice holds the shown draft's choices and what its environment listed for it, and the
 // folder browser over it; only this module writes it and the cover.
 import { launchedId } from '@volant/domain/harnesses/models';
 import type { ModelPreference } from '@volant/shared/models';
@@ -82,7 +82,7 @@ export interface NewSessionListed {
 
 /** The shown draft: its kept choices, and what its environment listed for it. */
 export interface NewSessionForm {
-  /** The project the Project chip chose while several are checked; null until one is chosen. */
+  /** The project the Project chip chose, which holds while it is checked; null until one is chosen. */
   readonly project: string | null;
   /** The environment it starts in, by address; null for the project's first. */
   readonly environment: string | null;
@@ -101,9 +101,11 @@ export interface NewSessionForm {
   readonly notice: string | null;
   /** Why the environment's harnesses or folders were not read, which Retry reads again; null while they are, or were. */
   readonly failed: string | null;
+  /** The project and environment a send was last refused in, whose refusal shows only while the draft is still there. */
+  readonly refusedIn: string | null;
 }
 
-const BLANK: NewSessionForm = { project: null, environment: null, folder: '', folderError: null, choice: {}, schedule: '', places: null, listed: null, browser: null, notice: null, failed: null };
+const BLANK: NewSessionForm = { project: null, environment: null, folder: '', folderError: null, choice: {}, schedule: '', places: null, listed: null, browser: null, notice: null, failed: null, refusedIn: null };
 const NO_PLACES: FolderPlaces = { recent: [], repos: [], worktrees: [], computer: [] };
 
 /** The choices of the draft that this page remembers: kept in the page only, never on the device (operator decision 2026-12-12). */
@@ -177,15 +179,28 @@ export interface NewSessionPlace {
 export interface NewSessionOwners {
   readonly cover: NewSessionCover;
   /**
-   * The checked projects' keys and a project's name; the header of the environment at an address; a project's schedules, from its managing
-   * environment's header.
+   * The checked projects' keys and every project the page reaches; checks a project in the list's filter; the header of the environment at an
+   * address; a project's schedules, from its managing environment's header.
    */
-  readonly list: { checked(): readonly string[]; lookOf(project: string): ProjectLook; headerOf(address: string): PageHeader | null; schedules(project: string): PageHeader['schedules'] };
+  readonly list: {
+    checked(): readonly string[];
+    projects(): readonly ProjectLook[];
+    show(project: string): void;
+    headerOf(address: string): PageHeader | null;
+    schedules(project: string): PageHeader['schedules'];
+  };
   /**
    * The environments of a project the page can send commands to, the page's own first (of every checked project for null); the commands of one
-   * by its address, null when the page no longer reaches it; and a project's managing environment, which alone runs its schedules.
+   * by its address, null when the page no longer reaches it; a project's managing environment, which alone runs its schedules; and, once the
+   * environment at an address took the checked projects (`page-projects`), why it refused them, else null, as the server refuses a project
+   * the page does not show.
    */
-  readonly where: { places(project: string | null): readonly NewSessionPlace[]; post(address: string): Post | null; manager(project: string): { post: Post; address: string | null; name: string } };
+  readonly where: {
+    places(project: string | null): readonly NewSessionPlace[];
+    post(address: string): Post | null;
+    manager(project: string): { post: Post; address: string | null; name: string };
+    bound(address: string): Promise<string | null>;
+  };
   readonly selecting: Pick<SelectCommands, 'select'>;
   /** The page's own environment's address, which `select` names as null. */
   own(): string;
@@ -252,6 +267,8 @@ export function newSession(store: Store, owners: NewSessionOwners) {
   };
   /** The `project` field a request names: none for a project of an environment of an earlier build or one with no project (`@`), the page's own there. */
   const inProject = (project: string | null): { project?: string } => (project === null || project.startsWith('@') ? {} : { project });
+  /** The change of environment or project of the read that failed, which Retry carries, so its harness still gives way. */
+  let retryMoved: { label: string } | null = null;
   /** The project the shown draft's lists were read for, so a change of the checked projects reads them again. */
   let readFor: string | null = null;
   /** The address the draft starts in: the one chosen, else the project's first. */
@@ -290,6 +307,8 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const form = slice.get();
     const mine = ++reads;
 
+    retryMoved = moved;
+
     folderCheck++;
     stopCheck();
 
@@ -311,6 +330,15 @@ export function newSession(store: Store, owners: NewSessionOwners) {
 
     if (post === null) {
       update({ listed: { harnesses: [], lists: {}, defaults: {}, warnings: {}, unavailable: {}, base: '', baseNote: null, error: `${nameOf(address)} is not reached now. Choose another environment.` }, places: NO_PLACES });
+      return;
+    }
+
+    const unbound = await where.bound(address);
+
+    if (mine !== reads || slice.get() === null) return;
+    // A refused bind shows as a list not read, whose Retry binds again.
+    if (unbound !== null) {
+      update({ places: null, listed: null, failed: unbound });
       return;
     }
 
@@ -439,6 +467,10 @@ export function newSession(store: Store, owners: NewSessionOwners) {
 
     if (!scheduled && post === null) return { refused: `${nameOf(address)} is not reached now.` };
 
+    const unbound = await where.bound(scheduled ? (manager.address ?? owners.own()) : address);
+
+    if (unbound !== null) return { refused: unbound };
+
     const harness = harnessOf(form);
     const message = text.trim();
     const { model, effort, speed } = form.choice;
@@ -495,7 +527,13 @@ export function newSession(store: Store, owners: NewSessionOwners) {
 
       return form !== null && (form.schedule !== '' || (form.listed !== null && form.places !== null)) && problem(form) === null;
     },
-    send,
+    send: async (draft, text, dictated, files) => {
+      const where = ((form) => `${projectOf(form)}\n${addressOf(form)}`)(slice.get()!);
+      const outcome = await send(draft, text, dictated, files);
+
+      if ('refused' in outcome && slice.get() !== null) update({ refusedIn: where });
+      return outcome;
+    },
     dropsOnLeave: true,
     opened() {
       // Choices made in another project than the draft's now keep only the harness.
@@ -527,8 +565,8 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     places: (): readonly NewSessionPlace[] => (slice.get() === null ? [] : where.places(projectOf(slice.get()!))),
     addressOf,
     nameOf,
-    /** The projects the Project chip offers, the checked ones, while several are checked; none otherwise. */
-    projects: (): readonly ProjectLook[] => (list.checked().length < 2 ? [] : list.checked().map((key) => list.lookOf(key))),
+    /** The projects the Project chip offers, every one the page reaches, while it reaches several; none otherwise. */
+    projects: (): readonly ProjectLook[] => (list.projects().length < 2 ? [] : list.projects()),
     projectOf,
     /** The managing environment of the draft's project, which runs its schedules; null before a project is chosen. */
     manager: () => ((project) => (project === null ? null : where.manager(project)))(slice.get() === null ? null : projectOf(slice.get()!)),
@@ -537,16 +575,20 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     schedules: () => schedulesOf(slice.get() === null ? null : projectOf(slice.get()!)),
     /**
      * The Project chip's choice: the message stays; the environment goes back to that project's first, its folders and schedules are read again,
-     * and the harness chosen stays where that environment offers it.
+     * and the harness chosen stays where that environment offers it. An unchecked project is checked, so the server takes it and the list
+     * shows the work.
      */
     chooseProject: (project: string): void => {
       const form = slice.get();
 
-      if (form === null || form.project === project) return;
+      if (form === null || projectOf(form) === project) return;
 
       const harness = form.choice.harness;
 
       choose({ project, environment: where.places(project)[0]?.address ?? owners.own(), folder: '', schedule: '', listed: null, places: null, folderError: null, notice: null });
+      // The read below follows the pick, so the change of checked projects it makes reads nothing itself (`projectsChanged`).
+      readFor = project;
+      if (!list.checked().includes(project)) list.show(project);
       void read({ label: form.listed?.harnesses.find((one) => one.id === harness)?.label ?? harness ?? '' });
     },
     /**
@@ -580,8 +622,10 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       choose({ environment: address, folder: '', listed: null, places: null, folderError: null, notice: null });
       void read({ label: form.listed?.harnesses.find((one) => one.id === harness)?.label ?? harness ?? '' });
     },
+    /** Why the last send was refused, while the draft is still in the project and environment it was refused in; else null. */
+    refusal: (form: NewSessionForm, draft: ShownDraft): string | null => (form.refusedIn === `${projectOf(form)}\n${addressOf(form)}` ? draft.error : null),
     /** Retry: reads the environment's harnesses and folders again. */
-    retry: (): void => void read(),
+    retry: (): void => void read(retryMoved),
     /** A folder chosen or typed: the server checks it. */
     chooseFolder: (folder: string): void => {
       choose({ folder: folder.trim(), folderError: null });

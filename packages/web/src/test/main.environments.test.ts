@@ -712,6 +712,89 @@ describe('a page that reaches two environments', () => {
       await click('[data-action="list-new-session"]');
       await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('acme-app'));
       expect(posts.filter((one) => one.url.endsWith('/page-folders')).map((one) => [one.url, one.body['project']]).at(-1)).toEqual(['/v1/conversation/page-folders', 'acme']);
+
+      // The chip shows ACME, and Contoso, the earlier pick, can be picked again.
+      expect(root.querySelector('#composer [data-action="new-project"]')?.textContent).toBe('ACACME');
+      await click('#composer [data-action="new-project"]');
+      await click('.start-choice-menu [data-value="contoso"]');
+      await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('contoso-app'));
+      page.close();
+    });
+
+    it('shows the Project chip preset to the one project checked, and a pick of another checks it and reads its folders once its environment took it', async () => {
+      const { page, own, laptop } = await start();
+      const gpt = { harness: 'codex', id: 'gpt-9', label: 'GPT 9', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' };
+      const harnesses = (ids: string[]) => ({ status: 200, body: { defaultHarness: ids[0], harnesses: ids.map((id) => ({ id, label: id === 'claude' ? 'Claude' : 'Codex', icon: id })), models: {}, modelChoices: {}, modes: {}, lists: ids.includes('codex') ? { codex: { providers: [], models: [gpt] } } : {}, defaults: {}, unavailable: ids.includes('codex') ? {} : { codex: 'Codex is not installed.' } } });
+      const places = (folder: string) => ({ status: 200, body: { recent: [], repos: [{ name: folder.split('/').at(-1), folder }], worktrees: [], computer: [] } });
+
+      answer = (url) =>
+        url === '/v1/conversation/harnesses' ? Promise.resolve(harnesses(['claude', 'codex']))
+        : url === `${LAPTOP}/v1/conversation/harnesses` ? Promise.resolve(harnesses(['claude']))
+        : url === '/v1/conversation/page-new-session' ? Promise.resolve({ status: 409, body: { error: 'This computer is busy.' } })
+        : url === `${LAPTOP}/v1/conversation/page-folders` ? Promise.resolve(places('/home/me/contoso-app'))
+        : url === '/v1/conversation/page-folders' ? Promise.resolve(places('D:/git/acme-app'))
+        : url === `${LAPTOP}/v1/conversation/page-new-session` ? Promise.resolve({ status: 200, body: { workItemId: 9, folder: '/home/me/contoso-app' } })
+        : undefined;
+      await twoProjects(own, laptop);
+      // Show ACME alone; the laptop, bound to ACME, then lists no Contoso schedule.
+      await click('[data-action="list-search"]');
+      await click('[data-action="project-select"]');
+      await click('.project-menu [data-action="project-check"][data-value="contoso"]');
+      act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [], header: header('acme'), projects: catalog, scope: null }));
+      await click('[data-action="list-new-session"]');
+      await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('acme-app'));
+      expect(root.querySelector('#panel [data-action="new-project-pick"]')).toBeNull();
+      expect(root.querySelector('#composer [data-action="new-project"]')?.textContent).toBe('ACACME');
+      // Codex, which the laptop does not offer, and a Start this computer refuses.
+      await click('#composer [data-action="model-picker"]');
+      await click('.mp-rail [data-harness="codex"]');
+      await click('.mp-row[data-model="gpt-9"]');
+      await click('#composer .send');
+      await vi.waitFor(() => expect(root.querySelector('#note .new-session-note')?.textContent).toContain('This computer is busy.'));
+
+      // The laptop first refuses the bind, then holds its answer.
+      const before = answer;
+      let refuse = true;
+      let release: (() => void) | undefined;
+
+      answer = (url) =>
+        url === `${LAPTOP}/v1/conversation/page-projects`
+          ? refuse
+            ? Promise.resolve({ status: 403, body: { error: 'Contoso is not here.' } })
+            : new Promise((done) => (release = () => done({ status: 200, body: { projects: ['acme', 'contoso'] } })))
+          : before(url);
+      const laptopFolders = () => posts.filter((one) => one.url === `${LAPTOP}/v1/conversation/page-folders` && one.body['path'] === null).map((one) => one.body['project']);
+
+      await click('#composer [data-action="new-project"]');
+      expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(['ACACME', 'COContoso']);
+      await click('.start-choice-menu [data-value="contoso"]');
+      // Contoso is checked; the refused bind reads nothing there and says why, over the refused Start, with Retry.
+      await vi.waitFor(() => expect(root.querySelector('[data-action="new-retry"]')).not.toBeNull());
+      expect(root.querySelector('[data-action="project-select"]')?.textContent).toBe('All projects');
+      expect(root.querySelector('#note .new-session-note')?.textContent).toContain('Contoso is not here.');
+      expect(laptopFolders()).toEqual([]);
+      expect(root.querySelector<HTMLButtonElement>('#composer .send')!.disabled).toBe(true);
+
+      refuse = false;
+      await click('[data-action="new-retry"]');
+      await vi.waitFor(() => expect(release).toBeDefined());
+      expect(laptopFolders()).toEqual([]);
+      act(() => release!());
+      await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('contoso-app'));
+      expect(laptopFolders()).toEqual(['contoso']);
+      // This computer's refusal no longer shows: the laptop's own notice does.
+      expect(root.querySelector('#note .new-session-note:last-child .session-note-text')?.textContent).toBe('laptop does not offer Codex. Codex is not installed. Using Claude instead.');
+
+      // Contoso's schedule comes with the laptop's list once it shows Contoso.
+      act(() =>
+        laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [], header: { ...header('acme'), schedules: [{ name: 'contoso-nightly', playbook: 'dev:sweep', project: 'contoso' }] }, projects: catalog, scope: null }),
+      );
+      await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-run-as"]')).not.toBeNull());
+
+      // Retry carries the change of project, so Codex, which the laptop does not offer, gives way to Claude.
+      await click('#composer .send');
+      await vi.waitFor(() => expect(posts.filter((one) => one.url === `${LAPTOP}/v1/conversation/page-new-session`).map((one) => [one.body['project'], one.body['harness']])).toEqual([['contoso', 'claude']]));
+      expect(laptopFolders()).toEqual(['contoso']);
       page.close();
     });
   });

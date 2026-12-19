@@ -121,7 +121,7 @@ let focusAfterProjectPick = false;
 
 /**
  * The centered New session stage's heading above the composer outside a phone (hidden on a phone, whose top bar names New session), and the
- * scrollable one-tap project tiles while several projects are checked and none is chosen yet.
+ * scrollable one-tap project tiles, of every project the page reaches, while several projects are checked and none is chosen yet.
  */
 export function NewSessionStage({
   session,
@@ -169,7 +169,7 @@ export function NewSessionStage({
 }
 
 /**
- * The chips once a project is chosen: Project first while several projects are checked, then Environment, Folder and, while the project has
+ * The chips once a project is chosen: Project first while the page reaches several projects, then Environment, Folder and, while the project has
  * schedules, Run as; a schedule's Run now, which runs in the managing environment, leaves Run as alone.
  */
 export function NewSessionChips({ session, form, frozen }: { session: NewSessionApi; form: NewSessionForm; frozen: boolean }) {
@@ -285,14 +285,17 @@ export function NewSessionNote({ session, form, draft }: { session: NewSessionAp
   if (draft.phase === 'sending') return <Note class="new-session-note" icon="loading" spin text={form.schedule === '' ? 'Starting…' : 'Running…'} />;
   if (draft.phase === 'unknown') return <Note class="new-session-note" icon="warning" tone="attention" text={draft.error ?? 'No answer: it may have been made.'} />;
 
-  const problem = draft.error ?? (form.schedule === '' ? form.failed : null) ?? (session.problem(form) || null);
+  const failed = form.schedule === '' ? form.failed : null;
+  // A list read failed after a refused send, and a refusal in another project or environment no longer applies, so neither hides the draft's
+  // own failure, problems and warnings.
+  const problem = failed ?? session.refusal(form, draft) ?? (session.problem(form) || null);
   const reading = chosen && form.schedule === '' && form.listed === null && form.failed === null;
   // A schedule runs in its own way, so the harness's warning is not for it.
   const warning = problem === null && !reading && form.schedule === '' ? session.warning(form) : null;
 
   return (problem ?? warning) === null ? null : (
     <Note class="new-session-note" icon="warning" tone="attention" text={problem ?? warning}>
-      {form.failed !== null && form.schedule === '' && draft.error === null ? (
+      {failed !== null ? (
         <button type="button" class="session-resume" data-action="new-retry" onClick={() => session.retry()}>
           Retry
         </button>
