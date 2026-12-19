@@ -6,7 +6,8 @@
   & > .codicon-chevron-down { flex: none; margin-left: auto; font-size: var(--vc-icon-small); color: var(--vc-muted); }
   & > .mp-mark { flex: none; color: var(--harness-color, var(--vc-foreground)); }
 }
-.mp-closed-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-closed-text { min-width: 0; }
+.mp-closed-text:not(.part-line) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-levels, .mp-in { color: var(--vc-muted); }
 /* The composer's chip: the harness's mark and plain text, with no border, fill or chevron; it keeps a bar dropdown's size and touch target. Hover takes the toolbar's hover fill, and the shared open fill (menu.css) a press and
    its open menu or sheet; each brightens all its text, as the paper clip's hover does. */
@@ -31,6 +32,8 @@
 }
 /* Bypass permissions, the one mode the closed chip shows: a shield with an exclamation mark, also on the bar's button and its flyout row. */
 .mp-bypass { flex: none; display: inline-flex; color: var(--vc-warning); }
+/* The chip's shield and warning after its effort and speed (.part-line), an icon's width apart from them. */
+.mp-chip-field .mp-levels > :is(.mp-bypass, .mp-warn) { margin-inline-start: var(--vc-gap-icon); font-size: var(--vc-icon); }
 .mp-shield { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 /* A field that opens nothing, as an earlier session's model: its text alone. */
 .mp-label { cursor: default; }

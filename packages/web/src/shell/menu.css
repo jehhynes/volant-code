@@ -46,6 +46,17 @@
 /* Its chevron, which points down, points up while what it opens shows: the glyph of codicon-chevron-up, so the chevron keeps its box. */
 :is(button, [role="button"])[aria-haspopup][aria-expanded="true"]:not(.menu-row) > .codicon-chevron-down::before { content: "\eab7"; }
 @media (hover: hover) { .quiet-chip:hover { background: var(--vc-toolbar-hover); } }
+/* A label of a main part and a smaller muted secondary part, such as "Opus 5.5" and "High · Fast": on one line while both fit whole, else the
+   secondary part wraps under the main one, as the header's session picker shows the session under the work item's title. The " · " that
+   leads the secondary part (.part-dot) sits in the main part's end margin; on its own line it lies past the label's start edge, which clips
+   sideways only, out of view. Each line is an icon tall, so two fill a 28 px chip and an icon in the secondary part fits its line; each
+   .part-text shortens with an ellipsis. */
+.part-line { --vc-part-dot: calc(var(--vc-space) * 3); display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0; overflow-x: clip; line-height: var(--vc-icon);
+  & > :first-child { margin-inline-end: var(--vc-part-dot); }
+  & > :not(:first-child) { display: flex; align-items: center; min-width: 0; margin-inline-start: calc(-1 * var(--vc-part-dot)); color: var(--vc-muted); font-size: var(--vc-text-caption); }
+  & .part-dot { flex: none; width: var(--vc-part-dot); text-align: center; }
+  & .part-text { min-width: 0; overflow-x: clip; text-overflow: ellipsis; white-space: nowrap; }
+}
 /* A bar's dropdown, every button in a bar that opens a menu or the tree (the worktree chip, Go to, the range, Filters, the log's source): 28 px with a
    mouse, 34 px drawn inside a 44 px target on touch, 13 px text, a muted icon and chevron, and the one border a bar's buttons have, so a
    border means "opens a menu". `.on` marks a filter that hides something, its count after the name. */

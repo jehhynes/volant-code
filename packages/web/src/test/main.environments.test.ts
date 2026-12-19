@@ -125,7 +125,7 @@ describe('a page that reaches two environments', () => {
   const place = (): [string | null, string[]] | null => {
     const chip = root.querySelector('#composer .place-chip');
 
-    return chip === null ? null : [chip.querySelector('.machine-icon')?.getAttribute('data-icon') ?? null, [...chip.querySelectorAll('.place-label')].map((one) => one.textContent ?? '')];
+    return chip === null ? null : [chip.querySelector('.machine-icon')?.getAttribute('data-icon') ?? null, [...chip.querySelectorAll('.place-label > span')].map((one) => one.textContent ?? '')];
   };
 
   it("names the shown work item's environment in the composer, with its icon, and follows the work item shown", async () => {
@@ -606,7 +606,7 @@ describe('a page that reaches two environments', () => {
       await twoProjects(own, laptop);
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'ACME work');
-      expect(place()?.[1]).toEqual([OWN_NAME, 'ACME']);
+      expect(place()?.[1]).toEqual([OWN_NAME, ' · ACME']);
 
       // The conversation stays open while Contoso is unchecked: both environments still run ACME, so the environment stays named.
       await click('[data-action="list-search"]');

@@ -88,11 +88,12 @@ describe('PlaceChip', () => {
     });
   });
 
-  it("draws the environment's icon and the two labels, with no project tile and no chevron, named for both", () => {
+  it("draws the environment's icon and one label of both names, with no project tile and no chevron, named for both", () => {
     const chip = draw(view()).querySelector<HTMLButtonElement>('button.place-chip')!;
 
     expect(chip.querySelector('.machine-icon')!.getAttribute('data-icon')).toBe('laptop');
-    expect([...chip.querySelectorAll('.place-label')].map((one) => [one.className, one.textContent])).toEqual([['place-label place-environment', 'studio-laptop'], ['place-label place-project', 'ACME Storefront']]);
+    expect([...chip.querySelectorAll('.place-label > span')].map((one) => [one.className, one.textContent])).toEqual([['place-environment part-text', 'studio-laptop'], ['place-project', ' · ACME Storefront']]);
+    expect(chip.querySelectorAll('.place-label')).toHaveLength(1);
     expect(chip.querySelector('.project-tile, .codicon-chevron-down')).toBeNull();
     expect([chip.getAttribute('aria-label'), chip.getAttribute('aria-haspopup'), chip.getAttribute('aria-expanded')]).toEqual(['Runs in studio-laptop · ACME Storefront', 'dialog', 'false']);
   });
@@ -100,7 +101,7 @@ describe('PlaceChip', () => {
   it('leaves out the label the page does not name, and names itself by the other', () => {
     const chip = draw(view({ environment: null })).querySelector<HTMLButtonElement>('button.place-chip')!;
 
-    expect([...chip.querySelectorAll('.place-label')].map((one) => one.textContent)).toEqual(['ACME Storefront']);
+    expect([...chip.querySelectorAll('.place-label > span')].map((one) => one.textContent)).toEqual(['ACME Storefront']);
     expect(chip.getAttribute('aria-label')).toBe('Runs in ACME Storefront');
   });
 

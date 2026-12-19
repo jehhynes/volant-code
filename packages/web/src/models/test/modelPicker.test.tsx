@@ -380,15 +380,17 @@ describe("ModelPicker as a running session's chip", () => {
   it('reads a switch that waits as its new model alone, and leads its list with the note the host gives', () => {
     show({ ...chip, note: <span class="waits">Switching from the next turn.</span>, start: { harness: 'claude', model: { id: 'claude-opus-5-5' }, effort: 'low' } });
     expect(field()).toBe('Opus 5.5 · Low');
+    // The model, then the effort as one smaller part that wraps under it where the row is short.
+    expect([...host.querySelectorAll('.mp-chip-field .part-line > *')].map((one) => one.textContent)).toEqual(['Opus 5.5', ' · Low']);
     open();
     expect(host.querySelector('.mp-lead .waits')?.textContent).toBe('Switching from the next turn.');
   });
 
   it('opens while frozen, as during a turn, leading the list with why and taking no pick, with no mark on the closed field', () => {
-    show({ ...chip, frozen: 'These settings can change once this turn ends.', start: { harness: 'claude', model: { id: 'claude-opus-5-5' }, effort: 'high' } });
+    show({ ...chip, frozen: 'Locked until this turn ends or you stop it.', start: { harness: 'claude', model: { id: 'claude-opus-5-5' }, effort: 'high' } });
     expect(field()).toBe('Opus 5.5 · High');
     open();
-    expect(host.querySelector('.mp-frozen')?.textContent).toBe('These settings can change once this turn ends.');
+    expect(host.querySelector('.mp-frozen')?.textContent).toBe('Locked until this turn ends or you stop it.');
     expect(host.querySelector('.mp-row[data-model="claude-sonnet-5"]')?.getAttribute('aria-disabled')).toBe('true');
     click('.mp-row[data-model="claude-sonnet-5"]');
     click(button('Low'));
@@ -400,7 +402,7 @@ describe("ModelPicker as a running session's chip", () => {
     const pick = vi.fn();
     const modes: PermissionSection = { harness: 'claude', choices: [{ value: 'auto', label: 'Auto', icon: 'sparkle' }, { value: 'acceptEdits', label: 'Accept edits', icon: 'edit' }], chosen: 'auto', pick };
 
-    show({ ...chip, permission: modes, frozen: 'These settings can change once this turn ends.' });
+    show({ ...chip, permission: modes, frozen: 'Locked until this turn ends or you stop it.' });
     open();
     // The box is the models' last line, and the bar follows the models.
     expect(host.querySelector('.mp-main')?.lastElementChild?.className).toBe('mp-frozen');
@@ -409,7 +411,7 @@ describe("ModelPicker as a running session's chip", () => {
     click('[data-action="permission-menu"]');
     expect(host.querySelector('.mp-flyout')).toBeNull();
     const codex = host.querySelector('.mp-rail [data-harness="codex"]');
-    expect([codex?.getAttribute('aria-disabled'), codex?.getAttribute('data-tip')]).toEqual(['true', 'These settings can change once this turn ends.']);
+    expect([codex?.getAttribute('aria-disabled'), codex?.getAttribute('data-tip')]).toEqual(['true', 'Locked until this turn ends or you stop it.']);
     click('.mp-rail [data-harness="codex"]');
     expect(title()).toBe('Claude');
     expect([changes, pick.mock.calls]).toEqual([[], []]);
@@ -440,6 +442,8 @@ describe("ModelPicker as a running session's chip", () => {
     show({ ...chip, permission: [claudeModes, codexModes], held: true, start: { harness: 'codex', model: { follow: 'opus' } } });
     expect(host.querySelector('.mp-chip-field.mp-held')).not.toBeNull();
     expect(host.querySelector('.mp-chip-field .mp-bypass')?.getAttribute('aria-label')).toBe('Permission mode: Bypass permissions');
+    // The shield goes with the effort, so it wraps under the model with them and never ends the chip apart from its text.
+    expect(host.querySelector('.mp-chip-field .part-line > .mp-levels > .mp-bypass')).not.toBeNull();
   });
 
   it('keeps one 300 ms timer across label refinements under the same readingKey, and resets only for a new readingKey', () => {

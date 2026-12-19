@@ -1919,7 +1919,7 @@ describe('where a reply goes', () => {
     const { host, composer, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: INHERITS, place });
     const chip = () => host.querySelector<HTMLElement>('.composer-controls .place-chip');
 
-    expect(chip()?.textContent).toBe('studio-laptopACME Storefront');
+    expect(chip()?.textContent).toBe('studio-laptop · ACME Storefront');
     expect(host.querySelector('.composer-controls .context-meter')!.compareDocumentPosition(chip()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(host.querySelector('textarea')!.placeholder).toBe('Message…');
 

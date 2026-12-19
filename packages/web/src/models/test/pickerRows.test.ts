@@ -95,24 +95,24 @@ describe('choiceText', () => {
   };
 
   it('names a followed family by its newest, a pinned ID by its label, and each level it runs at by its label', () => {
-    expect(text({ harness: 'claude', model: { follow: 'opus' }, effort: 'high', speed: 'fast' })).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: 'High · Fast', note: null });
+    expect(text({ harness: 'claude', model: { follow: 'opus' }, effort: 'high', speed: 'fast' })).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: ['High', 'Fast'], note: null });
     // The effort shows always: the model's listed one where none is set, or where the one set does not apply; Standard speed shows nothing.
-    expect(text({ harness: 'claude', model: { follow: 'opus' } })).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: 'Low', note: null });
-    expect(text({ harness: 'claude', model: { follow: 'opus' }, effort: 'max', speed: 'standard' })).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: 'Low', note: null });
-    expect(text({ harness: 'claude', model: { id: 'claude-sonnet-5' }, effort: 'high' })).toEqual({ harness: 'claude', model: 'Sonnet 5', levels: 'High', note: null });
+    expect(text({ harness: 'claude', model: { follow: 'opus' } })).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: ['Low'], note: null });
+    expect(text({ harness: 'claude', model: { follow: 'opus' }, effort: 'max', speed: 'standard' })).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: ['Low'], note: null });
+    expect(text({ harness: 'claude', model: { id: 'claude-sonnet-5' }, effort: 'high' })).toEqual({ harness: 'claude', model: 'Sonnet 5', levels: ['High'], note: null });
     // An alias runs its family's newest, which shows.
-    expect(text({ harness: 'claude', model: { id: 'opus' } })).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: 'Low', note: null });
+    expect(text({ harness: 'claude', model: { id: 'opus' } })).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: ['Low'], note: null });
   });
 
   it('asks for a model while none is chosen, warning once the harness has listed its models', () => {
-    expect(text({ harness: 'codex' })).toEqual({ harness: 'codex', model: 'Choose a model', levels: '', note: 'No model is chosen' });
+    expect(text({ harness: 'codex' })).toEqual({ harness: 'codex', model: 'Choose a model', levels: [], note: 'No model is chosen' });
     expect(choiceText({ harness: 'codex' }, [{ ...codex, list: null }]).note).toBeNull();
   });
 
   it('notes a model its harness does not list, one Models shown hides, and a harness that cannot run', () => {
-    expect(text({ harness: 'claude', model: { id: 'claude-x' } })).toEqual({ harness: 'claude', model: 'claude-x', levels: '', note: 'Not listed by Claude' });
-    expect(text({ harness: 'claude', model: { follow: 'haiku' } })).toEqual({ harness: 'claude', model: 'Newest Haiku', levels: '', note: 'Not listed by Claude' });
-    expect(text({ harness: 'claude', model: { id: 'claude-opus-5-1' } })).toEqual({ harness: 'claude', model: 'Opus 5.1', levels: '', note: 'Not in Models shown' });
+    expect(text({ harness: 'claude', model: { id: 'claude-x' } })).toEqual({ harness: 'claude', model: 'claude-x', levels: [], note: 'Not listed by Claude' });
+    expect(text({ harness: 'claude', model: { follow: 'haiku' } })).toEqual({ harness: 'claude', model: 'Newest Haiku', levels: [], note: 'Not listed by Claude' });
+    expect(text({ harness: 'claude', model: { id: 'claude-opus-5-1' } })).toEqual({ harness: 'claude', model: 'Opus 5.1', levels: [], note: 'Not in Models shown' });
     expect(choiceText({ harness: 'codex', model: { id: 'gpt-6.2' } }, [{ ...codex, unavailable: 'Codex is not installed.' }]).note).toBe('Codex is not installed.');
     // A harness whose list has not been read cannot say.
     expect(choiceText({ harness: 'claude', model: { id: 'claude-x' } }, [{ ...claude, list: null }]).note).toBeNull();

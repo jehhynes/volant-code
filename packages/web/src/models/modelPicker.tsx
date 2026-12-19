@@ -160,20 +160,46 @@ function Closed({ props }: { props: ModelPickerProps }) {
     if (shown.model === undefined && unresolved === undefined) return null;
   }
 
-  return (
+  const levels = unresolved === undefined ? text.levels.join(' · ') : '';
+  const marks = (
     <>
-      <HarnessMark harness={shown.harness} mark={text.harness?.mark} class="harness mp-mark" />
-      <span class="mp-closed-text">
-        {unresolved ?? text.model}
-        {unresolved !== undefined || text.levels === '' ? null : <span class="mp-levels"> · {text.levels}</span>}
-        {variant === 'field' && scope === undefined && text.harness !== undefined ? <span class="mp-in"> in {text.harness.mark.label}</span> : null}
-      </span>
       {bypass === null ? null : (
         <span class="mp-bypass" data-tip={`Permission mode: ${bypass}`} role="img" aria-label={`Permission mode: ${bypass}`}>
           <BypassShield />
         </span>
       )}
       {warning === null ? null : <span class="codicon codicon-warning mp-warn" data-tip={warning} aria-label={warning}></span>}
+    </>
+  );
+
+  // The chip's effort and speed, and its marks with them, wrap under the model where the row is short (.part-line).
+  if (variant === 'chip') {
+    return (
+      <>
+        <HarnessMark harness={shown.harness} mark={text.harness?.mark} class="harness mp-mark" />
+        <span class="mp-closed-text part-line">
+          <span class="part-text">{unresolved ?? text.model}</span>
+          {levels === '' && bypass === null && warning === null ? null : (
+            <span class="mp-levels">
+              {levels === '' ? null : <span class="part-dot"> · </span>}
+              {levels === '' ? null : <span class="part-text">{levels}</span>}
+              {marks}
+            </span>
+          )}
+        </span>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <HarnessMark harness={shown.harness} mark={text.harness?.mark} class="harness mp-mark" />
+      <span class="mp-closed-text">
+        {unresolved ?? text.model}
+        {levels === '' ? null : <span class="mp-levels"> · {levels}</span>}
+        {scope === undefined && text.harness !== undefined ? <span class="mp-in"> in {text.harness.mark.label}</span> : null}
+      </span>
+      {marks}
     </>
   );
 }

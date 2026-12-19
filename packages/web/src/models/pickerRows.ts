@@ -123,8 +123,8 @@ export function speedLabel(speed: string, model: Pick<ShownModel, 'speedLabels'>
 export interface ChoiceText {
   readonly harness: PickerHarness | undefined;
   readonly model: string;
-  /** "High · Fast": the effort and a speed other than the standard one it runs at (`levelOn`); empty with neither. */
-  readonly levels: string;
+  /** ["High", "Fast"]: the effort and a speed other than the standard one it runs at (`levelOn`); empty with neither. */
+  readonly levels: readonly string[];
   /** Why the chosen model cannot run as listed, such as "Not in Models shown"; null when it shows. */
   readonly note: string | null;
 }
@@ -140,7 +140,7 @@ export function choiceText(value: ModelPreference, harnesses: readonly PickerHar
   const label = ref === undefined ? 'Choose a model' : (model?.label ?? ('follow' in ref ? `Newest ${capital(ref.follow)}` : modelName(ref.id)));
   const effort = ref === undefined ? null : levelOn('effort', value.effort, model, list);
   const speed = ref === undefined || !speeds ? null : levelOn('speed', value.speed, model, list);
-  const levels = [effort === null ? null : effortLabel(effort), speed === null || speed === STANDARD_SPEED ? null : speedLabel(speed, model)].filter((one) => one !== null).join(' · ');
+  const levels = [effort === null ? null : effortLabel(effort), speed === null || speed === STANDARD_SPEED ? null : speedLabel(speed, model)].filter((one) => one !== null);
   const note =
     harness?.unavailable !== undefined
       ? harness.unavailable

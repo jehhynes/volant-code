@@ -173,22 +173,24 @@
 .composer-controls { display: flex; flex: 1 1 auto; align-items: center; gap: var(--vc-gap-tight); max-width: 100%; min-width: 0; }
 /* The paper clip and the context meter stay left; the model chip and any chips after it sit by the mic and Send. */
 .composer-controls > :is(.mp-anchor, .mp-chip-field) { margin-inline-start: auto; }
-/* Where a reply goes (placeChip.tsx), after the context meter: the environment's icon, its name and the project's name, drawn as the model chip
-   is, with no border, fill or chevron, the text muted until hovered or open. Each name is at most 10em (130 px). Where the footer's row is
-   short, this chip, or the menu anchor that holds it on a desktop, gives way before the model chip: its names shrink together with an ellipsis,
-   down to the icon alone. */
-.composer-controls > :is(.place-anchor, .place-chip) { flex: 0 1000 auto; min-width: calc(16px + var(--vc-space) * 4 + 2px); }
+/* Where a reply goes (placeChip.tsx), after the context meter: the environment's icon, then its name and, smaller, the project's (.part-line),
+   drawn as the model chip is, with no border, fill or chevron, the text muted until hovered or open. This chip, or the menu
+   anchor that holds it on a desktop, grows from the icon alone up to its one line in the room the rest of the row leaves, so where the row is
+   short it gives way first: its project wraps under the environment, then its lines shorten with an ellipsis, down to the icon. Only then does
+   the model chip wrap its effort and speed under the model. */
+.composer-controls > :is(.place-anchor, .place-chip) { flex: 1 1 0; max-width: max-content; min-width: calc(16px + var(--vc-space) * 4 + 2px); }
 .bar-dropdown.place-chip { gap: var(--vc-gap-icon); padding: 0 calc(var(--vc-space) * 2); border-color: transparent; background: transparent; color: var(--vc-muted);
   &[aria-expanded="true"] { background: var(--vc-toolbar-hover); color: var(--vc-foreground); }
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); color: var(--vc-foreground); } }
   & > .machine-icon { flex: none; }
-  & > .place-label { flex: 0 1 auto; min-width: 0; max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: calc(var(--vc-font-size) * 18 / 13); }
-  & > .place-environment + .place-project::before { content: "·"; margin-right: var(--vc-gap-icon); }
+  & > .place-label { flex: 0 1 auto; max-width: 20em; }
 }
 /* A phone on its side whose conversation is under 700 px wide: the composer is one row whose controls keep their width, so the box takes what is left, 189 px at
    667 px and 42 px at 520 px; the chip would take 36 px of it, so it is not drawn. */
 @media (orientation: landscape) and (max-height: 500px) {
   @container conversation (max-width: 700px) { :where(html.phone) #composer .place-chip { display: none; } }
+  /* Wider, the controls still keep their width, so the chip is held to one whole name (168 px) to leave the box its room. */
+  :where(html.phone) #composer .composer-controls > :is(.place-anchor, .place-chip) { max-width: 168px; }
 }
 .menu.place-panel { min-width: 240px; max-width: min(420px, calc(100vw - 16px)); padding: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 3); }
 .place-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: calc(var(--vc-space) * 1.25) calc(var(--vc-space) * 3); margin: 0; font-size: var(--vc-text-secondary); white-space: normal;

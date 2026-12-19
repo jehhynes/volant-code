@@ -12,7 +12,7 @@ import { copyText } from '../shell/clipboard.js';
 import { CopyButton } from '../shell/copyButton.js';
 import { MenuButton } from '../shell/menu.js';
 
-/** What the chip shows: its icon's machine, its two labels, each null while the list's rule leaves it out, and the facts its details list. */
+/** What the chip shows: its icon's machine, its two names, each null while the list's rule leaves it out, and the facts its details list. */
 export interface PlaceView {
   readonly machine: Machine;
   /** The environment's name, while two or more environments run a checked project. */
@@ -125,7 +125,7 @@ function PlaceFacts({ view }: { view: PlaceView }): VNode {
 }
 
 /**
- * The chip, drawn as the Model and harness chip beside it: the environment's icon and the two labels, with no border or chevron. A press opens
+ * The chip, drawn as the Model and harness chip beside it: the environment's icon and one label of its name and the project's, with no border or chevron. A press opens
  * the details, a panel on a desktop and a sheet on a phone.
  */
 export function PlaceChip({ view }: { view: PlaceView }): VNode {
@@ -144,8 +144,18 @@ export function PlaceChip({ view }: { view: PlaceView }): VNode {
       face={
         <>
           <MachineIcon icon={view.machine.icon} />
-          {view.environment === null ? null : <span class="place-label place-environment">{view.environment}</span>}
-          {view.project === null ? null : <span class="place-label place-project">{view.project}</span>}
+          <span class="place-label part-line">
+            {view.environment === null ? null : <span class="place-environment part-text">{view.environment}</span>}
+            {/* The project's name follows the environment's as the smaller part, or stands alone as the main one. */}
+            {view.project === null ? null : view.environment === null ? (
+              <span class="place-project part-text">{view.project}</span>
+            ) : (
+              <span class="place-project">
+                <span class="part-dot"> · </span>
+                <span class="part-text">{view.project}</span>
+              </span>
+            )}
+          </span>
         </>
       }
       sheet={{ title: 'Runs in', class: 'place-sheet' }}
