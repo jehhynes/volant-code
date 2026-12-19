@@ -112,7 +112,8 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
         <dd>{value}</dd>
       </>
     );
-  const tile = row.tile?.icon == null && row.tile?.letter == null ? <SourceLogo enabled={true} icon={icons[row.sourceKind]} /> : <WorkTile icon={row.tile.icon} letter={row.tile.letter} color={row.tile.color} class="row-tile" />;
+  const logo = icons[row.sourceKind];
+  const tile = row.tile?.icon == null && row.tile?.letter == null ? (logo === undefined ? null : <SourceLogo enabled={true} icon={logo} />) : <WorkTile icon={row.tile.icon} letter={row.tile.letter} color={row.tile.color} class="row-tile" />;
   const place = [
     fact('Environment', row.environmentName === undefined ? null : <><MachineIcon icon={row.environmentIcon ?? 'monitor'} /> {row.environmentName}</>),
     fact('Project', row.shownProject === undefined ? null : <><ProjectTile project={row.shownProject} size="row" /> {row.shownProject.name}</>),
@@ -124,7 +125,7 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
   return (
     <>
       <div class="rc-head">
-        <span class="rc-logo">{tile}</span>
+        {tile === null ? null : <span class="rc-logo">{tile}</span>}
         <div>
           <div class="rc-title">{row.title}</div>
           {row.sourceTitle === undefined ? null : <div class="rc-sub">Ticket title: {row.sourceTitle}</div>}

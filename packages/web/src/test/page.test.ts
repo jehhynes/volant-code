@@ -736,7 +736,7 @@ describe('drawing', () => {
   it("puts the waiting questions on line 3 as the needs-you dot on the harness's mark, the two a button that never gives their count, on any row that has them", () => {
     const root = document.createElement('div');
 
-    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { time: { text: '2h', label: 'In your queue since', at: 0 }, questions: 2, harness: { id: 'codex', live: true } }), listRow(2, { questions: 1 }), listRow(3, { questions: 0, harness: { id: 'codex', live: true } }), listRow(4)])], null, new Set(), false, undefined, new Map(), false, {}, undefined, false, HARNESSES));
+    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { time: { text: '2h', label: 'In your queue since', at: 0 }, questions: 2, harness: { id: 'codex', live: true } }), listRow(2, { questions: 1 }), listRow(3, { questions: 0, harness: { id: 'codex', live: true } }), listRow(4)])], null, new Set(), false, undefined, new Map(), false, { github: GITHUB_ICON }, undefined, false, HARNESSES));
     // Line 1 is the source, the title and the time alone.
     expect([...root.querySelector('[data-work-item="1"] .row-head')!.children].map((child) => child.className)).toEqual(['row-source', 'row-title', 'row-time']);
     expect([...root.querySelector('[data-work-item="1"] .row-details')!.children].map((child) => child.className)).toEqual(['questions']);

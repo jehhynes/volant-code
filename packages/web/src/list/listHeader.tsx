@@ -31,12 +31,15 @@ export function themeColor(prefix: string, color: string | ThemeColor | undefine
   return { [`--${prefix}-dark`]: dark, [`--${prefix}-light`]: light };
 }
 
-/** A source kind's declared logo (`SourceIcon`), grey while off, with `extra` classes; a kind without one shows a plug, so its button is never blank. */
-export function SourceLogo({ icon, enabled, extra = '' }: { icon: SourceIcon | undefined; enabled: boolean; extra?: string }) {
+/**
+ * A source kind's declared logo (`SourceIcon`), grey while off, with `extra` classes. A kind without one, such as the built-in ad-hoc and
+ * schedule sources, draws nothing, or with `plug` a plug, so a header button is never blank.
+ */
+export function SourceLogo({ icon, enabled, extra = '', plug = false }: { icon: SourceIcon | undefined; enabled: boolean; extra?: string; plug?: boolean }) {
   const state = `${enabled ? '' : ' off'}${extra === '' ? '' : ` ${extra}`}`;
 
   if (icon === undefined) {
-    return <span class={`codicon codicon-plug source-logo${state}`} aria-hidden="true"></span>;
+    return plug ? <span class={`codicon codicon-plug source-logo${state}`} aria-hidden="true"></span> : null;
   }
 
   const paint = icon.outline
@@ -70,7 +73,7 @@ function SourceRow({ source, turn, lead, label }: { source: HeaderSource; turn(s
  */
 function SourceButton({ group, turn, named }: { group: SourceGroup; turn(source: HeaderSource): void; named(source: HeaderSource): string }) {
   const attrs = { 'data-key': `source-${group.kind}` };
-  const logo = <SourceLogo enabled={group.enabled} icon={group.icon} />;
+  const logo = <SourceLogo enabled={group.enabled} icon={group.icon} plug />;
 
   if (group.sources.length < 2) {
     const one = group.sources[0];
@@ -104,7 +107,7 @@ function SourceStandIn({ group }: { group: SourceGroup }) {
   return (
     <div class="menu-anchor">
       <button type="button" class="icon source-toggle" tabIndex={-1}>
-        <SourceLogo enabled={group.enabled} icon={group.icon} />
+        <SourceLogo enabled={group.enabled} icon={group.icon} plug />
       </button>
     </div>
   );
@@ -200,7 +203,7 @@ function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHe
   const sources = (header?.sources ?? []).flatMap((group) =>
     group.sources.map((one) => (
       <li role="none" class="more-source">
-        <SourceRow source={one} turn={actions.turn} lead={<SourceLogo enabled={one.enabled} icon={group.icon} />} label={actions.named(one) === one.name ? sourceName(group, one.name) : `${group.label ?? group.kind}: ${actions.named(one)}`} />
+        <SourceRow source={one} turn={actions.turn} lead={<SourceLogo enabled={one.enabled} icon={group.icon} plug />} label={actions.named(one) === one.name ? sourceName(group, one.name) : `${group.label ?? group.kind}: ${actions.named(one)}`} />
       </li>
     )),
   );

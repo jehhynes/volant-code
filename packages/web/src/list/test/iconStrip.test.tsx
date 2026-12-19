@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { mount, unmount } from '../../shell/island.js';
-import { listGroup, listRow, ROCKET } from '../../test/pageFixtures.js';
+import { GITHUB_ICON, listGroup, listRow, ROCKET } from '../../test/pageFixtures.js';
 import type { MainView } from '../../shell/mainView.js';
 import { PhoneNavBar, StatusIconStrip, STRIP_GROUPS } from '../iconStrip.js';
 
@@ -203,13 +203,13 @@ describe('the status icon strip', () => {
     const groups = [
       listGroup('blocked', [listRow(4, { title: 'Ask', pinnedAt: 30, questions: 2, tile: { icon: ROCKET, letter: null, color: 'teal' } }), listRow(5, { title: 'Failed', pinnedAt: 40, stripe: 'error', tile: { icon: null, letter: 'V2', color: 'purple' } })], { title: 'Blocked on you' }),
       listGroup('review', [listRow(6, { title: 'Look', pinnedAt: 20 }), listRow(10, { title: 'Check', pinnedAt: 60, questions: 1 })], { title: 'Ready for review' }),
-      listGroup('progress', [listRow(7, { title: 'Busy', pinnedAt: 10, tile: { icon: null, letter: null, color: 'amber' } }), listRow(8), listRow(11, { title: 'Pick', pinnedAt: 70, questions: 3 })], { title: 'In progress' }),
+      listGroup('progress', [listRow(7, { title: 'Busy', pinnedAt: 10, sourceKind: 'adhoc', tile: { icon: null, letter: null, color: 'amber' } }), listRow(8), listRow(11, { title: 'Pick', pinnedAt: 70, questions: 3 })], { title: 'In progress' }),
       listGroup('done', [listRow(9, { title: 'Shipped', pinnedAt: 50 })], { title: 'Done' }),
     ];
     const host = document.createElement('div');
 
     hosts.push(host);
-    mount(host, <StatusIconStrip groups={groups} icons={{}} openWorkItem="item:4" onOpenPinned={onOpenPinned} onCustomize={onCustomize} onOpen={vi.fn()} />);
+    mount(host, <StatusIconStrip groups={groups} icons={{ github: GITHUB_ICON }} openWorkItem="item:4" onOpenPinned={onOpenPinned} onCustomize={onCustomize} onOpen={vi.fn()} />);
     const pins = [...host.querySelectorAll<HTMLButtonElement>('.icon-strip-pinned')];
 
     expect(pins.map((one) => one.dataset['pinned'])).toEqual(['7', '6', '4', '5', '9', '10', '11']);
@@ -228,9 +228,10 @@ describe('the status icon strip', () => {
       'Check · Ready for review · Questions waiting',
       'Pick · In progress · Questions waiting',
     ]);
-    // The tile: its icon or letter in its colour, or its source's logo on its colour or grey.
+    // The tile: its icon or letter in its colour, or its source's logo on its colour or grey; a source without a logo, such as ad-hoc, leaves
+    // the tile empty.
     expect(pins.map((one) => [one.querySelector('.work-tile')!.className, one.querySelector('.work-tile svg.work-icon-svg') !== null, one.querySelector('.work-tile .source-logo') !== null])).toEqual([
-      ['work-tile tile-amber strip-tile', false, true],
+      ['work-tile tile-amber strip-tile', false, false],
       ['work-tile tile-grey strip-tile', false, true],
       ['work-tile tile-teal strip-tile', true, false],
       ['work-tile tile-purple strip-tile', false, false],

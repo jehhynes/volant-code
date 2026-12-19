@@ -1166,7 +1166,7 @@ describe('the page in use', () => {
 
     const wiki = { viewBox: '0 0 20 16', path: 'M0 0h20v16H0z', color: '#d33', width: 20 };
 
-    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { links, ref: '#1' }), listRow(2, { sourceKind: 'forum', ticket: 'forum 4', ref: '#4' }), listRow(3, { sourceKind: 'zoho', ticket: 'zoho 7', ref: '#7' }), listRow(4, { sourceKind: 'wiki', ticket: 'wiki 311', ref: 'T311' }), listRow(5, { ticket: 'dash 63' })])], null, new Set(), false, undefined, new Map(), false, { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki }, undefined, true));
+    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { links, ref: '#1' }), listRow(2, { sourceKind: 'forum', ticket: 'forum 4', ref: '#4' }), listRow(3, { sourceKind: 'zoho', ticket: 'zoho 7', ref: '#7' }), listRow(4, { sourceKind: 'wiki', ticket: 'wiki 311', ref: 'T311' }), listRow(5, { ticket: 'dash 63' }), listRow(6, { sourceKind: 'adhoc', ticket: 'app 3', priority: 'High' })])], null, new Set(), false, undefined, new Map(), false, { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki }, undefined, true));
 
     expect([...root.querySelectorAll('[data-work-item="1"] .row-links-full > .row-link.link .codicon')].map((icon) => icon.textContent)).toEqual(Array(18).fill('\u{eb15}'));
     // Primary source logo sits in .row-head before .row-title; line 2's reference is its text alone, with the key in its name.
@@ -1180,8 +1180,11 @@ describe('the page in use', () => {
     // Each kind's declared logo, in its colour and width, for a source such as Wiki.
     expect(shown(4)).toEqual(['source-logo source-color wide', 'T311', 'T311, wiki 311', null]);
     expect(source(4).querySelector('svg path')!.getAttribute('d')).toBe('M0 0h20v16H0z');
-    // A source with no logo shows the plug on line 1; a row without a reference shows none.
-    expect(shown(2)).toEqual(['codicon codicon-plug source-logo', '#4', '#4, forum 4', null]);
+    // A source with no logo starts line 1 with the title, or with the priority dot alone; a row without a reference shows none.
+    expect(root.querySelector('[data-work-item="2"] .row-head')!.firstElementChild!.className).toBe('row-title');
+    expect([ref(2)?.textContent, ref(2)?.getAttribute('aria-label')]).toEqual(['#4', '#4, forum 4']);
+    expect(source(6).outerHTML).toBe('<span class="row-source bare"><span class="priority" role="img" aria-label="High"></span></span>');
+    expect(root.querySelector('.codicon-plug')).toBeNull();
     expect(shown(5)).toEqual(['source-logo source-color', null, null, null]);
     expect([1, 2, 3, 4].map((id) => ref(id)!.className)).toEqual(Array(4).fill('row-link ticket ref'));
     // No unseen fit boxes: the list's width alone decides what shows.

@@ -39,6 +39,8 @@ describe("a list row's card", () => {
     });
     const host = card(row);
 
+    // A source without a logo (the card's icons are empty) leaves the logo out.
+    expect(host.querySelector('.rc-logo, .source-logo')).toBeNull();
     expect([host.querySelector('.rc-title')!.textContent, host.querySelector('.rc-sub')!.textContent]).toEqual(['Coupon and gift card together round the order total twice', 'Ticket title: Rounding bug']);
     expect(host.querySelector('.rc-status b')!.textContent).toBe('Answer a question');
     expect(host.querySelector('.rc-when')!.textContent).toBe(` · Waiting since ${timeAt(NOW - 6 * 60_000, NOW)} (6 min ago)`);

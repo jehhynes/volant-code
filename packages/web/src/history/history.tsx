@@ -662,7 +662,7 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
       <header class="hist-head">
         <div class="hist-head-top">
           <span class="hist-key">
-            {head.sourceKind === null ? null : <SourceLogo icon={head.sourceIcon} enabled={true} />}
+            {head.sourceKind === null || head.sourceIcon === undefined ? null : <SourceLogo icon={head.sourceIcon} enabled={true} />}
             {key}
           </span>
           {view?.repo == null ? null : <span class="hist-repo">{view.repo}</span>}

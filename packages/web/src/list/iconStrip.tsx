@@ -79,6 +79,7 @@ function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: Pi
   // The row's key names its environment too, so equal IDs of two environments open their own.
   const key = rowKey(row);
   const label = pinnedLabel(entry);
+  const logo = (typeof icons === 'function' ? icons(row) : icons)[row.sourceKind];
   const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; held: boolean }>({ timer: null, held: false });
   const release = (): void => {
     if (hold.current.timer !== null) clearTimeout(hold.current.timer);
@@ -121,7 +122,7 @@ function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: Pi
       onPointerCancel={release}
       onPointerLeave={release}
     >
-      <WorkTile icon={row.tile?.icon ?? null} letter={row.tile?.letter ?? null} color={row.tile?.color ?? null} fallback={<SourceLogo enabled={true} icon={(typeof icons === 'function' ? icons(row) : icons)[row.sourceKind]} />} class="strip-tile" />
+      <WorkTile icon={row.tile?.icon ?? null} letter={row.tile?.letter ?? null} color={row.tile?.color ?? null} fallback={logo === undefined ? null : <SourceLogo enabled={true} icon={logo} />} class="strip-tile" />
       {pinnedNeedsYou(entry) ? <span class="needs-you needs-you-dot" aria-hidden="true"></span> : null}
     </button>
   );

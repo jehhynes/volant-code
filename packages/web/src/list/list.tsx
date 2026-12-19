@@ -125,7 +125,9 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
   // Line 2 shows the reference only with Show item numbers on; line 1's source logo opens the ticket too, and is its Tab stop where line 2
   // shows no reference.
   const shownRef = showItemNumbers ? row.ref : undefined;
-  const logoLink = ticketOpens !== undefined && shownRef === undefined;
+  // A row whose source has no logo and that has no icon of its own starts line 1 with its title.
+  const hasLogo = row.tile?.icon != null || row.tile?.letter != null || icon !== undefined;
+  const logoLink = hasLogo && ticketOpens !== undefined && shownRef === undefined;
   // Line 2's repository: it gives way first, down to its icon and a few letters, with its whole name in the row's card.
   const repo =
     row.repo === undefined ? null : (
@@ -270,17 +272,26 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
             }}
           >
             <span class="row-head">
-              <span
-                class={`row-source${ticketOpens !== undefined && !logoLink ? ' clickable' : ''}`}
-                aria-label={logoLink ? row.ticket : undefined}
-                role={logoLink ? 'link' : undefined}
-                tabIndex={logoLink ? 0 : undefined}
-                {...(logoLink ? ticketOpens : ticketOpens === undefined ? undefined : { onClick: ticketOpens.onClick })}
-              >
-                {/* A chosen icon takes the source logo's place, and its link to the ticket. */}
-                {row.tile?.icon == null && row.tile?.letter == null ? <SourceLogo enabled={true} icon={icon} /> : <WorkTile icon={row.tile.icon} letter={row.tile.letter} color={row.tile.color} class="row-tile" />}
-                {row.priority === null ? null : <span class="priority" role="img" aria-label={row.priority}></span>}
-              </span>
+              {!hasLogo ? (
+                // With no logo the priority dot alone stands before the title.
+                row.priority === null ? null : (
+                  <span class="row-source bare">
+                    <span class="priority" role="img" aria-label={row.priority}></span>
+                  </span>
+                )
+              ) : (
+                <span
+                  class={`row-source${ticketOpens !== undefined && !logoLink ? ' clickable' : ''}`}
+                  aria-label={logoLink ? row.ticket : undefined}
+                  role={logoLink ? 'link' : undefined}
+                  tabIndex={logoLink ? 0 : undefined}
+                  {...(logoLink ? ticketOpens : ticketOpens === undefined ? undefined : { onClick: ticketOpens.onClick })}
+                >
+                  {/* A chosen icon takes the source logo's place, and its link to the ticket. */}
+                  {row.tile?.icon == null && row.tile?.letter == null ? <SourceLogo enabled={true} icon={icon} /> : <WorkTile icon={row.tile.icon} letter={row.tile.letter} color={row.tile.color} class="row-tile" />}
+                  {row.priority === null ? null : <span class="priority" role="img" aria-label={row.priority}></span>}
+                </span>
+              )}
               <span class="row-title">{row.title}</span>
               {dot ? <span class="needs-you needs-you-dot" aria-hidden="true"></span> : null}
               {row.time === null ? null : <span class="row-time">{row.time.text}</span>}

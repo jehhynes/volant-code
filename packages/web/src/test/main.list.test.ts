@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
 import { rendered } from './rendered.js';
-import { artifact, customizeAction, resizeTo, customizeForm, FakeSource, listGroup, listRow, mainText, message, pageForm, reply, ROCKET, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
+import { artifact, customizeAction, GITHUB_HEADER, resizeTo, customizeForm, FakeSource, listGroup, listRow, mainText, message, pageForm, reply, ROCKET, scope, serverAnswer, session, snoozeForm } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page in use', () => {
@@ -53,7 +53,7 @@ describe('the page in use', () => {
 };
   const hello = async (source: FakeSource, patch: Record<string, unknown> = {}) =>
     {
-  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', stale: null }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
+  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', stale: null }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, header: GITHUB_HEADER, ...patch });
   await rendered();
 };
 

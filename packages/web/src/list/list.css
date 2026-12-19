@@ -196,6 +196,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
     &:focus-visible { outline-offset: 1px; }
   }
   & .priority { position: absolute; top: -1px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--vc-priority); box-shadow: 0 0 0 1.5px var(--vc-content); }
+  & .row-source.bare .priority { position: static; }
 }
 .row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-strong); }
 /* The time: 8 px after the title. */

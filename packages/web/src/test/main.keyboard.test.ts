@@ -4,7 +4,7 @@ import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes'
 import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
 import { PAGE_ASSETS } from '@volant/web';
-import { mainText, pageForm, serverAnswer, snoozeForm } from './pageFixtures.js';
+import { GITHUB_HEADER, mainText, pageForm, serverAnswer, snoozeForm } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { flatten } from './css.js';
 
@@ -55,7 +55,7 @@ const start = async (groups: PageGroup[]): Promise<Source> => {
     openUrl: (url) => opened.push(url),
   });
   close = () => page.close();
-  Source.last.emit('hello', { key: 'pk', groups, scope: null, sessions: [], items: [], more: false, status: null, artifacts: [] });
+  Source.last.emit('hello', { key: 'pk', groups, scope: null, sessions: [], items: [], more: false, status: null, artifacts: [], header: GITHUB_HEADER });
   await rendered();
   return Source.last;
 };

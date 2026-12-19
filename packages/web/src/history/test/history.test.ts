@@ -95,6 +95,8 @@ describe("the page's History", () => {
     expect(texts(root, 'h2 .hist-group-title')).toEqual(['dev:build', 'Ticket']);
     expect(root.querySelector('.hist-key')?.textContent).toBe('gh 77');
     expect(root.querySelector('.hist-key svg.source-logo.source-color path')?.getAttribute('d')).toBe(GITHUB_ICON.path);
+    // A source without a logo, such as ad-hoc, shows the key alone.
+    expect(draw(open(), null, { sourceKind: 'adhoc', sourceIcon: undefined }).querySelector('.hist-key')?.innerHTML).toBe('gh 77');
     expect(root.querySelector('.hist-repo')?.textContent).toBe('r');
     expect(texts(root, '.hist-meta > *')).toEqual(['Running', 'dev:build', 'In your queue since 2026-10-07 09:00']);
     expect(root.querySelector('.hist-head-links button.hist-link')?.getAttribute('data-url')).toBe('https://github.com/o/r/issues/77');

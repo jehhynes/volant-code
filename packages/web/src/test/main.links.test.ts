@@ -5,7 +5,7 @@ import { loadMermaid, startPage } from '../main.js';
 import { LINK_ANSWER_MS } from '../tabs/linksFeature.js';
 import { rendered } from './rendered.js';
 import { showToast } from '../shell/toast.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, extensionHost, FakeSource, HARNESSES, serverAnswer } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, extensionHost, FakeSource, GITHUB_HEADER, HARNESSES, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { BACKOFF_MS, JITTER } from '../connection/connection.js';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
@@ -69,7 +69,7 @@ describe('the page in use', () => {
   };
   const hello = async (source: FakeSource, patch: Record<string, unknown> = {}) =>
     {
-  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', stale: null }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES }, ...patch });
+  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', stale: null }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, header: { ...GITHUB_HEADER, harnesses: HARNESSES }, ...patch });
   await rendered();
 };
 
