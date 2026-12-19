@@ -74,6 +74,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
   const toastBox = toast(toastHost);
   const sends: Array<Record<string, unknown>> = [];
   const reports: Array<{ mic: string; cause: string; press: PressEnd | undefined }> = [];
+  const problems: string[] = [];
   const held: Array<() => void> = [];
   let ops = 0;
   let ends = 0;
@@ -115,7 +116,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
         newOp: () => `op-${++ops}`,
       },
       signal: closing.signal,
-      voice: { mics: new MicGroup(), microphone: null, report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }), problem: () => {} },
+      voice: { mics: new MicGroup(), microphone: null, report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }), problem: (_mic: string, problem: string) => void problems.push(problem) },
     },
     {
       session: session_,
@@ -152,10 +153,11 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
    * A pointer event on the button at (x, y) at `at` ms; the round button's box is jsdom's empty one at (0, 0) unless the test places it, so a
    * point more than `HOLD_CANCEL_PX` from both it and the press is clearly away.
    */
-  const pointer = (type: string, x = 0, y = 0, pointerId = 1, at?: number): boolean => {
+  const pointer = (type: string, x = 0, y = 0, pointerId = 1, at?: number, primary?: boolean): boolean => {
     const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
 
     Object.defineProperty(event, 'pointerId', { value: pointerId });
+    if (primary !== undefined) Object.defineProperty(event, 'isPrimary', { value: primary });
     if (at !== undefined) Object.defineProperty(event, 'timeStamp', { value: at });
     return button()!.dispatchEvent(event);
   };
@@ -176,6 +178,8 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
     placeDisc,
     /** Each dictation end logged: its mic, its cause and the press that ended it. */
     reports,
+    /** Each problem logged. */
+    problems,
     toastBox,
     /** The line beside the button, or null. */
     line: (): HTMLElement | null => holdHost.querySelector<HTMLElement>('.hold-talk-line'),
@@ -719,6 +723,64 @@ describe('the hold-to-talk button', () => {
     await flush();
     expect(sends).toEqual([]);
     expect(box.value).toBe('lost');
+    close();
+  });
+
+  it('ends a hold whose release never came at the next first-finger press, its words below the draft, and holds again', async () => {
+    const { pointer, sends, box, problems, close } = start();
+
+    pointer('pointerdown', 0, 0, 1);
+    FakeRecognition.last!.hear(['lost', true]);
+    // The release never came; the next press is a new first finger's. Before the fix every later press did nothing.
+    pointer('pointerdown', 0, 0, 2, undefined, true);
+    await flush();
+    expect(problems).toEqual(['lost-release']);
+    expect(sends).toEqual([]);
+    expect(box.value).toBe('lost');
+    expect(FakeRecognition.made).toHaveLength(2);
+    FakeRecognition.last!.hear(['again', true]);
+    pointer('pointerup', 0, 0, 2);
+    FakeRecognition.last!.end();
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['again']);
+    close();
+  });
+
+  it("puts a stuck hold's words below the draft on release, sending nothing, and logs it", async () => {
+    const { hold, pointer, sends, box, problems, close } = start();
+    let once = true;
+
+    // A listener that throws once as the words still changing clear leaves the mic shown on with no recognition: stuck.
+    hold.subscribe((next, before) => {
+      if (once && before.live !== '' && next.live === '') {
+        once = false;
+        throw new Error('a listener failed');
+      }
+    });
+    pointer('pointerdown');
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['half a', false]);
+    expect(() => FakeRecognition.last!.fail('no-speech')).toThrow('a listener failed');
+    pointer('pointerup');
+    await flush();
+    expect(problems).toEqual(['stuck']);
+    expect(sends).toEqual([]);
+    expect(box.value).toBe('half a');
+    close();
+  });
+
+  it('leaves a hold-to-talk key hold alone when the button is pressed during it', async () => {
+    const { pointer, problems, close } = start();
+
+    key('keydown', CTRL_SPACE);
+    await flush();
+    expect(FakeRecognition.made).toHaveLength(1);
+    pointer('pointerdown', 0, 0, 1, undefined, true);
+    await flush();
+    expect(problems).toEqual([]);
+    expect(FakeRecognition.made).toHaveLength(1);
+    expect(FakeRecognition.last!.aborted).toBe(false);
+    key('keyup', CTRL_SPACE);
     close();
   });
 

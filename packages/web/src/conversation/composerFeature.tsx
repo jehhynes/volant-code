@@ -1011,7 +1011,19 @@ export function composerFeature(
    * The mic's press began, by a pointer or by the hold-to-talk key (`key`): true takes it. A press of one never takes over the other's, so a
    * timer, release or cancel acts only on the press that started it (`ours`).
    */
-  const micDown = (key: boolean): boolean => {
+  const micDown = (key: boolean, primary = false): boolean => {
+    // A first finger's or the mouse's press during a pointer's hold means that hold's release never came (a second finger's is not primary):
+    // that hold ends as a lost press, sending nothing, so the mic answers again, and the log says so.
+    if (!key && primary && slice.get().micHold !== null && micPressed?.key !== true) {
+      voice.problem(holding === null ? 'composer' : 'hold', 'lost-release', dictation.trace());
+
+      if (micPressed !== null) {
+        micLost({ ms: 0, movedPx: 0, offPx: 0 }, 'pointer-lost', HOLD_LOST.touch, false);
+      } else {
+        set({ micHold: null });
+      }
+    }
+
     // A second press during a hold changes nothing; a pointer's press whose release never came gives way to a new pointer's.
     if (slice.get().micHold !== null || (micPressed !== null && (key || micPressed.key))) {
       dictation.note(`press-refused:${slice.get().micHold ?? 'key'}`);
@@ -1122,7 +1134,7 @@ export function composerFeature(
   const micPress = pressHold({
     // The hold-to-talk button makes the same press, measured from its round part.
     disc: (zone) => zone.querySelector('.hold-talk-disc') ?? zone,
-    down: () => micShown() && micDown(false),
+    down: (event) => micShown() && micDown(false, event.isPrimary === true),
     held: (away) => micHeld(away, false),
     slid: (away) => {
       if (ours(false) && micPressed?.phase === 'hold' && slice.get().micHold !== (away ? 'away' : 'held')) {

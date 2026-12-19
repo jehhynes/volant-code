@@ -6,7 +6,7 @@ import { toast } from '../../shell/toast.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature, HOLD_OFFLINE } from '../composerFeature.js';
-import { MicGroup } from '../dictation.js';
+import { MicGroup, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
 import type { PressEnd } from '../pageVoice.js';
 import { HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
@@ -41,6 +41,7 @@ function start() {
   const toastBox = toast(toastHost);
   const sends: Array<Record<string, unknown>> = [];
   const reports: Array<{ mic: string; cause: string; press: PressEnd | undefined }> = [];
+  const problems: Array<{ mic: string; problem: string; trace: string }> = [];
   let ops = 0;
   const route = (declared: { path: string }, body: Record<string, unknown>) => {
     const name = declared.path.slice(declared.path.lastIndexOf('/') + 1);
@@ -63,7 +64,7 @@ function start() {
         newOp: () => `op-${++ops}`,
       },
       signal: closing.signal,
-      voice: { mics: new MicGroup(), microphone: null, report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }), problem: () => {} },
+      voice: { mics: new MicGroup(), microphone: null, report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }), problem: (mic: string, problem: string, trace: string) => void problems.push({ mic, problem, trace }) },
     },
     {
       session: { scope: () => scope, session: () => shown.get().session, items: () => [], subscribe: shown.subscribe as never },
@@ -83,10 +84,11 @@ function start() {
   const box = host.querySelector('textarea')!;
   const mic = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>('button.mic')!;
   /** A pointer event on the mic at (x, y) at `at` ms; the mic's box is jsdom's empty one at (0, 0), so a point far from it and the press is clearly away. */
-  const pointer = (type: string, x = 0, y = 0, at?: number): boolean => {
+  const pointer = (type: string, x = 0, y = 0, at?: number, primary?: boolean): boolean => {
     const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
 
     Object.defineProperty(event, 'pointerId', { value: 1 });
+    if (primary !== undefined) Object.defineProperty(event, 'isPrimary', { value: primary });
     if (at !== undefined) Object.defineProperty(event, 'timeStamp', { value: at });
     return mic().dispatchEvent(event);
   };
@@ -98,6 +100,7 @@ function start() {
     pointer,
     sends,
     reports,
+    problems,
     /** The click a browser fires after a pointer's release, or the keyboard's (`detail` 0). */
     click: (detail: number): boolean => mic().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail })),
     /** Presses the mic and keeps it down past the hold's threshold. */
@@ -178,6 +181,64 @@ describe("the composer's mic, tapped or held", () => {
     await flush();
     expect(sends.map((one) => [one['text'], one['dictated']])).toEqual([['draft fix the login', true]]);
     expect([box.value, FakeRecognition.last!.aborted, mic().className, line()]).toEqual(['', true, 'mic off', null]);
+    close();
+  });
+
+  it('puts each word in the box once across a stop: a late final, the stop wait running out, and events after the end', async () => {
+    const { composer, pointer, click, box, close } = start();
+    const tap = async (): Promise<void> => {
+      pointer('pointerdown');
+      pointer('pointerup');
+      click(1);
+      await flush();
+    };
+
+    // The final words come after the stop, before the end.
+    await tap();
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['hello wor', false]);
+    await tap();
+    FakeRecognition.last!.hear(['hello world', true]);
+    FakeRecognition.last!.end();
+    await flush();
+    expect([box.value, composer.get().live]).toEqual(['hello world', '']);
+
+    // No end within the stop wait: the words still changing are added as they are; what comes after changes nothing.
+    await tap();
+    const late = FakeRecognition.last!;
+
+    late.listen();
+    late.hear(['one two', false]);
+    await tap();
+    vi.advanceTimersByTime(STOP_WAIT_MS);
+    await flush();
+    expect([box.value, composer.get().live]).toEqual(['hello world one two', '']);
+    late.hear(['one two', true]);
+    late.fail('aborted');
+    await flush();
+    expect([box.value, composer.get().live]).toEqual(['hello world one two', '']);
+    close();
+  });
+
+  it('ends a hold whose release never came at the next press, sending nothing and keeping its words, and the press works', async () => {
+    const { mic, hold, pointer, click, box, sends, reports, problems, close } = start();
+
+    hold();
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['fix the', true], ['login', false]);
+    await flush();
+    // No pointerup: the browser lost the release. Before the fix every later press of the mic did nothing. A second finger changes nothing.
+    pointer('pointerdown', 0, 0, undefined, false);
+    expect(problems).toEqual([]);
+    pointer('pointerdown', 0, 0, undefined, true);
+    pointer('pointerup');
+    click(1);
+    await flush();
+    expect(problems.map(({ mic: name, problem, trace }) => [name, problem, /press-down/.test(trace), /fix|login/.test(trace)])).toEqual([['hold', 'lost-release', true, false]]);
+    expect(sends).toEqual([]);
+    expect(reports.map(({ cause }) => cause)).toEqual(['pointer-lost']);
+    expect(box.value).toBe('fix the login');
+    expect([FakeRecognition.made.length, FakeRecognition.last!.started, FakeRecognition.last!.stopped, mic().className]).toEqual([2, true, false, 'mic starting']);
     close();
   });
 

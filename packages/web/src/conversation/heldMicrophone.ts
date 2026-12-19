@@ -19,6 +19,8 @@ export interface HeldMicrophone {
   done(): void;
   /** How long the stream has been open, in milliseconds; null while none is. */
   age(): number | null;
+  /** Releases the stream for `reason`, as when the recognition lost its sound, so the next dictation opens a new one. */
+  drop(reason: string): void;
 }
 
 /** The part of a `MediaStream` the page uses. */
@@ -128,5 +130,6 @@ export function heldMicrophone(ports: HeldMicrophonePorts, signal: AbortSignal, 
       if (users === 0 && (stream !== null || opening !== null)) wait();
     },
     age: () => (stream === null ? null : ports.now() - openedAt),
+    drop: (reason) => release(reason),
   };
 }

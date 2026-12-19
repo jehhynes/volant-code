@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { browserEnd, Dictation, TRACE_CHARS, dictationError, dictationRecognition, HIDDEN_STOP, MAX_RESUMES, MicGroup, NO_RESULT, NO_RESULT_MS, onIos, PAUSE_MS, PAUSE_STOP, RELISTEN_FAILED, restartsFor, ROLLOVER_MS, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
+import { browserEnd, Dictation, MIC_STOPPED, TRACE_CHARS, dictationError, dictationRecognition, HIDDEN_STOP, MAX_RESUMES, MicGroup, NO_RESULT, NO_RESULT_MS, onIos, PAUSE_MS, PAUSE_STOP, RELISTEN_FAILED, restartsFor, ROLLOVER_MS, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd, Restarts } from '../dictation.js';
-import type { HeldTake } from '../heldMicrophone.js';
+import { heldMicrophone } from '../heldMicrophone.js';
+import type { HeldStream, HeldTake } from '../heldMicrophone.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import type { MicState } from '../voiceControls.js';
 
@@ -60,7 +61,7 @@ describe('dictation with the browser speech recognition', () => {
   it('offers no recognition on iPhone and iPad where the page cannot hold the microphone open, whose recognition is deaf after the first dictation', () => {
     class Prefixed {}
     const iPhone = { webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)', maxTouchPoints: 5 } };
-    const microphone = { take: () => ({ held: 'reused' }) as const, done: () => {}, age: () => null };
+    const microphone = { take: () => ({ held: 'reused' }) as const, done: () => {}, age: () => null, drop: () => {} };
 
     expect(dictationRecognition(microphone, iPhone)).toBe(Prefixed);
     expect(dictationRecognition(null, iPhone)).toBeNull();
@@ -892,7 +893,7 @@ describe('dictation with the browser speech recognition', () => {
 
   describe('with the microphone held open between dictations (iPhone and iPad)', () => {
     /** A held microphone that gives `taken`, whose stream is `age` old, and counts the dictations that gave it back. */
-    const held = (taken: HeldTake, age: () => number | null = () => 0) => ({ take: vi.fn(() => taken), done: vi.fn(), age });
+    const held = (taken: HeldTake, age: () => number | null = () => 0) => ({ take: vi.fn(() => taken), done: vi.fn(), age, drop: vi.fn<(reason: string) => void>() });
     /** A stream still opening, which the test opens or fails. */
     const opening = () => {
       let open!: () => void;
@@ -1088,5 +1089,194 @@ describe("a dictation's trace, for the log", () => {
     expect(trace.length).toBeLessThanOrEqual(TRACE_CHARS);
     expect(trace.startsWith('…')).toBe(true);
     expect(trace.endsWith('res i=0 n=1 new=0 live=8')).toBe(true);
+  });
+});
+
+describe('dictation that recovers', () => {
+  it('ends a mic shown on with nothing running at the next tap, saying so in the log, and starts on the one after', () => {
+    FakeRecognition.made.length = 0;
+    const one = deps();
+    const dictation = new Dictation(FakeRecognition, one);
+
+    // The mic's state left on, as by an owner, with no recognition: before the fix every tap did nothing.
+    one.set('listening');
+    dictation.stop();
+    expect(one.state()).toBe('off');
+    expect(one.problem).toHaveBeenCalledExactlyOnceWith('stuck', expect.stringContaining('stuck'));
+    expect(one.ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: 'stuck', notable: true }));
+    expect(FakeRecognition.made).toHaveLength(0);
+
+    one.set('starting');
+    dictation.start();
+    expect(one.problem).toHaveBeenCalledTimes(2);
+    expect(FakeRecognition.made).toHaveLength(1);
+    expect(dictation.running).toBe(true);
+  });
+
+  it('ends through its cleanup when the browser throws making the recognition after the stream opens, then works and lets the stream rest', async () => {
+    vi.useFakeTimers();
+    let throwing = true;
+
+    class Throwing extends FakeRecognition {
+      constructor() {
+        if (throwing) throw new Error('recognition unavailable');
+        super();
+      }
+    }
+
+    const released: string[] = [];
+    const track = { readyState: 'live', stop: vi.fn() };
+    const ports = {
+      getUserMedia: async (): Promise<HeldStream> => ({ getTracks: () => [track] }),
+      now: () => 0,
+      released: (reason: string) => void released.push(reason),
+      window: new EventTarget() as unknown as Window,
+      document: Object.assign(new EventTarget(), { visibilityState: 'visible' }) as unknown as Document,
+    };
+    const microphone = heldMicrophone(ports, new AbortController().signal, 1_000);
+    const one = deps();
+    const dictation = new Dictation(Throwing, { ...one, microphone });
+
+    dictation.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(one.state()).toBe('off');
+    expect(dictation.running).toBe(false);
+    expect(one.failed).toHaveBeenCalledExactlyOnceWith('Dictation did not start: recognition unavailable');
+    expect(one.ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: 'start-failed', notable: true }));
+
+    throwing = false;
+    dictation.start();
+    FakeRecognition.last!.hear(['hello', true]);
+    dictation.stop();
+    FakeRecognition.last!.end();
+    expect(one.final).toHaveBeenCalledWith('hello');
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(released).toEqual(['idle']);
+    vi.useRealTimers();
+  });
+
+  it('says why and ends when the browser throws making the recognition, with no held stream', () => {
+    class Throwing extends FakeRecognition {
+      constructor() {
+        super();
+        throw new Error('recognition unavailable');
+      }
+    }
+
+    const one = deps();
+    const dictation = new Dictation(Throwing, one);
+
+    dictation.start();
+    expect([one.state(), dictation.running]).toEqual(['off', false]);
+    expect(one.failed).toHaveBeenCalledExactlyOnceWith('Dictation did not start: recognition unavailable');
+    expect(one.ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: 'start-failed', notable: true }));
+  });
+
+  it("logs a failed start's own attempt, not the last dictation's results", () => {
+    let throwing = false;
+
+    class Sometimes extends FakeRecognition {
+      constructor() {
+        super();
+        if (throwing) throw new Error('recognition unavailable');
+      }
+    }
+
+    const one = deps();
+    const dictation = new Dictation(Sometimes, one);
+
+    dictation.start();
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['hello', true]);
+    dictation.stop();
+    FakeRecognition.last!.end();
+    one.clock.at += 30_000;
+    throwing = true;
+    dictation.start();
+    expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'start-failed', ms: 0, results: 0, finals: 0, startEventMs: null }));
+  });
+
+  it('ends at once with its words when the browser throws on stop', () => {
+    const one = deps();
+    const dictation = new Dictation(FakeRecognition, one);
+
+    dictation.start();
+    FakeRecognition.last!.hear(['hello', false]);
+    FakeRecognition.last!.stop = () => {
+      throw new Error('stop failed');
+    };
+    dictation.stop();
+    expect(dictation.running).toBe(false);
+    expect(one.final).toHaveBeenCalledWith('hello');
+    expect(one.ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: 'stop-failed', notable: true }));
+  });
+
+  it('adds a final result sent again at the same index once, and traces it', () => {
+    const one = deps();
+    const dictation = new Dictation(FakeRecognition, one);
+
+    dictation.start();
+    FakeRecognition.last!.hear(['hello there', true]);
+    FakeRecognition.last!.hear(['hello there', true], ['and more', false]);
+    FakeRecognition.last!.hear(['hello there', true], ['and more', true]);
+    dictation.stop();
+    FakeRecognition.last!.end();
+    expect(one.final.mock.calls).toEqual([['hello there'], ['and more']]);
+    expect(one.ended.mock.lastCall![0]).toMatchObject({ notable: true, trace: expect.stringContaining('dup:index i=0') });
+  });
+
+  it('releases the held stream when the recognition loses its sound, reused or newly opened, so the next dictation opens a new one', async () => {
+    for (const reuse of [true, false]) {
+      vi.useFakeTimers();
+      const opened: Array<{ readyState: string; stop(): void }> = [];
+      const released: string[] = [];
+      const ports = {
+        getUserMedia: async (): Promise<HeldStream> => {
+          const track = { readyState: 'live', stop: vi.fn() };
+
+          opened.push(track);
+          return { getTracks: () => [track] };
+        },
+        now: () => 0,
+        released: (reason: string) => void released.push(reason),
+        window: new EventTarget() as unknown as Window,
+        document: Object.assign(new EventTarget(), { visibilityState: 'visible' }) as unknown as Document,
+      };
+      const microphone = heldMicrophone(ports, new AbortController().signal);
+      const one = deps();
+      const dictation = new Dictation(FakeRecognition, { ...one, microphone });
+
+      dictation.start();
+      await vi.advanceTimersByTimeAsync(0);
+
+      if (reuse) {
+        dictation.stop();
+        FakeRecognition.last!.end();
+        dictation.start();
+        expect(one.ended.mock.lastCall![0]).toMatchObject({ held: 'opened' });
+      }
+
+      FakeRecognition.last!.hear(['hello', true]);
+      FakeRecognition.last!.fail('audio-capture');
+      expect(one.failed).toHaveBeenLastCalledWith(MIC_STOPPED);
+      expect(released).toEqual(['audio-capture']);
+      expect(opened[0]!.stop).toHaveBeenCalled();
+
+      dictation.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(opened).toHaveLength(2);
+      expect(dictation.running).toBe(true);
+      dictation.abort('closed');
+      vi.useRealTimers();
+    }
+  });
+
+  it('still says no microphone was found for audio-capture without a held stream', () => {
+    const one = deps();
+    const dictation = new Dictation(FakeRecognition, one);
+
+    dictation.start();
+    FakeRecognition.last!.fail('audio-capture');
+    expect(one.failed).toHaveBeenLastCalledWith('Dictation stopped: no microphone was found.');
   });
 });

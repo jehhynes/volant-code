@@ -218,7 +218,8 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
         return;
       }
 
-      if (end.cause.startsWith('error:') || end.cause === 'start-failed') {
+      // A stuck mic's end comes from no recognition, so its words may be cut short: they go below the draft, as a failure's.
+      if (end.cause.startsWith('error:') || end.cause === 'start-failed' || end.cause === 'stuck') {
         const error = why ?? 'Dictation stopped.';
 
         reset();
@@ -340,6 +341,16 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
   const { handlers } = pressHold({
     disc: (zone) => zone.querySelector('.hold-talk-disc') ?? zone,
     down: (event) => {
+      // A new first finger's press while held means the hold's release never came (a second finger's is not primary), and one while finishing
+      // with no recognition left means its end never came: either ends unsent, its words below the draft, so the button answers again.
+      const { phase } = slice.get();
+
+      if (event.isPrimary === true && !slice.get().key && (phase === 'holding' || (phase === 'finishing' && !dictation.running))) {
+        dictation.note(`press-replaced:${phase}`);
+        voice.problem('hold', phase === 'holding' ? 'lost-release' : 'stuck', dictation.trace());
+        lose('pointer-lost', (heard) => holdLost(HOLD_LOST.touch, heard));
+      }
+
       if (slice.get().phase !== 'idle') {
         dictation.note(`press-refused:${slice.get().phase}`);
         return false;
