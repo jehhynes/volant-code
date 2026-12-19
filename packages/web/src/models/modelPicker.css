@@ -160,11 +160,12 @@
 .mp-lead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); margin: 0 0 var(--vc-space); padding: var(--vc-space) calc(var(--vc-space) * 1.5) var(--vc-space) 0; color: var(--vc-muted);
   & .mp-link { margin-left: auto; }
 }
-/* On a phone every row is a touch target. The sheet sizes to its content; where the window is too short for it, as a landscape phone, the
+/* On a phone every row is a touch target and the picker spans the sheet, with no margin. The sheet sizes to its content; where the window is too short for it, as a landscape phone, the
    models shrink and scroll so the bar stays in view. The bands take no corners and the flyout opens in the bar, on its own line above Speed
    and the button. */
 .mp-sheet {
-  & > .dialog-body { display: flex; flex-direction: column; overflow: hidden; }
+  &.dialog > .dialog-body, &.dialog > .dialog-body:last-child { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+  &.dialog > .dialog-body:last-child { padding-bottom: env(safe-area-inset-bottom); }
   & .mp-row { min-height: var(--vc-target, 44px); }
   & .mp-top { flex: 0 1 auto; height: auto; min-height: 0; }
   & .mp-main > .mp-models { flex: 0 1 auto; }
