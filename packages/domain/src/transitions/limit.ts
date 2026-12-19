@@ -1,4 +1,4 @@
-import type { LimitReading, Session, SessionLimit, Harness } from '../model.js';
+import type { LimitReading, Session, SessionLimit, Harness, WorkItem } from '../model.js';
 
 // Imports only types, so the read model and the browser can bundle it.
 
@@ -53,6 +53,17 @@ export function waitsOnLimit(session: Pick<Session, 'state' | 'rateLimit'> | nul
 /** Whether the server's wait on the limit has timed out: the last attempt's wait passed with no new turn, or the first attempt was due too long ago. */
 export function timedOut(limit: SessionLimit, now: number): boolean {
   return (limit.attempts >= MAX_ATTEMPTS && now >= limit.nextAt) || now - firstAttemptAt(limit, limit.since) > LIMIT_TIMEOUT_MS;
+}
+
+/**
+ * Whether the server continues `session` after its limit, as far as its work goes: the limit was found under its current launch, and it is a
+ * child session of a work item not done, or its work item's latest session while that runs or is in setup; never under a snoozed ticket. The
+ * wait itself, the due time, the timeout and whether Volant Code holds the session are checked apart.
+ */
+export function continuesAfterLimit(session: Pick<Session, 'id' | 'kind' | 'launchId' | 'rateLimit'>, item: Pick<WorkItem, 'status'>, latestId: string | null | undefined, snoozed: boolean): boolean {
+  const runs = session.kind === 'child' ? item.status !== 'done' : (item.status === 'running' || item.status === 'setup') && latestId === session.id;
+
+  return runs && !snoozed && session.rateLimit != null && session.rateLimit.launchId === (session.launchId ?? null);
 }
 
 /** The latest time a live session of the harness stopped at a usage limit holds new starts until, or null when none does. */

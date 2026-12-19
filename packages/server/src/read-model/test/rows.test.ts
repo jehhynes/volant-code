@@ -536,7 +536,7 @@ describe('errorNotices and setupNotices', () => {
 
 describe('limitTexts', () => {
   const RESET = NOW + 2 * 3_600_000;
-  const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: RESET, exact: true, cli: true, message: "You've hit your 5-hour limit · resets 2:00pm (America/New_York)", since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: RESET + 180_000 };
+  const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: RESET, exact: true, cli: true, message: "You've hit your 5-hour limit · resets 2:00pm (America/New_York)", since: NOW, at: NOW, launchId: null, attempts: 0, nextAt: RESET + 180_000 };
   const time = (at: number) => limitTime(at, NOW);
 
   it("shows the reset Claude Code waits for itself, with Volant Code's own attempt in the tooltip", () => {
@@ -551,6 +551,30 @@ describe('limitTexts', () => {
     expect(held({ cli: false, nextAt: RESET + 60_000 })).toBe(`Usage limit · resumes ${time(RESET + 60_000)}`);
     expect(held({ cli: false, resetsAt: null, nextAt: NOW + 300_000 })).toBe(`Usage limit · retries ${time(NOW + 300_000)}`);
     expect(held({ attempts: 2, nextAt: NOW + 600_000 })).toBe(`Usage limit · retries ${time(NOW + 600_000)}`);
+  });
+
+  it("shows the server's next attempt only while it will make it", () => {
+    const codex = { harness: 'codex', harnessRecord: threadRecord(null), state: 'failed', stateDetail: 'rate_limit' } as const;
+    const shown = (status: 'running' | 'blocked' | 'setup' | 'done', patch: object, rateLimit: object = {}, snoozed = false, more: object[] = []) => {
+      const one = item(1, { status, sessions: [...more.map((extra) => session(extra)), session({ ...codex, rateLimit: { ...limit, cli: false, nextAt: RESET + 60_000, ...rateLimit }, ...patch })] });
+
+      return limitTexts({ ...one, ticket: { ...one.ticket, snoozed } }, NOW)[0]?.text ?? null;
+    };
+
+    expect(shown('running', {})).toBe(`Usage limit · resumes ${time(RESET + 60_000)}`);
+    expect(shown('setup', { kind: 'setup' })).toBe(`Usage limit · resumes ${time(RESET + 60_000)}`);
+    expect(shown('blocked', { kind: 'child' })).toBe(`Usage limit · resumes ${time(RESET + 60_000)}`);
+    // A work item its turn's failure blocked, as Codex's systemError did before its limit arrived, waits on the operator, not on the server.
+    expect(shown('blocked', {})).toBeNull();
+    expect(shown('done', { kind: 'child' })).toBeNull();
+    expect(shown('running', {}, {}, true)).toBeNull();
+    expect(shown('running', { launchId: 'launch-2' })).toBeNull();
+    // The last attempt's wait ends in the timeout, which blocks the work item instead.
+    expect(shown('running', {}, { attempts: 6, nextAt: NOW + 3_600_000 })).toBeNull();
+    expect(shown('running', {}, { resetsAt: null, since: NOW - 27 * 3_600_000 })).toBeNull();
+    // Claude Code's own wait still shows, without the server's attempt.
+    const [cli] = limitTexts(item(1, { status: 'blocked', limitContinues: 'Claude Code continues on its own', sessions: [session({ harnessRecord: heldRecord(true), state: 'failed', stateDetail: 'rate_limit', rateLimit: limit })] }), NOW);
+    expect(cli).toEqual({ text: `Usage limit · resumes ${time(RESET)}`, title: `${limit.message}\nClaude Code continues on its own after the reset.` });
   });
 
   it('says Rate limited only for a harness throttle, and Usage limit for a quota', () => {

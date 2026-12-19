@@ -10,6 +10,7 @@ import { sessionView, stateView } from '../../conversation/conversation.js';
 import { pageList, readModel } from '../readModel.js';
 import { historyView, sessionOpen } from '../history.js';
 import { limitTexts, startPromptText } from '../rows.js';
+import { continuesAfterLimit } from '@volant/domain/transitions/limit';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { buildSnapshot, repoNamesOf } from '../snapshot.js';
 import { inputs, T0 } from './snapshotFixtures.js';
@@ -101,7 +102,7 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
     console: shown.noConsole,
     // The windows' files are joined with the platform's separator; the recording keeps forward slashes so it reads the same on every platform.
     page: forwardSlashes({ rows: pageList(list, snapshot).flatMap((group) => group.rows), held: list.held ?? null }),
-    conversation: { view: sessionView(session, shown, true), state: stateView(state, session, session.id, shown) },
+    conversation: { view: sessionView(session, shown, true, false, continuesAfterLimit(session, { status }, session.id, false)), state: stateView(state, session, session.id, shown) },
     history: {
       open: sessionOpen(session, HISTORY_HARNESSES.view(session)),
       entries: historyView({ ...history, events: [started, ...history.events] }, T0, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries.map(({ text, shortId, links }) => ({ text, shortId, links }))),

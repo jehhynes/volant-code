@@ -15,7 +15,7 @@ import { shownName, VOLANT_LINE } from '@volant/domain/conversation/sender';
 import type { PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import { summarizeMessage } from '@volant/domain/transitions/adhoc';
 import { backgroundCounts } from '@volant/domain/list/group';
-import { waitsOnLimit } from '@volant/domain/transitions/limit';
+import { continuesAfterLimit, timedOut, waitsOnLimit } from '@volant/domain/transitions/limit';
 import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
 import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { REFUSAL } from '@volant/shared/routes/route';
@@ -135,8 +135,8 @@ function sessionType(kind: Session['kind'], standalone: boolean): string {
   return kind === 'setup' ? 'Worktree setup session' : kind === 'child' ? 'Child session' : standalone ? 'Interactive session' : 'Task session';
 }
 
-/** `session` as the page's composer and dropdown show it, from `shown`, its harness's view of it. */
-export function sessionView(session: Session, shown: HarnessSessionView, current: boolean, standalone = false): Omit<SessionView, 'context' | 'interactions'> {
+/** `session` as the page's composer and dropdown show it, from `shown`, its harness's view of it; its limit's next attempt only where the server `continues` it. */
+export function sessionView(session: Session, shown: HarnessSessionView, current: boolean, standalone = false, continues = false): Omit<SessionView, 'context' | 'interactions'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
   // A message to an ended session resumes it first, unless its start never gave it an ID or its harness cannot resume it (`messageResumes`).
@@ -154,7 +154,7 @@ export function sessionView(session: Session, shown: HarnessSessionView, current
     current,
     conversation,
     reason,
-    limit: limitOf(session, shown),
+    limit: limitOf(session, shown, continues),
     background: backgroundCounts(session),
     modes: {
       active: activeModes(shown.modes),
@@ -167,8 +167,11 @@ function artifactChange(change: { artifact: Artifact } | { path: string; removed
   return 'artifact' in change ? { artifact: change.artifact } : { artifact: { path: change.path }, removed: true };
 }
 
-/** When a held session waiting on its limit resumes: Claude Code's own reset when it waits itself, else the server's next attempt. */
-function limitOf(session: Session, shown: HarnessSessionView): { until: number; retry: boolean; throttle?: boolean } | null {
+/**
+ * When a held session waiting on its limit resumes: Claude Code's own reset when it waits itself, else the server's next attempt while the
+ * server `continues` it and that attempt does not time out.
+ */
+function limitOf(session: Session, shown: HarnessSessionView, continues: boolean): { until: number; retry: boolean; throttle?: boolean } | null {
   const limit = session.rateLimit;
 
   if (limit == null || !waitsOnLimit(session) || !shown.held) {
@@ -177,7 +180,11 @@ function limitOf(session: Session, shown: HarnessSessionView): { until: number; 
 
   const throttle = limit.kind === 'throttle' ? { throttle: true } : {};
 
-  return limit.cli && limit.resetsAt !== null && limit.attempts === 0 ? { until: limit.resetsAt, retry: false, ...throttle } : { until: limit.nextAt, retry: limit.resetsAt === null || limit.attempts > 0, ...throttle };
+  if (limit.cli && limit.resetsAt !== null && limit.attempts === 0) {
+    return { until: limit.resetsAt, retry: false, ...throttle };
+  }
+
+  return continues && !timedOut(limit, limit.nextAt) ? { until: limit.nextAt, retry: limit.resetsAt === null || limit.attempts > 0, ...throttle } : null;
 }
 
 export function itemView(item: { type: 'message' } & ConversationMessage): MessageView;
@@ -600,6 +607,13 @@ export class ConversationService {
     return this.#adapter(session);
   }
 
+  /** Whether the server continues the session after its limit (`continuesAfterLimit`), so the page may show its next attempt. */
+  #continuesAfterLimit(session: Session): boolean {
+    const item = this.deps.work.workItem(session.workItemId);
+
+    return item !== null && continuesAfterLimit(session, item, this.deps.sessions.sessionsFor(item.id).at(-1)?.id, this.deps.work.ticket(item.ticketId)?.snoozed === true);
+  }
+
   /** The adapter of the session's harness; none for a session its harness takes no messages for, as one it does not hold or one of a harness not registered. */
   #adapter(session: Session): ConversationAdapter | undefined { return this.deps.harnessView(session).noMessages === null ? this.#adapters.get(session.harness) : undefined; }
 
@@ -621,7 +635,7 @@ export class ConversationService {
     // reports context is not called one that never does.
     const reports = this.#adapters.get(session.harness)?.context !== undefined;
     const parent = session.parentId == null ? null : this.deps.sessions.session(session.parentId);
-    const view = { ...sessionView(session, shown, true, standalone), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
+    const view = { ...sessionView(session, shown, true, standalone, this.#continuesAfterLimit(session)), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };

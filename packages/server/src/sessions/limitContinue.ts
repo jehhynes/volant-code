@@ -1,4 +1,4 @@
-import { timedOut, waitsOnLimit } from '@volant/domain/transitions/limit';
+import { continuesAfterLimit, timedOut, waitsOnLimit } from '@volant/domain/transitions/limit';
 import type { FlowEvent } from '../flow/flow.js';
 import type { Store } from '../db/store.js';
 import type { Observations } from '@volant/domain/contract/harness';
@@ -96,9 +96,7 @@ export class LimitContinue {
       return 'The session no longer waits on that usage limit.';
     }
 
-    const runs = session.kind === 'child' ? item.status !== 'done' : (item.status === 'running' || item.status === 'setup') && this.ports.sessions.sessionsFor(item.id).at(-1)?.id === session.id;
-
-    if (!runs || this.ports.work.ticket(item.ticketId)?.snoozed === true) {
+    if (!continuesAfterLimit(session, item, this.ports.sessions.sessionsFor(item.id).at(-1)?.id, this.ports.work.ticket(item.ticketId)?.snoozed === true)) {
       return 'The work item no longer runs that session.';
     }
 

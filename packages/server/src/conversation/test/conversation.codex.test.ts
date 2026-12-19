@@ -318,6 +318,15 @@ describe('Codex conversation adapter and shared service',()=>{
     await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',expect.any(String),expect.stringContaining('Your usage limit has reset.'),[],undefined,expect.any(Function)));
   });
 
+  it("shows a usage limit's next attempt only while the work item runs the session",async()=>{
+    const p=setup();await p.service.poll();
+    p.store.sessions.updateSession('s1',{state:'failed',stateDetail:'rate_limit',rateLimit:{kind:'usage',window:null,resetsAt:null,exact:false,cli:false,message:null,since:0,at:0,launchId:'launch-1',attempts:0,nextAt:500}});
+    const limitShown=()=>{const hello:Json[]=[];const page=p.scopes.openPage();p.scopes.select(page,1);p.pageEvents.open(page,frame=>hello.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));return ((hello[0]!['sessions'] as Json[]).find(one=>one['id']==='s1') as Json)['limit'];};
+    expect(limitShown()).toEqual({until:500,retry:true});
+    p.store.work.updateWorkItem(1,{status:'blocked',error:'The turn failed: Codex reported a system error.'});
+    expect(limitShown()).toBeNull();
+  });
+
   it('gives a message back unsent when reserving the session fails',async()=>{
     const p=setup(undefined,async()=>{throw new Error('The store is closed.');});await p.service.poll();
     const result=await sendVia(p.service,p.body);expect(result.status).toBe(200);

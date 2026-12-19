@@ -5,7 +5,7 @@ import type { SourcePlugin } from '@volant/domain/contract/source';
 import type { TicketBlocker } from '@volant/domain/model';
 import type { LinkContext } from '@volant/domain/contract/linkKind';
 import { builtInSource, folderKey } from '@volant/domain/sources/builtInSources';
-import { waitsOnLimit } from '@volant/domain/transitions/limit';
+import { continuesAfterLimit, timedOut, waitsOnLimit } from '@volant/domain/transitions/limit';
 import { knownLinkView } from '@volant/domain/links/linkKinds';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { timeAt } from '@volant/shared/time';
@@ -440,9 +440,15 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
   }
 
   const attempts = limit.attempts === 0 ? [] : [`Volant Code sent continue ${limit.attempts} ${limit.attempts === 1 ? 'time' : 'times'}.`];
+  // The server's next attempt, only while it will make it: not for a work item that no longer runs the session, nor where its wait times out.
+  const continues = continuesAfterLimit(session, item, session.id, item.ticket.snoozed) && !timedOut(limit, limit.nextAt);
 
   if (limit.cli && item.limitContinues !== null && limit.resetsAt !== null && limit.attempts === 0) {
-    return [{ text: `${limitWord(limit)} · resumes ${limitTime(limit.resetsAt, now)}`, title: [...lines, `${item.limitContinues} after the reset; Volant Code continues it at ${limitTime(limit.nextAt, now)} if it has not.`].join('\n') }];
+    return [{ text: `${limitWord(limit)} · resumes ${limitTime(limit.resetsAt, now)}`, title: [...lines, `${item.limitContinues} after the reset${continues ? `; Volant Code continues it at ${limitTime(limit.nextAt, now)} if it has not` : ''}.`].join('\n') }];
+  }
+
+  if (!continues) {
+    return [];
   }
 
   const verb = limit.resetsAt === null || limit.attempts > 0 ? 'retries' : 'resumes';

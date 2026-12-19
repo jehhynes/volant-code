@@ -737,7 +737,14 @@ describe('sessionView', () => {
     const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: NOW + 3_600_000, exact: true, cli: true, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 3_780_000 };
 
     expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: limit }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: limit })), true).limit).toEqual({ until: NOW + 3_600_000, retry: false });
-    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, attempts: 1 } }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, attempts: 1 } })), true).limit).toEqual({ until: NOW + 3_780_000, retry: true });
+    const attempted = session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, attempts: 1 } });
+    expect(sessionView(attempted, sessionViewOf(BUILT_IN_HARNESSES, attempted), true, false, true).limit).toEqual({ until: NOW + 3_780_000, retry: true });
+    // Only while the server continues the session, as not for a work item its turn's failure blocked, and not where its wait times out.
+    expect(sessionView(attempted, sessionViewOf(BUILT_IN_HARNESSES, attempted), true).limit).toBeNull();
+    const last = session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: { ...limit, attempts: 6 } });
+    expect(sessionView(last, sessionViewOf(BUILT_IN_HARNESSES, last), true, false, true).limit).toBeNull();
+    // Claude Code's own wait shows whether or not the server continues it.
+    expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: limit }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'failed', rateLimit: limit })), true, false, false).limit).toEqual({ until: NOW + 3_600_000, retry: false });
     expect(sessionView(session({ harnessRecord: heldRecord(true), state: 'running', rateLimit: limit }), sessionViewOf(BUILT_IN_HARNESSES, session({ harnessRecord: heldRecord(true), state: 'running', rateLimit: limit })), true).limit).toBeNull();
     expect(sessionView(session({ state: 'failed', rateLimit: limit }), sessionViewOf(BUILT_IN_HARNESSES, session({ state: 'failed', rateLimit: limit })), true).limit).toBeNull();
     // A harness's throttle is told apart from a usage limit, so the page names it Rate limited.
