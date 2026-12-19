@@ -19,6 +19,7 @@ import { ModalFrame } from '../dialogs/modalFrame.js';
 import { SideNav, SideNavEntry } from '../shell/sideNav.js';
 import { showToast } from '../shell/toast.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
+import { ChildSessionMark } from '../shell/childSessionMark.js';
 
 /** A row of Server's Sessions table, as its environment (`environment`) lists it. */
 export type HeldRow = Readonly<HeldView> & { readonly environment: EnvironmentChoice };
@@ -473,7 +474,7 @@ const StateMark = ({ row }: { row: HeldRow }): VNode => {
 /** A row's work item: its link, led by the briefcase, or a child session's mark in its place, or "No work item". */
 const ItemCell = ({ row, onOpen }: { row: HeldRow; onOpen(): void }): VNode => {
   const child = row.parent === undefined ? null : `Child of ${row.parent.name}`;
-  const icon = child === null ? <WorkItemIcon class="hs-item-icon" /> : <span class="codicon codicon-type-hierarchy-sub hs-item-icon" role="img" aria-label={child}></span>;
+  const icon = child === null ? <WorkItemIcon class="hs-item-icon" /> : <ChildSessionMark class="hs-item-icon" label={child} />;
 
   return (
     <div role="cell" class="hs-cell hs-item" data-tip={child === null ? row.item : `${row.item} · ${child}`}>
@@ -808,7 +809,7 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
               >
                 <div class="hs-stop-what">
                   <span class={`hs-stop-item${stopping.workItemId == null ? ' none' : ''}`}>
-                    {stopping.workItemId == null ? null : stopping.parent === undefined ? <WorkItemIcon class="hs-item-icon" /> : <span class="codicon codicon-type-hierarchy-sub hs-item-icon" aria-hidden="true"></span>}
+                    {stopping.workItemId == null ? null : stopping.parent === undefined ? <WorkItemIcon class="hs-item-icon" /> : <ChildSessionMark class="hs-item-icon" />}
                     <span>{stopping.item}</span>
                   </span>
                   <span class="hs-stop-where">

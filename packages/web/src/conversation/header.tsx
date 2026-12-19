@@ -17,6 +17,7 @@ import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { handlersContext } from '../shell/handlersContext.js';
 import { WorkTile } from '../list/workIcon.js';
+import { ChildSessionMark } from '../shell/childSessionMark.js';
 import { Note } from './note.js';
 
 /** The most links the menu lists by themselves; more go in its Open link submenu. */
@@ -271,22 +272,19 @@ type SessionRow = NonNullable<Entry['sessions']>[number];
 
 /**
  * A session's harness as its mark from the server's harness descriptors, the one the Model and harness chip shows, in the column after the state
- * codicon on the dropdown's button and every row, so the titles start at one edge; an empty mark of the same width with no harness. A child
- * session's mark carries the child mark on its corner, naming the parent (`parent`) in its tooltip.
+ * codicon on the dropdown's button and every row, so the titles start at one edge; an empty mark of the same width with no harness.
  */
-function SessionMark({ harness, state, parent }: { harness: string | undefined; state: HeaderShown; parent?: string | undefined }) {
-  const mark = harness === undefined || harness === '' ? <span class="harness" aria-hidden="true"></span> : <HarnessMark harness={harness} mark={state.header?.harnesses.find((one) => one.id === harness)} tip={parent === undefined} />;
+function SessionMark({ harness, state }: { harness: string | undefined; state: HeaderShown }) {
+  return harness === undefined || harness === '' ? <span class="harness" aria-hidden="true"></span> : <HarnessMark harness={harness} mark={state.header?.harnesses.find((one) => one.id === harness)} />;
+}
 
-  if (parent === undefined) {
-    return mark;
-  }
-
+/** A child session's tile on the dropdown's button, in the work item tile's place: the child mark on gray, naming the parent. */
+function ChildTile({ parent }: { parent: string }) {
   const tip = `Child session, started by ${parent}`;
 
   return (
-    <span class="harness child-marked" data-tip={tip}>
-      {mark}
-      <span class="codicon codicon-type-hierarchy-sub child-badge" role="img" aria-label={tip}></span>
+    <span class="work-tile tile-gray header-tile child-tile" role="img" aria-label={tip} data-tip={tip}>
+      <ChildSessionMark />
     </span>
   );
 }
@@ -295,17 +293,6 @@ function SessionMark({ harness, state, parent }: { harness: string | undefined; 
  * An earlier session's row under its conversation's in the dropdown: its state codicon, CLI name, age and harness's mark, checked while the page
  * shows it; choosing it opens it, which changes nothing until a reply in it.
  */
-/** A child row's lead: a node with a branch down to a second node, under its parent's row. */
-function ChildTree() {
-  return (
-    <svg class="child-tree" viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="4.5" cy="4" r="1.8" />
-      <path d="M4.5 5.8v2.7a2.5 2.5 0 0 0 2.5 2.5h2.2" />
-      <circle cx="11.2" cy="11" r="1.8" />
-    </svg>
-  );
-}
-
 function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one: SessionRow; state: HeaderShown; now: number; close: () => void }) {
   const actions = HeaderActionsContext.use();
   const shown = state.scope.earlier === true && state.scope.sessionId === one.sessionId;
@@ -324,7 +311,7 @@ function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one
         lead={
           child ? (
             <>
-              <ChildTree />
+              <ChildSessionMark class="child-tree" />
               <Codicon {...icon} />
             </>
           ) : (
@@ -455,7 +442,7 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
             {drafting ? (
               <PickerLabel icon={<span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>} tile={tile} title={title} session="New session" />
             ) : earlier !== null ? (
-              <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} mark={<SessionMark harness={state.session?.harness ?? earlier.harness} state={state} parent={parentName} />} tile={tile} title={title} session={parentName === undefined ? earlier.title : `${earlier.title} · from ${parentName}`} />
+              <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} mark={<SessionMark harness={state.session?.harness ?? earlier.harness} state={state} />} tile={parentName === undefined ? tile : <ChildTile parent={parentName} />} title={title} session={parentName === undefined ? earlier.title : `${earlier.title} · from ${parentName}`} />
             ) : selected === null ? (
               <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} tile={tile} title={title} />
             ) : (

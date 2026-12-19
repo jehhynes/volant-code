@@ -104,6 +104,8 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    conversation's column only. */
 #root { --vc-bottom-bars: max(var(--vc-console-keys-top, 0px), var(--vc-settings-bar-top, 0px), env(safe-area-inset-bottom)); --vc-bottom-room: max(var(--vc-bottom-bars), var(--vc-composer-height, 0px)); }
 .codicon { font: normal normal normal var(--vc-icon)/1 codicon; display: inline-block; text-decoration: none; text-rendering: auto; -webkit-font-smoothing: antialiased; user-select: none; }
+/* A child session's mark (childSessionMark.tsx) drawn in its codicon box, a glyph's size and color, with no baseline gap under it. */
+.child-mark > svg { display: block; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 /* Single-line text beside an icon: trim the line box to cap height and alphabetic baseline, with symmetric padding back to 1lh so descenders
    stay unclipped inside overflow: hidden and flex align-items: center locks the glyphs onto the icon across OS fonts and display scales.
    New components and plugins can add class="icon-text" or list their label selector here. */

@@ -57,4 +57,5 @@
 /* The work item's icon tile before its title (list/workIcon.tsx). */
 .picker > .header-tile { width: 20px; height: 20px; border-radius: var(--vc-radius-mark);
   & > .work-icon-svg { width: 14px; height: 14px; }
+  & > .child-mark { font-size: var(--vc-icon); }
 }

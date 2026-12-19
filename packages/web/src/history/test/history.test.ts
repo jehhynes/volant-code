@@ -82,6 +82,15 @@ const draw = (o: HistoryOpen | null, state: StateView | null = null, head: Parti
 const texts = (root: HTMLElement, selector: string): string[] => [...root.querySelectorAll(selector)].map((one) => one.textContent ?? '');
 
 describe("the page's History", () => {
+  it("marks a child session's entries with the child mark, and any other entry with its codicon", () => {
+    const entries = [entry('c', T0, { category: 'session', icon: 'type-hierarchy-sub', text: 'Session c1, child of session s1' }), entry('o', T0 + MINUTE, { category: 'session', icon: 'play' })];
+    const root = draw(open({ view: view({ sections: [{ ...view().sections[0]!, entries }] }) }));
+
+    expect(root.querySelector('[data-entry="c"] .hist-dot > *')!.className).toBe('codicon codicon-child-session child-mark');
+    expect(root.querySelector('[data-entry="c"] .hist-dot svg')).not.toBeNull();
+    expect(root.querySelector('[data-entry="o"] .hist-dot > *')!.className).toBe('codicon codicon-play');
+  });
+
   it('heads the page with the key, repository, links, the title as its only h1, and one line of status, playbook and summary', () => {
     const root = draw(open());
     const headings = [...root.querySelectorAll('h1, h2, h3')];

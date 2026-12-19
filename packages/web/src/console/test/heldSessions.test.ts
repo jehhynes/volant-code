@@ -209,6 +209,25 @@ describe('Sessions across environments', () => {
     end();
   });
 
+  it("marks a child session's work item with the child mark, naming its parent, in its row and in its Stop question", async () => {
+    const { held, draw, stopRow, host, end } = setup();
+
+    held.open('sessions');
+    await flush();
+    draw();
+    const child = `.hs-row[data-environment="${LAPTOP.address}"][data-session="c1"]`;
+    const mark = host.querySelector(`${child} .hs-item-icon`)!;
+
+    expect([mark.className, mark.getAttribute('role'), mark.getAttribute('aria-label')]).toEqual(['codicon codicon-child-session child-mark hs-item-icon', 'img', 'Child of session s1']);
+    expect(host.querySelector(`.hs-row[data-environment="${LAPTOP.address}"][data-session="s1"] .hs-item-icon`)!.className).toBe('codicon codicon-briefcase hs-item-icon');
+    stopRow(child);
+    draw();
+    const asked = host.querySelector('.hs-stop-item > .hs-item-icon')!;
+
+    expect([asked.className, asked.getAttribute('aria-hidden')]).toEqual(['codicon codicon-child-session child-mark hs-item-icon', 'true']);
+    end();
+  });
+
   it("stops a session through its own environment alone, naming it, and says when that environment is no longer reached", async () => {
     const { held, posts, reached, draw, stopRow, host, end } = setup();
 

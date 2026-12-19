@@ -12,6 +12,7 @@ import { ModalFrame } from '../dialogs/modalFrame.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { filtersLook, MenuButton, MenuRow, PopupButton } from '../shell/menu.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
+import { ChildSessionMark } from '../shell/childSessionMark.js';
 
 /** What the operator set in a ticket's History while the page is open: hidden chips, the filter, opened or closed groups, and expanded runs. */
 export interface HistoryUi {
@@ -386,7 +387,8 @@ function Entry({ entry, pinned, local }: { entry: HistoryEntry; pinned: boolean;
         {clock(entry.at)}
       </time>
       <span class="hist-dot">
-        <span class={`codicon codicon-${entry.icon}`} aria-hidden="true"></span>
+        {/* A child session's entries come as the codicon the server names for a child; the page draws its own child mark for it. */}
+        {entry.icon === 'type-hierarchy-sub' ? <ChildSessionMark /> : <span class={`codicon codicon-${entry.icon}`} aria-hidden="true"></span>}
       </span>
       <div class="hist-entry-body">
         <div class="hist-text">

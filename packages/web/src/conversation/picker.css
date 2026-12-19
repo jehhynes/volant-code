@@ -35,12 +35,6 @@ button.picker > .codicon-chevron-down { order: 2; }
 .menu.conversation-menu { max-width: 720px; }
 /* A conversation's earlier sessions sit under its row, with their state codicon and harness mark in the same columns and their titles at the same edge. */
 
-/* A child session's row keeps the menu's columns, so its check lines up with every row's; the child tree mark before its state codicon indents it. */
-.child-tree { flex: none; width: var(--vc-icon); height: var(--vc-icon); margin-right: var(--vc-gap-icon); fill: none; stroke: var(--vc-muted); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-
-/* A child session's harness mark, on its row and the button, carries the child mark on its lower right corner. The harness mark has a
-   transparent notch cut where the child mark sits, so the child mark needs no background and reads on any surface. */
-.child-marked { position: relative; }
-/* stylelint-disable-next-line color-no-hex */
-.child-marked > :first-child { -webkit-mask-image: radial-gradient(circle at 100% 100%, transparent 0.6em, #000 0.62em); mask-image: radial-gradient(circle at 100% 100%, transparent 0.6em, #000 0.62em); }
-.child-marked > .codicon.child-badge { position: absolute; right: -0.3em; bottom: -0.3em; color: var(--vc-foreground); font-size: var(--vc-icon-small); line-height: 1; }
+/* A child session's row keeps the menu's columns, so its check lines up with every row's; the child mark before its state codicon indents it,
+   muted and at 14 px, smaller than the row's 16 px codicons. */
+.conversation-menu .menu-row > .child-tree { font-size: var(--vc-icon); width: var(--vc-icon); margin-right: var(--vc-gap-icon); color: var(--vc-muted); }
