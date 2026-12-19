@@ -1121,6 +1121,10 @@ export function composerFeature(
       if (holding?.ended === micHoldEnded) holding = null;
     } else if (press.phase === 'hold') {
       holdFinish(cause, holdLost(why, false), end);
+    } else if (!key) {
+      // A touch the browser took before it was a hold is a tap, whose dictation stays on: iOS cancels the touch as the microphone opens, so
+      // stopping here stopped most taps there.
+      dictation.note('tap-kept');
     } else {
       dictation.finish(cause, holdLost(why, false));
     }

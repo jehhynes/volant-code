@@ -339,19 +339,34 @@ describe("the composer's mic, tapped or held", () => {
     close();
   });
 
-  it('stops dictation the press started when the browser takes the touch, before or after it became a hold, keeping its words with why', async () => {
-    for (const held of [false, true]) {
-      const { pointer, box, sends, error, close } = start();
+  it('stops dictation a hold started when the browser takes the touch, keeping its words with why', async () => {
+    const { pointer, box, sends, error, close } = start();
 
-      pointer('pointerdown');
-      if (held) vi.advanceTimersByTime(HOLD_PRESS_MS);
-      FakeRecognition.last!.hear(['and more', false]);
-      pointer('pointercancel');
-      await flush();
-      expect([box.value, error(), sends, FakeRecognition.last!.aborted], `held: ${held}`).toEqual(['and more', holdLost(HOLD_LOST.touch, false), [], true]);
-      close();
-      localStorage.clear();
-    }
+    pointer('pointerdown');
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    FakeRecognition.last!.hear(['and more', false]);
+    pointer('pointercancel');
+    await flush();
+    expect([box.value, error(), sends, FakeRecognition.last!.aborted]).toEqual(['and more', holdLost(HOLD_LOST.touch, false), [], true]);
+    close();
+  });
+
+  it('keeps dictation on when the browser takes the touch before it is a hold, as iOS does as the microphone opens: a tap', async () => {
+    const { pointer, mic, error, sends, reports, close } = start();
+
+    pointer('pointerdown');
+    pointer('pointercancel');
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    FakeRecognition.last!.listen();
+    await flush();
+    expect([mic().className, error(), sends, reports, FakeRecognition.last!.aborted || FakeRecognition.last!.stopped]).toEqual(['mic listening', null, [], [], false]);
+
+    // The next tap turns it off.
+    pointer('pointerdown');
+    pointer('pointerup');
+    await flush();
+    expect(FakeRecognition.last!.stopped).toBe(true);
+    close();
   });
 
   it('sends nothing when released while the page is offline, and says the words stay in the box', async () => {
