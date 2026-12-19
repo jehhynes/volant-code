@@ -84,6 +84,7 @@ export function cardDictation({ store, Recognition, signal }: CardDictationPorts
     set: (mic) => mic !== slice.get().mic && set({ mic }),
     failed: (error) => showToast(error),
     unheard: (message) => showToast(message),
+    problem: (problem, trace) => composer.voice.problem('card', problem, trace),
     ended: (end) => {
       target = null;
       set(CARD_MIC_OFF);

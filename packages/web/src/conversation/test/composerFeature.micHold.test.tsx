@@ -63,7 +63,7 @@ function start() {
         newOp: () => `op-${++ops}`,
       },
       signal: closing.signal,
-      voice: { mics: new MicGroup(), microphone: null, report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }) },
+      voice: { mics: new MicGroup(), microphone: null, report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }), problem: () => {} },
     },
     {
       session: { scope: () => scope, session: () => shown.get().session, items: () => [], subscribe: shown.subscribe as never },

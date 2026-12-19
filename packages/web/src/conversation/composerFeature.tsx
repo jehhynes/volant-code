@@ -347,6 +347,7 @@ export function composerFeature(
     set: (mic) => mic !== slice.get().dictation && set({ dictation: mic }),
     failed: (error) => showError(error),
     unheard: (message) => showError(message),
+    problem: (problem, trace) => voice.problem(holding === null ? 'composer' : 'hold', problem, trace),
     ended: (end) => {
       const hold = holding;
 
@@ -1013,6 +1014,7 @@ export function composerFeature(
   const micDown = (key: boolean): boolean => {
     // A second press during a hold changes nothing; a pointer's press whose release never came gives way to a new pointer's.
     if (slice.get().micHold !== null || (micPressed !== null && (key || micPressed.key))) {
+      dictation.note(`press-refused:${slice.get().micHold ?? 'key'}`);
       return false;
     }
 
@@ -1029,6 +1031,7 @@ export function composerFeature(
     }
 
     micPressed = { on, workItemId, sessionId: session.session()?.id ?? null, phase: 'tap', key, before };
+    dictation.note(`press-down:${key ? 'key' : 'pointer'}${on ? ':on' : ''}`);
     return true;
   };
   /** Whether the press under way is the pointer's or, with `key`, the hold-to-talk key's. */
@@ -1055,6 +1058,7 @@ export function composerFeature(
     const press = micPressed;
 
     micPressed = null;
+    dictation.note(`press-up:${press?.phase ?? 'none'}${away ? ':away' : ''}`);
 
     if (press === null || press.phase === 'over') {
       return;
@@ -1093,6 +1097,7 @@ export function composerFeature(
     const press = micPressed;
 
     micPressed = null;
+    dictation.note(`press-lost:${cause}`);
 
     if (press === null || press.phase === 'over') {
       return;

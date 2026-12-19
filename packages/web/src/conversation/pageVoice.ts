@@ -3,8 +3,8 @@
 // and each end goes to the server log as one line without its words (`page-dictation-end`), so the operator can see why dictation stops, as
 // does each release of the held stream (`page-mic-released`). A line the page cannot send yet waits, up to `DICTATION_LOG_WAITING`, for the
 // connection (pageLog.ts).
-import { DICTATION_BROWSER_CHARS, DICTATION_END, MIC_RELEASED } from '@volant/shared/routes/logRoutes';
-import type { DictationEndLine, MicReleasedLine } from '@volant/shared/routes/logRoutes';
+import { DICTATION_BROWSER_CHARS, DICTATION_END, DICTATION_PROBLEM, DICTATION_TRACE_CHARS, MIC_RELEASED } from '@volant/shared/routes/logRoutes';
+import type { DictationEndLine, DictationProblemLine, MicReleasedLine } from '@volant/shared/routes/logRoutes';
 import type { Route } from '@volant/shared/routes/route';
 import { logQueue, MAX_LATE_MS } from '../shell/pageLog.js';
 import type { Logged } from '../shell/pageLog.js';
@@ -29,7 +29,7 @@ export interface VoiceBrowser {
 }
 
 export interface PageVoicePorts {
-  callRoute<Line extends DictationEndLine | MicReleasedLine>(route: Route<Line, { logged: boolean }>, input: Line): Logged;
+  callRoute<Line extends DictationEndLine | DictationProblemLine | MicReleasedLine>(route: Route<Line, { logged: boolean }>, input: Line): Logged;
   readonly connection: { state(): string; connected(): boolean; subscribe(listener: () => void): () => void };
   /** Whether the page runs as the installed app. */
   installed(): boolean;
@@ -70,10 +70,19 @@ export interface PageVoice {
   readonly microphone: HeldMicrophone | null;
   /** Logs a mic's dictation end, with the hold-to-talk press that ended it, if one did. */
   report(mic: MicName, end: DictationEnd, press?: PressEnd): void;
+  /** Logs a mic's problem that ended no recognition, as `stuck`, with the dictation's trace. */
+  problem(mic: MicName, problem: string, trace: string): void;
 }
 
 /** A group with no log, for a composer built alone. */
-export const quietVoice = (): PageVoice => ({ mics: new MicGroup(), microphone: null, report: () => {} });
+export const quietVoice = (): PageVoice => ({ mics: new MicGroup(), microphone: null, report: () => {}, problem: () => {} });
+
+/** A trace as the log takes it: printable characters and `…`, its newest part where it is too long. */
+const traceOf = (trace: string): string => {
+  const kept = trace.replace(/[^ !#-~…]/g, '-');
+
+  return kept.length <= DICTATION_TRACE_CHARS ? kept : `…${kept.slice(kept.length - DICTATION_TRACE_CHARS + 1)}`;
+};
 
 export function pageVoice({ callRoute, connection, installed, now, browser, document, held = null }: PageVoicePorts, signal: AbortSignal): PageVoice {
   const add = logQueue({ connection, now }, DICTATION_LOG_WAITING, signal);
@@ -118,6 +127,7 @@ export function pageVoice({ callRoute, connection, installed, now, browser, docu
         held: end.held,
         heldAgeMs: end.heldAgeMs === null ? null : clamp(end.heldAgeMs),
         ...(press === undefined ? {} : { pressMs: clamp(press.ms), movedPx: pixels(press.movedPx), offPx: pixels(press.offPx) }),
+        ...(end.notable ? { notable: true, trace: traceOf(end.trace) } : {}),
         browser: browserName(browser),
         online: browser.onLine,
         visible: document.visibilityState !== 'hidden',
@@ -127,6 +137,11 @@ export function pageVoice({ callRoute, connection, installed, now, browser, docu
       };
 
       add((lateMs) => callRoute(DICTATION_END, { ...line, lateMs }));
+    },
+    problem(mic, problem, trace) {
+      const line = { mic, problem: codeOf(problem), trace: traceOf(trace), browser: browserName(browser), installed: installed() };
+
+      add((lateMs) => callRoute(DICTATION_PROBLEM, { ...line, lateMs }));
     },
   };
 }

@@ -1,8 +1,8 @@
 // The page's lines in the server log, without words: one for each recognition that ended on a page, so the operator can see in the log viewer
 // why dictation stops; one for each release of the microphone stream the page holds open between dictations on iPhone and iPad; and one error
 // line for each error the page did not catch.
-import { DICTATION_END, MIC_RELEASED, PAGE_ERROR } from '@volant/shared/routes/logRoutes';
-import type { DictationEndLine, MicReleasedLine, PageErrorLine } from '@volant/shared/routes/logRoutes';
+import { DICTATION_END, DICTATION_PROBLEM, MIC_RELEASED, PAGE_ERROR } from '@volant/shared/routes/logRoutes';
+import type { DictationEndLine, DictationProblemLine, MicReleasedLine, PageErrorLine } from '@volant/shared/routes/logRoutes';
 import type { LogLevel } from '@volant/domain/contract/log';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
@@ -47,9 +47,20 @@ export function dictationLine(line: DictationEndLine): string {
     `app=${line.installed ? 'installed' : 'browser'}`,
     `connection=${line.connection}`,
     ...(line.lateMs >= 1_000 ? [`sentLate=${seconds(line.lateMs)}`] : []),
+    ...(line.trace === undefined || line.trace === '' ? [] : [`trace="${line.trace}"`]),
   ];
 
   return `Dictation ended: ${fields.join(' ')}`;
+}
+
+/** The log line for a mic's problem that ended no recognition. */
+export function dictationProblemLine(line: DictationProblemLine): string {
+  return [
+    `Dictation problem: mic=${line.mic} problem=${line.problem} browser=${JSON.stringify(line.browser)}`,
+    `app=${line.installed ? 'installed' : 'browser'}`,
+    ...(line.lateMs >= 1_000 ? [`sentLate=${seconds(line.lateMs)}`] : []),
+    `trace="${line.trace}"`,
+  ].join(' ');
 }
 
 /** The log line for a held microphone stream the page released. */
@@ -73,7 +84,8 @@ export function pageErrorLine(line: PageErrorLine): string {
 }
 
 /**
- * `page-dictation-end`, `page-mic-released` and `page-error`: write a page's dictation end and microphone release, together at most
+ * `page-dictation-end`, `page-dictation-problem`, `page-mic-released` and `page-error`: write a page's dictation ends, problems and
+ * microphone releases, together at most
  * {@link DICTATION_LINES} a minute from each page, and its errors, at most {@link PAGE_ERROR_LINES} a minute, to the server log.
  */
 export function dictationLogRoutes(log: (line: string, level?: LogLevel) => void, now: () => number): RouteHandler[] {
@@ -105,7 +117,8 @@ export function dictationLogRoutes(log: (line: string, level?: LogLevel) => void
   return [
     handleRoute(DICTATION_END, async (line, { key }) => {
       if (!admit(key)) return { status: 200, body: { logged: false } };
-      log(dictationLine(line));
+      // An end to diagnose is a warning, which the log viewer's Warnings level shows apart.
+      log(dictationLine(line), line.notable === true ? 'warn' : 'info');
       return { status: 200, body: { logged: true } };
     }),
     handleRoute(MIC_RELEASED, async (line, { key }) => {
@@ -116,6 +129,11 @@ export function dictationLogRoutes(log: (line: string, level?: LogLevel) => void
     handleRoute(PAGE_ERROR, async (line, { key }) => {
       if (!admitError(key)) return { status: 200, body: { logged: false } };
       log(pageErrorLine(line), 'error');
+      return { status: 200, body: { logged: true } };
+    }),
+    handleRoute(DICTATION_PROBLEM, async (line, { key }) => {
+      if (!admit(key)) return { status: 200, body: { logged: false } };
+      log(dictationProblemLine(line), 'warn');
       return { status: 200, body: { logged: true } };
     }),
   ];

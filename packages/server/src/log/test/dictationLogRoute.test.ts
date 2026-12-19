@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DICTATION_END, MIC_RELEASED, PAGE_ERROR } from '@volant/shared/routes/logRoutes';
+import { DICTATION_END, DICTATION_PROBLEM, MIC_RELEASED, PAGE_ERROR } from '@volant/shared/routes/logRoutes';
 import type { DictationEndLine } from '@volant/shared/routes/logRoutes';
 import { declared } from '../../routes/test/declared.js';
 import { DICTATION_LINES, DICTATION_WINDOW_MS, dictationLogRoutes, PAGE_ERROR_LINES } from '../dictationLogRoute.js';
@@ -23,13 +23,15 @@ function start() {
   const logged: string[] = [];
   const levels: string[] = [];
   const clock = { at: 1_000 };
-  const [route, released, errored] = dictationLogRoutes((one, level = 'info') => void (logged.push(one), levels.push(level)), () => clock.at);
+  const [route, released, errored, problemRoute] = dictationLogRoutes((one, level = 'info') => void (logged.push(one), levels.push(level)), () => clock.at);
   const post = async (body: Record<string, unknown>, key = 'page-1') => declared(DICTATION_END, await route!.answer({ pageKey: key, opId: 'o1', ...body }, { key, remote: false }));
   const release = async (body: Record<string, unknown>, key = 'page-1') => declared(MIC_RELEASED, await released!.answer({ pageKey: key, opId: 'o1', ...body }, { key, remote: false }));
 
   const error = async (body: Record<string, unknown>, key = 'page-1') => declared(PAGE_ERROR, await errored!.answer({ pageKey: key, opId: 'o1', ...body }, { key, remote: false }));
 
-  return { logged, levels, clock, route, post, release, error };
+  const problem = async (body: Record<string, unknown>, key = 'page-1') => declared(DICTATION_PROBLEM, await problemRoute!.answer({ pageKey: key, opId: 'o1', ...body }, { key, remote: false }));
+
+  return { logged, levels, clock, route, post, release, error, problem };
 }
 
 describe('the page-dictation-end route', () => {
@@ -145,6 +147,37 @@ describe('the page-dictation-end route', () => {
 
     for (let i = 2; i < DICTATION_LINES; i++) await post(line);
     expect(await release(released)).toEqual({ status: 200, body: { logged: false } });
+  });
+});
+
+describe("a dictation's trace and problems", () => {
+  const trace = '+0 start +0 take:reused +31 onstart +2900 res i=0 n=1 new=0 live=14 +3000 stop +6000 stop-wait +6000 end:stop-wait';
+
+  it('logs an end to diagnose as a warning with its trace, and others, from old pages too, as info without one', async () => {
+    const { logged, levels, post } = start();
+
+    expect(await post({ ...line, cause: 'stop-wait', notable: true, trace })).toEqual({ status: 200, body: { logged: true } });
+    expect(await post(line)).toEqual({ status: 200, body: { logged: true } });
+    expect(await post({ ...line, notable: false, trace: '' })).toEqual({ status: 200, body: { logged: true } });
+    expect(logged[0]).toBe(`Dictation ended: mic=composer cause=stop-wait ran=61.3s sinceResult=0.8s results=14 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live trace="${trace}"`);
+    expect(logged[2]).toBe(logged[1]);
+    expect(levels).toEqual(['warn', 'info', 'info']);
+  });
+
+  it("logs a mic's problem as a warning with its trace, within the dictation lines' limit", async () => {
+    const { logged, levels, problem, post } = start();
+    const stuck = { mic: 'card', problem: 'stuck', trace, browser: 'Mozilla/5.0 (iPhone)', installed: true, lateMs: 2_000 };
+
+    expect(await problem(stuck)).toEqual({ status: 200, body: { logged: true } });
+    expect(logged).toEqual([`Dictation problem: mic=card problem=stuck browser="Mozilla/5.0 (iPhone)" app=installed sentLate=2.0s trace="${trace}"`]);
+    expect(levels).toEqual(['warn']);
+
+    for (const body of [{ ...stuck, trace: 'a"b' }, { ...stuck, trace: 'a\nDictation ended: forged' }, { ...stuck, trace: 'x'.repeat(2_001) }, { ...stuck, problem: 'is stuck' }, { ...stuck, mic: 'radio' }]) {
+      expect(await problem(body), JSON.stringify(body)).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+    }
+
+    for (let i = 1; i < DICTATION_LINES; i++) await post(line);
+    expect(await problem(stuck)).toEqual({ status: 200, body: { logged: false } });
   });
 });
 

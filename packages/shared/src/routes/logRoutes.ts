@@ -105,6 +105,12 @@ export type DictationEndLine = {
   pressMs?: number;
   movedPx?: number;
   offPx?: number;
+  /**
+   * Whether the end is one to diagnose (it said why dictation stopped, a duplicate check fired, or the browser did not end a stopped
+   * recognition or start one), and then the dictation's trace of events, without words; left out by a page from before traces.
+   */
+  notable?: boolean;
+  trace?: string;
   /** The browser's brand and version, as `Chrome 131`, or its user agent. */
   browser: string;
   /** At the end: `navigator.onLine`, whether the page was visible and focused, whether it ran as the installed app, and the connection's state. */
@@ -123,6 +129,14 @@ const msSchema: Schema<number> = { parse: (value) => (Number.isSafeInteger(value
 const pxSchema: Schema<number> = { parse: (value) => (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 100_000 ? { value: value as number } : { error: 'Expected pixels.' }) };
 /** A whole number from 0 to 100,000. */
 const countSchema: Schema<number> = { parse: (value) => (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 100_000 ? { value: value as number } : { error: 'Expected a count.' }) };
+/** The longest dictation trace the log takes. */
+export const DICTATION_TRACE_CHARS = 2_000;
+
+/** A dictation's trace: printable characters and `…`, without line breaks or quotes. */
+const traceSchema: Schema<string> = {
+  parse: (value) => (typeof value === 'string' && value.length <= DICTATION_TRACE_CHARS && /^[ !#-~…]*$/.test(value) ? { value } : { error: 'Expected a dictation trace.' }),
+};
+
 /** A short word or code, as a cause or a connection state. */
 const codeSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && /^[A-Za-z][A-Za-z0-9:-]{0,39}$/.test(value) ? { value } : { error: 'Expected a short code.' }) };
 
@@ -151,12 +165,49 @@ export const DICTATION_END: Route<DictationEndLine, { logged: boolean }> = {
       pressMs: absentOr(msSchema),
       movedPx: absentOr(pxSchema),
       offPx: absentOr(pxSchema),
+      notable: absentOr(booleanSchema),
+      trace: absentOr(traceSchema),
       browser: textUpTo(DICTATION_BROWSER_CHARS),
       online: booleanSchema,
       visible: booleanSchema,
       focused: booleanSchema,
       installed: booleanSchema,
       connection: codeSchema,
+      lateMs: msSchema,
+    }),
+  ),
+  response: objectOf<{ logged: boolean }>({ logged: booleanSchema }),
+  access: { localOnly: false, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
+/**
+ * Something went wrong with a mic that ended no recognition, without words: `stuck` when the mic showed on with nothing running, `lost-release`
+ * when a press came while one whose release never came was still held, `no-result` when the page said no words were heard yet; with the
+ * dictation's trace.
+ */
+export type DictationProblemLine = {
+  mic: (typeof DICTATION_MICS)[number];
+  problem: string;
+  trace: string;
+  browser: string;
+  installed: boolean;
+  /** How long after the problem the page sent the line, as when it waited for the connection. */
+  lateMs: number;
+};
+
+/** Writes one warning line to the server log for a mic's problem; `logged` false when the page sent too many lately. */
+export const DICTATION_PROBLEM: Route<DictationProblemLine, { logged: boolean }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}page-dictation-problem`,
+  input: expecting(
+    'Expected {pageKey, mic, problem, trace, browser, installed, lateMs}.',
+    objectOf<DictationProblemLine>({
+      mic: oneOf(...DICTATION_MICS),
+      problem: codeSchema,
+      trace: traceSchema,
+      browser: textUpTo(DICTATION_BROWSER_CHARS),
+      installed: booleanSchema,
       lateMs: msSchema,
     }),
   ),

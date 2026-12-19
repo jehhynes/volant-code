@@ -202,6 +202,7 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
       said = error;
     },
     unheard: (message) => showToast(message),
+    problem: (problem, trace) => voice.problem('hold', problem, trace),
     // A recognition that failed sends nothing and puts its words below the draft, with why; one the browser ended while held keeps them for the
     // release, and says why it stopped listening.
     ended: (end) => {
@@ -340,6 +341,7 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
     disc: (zone) => zone.querySelector('.hold-talk-disc') ?? zone,
     down: (event) => {
       if (slice.get().phase !== 'idle') {
+        dictation.note(`press-refused:${slice.get().phase}`);
         return false;
       }
 
@@ -353,10 +355,13 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
       }
 
       begin();
+      dictation.note('press-down');
       return true;
     },
     slid: (away) => slice.get().phase === 'holding' && away !== slice.get().outside && set({ outside: away }),
     up: (away, end) => {
+      dictation.note(`press-up:${away ? 'away' : 'on'}`);
+
       if (slice.get().phase !== 'holding') {
         return;
       }
@@ -369,7 +374,10 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
     },
     // The browser took the touch, as for a scroll or a system gesture, or the button lost it before its release: nothing is sent, and the
     // words go below the draft.
-    lost: (end, cause) => endPress(end, () => lose(cause, (heard) => holdLost(HOLD_LOST.touch, heard))),
+    lost: (end, cause) => {
+      dictation.note(`press-lost:${cause}`);
+      endPress(end, () => lose(cause, (heard) => holdLost(HOLD_LOST.touch, heard)));
+    },
   });
 
   /**

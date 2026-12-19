@@ -185,7 +185,26 @@ export interface DictationEnd {
   readonly noResultMs: number | null;
   readonly held: HeldUse;
   readonly heldAgeMs: number | null;
+  /**
+   * Whether the end is one to diagnose: it said why it stopped, a duplicate check fired, or the browser did not end a stopped recognition or
+   * start one; and then the dictation's trace ({@link Dictation.trace}), else ''.
+   */
+  readonly notable: boolean;
+  readonly trace: string;
 }
+
+/** How many events a dictation's trace keeps, and the longest trace the log takes, in characters. */
+export const TRACE_EVENTS = 80;
+export const TRACE_CHARS = 1_800;
+
+/** Words as the duplicate checks compare them: lower case, spaces collapsed. */
+const plain = (words: string): string => words.toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * Whether `words` repeat `earlier`: the same, or, 12 characters or more, inside it, so a short common word said again does not count. For the
+ * trace alone; the words are kept, as speech can repeat itself.
+ */
+const repeats = (earlier: string, words: string): boolean => words !== '' && (earlier === words || (words.length >= 12 && earlier.includes(words)));
 
 /**
  * The page's mics, so one recognition listens at a time: each joins with its finish, which ends its dictation at once with its words kept,
@@ -237,6 +256,8 @@ export interface DictationDeps {
   failed(error: string): void;
   /** Dictation goes on but heard nothing yet, which this says ({@link NO_RESULT}). */
   unheard?(message: string): void;
+  /** Something went wrong that ends no recognition, as `no-result` ({@link NO_RESULT} said), with the dictation's trace, for the log. */
+  problem?(problem: string, trace: string): void;
   /** The dictation ended: its last recognition ended and every word it heard was given, after `failed` for one that said why. */
   ended?(end: DictationEnd): void;
   /** A recognition ended and a new one goes on with the dictation, its words given: a rollover, or a resume after a dropped service. */
@@ -280,11 +301,54 @@ export class Dictation {
   /** How the dictation had the held stream, and the stream's age when the current recognition started; null with none open. */
   #held: HeldUse = 'none';
   #heldAgeMs: number | null = null;
+  /** The dictation's events, without words, each `+<ms since its start> <code>`, and when it started. */
+  #trail: string[] = [];
+  #tracedFrom = 0;
+  /** The words of the dictation's final results so far, as the duplicate checks compare them, and whether one fired. */
+  #given: string[] = [];
+  #dup = false;
 
   constructor(
     private readonly Class: RecognitionClass | null,
     private readonly deps: DictationDeps,
   ) {}
+
+  /**
+   * The dictation's trace, for the log: its newest events that fit {@link TRACE_CHARS}, without words: presses its owner noted, the browser's
+   * events, results as counts and lengths, errors, stops and the mic's states.
+   */
+  trace(): string {
+    const kept: string[] = [];
+    let length = 0;
+
+    for (let i = this.#trail.length - 1; i >= 0; i--) {
+      const event = this.#trail[i]!;
+
+      if (length + event.length + 1 > TRACE_CHARS - 2) {
+        kept.unshift('…');
+        break;
+      }
+
+      kept.unshift(event);
+      length += event.length + 1;
+    }
+
+    return kept.join(' ');
+  }
+
+  /** Adds an event to the trace, as a press of the mic; letters, digits, `:` and `-`. */
+  note(code: string): void {
+    const at = Math.max(0, Math.round(this.#now() - this.#tracedFrom));
+
+    this.#trail.push(`+${at} ${code.replace(/[^A-Za-z0-9:=, -]/g, '-').slice(0, 60)}`);
+    if (this.#trail.length > TRACE_EVENTS) this.#trail.shift();
+  }
+
+  /** Sets the mic's state, noting it in the trace. */
+  #set(state: MicState): void {
+    this.note(`state:${state}`);
+    this.deps.set(state);
+  }
 
   /** Whether this browser can take dictation. */
   get supported(): boolean {
@@ -303,6 +367,11 @@ export class Dictation {
 
     // One still finishing after a stop ends now, its words that may still change added.
     this.#close(true, 'stop');
+    this.#trail = [];
+    this.#tracedFrom = this.#now();
+    this.#given = [];
+    this.#dup = false;
+    this.note('start');
     this.#rollovers = 0;
     this.#resumes = 0;
     this.#failing = 0;
@@ -319,6 +388,7 @@ export class Dictation {
     const taken = microphone.take();
 
     this.#took = true;
+    this.note(`take:${taken.held}`);
 
     // A stream already open starts the recognition at once, in the tap; a new one starts it once the stream is live.
     if (taken.held === 'reused') {
@@ -339,10 +409,11 @@ export class Dictation {
     this.#results = 0;
     this.#finals = 0;
     this.#events = { start: null, audio: null, sound: null, noResult: null };
-    this.deps.set('starting');
+    this.#set('starting');
     taken.ready.then(
       () => {
         if (this.#opening === opening) {
+          this.note('ready');
           this.#opening = null;
           this.#held = 'opened';
           this.#listen(Class, null);
@@ -352,6 +423,7 @@ export class Dictation {
         if (this.#opening === opening) {
           const code = microphoneError(error);
 
+          this.note(`mic-failed:${String((error as { name?: unknown } | null | undefined)?.name ?? 'unknown')}`);
           this.#end(false, code === null ? 'start-failed' : `error:${code}`, code === null ? `Dictation did not start: ${(error as Error | undefined)?.message ?? String(error)}` : dictationError(code));
         }
       },
@@ -378,10 +450,11 @@ export class Dictation {
     const listening = (): void => {
       if (this.deps.state() === 'starting' || !shown) {
         shown = true;
-        this.deps.set('listening');
+        this.#set('listening');
       }
     };
 
+    this.note('rec');
     this.#stopped = false;
     this.#startedAt = this.#now();
     this.#heldAgeMs = this.#held === 'none' ? null : (this.deps.microphone?.age() ?? null);
@@ -394,12 +467,13 @@ export class Dictation {
     recognition.lang = this.deps.lang();
     recognition.onstart = () => {
       if (current()) {
+        this.note('onstart');
         this.#events.start ??= this.#now() - this.#startedAt;
         listening();
       }
     };
-    recognition.onaudiostart = () => void (current() && (this.#events.audio ??= this.#now() - this.#startedAt));
-    recognition.onsoundstart = () => void (current() && (this.#events.sound ??= this.#now() - this.#startedAt));
+    recognition.onaudiostart = () => void (current() && (this.note('audio'), (this.#events.audio ??= this.#now() - this.#startedAt)));
+    recognition.onsoundstart = () => void (current() && (this.note('sound'), (this.#events.sound ??= this.#now() - this.#startedAt)));
     recognition.onresult = (event) => {
       if (!current()) {
         return;
@@ -407,6 +481,8 @@ export class Dictation {
 
       let interim = '';
       let final = false;
+      /** The lengths of the new final words, for the trace. */
+      const added: number[] = [];
 
       this.#results++;
       // Only words show the microphone works, so a run of empty results still counts toward MAX_RESUMES.
@@ -434,6 +510,8 @@ export class Dictation {
           given = repeats ? text.trim() : '';
 
           if (words !== '') {
+            added.push(words.length);
+            this.#check('final', words);
             this.deps.final(words);
           }
         }
@@ -443,6 +521,7 @@ export class Dictation {
       listening();
 
       this.#live = afterGiven(given, interim);
+      this.note(`res i=${event.resultIndex} n=${event.results.length} new=${added.join(',') || '0'} live=${this.#live.length}`);
       this.deps.interim(this.#live);
 
       // Final words with none after them are a pause, where a new recognition can take over without cutting a phrase in two.
@@ -453,6 +532,7 @@ export class Dictation {
     // An error ends the recognition at once, with why; one after the mic button's stop that only says it ended is the stop's end.
     recognition.onerror = (event) => {
       if (current()) {
+        this.note(`err:${event.error}`);
         const quiet = this.#stopped && (event.error === 'aborted' || event.error === 'no-speech');
         const cause = `error:${event.error}`;
         const said = dictationError(event.error);
@@ -474,6 +554,8 @@ export class Dictation {
       if (!current()) {
         return;
       }
+
+      this.note('onend');
 
       if (this.#stopped) {
         this.#end(true, 'stop');
@@ -507,7 +589,7 @@ export class Dictation {
 
     if (current() && !shown) {
       shown = true;
-      this.deps.set('starting');
+      this.#set('starting');
     }
 
     if (going !== null) {
@@ -521,7 +603,9 @@ export class Dictation {
     this.#noResultTimer = setTimeout(() => {
       if (this.#recognition !== null && !this.#stopped && !this.#heard) {
         this.#events.noResult = this.#now() - this.#startedAt;
+        this.note('no-result');
         this.deps.unheard?.(NO_RESULT);
+        this.deps.problem?.('no-result', this.trace());
       }
     }, NO_RESULT_MS);
   }
@@ -537,11 +621,12 @@ export class Dictation {
     if (recognition === null && this.#opening !== null) {
       this.#close(true, 'stop');
     } else if (recognition !== null) {
+      this.note('stop');
       this.#stopped = true;
-      this.deps.set('off');
+      this.#set('off');
       recognition.stop();
       clearTimeout(this.#stopping);
-      this.#stopping = setTimeout(() => this.#recognition === recognition && this.#close(true, 'stop-wait'), STOP_WAIT_MS);
+      this.#stopping = setTimeout(() => this.#recognition === recognition && (this.note('stop-wait'), this.#close(true, 'stop-wait')), STOP_WAIT_MS);
     }
   }
 
@@ -550,11 +635,13 @@ export class Dictation {
    * the log, and `said`, for an end the operator did not ask for, says why.
    */
   finish(cause: string, said: string | null = null): void {
+    if (this.running) this.note(`finish:${cause}`);
     this.#close(true, cause, said);
   }
 
   /** Stops at once and adds nothing more, as on Send, when the words were taken already or the page closes; `cause` names why for the log. */
   abort(cause: string): void {
+    if (this.running) this.note(`abort:${cause}`);
     this.#close(false, cause);
   }
 
@@ -608,8 +695,10 @@ export class Dictation {
     const ended = this.#record(cause, resumed);
 
     this.#live = '';
+    this.note(`go-on:${kind}`);
 
     if (words !== '') {
+      this.#check('final', words);
       this.deps.final(words);
     }
 
@@ -648,7 +737,22 @@ export class Dictation {
       noResultMs: this.#events.noResult,
       held: this.#held,
       heldAgeMs: this.#heldAgeMs,
+      notable: false,
+      trace: '',
     };
+  }
+
+  /** Notes in the trace, without the words, final words that repeat those given before in the dictation (`final`), or the last (`live`). */
+  #check(kind: 'final' | 'live', words: string): void {
+    const said = plain(words);
+    const earlier = kind === 'live' ? this.#given.slice(-1) : this.#given;
+
+    if (earlier.some((one) => repeats(one, said))) {
+      this.#dup = true;
+      this.note(`dup:${kind} len=${said.length}`);
+    }
+
+    this.#given.push(said);
   }
 
   #now(): number {
@@ -684,16 +788,21 @@ export class Dictation {
     }
 
     if (keep && words !== '') {
+      this.#check('live', words);
       this.deps.final(words);
     }
 
     this.deps.interim('');
-    this.deps.set('off');
+    this.#set('off');
 
     if (error !== null) {
+      this.note('said');
       this.deps.failed(error);
     }
 
-    this.deps.ended?.(end);
+    const notable = error !== null || this.#dup || cause === 'stop-wait' || cause === 'start-failed';
+
+    this.note(`end:${cause}`);
+    this.deps.ended?.({ ...end, notable, trace: notable ? this.trace() : '' });
   }
 }
