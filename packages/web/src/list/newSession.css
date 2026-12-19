@@ -30,7 +30,7 @@
 #root.new-session-open #composer .composer textarea { min-height: calc(4.5em + 2 * var(--vc-card-padding-y)); }
 #root.new-session-open :is(#composer, #note) { padding-inline: var(--vc-composer-pad); }
 #root.new-session-open #composer { padding-bottom: calc(var(--vc-space) * 4);
-  & .composer { border-width: 1px; border-radius: var(--vc-radius-popover); box-shadow: 0 1px 2px var(--vc-composer-shadow); }
+  & .composer { border-width: 1px; border-radius: var(--vc-radius-popover); box-shadow: var(--vc-composer-shadows); }
   & .composer-footer { padding: var(--vc-space); }
 }
 #root.new-session-open .session-note { border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); }
@@ -43,7 +43,7 @@
   :where(html.phone) #root.new-session-open > .main { --vc-composer-pad: var(--vc-pane-padding-narrow); }
   :where(html.phone) #root.new-session-open :is(#composer, #note) { padding-inline: var(--vc-composer-pad); }
   :where(html.phone) #root.new-session-open #composer { padding-bottom: calc(var(--vc-space) * 2.5);
-    & .composer { flex-direction: column; align-items: stretch; padding: 0; border-width: 1px; border-radius: var(--vc-radius-popover); box-shadow: 0 1px 2px var(--vc-composer-shadow); }
+    & .composer { flex-direction: column; align-items: stretch; padding: 0; border-width: 1px; border-radius: var(--vc-radius-popover); box-shadow: var(--vc-composer-shadows); }
     & .composer textarea { min-height: calc(3em + 2 * var(--vc-card-padding-y)); }
     & .composer-footer { display: flex; flex-wrap: nowrap; padding: var(--vc-space); border-top: 0.5px solid var(--vc-composer-border); }
     & .composer-controls { order: 0; flex: 1 1 auto; }

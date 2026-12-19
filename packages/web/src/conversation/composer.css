@@ -6,10 +6,10 @@
   --vc-composer-background: light-dark(var(--vc-input), color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 7 / 14), var(--vc-chrome)));
   --vc-composer-border: var(--vc-input-border);
 }
-.composer { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--vc-composer-border); border-radius: var(--vc-radius-popover); background: var(--vc-composer-background); color: var(--vc-foreground); box-shadow: 0 1px 2px var(--vc-composer-shadow);
+.composer { position: relative; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--vc-composer-border); border-radius: var(--vc-radius-popover); background: var(--vc-composer-background); color: var(--vc-foreground);
+  --vc-composer-shadows: 0 1px 2px var(--vc-composer-shadow); box-shadow: var(--vc-composer-shadows);
   /* Only the text box's focus rings the composer, not a footer button or a picker, popover or sheet open inside it. */
-  &:has(.composer-input > textarea:focus) { border-color: var(--vc-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--vc-focus) calc(var(--vc-tint) * 12 / 14), transparent), 0 1px 2px color-mix(in srgb, var(--vc-focus), transparent 80%); }
-  & textarea { padding: var(--vc-card-padding-y) var(--vc-card-padding-x); }
+  &:has(.composer-input > textarea:focus) { border-color: var(--vc-focus); --vc-composer-shadows: 0 0 0 3px color-mix(in srgb, var(--vc-focus) calc(var(--vc-tint) * 12 / 14), transparent), 0 1px 2px color-mix(in srgb, var(--vc-focus), transparent 80%); }
   & .send { color: var(--vc-button-foreground); background: var(--vc-button);
     @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-hover); } }
   }
@@ -132,7 +132,6 @@
   &[hidden] { display: none; }
   & .codicon { color: var(--vc-success); }
 }
-/* The composer: at most 680 px wide and centred, an 8 px radius and a ring in the focus colour. */
 /* The composer's edges line up with the timeline's: the same 900 px at most inside the same 20 px of padding as the conversation's scroller. */
 /* --vc-composer-pad: the composer's side padding, which question cards keep to as well. */
 .main { --vc-composer-pad: var(--vc-pane-padding);
@@ -153,7 +152,7 @@
     & .composer-footer { padding-left: max(var(--vc-space), calc((env(safe-area-inset-bottom) - env(safe-area-inset-left)) / 2)); padding-right: max(var(--vc-space), calc((env(safe-area-inset-bottom) - env(safe-area-inset-right)) / 2)); padding-bottom: max(var(--vc-space), min(calc(var(--vc-space) * 3.5), env(safe-area-inset-bottom))); }
   }
 }
-.composer { position: relative;
+.composer {
   & textarea { position: relative; display: block; width: 100%; box-sizing: border-box; min-height: calc(1.5em + 2 * var(--vc-card-padding-y)); max-height: 200px; resize: none; border: none; outline: none; background: transparent; color: inherit; font: inherit; line-height: 1.5; padding: var(--vc-card-padding-y) var(--vc-card-padding-x); scrollbar-gutter: stable; overflow-wrap: break-word;
     /* The placeholder stays on one line, cut with an ellipsis on a narrow screen, rather than wrapping under itself. */
     &::placeholder { color: var(--vc-placeholder); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
