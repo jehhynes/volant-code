@@ -16,6 +16,7 @@ Recorded live acceptance runs with dates, CLI/browser versions, and results.
 - [AG34. Structured Antigravity sessions, 2026-12-17](#ag34-structured-antigravity-sessions-2026-12-17)
 - [Session permission modes, 2026-12-17](#session-permission-modes-2026-12-17)
 - [Session review gate, 2026-12-19](#session-review-gate-2026-12-19)
+- [Session review gate: in-session Approve, 2026-12-19](#session-review-gate-in-session-approve-2026-12-19)
 
 ## M84. Live acceptance of Code Mode sessions, 2026-11-19
 
@@ -137,4 +138,16 @@ Linux, agy 1.5.32 and Chrome 158.0.8127.107. The isolated server used a scratch 
 - **Settings › Playbooks: pass** at desktop width. The table has a Review before done column, disabled and unchecked while Review is off; checking it and saving wrote `"reviewBeforeDone": true`. The playbook form shows the switch with its help text and hides it while Review is off. On the phone the form shows the switch; the phone lists the playbooks instead of the table.
 - **Seen, not part of this change:** the New session form kept Claude's Auto permission mode when Antigravity was picked, and `agy` 1.6.1 does not offer `auto`, so two Antigravity starts failed with "Antigravity does not offer permission mode auto here." until Accept edits was chosen under Claude first. The first Codex start failed with "The connection to Codex closed." after the daemon updated itself; Retry started it. In the isolated Claude home the first session waited on Claude's theme, security, folder trust, external CLAUDE.md import and Chrome extension prompts, answered in the Console.
 - **Not run:** a review card tooltip on the phone, the gated and plain playbooks with a source ticket (no source was configured), and a server restart with a held review.
+
+## Session review gate: in-session Approve, 2026-12-19
+
+- **Setup.** As the session review gate run, built from 6e1297899 into the same `--home` with a fresh database, Claude Code 2.1.353 (Sonnet 5.5, Auto), Codex CLI 0.178.0 (managed daemon 0.179.0, Auto), `agy` 1.6.1 (Gemini Neon, Accept edits), headless Chrome 159 at 1280 × 720 and as iPhone 15. The New session form offers the permission mode only under Claude, so each mode was picked there before switching harness. The local sample-ticket plugin from `npm run preview` stood in for a source, with a triage playbook that chose `acc:newsession` (Review, `approveInNewSession`). The Claude, Codex and Antigravity hook files hashed the same before the run and after `--stop`.
+- **Approve in the reporting session: pass** for Claude Code and Antigravity. A New session reported `review --summary … --prompt "Append the line approved to <file>, then report done."`; the header and the phone's review note offered Approve. Approve put the prompt in the same conversation as the operator's message, the same session ran it, appended the line, reported `done`, and the work item moved to Done. Codex was not run: its sign-in hit a usage limit ("The turn failed: Codex reported a system error..", row "Usage limit · retries …") on two models and on two later messages.
+- **Slash prompt: pass.** A Claude review with `--prompt "/stamp"` ran the scratch repository's project skill as a slash command (the transcript shows `<command-name>/stamp` and the skill's base directory); the skill wrote `stamp.txt` and reported `done`.
+- **Approve while stopped: pass.** After Stop session on the reporting Claude session (ended, stopped, work item still in review), Approve resumed it, the prompt ran there, and `done` moved the work item to Done.
+- **Second Approve: pass.** Two quick clicks on one page recorded one approval. Approve pressed on the desktop and the phone at once recorded one approval and one run of the prompt; the other page showed "This work item can no longer do that." The refusal of an Approve while the prompt is still being sent was not seen on its own.
+- **Approve in a new session: pass.** A sample ticket triaged to `acc:newsession` reported review with a prompt; Approve queued and started a second task session, which ran the prompt and reported `done`. The done check then blocked the work item ("The session reported done, but the ticket is still assigned to you."), as the sample ticket stays assigned.
+- **Settings › Playbooks: pass.** The table has an Approve in a new session column, checked for `acc:newsession` and disabled while Review is off; the form's switch carries its help text, on the desktop and the phone.
+- **Seen, not part of this change:** the Codex usage-limit retry did not run at the time the row gave while Auto-start was off; the turn-failed text ends in two periods.
+- **Not run:** Codex, and a server restart while an approved prompt is being sent.
 
