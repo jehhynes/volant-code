@@ -44,8 +44,9 @@ describe('the built-in report tools', () => {
       expect(reportBody([kind, 's1', '--prompt', '/publish', '--summary', 'Ready'])).toEqual(review);
       expect(parseReport({ sessionId: 's1', kind, prompt: '/publish', summary: 'Ready' }, reportTools())).toEqual(review);
       expect(reportRoute(reportTools()).input.parse({ sessionId: 's1', kind, prompt: '/publish', summary: 'Ready', credential: 'c' })).toEqual({ value: { report: review, environment: {}, credential: 'c' } });
-      // The prompt stays required by either name.
-      expect(reportBody([kind, 's1', '--summary', 'Ready'])).toBeNull();
+      // The prompt is optional by either name: without it the operator replies in the session.
+      expect(reportBody([kind, 's1', '--summary', 'Ready'])).toEqual({ ...review, prompt: null });
+      expect(parseReport({ sessionId: 's1', kind, summary: 'Ready' }, reportTools())).toEqual({ ...review, prompt: null });
     }
 
     expect(reportUsage(reportTools())).not.toContain('approval');

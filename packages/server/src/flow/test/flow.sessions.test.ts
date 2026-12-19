@@ -421,7 +421,7 @@ describe('sessions', () => {
     expect(h.store.work.worktreesFor(h.item(a.item).ticketId)).toEqual([]);
 
     h.act({ type: 'state-observed', sessionId: a.session, state: 'idle', detail: null });
-    expect(h.item(a.item)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without asking for approval.' });
+    expect(h.item(a.item)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without reporting review.' });
 
     expect(h.item(a.item).readyAt).toBeNull();
 

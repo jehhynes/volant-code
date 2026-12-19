@@ -713,7 +713,7 @@ describe('Store', () => {
     // History reads the report and the statuses an earlier server logged by their new names, and counts the time in review as waiting.
     const view = historyView(store.ticketHistory(1)!, 10 * MINUTE, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS);
     const lines = view.sections.flatMap((section) => section.entries).flatMap(({ text, lines }) => [text, ...lines]);
-    expect(lines).toEqual(expect.arrayContaining(['Asked for approval: Post the answer', 'Status: In review → Running', 'Status: Running → In review']));
+    expect(lines).toEqual(expect.arrayContaining(['Ready for review: Post the answer', 'Status: In review → Running', 'Status: Running → In review']));
     expect(lines.join('\n')).not.toMatch(/undefined|Awaiting/);
     expect(view.facts).toContain('Waited on you 6m');
     store.close();
@@ -730,6 +730,35 @@ describe('Store', () => {
     after.exec("DELETE FROM sessions WHERE id = 's3'; DELETE FROM workItems WHERE id = 1;");
     expect(after.prepare('SELECT id FROM sessions').all()).toEqual([]);
     expect(after.prepare('SELECT COUNT(*) AS rows FROM approvals').get()).toEqual({ rows: 0 });
+    after.close();
+  });
+
+  it('migrates a database at version 149 to 150: approvals keep their rows, a review may have no prompt, and only one with a prompt can be approved', () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 149, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 149 - FIRST_VERSION).join(' ')}`);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, project, repoRoot) VALUES (1, 'github', 'o/r#1', 'One', 'u1', 1, 0, 'p', ''), (2, 'github', 'o/r#2', 'Two', 'u2', 1, 0, 'p', '');
+      INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'in-review', 1), (2, 2, 'queued', 1);
+      INSERT INTO approvals (workItemId, prompt, summary, draft, state, approved) VALUES (1, '/publish', 'Post the answer', '@1/reply.md', 'pending', 0), (2, '/send', NULL, NULL, 'none', 1);`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(version(path)).toBe(SCHEMA_VERSION);
+    expect([store.work.approval(1), store.work.approval(2)]).toEqual([
+      { workItemId: 1, prompt: '/publish', summary: 'Post the answer', draft: '@1/reply.md', state: 'pending', approved: false },
+      { workItemId: 2, prompt: '/send', summary: null, draft: null, state: 'none', approved: true },
+    ]);
+    store.work.setApproval({ workItemId: 1, prompt: null, summary: 'Ready to read', draft: null, state: 'none', approved: false });
+    expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: null, summary: 'Ready to read', draft: null, state: 'none', approved: false });
+    expect(() => store.work.setApproved(1, true)).toThrow(/CHECK constraint failed/);
+    expect(store.work.approval(1)?.approved).toBe(false);
+    store.close();
+
+    const after = new DatabaseSync(path);
+    after.exec('PRAGMA foreign_keys = ON; DELETE FROM workItems WHERE id = 2;');
+    expect(after.prepare('SELECT workItemId FROM approvals').all()).toEqual([{ workItemId: 1 }]);
     after.close();
   });
 
@@ -794,7 +823,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 149. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 150. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -810,8 +839,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 149. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [150, 'The database is schema version 150, and this build needs version 149. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 150. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [151, 'The database is schema version 151, and this build needs version 150. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -833,7 +862,7 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 149\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 150\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);

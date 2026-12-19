@@ -29,7 +29,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
   it('lists the offered reports in registry order, and tells a session with neither done nor review to end its turn', () => {
     const lines = (contract: string) => contract.split('\n').filter((line) => line.startsWith('- `')).map((line) => line.slice(3, line.indexOf('`', 3)));
 
-    expect(lines(sessionContract('s-2', 'R', ['link', 'review', 'done', 'worktree', 'stage'], TOOLS, 'child'))).toEqual(['stage <headline>', 'worktree <path>', 'done', 'review --prompt <prompt> --summary <text> [--report <absolute path>]', 'link --label <text> --target <url>']);
+    expect(lines(sessionContract('s-2', 'R', ['link', 'review', 'done', 'worktree', 'stage'], TOOLS, 'child'))).toEqual(['stage <headline>', 'worktree <path>', 'done', 'review --summary <text> [--prompt <prompt>] [--report <absolute path>]', 'link --label <text> --target <url>']);
     expect(sessionContract('s-2', 'R', ['stage', 'link'], TOOLS, 'task')).toContain('\n\nWhen the work is finished, end your turn; the operator reviews it.\n\n');
     expect(sessionContract('s-3', 'R', ['stage', 'review', 'link'], TOOLS, 'task')).not.toContain('end your turn; the operator reviews it');
   });

@@ -171,12 +171,12 @@ describe('needsMessage', () => {
   it('names the ticket and what the operator must do', () => {
     const ended = session({ state: 'ended', endedAt: NOW, released: true });
 
-    expect(needsMessage(item(1, 'in-review', { sessions: [ended] }))).toBe('Volant Code: Issue 1 — Review, then approve');
+    expect(needsMessage(item(1, 'in-review', { sessions: [ended] }))).toBe('Volant Code: Issue 1 — Ready for review');
     expect(needsMessage(item(2, 'running', { sessions: [session({ state: 'waiting' })] }))).toBe('Volant Code: Issue 2 — Answer a question');
     expect(needsMessage(item(3, 'blocked', { sessions: [ended] }))).toBe('Volant Code: Issue 3 — Blocked');
     // A held turn that ended on an unanswered question card.
     expect(needsMessage(item(4, 'running', { sessions: [session({ state: 'idle', stateDetail: 'question-card', harnessRecord: heldRecord(true) })] }))).toBe('Volant Code: Issue 4 — Answer a question');
     // A system notification shows the title and the reason apart.
-    expect(needsReason(item(1, 'in-review', { sessions: [ended] }))).toBe('Review, then approve');
+    expect(needsReason(item(1, 'in-review', { sessions: [ended] }))).toBe('Ready for review');
   });
 });

@@ -433,6 +433,20 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE sessionsNext RENAME TO sessions;
   CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
   CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);`,
+  // 150: a review without a prompt, which the operator answers in the session; only a review with a prompt can be approved. A NOT NULL and a
+  // CHECK constraint cannot be altered, so the table is rebuilt.
+  `CREATE TABLE approvalsNext (
+    workItemId INTEGER PRIMARY KEY REFERENCES workItems(id) ON DELETE CASCADE,
+    prompt TEXT,
+    summary TEXT,
+    draft TEXT,
+    state TEXT NOT NULL DEFAULT 'none' CHECK (state IN ('pending', 'kept', 'none')),
+    approved INTEGER NOT NULL DEFAULT 0 CHECK (approved IN (0, 1)),
+    CHECK (approved = 0 OR prompt IS NOT NULL)
+  );
+  INSERT INTO approvalsNext (workItemId, prompt, summary, draft, state, approved) SELECT workItemId, prompt, summary, draft, state, approved FROM approvals;
+  DROP TABLE approvals;
+  ALTER TABLE approvalsNext RENAME TO approvals;`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -575,11 +589,12 @@ export const SCHEMA = `
 
   CREATE TABLE approvals (
     workItemId INTEGER PRIMARY KEY REFERENCES workItems(id) ON DELETE CASCADE,
-    prompt TEXT NOT NULL,
+    prompt TEXT,
     summary TEXT,
     draft TEXT,
     state TEXT NOT NULL DEFAULT 'none' CHECK (state IN ('pending', 'kept', 'none')),
-    approved INTEGER NOT NULL DEFAULT 0 CHECK (approved IN (0, 1))
+    approved INTEGER NOT NULL DEFAULT 0 CHECK (approved IN (0, 1)),
+    CHECK (approved = 0 OR prompt IS NOT NULL)
   );
 
   CREATE TABLE operations (

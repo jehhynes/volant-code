@@ -46,7 +46,7 @@ function heldSetup(h: Rig, key = '15619'): string {
   return held(h, h.triaged(triage, 'dev:develop')[0]);
 }
 
-const mark = (h: Rig, id: number) => markOf({ ...h.item(id), sessions: h.store.sessions.sessionsFor(id).map((session) => ({ ...session, view: sessionViewOf(HARNESSES, session) })), triage: null, approvalSends: false });
+const mark = (h: Rig, id: number) => markOf({ ...h.item(id), sessions: h.store.sessions.sessionsFor(id).map((session) => ({ ...session, view: sessionViewOf(HARNESSES, session) })), triage: null, approvalSends: false, approval: null });
 
 describe('the limit policy', () => {
   it('waits for the reset plus a margin: longer while Claude Code waits itself, and a minute more for a time read from text', () => {
@@ -148,7 +148,7 @@ describe('a held session at a limit', () => {
     const id = heldTask(h);
 
     h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutReview });
 
     h.now += 1000;
     h.act({ type: 'limit-found', sessionId: id, limit: USAGE });
@@ -265,7 +265,7 @@ describe('a held session at a limit', () => {
     h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
     h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     expect(h.store.sessions.session(id)!.rateLimit).toBeNull();
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutReview });
   });
 
   it('times out on a tick after the last attempt, blocking the work item with why and keeping its task session', () => {
@@ -383,7 +383,7 @@ describe('a session outside the terminal holder at a limit (display only)', () =
     const id = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
 
     h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutReview });
     h.act({ type: 'roster', sessions: [] });
     expect(h.send({ type: 'retry', workItemId: 1 }).refused).toBe('The work item has not failed.');
   });

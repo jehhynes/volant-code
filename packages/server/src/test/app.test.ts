@@ -85,7 +85,7 @@ describe('parseReport and reportBody', () => {
   });
 
   it('rejects bad usage', () => {
-    for (const argv of [[], ['stage'], ['stage', 's1'], ['blocked', 's1', '--reason', 'x'], ['review', 's1'], ['review', 's1', '--summary', 'x'], ['review', 's1', '--prompt', '/p', '--report', ''], ['review', 's1', '--prompt', '/p', '--report'], ['review', 's1', '--prompt', '/p', '--report', '--summary', 'Ready'], ['review', 's1', '--prompt', '/p', '--report='], ['finish', 's1'], ['done', '--summary'], ['link', 's1', '--label', 'x'], ['link', 's1', '--target', 'https://x'], ['link', 's1', '--label', '', '--target', 'https://x'], ['link', 's1', '--label', 'x', '--target', 'vscode://x'], ['link', 's1', '--label', 'Case', '--target', 'cases/1/case.md'], ['link', 's1', '--target', '--label', 'Case'], ['playbook', 's1']]) {
+    for (const argv of [[], ['stage'], ['stage', 's1'], ['blocked', 's1', '--reason', 'x'], ['review', 's1', '--prompt'], ['review', 's1', '--summary', 'x', '--prompt', ''], ['review', 's1', '--prompt', '/p', '--report', ''], ['review', 's1', '--prompt', '/p', '--report'], ['review', 's1', '--prompt', '/p', '--report', '--summary', 'Ready'], ['review', 's1', '--prompt', '/p', '--report='], ['finish', 's1'], ['done', '--summary'], ['link', 's1', '--label', 'x'], ['link', 's1', '--target', 'https://x'], ['link', 's1', '--label', '', '--target', 'https://x'], ['link', 's1', '--label', 'x', '--target', 'vscode://x'], ['link', 's1', '--label', 'Case', '--target', 'cases/1/case.md'], ['link', 's1', '--target', '--label', 'Case'], ['playbook', 's1']]) {
       expect(reportBody(argv)).toBeNull();
     }
   });

@@ -33,10 +33,11 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
 - \`stage <headline>\`, when you start a new phase of the work: it sets your state's headline, written as the \`[state]\` rule says.
 - \`worktree <path>\`, when you create or move to a worktree.
 - \`done\`, when every part of the work item is complete and this session has nothing left to do.
-- \`review --prompt <prompt> --summary <text> [--report <absolute path>]\`, when the work is ready but posting or publishing it needs the operator's approval; then end your turn.
-  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.
-  - The summary says what Approve publishes in at most 8 words, without counts.
-  - The report is the drafted text Approve publishes, written where you write artifacts; leave it out when nothing is drafted.
+- \`review --summary <text> [--prompt <prompt>] [--report <absolute path>]\`, when the work is ready for the operator's review; then end your turn.
+  - The summary says what is ready in at most 8 words, without counts.
+  - Without --prompt, the operator replies in this session.
+  - Give --prompt only when posting or publishing the work needs the operator's approval: Approve runs it in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.
+  - The report is the drafted text to review, written where you write artifacts; leave it out when nothing is drafted.
 - \`link --label <text> --target <url>\`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one.
 - \`playbook <name>\`, when you hand the work to another playbook's skill, such as dev:review-pr.`);
     expect(sessionContract('s-1', command, ['stage', 'link'], tools, 'task')).toMatch(/\n- `link [^\n]*\n\nWhen the work is finished, end your turn; the operator reviews it\.\n\nStart and message other sessions/);

@@ -31,8 +31,8 @@ export interface StatusContext {
 }
 
 export const SESSION_ENDED_MESSAGE = 'The session ended without reporting done.';
-export const TURN_ENDED_WITHOUT_APPROVAL = 'The session finished its turn without asking for approval.';
-export const SESSION_ENDED_WITHOUT_APPROVAL = 'The session ended without asking for approval.';
+export const TURN_ENDED_WITHOUT_REVIEW = 'The session finished its turn without reporting review.';
+export const SESSION_ENDED_WITHOUT_REVIEW = 'The session ended without reporting review.';
 
 /**
  * The status changes the areas share come here, so statusAt, runStartedAt and readyAt stay true. A change of status sets whether a run holds the work
@@ -78,7 +78,7 @@ export function endRun(store: StatusWork, now: number, id: number, session: Sess
   if (session.reports.includes('done')) {
     block(store, now, id, turn ? null : SESSION_ENDED_MESSAGE);
   } else if (session.reports.includes('review')) {
-    block(store, now, id, turn ? TURN_ENDED_WITHOUT_APPROVAL : SESSION_ENDED_WITHOUT_APPROVAL);
+    block(store, now, id, turn ? TURN_ENDED_WITHOUT_REVIEW : SESSION_ENDED_WITHOUT_REVIEW);
   } else {
     setStatus(store, now, id, { status: 'finished', error: null });
   }

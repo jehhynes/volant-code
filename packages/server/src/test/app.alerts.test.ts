@@ -42,7 +42,7 @@ describe('createServerApp', () => {
     app.conversation!(app.page!.opened(), (frame) => phone.push(frame));
 
     const first = await needing('Fix the badge');
-    const sent = [{ type: 'needs', items: [{ workItemId: first, message: 'Volant Code: Fix the badge — Review, then approve' }] }];
+    const sent = [{ type: 'needs', items: [{ workItemId: first, message: 'Volant Code: Fix the badge — Ready for review' }] }];
 
     await until(() => (needs(phone).length === 1 ? true : null));
     expect(needs(tab)).toEqual([expect.objectContaining(sent[0])]);

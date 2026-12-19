@@ -249,7 +249,7 @@
               "at": 1791378900000,
               "category": "report",
               "icon": "verified",
-              "text": "Asked for approval: Post the answer",
+              "text": "Ready for review: Post the answer",
               "lines": [
                 "Status: Running → In review"
               ],
@@ -600,7 +600,7 @@
               "at": 1791378300000,
               "category": "report",
               "icon": "verified",
-              "text": "Asked for approval: Post the answer",
+              "text": "Ready for review: Post the answer",
               "lines": [
                 "Status: Running → In review"
               ],
@@ -977,7 +977,7 @@
               "at": 1791379140000,
               "category": "report",
               "icon": "verified",
-              "text": "Asked for approval",
+              "text": "Ready for review",
               "lines": [
                 "Status: Running → In review"
               ],
@@ -3015,7 +3015,7 @@
               "at": 1791378720000,
               "category": "report",
               "icon": "verified",
-              "text": "Asked for approval: Close the issue",
+              "text": "Ready for review: Close the issue",
               "lines": [
                 "Status: Running → In review"
               ],

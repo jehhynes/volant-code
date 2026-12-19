@@ -126,7 +126,9 @@ describe("the page's History", () => {
   it("replaces the status pill with Waiting on you while the row waits on the operator, and never names another group's status in the head", () => {
     expect(needsYou({ mark: { kind: 'permission', glyph: '', title: 'Approve a permission' } })).toBe('permission prompt');
     expect(needsYou({ mark: { kind: 'question', glyph: '', title: '' } })).toBe('a question');
-    expect(needsYou({ mark: { kind: 'review', glyph: '', title: '' } })).toBe('approval');
+    // Approve sends the work on a send mark; a review mark may have nothing to approve.
+    expect(needsYou({ mark: { kind: 'send', glyph: '', title: '' } })).toBe('approval');
+    expect(needsYou({ mark: { kind: 'review', glyph: '', title: '' } })).toBe('review');
     expect(needsYou({ mark: { kind: 'running', glyph: '', title: '' }, questions: 2 })).toBe('2 questions');
     expect(needsYou({ mark: { kind: 'running', glyph: '', title: '' } })).toBeNull();
     expect(needsYou(null)).toBeNull();

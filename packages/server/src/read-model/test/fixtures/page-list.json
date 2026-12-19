@@ -47,7 +47,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your review if one was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -417,7 +417,7 @@
           "mark": {
             "kind": "review",
             "glyph": "",
-            "title": "Review, then approve"
+            "title": "Ready for review"
           },
           "details": [
             {
@@ -812,7 +812,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your review if one was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1004,7 +1004,7 @@
               "group": "work",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.",
+                "detail": "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your review if one was pending.",
                 "danger": true,
                 "clear": null,
                 "fields": [],

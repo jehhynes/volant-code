@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approvalLine, approve, keptWhenDone, returnsToApproval } from '../../../../domain/src/transitions/approval.js';
+import { approvable, approvalLine, approve, keptWhenDone, returnsToApproval } from '../../../../domain/src/transitions/approval.js';
 import type { FlowAction } from '../../flow/flow.js';
 import type { WorkItemStatus } from '../../../../domain/src/model.js';
 import type { PolledTicket } from '../../../../domain/src/contract/source.js';
@@ -34,6 +34,13 @@ describe('the approval transitions, from their records alone', () => {
     expect(approve({ item: { ...item, status: 'running' }, approval: { ...approval, state: 'pending', approved: false } }, { type: 'approve', workItemId: 3 }, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
     expect(approve({ item: { ...item, status: 'queued' }, approval }, { type: 'approve', workItemId: 3 }, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
     expect(approve({ item, approval: null }, { type: 'approve', workItemId: 3 }, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
+  });
+
+  it('refuse Approve of a review without a prompt, which the operator answers in the session, and offer it only with one', () => {
+    const unprompted = { ...approval, prompt: null };
+
+    expect(approve({ item, approval: unprompted }, { type: 'approve', workItemId: 3 }, 1000)).toEqual({ refused: 'This review has no prompt to approve; reply in the session.' });
+    expect([approvable(item, approval), approvable(item, unprompted), approvable({ status: 'running' }, approval), approvable(item, null)]).toEqual([true, false, false, false]);
   });
 
   it('return a run or a stop to the pending approval, and keep it at Done unless a done report covers it', () => {
@@ -124,6 +131,33 @@ describe('a resumed session after a review report', () => {
 
     // The resumed session stays open idle in VS Code; Approve runs the pending approval prompt without waiting for it to close.
     expect(only(h.act({ type: 'approve', workItemId: item }), 'start-session').prompt).toBe('/publish');
+  });
+
+  it('waits for the reply to a review without a prompt: Approve is refused, the reply runs with the review pending, its turn end returns to Ready for review, and a later done report closes it', () => {
+    const h = rig();
+    const { item, session } = running(h);
+
+    expect(h.report(session, { kind: 'review', prompt: null, summary: 'Answer drafted.', report: null }).refused).toBeNull();
+    expect(h.item(item)).toMatchObject({ status: 'in-review', error: null });
+    expect(h.approval(item)).toEqual({ workItemId: item, prompt: null, summary: 'Answer drafted.', draft: null, state: 'none', approved: false });
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    expect(h.item(item)).toMatchObject({ status: 'in-review' });
+    expect(h.send({ type: 'approve', workItemId: item }).refused).toBe('This review has no prompt to approve; reply in the session.');
+    expect(h.item(item)).toMatchObject({ status: 'in-review' });
+
+    // The operator's reply starts a turn in the same session, which holds the review.
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
+    expect(h.item(item)).toMatchObject({ status: 'running' });
+    expect(h.approval(item)).toMatchObject({ state: 'pending', prompt: null });
+
+    // A turn that ends with no report returns to the review.
+    h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
+    expect(h.item(item)).toMatchObject({ status: 'in-review', error: null });
+    expect(h.approval(item)).toMatchObject({ state: 'none', prompt: null, summary: 'Answer drafted.' });
+
+    h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
+    expect(h.report(session, { kind: 'done' }).refused).toBeNull();
+    expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session' });
   });
 
   it('drops the hold when a status write outside the flow, a new review report or Approve, moves the work item on', () => {

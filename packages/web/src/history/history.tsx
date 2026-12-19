@@ -109,7 +109,7 @@ export function entryShown(entry: HistoryEntry, ui: HistoryUi): boolean {
 }
 
 /**
- * What the row says the operator must do, for the head's pill: a question or permission prompt the session waits on, an approval,
+ * What the row says the operator must do, for the head's pill: a question or permission prompt the session waits on, an approval, a review,
  * or waiting questions; null otherwise, so the pill shows the work item's status and never asserts that the session is working.
  */
 export function needsYou(row: Pick<PageRow, 'mark' | 'questions'> | null): string | null {
@@ -120,11 +120,13 @@ export function needsYou(row: Pick<PageRow, 'mark' | 'questions'> | null): strin
     ? 'a question'
     : kind === 'permission'
       ? 'permission prompt'
-      : kind === 'send' || kind === 'review'
+      : kind === 'send'
         ? 'approval'
-        : questions > 0
-          ? `${questions} ${questions === 1 ? 'question' : 'questions'}`
-          : null;
+        : kind === 'review'
+          ? 'review'
+          : questions > 0
+            ? `${questions} ${questions === 1 ? 'question' : 'questions'}`
+            : null;
 }
 
 /** The URL a link opens on the page: an http or https `openUrl`; null for anything else. */

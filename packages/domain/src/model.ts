@@ -199,8 +199,8 @@ export interface Link {
  */
 export interface Approval {
   workItemId: number;
-  /** The prompt Approve starts a task session with. */
-  prompt: string;
+  /** The prompt Approve starts a task session with; null for a review the operator answers in the session, which Approve does not take. */
+  prompt: string | null;
   summary: string | null;
   /** The draft Approve publishes, which Open report opens: the name of the work item's artifact, or a file path stored before drafts were artifacts whose file was gone at the last start. */
   draft: string | null;

@@ -323,7 +323,7 @@ describe('History model', () => {
       'researching',
       'Session abc12345 is waiting for you',
       'Session abc12345 is working',
-      'Asked for approval: Post the answer',
+      'Ready for review: Post the answer',
       'You approved it',
     ]);
     expect(item!.entries.map((entry) => entry.category)).toEqual(['ticket', 'triage', 'you', 'session', 'state', 'session', 'session', 'report', 'you']);

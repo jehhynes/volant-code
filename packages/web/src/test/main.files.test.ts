@@ -479,6 +479,38 @@ describe('the page in use', () => {
     wide.page.close();
   });
 
+  it('keeps a review without a prompt reachable on a phone: its summary and Open report in the note, with no Approve', async () => {
+    const { page, source } = start();
+    const opens = [{ label: 'Open report', icon: 'symbol-file', artifact: '@1/reply.md', file: 'D:/drafts/reply.md' }];
+    const mark = { kind: 'review' as const, glyph: '\u{ea70}', title: 'Ready for review' };
+    const details = [{ text: 'Reply is drafted · 5m', title: null, tone: null }];
+
+    answers['/artifact/'] = { status: 200, body: {}, text: '# Reply' };
+    await hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens, mark, details })])], artifacts: [artifact('@1/reply.md', 'markdown', 'md')] });
+    const note = root.querySelector('#note .approval-note')!;
+
+    expect(note.querySelector('.session-note-text')?.textContent).toBe('Reply is drafted · 5m');
+    expect([...note.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Open report']);
+    await click('#note .approval-note [data-action="row-report"]');
+    await flush();
+    expect(root.querySelector<HTMLElement>('.artifact-tab.selected')?.dataset['path']).toBe('@1/reply.md');
+    page.close();
+
+    // Without a summary the note says the mark's words; a row that is not in review has no note.
+    const plain = start();
+
+    await hello(plain.source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', mark })])] });
+    expect(root.querySelector('#note .approval-note .session-note-text')?.textContent).toBe('Ready for review');
+    expect(root.querySelectorAll('#note .approval-note button')).toHaveLength(0);
+    plain.page.close();
+
+    const running = start();
+
+    await hello(running.source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', mark: { kind: 'running' as const, glyph: '\u{eb19}', title: 'Working' } })])] });
+    expect(root.querySelector('#note .approval-note')).toBeNull();
+    running.page.close();
+  });
+
   it("opens another work item's draft by that work item's artifacts, which come with its hello after its scope, not by those of the work item before", async () => {
     window.innerWidth = 1440;
     const { page, source } = start();

@@ -357,7 +357,7 @@ describe('Code Mode sessions', () => {
     expect(reads).toEqual([[session.id]]);
     expect(store.sessions.session(session.id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
     expect(store.work.workItem(1)?.status).toBe('running');
-    expect(markOf({ ...store.work.workItem(1)!, sessions: store.sessions.sessionsFor(1).map((one) => ({ ...one, view: sessionViewOf(BUILT_IN_HARNESSES, one) })), triage: null, approvalSends: false })).toBe('question');
+    expect(markOf({ ...store.work.workItem(1)!, sessions: store.sessions.sessionsFor(1).map((one) => ({ ...one, view: sessionViewOf(BUILT_IN_HARNESSES, one) })), triage: null, approvalSends: false, approval: null })).toBe('question');
 
     // The marker keeps reading idle while the card waits; that is no change to send again.
     codeMode.markers = () => new Map([[session.nativeSessionId!, { at: 1, observed: { state: 'idle' as const, detail: null } }]]);
@@ -388,7 +388,7 @@ describe('Code Mode sessions', () => {
     expect(sleeps.length).toBeGreaterThan(0);
     expect(store.sessions.session(session.id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
     expect(store.work.workItem(1)?.status).toBe('running');
-    expect(markOf({ ...store.work.workItem(1)!, sessions: store.sessions.sessionsFor(1).map((one) => ({ ...one, view: sessionViewOf(BUILT_IN_HARNESSES, one) })), triage: null, approvalSends: false })).toBe('question');
+    expect(markOf({ ...store.work.workItem(1)!, sessions: store.sessions.sessionsFor(1).map((one) => ({ ...one, view: sessionViewOf(BUILT_IN_HARNESSES, one) })), triage: null, approvalSends: false, approval: null })).toBe('question');
 
     // The next turn end, its lines already written, is decided at once.
     append(lines.prompt.replace('u1', 'u2'), lines.question.replace('a1', 'a2'), lines.hooks.replace('s1', 's3'));

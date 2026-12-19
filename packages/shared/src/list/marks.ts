@@ -15,7 +15,7 @@ export const MARK_TITLES: Record<Mark, string> = {
   question: 'Answer a question',
   permission: 'Approve a permission',
   send: 'Approve to send',
-  review: 'Review, then approve',
+  review: 'Ready for review',
   finished: 'Review the work',
   blocked: 'Blocked',
   failed: 'Failed',

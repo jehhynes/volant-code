@@ -228,7 +228,8 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     }
 
     prompt = rendered.text;
-  } else if (approval?.approved === true) {
+  } else if (approval?.approved === true && approval.prompt !== null) {
+    // The approvals table's CHECK keeps an approved review's prompt.
     prompt = approval.prompt;
   } else if (playbook === null) {
     // A conversation's first message starts only its first session that takes it: a retry after a failed start sends it again, one after a

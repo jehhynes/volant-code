@@ -31,7 +31,7 @@ const rig = (patch: Parameters<typeof settings>[0] = { harnesses: { claude: { co
 
 /** The row's view of the work item, as the list groups and marks it, with each session as its harness shows it. */
 function row(h: Rig) {
-  return { ...h.item(1), sessions: h.store.sessions.sessionsFor(1).map((session) => ({ ...session, view: sessionViewOf(HARNESSES, session) })), triage: null, approvalSends: false };
+  return { ...h.item(1), sessions: h.store.sessions.sessionsFor(1).map((session) => ({ ...session, view: sessionViewOf(HARNESSES, session) })), triage: null, approvalSends: false, approval: null };
 }
 
 describe('a turn that ends with an unanswered question card', () => {

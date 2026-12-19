@@ -24,7 +24,7 @@ function waiting(h: Rig, key = '1'): { item: number; session: string } {
 
 /** The work item's group and mark, as the list shows them, with each session as its harness shows it. */
 function shown(h: Rig, item: number): { group: string; mark: string | null; holdsSlot: boolean } {
-  const view = { ...h.item(item), sessions: h.store.sessions.sessionsFor(item).map((session) => ({ ...session, view: sessionViewOf(HARNESSES, session) })), triage: h.store.work.triagesFor(item).at(-1) ?? null, approvalSends: false };
+  const view = { ...h.item(item), sessions: h.store.sessions.sessionsFor(item).map((session) => ({ ...session, view: sessionViewOf(HARNESSES, session) })), triage: h.store.work.triagesFor(item).at(-1) ?? null, approvalSends: false, approval: null };
 
   return { group: groupOf(view), mark: markOf(view), holdsSlot: holdsSlot(view) };
 }

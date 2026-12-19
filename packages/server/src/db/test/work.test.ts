@@ -196,7 +196,9 @@ describe('work row decoders', () => {
 
     expect(decodeApproval(row)).toEqual({ ...row, approved: false });
     expect(decodeApproval({ ...row, approved: 1 })).toMatchObject({ approved: true });
-    expect(() => decodeApproval({ ...row, prompt: null })).toThrow("An approvals row's prompt is not text.");
+    // A review without a prompt, which the operator answers in the session.
+    expect(decodeApproval({ ...row, prompt: null })).toMatchObject({ prompt: null });
+    expect(() => decodeApproval({ ...row, prompt: 1 })).toThrow("An approvals row's prompt is not text.");
     expect(() => decodeApproval({ ...row, state: 1 })).toThrow("An approvals row's state is not text.");
     expect(() => decodeApproval({ ...row, state: 'held' })).toThrow('An approvals row\'s state "held" is not one of pending, kept, none.');
   });

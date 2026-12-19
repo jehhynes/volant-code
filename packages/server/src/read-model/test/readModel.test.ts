@@ -4,7 +4,7 @@ import { MESSAGES } from '../../flow/flow.js';
 import { QUESTION_CARD, turnOf } from '@volant/domain/list/group';
 import { DONE_STILL_ASSIGNED } from '@volant/domain/transitions/doneCheck';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
-import { SESSION_ENDED_MESSAGE, TURN_ENDED_WITHOUT_APPROVAL } from '../../transitions/statusStore.js';
+import { SESSION_ENDED_MESSAGE, TURN_ENDED_WITHOUT_REVIEW } from '../../transitions/statusStore.js';
 import { wakeText } from '@volant/shared/list/snooze';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pageHeader, pageList, readModel, sourceGroups } from '../readModel.js';
@@ -204,10 +204,10 @@ describe('readModel', () => {
     expect(stillAssigned.details).toEqual([{ text: 'opened PR · 2m', title: null, tone: null }]);
     expect(stillAssigned.issue).toEqual({ tone: 'attention', text: DONE_STILL_ASSIGNED });
 
-    const withoutApproval = row(item(5, { status: 'blocked', error: TURN_ENDED_WITHOUT_APPROVAL }));
-    expect(withoutApproval.mark).toEqual({ kind: 'blocked', glyph: '\u{ea6c}', icon: 'warning', title: TURN_ENDED_WITHOUT_APPROVAL, tone: 'attention' });
-    expect(withoutApproval.details).toEqual([{ text: 'Blocked', title: null, tone: null }]);
-    expect(withoutApproval.issue).toEqual({ tone: 'attention', text: TURN_ENDED_WITHOUT_APPROVAL });
+    const withoutReview = row(item(5, { status: 'blocked', error: TURN_ENDED_WITHOUT_REVIEW }));
+    expect(withoutReview.mark).toEqual({ kind: 'blocked', glyph: '\u{ea6c}', icon: 'warning', title: TURN_ENDED_WITHOUT_REVIEW, tone: 'attention' });
+    expect(withoutReview.details).toEqual([{ text: 'Blocked', title: null, tone: null }]);
+    expect(withoutReview.issue).toEqual({ tone: 'attention', text: TURN_ENDED_WITHOUT_REVIEW });
 
     const agentBlocked = row(item(6, { status: 'blocked', error: 'Needs staging credentials.' }));
     expect(agentBlocked.mark).toEqual({ kind: 'blocked', glyph: '\u{ea6c}', icon: 'warning', title: 'Needs staging credentials.', tone: 'attention' });
@@ -312,7 +312,7 @@ describe('readModel', () => {
   });
 
   it('gives a row only the actions the server runs, its main action first', () => {
-    expect(row(item(7, { status: 'in-review', worktrees: [worktree] })).actions).toEqual([
+    expect(row(item(7, { status: 'in-review', approval: approvalOf(7), worktrees: [worktree] })).actions).toEqual([
       { id: 'approve', label: 'Approve', icon: 'check', group: 'main', form: null },
       { id: 'mark-done', label: 'Mark done', icon: 'pass', group: 'state', form: null },
       { id: 'snooze', label: 'Snooze…', icon: 'clockface', group: 'state', form: expect.objectContaining({ question: 'Snooze', fields: [expect.objectContaining({ kind: 'wake' })] }) as unknown },

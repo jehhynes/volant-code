@@ -115,7 +115,7 @@ describe('Code Mode sessions in the flow', () => {
 
     expect(h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null })).toEqual([]);
     expect(h.store.sessions.session(id)).toMatchObject({ state: 'idle', released: false, releasing: false });
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutReview });
   });
 
   it('asks to release a held setup session after its turn, which its harness ends later, and starts the task once a worktree is linked', () => {
@@ -226,7 +226,7 @@ describe('Code Mode sessions in the flow', () => {
     h.act({ type: 'stop-succeeded', sessionId: id, reason: 'release', shortId: `${id}-short` });
     h.act({ type: 'stop-failed', sessionId: id, reason: 'release', message: 'The terminal host did not answer.', shortId: `${id}-short` });
     expect(h.store.sessions.session(id)).toMatchObject({ state: 'ended', released: true, releasing: false });
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutReview });
   });
 
   it('ends a held session its harness finds idle past the limit once, in a turn or after it', () => {

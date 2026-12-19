@@ -294,7 +294,7 @@
               "text": "Session abc12345 finished its turn",
               "lines": [
                 "Status: Running → Blocked",
-                "Error: The session finished its turn without asking for approval."
+                "Error: The session finished its turn without reporting review."
               ],
               "detail": null,
               "shortId": "abc12345",
@@ -363,7 +363,7 @@
               "text": "Volant Code ended session fff00000 after its turn",
               "lines": [
                 "Status: Running → Blocked",
-                "Error: The session ended without asking for approval."
+                "Error: The session ended without reporting review."
               ],
               "detail": null,
               "shortId": "fff00000",

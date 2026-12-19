@@ -218,7 +218,7 @@ export function decodeLink(row: StoredRow): Link {
 
 const APPROVAL: Columns<Approval> = {
   workItemId: number,
-  prompt: text,
+  prompt: optionalText,
   summary: optionalText,
   draft: optionalText,
   state: oneOf<ApprovalState>({ pending: true, kept: true, none: true }),

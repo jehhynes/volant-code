@@ -31,7 +31,7 @@ import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { PoolView, WorkItemView } from '../../read-model/snapshot.js';
 import { offersOn, runAction } from '../../work-item-actions/workActions.js';
 import type { ActionRow } from '../../work-item-actions/workActions.js';
-import { item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';
+import { approvalOf, item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';
 import { WORK_ACTIONS } from '../../test/workActions.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
@@ -118,7 +118,9 @@ describe('groupOf', () => {
 describe('the built-in work item actions', () => {
   it('shows only the controls that apply, with no session controls and no Change playbook', () => {
     expect(labels(item(1, { status: 'unstarted' }))).toEqual(['Start', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'in-review' }))).toEqual(['Approve', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'in-review', approval: approvalOf(1) }))).toEqual(['Approve', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    // A review without a prompt waits for the operator's reply in the session, with nothing to approve.
+    expect(labels(item(1, { status: 'in-review', approval: approvalOf(1, { prompt: null }) }))).toEqual(['Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { sessions: [session({ harnessRecord: heldRecord(true) })] }))).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { sessions: [session({ state: 'starting', shortId: null })] }))).toEqual(['Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…']);
     expect(labels(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
@@ -297,7 +299,8 @@ describe('Code Mode sessions', () => {
 describe('the main action', () => {
   it('picks the one primary control of a Blocked on you, Ready for review or Unstarted row', () => {
 
-    expect(mainOf(item(1, { status: 'in-review' }))).toBe('Approve');
+    expect(mainOf(item(1, { status: 'in-review', approval: approvalOf(1) }))).toBe('Approve');
+    expect(mainOf(item(1, { status: 'in-review', approval: approvalOf(1, { prompt: null }) }))).toBeNull();
     expect(mainOf(item(1, { status: 'failed' }))).toBe('Retry');
     expect(mainOf(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toBe('Retry');
     // A ready row keeps the control of what it waits on.

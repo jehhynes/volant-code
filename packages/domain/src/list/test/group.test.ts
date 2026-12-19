@@ -104,7 +104,7 @@ describe('groupOf', () => {
 });
 
 describe('a question card waiting on its answer', () => {
-  const card = (status: WorkItemStatus, readyAt: number | null = null) => ({ ...item(status), readyAt, sessions: [{ state: 'idle' as SessionState, outcome: null, stateDetail: QUESTION_CARD, view: view('idle') }], doneReason: null, approvalSends: false, ticket: { snoozed: false } });
+  const card = (status: WorkItemStatus, readyAt: number | null = null) => ({ ...item(status), readyAt, sessions: [{ state: 'idle' as SessionState, outcome: null, stateDetail: QUESTION_CARD, view: view('idle') }], doneReason: null, approvalSends: false, approval: null, ticket: { snoozed: false } });
 
   it('marks a running work item Answer a question, the operator\'s turn, in Blocked on you or Ready for review, holding no slot', () => {
     expect(waitsOnCard({ state: 'idle', stateDetail: QUESTION_CARD })).toBe(true);
@@ -132,7 +132,7 @@ describe('turnOf', () => {
 
   it('leaves an idle promptless standalone session without a turn until it runs a turn', () => {
     for (const state of ['idle', 'ended'] as const) {
-      const conversation = { ...item('running', state), sessions: [{ state, outcome: null, promptless: true, view: view(state) }], doneReason: null, approvalSends: false, ticket: { snoozed: false } };
+      const conversation = { ...item('running', state), sessions: [{ state, outcome: null, promptless: true, view: view(state) }], doneReason: null, approvalSends: false, approval: null, ticket: { snoozed: false } };
       expect(groupOf(conversation)).toBe('progress');
       expect(markOf(conversation)).toBe('idle');
       expect(turnOf(conversation)).toBeNull();
@@ -199,16 +199,16 @@ describe('reviewOrder', () => {
 });
 
 describe('markOf', () => {
-  const marked = (status: WorkItemStatus, states: SessionState[] = [], patch: { approvalSends?: boolean; doneReason?: DoneReason | null; readyAt?: number | null } = {}) =>
-    markOf({ ...item(status, ...states), approvalSends: false, doneReason: null, ...patch });
+  const marked = (status: WorkItemStatus, states: SessionState[] = [], patch: { approvalSends?: boolean; approval?: { prompt: string | null } | null; doneReason?: DoneReason | null; readyAt?: number | null } = {}) =>
+    markOf({ ...item(status, ...states), approvalSends: false, approval: { prompt: '/publish' }, doneReason: null, ...patch });
 
   it('gives what the operator must do in Blocked on you, a question first', () => {
     expect(marked('in-review', ['waiting'], { approvalSends: true, readyAt: 1 })).toBe('question');
     expect(marked('running', ['ended', 'waiting'])).toBe('question');
     // The harness's view says a waiting session waits on a permission prompt.
-    expect(markOf({ ...item('running'), sessions: [{ state: 'waiting', outcome: null, view: { waitsOn: 'permission' } }], approvalSends: false, doneReason: null })).toBe('permission');
-    expect(markOf({ ...opened('running'), approvalSends: false, doneReason: null })).toBe('question');
-    expect(markOf({ ...opened('failed'), approvalSends: false, doneReason: null })).toBe('failed');
+    expect(markOf({ ...item('running'), sessions: [{ state: 'waiting', outcome: null, view: { waitsOn: 'permission' } }], approvalSends: false, approval: null, doneReason: null })).toBe('permission');
+    expect(markOf({ ...opened('running'), approvalSends: false, approval: null, doneReason: null })).toBe('question');
+    expect(markOf({ ...opened('failed'), approvalSends: false, approval: null, doneReason: null })).toBe('failed');
     expect(marked('blocked')).toBe('blocked');
     expect(marked('failed')).toBe('failed');
     expect(['blocked', 'failed'].map((status) => marked(status as WorkItemStatus, [], { readyAt: 1 }))).toEqual(['blocked', 'failed']);
@@ -217,6 +217,8 @@ describe('markOf', () => {
   it('gives the review to do or the phase in Ready for review', () => {
     expect(marked('in-review', [], { readyAt: 1 })).toBe('review');
     expect(marked('in-review', [], { approvalSends: true, readyAt: 1 })).toBe('send');
+    // Approve sends only a review with a prompt; one without waits for the operator's reply.
+    expect(marked('in-review', [], { approvalSends: true, approval: { prompt: null }, readyAt: 1 })).toBe('review');
     expect(marked('finished', ['idle'], { readyAt: 1 })).toBe('finished');
     expect(marked('running', ['running'], { readyAt: 1 })).toBe('running');
     expect(marked('queued', [], { readyAt: 1 })).toBe('queued');
@@ -227,7 +229,7 @@ describe('markOf', () => {
     expect(marked('queued')).toBe('queued');
     expect(marked('queued', ['waiting'])).toBe('question');
     expect(marked('triaging')).toBe('triaging');
-    expect(markOf({ ...triageFailed('failed'), approvalSends: false, doneReason: null })).toBe('failed');
+    expect(markOf({ ...triageFailed('failed'), approvalSends: false, approval: null, doneReason: null })).toBe('failed');
     expect(marked('unstarted')).toBeNull();
     expect(marked('done', ['waiting'])).toBe('done-session');
     expect(marked('done', [], { doneReason: 'session' })).toBe('done-session');
@@ -297,10 +299,10 @@ describe('a background session waiting on the operator', () => {
     const running = { ...item('running', 'waiting', 'running'), sessions: [permission, ...item('running', 'running').sessions] };
 
     expect(waitingInBackground(running)).toBe(permission);
-    expect([groupOf(running), blocksOnYou(running), turnOf(running), markOf({ ...running, interactive: false, doneReason: null, approvalSends: false })]).toEqual(['blocked', true, 'operator', 'permission']);
+    expect([groupOf(running), blocksOnYou(running), turnOf(running), markOf({ ...running, interactive: false, doneReason: null, approvalSends: false, approval: null })]).toEqual(['blocked', true, 'operator', 'permission']);
     expect(groupOf({ ...running, readyAt: 1000 })).toBe('blocked');
     // A question prompt marks a question.
-    expect(markOf({ ...item('finished', 'waiting', 'idle'), interactive: false, doneReason: null, approvalSends: false })).toBe('question');
+    expect(markOf({ ...item('finished', 'waiting', 'idle'), interactive: false, doneReason: null, approvalSends: false, approval: null })).toBe('question');
   });
 
   it('wakes an idle standalone session\'s work item, which otherwise has no turn', () => {
@@ -331,7 +333,7 @@ describe('a child session', () => {
     const asking = { ...item('running', 'idle'), sessions: [child('idle', QUESTION_CARD), parent] };
 
     expect(waitingInBackground(asking)).toBe(asking.sessions[0]);
-    expect([groupOf(asking), markOf({ ...asking, interactive: false, doneReason: null, approvalSends: false })]).toEqual(['blocked', 'question']);
+    expect([groupOf(asking), markOf({ ...asking, interactive: false, doneReason: null, approvalSends: false, approval: null })]).toEqual(['blocked', 'question']);
     // An earlier session that is not a child keeps its card to itself.
     expect(waitingInBackground({ ...asking, sessions: [{ ...child('idle', QUESTION_CARD), kind: 'task' as const }, parent] })).toBeNull();
   });
@@ -352,7 +354,7 @@ describe("a message held for the operator's Allow", () => {
       expect(groupOf(holding(work))).toBe('blocked');
       expect(turnOf(holding(work))).toBe('operator');
       expect(blocksOnYou(holding(work))).toBe(true);
-      expect(markOf({ ...holding(work), doneReason: null, approvalSends: false })).toBe('permission');
+      expect(markOf({ ...holding(work), doneReason: null, approvalSends: false, approval: null })).toBe('permission');
       expect(needsYou({ ...holding(work), ticket: { snoozed: false } })).toBe(true);
     }
   });
@@ -362,7 +364,7 @@ describe("a message held for the operator's Allow", () => {
 
     expect(turnOf(standalone)).toBeNull();
     expect(turnOf(holding(standalone))).toBe('operator');
-    expect(markOf({ ...holding(standalone), doneReason: null, approvalSends: false })).toBe('permission');
+    expect(markOf({ ...holding(standalone), doneReason: null, approvalSends: false, approval: null })).toBe('permission');
   });
 
   it('counts for nothing on a done work item', () => {

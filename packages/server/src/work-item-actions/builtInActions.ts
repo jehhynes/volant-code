@@ -1,6 +1,7 @@
 // The built-in work item actions, each an operator event the flow runs, in the row menu's order.
 import { activeSession, groupOf, ownPrompt, retries, retryOffered } from '@volant/domain/list/group';
 import { startAllowed } from '@volant/domain/harnesses/detection';
+import { approvable } from '@volant/domain/transitions/approval';
 import { shownTitle } from '@volant/domain/model';
 import { MAX_NAME_CHARS } from '@volant/domain/transitions/operatorActions';
 import { workIconShapes } from '../read-model/workIcons.js';
@@ -20,7 +21,7 @@ type Fields = Record<string, string | number | null | ModelPreference>;
 type Offered = Omit<ActionOffer, 'main' | 'icon'> & { icon: ControlIcon };
 
 /**
- * The row's main action, which it shows as its button, on a Blocked on you, Ready for review or Unstarted row: Start, Approve, or Retry; a pool ticket's Start once triage chose a playbook, or Triage again after a failed
+ * The row's main action, which it shows as its button, on a Blocked on you, Ready for review or Unstarted row: Start, Approve for a review with a prompt, or Retry; a pool ticket's Start once triage chose a playbook, or Triage again after a failed
  * triage. None while the session waits in its terminal, which the operator answers there.
  */
 function mainOf(row: ActionRow): string | null {
@@ -35,7 +36,7 @@ function mainOf(row: ActionRow): string | null {
     return null;
   }
 
-  return item.status === 'unstarted' ? 'start' : item.status === 'in-review' ? 'approve' : retries(item) ? 'retry' : null;
+  return item.status === 'unstarted' ? 'start' : approvable(item, item.approval) ? 'approve' : retries(item) ? 'retry' : null;
 }
 
 /**
@@ -220,7 +221,15 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     input: (sent) => pickedWithoutMode(sent.model) ? { refused: CHOOSE_START_MODE } : (sent.choice === undefined || sent.text === undefined || sent.model === undefined || sent.mode === undefined ? { refused: 'Change start… runs from the composer. Reload the page to use it.' } : { value: { type: 'change-start', workItemId: -1, playbook: sent.choice, guidance: sent.text ?? null, choice: sent.model ?? null, mode: sent.mode ?? null } }),
     run: (event, row, ports) => ports.send({ ...event, workItemId: itemOf(row)!.id }),
   }),
-  flowAction('approve', (row) => (itemOf(row)?.status === 'in-review' ? { label: 'Approve', icon: 'check', group: 'work' } : null), onItem('approve')),
+  flowAction(
+    'approve',
+    (row) => {
+      const item = itemOf(row);
+
+      return item !== null && approvable(item, item.approval) ? { label: 'Approve', icon: 'check', group: 'work' } : null;
+    },
+    onItem('approve'),
+  ),
   // Processes an ended Code Mode session left can keep it from resuming, so Stop session ends them; the page asks first.
   flowAction(
     'stop',
@@ -232,7 +241,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       const starting = session?.state === 'starting' && session.view.held;
       const stops = item !== null && (isStoppableSession(session) || starting || session?.view.messageResumes === true || (session === null && ((item.leftovers?.length ?? 0) > 0 || item.resuming === true)));
 
-      return stops ? { label: 'Stop session', icon: 'debug-stop', group: 'work', form: form({ question: `Stop the session for ${row.ticket}?`, detail: "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.", action: 'Stop session', danger: true }) } : null;
+      return stops ? { label: 'Stop session', icon: 'debug-stop', group: 'work', form: form({ question: `Stop the session for ${row.ticket}?`, detail: "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your review if one was pending.", action: 'Stop session', danger: true }) } : null;
     },
     onItem('stop'),
   ),

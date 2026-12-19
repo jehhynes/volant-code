@@ -35,7 +35,10 @@ export interface ApproveChanges {
   approved: boolean;
 }
 
-/** Approve queues a task session that runs the approved prompt, as every later start of the work item does until it is done. */
+/**
+ * Approve queues a task session that runs the approved prompt, as every later start of the work item does until it is done. A review without a
+ * prompt waits for the operator's reply in the session instead.
+ */
 export function approve({ item, approval }: ApproveRecords, event: ApproveEvent, now: number): Outcome<ApproveChanges, ApprovalFact> {
   if (item === null) {
     return { refused: `Unknown work item ${event.workItemId}.` };
@@ -49,10 +52,19 @@ export function approve({ item, approval }: ApproveRecords, event: ApproveEvent,
     return { refused: 'The work item is not awaiting approval.' };
   }
 
+  if (approval.prompt === null) {
+    return { refused: 'This review has no prompt to approve; reply in the session.' };
+  }
+
   return {
     changes: { workItem: { id: item.id, patch: statusChangePatch(item, { status: 'queued', queuedAt: now, error: null }, now) }, approvalState: 'none', approved: true },
     fact: { type: 'approved' },
   };
+}
+
+/** Whether Approve is offered: the work item is in review with a prompt to approve. */
+export function approvable(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'prompt'> | null): boolean {
+  return item.status === 'in-review' && approval !== null && approval.prompt !== null;
 }
 
 /**
