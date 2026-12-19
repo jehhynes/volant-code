@@ -62,12 +62,10 @@
   &.provisional .box { opacity: 0.7; }
 }
 .reply {
-  /* A progress reply keeps its time and Copy at the end of its own line, so a run of them stays tight and hovering one moves nothing. Copy
-     shows as a reply's does, while it is hovered or focused (markdown.css). */
-  &.aside { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: calc(var(--vc-space) * 2); color: var(--vc-muted);
-    & > .body { flex: 1 1 0; min-width: 0; font-size: var(--vc-em-detail); }
-    & > .meta { flex: none; min-height: 0; margin-top: 0; }
-    & > :not(.body, .meta) { flex: 0 0 100%; }
+  /* A progress reply has a reply's meta line, Copy then the hovered time from the left edge, close under its text. */
+  &.aside { color: var(--vc-muted);
+    & > .body { font-size: var(--vc-em-detail); }
+    & > .meta { margin-top: 0; }
   }
   /* Fold reply details: a folded reply shows the first two lines of its details fading into the background; a click or a tap anywhere on it
      opens it, as Show more does. */

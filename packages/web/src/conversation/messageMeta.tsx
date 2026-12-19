@@ -36,7 +36,7 @@ export function stamped(timed: boolean, details: boolean, divider: boolean): boo
 
 /**
  * The line, in one order: a reply's Show less (`lead`), its time, its marks (Copy first), its actions. A time not shown is drawn only with
- * `hover`, to show while the item is hovered: `'first'` in the time's place, where the line ends at the right edge or the item's own line,
+ * `hover`, to show while the item is hovered: `'first'` in the time's place, where the line ends at the right edge,
  * or `'last'` after the marks, so a reply's Copy keeps the left edge. Nothing with none.
  */
 export function MetaLine({ marks, lead = null, at, shown, hover = false }: { marks: readonly (VNode | null)[]; lead?: VNode | null; at: number; shown: boolean; hover?: 'first' | 'last' | false }) {

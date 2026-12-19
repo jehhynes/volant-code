@@ -113,11 +113,6 @@ function fromSession(item: MessageView): boolean {
   return parsed !== null && (item.sender !== undefined || (parsed.sender.kind !== 'volant' && !(parsed.sender.kind === 'other' && parsed.sender.machine !== undefined)));
 }
 
-/** The icon of a message from another session: the parent's, a child's result by its outcome, another work item's session's, or Volant Code's. */
-function senderIcon(sender: Sender): string {
-  return sender.kind === 'parent' ? 'type-hierarchy-super' : sender.kind === 'other' ? (sender.machine === undefined ? 'inbox' : 'remote') : sender.kind === 'volant' ? 'info' : sender.outcome === 'finished' ? 'check' : sender.outcome === 'failed' ? 'close' : 'debug-stop';
-}
-
 /**
  * A message from another session, whose text starts with the line naming its sender (`parseSender`): one muted line at the left, folded until
  * opened as a reply's folds are, with who sent it, its first line and its time. The sender opens its session while the server still has it.
@@ -148,7 +143,7 @@ function SessionMessage({ item, open, stamped: shown }: { item: MessageView; ope
       <details class="fold from-fold" data-fold={`from:${item.id}`} open={open}>
         <summary>
           <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
-          <span class={`codicon codicon-${senderIcon(sender)} from-icon${sender.kind === 'child' ? ` ${sender.outcome}` : ''}`} aria-hidden="true"></span>
+          <span class={`codicon codicon-chat-import from-icon${sender.kind === 'child' ? ` ${sender.outcome}` : ''}`} aria-hidden="true"></span>
           <span class="from-who">
             {sender.kind === 'parent' ? <>From parent {who}</> : sender.kind === 'child' ? <>{who} {sender.outcome}</> : sender.kind === 'volant' ? <>From {who}</> : <>From {who} · {sender.title}</>}
           </span>
@@ -331,7 +326,7 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
         at={item.at}
         shown={shown}
         // A progress reply's line ends its own line of text, the time before Copy; a reply's Copy keeps the left edge, a hovered time after it.
-        hover={item.provisional ? false : item.kind === 'aside' ? 'first' : 'last'}
+        hover={item.provisional ? false : 'last'}
       />
       {card}
     </li>
@@ -463,7 +458,8 @@ export interface Continued {
 }
 
 /**
- * A handoff's first message (`handoffNote`): a divider saying the conversation continued in this session, linking to the session before it,
+ * A handoff's first message (`handoffNote`): a divider whose link, "Continued from the Claude session", names and opens the session before
+ * it, a link's text being what it opens (operator decision 2026-12-19), then this session's harness and model,
  * then the operator's note as their message; the instruction to read the earlier sessions is not shown.
  */
 function ContinuedRows({ item, note, continued, stamped: shown, details }: { item: MessageView; note: string; continued: Continued | null | undefined; stamped: boolean; details: boolean }) {
@@ -474,16 +470,20 @@ function ContinuedRows({ item, note, continued, stamped: shown, details }: { ite
     <>
       <li class="continued" role="separator" data-id={item.id}>
         <span>
-          Continued in a new <b>{continued?.harness ?? 'harness'}</b> session
-          {continued?.model == null ? null : <> · {continued.model}</>}
-          {from === null ? null : (
+          {from === null ? (
             <>
-              {' · '}
+              Continued in a new <b>{continued?.harness ?? 'harness'}</b> session
+            </>
+          ) : (
+            <>
               <button type="button" class="continued-from" data-action="open-continued" onClick={() => actions.openSession(from.workItemId, from.sessionId)}>
-                {from.name}
+                Continued from the {from.name}
               </button>
+              {' · '}
+              <b>{continued?.harness ?? 'harness'}</b>
             </>
           )}
+          {continued?.model == null ? null : <> · {continued.model}</>}
         </span>
       </li>
       {note === '' ? null : <KeptMessage item={{ ...item, text: note }} stamped={shown} details={details} answered={NONE} />}
@@ -700,12 +700,15 @@ export function askerOf(header: PageHeader | null, session: SessionView | null):
  * The row at the end of the timeline while the session is in a turn: "Starting…" or "Thinking…" with the spinner while it works on a reply, or
  * what its harness reads it does, such as "Bash: npm test";
  * while it waits on the operator in the terminal, "Waiting for your answer", "Waiting for permission" or "Waiting in the terminal" with a still
- * icon in the warning colour, and `who` asks there. A request the page answers draws its own card instead.
+ * icon in the warning colour, and `who` asks there. A request the page answers, or the terminal's prompt drawn as a card (`prompted`), says
+ * so itself, so no row repeats it (operator decision 2026-12-19).
  */
 export function turnRow(session: SessionView | null, awaiting: boolean, who: string, prompted = false): VNode | null {
   const requested = session?.interactions.some((one) => one.shape === 'request') === true || (session?.permissions?.length ?? 0) > 0;
 
   if (session?.state === 'waiting' && session.waitingFor !== null && !requested) {
+    if (prompted) return null;
+
     const label = session.waitingFor === 'question' ? 'Waiting for your answer' : session.waitingFor === 'permission' ? 'Waiting for permission' : 'Waiting in the terminal';
     const icon = session.waitingFor === 'permission' ? 'shield' : session.waitingFor === 'question' ? 'question' : 'terminal';
 
@@ -714,7 +717,7 @@ export function turnRow(session: SessionView | null, awaiting: boolean, who: str
         <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
         <span class="working-label">{label}</span>
         <span class="working-detail">
-          {who} asks in its terminal; {prompted ? 'answer it below.' : 'answer it there.'}
+          {who} asks in its terminal; answer it there.
         </span>
       </li>
     );

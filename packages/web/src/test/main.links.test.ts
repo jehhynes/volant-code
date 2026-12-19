@@ -533,7 +533,8 @@ describe('the page in use', () => {
     expect([...root.querySelectorAll('.prompt-card [data-prompt-key]')].map((button) => button.textContent)).toEqual(['1 Yes', '2 No', 'Cancel (Esc)']);
     expect(root.querySelector('.prompt-card')!.getAttribute('aria-label')).toBe('Claude wants to run a command');
     expect(root.querySelector('.prompt-card .request-title')!.textContent).toContain('Claude wants to run a command');
-    expect(root.querySelector('.working-detail')!.textContent).toBe('Claude asks in its terminal; answer it below.');
+    // The card says who asks, so no row above it repeats that.
+    expect(root.querySelector('.working')).toBeNull();
 
     await click('.prompt-card [data-prompt-key="2"]');
     await flush();
@@ -557,7 +558,8 @@ describe('the page in use', () => {
     await flush();
     await flush();
     expect([...root.querySelectorAll('.prompt-card [data-prompt-key]')].map((button) => button.textContent)).toEqual(['1 No, exit', '2 Yes, I trust this folder', 'Cancel (Esc)']);
-    expect(root.querySelector('.working-detail')!.textContent).toBe('Claude asks in its terminal; answer it below.');
+    // The card says who asks, so no row above it repeats that.
+    expect(root.querySelector('.working')).toBeNull();
 
     await click('.prompt-card [data-prompt-key="2"]');
     await flush();

@@ -27,9 +27,11 @@ describe("a handoff's first message in the timeline", () => {
     const actions = draw(host, [message('m1', 1, { text: handoffPrompt(path, null, 'Run the migration tests.') }), message('m2', 2, { text: 'And the docs.' })], { harness: 'Codex', model: 'GPT 6.3 Astra', from: { workItemId: 1, sessionId: 's0', name: 'Claude session' } });
     const divider = host.querySelector('li.continued')!;
 
-    expect([divider.getAttribute('role'), divider.textContent, divider.querySelector('b')?.textContent]).toEqual(['separator', 'Continued in a new Codex session · GPT 6.3 Astra · Claude session', 'Codex']);
+    expect([divider.getAttribute('role'), divider.textContent, divider.querySelector('b')?.textContent]).toEqual(['separator', 'Continued from the Claude session · Codex · GPT 6.3 Astra', 'Codex']);
     expect([...host.querySelectorAll('li.message .box')].map((one) => one.textContent)).toEqual(['Run the migration tests.', 'And the docs.']);
     expect(host.textContent).not.toContain('First read');
+    // The link's text names what it opens.
+    expect(divider.querySelector('[data-action="open-continued"]')!.textContent).toBe('Continued from the Claude session');
     divider.querySelector<HTMLElement>('[data-action="open-continued"]')!.click();
     expect(vi.mocked(actions.openSession).mock.calls).toEqual([[1, 's0']]);
     render(null, host);

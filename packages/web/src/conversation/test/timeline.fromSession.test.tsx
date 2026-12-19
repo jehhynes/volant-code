@@ -42,14 +42,14 @@ describe('a message from another session in the timeline', () => {
     const lines = [...host.querySelectorAll('li.from-session')];
 
     expect(lines.map((line) => [[...line.querySelector('.from-icon')!.classList].filter((one) => one !== 'codicon' && one !== 'from-icon').join(' '), line.querySelector('.from-who')!.textContent, line.querySelector('.from-gist')?.textContent ?? null, (line.querySelector('details') as HTMLDetailsElement).open])).toEqual([
-      ['codicon-type-hierarchy-super', 'From parent Claude s941', '— Review the retry queue.', false],
-      ['codicon-check finished', 'Finder (security) finished', '— No findings.', false],
-      ['codicon-close failed', 'Codex c2 failed', '— usage limit reached', false],
-      ['codicon-debug-stop stopped', 'Codex c3 stopped', '— stopped by the operator', false],
-      ['codicon-inbox', 'From Claude s12 · Fix flaky upload test', '— The fixture is shared.', false],
-      ['codicon-type-hierarchy-super', 'From parent Claude s0', '— Gone.', false],
-      ['codicon-remote', 'From Codex s-9 on laptop · Port the importer', '— Run the Linux tests.', false],
-      ['codicon-info', 'From Volant Code', '— Your message to laptop:s-51 was sent.', false],
+      ['codicon-chat-import', 'From parent Claude s941', '— Review the retry queue.', false],
+      ['codicon-chat-import finished', 'Finder (security) finished', '— No findings.', false],
+      ['codicon-chat-import failed', 'Codex c2 failed', '— usage limit reached', false],
+      ['codicon-chat-import stopped', 'Codex c3 stopped', '— stopped by the operator', false],
+      ['codicon-chat-import', 'From Claude s12 · Fix flaky upload test', '— The fixture is shared.', false],
+      ['codicon-chat-import', 'From parent Claude s0', '— Gone.', false],
+      ['codicon-chat-import', 'From Codex s-9 on laptop · Port the importer', '— Run the Linux tests.', false],
+      ['codicon-chat-import', 'From Volant Code', '— Your message to laptop:s-51 was sent.', false],
     ]);
     expect([...host.querySelectorAll('li.message')].map((one) => one.getAttribute('data-id'))).toEqual(['m7', 'm10', 'm11']);
     expect(host.querySelector('li[data-id="m6"] button.from-name')).toBeNull();

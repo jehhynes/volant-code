@@ -173,17 +173,16 @@ describe('the conversation column', () => {
     // A reply's line starts with Copy at the column's left edge; a message's ends at its right edge.
     expect(new Set((await edges(page, '.reply:not(.aside) > .meta .copy')).map((one) => one.left))).toEqual(new Set([box!.left]));
     expect(new Set((await edges(page, '.message .meta')).map((one) => one.right))).toEqual(new Set([box!.right]));
-    // A progress reply has no line under it: its time and Copy end its first line of text, Copy at the column's right edge.
+    // A progress reply's line is a reply's: under its text, Copy at the column's left edge, hidden until hovered.
     const asides = await page.evaluate(() => [...document.querySelectorAll('.timeline > .reply.aside')].map((item) => {
       const body = item.querySelector(':scope > .body')!.getBoundingClientRect();
-      const meta = item.querySelector(':scope > .meta')!.getBoundingClientRect();
       const copy = item.querySelector(':scope > .meta .copy')!;
 
-      return { within: meta.top >= body.top - 4 && meta.bottom <= body.bottom + 4, right: Math.round(copy.getBoundingClientRect().right), copy: getComputedStyle(copy).opacity };
+      return { under: copy.getBoundingClientRect().top >= body.bottom, left: Math.round(copy.getBoundingClientRect().left), right: Math.round(body.right), copy: getComputedStyle(copy).opacity };
     }));
 
     expect(asides.length).toBeGreaterThan(0);
-    expect(new Set(asides.map((one) => `${one.within} ${one.right} ${one.copy}`))).toEqual(new Set([`true ${box!.right} 0`]));
+    expect(new Set(asides.map((one) => `${one.under} ${one.left} ${one.right} ${one.copy}`))).toEqual(new Set([`true ${box!.left} ${box!.right} 0`]));
 
     for (const selector of ['.timeline > .reply.aside', '.reply:not(.aside)', '.message', '.from-session']) {
       await page.locator(selector).first().hover();
