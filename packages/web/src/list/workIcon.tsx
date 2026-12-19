@@ -208,7 +208,8 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, req
       <span class="dialog-label">{label}</span>
       <div class="icon-chosen">
         <WorkTile icon={chosen} letter={shown} color={color} />
-        <span class="icon-chosen-name">{kind === 'letter' ? (shown === null ? none : `Letter ${shown}`) : (value ?? none)}</span>
+        {/* The preview tile shows what is chosen; text only says what an empty tile means. */}
+        {(kind === 'letter' ? shown : value) === null ? <span class="icon-chosen-name">{none}</span> : null}
         {chooseLetter === null ? null : (
           <span class="file-toggle tile-kind" role="group" aria-label="Tile shows">
             {side('icon', 'Icon')}

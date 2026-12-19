@@ -130,7 +130,7 @@ describe('the dialogs over the page', () => {
     expect(texts('.dialog-hint')).toEqual(['Ticket title: Fix the inbox badge']);
     // The chosen icon draws from the form's shapes until the icon set loads.
     expect(host.querySelectorAll('.icon-chosen .work-tile.tile-green path')).toHaveLength(1);
-    expect(texts('.icon-chosen-name')).toEqual(['rocket']);
+    expect(texts('.icon-chosen-name')).toEqual([]);
     expect(texts('.icon-loading')).toEqual(['Loading icons…']);
     expect(texts('.dialog-foot button')).toEqual(['Reset', 'Cancel', 'Save']);
     // Nothing changed yet.
@@ -258,7 +258,7 @@ describe('the dialogs over the page', () => {
     expect(pressed()).toEqual(['Icon:false', 'Letter:true']);
     expect(dialog.values.slice(1, 3)).toEqual(['', 'R']);
     expect([box()!.value, document.activeElement === box(), host.querySelector('.icon-search-input')]).toEqual(['R', true, null]);
-    expect([texts('.icon-chosen-name'), texts('.icon-chosen .work-tile-letter'), host.querySelectorAll('.work-tile').length]).toEqual([['Letter R'], ['R'], 1]);
+    expect([texts('.icon-chosen-name'), texts('.icon-chosen .work-tile-letter'), host.querySelectorAll('.work-tile').length]).toEqual([[], ['R'], 1]);
     expect([box()!.placeholder, box()!.dataset['tip']]).toEqual(['Aa', 'One or two characters: a letter, digits or an emoji. Empty shows the source logo.']);
 
     // The box keeps two characters in capitals, the third dropped even when the value would not change.
