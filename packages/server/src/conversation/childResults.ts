@@ -98,10 +98,10 @@ export class ChildResults {
 
   /**
    * The parent asked to stop the child: once the stop ends it, its open result ends stopped with nothing pushed. A stop that fails leaves the
-   * result to end as the child's turn does.
+   * result to end as the child's turn does. A stop of an idle child, with no open result, marks nothing, so a later turn's result stands.
    */
   stoppedByParent(childId: string): void {
-    this.#parentStops.add(childId);
+    if (this.deps.results.open(childId) !== null) this.#parentStops.add(childId);
   }
 
   /**
@@ -160,7 +160,6 @@ export class ChildResults {
         // Nothing goes to the parent, so its work item settles now if it waited only on this result.
         this.deps.settle(child!.workItemId);
       } else if (frozen !== null) {
-        this.#parentStops.delete(result.childId);
         this.#freeze(result, frozen.outcome, frozen.cause, seen);
       } else if (seen !== null) {
         settling = true;
@@ -261,6 +260,8 @@ export class ChildResults {
    */
   #freeze(result: ChildResult, outcome: NonNullable<ChildResult['outcome']>, cause: string | null, end: TurnEnd | null = null): void {
     this.#ends.delete(result.id);
+    // A parent's stop belongs to the result it was asked during, so it cannot swallow a later one's.
+    this.#parentStops.delete(result.childId);
 
     const after = end === null ? null : this.deps.conversations.firstMessageSince(result.childId, result.fromOrd, end.at, result.parentId);
     const found = this.deps.conversations.lastReplyAfter(result.childId, result.fromOrd, after?.ord ?? null)?.opening ?? null;

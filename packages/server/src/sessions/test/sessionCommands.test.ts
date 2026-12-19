@@ -285,12 +285,20 @@ describe('SessionCommands.stop', () => {
     expect(notes).toEqual([['s1', 'Stopped the Codex session c1.']]);
   });
 
-  it("answers not in a turn for an idle child, and refuses a session that is not the caller's child and a child caller", async () => {
+  it('stops an idle child too, ending its process so nothing of it holds its folder', async () => {
     const { commands, caller, sent, notes, stopped } = commanding();
 
-    expect(await commands.stop({ ...caller('s1'), target: 'c1' })).toEqual({ outcome: 'not in a turn' });
+    expect(await commands.stop({ ...caller('s1'), target: 'c1' })).toEqual({ outcome: 'stopped' });
+    expect([sent, stopped, notes]).toEqual([[{ type: 'stop', workItemId: 1, sessionId: 'c1' }], ['c1'], [['s1', 'Stopped the Codex session c1.']]]);
+  });
+
+  it("answers already ended for an ended child, and refuses a session that is not the caller's child and a child caller", async () => {
+    const { store, commands, caller, sent, notes, stopped } = commanding();
+
     expect(await commands.stop({ ...caller('s1'), target: 'c2' })).toEqual({ refused: 'c2 is not one of your child sessions; `list` names them.' });
     expect(await commands.stop({ ...caller('c1'), target: 'c1' })).toEqual({ refused: CHILD_COMMANDS });
+    store.sessions.updateSession('c1', { state: 'ended' });
+    expect(await commands.stop({ ...caller('s1'), target: 'c1' })).toEqual({ outcome: 'already ended' });
     expect([sent, notes, stopped]).toEqual([[], [], []]);
   });
 });

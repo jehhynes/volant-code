@@ -166,15 +166,15 @@ describe('runSession', () => {
     expect(await run(['send', 'a1b2c3d4', '--text', 'Check the tests.'], queued)).toEqual({ code: 1, posted: [], out: '', err: `send needs the ID of the session it goes to.\n${SESSION_USAGE}` });
   });
 
-  it('stops the child session it names and prints whether it stopped a turn; takes no text', async () => {
-    const idle = { status: 200, error: null, body: { outcome: 'not in a turn' } };
+  it('stops the child session it names and prints whether it stopped it; takes no text', async () => {
+    const ended = { status: 200, error: null, body: { outcome: 'already ended' } };
 
-    expect(await run(['stop', 'a1b2c3d4', 'c9d0e1f2'], idle)).toEqual({
+    expect(await run(['stop', 'a1b2c3d4', 'c9d0e1f2'], ended)).toEqual({
       code: 0,
       posted: [{ path: '/session/stop', body: { sessionId: 'a1b2c3d4', target: 'c9d0e1f2', environment: { CLAUDE_CODE_SESSION_ID: 'conversation-1' }, credential: 'vsc_own' } }],
-      out: 'not in a turn\n',
+      out: 'already ended\n',
       err: '',
     });
-    expect(await run(['stop', 'a1b2c3d4', 'c9d0e1f2', '--text', 'Now.'], idle)).toMatchObject({ code: 1, posted: [], err: `stop takes no --text.\n${SESSION_USAGE}` });
+    expect(await run(['stop', 'a1b2c3d4', 'c9d0e1f2', '--text', 'Now.'], ended)).toMatchObject({ code: 1, posted: [], err: `stop takes no --text.\n${SESSION_USAGE}` });
   });
 });

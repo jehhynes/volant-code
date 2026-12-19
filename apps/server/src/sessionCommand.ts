@@ -51,7 +51,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
       return `${outcome === 'waiting' ? "waiting for the operator's Allow" : outcome}\n`;
     },
   },
-  stop: { target: true, flags: [], text: false, usage: "stop <id>    Stop your child session, which a later send resumes; prints stopped, or not in a turn", print: (body) => `${(body as { outcome: string }).outcome}\n` },
+  stop: { target: true, flags: [], text: false, usage: "stop <id>    Stop your child session, ending its process, which a later send resumes; prints stopped, or already ended", print: (body) => `${(body as { outcome: string }).outcome}\n` },
   list: {
     flags: ['environment'],
     text: false,

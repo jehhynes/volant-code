@@ -209,12 +209,12 @@ export const SESSION_SEND: ControlRoute<SessionCaller & SessionSend, { outcome: 
 /** `session stop`: the caller's child session, by its ID or short ID. */
 export type SessionStop = { target: string };
 
-/** `server.js session stop`: stops the caller's child session's turn; `not in a turn` for one that runs none. */
-export const SESSION_STOP: ControlRoute<SessionCaller & SessionStop, { outcome: 'stopped' | 'not in a turn' }, 'POST'> = {
+/** `server.js session stop`: stops the caller's child session, ending its process; `already ended` for one that has ended. */
+export const SESSION_STOP: ControlRoute<SessionCaller & SessionStop, { outcome: 'stopped' | 'already ended' }, 'POST'> = {
   method: 'POST',
   path: '/session/stop',
   input: sessionCommand('Expected {sessionId, target}.', (body) => (typeof body['target'] !== 'string' || body['target'] === '' ? null : { target: body['target'] })),
-  response: objectOf<{ outcome: 'stopped' | 'not in a turn' }>({ outcome: oneOf('stopped', 'not in a turn') }),
+  response: objectOf<{ outcome: 'stopped' | 'already ended' }>({ outcome: oneOf('stopped', 'already ended') }),
   access: token,
 };
 

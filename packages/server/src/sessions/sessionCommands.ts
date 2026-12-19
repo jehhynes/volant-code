@@ -9,7 +9,6 @@ import { CHILD_START, SESSION_LIST, SESSION_SEND, SESSION_STOP } from '@volant/s
 import type { AnswerBy, ChildStart, SendOutcome, SessionCaller, SessionList, SessionSend, SessionStop } from '@volant/shared/routes/controlRoutes';
 import type { LinkSessionLine, LinkSessionMessageAnswer, LinkSessionMessageInput } from '@volant/shared/routes/linkRoutes';
 import type { MessageSender } from '@volant/domain/conversation/conversation';
-import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
 import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
@@ -368,10 +367,11 @@ export class SessionCommands {
   }
 
   /**
-   * Stops the turn of the caller's child session, named by its ID or short ID, as the page's Stop does; the child can take a later message. A
-   * parent another session replaced may still stop its children. The result of the stopped turn goes nowhere.
+   * Stops the caller's child session, named by its ID or short ID, as the page's Stop does, ending its process even while it is idle, so nothing
+   * of it holds its folder; a later message resumes it. A parent another session replaced may still stop its children. The result of a stopped
+   * turn goes nowhere.
    */
-  async stop(input: SessionCaller & SessionStop): Promise<{ outcome: 'stopped' | 'not in a turn' } | { refused: string }> {
+  async stop(input: SessionCaller & SessionStop): Promise<{ outcome: 'stopped' | 'already ended' } | { refused: string }> {
     const refused = await this.#refused(input, 'stop');
 
     if (refused !== null) {
@@ -385,8 +385,8 @@ export class SessionCommands {
       return { refused: `${input.target} is not one of your child sessions; \`list\` names them.` };
     }
 
-    if (!TURN_IN_PROGRESS.includes(target.state)) {
-      return { outcome: 'not in a turn' };
+    if (target.state === 'ended') {
+      return { outcome: 'already ended' };
     }
 
     const result = this.deps.send({ type: 'stop', workItemId: target.workItemId, sessionId: target.id });

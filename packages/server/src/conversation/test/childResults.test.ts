@@ -280,6 +280,39 @@ describe('ChildResults', () => {
     expect(sent.map((one) => one[2])).toEqual([`${FINISHED}\nFirst.`, `${FINISHED}\nSecond.`]);
   });
 
+  it("pushes the stop of a later turn by the operator after the parent stopped the child while it was idle", () => {
+    const { store, results, clock, sent } = resulting();
+
+    results.stoppedByParent('c1');
+    store.sessions.updateSession('c1', { state: 'ended', outcome: 'stopped', stateAt: clock.now });
+    results.check();
+
+    clock.now += 10;
+    store.sessions.updateSession('c1', { state: 'running', outcome: null, stateAt: clock.now });
+    results.opened('c1', 's1', null);
+    clock.now += 10;
+    store.sessions.updateSession('c1', { state: 'ended', outcome: 'stopped', stateAt: clock.now });
+    results.check();
+    expect(sent).toEqual([['c1', 's1', '[from child Codex session c1] stopped by the operator']]);
+  });
+
+  it("pushes the operator's stop of a later turn after a parent's stop whose result ended on a lost message", () => {
+    const { store, results, clock, message, sent } = resulting();
+
+    message('m1', 'sent', clock.now);
+    results.opened('c1', 's1', 'm1');
+    results.stoppedByParent('c1');
+    results.lost(store.conversations.message('m1')!, 'The session ended.');
+
+    clock.now += 10;
+    store.sessions.updateSession('c1', { state: 'running', outcome: null, stateAt: clock.now });
+    results.opened('c1', 's1', null);
+    clock.now += 10;
+    store.sessions.updateSession('c1', { state: 'ended', outcome: 'stopped', stateAt: clock.now });
+    results.check();
+    expect(sent.map((one) => one[2])).toEqual(['[from child Codex session c1] failed: The message did not reach the session: The session ended.', '[from child Codex session c1] stopped by the operator']);
+  });
+
   it("pushes a stopped result when the parent's stop did not end the child, which then finished", () => {
     const { results, sent, answers } = resulting();
 
