@@ -74,7 +74,7 @@ function projectFields(state: EditorState, key: string): Section[] {
       heading: '',
       fields: [
         { path: `projects.${key}.name`, label: 'Name', kind: 'text', help: 'What the page shows for this project.', required: true },
-        { path: `projects.${key}.color`, label: 'Colour', kind: 'color', help: "The colour of the project's tile. Auto takes one from its key.", placeholder: projectColor(key) },
+        { path: `projects.${key}.color`, label: 'Color', kind: 'color', help: "The color of the project's tile. Auto takes one from its key.", placeholder: projectColor(key) },
         { path: `projects.${key}.abbreviation`, label: 'Abbreviation', kind: 'letter', help: "One or two characters on the project's tile, such as letters, digits or an emoji. Empty shows the name's initials.", placeholder: projectInitials(typeof name === 'string' && name !== '' ? name : key) },
         {
           path: `projects.${key}.autoStart`,

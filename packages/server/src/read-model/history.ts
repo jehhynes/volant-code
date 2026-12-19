@@ -823,7 +823,7 @@ const FIELD_NAMES: Record<PlainField, string> = {
   name: 'Name',
   icon: 'Icon',
   letter: 'Letter',
-  color: 'Colour',
+  color: 'Color',
   reports: 'Reports offered',
   focus: 'Read first',
   branch: 'Branch',

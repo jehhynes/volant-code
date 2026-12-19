@@ -179,8 +179,8 @@ describe('Settings on the web page', () => {
     expect(await shown('display')).toEqual({ title: 'Display', headings: ['Conversations'], labels: ['Show message times and notes', 'Collapse reply details', 'Hold to talk (experimental)', 'Hold to talk key'] });
     expect(await shown('browser')).toEqual({ title: 'Embedded browser', headings: [], labels: ['Embedded browser tabs'] });
     expect(host.querySelector('#settings-page-lede')?.textContent).toBe('Links opened in tabs beside conversations, through the browser extension, and its app shortcut.');
-    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Light', 'Dark'], labels: ['Colour scheme', 'Theme', 'Dim', 'Blur', 'Theme', 'Dim', 'Blur'] });
-    expect(host.querySelector('#settings-page-lede')?.textContent).toBe('The colour scheme every device shows, and the theme and background image for each scheme.');
+    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Light', 'Dark'], labels: ['Color scheme', 'Theme', 'Dim', 'Blur', 'Theme', 'Dim', 'Blur'] });
+    expect(host.querySelector('#settings-page-lede')?.textContent).toBe('The color scheme every device shows, and the theme and background image for each scheme.');
     // The scheme comes first, above the Light and Dark blocks, System selected while settings.json leaves it unset.
     expect(host.querySelector('.settings-section')!.querySelector('[data-path="web.appearance.scheme"]')).not.toBeNull();
     expect([...field<HTMLSelectElement>('web.appearance.scheme').options].map((option) => [option.value, option.textContent])).toEqual([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]);
@@ -1955,7 +1955,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Repositories');
     remote.end();
   });
-  it("shows a block for each colour scheme, whose Choose image… and Remove act at once on its own image, and whose Dim and Blur Save writes under its scheme, with no warning below the defaults", async () => {
+  it("shows a block for each color scheme, whose Choose image… and Remove act at once on its own image, and whose Dim and Blur Save writes under its scheme, with no warning below the defaults", async () => {
     const images: Record<string, string | null> = { light: null, dark: null };
     const set = vi.fn(async (scheme: 'light' | 'dark', file: File) => (file.name === 'big.png' ? 'big.png is larger than 10 MB.' : ((images[scheme] = `${scheme}-v7`), null)));
     const remove = vi.fn(async (scheme: 'light' | 'dark') => ((images[scheme] = null), null));
@@ -2055,7 +2055,7 @@ describe('Settings on the web page', () => {
     await settle();
 
     // A theme of its ID in the folder: Import asks, and Replace goes ahead.
-    answers['theme-import'] = (body) => (body['replace'] === true ? { status: 200, body: { theme: monokai, notes: ["Its token colours are in ./m.tmTheme, a .tmTheme file, which Import does not read; code shows 2026's colours."] } } : { status: 409, body: { error: 'C:/cfg/themes/monokai.css is there already.', id: 'monokai' } });
+    answers['theme-import'] = (body) => (body['replace'] === true ? { status: 200, body: { theme: monokai, notes: ["Its token colors are in ./m.tmTheme, a .tmTheme file, which Import does not read; code shows 2026's colors."] } } : { status: 409, body: { error: 'C:/cfg/themes/monokai.css is there already.', id: 'monokai' } });
     go().click();
     await settle();
     expect([go().textContent, texts(`${dialog} .dialog-error`)]).toEqual(['Replace', ['C:/cfg/themes/monokai.css is there already. Replace it?']]);
@@ -2064,8 +2064,8 @@ describe('Settings on the web page', () => {
     expect(named('theme-import').map((one) => one.body)).toEqual([{ path: 'C:/vs/Monokai.json', replace: false }, { path: 'C:/vs/Monokai.json', replace: true }]);
     expect(texts('.dialog-body p')).toEqual([
       'Imported Monokai as C:/cfg/themes/monokai.css, a dark theme.',
-      "39 of 86 colours; 47 keep 2026 Dark's.",
-      "Its token colours are in ./m.tmTheme, a .tmTheme file, which Import does not read; code shows 2026's colours.",
+      "39 of 86 colors; 47 keep 2026 Dark's.",
+      "Its token colors are in ./m.tmTheme, a .tmTheme file, which Import does not read; code shows 2026's colors.",
       "One pair is under the page's contrast:",
     ]);
     expect(texts('.dialog-body li')).toEqual(['Link: 3.2:1, under 4.5:1 (--vc-link on --vc-content)']);
@@ -2151,7 +2151,7 @@ describe('Settings on the web page', () => {
     expect(texts('.settings-nav-entry:has(.settings-dirty) .settings-nav-label')).toEqual(['Appearance']);
   });
 
-  it('saves the colour scheme chosen on Appearance, and shows an error that names it under its field', async () => {
+  it('saves the color scheme chosen on Appearance, and shows an error that names it under its field', async () => {
     answers['page-settings-check'] = { status: 200, body: { issues: [issue('web.appearance.scheme', 'web.appearance.scheme must be one of system, light, dark.')] } };
     await opened();
     await go('appearance');

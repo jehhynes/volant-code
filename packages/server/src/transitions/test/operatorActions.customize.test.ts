@@ -100,7 +100,7 @@ describe('Customize', () => {
     expect(historyView(h.store.ticketHistory(1)!, h.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).title).toBe('Inbox badge');
   });
 
-  it("shows the icon's shapes on the tile in its colour, grey without one, and a colour alone on a tile with no icon", () => {
+  it("shows the icon's shapes on the tile in its color, grey without one, and a color alone on a tile with no icon", () => {
     const h = new Rig();
     h.poll(issue('1'));
 
@@ -134,12 +134,12 @@ describe('Customize', () => {
     expect(rowOf(h, 1).tile).toEqual({ icon: null, letter: 'R', color: 'grey' });
   });
 
-  it('refuses an icon the page has not, and a colour outside the list, and changes nothing', () => {
+  it('refuses an icon the page has not, and a color outside the list, and changes nothing', () => {
     const h = new Rig();
     h.poll(issue('1'));
 
     expect(h.send({ type: 'customize', workItemId: 1, icon: 'not-an-icon' }).refused).toBe('There is no icon named not-an-icon.');
-    expect(h.send({ type: 'customize', workItemId: 1, color: 'orange', icon: 'bug' }).refused).toBe('Choose one of the offered colours.');
+    expect(h.send({ type: 'customize', workItemId: 1, color: 'orange', icon: 'bug' }).refused).toBe('Choose one of the offered colors.');
     expect(h.item(1)).toMatchObject({ icon: null, color: null });
   });
 
@@ -204,7 +204,7 @@ describe('Customize', () => {
     const entries = view.sections.flatMap((section) => section.entries).filter((entry) => entry.icon === 'pinned' || entry.icon === 'symbol-color');
 
     expect(entries.map((entry) => [entry.text, entry.detail, entry.lines])).toEqual([
-      ['You customized it', 'Name: Release · Icon: rocket · Colour: green', []],
+      ['You customized it', 'Name: Release · Icon: rocket · Color: green', []],
       ['You pinned it', null, []],
       ['You customized it', 'Icon: none · Letter: R', []],
     ]);

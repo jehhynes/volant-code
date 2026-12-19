@@ -114,7 +114,7 @@ export class Appearance {
           path,
           file: parseThemeFile(text, this.#map),
           tokens: problem === null ? tokens : null,
-          tokensProblem: problem === null ? null : `${id}.tokens.json could not be read (${problem}); code shows 2026's colours.`,
+          tokensProblem: problem === null ? null : `${id}.tokens.json could not be read (${problem}); code shows 2026's colors.`,
         };
 
         this.#read.set(path, { stamp, theme });

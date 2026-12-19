@@ -26,7 +26,7 @@ async function knownKeys(): Promise<Set<string>> {
 }
 
 describe('the theme map', () => {
-  it("maps, derives or marks as the page's own every colour variable in theme.css, and names only keys VS Code themes use", async () => {
+  it("maps, derives or marks as the page's own every color variable in theme.css, and names only keys VS Code themes use", async () => {
     expect(map.colours.filter((variable) => variable.kind === null).map((variable) => variable.name)).toEqual([]);
     const known = await knownKeys();
 
@@ -92,7 +92,7 @@ const RECORDED: Record<string, { label: string; scheme: 'light' | 'dark'; set: n
 };
 
 describe('the bundled themes', () => {
-  it('ship 2026 Light and Dark and each recorded theme, which checks clean, with its colours set and its contrast failures as recorded', () => {
+  it('ship 2026 Light and Dark and each recorded theme, which checks clean, with its colors set and its contrast failures as recorded', () => {
     expect(Object.keys(presets)).toEqual(['2026-light', '2026-dark', ...Object.keys(RECORDED)]);
 
     for (const [id, recorded] of Object.entries(RECORDED)) {
@@ -106,7 +106,7 @@ describe('the bundled themes', () => {
     }
   });
 
-  it("writes Monokai from its own colours: the editor's background, literal console colours, a commented gap and placed status colours", () => {
+  it("writes Monokai from its own colors: the editor's background, literal console colors, a commented gap and placed status colors", () => {
     const css = presets['monokai']!.css;
 
     expect(css).toContain('  --vc-content: #272822; /* editor.background */\n');
@@ -114,7 +114,7 @@ describe('the bundled themes', () => {
     expect(css).toContain('  --vc-terminal-bright-red: #f92672; /* terminal.ansiBrightRed */\n');
     expect(css).toContain("  /* --vc-placeholder: #8C8C8C; */ /* input.placeholderForeground: not set; 2026 Dark's */\n");
     expect(css).toMatch(/\n {2}--vc-status-warning: #[0-9a-f]{6}; \/\* the page's own: placed for 3:1/);
-    expect(css).toMatch(/^\/\*\n \* Monokai \(dark\), from monokai in @shikijs\/themes 4\.6\.1 \(MIT\)\.\n \* 38 of 86 colours set;/);
+    expect(css).toMatch(/^\/\*\n \* Monokai \(dark\), from monokai in @shikijs\/themes 4\.6\.1 \(MIT\)\.\n \* 38 of 86 colors set;/);
   });
 
   it("writes GitHub Light Default's translucent selection as it is", () => {

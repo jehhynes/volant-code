@@ -17,7 +17,7 @@ const THEME_CSS = `/* The head. */
   --vc-terminal-red: #CD3131; /* terminal.ansiRed */
   --vc-tint: 14%;
 }
-/* The page's own colours. */
+/* The page's own colors. */
 :root {
   --vc-status-warning: light-dark(#A37A00, #F2CC0C);
   --vc-status-error: light-dark(#8F0A14, #F14C4C);
@@ -27,7 +27,7 @@ const TOKENS_CSS = ':root {\n  --vc-font: system-ui, sans-serif;\n  --vc-font-si
 const map = readThemeMap(THEME_CSS, TOKENS_CSS);
 
 describe('the theme map', () => {
-  it('reads each colour variable with its keys, halves and kind, and the layout bases tokens.css sets', () => {
+  it('reads each color variable with its keys, halves and kind, and the layout bases tokens.css sets', () => {
     expect(map.colours.map(({ name, keys, kind }) => [name, keys, kind])).toEqual([
       ['--vc-accent', ['button.background'], 'mapped'],
       ['--vc-foreground', ['foreground', 'menu.foreground'], 'mapped'],
@@ -49,7 +49,7 @@ describe('the theme map', () => {
 describe('a theme file', () => {
   const file = (lines: string) => parseThemeFile(`/* Mine. */\n:root {\n  color-scheme: dark;\n${lines}\n}\n`, map);
 
-  it('takes its colours and layout bases, and its scheme', () => {
+  it('takes its colors and layout bases, and its scheme', () => {
     const parsed = file('  --vc-foreground: #f8f8f2; /* foreground */\n  /* --vc-content: #000000; */\n  --vc-terminal-red: #c4265e;\n  --vc-font-size: 14px;\n  --vc-font: "Fira Sans", sans-serif;');
 
     expect(parsed).toMatchObject({ scheme: 'dark', problems: [], error: null });
@@ -72,7 +72,7 @@ describe('a theme file', () => {
     expect(parseThemeFile(':root { --vc-foreground: #fff; }', map).error?.message).toMatch(/^The file names no scheme/);
   });
 
-  it('skips and lists an unknown variable, a value that is not a colour, a console colour that is not hex, any other property and a bad layout value', () => {
+  it('skips and lists an unknown variable, a value that is not a color, a console color that is not hex, any other property and a bad layout value', () => {
     const parsed = file('  --vc-forground: #fff;\n  --vc-chrome: 12px;\n  --vc-terminal-red: rgb(1 2 3);\n  color: red;\n  --vc-space: 1em;\n  --vc-target: 50px;\n  --vc-hover: rgb(bogus);\n  --vc-selection: color-mix(in srgb, var(--vc-chrome) calc(var(--vc-tint) * 2), transparent);\n  --vc-content: #272822;');
 
     expect(parsed.error).toBeNull();
@@ -92,10 +92,10 @@ describe('the merged stylesheet', () => {
   });
 });
 
-describe('colours', () => {
+describe('colors', () => {
   const lookup = (values: Record<string, string>) => (name: string) => values[name];
 
-  it('evaluates hex, rgb(), hsl(), oklch(), color-mix() and the relative colours theme.css writes', () => {
+  it('evaluates hex, rgb(), hsl(), oklch(), color-mix() and the relative colors theme.css writes', () => {
     const hex = (text: string, values: Record<string, string> = {}) => hexOf(evaluate(text, lookup(values))!);
 
     expect(hex('#abc')).toBe('#aabbcc');
@@ -130,12 +130,12 @@ describe('the adapter', () => {
     name: 'mono',
     displayName: 'Mono Dark',
     type: 'dark',
-    colors: { 'editor.background': '#272822', 'sideBar.background': '#1e1f1c', 'menu.foreground': '#f8f8f2', 'list.activeSelectionBackground': '#75715e', 'terminal.ansiRed': '#c4265e', 'button.background': 'not a colour' },
+    colors: { 'editor.background': '#272822', 'sideBar.background': '#1e1f1c', 'menu.foreground': '#f8f8f2', 'list.activeSelectionBackground': '#75715e', 'terminal.ansiRed': '#c4265e', 'button.background': 'not a color' },
     tokenColors: [{ scope: 'comment', settings: { foreground: '#75715e' } }],
   };
   const adapted = adaptTheme(theme, map, 'mono-dark', 'a test');
 
-  it('writes the first key the theme sets, and comments out a gap at 2026 Dark\'s colour', () => {
+  it('writes the first key the theme sets, and comments out a gap at 2026 Dark\'s color', () => {
     expect(adapted).toMatchObject({ scheme: 'dark', label: 'Mono Dark', coverage: { set: 5, total: 7 } });
     expect(adapted.css).toContain('  --vc-foreground: #f8f8f2; /* menu.foreground */\n');
     expect(adapted.css).toContain('  --vc-terminal-red: #c4265e; /* terminal.ansiRed */\n');
@@ -143,10 +143,10 @@ describe('the adapter', () => {
     expect(adapted.css).toContain("  /* --vc-hover: #FFFFFF14; */ /* list.hoverBackground: not set; 2026 Dark's */\n");
     expect(adapted.css).toContain('  /* --vc-font-size: 13px; */ /* the same in both schemes */\n');
     expect(adapted.css).not.toContain('--vc-link');
-    expect(adapted.css).toMatch(/^\/\*\n \* Mono Dark \(dark\), from a test\.\n \* 5 of 7 colours set;/);
+    expect(adapted.css).toMatch(/^\/\*\n \* Mono Dark \(dark\), from a test\.\n \* 5 of 7 colors set;/);
   });
 
-  it('places the status colours for 3:1 on its side bar, editor and rows, and the file it writes checks clean', () => {
+  it('places the status colors for 3:1 on its side bar, editor and rows, and the file it writes checks clean', () => {
     const parsed = parseThemeFile(adapted.css, map);
     const surfaces = ['#272822', '#1e1f1c', '#75715e'].map((hex) => hexColour(hex)!);
 
@@ -158,14 +158,14 @@ describe('the adapter', () => {
     }
   });
 
-  it('keeps colours that already show, and moves the others together', () => {
+  it('keeps colors that already show, and moves the others together', () => {
     const [amber, red] = [hexColour('#F2CC0C')!, hexColour('#F14C4C')!];
 
     expect(placeColours([amber, red], [hexColour('#121314')!])).toEqual([amber, red]);
     expect(placeColours([amber, red], [hexColour('#ffffff')!]).every((colour) => contrast(colour, hexColour('#ffffff')!) >= 3)).toBe(true);
   });
 
-  it("writes the token file with the theme's tokenColors and its editor's colours", () => {
+  it("writes the token file with the theme's tokenColors and its editor's colors", () => {
     expect(JSON.parse(adapted.tokens)).toEqual({ name: 'mono-dark', type: 'dark', colors: { 'editor.background': '#272822' }, tokenColors: theme.tokenColors });
   });
 });

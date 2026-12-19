@@ -180,7 +180,7 @@ function customizeForm(item: WorkItemView, pins = false): ActionForm {
   const tile: FormField[] = [
     { kind: 'icon', key: 'icon', sets: 'icon', label: 'Tile', value: item.icon ?? null, shapes: item.icon == null ? null : workIconShapes(item.icon), required: pins },
     { kind: 'letter', key: 'letter', sets: 'letter', value: item.letter ?? null },
-    { kind: 'color', key: 'color', sets: 'color', label: 'Colour', value: item.color ?? null },
+    { kind: 'color', key: 'color', sets: 'color', label: 'Color', value: item.color ?? null },
   ];
 
   return pins

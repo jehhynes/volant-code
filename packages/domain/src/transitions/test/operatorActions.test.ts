@@ -95,11 +95,11 @@ describe('customize', () => {
     expect(customize({ ...records(), item: null, ticket: null }, { type: 'customize', workItemId: 9, name: 'Mine' }, NOW)).toEqual({ refused: 'Unknown work item 9.' });
   });
 
-  it('sets an icon of the set and a tile colour, clears them with null, and refuses an icon or colour outside the lists', () => {
+  it('sets an icon of the set and a tile color, clears them with null, and refuses an icon or color outside the lists', () => {
     expect(customize(records(), event({ icon: 'rocket', color: 'green' }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { icon: 'rocket', color: 'green' } } }, fact: { type: 'customized', icon: 'rocket', color: 'green' } });
     expect(customize(records({ icon: 'rocket', color: 'green' }), event({ icon: null, color: null }), NOW)).toEqual({ changes: { workItem: { id: 3, patch: { icon: null, color: null } } }, fact: { type: 'customized', icon: null, color: null } });
     expect(customize(records(), event({ icon: 'rocket-ship' }), NOW)).toEqual({ refused: 'There is no icon named rocket-ship.' });
-    expect(customize(records(), event({ color: 'orange' }), NOW)).toEqual({ refused: 'Choose one of the offered colours.' });
+    expect(customize(records(), event({ color: 'orange' }), NOW)).toEqual({ refused: 'Choose one of the offered colors.' });
   });
 
   it('sets a letter of up to two characters in capitals in place of the icon, and an icon in place of the letter', () => {
@@ -140,7 +140,7 @@ describe('customize', () => {
     expect(operatorActionLine({ type: 'customized', pinned: true }, NOW)).toEqual({ category: 'you', icon: 'pinned', text: 'You pinned it', tone: 'accent' });
     expect(operatorActionLine({ type: 'customized', pinned: false }, NOW)).toEqual({ category: 'you', icon: 'pin', text: 'You unpinned it', tone: 'accent' });
     expect(operatorActionLine({ type: 'customized', name: 'Inbox badge' }, NOW)).toEqual({ category: 'you', icon: 'edit', text: 'You renamed it', detail: 'Inbox badge', tone: 'accent', says: ['name'] });
-    expect(operatorActionLine({ type: 'customized', name: null, icon: 'rocket', color: null, pinned: true }, NOW)).toEqual({ category: 'you', icon: 'symbol-color', text: 'You customized it', detail: 'Name: none · Icon: rocket · Colour: none · Pinned', tone: 'accent', says: ['name', 'icon', 'color'] });
+    expect(operatorActionLine({ type: 'customized', name: null, icon: 'rocket', color: null, pinned: true }, NOW)).toEqual({ category: 'you', icon: 'symbol-color', text: 'You customized it', detail: 'Name: none · Icon: rocket · Color: none · Pinned', tone: 'accent', says: ['name', 'icon', 'color'] });
     expect(operatorActionLine({ type: 'customized', icon: null, letter: 'R' }, NOW)).toEqual({ category: 'you', icon: 'symbol-color', text: 'You customized it', detail: 'Icon: none · Letter: R', tone: 'accent', says: ['icon', 'letter'] });
   });
 });

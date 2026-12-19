@@ -135,7 +135,7 @@ describe('pageActions', () => {
     expect(sendsOn(adhocItem, 'start', { until: null, prompt: 'Fix the tests' })).toEqual({ event: { type: 'start', workItemId: 2, prompt: 'Fix the tests' } });
   });
 
-  it("offers Customize… on every work item with its name, icon, colour and pin, Reset and the ticket's title only while customized, and sends each field it is given", () => {
+  it("offers Customize… on every work item with its name, icon, color and pin, Reset and the ticket's title only while customized, and sends each field it is given", () => {
     const open = item(1, { status: 'unstarted' });
     const customize = (one: ReturnType<typeof item>) => rowOf(one).actions.find((action) => action.id === 'customize');
 
@@ -155,7 +155,7 @@ describe('pageActions', () => {
           { kind: 'line', key: 'text', label: 'Name', text: 'Issue <1>', max: 120 },
           { kind: 'icon', key: 'icon', label: 'Tile', value: null, shapes: null, required: false },
           { kind: 'letter', key: 'letter', value: null },
-          { kind: 'color', key: 'color', label: 'Colour', value: null },
+          { kind: 'color', key: 'color', label: 'Color', value: null },
           { kind: 'check', key: 'pinned', label: 'Pin to the side bar', value: false },
         ],
       },
@@ -188,7 +188,7 @@ describe('pageActions', () => {
     expect(poolRow.actions.map((one) => one.id)).not.toContain('pin');
   });
 
-  it('offers Pin… asking for a tile and a colour on a work item without a tile, Pin on one with a tile, and Unpin on a pinned one', () => {
+  it('offers Pin… asking for a tile and a color on a work item without a tile, Pin on one with a tile, and Unpin on a pinned one', () => {
     const loose = item(1, { status: 'unstarted', color: 'teal' });
     const iconed = item(3, { status: 'unstarted', icon: 'rocket' });
     const lettered = item(4, { status: 'unstarted', letter: 'R' });
@@ -211,7 +211,7 @@ describe('pageActions', () => {
           fields: [
             { kind: 'icon', key: 'icon', label: 'Tile', value: null, shapes: null, required: true },
             { kind: 'letter', key: 'letter', value: null },
-            { kind: 'color', key: 'color', label: 'Colour', value: 'teal' },
+            { kind: 'color', key: 'color', label: 'Color', value: 'teal' },
           ],
         },
       },

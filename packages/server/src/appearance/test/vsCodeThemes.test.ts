@@ -70,7 +70,7 @@ describe('findVsCodeThemes', () => {
 });
 
 describe('readVsCodeTheme', () => {
-  it("reads JSONC, follows includes relative to each file with a child's colours over its parent's and its parent's token colours first", () => {
+  it("reads JSONC, follows includes relative to each file with a child's colors over its parent's and its parent's token colors first", () => {
     write('ext/themes/base/grand.json', '{ "type": "dark", "colors": { "editor.background": "#000000", "focusBorder": "#111111" }, "tokenColors": [{ "scope": "comment", "settings": { "foreground": "#555555" } }] }');
     write('ext/themes/parent.json', '{ "include": "./base/grand.json", /* over grand */ "colors": { "editor.background": "#101010", }, "tokenColors": [{ "scope": "string", "settings": { "foreground": "#aaaaaa" } }] }');
     const path = write('ext/themes/child.json', '// child\n{ "name": "Child", "include": "parent.json", "colors": { "sideBar.background": "#202020" } }');
@@ -98,7 +98,7 @@ describe('readVsCodeTheme', () => {
       label: 'Light Modern',
       source: `vscode.theme-defaults 1.150.0, ${path}`,
       tokens: false,
-      notes: ["Its token colours are in ./light.tmTheme, a .tmTheme file, which Import does not read; code shows 2026's colours."],
+      notes: ["Its token colors are in ./light.tmTheme, a .tmTheme file, which Import does not read; code shows 2026's colors."],
     });
   });
 

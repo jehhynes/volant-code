@@ -82,7 +82,7 @@ function customizedLine(fact: Extract<OperatorActionFact, { type: 'customized' }
   }
 
   const set = (label: string, value: string | null | undefined): string[] => (value === undefined ? [] : [`${label}: ${value ?? 'none'}`]);
-  const detail = [...set('Name', fact.name), ...set('Icon', fact.icon), ...set('Letter', fact.letter), ...set('Colour', fact.color), ...(fact.pinned === undefined ? [] : [fact.pinned ? 'Pinned' : 'Unpinned'])].join(' · ');
+  const detail = [...set('Name', fact.name), ...set('Icon', fact.icon), ...set('Letter', fact.letter), ...set('Color', fact.color), ...(fact.pinned === undefined ? [] : [fact.pinned ? 'Pinned' : 'Unpinned'])].join(' · ');
 
   return { ...you, icon: 'symbol-color', text: 'You customized it', detail, says: fields.filter((field) => field !== 'pinned') };
 }
@@ -223,7 +223,7 @@ export function customize({ item, ticket, pinnedElsewhere, isIcon }: CustomizeRe
 
   if (event.color !== undefined && event.color !== (item.color ?? null)) {
     if (event.color !== null && !isTileColor(event.color)) {
-      return { refused: 'Choose one of the offered colours.' };
+      return { refused: 'Choose one of the offered colors.' };
     }
 
     patch.color = fact.color = event.color;

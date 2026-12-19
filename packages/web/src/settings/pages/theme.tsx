@@ -114,7 +114,7 @@ function Imported({ result }: { result: NonNullable<ThemeImport['result']> }) {
         Imported {theme.label} as <code>{theme.path}</code>, a {scheme} theme.
       </p>
       <p class="settings-help">
-        {theme.coverage.set} of {theme.coverage.total} colours; {theme.coverage.total - theme.coverage.set} keep {builtIn(scheme)}'s.
+        {theme.coverage.set} of {theme.coverage.total} colors; {theme.coverage.total - theme.coverage.set} keep {builtIn(scheme)}'s.
       </p>
       {notes.map((note) => (
         <p class="settings-help">{note}</p>
@@ -224,7 +224,7 @@ export function ThemeDialogView({ dialog, on }: { dialog: ThemeDialog; on: (acti
             onInput={(event) => on({ kind: 'path', text: event.currentTarget.value })}
             onKeyDown={(event) => event.key === 'Enter' && on({ kind: 'import' })}
           />
-          <p class="settings-help">A colour theme's .json on this environment's computer. Themes it includes are read from beside it.</p>
+          <p class="settings-help">A color theme's .json on this environment's computer. Themes it includes are read from beside it.</p>
         </div>
       )}
       {dialog.error === null ? null : (
@@ -243,7 +243,7 @@ function ThemeDetails({ theme, scheme }: { theme: ThemeView; scheme: BackgroundS
       <p class="settings-help">{theme.path ?? 'Bundled.'}</p>
       {theme.error === null ? (
         <p class="settings-help">
-          {theme.coverage.set} of {theme.coverage.total} colours; {theme.coverage.total - theme.coverage.set} keep {builtIn(scheme)}'s.
+          {theme.coverage.set} of {theme.coverage.total} colors; {theme.coverage.total - theme.coverage.set} keep {builtIn(scheme)}'s.
         </p>
       ) : (
         <p class="settings-field-error" role="alert">

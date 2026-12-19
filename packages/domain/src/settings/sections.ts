@@ -127,7 +127,7 @@ export const WEB_FIELDS: readonly Field[] = [
 export const APPEARANCE_FIELDS: readonly Field[] = [
   {
     key: 'scheme',
-    label: 'Colour scheme',
+    label: 'Color scheme',
     type: 'select',
     help: "System follows each device's light or dark setting, live.",
     default: 'system',
@@ -150,7 +150,7 @@ export const THEME_FIELDS: readonly Field[] = BACKGROUND_SCHEMES.map((scheme) =>
  * defaults keep muted text readable over a light or a dark picture (theme.test.ts); lower values show more of it.
  */
 export const BACKGROUND_FIELDS: readonly Field[] = [
-  { key: 'dim', label: 'Dim', type: 'integer', help: "Fades the image towards the page's colour.", default: 60, min: 0, max: 90, unit: '%' },
+  { key: 'dim', label: 'Dim', type: 'integer', help: "Fades the image towards the page's color.", default: 60, min: 0, max: 90, unit: '%' },
   { key: 'blur', label: 'Blur', type: 'integer', help: "Softens the image's detail, so it does not compete with text.", default: 24, min: 0, max: 48, unit: 'px' },
 ];
 

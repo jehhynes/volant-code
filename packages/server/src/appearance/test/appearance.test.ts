@@ -33,7 +33,7 @@ describe('Appearance', () => {
     expect(themes.page(html)).toBe(html.replace('{{appearance}}', ''));
   });
 
-  it("links a bundled theme's stylesheet and token file, and paints the first frame and the browser's bars in its side bar colour", () => {
+  it("links a bundled theme's stylesheet and token file, and paints the first frame and the browser's bars in its side bar color", () => {
     chosen = { light: '', dark: 'monokai' };
     const themes = appearance();
     const { href, tokens } = themes.current();
@@ -78,11 +78,11 @@ describe('Appearance', () => {
     expect(themes.list().find((theme) => theme.id === 'skips')).toMatchObject({ error: null, problems: [{ line: 4, message: expect.stringMatching(/^--vc-forground is not one/) }] });
   });
 
-  it("applies a theme whose token file does not read, or holds a rule Shiki cannot take, with code in 2026's colours, and says so", () => {
+  it("applies a theme whose token file does not read, or holds a rule Shiki cannot take, with code in 2026's colors, and says so", () => {
     write('rules.tokens.json', '{ "tokenColors": [null] }');
     write('rules.css', dark('  --vc-content: #272822;'));
     chosen = { light: '', dark: 'rules' };
-    expect(appearance().current()).toMatchObject({ tokens: { dark: null }, failures: ["rules.tokens.json could not be read (its tokenColors is not a list of rules with settings); code shows 2026's colours."] });
+    expect(appearance().current()).toMatchObject({ tokens: { dark: null }, failures: ["rules.tokens.json could not be read (its tokenColors is not a list of rules with settings); code shows 2026's colors."] });
     write('mine.tokens.json', '{ "tokenColors": ');
     write('mine.css', dark('  --vc-content: #272822;'));
     chosen = { light: '', dark: 'mine' };
@@ -90,7 +90,7 @@ describe('Appearance', () => {
 
     expect(shown.href).not.toBeNull();
     expect(shown.tokens.dark).toBeNull();
-    expect(shown.failures).toEqual([expect.stringMatching(/^mine\.tokens\.json could not be read \(.*\); code shows 2026's colours\.$/)]);
+    expect(shown.failures).toEqual([expect.stringMatching(/^mine\.tokens\.json could not be read \(.*\); code shows 2026's colors\.$/)]);
   });
 
   it("lists every theme with its scheme, coverage and contrast failures, and 2026's with none", () => {

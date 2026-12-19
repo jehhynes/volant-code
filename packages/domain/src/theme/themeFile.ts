@@ -35,7 +35,7 @@ function refusal(name: string, value: string, colours: ReadonlySet<string>, othe
   if (name.startsWith('--vc-terminal-')) return /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(value) ? null : `${name} takes #rrggbb, which the console reads; this line is skipped.`;
   return isColourText(value) && evaluate(value, (other) => (colours.has(other) ? 'transparent' : others[other])) !== null
     ? null
-    : `${name} takes a colour: hex, rgb(), hsl(), oklch(), color-mix(in srgb, …), var(--vc-…) or transparent; this line is skipped.`;
+    : `${name} takes a color: hex, rgb(), hsl(), oklch(), color-mix(in srgb, …), var(--vc-…) or transparent; this line is skipped.`;
 }
 
 /**

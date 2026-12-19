@@ -911,7 +911,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
       const map = readLightColors(data['lightColors']);
 
       if (map === null) {
-        end('The console received invalid terminal colours.');
+        end('The console received invalid terminal colors.');
         return;
       }
 

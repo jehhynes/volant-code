@@ -236,7 +236,7 @@ export function readVsCodeTheme(file: string, platform: NodeJS.Platform = proces
 
     if (typeof own === 'string') {
       tmTheme = true;
-      notes.push(`Its token colours are in ${own}, a .tmTheme file, which Import does not read; code shows 2026's colours.`);
+      notes.push(`Its token colors are in ${own}, a .tmTheme file, which Import does not read; code shows 2026's colors.`);
     }
 
     return {
@@ -251,7 +251,7 @@ export function readVsCodeTheme(file: string, platform: NodeJS.Platform = proces
   if (tmTheme) theme.tokenColors = [];
   const tokens = theme.tokenColors!.length > 0;
 
-  if (!tmTheme && !tokens) notes.push("It sets no token colours; code shows 2026's colours.");
+  if (!tmTheme && !tokens) notes.push("It sets no token colors; code shows 2026's colors.");
   if (theme.type === undefined) theme.type = from?.scheme ?? 'dark';
 
   return { theme, label: from?.label ?? theme.name ?? basename(path).replace(/(-color-theme)?\.json$/i, ''), source: from === null ? path : `${from.extension}, ${path}`, tokens, notes };

@@ -16,4 +16,4 @@ function appearanceFields(): Section[] {
   ];
 }
 
-export const APPEARANCE = fixedPage('App', 'appearance', 'Appearance', 'The colour scheme every device shows, and the theme and background image for each scheme.', appearanceFields);
+export const APPEARANCE = fixedPage('App', 'appearance', 'Appearance', 'The color scheme every device shows, and the theme and background image for each scheme.', appearanceFields);
