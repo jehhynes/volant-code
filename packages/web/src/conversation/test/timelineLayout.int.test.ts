@@ -290,8 +290,8 @@ describe('the conversation column', () => {
 
     expect(await turned()).toBe('none');
     await page.locator('.from-fold > summary .from-gist').first().click();
-    await page.waitForTimeout(200);
-    expect(await turned()).toBe('matrix(0, 1, -1, 0, 0, 0)');
+    // The chevron turns in a transition, which a slow runner may still be in after a fixed wait.
+    await expect.poll(turned).toBe('matrix(0, 1, -1, 0, 0, 0)');
     const [icon] = await edges(page, '.from-fold[open] > summary > .from-icon');
 
     expect((await edges(page, '.from-fold[open] .from-text', true))[0]!.left).toBe(icon!.left);
@@ -323,8 +323,7 @@ describe('the conversation column', () => {
       await page.locator('.updates-fold > summary').first().hover();
       expect(await tops(), fold).toEqual(before);
       await page.locator('.updates-fold > summary').first().click();
-      await page.waitForTimeout(200);
-      expect(await page.locator('.updates-fold').first().evaluate((details: HTMLDetailsElement) => [details.open, getComputedStyle(details.querySelector('.fold-chevron')!).transform]), fold).toEqual([true, 'matrix(0, 1, -1, 0, 0, 0)']);
+      await expect.poll(() => page.locator('.updates-fold').first().evaluate((details: HTMLDetailsElement) => [details.open, getComputedStyle(details.querySelector('.fold-chevron')!).transform])).toEqual([true, 'matrix(0, 1, -1, 0, 0, 0)']);
       const inside = await edges(page, '.updates-fold[open] .updates-items > li > .body', true);
 
       expect(inside, fold).toHaveLength(9);
