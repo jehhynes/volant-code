@@ -163,6 +163,10 @@ describe('Sessions across environments', () => {
     expect([...host.querySelectorAll('thead th')].map((cell) => cell.textContent?.trim()).slice(0, 2)).toEqual(['Work item', 'Environment']);
     // A load line per environment with one, each named; build has none, so no empty heading.
     expect([...host.querySelectorAll('.server-load')].map((one) => [one.querySelector('.tm-environment-name')?.textContent, one.querySelector('.load-line')?.textContent])).toEqual([['desk', `load ${DESK.address}`], ['laptop', `load ${LAPTOP.address}`]]);
+    // Sorted by Environment, by its name.
+    act(() => host.querySelector<HTMLButtonElement>('button.tm-sort[data-sort="environment"]')!.click());
+    draw();
+    expect(rows()).toEqual(['build b1', 'desk s1', 'laptop s1', 'laptop c1']);
     act(() => host.querySelector<HTMLButtonElement>(`tr[data-environment="${LAPTOP.address}"] [data-action="task-manager-open-item"]`)!.click());
     expect(opened).toEqual([[1, LAPTOP.address]]);
 
@@ -179,13 +183,15 @@ describe('Sessions across environments', () => {
     held.refresh();
     await flush();
     draw();
-    expect([rows(), host.querySelector('.dialog-error')]).toEqual([['desk s1', 'build b1'], null]);
+    expect([rows(), host.querySelector('.dialog-error')]).toEqual([['build b1', 'desk s1'], null]);
 
     // With one environment shown, no Environment column or load line names.
     held.toggleEnvironment(BUILD.address);
     await flush();
     draw();
     expect([held.shown().map((one) => one.name), rows(), host.querySelector('.server-load'), host.querySelector('.load-line')?.textContent]).toEqual([['desk'], ['- s1'], null, `load ${DESK.address}`]);
+    // A sort by Environment lapses with its column.
+    expect([host.querySelector('[data-action="held-sort"]')?.getAttribute('aria-label'), host.querySelector('[aria-sort]')]).toEqual(['Sort', null]);
     // The last one shown stays checked.
     held.toggleEnvironment(DESK.address);
     expect(held.shown().map((one) => one.name)).toEqual(['desk']);
@@ -357,7 +363,8 @@ describe('heldSessions (Server)', () => {
       'Agent ID',
       'Action',
     ]);
-    expect([...root.querySelectorAll('tr.held-row')[0]!.querySelectorAll('td')].slice(0, 8).map((cell) => cell.textContent)).toEqual([
+    // Each value's label shows only in the list; the table's headers name them.
+    expect([...root.querySelectorAll('tr.held-row')[0]!.querySelectorAll('td')].slice(0, 8).map((cell) => cell.querySelector('.tm-value')?.textContent ?? cell.textContent)).toEqual([
       'No work item',
       'live',
       '128 MB',
@@ -367,7 +374,7 @@ describe('heldSessions (Server)', () => {
       'orphan',
       '-',
     ]);
-    expect(root.querySelector('tr.held-row td[data-tip="D:/scratch/<folder>"]')?.children).toHaveLength(0);
+    expect([...root.querySelector('tr.held-row td[data-tip="D:/scratch/<folder>"]')!.children].map((one) => [one.className, one.textContent])).toEqual([['tm-label', 'Folder '], ['tm-value', 'D:/scratch/<folder>']]);
     expect(root.querySelector('tr.held-row[data-session="owned"] [data-action="task-manager-open-item"]')?.textContent).toBe('gh 8 · Fix login');
     // A row's work item link leads with the work item's briefcase; its name stays the work item's.
     expect(root.querySelector('tr.held-row[data-session="owned"] [data-action="task-manager-open-item"] > .codicon')?.className).toBe('codicon codicon-briefcase tm-item-icon');
@@ -452,6 +459,15 @@ describe('heldSessions (Server)', () => {
     expect(root.querySelector('button.tm-sort[data-sort="idle"]')?.closest('th')?.getAttribute('aria-sort')).toBe('ascending');
     expect(root.querySelector('button.tm-sort[data-sort="memory"]')?.closest('th')?.getAttribute('aria-sort')).toBeNull();
     expect(rowOrder()).toEqual(['s-none', 's-small', 's-big']);
+
+    // The list's Sort menu shares the headers' sort: it names the column and direction, checks its row, and a second press turns it round.
+    expect(root.querySelector('[data-action="held-sort"]')?.getAttribute('aria-label')).toBe('Sort: Idle, ascending');
+    await click('[data-action="held-sort"]');
+    expect([...root.querySelectorAll('.tm-sort-menu .menu-row')].filter((one) => one.getAttribute('aria-checked') === 'true').map((one) => one.getAttribute('data-sort'))).toEqual(['idle']);
+    await click('.tm-sort-menu .menu-row[data-sort="idle"]');
+    // Its radio rows leave it open, so a second press turns the order round.
+    expect(root.querySelector('.tm-sort-menu .menu-row[data-sort="idle"]')?.getAttribute('aria-checked')).toBe('true');
+    expect([root.querySelector('[data-action="held-sort"]')?.getAttribute('aria-label'), root.querySelector('button.tm-sort[data-sort="idle"]')?.closest('th')?.getAttribute('aria-sort'), rowOrder()]).toEqual(['Sort: Idle, descending', 'descending', ['s-big', 's-small', 's-none']]);
 
     // Clicking the icon strip button again closes Server and restores the detail column.
     await click('[data-action="icon-strip-task-manager"]');

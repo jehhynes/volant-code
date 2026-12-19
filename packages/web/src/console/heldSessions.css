@@ -11,7 +11,8 @@
 #panel.task-manager-pane { display: flex; flex-direction: column; background: var(--vc-content); padding: calc(var(--vc-space) * 4) calc(var(--vc-space) * 5) calc(calc(var(--vc-space) * 4) + var(--vc-end)); }
 /* A plugin's page runs edge to edge and keeps its own side padding. */
 #panel.task-manager-pane:has(.server-plugin-page) { padding-left: 0; padding-right: 0; }
-.task-manager { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); width: 100%; max-width: 1320px; margin: 0; min-width: 0;
+/* Sessions lays its table out by the page's own width, so a narrow pane beside the list gets the list as a phone does. */
+.task-manager { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); width: 100%; max-width: 1320px; margin: 0; min-width: 0; container: sessions / inline-size;
   &.log-active { flex: 1; min-height: 0; }
 }
 .task-manager-empty { margin: calc(var(--vc-space) * 2) 0; color: var(--vc-muted); }
@@ -22,10 +23,21 @@
 }
 
 .tm-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--vc-border); border-radius: var(--vc-radius-container); background: var(--vc-content); }
-.tm-table { width: 100%; border-collapse: collapse; font-size: var(--vc-text-body); text-align: left; }
+.tm-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--vc-text-body); text-align: left; }
+/* Fixed shares of the width, so every column fits and a long value clips with its tooltip; without Environment the rest share its tenth. */
+.tm-head-item { width: 20%; }
+.tm-head-environment { width: 10%; }
+.tm-head-state { width: 7%; }
+.tm-head-memory { width: 7%; }
+.tm-head-idle { width: 6%; }
+.tm-head-clients { width: 7%; }
+.tm-head-cwd { width: 17%; }
+.tm-head-session { width: 9%; }
+.tm-head-nativeSessionId { width: 11%; }
+.tm-table th.tm-col-action { width: 84px; }
 .tm-table thead th { position: sticky; top: 0; z-index: 1; padding: 0; border-bottom: 1px solid var(--vc-border); background: var(--vc-bar-background); color: var(--vc-muted); font-size: var(--vc-text-secondary); font-weight: var(--vc-weight-strong); white-space: nowrap; }
 .tm-table thead th.tm-col-action { padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); text-align: right; }
-.tm-sort { display: inline-flex; align-items: center; gap: var(--vc-space); width: 100%; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); border: none; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer;
+.tm-sort { display: inline-flex; overflow: hidden; text-overflow: ellipsis; align-items: center; gap: var(--vc-space); width: 100%; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); border: none; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer;
   @media (hover: hover) { &:hover { color: var(--vc-foreground); background: var(--vc-hover); } }
 }
 .tm-num .tm-sort { justify-content: flex-end; }
@@ -35,12 +47,12 @@
   &:first-child { border-top: none; }
   @media (hover: hover) { &:hover { background: var(--vc-hover); } }
 }
-.tm-table tbody td { padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2); vertical-align: middle; white-space: nowrap; user-select: text; }
+.tm-table tbody td { padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2); overflow: hidden; vertical-align: middle; white-space: nowrap; text-overflow: ellipsis; user-select: text; }
 .tm-num { text-align: right; font-variant-numeric: tabular-nums; }
 .tm-mono { font-family: var(--vc-code-font); font-size: var(--vc-text-secondary); }
 .tm-muted { color: var(--vc-muted); }
 
-.tm-item { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.tm-item { overflow: hidden; text-overflow: ellipsis; }
 .tm-item-link { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); max-width: 100%; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
   @media (hover: hover) { &:hover { color: var(--vc-link-hover); text-decoration: underline; } }
 }
@@ -49,9 +61,11 @@
 .tm-state { display: inline-block; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-control); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent); font-size: var(--vc-text-secondary); line-height: 1.2;
   &.exited { color: var(--vc-muted); }
 }
-.tm-path { max-width: 240px; overflow: hidden; text-overflow: ellipsis; color: var(--vc-muted); }
-.tm-id { max-width: 120px; overflow: hidden; text-overflow: ellipsis; color: var(--vc-muted); }
-.tm-col-action { text-align: right; width: 1%; }
+.tm-path, .tm-id { color: var(--vc-muted); }
+.tm-col-action { text-align: right; }
+.tm-table td.tm-col-action { overflow: visible; }
+/* The table's headers name its values; only the list labels them, and only the list has the Sort menu. */
+.tm-label, .tm-sort-bar { display: none; }
 .tm-stop { padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2.5); }
 
 /* A child session's row sits indented under its parent's, after the child mark. */
@@ -63,6 +77,8 @@
   margin-right: var(--vc-space);
   opacity: 0.7;
 }
+/* The link clips beside the child mark rather than after it, which would show the cell's ellipsis alone. */
+.child-row .tm-item-link { max-width: calc(100% - 1em - var(--vc-space)); }
 
 /* An environment's icon and name: a row's Environment cell, and the name over its load line while Sessions shows more than one. */
 .tm-environment { display: inline-flex; align-items: center; gap: var(--vc-space); min-width: 0; max-width: 100%; color: var(--vc-muted);
@@ -70,4 +86,34 @@
 }
 .server-load { display: flex; flex-direction: column; gap: var(--vc-space);
   & > .tm-environment { font-size: var(--vc-text-secondary); font-weight: var(--vc-weight-strong); }
+}
+
+/*
+ * Narrower than the table's columns need, each session is a card: the work item and its state; its environment while more than one shows;
+ * its memory, idle and terminals, each labelled, with Stop at the end; its folder; and its two IDs, a line each. Values wrap rather than clip,
+ * so all of them show, and the measures wrap onto more lines on a narrow phone.
+ */
+@container sessions (max-width: 1139px) {
+  .tm-sort-bar { display: flex; }
+  .tm-table-wrap { overflow: visible; border: none; background: transparent; }
+  .tm-table, .tm-table tbody { display: block; }
+  .tm-table thead { display: none; }
+  .tm-table tbody tr.held-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) calc(var(--vc-space) * 3); margin-bottom: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 3); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-container); background: var(--vc-content);
+    &:first-child { border-top: 1px solid var(--vc-border); }
+    &.child-row { margin-left: calc(var(--vc-space) * 5); }
+  }
+  .tm-table tbody td { display: block; min-width: 0; padding: 0; overflow: visible; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+  .tm-table .child-row .tm-item { padding-left: 0; }
+  /* The work item fills its line but for the state, so what follows starts a line of its own. */
+  .tm-table td.tm-item { order: 1; flex: 1 1 calc(100% - 8em); display: flex; align-items: center; }
+  .tm-item-link, .tm-item-text { white-space: normal; }
+  .tm-item-link { flex: 0 1 auto; min-width: 0; max-width: none; }
+  .tm-child-mark { flex: none; }
+  .tm-state-cell { order: 2; flex: none; margin-left: auto; }
+  .tm-environment-cell { order: 3; flex: 1 0 100%; }
+  .tm-table td:is(.tm-memory, .tm-idle, .tm-clients) { order: 4; flex: none; white-space: nowrap; }
+  .tm-table td.tm-col-action { order: 5; width: auto; margin-left: auto; }
+  .tm-path, .tm-session, .tm-native { order: 6; flex: 1 0 100%; }
+  .tm-label { display: inline; color: var(--vc-muted); font-family: var(--vc-font); font-size: var(--vc-text-secondary); }
+  .tm-stop { min-height: var(--vc-target, auto); }
 }

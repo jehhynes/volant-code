@@ -12,6 +12,7 @@ import { MachineIcon } from '../connection/machineIcon.js';
 import { LogViewer, type LogViewerProps } from '../log/logViewer.js';
 import type { Store } from '../shell/store.js';
 import { isPhone } from '../shell/layout.js';
+import { MenuButton, MenuRow } from '../shell/menu.js';
 import { SideNav, SideNavEntry } from '../shell/sideNav.js';
 import { showToast } from '../shell/toast.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
@@ -450,6 +451,14 @@ export function ServerHead({ held, plugins = [], pickers = {} }: { held: HeldSes
   );
 }
 
+/** A value's cell: its label, which only the list shows (heldSessions.css), then its value. */
+const Cell = ({ class: classes, label, value }: { class: string; label: string; value: string }): VNode => (
+  <td role="cell" class={classes} data-tip={value}>
+    <span class="tm-label">{label} </span>
+    <span class="tm-value">{value}</span>
+  </td>
+);
+
 /** An environment's icon and name, in a row's Environment cell and over its load line. */
 const EnvironmentName = ({ environment }: { environment: EnvironmentChoice }): VNode => (
   <span class="tm-environment">
@@ -474,6 +483,7 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
   const columns = many ? COLUMNS : COLUMNS.filter(({ key }) => key !== 'environment');
   // A sort by Environment lapses while one environment shows.
   const sort = picked !== null && columns.some(({ key }) => key === picked.column) ? picked : null;
+  const sortName = sort === null ? 'Sort' : `Sort: ${COLUMNS.find(({ key }) => key === sort.column)!.label}, ${sort.direction === 'asc' ? 'ascending' : 'descending'}`;
   const loads = environments.flatMap((environment) => ((line) => (line === null || line === undefined ? [] : [{ environment, line }]))(load(environment.address)));
 
   // The Stop confirmation takes focus as it shows.
@@ -549,78 +559,86 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
           ) : rows.length === 0 ? (
             state.listErrors.length === 0 ? <p class="task-manager-empty">No open sessions.</p> : null
           ) : (
-            <div class="tm-table-wrap">
-              <table class="tm-table" aria-label="Open sessions">
-                <thead>
-                  <tr>
-                    {columns.map((column) => {
-                      const active = sort?.column === column.key;
-                      const ariaSort = active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined;
+            <>
+              {/* The list's sort, in place of the table's headers, which the list hides (heldSessions.css). */}
+              <div class="tm-sort-bar">
+                <MenuButton as="span" look="bar" class="tm-sort-menu-button" action="held-sort" name={sortName} title={sortName} icon="list-ordered" label={sort === null ? 'Sort' : columns.find(({ key }) => key === sort.column)!.label} menu="tm-sort-menu" menuName="Sort by">
+                  {() =>
+                    columns.map((column) => (
+                      <MenuRow
+                        check="radio"
+                        checked={sort?.column === column.key}
+                        data={{ 'data-sort': column.key }}
+                        label={column.label}
+                        note={sort?.column === column.key ? (sort.direction === 'asc' ? 'Ascending' : 'Descending') : undefined}
+                        onClick={() => toggleSort(column.key)}
+                      />
+                    ))
+                  }
+                </MenuButton>
+              </div>
+              <div class="tm-table-wrap">
+                {/* The roles stay explicit, since the list lays the table's parts out as boxes, which drops their implicit roles. */}
+                <table class="tm-table" role="table" aria-label="Open sessions">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      {columns.map((column) => {
+                        const active = sort?.column === column.key;
+                        const ariaSort = active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined;
 
-                      return (
-                        <th key={column.key} scope="col" class={column.numeric ? 'tm-num' : undefined} aria-sort={ariaSort}>
-                          <button type="button" class="tm-sort" data-sort={column.key} onClick={() => toggleSort(column.key)}>
-                            <span>{column.label}</span>
-                            {active ? <span class={`codicon codicon-arrow-${sort.direction === 'asc' ? 'up' : 'down'} tm-sort-icon`} aria-hidden="true"></span> : null}
-                          </button>
-                        </th>
-                      );
-                    })}
-                    <th scope="col" class="tm-col-action">
-                      Action
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr class={`held-row${row.parent === undefined ? '' : ' child-row'}`} key={heldKey(row)} data-session={row.session} data-environment={row.environment.address}>
-                      <td class="tm-item" data-tip={row.parent === undefined ? row.item : `${row.item} · Child of ${row.parent.name}`}>
-                        {row.parent === undefined ? null : <span class="codicon codicon-type-hierarchy-sub tm-child-mark" role="img" aria-label={`Child of ${row.parent.name}`}></span>}
-                        {row.workItemId != null ? (
-                          <button type="button" class="tm-item-link" data-action="task-manager-open-item" data-work-item={String(row.workItemId)} data-tip={row.item} onClick={() => onOpenWorkItem(row.workItemId!, row.environment.address)}>
-                            <WorkItemIcon class="tm-item-icon" />
-                            <span class="tm-item-text">{row.item}</span>
-                          </button>
-                        ) : (
-                          <span class={row.orphan ? 'tm-muted' : undefined}>{row.item}</span>
-                        )}
-                      </td>
-                      {many ? (
-                        <td class="tm-environment-cell" data-tip={row.environment.name}>
-                          <EnvironmentName environment={row.environment} />
-                        </td>
-                      ) : null}
-                      <td class="tm-state-cell" data-tip={row.state}>
-                        <span class={`tm-state${row.exited ? ' exited' : ''}`}>{row.state}</span>
-                      </td>
-                      <td class="tm-num tm-mono" data-tip={row.memory}>
-                        {row.memory}
-                      </td>
-                      <td class="tm-num tm-mono" data-tip={row.idle}>
-                        {row.idle}
-                      </td>
-                      <td class="tm-num tm-mono" data-tip={String(row.clients)}>
-                        {row.clients}
-                      </td>
-                      <td class="tm-path" data-tip={row.cwd}>
-                        {row.cwd}
-                      </td>
-                      <td class="tm-id tm-mono" data-tip={row.session}>
-                        {row.session}
-                      </td>
-                      <td class="tm-id tm-mono" data-tip={row.nativeSessionId}>
-                        {row.nativeSessionId}
-                      </td>
-                      <td class="tm-col-action">
-                        <button type="button" class="dialog-button danger tm-stop" data-action="list-held-stop" data-id={row.session} disabled={state.busy || row.exited} onClick={() => held.ask(row)}>
-                          Stop
-                        </button>
-                      </td>
+                        return (
+                          <th key={column.key} role="columnheader" scope="col" class={`tm-head-${column.key}${column.numeric ? ' tm-num' : ''}`} aria-sort={ariaSort}>
+                            <button type="button" class="tm-sort" data-sort={column.key} onClick={() => toggleSort(column.key)}>
+                              <span>{column.label}</span>
+                              {active ? <span class={`codicon codicon-arrow-${sort.direction === 'asc' ? 'up' : 'down'} tm-sort-icon`} aria-hidden="true"></span> : null}
+                            </button>
+                          </th>
+                        );
+                      })}
+                      <th role="columnheader" scope="col" class="tm-col-action">
+                        Action
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody role="rowgroup">
+                    {rows.map((row) => (
+                      <tr role="row" class={`held-row${row.parent === undefined ? '' : ' child-row'}`} key={heldKey(row)} data-session={row.session} data-environment={row.environment.address}>
+                        <td role="cell" class="tm-item" data-tip={row.parent === undefined ? row.item : `${row.item} · Child of ${row.parent.name}`}>
+                          {row.parent === undefined ? null : <span class="codicon codicon-type-hierarchy-sub tm-child-mark" role="img" aria-label={`Child of ${row.parent.name}`}></span>}
+                          {row.workItemId != null ? (
+                            <button type="button" class="tm-item-link" data-action="task-manager-open-item" data-work-item={String(row.workItemId)} data-tip={row.item} onClick={() => onOpenWorkItem(row.workItemId!, row.environment.address)}>
+                              <WorkItemIcon class="tm-item-icon" />
+                              <span class="tm-item-text">{row.item}</span>
+                            </button>
+                          ) : (
+                            <span class={`tm-item-text${row.orphan ? ' tm-muted' : ''}`}>{row.item}</span>
+                          )}
+                        </td>
+                        {many ? (
+                          <td role="cell" class="tm-environment-cell" data-tip={row.environment.name}>
+                            <EnvironmentName environment={row.environment} />
+                          </td>
+                        ) : null}
+                        <td role="cell" class="tm-state-cell" data-tip={row.state}>
+                          <span class={`tm-state${row.exited ? ' exited' : ''}`}>{row.state}</span>
+                        </td>
+                        <Cell class="tm-memory tm-num tm-mono" label="Memory" value={row.memory} />
+                        <Cell class="tm-idle tm-num tm-mono" label="Idle" value={row.idle} />
+                        <Cell class="tm-clients tm-num tm-mono" label="Terminals" value={String(row.clients)} />
+                        <Cell class="tm-path" label="Folder" value={row.cwd} />
+                        <Cell class="tm-session tm-id tm-mono" label="Volant Code ID" value={row.session} />
+                        <Cell class="tm-native tm-id tm-mono" label="Agent ID" value={row.nativeSessionId} />
+                        <td role="cell" class="tm-col-action">
+                          <button type="button" class="dialog-button danger tm-stop" data-action="list-held-stop" data-id={row.session} disabled={state.busy || row.exited} onClick={() => held.ask(row)}>
+                            Stop
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </>
       )}
