@@ -225,6 +225,45 @@ describe('the page', () => {
     page.close();
   });
 
+  it('shows the project tiles again when + leads back to a New session whose tile was picked before Back', async () => {
+    history.replaceState(null, '', '#');
+    window.innerWidth = 375;
+
+    const { page, source } = start();
+    const projects = [
+      { key: 'acme', name: 'ACME', managedBy: null, waiting: false, autoStart: false },
+      { key: 'contoso', name: 'Contoso', managedBy: null, waiting: false, autoStart: false },
+    ];
+    const tiles = () => [...root.querySelectorAll('[data-action="new-project-pick"]')].map((one) => one.getAttribute('data-value'));
+
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], projects, scope: null });
+    await rendered();
+    await flush();
+    act(() => root.querySelector<HTMLElement>('[data-action="list-new-session"]')!.click());
+    await flush();
+    await flush();
+    expect(tiles()).toEqual(['acme', 'contoso']);
+    act(() => root.querySelector<HTMLElement>('[data-action="new-project-pick"][data-value="contoso"]')!.click());
+    await rendered();
+    expect(tiles()).toEqual([]);
+    act(() => {
+      const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
+
+      box.value = 'Later.';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await rendered();
+
+    act(() => root.querySelector<HTMLElement>('.new-session-head [data-action="back"]')!.click());
+    await vi.waitFor(() => expect(history.state).toBeNull());
+    await rendered();
+    act(() => root.querySelector<HTMLElement>('[data-action="list-new-session"]')!.click());
+    await flush();
+    await rendered();
+    expect([tiles(), root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value]).toEqual([['acme', 'contoso'], 'Later.']);
+    page.close();
+  });
+
   it("opens a pool ticket's start draft as a screen of its own, which Back discards", async () => {
     history.replaceState(null, '', '#');
     window.innerWidth = 375;

@@ -689,6 +689,50 @@ describe('a page that reaches two environments', () => {
       page.close();
     });
 
+    it('shows the project tiles again on a New session reopened after a tile was picked', async () => {
+      const { page, own, laptop } = await start();
+      const harnesses = { status: 200, body: { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {}, lists: {}, defaults: {} } };
+      const places = (folder: string) => ({ status: 200, body: { recent: [], repos: [{ name: folder.split('/').at(-1), folder }], worktrees: [], computer: [] } });
+
+      answer = (url) =>
+        url.endsWith('/v1/conversation/harnesses') ? Promise.resolve(harnesses)
+        : url === `${LAPTOP}/v1/conversation/page-folders` ? Promise.resolve(places('/home/me/contoso-app'))
+        : url === '/v1/conversation/page-folders' ? Promise.resolve(places('D:/git/acme-app'))
+        : undefined;
+      await twoProjects(own, laptop);
+      await click('[data-action="list-new-session"]');
+      const tiles = () => [...root.querySelectorAll('#panel [data-action="new-project-pick"]')].map((one) => one.getAttribute('data-value'));
+
+      await click('#panel [data-action="new-project-pick"][data-value="contoso"]');
+      await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('contoso-app'));
+      await click('#composer [data-action="new-run-as"]');
+      await click('.start-choice-menu [data-value="contoso-nightly"]');
+
+      // Leave the draft unsent for a row, and open New session again.
+      await click('#list .row[data-row="item:1"]');
+      await click('[data-action="list-new-session"]');
+      await vi.waitFor(() => expect(tiles()).toEqual(['acme', 'contoso']));
+      expect(root.querySelector('#composer [data-action="new-project"]')).toBeNull();
+      expect(root.querySelector<HTMLButtonElement>('#composer .send')!.disabled).toBe(true);
+
+      // Contoso picked again brings back its Run as.
+      await click('#panel [data-action="new-project-pick"][data-value="contoso"]');
+      await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-run-as"]')?.textContent).toContain('contoso-nightly'));
+
+      // The tiles shown again remember nothing for Contoso: shown alone, it opens on the laptop, which alone runs it.
+      await click('#list .row[data-row="item:1"]');
+      await click('[data-action="list-new-session"]');
+      await vi.waitFor(() => expect(tiles()).toEqual(['acme', 'contoso']));
+      await click('#list .row[data-row="item:1"]');
+      await click('[data-action="list-search"]');
+      await click('[data-action="project-select"]');
+      await click('.project-menu [data-action="project-check"][data-value="acme"]');
+      const before = posts.length;
+      await click('[data-action="list-new-session"]');
+      await vi.waitFor(() => expect(posts.slice(before).filter((one) => one.url.endsWith('/page-folders') && one.body['path'] === null).map((one) => one.url)).toEqual([`${LAPTOP}/v1/conversation/page-folders`]));
+      page.close();
+    });
+
     it("reopens a draft left in one project in the project checked since, at that project's machine and folder", async () => {
       const { page, own, laptop } = await start();
       const harnesses = { status: 200, body: { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {}, lists: {}, defaults: {} } };

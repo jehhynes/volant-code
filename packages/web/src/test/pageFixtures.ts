@@ -205,6 +205,8 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
       return { tabs: { tab: typeof sent['tab'] === 'string' ? sent['tab'] : null, closed: sent['close'] === undefined ? [] : [sent['close']] } };
     case 'send':
       return sendAnswer('m1', typeof sent['text'] === 'string' ? { text: sent['text'] } : {});
+    case 'page-projects':
+      return { projects: Array.isArray(sent['projects']) ? sent['projects'] : [] };
     case 'answer':
       return { answered: true };
     case 'resume':

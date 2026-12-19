@@ -1,8 +1,10 @@
 // The list header's New session: a composer draft of the `new-work-item` kind (kindDrafts.ts), shown in the conversation's place while the
-// `newSessionCover` slice names it; its text goes when it closes, its project, environment, folder, model choice and schedule stay for this page
-// only (operator decision 2026-12-12). Its chips (newSessionChips.tsx) choose the project while the page reaches several, preset to the one
-// checked, else empty, a pick of an unchecked one checking it (operator decision 2026-12-19); the environment, the folder, the harness and model, and Run as with each schedule's Run now; its button starts an interactive session or runs the schedule. The `newSession` slice holds the shown draft's choices and what its environment listed for it, and the
-// folder browser over it; only this module writes it and the cover.
+// `newSessionCover` slice names it; its text and Project pick go when it closes, its environment, folder, model choice and schedule stay for
+// this page only (operator decisions 2026-12-12, 2026-12-19). Its chips (newSessionChips.tsx) choose the project while the page reaches
+// several, preset to the one checked, else empty, a pick of an unchecked one checking it (operator decision 2026-12-19); the environment, the
+// folder, the harness and model, and Run as with each schedule's Run now; its button, Send's arrow, starts an interactive session or runs the
+// schedule. The `newSession` slice holds the shown draft's choices and what its environment listed for it, and the folder browser over it;
+// only this module writes it and the cover.
 import { launchedId } from '@volant/domain/harnesses/models';
 import type { ModelPreference } from '@volant/shared/models';
 import { UPLOAD_MS } from '@volant/shared/routes/route';
@@ -110,7 +112,6 @@ const NO_PLACES: FolderPlaces = { recent: [], repos: [], worktrees: [], computer
 
 /** The choices of the draft that this page remembers: kept in the page only, never on the device (operator decision 2026-12-12). */
 interface Chosen {
-  readonly project: string | null;
   /** The project its environment, folder and schedule were chosen in. */
   readonly readFor: string | null;
   readonly environment: string | null;
@@ -244,11 +245,12 @@ export function newSession(store: Store, owners: NewSessionOwners) {
   const shown = (): ShownDraft | null => (drafts.shown()?.target.kind === 'new-work-item' ? drafts.shown() : null);
   /** The draft's choices, in this page only: a reload starts them again at their defaults. */
   let chosen: Chosen | null = null;
-  /** Remembers the shown draft's choices while the page is open. */
+  /** Remembers the shown draft's choices, with the project they were made in, while the page is open; none while it has no project. */
   const remember = (): void => {
     const form = slice.get();
+    const project = form === null ? null : projectOf(form);
 
-    if (cover.isNew() && form !== null) chosen = { project: form.project, readFor, environment: form.environment, folder: form.folder, choice: form.choice, schedule: form.schedule };
+    if (cover.isNew() && form !== null && project !== null) chosen = { readFor: project, environment: form.environment, folder: form.folder, choice: form.choice, schedule: form.schedule };
   };
   /** Changes the draft's choices for this page; not while its send is on its way or waits for an answer, whose choices are the ones sent. */
   const choose = (change: Partial<NewSessionForm>): void => {
@@ -536,10 +538,12 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     },
     dropsOnLeave: true,
     opened() {
-      // Choices made in another project than the draft's now keep only the harness.
-      const before: Partial<NewSessionForm> = chosen === null ? {} : projectOf(chosen) === chosen.readFor ? chosen : { ...chosen, environment: null, folder: '', schedule: '' };
+      // The Project chip's pick is not kept, so several checked projects show the tiles again (operator decision 2026-12-19); choices made in
+      // another project than the draft's now keep only the harness.
+      const project = projectOf({ project: null });
+      const before: Partial<NewSessionForm> = chosen === null ? {} : project !== null && project === chosen.readFor ? chosen : { choice: chosen.choice };
       // A draft starts in its project's first environment, held as chosen, so it never moves to another unseen while the page is open.
-      const environment = before.environment ?? where.places(projectOf({ project: before.project ?? null }))[0]?.address ?? owners.own();
+      const environment = before.environment ?? where.places(project)[0]?.address ?? owners.own();
 
       slice.set({ ...BLANK, ...before, environment });
       remember();
@@ -584,11 +588,17 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       if (form === null || projectOf(form) === project) return;
 
       const harness = form.choice.harness;
+      // The environment, folder and schedule last chosen in this project come back, as when a draft reopens in it.
+      const earlier = chosen !== null && chosen.readFor === project && where.places(project).some((one) => one.address === chosen!.environment) ? chosen : null;
 
-      choose({ project, environment: where.places(project)[0]?.address ?? owners.own(), folder: '', schedule: '', listed: null, places: null, folderError: null, notice: null });
+      choose({ project, environment: earlier?.environment ?? where.places(project)[0]?.address ?? owners.own(), folder: earlier?.folder ?? '', schedule: earlier?.schedule ?? '', listed: null, places: null, folderError: null, notice: null });
       // The read below follows the pick, so the change of checked projects it makes reads nothing itself (`projectsChanged`).
       readFor = project;
-      if (!list.checked().includes(project)) list.show(project);
+      if (!list.checked().includes(project)) {
+        list.show(project);
+        // Remembered again once checked, as `choose` paired these choices with the project checked before.
+        remember();
+      }
       void read({ label: form.listed?.harnesses.find((one) => one.id === harness)?.label ?? harness ?? '' });
     },
     /**
@@ -678,6 +688,14 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     /** The + button: the draft in the conversation's place, its box focused. */
     open: (): void => {
       if (list.checked().length === 0) return;
+
+      const form = slice.get();
+
+      // A draft kept under a phone's list by Back drops its Project pick, so several checked projects show the tiles again; its message stays.
+      if (form !== null && !owners.seen() && form.project !== null && list.checked().length > 1) {
+        choose({ project: null, environment: where.places(null)[0]?.address ?? owners.own(), folder: '', schedule: '', listed: null, places: null, folderError: null, notice: null });
+        void read();
+      }
       cover.showNew();
       owners.show();
     },
