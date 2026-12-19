@@ -219,11 +219,11 @@ describe('the list slice', () => {
         { ...source('acme-board-a', 'acme'), enabled: true, title: 'acme-board-a (ACME): on\ncontoso-board-b (CONTOSO): off', sources: [{ name: 'acme-board-a', enabled: true, project: 'acme' }, { name: 'contoso-board-b', enabled: false, project: 'contoso' }] },
       ]);
       expect(list.get().header?.schedules.map((one) => one.name)).toEqual(['acme-nightly-a', 'contoso-nightly-b']);
-      expect(list.autoStart()).toBe('mixed');
+      expect(list.autoStart()).toEqual({ projects: ['acme', 'contoso'], state: 'mixed' });
       expect(list.projectNotices()).toEqual([]);
 
       list.toggle('acme');
-      expect(list.autoStart()).toBe('off');
+      expect(list.autoStart()).toEqual({ projects: ['contoso'], state: 'off' });
       // One project checked: its source keeps the server's tooltip.
       expect(list.get().header?.sources[0]?.title).toBe('GitHub');
     });
@@ -263,6 +263,36 @@ describe('the list slice', () => {
       ]);
       expect(list.get().header?.schedules).toEqual([{ name: 'nightly', playbook: 'dev:sweep', project: 'home' }]);
       expect(list.managingOf('home')).toBe(LAPTOP.address);
+    });
+
+    it("shows auto-start while an environment the page reaches allows it, over the checked projects whose manager allows it", () => {
+      const laptop = { on: true };
+      const { environments, changed } = two(laptop);
+      const list = listSlice(new Store(), environments, { scope: () => null });
+      const both = [
+        { key: 'acme', name: 'ACME', managedBy: 'env-a', waiting: false, autoStart: false },
+        { key: 'contoso', name: 'CONTOSO', managedBy: 'env-b', waiting: false, autoStart: true },
+      ];
+
+      list.apply(OWN, { type: 'list', groups: [], header: { ...project('acme', 'env-a'), autoStart: false, autoStartAllowed: false }, projects: both });
+      list.apply(LAPTOP, { type: 'list', groups: [], header: { ...project('contoso', 'env-b'), autoStartAllowed: true }, projects: both });
+      // ACME's manager holds auto-start off, so the switch neither shows it nor sets it.
+      expect(list.autoStart()).toEqual({ projects: ['contoso'], state: 'on' });
+
+      // The laptop still allows it while it runs no checked project: the switch shows, with nothing to set.
+      list.toggle('contoso');
+      expect(list.autoStart()).toEqual({ projects: [], state: null });
+
+      // Gone while no environment reached allows it.
+      laptop.on = false;
+      changed();
+      expect(list.autoStart()).toBeNull();
+
+      // An earlier build's header does not say, and allows it; Contoso, whose manager is not reached, counts for nothing though this computer runs it.
+      list.apply(OWN, { type: 'list', groups: [], header: project('acme', 'env-a'), projects: both });
+      list.toggle('contoso');
+      expect(list.checked()).toEqual(['acme', 'contoso']);
+      expect(list.autoStart()).toEqual({ projects: ['acme'], state: 'off' });
     });
 
     it('presses the auto-start switch on from all off, else off', () => {

@@ -189,6 +189,8 @@ export interface PageHeader {
   readonly schedules: Array<{ name: string; playbook: string; project?: string }>;
   /** Whether the project's work from triage or a schedule starts by itself (`autoStartOf`), which the header's switch shows and sets. */
   readonly autoStart: boolean;
+  /** The environment's `sessions.autoStart`, without which nothing there starts by itself; absent from an older server, which allows it. */
+  readonly autoStartAllowed?: boolean;
   /** The registered harnesses in display order. */
   readonly harnesses: readonly HarnessDescriptor[];
   /**
@@ -250,6 +252,7 @@ export const pageHeaderSchema = viewOf<PageHeader>({
   repos: arrayOf(viewOf<PageHeader['repos'][number]>({ name: stringSchema, folder: stringSchema })),
   schedules: arrayOf(viewOf<PageHeader['schedules'][number]>({ name: stringSchema, playbook: stringSchema })),
   autoStart: booleanSchema,
+  autoStartAllowed: absentOr(booleanSchema),
   project: absentOr(nullOr(viewOf<PageProject>({ key: stringSchema, name: stringSchema, managedBy: nullOr(stringSchema), color: absentOr(stringSchema), abbreviation: absentOr(stringSchema) }))),
 });
 

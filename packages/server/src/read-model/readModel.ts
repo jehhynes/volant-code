@@ -99,6 +99,8 @@ export interface PageHeader {
   schedules: { name: string; playbook: string; project: string }[];
   /** The project's `autoStart` (`autoStartOf`), which the header's switch shows and sets. */
   autoStart: boolean;
+  /** This environment's `sessions.autoStart`: off, nothing here starts by itself, and the page hides the switch unless another environment allows it. */
+  autoStartAllowed: boolean;
   /** The registered harnesses, in display order, whose marks the conversation picker draws. */
   harnesses: HarnessDescriptor[];
   /** The project the page shows here, null when this environment runs none of the page's projects or settings name none. */
@@ -106,7 +108,7 @@ export interface PageHeader {
 }
 
 /** What the server's pages and the extension read of the list, built whole from one snapshot on each change. */
-export interface ReadModel extends Omit<PageHeader, 'notices' | 'project'> {
+export interface ReadModel extends Omit<PageHeader, 'notices' | 'project' | 'autoStartAllowed'> {
   groups: PageListGroup[];
   /**
    * The bell's notices: settings, playbook, hook and source errors, what an unconfigured Volant Code
@@ -191,6 +193,7 @@ export function pageHeader(
     repos: snapshot.repos.filter((repo) => repo.project === undefined || shown.includes(repo.project)).map(({ name, folder, project }) => ({ name, folder, ...(project === undefined ? {} : { project }) })),
     schedules: snapshot.schedules.filter((schedule) => shown.includes(schedule.project)),
     autoStart: autoStartOf(settings, first),
+    autoStartAllowed: settings.sessions.autoStart,
     harnesses: model.harnesses,
     project: first === null ? null : pageProject(settings.projects, first),
   };

@@ -1754,6 +1754,7 @@
       }
     ],
     "autoStart": true,
+    "autoStartAllowed": true,
     "harnesses": [
       {
         "id": "claude",

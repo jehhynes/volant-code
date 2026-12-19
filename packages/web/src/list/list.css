@@ -32,8 +32,10 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .header-separator { flex: none; width: 1px; height: 16px; border-inline: var(--vc-space) solid transparent; background: var(--vc-border); background-clip: content-box; }
 /* The auto-start switch (listHeader.tsx, AutoStartSwitch) ends the header's left part, after the source icons, so the separator, bell and the
    rest keep to the right; on a phone the title takes the free width instead, so the switch sits before the bell. On: an accent track with the
-   white knob at the right carrying run-all. Off: an amber outlined, faintly tinted track with the amber knob at the left carrying debug-pause. */
-.list-header > button.auto-start { margin-right: auto; }
+   white knob at the right carrying run-all. Off: an amber outlined, faintly tinted track with the amber knob at the left carrying debug-pause.
+   While no environment allows auto-start the switch is gone, and the source icons end the left part. */
+.list-header > :is(button.auto-start, .header-sources:not(:has(+ button.auto-start))) { margin-right: auto; }
+.auto-start:disabled { opacity: 0.5; }
 .auto-start-track { position: relative; display: block; box-sizing: border-box; width: 34px; height: 18px; border-radius: var(--vc-radius-capsule); background: var(--vc-selected); }
 .auto-start-knob.codicon { position: absolute; top: 2px; left: 18px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--vc-on-accent); color: var(--vc-button); font-size: var(--vc-text-badge); line-height: 1; }
 /* The knob slides and the track's colour fades as it turns; at once where motion is reduced. */

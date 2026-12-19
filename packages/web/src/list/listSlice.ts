@@ -46,6 +46,15 @@ export function checkedProjects(saved: readonly string[] | null, reached: readon
 /** The auto-start switch across the checked projects: on while every one is on, off while none is, else mixed. */
 export type AutoStartState = 'on' | 'off' | 'mixed';
 
+/**
+ * The auto-start switch while an environment the page reaches allows auto-start: the checked projects it shows and sets, those whose managing
+ * environment allows it, and their state, null while there is none, so it draws disabled.
+ */
+export interface AutoStartSwitch {
+  readonly projects: readonly string[];
+  readonly state: AutoStartState | null;
+}
+
 /** A group of the merged list, whose rows name another environment's. */
 export interface ListGroup extends Omit<PageGroup, 'rows'> {
   readonly rows: readonly ListRow[];
@@ -291,6 +300,8 @@ export function listSlice(
   };
   /** The environment a definition of `project` names as its manager: one that leaves it out names itself. */
   const namedBy = (one: Reached, project: string): string | null => definition(one, project)?.managedBy ?? one.link.id();
+  /** Whether an environment lets work start by itself (`sessions.autoStart`); an older server, which does not say, does. */
+  const allows = (one: Reached): boolean => one.list.header?.autoStartAllowed !== false;
   /** The environments that run `project`, the page's own first. */
   const runningIn = (project: string, all: readonly Reached[] = reached()) => all.filter((one) => one.runs.includes(project));
   /** The managing environment of `project`: one a definition names, the page's own first; null while none named is reached. */
@@ -364,7 +375,8 @@ export function listSlice(
     const all = reached();
     const shownNow = ofChecked(all);
     const keys = checked(all);
-    const inputs = [starts?.get(), keys.join('\n'), ...shownNow.flatMap((one) => [one.environment.address, one.list, one.link.local(), one.link.id(), one.link.connected(), one.link.capabilities?.()])];
+    // Every environment reached counts for the auto-start switch, so one that runs no checked project still shows or hides it.
+    const inputs = [starts?.get(), keys.join('\n'), all.filter(allows).map((one) => one.environment.address).join('\n'), ...shownNow.flatMap((one) => [one.environment.address, one.list, one.link.local(), one.link.id(), one.link.connected(), one.link.capabilities?.()])];
 
     // A change of another environment's connection that shows or hides nothing leaves the list as it was.
     if (!sent && inputs.length === made.length && inputs.every((one, at) => one === made[at])) {
@@ -542,17 +554,24 @@ export function listSlice(
      * null while the page reaches none that a definition names.
      */
     managingOf: (project: string): string | null => managingOf(project)?.environment.address ?? null,
-    /** The auto-start switch across the checked projects, each as its managing environment runs it; null before a header. */
-    autoStart: (): AutoStartState | null => {
+    /**
+     * The auto-start switch: null, hidden, while no environment the page reaches allows auto-start; else the checked projects whose managing
+     * environment is reached and allows it, each as that environment runs it, and their state.
+     */
+    autoStart: (): AutoStartSwitch | null => {
       const all = reached();
-      const states = checked(all).flatMap((key) => {
-        const at = managingOf(key, all) ?? runningIn(key, all)[0];
-        const on = at === undefined ? undefined : (definition(at, key)?.autoStart ?? at.list.header?.autoStart);
 
-        return on === undefined ? [] : [on];
+      if (!all.some(allows)) return null;
+
+      const parts = checked(all).flatMap((key) => {
+        const at = managingOf(key, all);
+        const on = at === null || !allows(at) ? undefined : (definition(at, key)?.autoStart ?? at.list.header?.autoStart);
+
+        return on === undefined ? [] : [{ key, on }];
       });
+      const state = parts.length === 0 ? null : parts.every((part) => part.on) ? 'on' : parts.some((part) => part.on) ? 'mixed' : 'off';
 
-      return states.length === 0 ? null : states.every((on) => on) ? 'on' : states.some((on) => on) ? 'mixed' : 'off';
+      return { projects: parts.map((part) => part.key), state };
     },
     /**
      * Each checked project whose environments disagree on its manager, leave `managedBy` out while more than one runs it (a ticket starts in another

@@ -154,9 +154,12 @@ describe('pageHeader', () => {
       repos: [{ name: 'contoso/app', folder: 'D:/git/contoso', project: 'contoso' }],
       schedules: [{ name: 'nightly', playbook: 'dev:sweep', project: 'contoso' }],
       autoStart: true,
+      autoStartAllowed: true,
       harnesses: projection.harnesses,
       project: { key: 'contoso', name: 'Contoso', managedBy: null },
     });
+    // Off on this environment, nothing here starts by itself, and the header says so.
+    expect(pageHeader(projection, view, [], { projects: PROJECTS, sessions: { autoStart: false } } as never, ['contoso'])).toMatchObject({ autoStart: false, autoStartAllowed: false });
     expect(pageHeader(projection, view, [], SETTINGS, ['acme'])).toMatchObject({ sources: [{ kind: 'github' }], repos: [{ name: 'acme/app' }], schedules: [], autoStart: false, project: { key: 'acme' } });
   });
 

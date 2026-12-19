@@ -579,20 +579,20 @@ describe('a page that reaches two environments', () => {
     ];
     const github = (name: string, project: string) => ({ kind: 'github', enabled: true, title: 'GitHub', sources: [{ name, enabled: true, project }] });
     // This computer runs acme alone; the laptop runs both, and manages contoso. Each command is taken.
-    const twoProjects = async (own: Streams, laptop: Streams) => {
+    const twoProjects = async (own: Streams, laptop: Streams, allowed: { own?: boolean; laptop?: boolean } = {}) => {
       const before = answer;
 
       answer = (url) =>
         url.endsWith('/page-projects') ? Promise.resolve({ status: 200, body: { projects: ['acme'] } })
         : url.endsWith('/page-auto-start') || url.endsWith('/page-source') ? Promise.resolve({ status: 200, body: { done: true } })
         : before(url);
-      act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('progress', [listRow(1, { title: 'ACME work', project: 'acme', order: [5] })])], header: { ...header('acme'), sources: [github('board', 'acme')] }, projects: [catalog[0]!], scope: null }));
+      act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('progress', [listRow(1, { title: 'ACME work', project: 'acme', order: [5] })])], header: { ...header('acme'), sources: [github('board', 'acme')], ...(allowed.own === undefined ? {} : { autoStartAllowed: allowed.own }) }, projects: [catalog[0]!], scope: null }));
       act(() =>
         laptop.emit('hello', {
           key: 'k',
           environment: 'env-b',
           groups: [listGroup('progress', [listRow(2, { title: 'Contoso work', project: 'contoso', order: [3] })])],
-          header: { ...header('acme'), sources: [github('board', 'contoso')], schedules: [{ name: 'contoso-nightly', playbook: 'dev:sweep', project: 'contoso' }] },
+          header: { ...header('acme'), sources: [github('board', 'contoso')], schedules: [{ name: 'contoso-nightly', playbook: 'dev:sweep', project: 'contoso' }], ...(allowed.laptop === undefined ? {} : { autoStartAllowed: allowed.laptop }) },
           projects: catalog,
           scope: null,
         }),
@@ -642,6 +642,33 @@ describe('a page that reaches two environments', () => {
       expect([...root.querySelectorAll('[data-action="list-source-entry"]')].map((one) => one.textContent)).toEqual(['board (ACME)', 'board (Contoso)']);
       await click('[data-action="list-source-entry"][data-project="contoso"]');
       await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/page-source')).map((one) => [one.url, one.body['name']])).toEqual([[`${LAPTOP}/v1/conversation/page-source`, 'board']]));
+      page.close();
+    });
+
+    it("leaves a project whose managing machine holds auto-start off out of the switch, shows it disabled with none left, and hides it with none allowing it", async () => {
+      const { page, own, laptop } = await start();
+      const sent = () => posts.filter((one) => one.url.endsWith('/page-auto-start')).map((one) => [one.url, one.body['enabled'], one.body['project']]);
+      const switcher = () => root.querySelector<HTMLButtonElement>('[data-action="list-auto-start"]');
+
+      // This computer holds it off: only Contoso, on the laptop, counts, and it is off, so a press turns it on there alone.
+      await twoProjects(own, laptop, { own: false });
+      expect([switcher()!.getAttribute('aria-checked'), switcher()!.disabled]).toEqual(['false', false]);
+      await click('[data-action="list-auto-start"]');
+      await vi.waitFor(() => expect(sent()).toEqual([[`${LAPTOP}/v1/conversation/page-auto-start`, true, 'contoso']]));
+
+      // Contoso unchecked: the laptop still allows it, so the switch shows, disabled, and sends nothing.
+      await click('[data-action="list-search"]');
+      await click('[data-action="project-select"]');
+      await click('.project-menu [data-action="project-check"][data-value="contoso"]');
+      await vi.waitFor(() => expect(switcher()?.disabled).toBe(true));
+      expect(switcher()!.dataset['tip']).toBe('Auto-start can’t be set: the environments that manage the selected projects are not connected or have Auto-start off in Settings › Sessions');
+      switcher()!.click();
+      await rendered();
+      expect(sent()).toHaveLength(1);
+
+      // Neither allows it: the switch is gone.
+      act(() => laptop.emit('list', { header: { ...header('acme'), autoStartAllowed: false } }));
+      await vi.waitFor(() => expect(switcher()).toBeNull());
       page.close();
     });
 

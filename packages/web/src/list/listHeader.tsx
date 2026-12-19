@@ -113,6 +113,9 @@ function SourceStandIn({ group }: { group: SourceGroup }) {
   );
 }
 
+/** What auto-start's tooltip says while no checked project's managing environment is reached and allows it. */
+export const AUTO_START_HELD = 'Auto-start can’t be set: the environments that manage the selected projects are not connected or have Auto-start off in Settings › Sessions';
+
 /** What a press on the auto-start switch sets: on from all off, else off, so no press starts work the operator stopped. */
 export const autoStartPress = (state: AutoStartState): boolean => state === 'off';
 
@@ -123,15 +126,17 @@ const AUTO_START_PENDING_MS = 5_000;
  * The auto-start switch (each project's `autoStart`): on, work from triage or a schedule starts by itself; off, it waits in Not started; mixed
  * while some checked projects' is on and some off. A slide toggle with no label, whose knob carries run-all while on and debug-pause while off
  * or mixed; the tooltip names it and its state. A press turns every checked project on from all off, else off (`autoStartPress`), and slides it
- * at once, before the servers' next headers confirm it; a refusal, or no header within {@link AUTO_START_PENDING_MS}, slides it back.
+ * at once, before the servers' next headers confirm it; a refusal, or no header within {@link AUTO_START_PENDING_MS}, slides it back. With no
+ * project to act on (`state` null), it shows off and takes no press.
  */
-function AutoStartSwitch({ state, set }: { state: AutoStartState; set(on: boolean): Promise<boolean> }) {
+function AutoStartSwitch({ state, set }: { state: AutoStartState | null; set(on: boolean): Promise<boolean> }) {
   const [pending, setPending] = useState<AutoStartState | null>(null);
-  const shown = pending ?? state;
+  // With nothing left to act on, a press not yet confirmed no longer shows.
+  const shown = state === null ? 'off' : (pending ?? state);
 
   useEffect(() => {
     if (pending === null) return undefined;
-    if (pending === state) {
+    if (pending === state || state === null) {
       setPending(null);
       return undefined;
     }
@@ -150,7 +155,7 @@ function AutoStartSwitch({ state, set }: { state: AutoStartState; set(on: boolea
       if (!taken) setPending((current) => (current === after ? null : current));
     });
   };
-  const title = shown === 'on' ? 'Auto-start is on: new work starts by itself' : shown === 'off' ? 'Auto-start is off: new work waits in Not started' : 'On for some selected projects';
+  const title = state === null ? AUTO_START_HELD : shown === 'on' ? 'Auto-start is on: new work starts by itself' : shown === 'off' ? 'Auto-start is off: new work waits in Not started' : 'On for some selected projects';
 
   return (
     <button
@@ -162,6 +167,7 @@ function AutoStartSwitch({ state, set }: { state: AutoStartState; set(on: boolea
       aria-label="Auto-start"
       data-action="list-auto-start"
       data-tip={title}
+      disabled={state === null}
       onClick={press}
     >
       <span class="auto-start-track" aria-hidden="true">
@@ -294,8 +300,6 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
 
     return true;
   };
-  /** The checked projects, of which only one an environment of an earlier build names, or one of its own (`@`), carries no key to send. */
-  const projects = (): string[] => list.checked().filter((key) => !key.startsWith('@'));
   /** The managing environment of the first checked project, which a source of an earlier build's header, naming no project, belongs to. */
   const postFor = (project: string | undefined): Post => postOf(project ?? list.checked()[0] ?? '');
   /** Turns one source to the other of what the list holds for it now, at its project's managing environment; the server's next list shows the change. */
@@ -306,15 +310,16 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
   };
   const named = (source: HeaderSource): string => (source.project === undefined || list.checked().length < 2 ? source.name : `${source.name} (${list.nameOf(source.project)})`);
   /**
-   * Sets auto-start of every checked project, each at its managing environment, for every device; the servers' next list headers show the
-   * change. Whether every server took it.
+   * Sets auto-start of the switch's projects, each at its managing environment, for every device; the servers' next list headers show the
+   * change. A project an earlier build's environment names by none of its own (`@`) goes without a key, which there means its one project.
+   * Whether every server took it.
    */
-  const setAutoStart = async (enabled: boolean): Promise<boolean> => {
-    const keys = projects();
-    const sent = keys.length === 0 ? [command(() => call(postFor(undefined), AUTO_START_SET, { enabled }), 'Auto-start was not changed.')] : keys.map((key) => command(() => call(postOf(key), AUTO_START_SET, { enabled, project: key }), 'Auto-start was not changed.'));
+  const setAutoStart = (keys: readonly string[]) => async (enabled: boolean): Promise<boolean> => {
+    const sent = keys.map((key) => command(() => call(postOf(key), AUTO_START_SET, key.startsWith('@') ? { enabled } : { enabled, project: key }), 'Auto-start was not changed.'));
 
     return (await Promise.all(sent)).every((taken) => taken);
   };
+  const autoStart = header === null ? null : list.autoStart();
   /** Check sources now: at each checked project's managing environment once, or at one environment. */
   const poll = (at?: Post): void => {
     const posts = at !== undefined ? [at] : [...new Set(list.checked().map((key) => postOf(key)))];
@@ -391,7 +396,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
             </div>
           )}
           {/* Ends the header's left part: what follows keeps to the right (list.css). */}
-          {header === null ? null : <AutoStartSwitch state={list.autoStart() ?? (header.autoStart ? 'on' : 'off')} set={setAutoStart} />}
+          {autoStart === null ? null : <AutoStartSwitch state={autoStart.state} set={setAutoStart(autoStart.projects)} />}
           {sources.length === 0 ? null : <span class="header-separator" aria-hidden="true"></span>}
           <NoticeBell notices={list.notices()} now={now} act={act} dismiss={dismiss} />
           {/* Pressed while its row is open (operator decision 2026-12-14); a dot as the bell's while a filter applies, so a filtered list never looks

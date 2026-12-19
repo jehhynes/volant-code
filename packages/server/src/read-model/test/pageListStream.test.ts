@@ -3,7 +3,7 @@ import { PageEvents } from '../../page/pageEvents.js';
 import { PageListStream } from '../pageListStream.js';
 import type { PageHeader, PageListGroup } from '../readModel.js';
 
-const HEADER: PageHeader = { notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true, project: 'acme' }] }], repos: [{ name: 'w1', folder: 'D:/w1', project: 'acme' }], schedules: [{ name: 'nightly', playbook: 'dev:sweep', project: 'acme' }], autoStart: true, harnesses: [], project: null };
+const HEADER: PageHeader = { notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true, project: 'acme' }] }], repos: [{ name: 'w1', folder: 'D:/w1', project: 'acme' }], schedules: [{ name: 'nightly', playbook: 'dev:sweep', project: 'acme' }], autoStart: true, autoStartAllowed: true, harnesses: [], project: null };
 const GROUPS = [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [] }] as PageListGroup[];
 const PROJECTS = [{ key: 'acme', name: 'ACME', managedBy: null, waiting: false }, { key: 'contoso', name: 'Contoso', managedBy: null, waiting: true }];
 const row = (workItemId: number, project: string) => ({ workItemId, project }) as unknown as PageListGroup['rows'][number];
