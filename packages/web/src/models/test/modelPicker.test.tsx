@@ -74,8 +74,20 @@ const strip = () => [...host.querySelectorAll('.mp-level-label')].map((one) => o
 const title = () => host.querySelector('.mp-title')?.textContent;
 const segments = (label: string) => [...host.querySelectorAll(`.mp-dots[aria-label="${label}"] button`)].map((one) => [one.getAttribute('aria-label'), one.getAttribute('aria-checked')]);
 /** The bar's Speed: each tier's value, pressed or not; null without one. */
-const speed = () => (host.querySelector('.mp-speed') === null ? null : [...host.querySelectorAll('.mp-speed button')].map((one) => [one.getAttribute('data-value'), one.getAttribute('aria-checked')]));
-const fast = '.mp-speed button[data-value="fast"]';
+/** Speed's rows as [value, checked, name], read by opening its flyout and closing it again; null with no Speed button. */
+const speedRows = (): string[][] | null => {
+  if (host.querySelector('[data-action="speed-menu"]') === null) return null;
+  click('[data-action="speed-menu"]');
+  const rows = [...host.querySelectorAll('.mp-speed-flyout .mp-row')].map((one) => [one.getAttribute('data-value')!, one.getAttribute('aria-checked')!, one.textContent!]);
+  click('[data-action="speed-menu"]');
+  return rows;
+};
+const speed = () => speedRows()?.map(([value, checked]) => [value, checked]) ?? null;
+/** Picks a speed from its flyout. */
+const pickSpeed = (value: string) => {
+  click('[data-action="speed-menu"]');
+  click(`.mp-speed-flyout .mp-row[data-value="${value}"]`);
+};
 /** Every word the page shows or names for assistive technology and tooltips. */
 const words = () => [document.body.textContent ?? '', ...[...document.body.querySelectorAll('[aria-label], [data-tip]')].flatMap((one) => [one.getAttribute('aria-label') ?? '', one.getAttribute('data-tip') ?? ''])].join(' ');
 
@@ -191,7 +203,9 @@ describe('ModelPicker', () => {
     expect(strip()).toEqual(['Effort (High)']);
     expect(segments('Effort')).toEqual([['Low', 'false'], ['High', 'true']]);
     expect(speed()).toEqual([['standard', 'true'], ['fast', 'false']]);
-    expect([...host.querySelectorAll('.mp-speed button')].map((one) => one.textContent)).toEqual(['Standard', 'Fast']);
+    expect(speedRows()!.map(([, , name]) => name)).toEqual(['Standard', 'Fast']);
+    // At rest the button shows the chosen speed alone.
+    expect(host.querySelector('[data-action="speed-menu"]')!.getAttribute('aria-label')).toBe('Speed: Standard');
     // No host permission modes: the bar holds Speed alone.
     expect(host.querySelector('[data-action="permission-menu"]')).toBeNull();
     // The track runs from the first dot through the chosen one.
@@ -204,7 +218,8 @@ describe('ModelPicker', () => {
     expect(menu()).not.toBeNull();
     click(button('High'));
     expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'opus' }, effort: 'high' });
-    click(fast);
+    pickSpeed('fast');
+    expect(host.querySelector('.mp-speed-flyout')).toBeNull();
     expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'opus' }, effort: 'high', speed: 'fast' });
     expect(speed()).toEqual([['standard', 'false'], ['fast', 'true']]);
     // Left and Right step the dots.
@@ -391,7 +406,7 @@ describe("ModelPicker as a running session's chip", () => {
     // The box is the models' last line, and the bar follows the models.
     expect(host.querySelector('.mp-main')?.lastElementChild?.className).toBe('mp-frozen');
     expect(host.querySelector('.mp-body')?.lastElementChild?.className).toBe('mp-foot');
-    expect([...host.querySelectorAll<HTMLButtonElement>('.mp-speed button, [data-action="permission-menu"]')].map((one) => one.disabled)).toEqual([true, true, true]);
+    expect([...host.querySelectorAll<HTMLButtonElement>('[data-action="speed-menu"], [data-action="permission-menu"]')].map((one) => one.disabled)).toEqual([true, true]);
     click('[data-action="permission-menu"]');
     expect(host.querySelector('.mp-flyout')).toBeNull();
     const codex = host.querySelector('.mp-rail [data-harness="codex"]');
@@ -477,7 +492,7 @@ describe("ModelPicker's permission modes", () => {
     show({ ...chip, permission: section('acceptEdits') });
     open();
     // Speed at the bar's left, the mode's button at its right.
-    expect([...host.querySelector('.mp-foot')!.children].map((one) => one.className)).toEqual(['mp-speed', 'mp-mode-button']);
+    expect([...host.querySelector('.mp-foot')!.children].map((one) => one.className)).toEqual(['mp-mode-button mp-speed-button', 'mp-mode-button']);
     expect([modeButton().textContent, modeButton().querySelector('.codicon-edit') !== null, modeButton().getAttribute('aria-expanded')]).toEqual(['Accept edits', true, 'false']);
     click(modeButton());
     expect(host.querySelector('.mp-flyout-title')?.textContent).toBe('Permissions');

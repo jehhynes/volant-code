@@ -100,19 +100,9 @@
   }
   &[aria-disabled="true"] button { cursor: default; }
 }
-/* The bar under the rail and the models, on its own band across the menu's width and taking its bottom corners: Speed at its left, the
-   permission mode's button at its right. */
+/* The bar under the rail and the models, on its own band across the menu's width and taking its bottom corners: Speed's button at its left,
+   the permission mode's at its right, each opening its flyout above it. */
 .mp-foot { position: relative; display: flex; flex: none; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-space) calc(var(--vc-space) * 1.5); border-top: 1px solid var(--vc-menu-border); border-radius: 0 0 var(--vc-radius-popover) var(--vc-radius-popover); background: var(--vc-menu-foot); }
-/* Speed's segments, as Standard | Fast, the chosen one raised. */
-.mp-speed { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); padding: var(--vc-gap-icon); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-control); background: var(--vc-menu-rail);
-  & button { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-height: var(--vc-target, auto); padding: var(--vc-gap-icon) calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); font: inherit; font-size: var(--vc-text-secondary); cursor: pointer;
-    &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
-    @media (hover: hover) { &:hover:not(:disabled) { color: var(--vc-foreground); } }
-    &.on { background: var(--vc-hover); color: var(--vc-foreground); }
-    &:disabled { cursor: default; }
-  }
-  &[aria-disabled="true"] { opacity: 0.5; }
-}
 /* The permission mode's button: its icon, its name and a chevron; Bypass permissions in the warning colour with its shield. */
 .mp-mode-button { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--vc-gap-icon); min-width: 0; min-height: var(--vc-target, auto); margin-left: auto; padding: var(--vc-gap-icon) calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; white-space: nowrap; cursor: pointer;
   & > .codicon-chevron-up { font-size: var(--vc-icon-small); color: var(--vc-muted); }
@@ -123,6 +113,10 @@
   &:disabled { cursor: default; opacity: 0.5; }
 }
 .mp-mode-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Speed's button and rows: play triangles, one more for each faster tier (operator decision 2026-12-18). */
+.mp-speed-button { flex: none; margin-left: 0; }
+.mp-speed-icon { flex: none; width: 14px; height: 14px; fill: currentColor; }
+.mp-flyout.mp-speed-flyout { right: auto; left: calc(var(--vc-space) * 1.5); }
 /* The modes' flyout, above the bar at its right: its title, then a row per mode with its icon and name, the chosen one checked. */
 .mp-flyout { position: absolute; z-index: 1; right: calc(var(--vc-space) * 1.5); bottom: calc(100% + var(--vc-space)); box-sizing: border-box; width: max-content; min-width: 200px; max-width: calc(100% - var(--vc-space) * 3); padding: var(--vc-popover-padding); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-popover); background: var(--vc-raised); box-shadow: var(--vc-shadow-popover);
   & .mp-row.warn { color: var(--vc-warning); }
@@ -161,8 +155,7 @@
   & .mp-link { margin-left: auto; }
 }
 /* On a phone every row is a touch target and the picker spans the sheet, with no margin. The sheet sizes to its content; where the window is too short for it, as a landscape phone, the
-   models shrink and scroll so the bar stays in view. The bands take no corners and the flyout opens in the bar, on its own line above Speed
-   and the button. */
+   models shrink and scroll so the bar stays in view. The bands take no corners; the flyouts float above the bar as on a desktop. */
 .mp-sheet {
   &.dialog > .dialog-body, &.dialog > .dialog-body:last-child { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
   &.dialog > .dialog-body:last-child { padding-bottom: env(safe-area-inset-bottom); }
@@ -170,6 +163,6 @@
   & .mp-top { flex: 0 1 auto; height: auto; min-height: 0; }
   & .mp-main > .mp-models { flex: 0 1 auto; }
   & .mp-rail, & .mp-foot { border-radius: 0; }
-  & .mp-foot { flex-wrap: wrap; }
-  & .mp-flyout { position: static; order: -1; flex: 1 0 100%; max-width: none; }
+  /* Speed shows its icon alone, its name in its accessible name, so the bar holds both buttons on one line. */
+  & .mp-speed-button > .mp-mode-name { display: none; }
 }

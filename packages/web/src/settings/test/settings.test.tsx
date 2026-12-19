@@ -1504,8 +1504,10 @@ describe('Settings on the web page', () => {
         // Effort offers the model's levels, one dot always filled, and the bar's Speed its tiers, one always pressed.
         const dots = (label: string) => [...card('codex').querySelectorAll(`.mp-dots[aria-label="${label}"] button`)].map((one) => [one.getAttribute('data-value'), one.getAttribute('aria-label'), one.getAttribute('aria-checked')]);
         expect(dots('Effort')).toEqual([['low', 'Low', 'true'], ['high', 'High', 'false']]);
-        expect([...card('codex').querySelectorAll('.mp-speed[aria-label="Speed"] button')].map((one) => [one.getAttribute('data-value'), one.textContent, one.getAttribute('aria-checked')])).toEqual([['standard', 'Standard', 'true'], ['priority', 'Fast', 'false']]);
-        card('codex').querySelector<HTMLElement>('.mp-speed button[data-value="priority"]')!.click();
+        card('codex').querySelector<HTMLElement>('[data-action="speed-menu"]')!.click();
+        await settle();
+        expect([...card('codex').querySelectorAll('.mp-speed-flyout .mp-row')].map((one) => [one.getAttribute('data-value'), one.textContent, one.getAttribute('aria-checked')])).toEqual([['standard', 'Standard', 'true'], ['priority', 'Fast', 'false']]);
+        card('codex').querySelector<HTMLElement>('.mp-speed-flyout .mp-row[data-value="priority"]')!.click();
         await settle(CHECK_DELAY_MS);
         expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ model: 'a', effort: 'turbo', speed: 'priority' });
         // The filled dot stores the effort it shows.

@@ -6,7 +6,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ModelPreference, ModelRef, ShownModel } from '@volant/shared/models';
-import { STANDARD_SPEED } from '@volant/shared/models';
 import { offeredEfforts } from '@volant/domain/harnesses/models';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { MenuButton, stepFocus } from '../shell/menu.js';
@@ -76,7 +75,7 @@ export interface ModelPickerProps {
 }
 
 /** The rail's buttons, rows, Effort's dots, links and the bar's controls, which Up and Down move between. */
-const ROWS = '.mp-rail button, .mp-row[tabindex], .mp-level [tabindex="0"], .mp-link, .mp-foot > .mp-speed button, .mp-mode-button';
+const ROWS = '.mp-rail button, .mp-row[tabindex], .mp-level [tabindex="0"], .mp-link, .mp-mode-button';
 
 /** The permission modes the host offers in `harness`; none where it offers none there. */
 function sectionOf(permission: ModelPickerProps['permission'], harness: string | undefined): PermissionSection | undefined {
@@ -266,16 +265,14 @@ function LevelRow({ level }: { level: Level }) {
 }
 
 /** Speed at the bar's left: a segment per tier, as Standard | Fast, the chosen one pressed and a faster one marked with a bolt. */
-function SpeedControl({ level }: { level: Level }) {
+/** A speed's icon: play triangles, one for the standard speed and one more for each faster tier, as fast-forward, up to three. */
+function SpeedIcon({ rank }: { rank: number }) {
+  const paths = ['M4 3l8 5-8 5z', 'M1 3l7 5-7 5zM8 3l7 5-7 5z', 'M.5 4l5 4-5 4zM5.5 4l5 4-5 4zM10.5 4l5 4-5 4z'];
+
   return (
-    <span class="mp-speed" role="radiogroup" aria-label={level.label} data-level={level.key} aria-disabled={level.blocked ? 'true' : undefined}>
-      {level.choices.map((one) => (
-        <button type="button" role="radio" class={one.value === level.chosen ? 'on' : ''} aria-checked={one.value === level.chosen} data-value={one.value} disabled={level.blocked} onClick={() => level.pick(one.value)}>
-          {one.value === STANDARD_SPEED ? null : <span class="codicon codicon-zap" aria-hidden="true"></span>}
-          {one.text}
-        </button>
-      ))}
-    </span>
+    <svg class="mp-speed-icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d={paths[Math.min(rank, paths.length - 1)]} />
+    </svg>
   );
 }
 
@@ -310,14 +307,18 @@ function swallowClick(): void {
  */
 function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inSheet?: boolean }) {
   const { harnesses, value, base: inherited, scope, bases = {} } = props;
-  // Whether the modes' flyout is open.
-  const [flyout, setFlyout] = useState(false);
+  // Which flyout is open, Speed's or the permission modes', if either.
+  const [flyout, setFlyout] = useState<'speed' | 'modes' | null>(null);
+  const speedButton = useRef<HTMLButtonElement>(null);
   const modeButton = useRef<HTMLButtonElement>(null);
   const flyoutBox = useRef<HTMLDivElement>(null);
+  const opener = (): HTMLButtonElement | null => (flyout === 'speed' ? speedButton.current : modeButton.current);
   /** Closes the flyout; `refocus` gives the focus back to its button. */
   const shutFlyout = (refocus = false): void => {
-    setFlyout(false);
-    if (refocus) modeButton.current?.focus();
+    const button = opener();
+
+    setFlyout(null);
+    if (refocus) button?.focus();
   };
 
   // Why a harness that cannot be chosen cannot, once its button is pressed, at the head of the list: a phone shows no tooltip.
@@ -334,10 +335,10 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
   // A press outside the flyout and its button closes the flyout, and only that, before the list hears it: what it pressed takes no click, and
   // a press outside the list leaves the list open.
   useEffect(() => {
-    if (!flyout) return;
+    if (flyout === null) return;
 
     const outside = (event: Event): void => {
-      if (event.target instanceof Node && (flyoutBox.current?.contains(event.target) === true || modeButton.current?.contains(event.target) === true)) return;
+      if (event.target instanceof Node && (flyoutBox.current?.contains(event.target) === true || opener()?.contains(event.target) === true)) return;
       event.stopPropagation();
       shutFlyout();
       swallowClick();
@@ -429,6 +430,12 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
     if (inherited !== null && tab === inheritedHarness && next.model === undefined) delete next.harness;
     choose(next);
   };
+  /** A speed row's pick; it closes the flyout. */
+  const pickSpeed = (value: string): void => {
+    if (speedLevel === null || speedLevel.blocked) return;
+    speedLevel.pick(value);
+    shutFlyout(true);
+  };
   /** A permission row's pick, the chosen one too, which makes its harness the choice's; it closes the flyout. */
   const pickMode = (one: PermissionChoice): void => {
     if (modes === undefined || off || modes.blocked !== undefined) return;
@@ -439,7 +446,7 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
   // Esc closes the flyout before the list; Up and Down stay in the flyout while the focus is in it. A phone's sheet, which is no menu, moves
   // between the list's rows itself.
   const keyDown = (event: KeyboardEvent): void => {
-    if (!flyout) {
+    if (flyout === null) {
       if (inSheet && (event.key === 'ArrowDown' || event.key === 'ArrowUp') && body.current !== null) {
         event.preventDefault();
         stepFocus([...body.current.querySelectorAll<HTMLElement>(ROWS)], event.key);
@@ -559,26 +566,69 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
       </div>
       {speedLevel === null && modes === undefined ? null : (
         <div class="mp-foot">
-          {speedLevel === null ? null : <SpeedControl level={speedLevel} />}
+          {speedLevel === null ? null : (
+            <button
+              ref={speedButton}
+              type="button"
+              class={`mp-mode-button mp-speed-button${flyout === 'speed' ? ' open' : ''}`}
+              data-action="speed-menu"
+              aria-haspopup="true"
+              aria-expanded={flyout === 'speed'}
+              aria-label={`Speed: ${speedLevel.value}`}
+              data-tip={speedLevel.value}
+              disabled={blocked || speedLevel.blocked}
+              onClick={() => (flyout === 'speed' ? shutFlyout() : setFlyout('speed'))}
+            >
+              <SpeedIcon rank={Math.max(0, speedLevel.choices.findIndex((one) => one.value === speedLevel.chosen))} />
+              <span class="mp-mode-name">{speedLevel.value}</span>
+              <span class="codicon codicon-chevron-up" aria-hidden="true"></span>
+            </button>
+          )}
           {modes === undefined ? null : (
             <button
               ref={modeButton}
               type="button"
-              class={`mp-mode-button${chosenMode?.bypass === true ? ' warn' : ''}${flyout ? ' open' : ''}`}
+              class={`mp-mode-button${chosenMode?.bypass === true ? ' warn' : ''}${flyout === 'modes' ? ' open' : ''}`}
               data-action="permission-menu"
               aria-haspopup="true"
-              aria-expanded={flyout}
+              aria-expanded={flyout === 'modes'}
               aria-label={`Permissions: ${chosenMode?.label ?? ''}`}
               data-tip={modes.blocked}
               disabled={blocked}
-              onClick={() => (flyout ? shutFlyout() : setFlyout(true))}
+              onClick={() => (flyout === 'modes' ? shutFlyout() : setFlyout('modes'))}
             >
               {chosenMode === undefined ? null : <ModeIcon choice={chosenMode} />}
               <span class="mp-mode-name">{chosenMode?.label}</span>
               <span class="codicon codicon-chevron-up" aria-hidden="true"></span>
             </button>
           )}
-          {modes === undefined || !flyout ? null : (
+          {speedLevel === null || flyout !== 'speed' ? null : (
+            <div ref={flyoutBox} class="mp-flyout mp-speed-flyout" role="group" aria-label="Speed">
+              <p class="mp-flyout-title">Speed</p>
+              {speedLevel.choices.map((one, rank) => {
+                const on = one.value === speedLevel.chosen;
+
+                return (
+                  <div
+                    class={`mp-row mp-mode${on ? ' chosen' : ''}`}
+                    role="menuitemradio"
+                    aria-checked={on}
+                    aria-disabled={speedLevel.blocked ? 'true' : undefined}
+                    tabIndex={-1}
+                    data-action="speed"
+                    data-value={one.value}
+                    onClick={() => pickSpeed(one.value)}
+                    onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget && (event.preventDefault(), pickSpeed(one.value))}
+                  >
+                    <span class="mp-tick">{on ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}</span>
+                    <SpeedIcon rank={rank} />
+                    <span class="mp-name">{one.text}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {modes === undefined || flyout !== 'modes' ? null : (
             <div ref={flyoutBox} class="mp-flyout" role="group" aria-label="Permissions">
               <p class="mp-flyout-title">Permissions</p>
               {modes.choices.map((one) => {
