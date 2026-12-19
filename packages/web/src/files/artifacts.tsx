@@ -1,6 +1,7 @@
 // An open artifact, in the tab strip or the column right of the conversation, as the file viewer (fileView.tsx) draws it.
 import type { Markup } from '../markdown/markdown.js';
 import { artifactKind, artifactUrl } from './artifactFiles.js';
+import { versioned } from './localLinks.js';
 import type { FileSpec } from './fileView.js';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { PageKey } from '../connection/environment.js';
@@ -13,7 +14,7 @@ import type { PageKey } from '../connection/environment.js';
  */
 export function artifactFileSpec(key: PageKey, artifact: ArtifactView, doc: { html: Markup | null | undefined; text?: string | null | undefined } | undefined, artifactsDir: string | null, shown: (path: string) => string = (path) => path): FileSpec {
   const kind = artifactKind(artifact);
-  const url = `${artifactUrl(key, artifact.path)}?v=${artifact.updatedAt}`;
+  const url = versioned(artifactUrl(key, artifact.path), artifact.updatedAt);
   const folder = (artifactsDir ?? '').replaceAll('\\', '/').replace(/\/$/, '');
   const path = (artifact.file ?? (folder === '' ? artifact.path : `${folder}/${artifact.path}`)).replaceAll('\\', '/');
   const read = kind === 'code' || kind === 'markdown';

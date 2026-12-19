@@ -137,10 +137,10 @@ describe('local file link targets', () => {
   it("draws a local Markdown file with its relative pictures and links against its own folder", () => {
     const host = document.createElement('div');
 
-    host.innerHTML = Markup.html(localMarkdown(pageKey('pk'), file({ path: 'D:/w/.wip/review.md', kind: 'markdown', contents: '# Review\n\n![shot](shots/a%20b.png) [code](../src/a.ts#L3) [abs](D:/w/b.md) [top](#review) [&](x&y.md)' })));
+    host.innerHTML = Markup.html(localMarkdown(pageKey('pk'), file({ path: 'D:/w/.wip/review.md', kind: 'markdown', contents: '# Review\n\n![shot](shots/a%20b.png) [code](../src/a.ts#L3) [abs](D:/w/b.md) [top](#review) [&](x&y.md)' }), '7'));
 
     expect(host.querySelector('h1')!.textContent).toBe('Review');
-    expect(host.querySelector('img')!.getAttribute('src')).toBe(localFileUrl(pageKey('pk'), 'D:/w/.wip/shots/a b.png', true));
+    expect(host.querySelector('img')!.getAttribute('src')).toBe(`${localFileUrl(pageKey('pk'), 'D:/w/.wip/shots/a b.png', true)}&v=7`);
     expect([...host.querySelectorAll<HTMLElement>('a.path-link')].map((one) => one.dataset['target'])).toEqual(['D:/w/src/a.ts#L3', 'D:/w/b.md', 'D:/w/.wip/x&y.md']);
     // A link to a place in the file goes to its heading's anchor.
     expect(host.querySelector<HTMLElement>('a.anchor-link')!.dataset['target']).toBe('review');
@@ -152,7 +152,7 @@ describe("a reply's picture", () => {
   const place = { key: pageKey('pk'), sessionId: 's', cwd: 'D:/w' };
   /** The path a picture's address asks the local file route for, null for none. */
   const asked = (src: string, at = place): string | null => {
-    const url = replyPicture(at, src);
+    const url = replyPicture(at, src, 'r1');
 
     return url === null ? null : new URL(url, 'http://page').searchParams.get('path');
   };
@@ -162,8 +162,8 @@ describe("a reply's picture", () => {
       expect(asked(target)).toBe(linkTarget(target)!.path);
     }
 
-    expect(new URL(replyPicture(place, 'a.png')!, 'http://page').pathname).toBe('/v1/conversation/local-file-raw');
-    expect(new URL(replyPicture(place, 'a.png')!, 'http://page').searchParams.get('pageKey')).toBe('pk');
+    expect(new URL(replyPicture(place, 'a.png', 'r1')!, 'http://page').pathname).toBe('/v1/conversation/local-file-raw');
+    expect(new URL(replyPicture(place, 'a.png', 'r1')!, 'http://page').searchParams.get('pageKey')).toBe('pk');
     expect(asked('shots/a.png?raw=1#top')).toBe('shots/a.png');
     expect(asked('file:///D:/w/a%23b.png#x')).toBe('D:/w/a#b.png');
     // markdown-it's attribute escaping is undone, and a malformed escape stays as written.
@@ -172,18 +172,21 @@ describe("a reply's picture", () => {
   });
 
   it('reads no other scheme and no empty path', () => {
-    expect(replyPicture(place, 'ftp://host/a.png')).toBeNull();
-    expect(replyPicture(place, 'javascript:alert(1)')).toBeNull();
-    expect(replyPicture(place, '#top')).toBeNull();
-    expect(replyPicture(place, '?x=1')).toBeNull();
+    expect(replyPicture(place, 'ftp://host/a.png', 'r1')).toBeNull();
+    expect(replyPicture(place, 'javascript:alert(1)', 'r1')).toBeNull();
+    expect(replyPicture(place, '#top', 'r1')).toBeNull();
+    expect(replyPicture(place, '?x=1', 'r1')).toBeNull();
   });
 
   it('names the session and folder in its address, so the same path in another folder is another picture', () => {
-    const one = replyPicture(place, 'a.png');
+    const one = replyPicture(place, 'a.png', 'r1');
 
-    expect(replyPicture({ ...place }, 'a.png')).toBe(one);
-    expect(replyPicture({ ...place, cwd: 'D:/other' }, 'a.png')).not.toBe(one);
-    expect(replyPicture({ ...place, sessionId: 't' }, 'a.png')).not.toBe(one);
+    expect(replyPicture({ ...place }, 'a.png', 'r1')).toBe(one);
+    expect(replyPicture({ ...place, cwd: 'D:/other' }, 'a.png', 'r1')).not.toBe(one);
+    expect(replyPicture({ ...place, sessionId: 't' }, 'a.png', 'r1')).not.toBe(one);
+    // Another reply naming the same file reads it again, as it may have been rewritten since.
+    expect(replyPicture(place, 'a.png', 'r2')).not.toBe(one);
+    expect(asked('a.png')).toBe('a.png');
     expect(asked('a.png', { ...place, cwd: 'D:/other' })).toBe('a.png');
     // The server answers the address only while the page shows that session and folder.
     expect(new URL(one!, 'http://page').searchParams.get('shown')).toBe(shownIn('s', 'D:/w'));
@@ -753,6 +756,22 @@ describe('local file tabs', () => {
       // The next read sends the new version's ETag.
       await tick();
       expect(validators.at(-1)).toBe(JSON.stringify(answers['.wip/review.md']!.body));
+    });
+
+    it('draws a Markdown file read anew with its pictures at a new address, though its modification time is the same', async () => {
+      answers['.wip/review.md'] = review('# Review\n\n![shot](shot.png)');
+      await start(true, 10);
+      link('Review').click();
+      await rendered();
+      await flush();
+      const picture = () => root.querySelector('.file-viewer .artifact-doc img')!.getAttribute('src');
+      const first = picture();
+
+      answers['.wip/review.md'] = review('# Review, revised\n\n![shot](shot.png)');
+      await tick();
+      expect(heading()).toBe('Review, revised');
+      expect(picture()).not.toBe(first);
+      expect(new URL(picture()!, 'http://page').searchParams.get('path')).toBe('D:/w/.wip/shot.png');
     });
 
     it('replaces the text of code in the view it is in, keeping its place, rather than drawing a new view', async () => {

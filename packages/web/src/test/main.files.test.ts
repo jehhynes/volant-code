@@ -194,11 +194,11 @@ describe('the page in use', () => {
     expect(time.getAttribute('title')).toBe(time.textContent);
     expect(time.textContent).toMatch(/^\d{4}-\d{2}-\d{2} /);
     // Its pictures and links name the server in full, since a blob: document has no base for the page's paths.
-    expect(html).toContain(`src="${location.origin}/v1/conversation/artifact/pk/chat/plan/pic.png"`);
+    expect(html).toContain(`src="${location.origin}/v1/conversation/artifact/pk/chat/plan/pic.png?v=4000"`);
     expect(html).toContain(`href="${location.origin}/v1/conversation/artifact/pk/chat/p.html"`);
     expect(html).not.toContain('data-action="artifact"');
     // The window has no picture viewer, so its pictures are not buttons.
-    const windowPicture = openedPage.querySelector('img[src$="plan/pic.png"]')!;
+    const windowPicture = openedPage.querySelector('img[src$="plan/pic.png?v=4000"]')!;
 
     expect(['data-action', 'role', 'tabindex'].map((name) => windowPicture.hasAttribute(name))).toEqual([false, false, false]);
     expect(windowPicture.parentElement!.classList.contains('thumb')).toBe(false);

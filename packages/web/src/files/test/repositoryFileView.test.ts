@@ -268,7 +268,7 @@ describe('the Changes file view', () => {
       ['uri', null, true],
     ]);
     // A picture is read at the file's revision through the Changes routes, never a local file route.
-    expect(overlay()!.querySelector('.picture img, img')!.getAttribute('src')).toBe('/v1/conversation/file-raw?pageKey=pk&wt=D%3A%2Fw&path=docs%2Fshot.png&side=disk&from=HEAD&to=worktree');
+    expect(overlay()!.querySelector('.picture img, img')!.getAttribute('src')).toMatch(/^\/v1\/conversation\/file-raw\?pageKey=pk&wt=D%3A%2Fw&path=docs%2Fshot.png&side=disk&from=HEAD&to=worktree&v=read%20\d+$/);
 
     // A refused link opens nothing, and no local file route is ever asked.
     links[1]!.click();
@@ -335,12 +335,14 @@ describe('the Changes file view', () => {
     await openTab();
     await openLine('logo.png', 'new', 1);
 
-    expect(overlay()!.querySelector('img.media')!.getAttribute('src')).toBe('/v1/conversation/file-raw?pageKey=pk&wt=D%3A%2Fw&path=logo.png&side=disk&from=HEAD&to=worktree&v=p1');
+    const logo = overlay()!.querySelector('img.media')!.getAttribute('src')!;
+
+    expect(logo).toMatch(/^\/v1\/conversation\/file-raw\?pageKey=pk&wt=D%3A%2Fw&path=logo.png&side=disk&from=HEAD&to=worktree&v=read%20\d+$/);
 
     // File actions' Open in new window is a menu row that links to the same file in a new window.
     const open = (await fileAction('file-open-window'))!;
 
-    expect([open.tagName, open.getAttribute('role'), open.getAttribute('href'), open.getAttribute('target'), open.textContent]).toEqual(['A', 'menuitem', '/v1/conversation/file-raw?pageKey=pk&wt=D%3A%2Fw&path=logo.png&side=disk&from=HEAD&to=worktree&v=p1', '_blank', 'Open in new window']);
+    expect([open.tagName, open.getAttribute('role'), open.getAttribute('href'), open.getAttribute('target'), open.textContent]).toEqual(['A', 'menuitem', logo, '_blank', 'Open in new window']);
   });
 
   it("offers Diff for a file that is a side of a shown row, and names a renamed file's old side by its old path", async () => {
@@ -547,6 +549,28 @@ describe('the Changes file view', () => {
       await tick();
       expect(updates).toEqual(['const a = 2;']);
       expect(codes).toHaveLength(1);
+    });
+
+    it("draws a Markdown preview read again with its pictures at a new address, though its text and ETag are back to an earlier read's", async () => {
+      await start(10);
+      await openTab();
+      await openLine('docs/a.md', 'new', 1);
+      bar()!.querySelector<HTMLElement>('[data-action="file-source"]')!.click();
+      await rendered();
+      await flush();
+      const picture = () => overlay()!.querySelector('img')!.getAttribute('src');
+      const first = picture();
+      const a = fileAnswers['docs/a.md']!;
+
+      fileAnswers['docs/a.md'] = { ...a, body: { ...(a.body as object), contents: '# B\n\n![pic](shot.png)' }, etag: 'e2' };
+      await tick();
+      expect(overlay()!.querySelector('.artifact-doc h1')!.textContent).toBe('B');
+      // The picture is rewritten and the text goes back: the same text and ETag must not draw the picture the page already holds.
+      fileAnswers['docs/a.md'] = a;
+      await tick();
+      expect(overlay()!.querySelector('.artifact-doc h1')!.textContent).toBe('A');
+      expect(picture()).not.toBe(first);
+      expect(new URL(picture()!, 'http://page').searchParams.get('path')).toBe('docs/shot.png');
     });
 
     it('never reads a file at the base again', async () => {

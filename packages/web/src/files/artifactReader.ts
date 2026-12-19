@@ -15,7 +15,7 @@ import { artifactKind, artifactUrl } from './artifactFiles.js';
 import { artifactFileSpec } from './artifacts.js';
 import { FileViewer } from './fileView.js';
 import type { FileViews } from './fileView.js';
-import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, shownPath } from './localLinks.js';
+import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, shownPath, versioned } from './localLinks.js';
 import type { PageKey } from '../connection/environment.js';
 import { credentialsOf, keyText, selectedKey } from '../connection/environment.js';
 
@@ -82,7 +82,8 @@ export function artifactReader(
   };
   /**
    * Reads an open artifact's text and draws a Markdown one: its text fetched by the page key, without its front
-   * matter, whose kind and title the head shows; its pictures from its folder, or from elsewhere through the local file route (`artifactTarget`);
+   * matter, whose kind and title the head shows; its pictures from its folder, or from elsewhere through the local file route (`artifactTarget`),
+   * at its version, which a change in its folder also gives it;
    * a relative link to another artifact opening that one in place, to another file in the folder in a new tab, and to a file elsewhere in a file
    * tab; Mermaid included. Only an artifact's latest version is kept; an answer for a version replaced since is dropped.
    */
@@ -100,7 +101,7 @@ export function artifactReader(
     const base = (src: string): string | null => {
       const to = place(src.split(/[?#]/)[0]!);
 
-      return to === null ? null : 'name' in to ? artifactUrl(key, to.name) : localFileUrl(key, to.path, true);
+      return to === null ? null : versioned('name' in to ? artifactUrl(key, to.name) : localFileUrl(key, to.path, true), artifact.updatedAt);
     };
     const link = (href: string): LinkAnswer => {
       const at = href.indexOf('#');

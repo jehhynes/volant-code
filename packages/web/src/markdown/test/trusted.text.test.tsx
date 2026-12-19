@@ -94,7 +94,7 @@ describe('text with markup characters', () => {
     expect([changesLink.dataset['action'], changesLink.dataset['path'], changesLink.dataset['tip']]).toEqual(['changes-file', `docs/${name}`, `docs/${name}`]);
     expect([...changesLink.attributes].map((one) => one.name)).toEqual(['class', 'data-tip', 'tabindex', 'role', 'data-action', 'data-path']);
 
-    const local = drawn(<FileBody kind="markdown" name={TRICKY} html={localMarkdown(pageKey('pk'), { path: 'D:/w/docs/x.md', kind: 'markdown', contents: `[open](${href})` } as Parameters<typeof localMarkdown>[1])} />);
+    const local = drawn(<FileBody kind="markdown" name={TRICKY} html={localMarkdown(pageKey('pk'), { path: 'D:/w/docs/x.md', kind: 'markdown', contents: `[open](${href})` } as Parameters<typeof localMarkdown>[1], '1')} />);
     const localLink = local.querySelector('a')!;
 
     expect([localLink.dataset['action'], localLink.dataset['target'], localLink.dataset['tip']]).toEqual(['local-file', `D:/w/docs/${name}`, `D:/w/docs/${name}`]);

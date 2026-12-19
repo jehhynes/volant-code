@@ -67,6 +67,14 @@ export function localFileUrl(key: PageKey, path: string, raw = false): string {
   return routeUrl(raw ? LOCAL_FILE_RAW : LOCAL_FILE, key, { path });
 }
 
+/**
+ * An address with a version (`v`), which the server ignores. A page reuses a picture it has loaded at an address, whatever the server says
+ * about caching it, so a picture drawn again after its file may have changed needs an address it has not loaded.
+ */
+export function versioned(url: string, version: string | number): string {
+  return `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(version)}`;
+}
+
 /** A path as a file's head shows it: relative to the session's working folder `cwd` inside it, else as it is. */
 export function shownPath(path: string, cwd: string | null | undefined): string {
   const folder = (cwd ?? '').replaceAll('\\', '/').replace(/\/$/, '');
@@ -126,9 +134,10 @@ export const placeName = (place: ReplyPlace): string => shownIn(place.sessionId,
  * A reply's picture's address, read as a link in the reply opens its file (`linkTarget`, the local file route): a `file:` URI's path, an
  * absolute path, or a path the server resolves against the shown session's working folder; its query and fragment dropped. Null for another
  * scheme. `src` is markdown-it's escaped attribute. The address names the place (`shown`), which the server answers only while the page shows
- * it, since a page reuses a picture it holds by its address, and the same relative path in another session's folder is another file.
+ * it, since a page reuses a picture it holds by its address, and the same relative path in another session's folder is another file. It names
+ * its reply too (`versioned`), so a later reply reads a picture rewritten since an earlier reply drew it.
  */
-export function replyPicture(place: ReplyPlace, src: string): string | null {
+export function replyPicture(place: ReplyPlace, src: string, reply: string): string | null {
   let path = unescaped(src).split(/[?#]/)[0]!;
 
   if (/^file:/i.test(path)) {
@@ -143,7 +152,7 @@ export function replyPicture(place: ReplyPlace, src: string): string | null {
     // A malformed escape stays as written.
   }
 
-  return path.trim() === '' ? null : routeUrl(LOCAL_FILE_RAW, place.key, { path, shown: placeName(place) });
+  return path.trim() === '' ? null : versioned(routeUrl(LOCAL_FILE_RAW, place.key, { path, shown: placeName(place) }), reply);
 }
 
 /** A segment of a name the artifact route serves, as `ARTIFACT_SEGMENT` in packages/server/src/conversation/artifacts.ts reads it. */
@@ -223,14 +232,17 @@ export function watchPictures(root: HTMLElement, signal: AbortSignal): void {
   root.addEventListener('load', mark(false), { capture: true, signal });
 }
 
-/** A Markdown file as the page draws an artifact: its relative pictures from its folder and its relative links opening in file tabs. */
-export function localMarkdown(key: PageKey, data: LocalFileData): Markup {
+/**
+ * A Markdown file as the page draws an artifact: its relative pictures from its folder, at the read's `version`, and its relative links
+ * opening in file tabs.
+ */
+export function localMarkdown(key: PageKey, data: LocalFileData, version: string): Markup {
   const dir = data.path.slice(0, data.path.lastIndexOf('/'));
   const decoded = decodedTarget;
   const base = (src: string): string | null => {
     const path = decoded(src.split(/[?#]/)[0]!);
 
-    return localFileUrl(key, absolute(src) ? path : joinPath(dir, path), true);
+    return versioned(localFileUrl(key, absolute(src) ? path : joinPath(dir, path), true), version);
   };
   const link = (href: string): LinkAnswer => {
     if (href.startsWith('#') || absolute(href)) {

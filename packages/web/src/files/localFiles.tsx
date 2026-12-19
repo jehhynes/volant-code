@@ -5,7 +5,7 @@ import { FileIcon } from './fileIcons.js';
 
 export { linkTarget, localFileUrl } from './localLinks.js';
 export type { LocalFileData } from './localLinks.js';
-import { localFileUrl, localMarkdown, shownPath } from './localLinks.js';
+import { localFileUrl, localMarkdown, shownPath, versioned } from './localLinks.js';
 import type { LocalFileData } from './localLinks.js';
 import { nextReadVersion } from './readVersion.js';
 import { LOCAL_FILE } from '@volant/shared/routes/fileRoutes';
@@ -426,7 +426,7 @@ export class LocalFiles {
       line: tab.line,
       changed: data?.modified ?? null,
       contents: data?.contents ?? null,
-      markdown: kind === 'markdown' && data !== null ? localMarkdown(key, data) : undefined,
+      markdown: kind === 'markdown' && data !== null ? localMarkdown(key, data, tab.entry.state === 'ok' ? tab.entry.version : '') : undefined,
       ...(raw === undefined ? {} : { rawUrl: raw }),
       note: localNote(tab.entry),
       open: kind === 'markdown' ? 'window' : raw === undefined ? null : { href: raw },
@@ -446,5 +446,5 @@ export function viewKind(data: LocalFileData | null): ViewKind {
 function rawUrl(pageKey: PageKey, data: LocalFileData): string {
   const url = localFileUrl(pageKey, data.path, true);
 
-  return data.modified == null ? url : `${url}&v=${data.modified}`;
+  return data.modified == null ? url : versioned(url, data.modified);
 }

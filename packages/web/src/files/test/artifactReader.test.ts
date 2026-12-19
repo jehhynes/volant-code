@@ -113,6 +113,26 @@ describe("the artifacts' reader (artifactReader.ts)", () => {
     host.remove();
   });
 
+  it("draws a new version's pictures, in its folder and elsewhere, at new addresses, so the page reads them again", async () => {
+    const { host, tree, show } = build({ [artifactUrl(pageKey('pk'), 'chat/plan.md')]: '# Plan\n\n![own](plan/shot.png) ![far](../../shot.png)' });
+    const sources = (): Array<string | null> => [...host.querySelectorAll('.artifact-doc img')].map((img) => img.getAttribute('src'));
+
+    show(artifact('chat/plan.md'));
+    await flush();
+    show(artifact('chat/plan.md'));
+    const first = sources();
+
+    expect(first).toEqual([`${artifactUrl(pageKey('pk'), 'chat/plan/shot.png')}?v=1000`, '/v1/conversation/local-file-raw?pageKey=pk&path=D%3A%2Fw%2Fshot.png&v=1000']);
+
+    // A file in the artifact's folder changed: the server gives the artifact a new version, and the page draws it again.
+    show(artifact('chat/plan.md', 2_000));
+    await flush();
+    show(artifact('chat/plan.md', 2_000));
+    expect(sources()).toEqual(first.map((src) => src!.replace('v=1000', 'v=2000')));
+    mount(tree, null);
+    host.remove();
+  });
+
   it('keeps the Markdown scroll place across switching to Source and back', async () => {
     const { host, tree, show } = build({ [artifactUrl(pageKey('pk'), 'chat/plan.md')]: '# Plan\n\nBody' });
 

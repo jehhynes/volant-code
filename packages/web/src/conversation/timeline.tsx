@@ -210,11 +210,11 @@ interface ReplyCard {
 type ReplyProps = ReplyCard & { item: ReplyView; open: ReadonlySet<string>; stamped: boolean; foldReplyDetails: boolean; latest: boolean; place: ReplyPlace | null };
 
 /**
- * A reply's Markdown, its pictures thumbnails read as its links open files (`replyPicture`); with no place, before the page has a key, none
- * shows.
+ * A reply's Markdown, its pictures thumbnails read as its links open files (`replyPicture`) for the reply `id`; with no place, before the page
+ * has a key, none shows.
  */
-function replyMarkdown(text: string, place: ReplyPlace | null) {
-  return place === null ? renderReply(text) : renderReply(text, `${keyText(place.key)}\n${placeName(place)}`, (src) => replyPicture(place, src));
+function replyMarkdown(text: string, place: ReplyPlace | null, id: string) {
+  return place === null ? renderReply(text) : renderReply(text, `${keyText(place.key)}\n${placeName(place)}\n${id}`, (src) => replyPicture(place, src, id));
 }
 
 function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, place, ...asked }: ReplyProps) {
@@ -265,7 +265,7 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
   const expanded = !folded || !foldReplyDetails || latest || opened.has(`more:${item.id}`) || opened.has(`short:${item.id}`);
   // Only the text that ends the reply can end in the card's questions, which it leaves out; questions before the details fold into one line.
   const part = (skipped: boolean) => (text: string, last: boolean): ComponentChild => {
-    const markdown = (one: string): ComponentChild => trusted(replyMarkdown(one, place), skipped);
+    const markdown = (one: string): ComponentChild => trusted(replyMarkdown(one, place, item.id), skipped);
 
     return card === null ? markdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, markdown, last, skipped);
   };

@@ -16,6 +16,7 @@ import { worktreeMarkdown } from '../changes/changesMarkdown.js';
 import type { LineRange, DiffModule } from '../diff/types.js';
 import { fileKind, fileAt, fileNote, rangeQuery } from './repositoryModel.js';
 import type { FileOpen } from './repositoryModel.js';
+import { versioned } from './localLinks.js';
 import type { PageKey } from '../connection/environment.js';
 
 /** Diff | File, in a file view whose file is a side of a change row the list shows: Diff goes to that row's diff. */
@@ -91,7 +92,7 @@ export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra,
   const at = fileAt(list === null ? null : { ...list, from: file.range.from, to: file.range.to }, file.side);
   const code = renderer?.code === true || (renderer?.source === true && file.source);
   const root = rootPath.replaceAll('\\', '/').replace(/\/$/, '');
-  const raw = entry.state === 'ok' && renderer?.raw === true ? `${rawUrl(place, file, file.path)}&v=${encodeURIComponent(entry.version)}` : null;
+  const raw = entry.state === 'ok' && renderer?.raw === true ? versioned(rawUrl(place, file, file.path), entry.version) : null;
   const full = root === '' ? file.path : `${root}/${file.path}`;
   const title = file.path.slice(file.path.lastIndexOf('/') + 1);
   const row = (action: string, icon: string, label: string, run: (event: MouseEvent) => void, close: () => void, pressed?: boolean, phone?: boolean) => (
@@ -195,8 +196,8 @@ export function FileOverlay(props: FileOverlayProps): VNode {
       );
     } else {
       const name = file.path.slice(file.path.lastIndexOf('/') + 1);
-      const html: Markup | undefined = kind === 'markdown' ? worktreeMarkdown(file.path, entry.data.contents ?? '', (path) => rawUrl(raws, file, path)) : undefined;
-      const raw = renderer.raw === true ? `${rawUrl(raws, file, file.path)}&v=${encodeURIComponent(entry.version)}` : undefined;
+      const html: Markup | undefined = kind === 'markdown' ? worktreeMarkdown(file.path, entry.data.contents ?? '', (path) => versioned(rawUrl(raws, file, path), entry.version)) : undefined;
+      const raw = renderer.raw === true ? versioned(rawUrl(raws, file, file.path), entry.version) : undefined;
 
       view = (
         <div class="file-page" key={place} data-version={entry.version}>

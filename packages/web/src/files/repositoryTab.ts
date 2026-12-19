@@ -101,7 +101,7 @@ export function tabCommands<V extends TabView>(get: () => V, update: (change: Pa
       if ('unchanged' in answered || ('failed' in answered && again && answered.failed.status !== 404 && answered.failed.status !== 403)) {
         entry = null;
       } else if ('value' in answered) {
-        entry = { state: 'ok', data: answered.value, version: answered.etag ?? nextReadVersion(), etag: answered.etag };
+        entry = { state: 'ok', data: answered.value, version: nextReadVersion(), etag: answered.etag };
       } else {
         // The range's commit is no longer on the branch: unless the page has moved on, the list goes back to every change since the base.
         if (deps.repository.staleBack(answered.failed.body, generation)) {

@@ -1029,7 +1029,7 @@ describe('the page in use', () => {
     const doc = root.querySelector('.artifact-doc')!.innerHTML;
 
     expect(doc).toContain('<h1 data-anchor="plan">Plan</h1>');
-    expect(doc).toContain('src="/v1/conversation/artifact/pk/chat/plan/pic.png"');
+    expect(doc).toContain('src="/v1/conversation/artifact/pk/chat/plan/pic.png?v=1500"');
     // With no artifact folder known, a picture outside it has nothing to read from: a note names it in its place.
     expect(root.querySelector('.artifact-doc .picture.broken .picture-missing')!.textContent).toBe('Picture not shown: up');
     expect(root.querySelectorAll('.artifact-doc img')).toHaveLength(1);
@@ -1060,17 +1060,17 @@ describe('the page in use', () => {
 
     const doc = root.querySelector<HTMLElement>('.artifact-doc')!;
     const sources = [...doc.querySelectorAll('img')].map((img) => img.getAttribute('src'));
-    const local = (path: string): string => `/v1/conversation/local-file-raw?pageKey=pk&path=${encodeURIComponent(path)}`;
+    const local = (path: string): string => `/v1/conversation/local-file-raw?pageKey=pk&path=${encodeURIComponent(path)}&v=1500`;
 
     expect(sources).toEqual([
-      '/v1/conversation/artifact/pk/chat/plan/a.png',
-      '/v1/conversation/artifact/pk/chat/plan/sub/my%20shot%20%231.png',
+      '/v1/conversation/artifact/pk/chat/plan/a.png?v=1500',
+      '/v1/conversation/artifact/pk/chat/plan/sub/my%20shot%20%231.png?v=1500',
       local('D:/w/.wip/artifacts/shots/c.png'),
       local('D:/w/d.png'),
       local('D:/w/e f.png'),
-      '/v1/conversation/artifact/pk/chat/plan/g%20h.png',
+      '/v1/conversation/artifact/pk/chat/plan/g%20h.png?v=1500',
       'https://example.com/w.png',
-      '/v1/conversation/artifact/pk/chat/plan/h.png',
+      '/v1/conversation/artifact/pk/chat/plan/h.png?v=1500',
     ]);
     // The README form's wrapper is not shown as text, and its picture keeps its width.
     expect(doc.textContent).not.toContain('<p');
@@ -1103,10 +1103,10 @@ describe('the page in use', () => {
     const doc = root.querySelector<HTMLElement>('.artifact-doc')!;
 
     expect([...doc.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([
-      '/v1/conversation/artifact/pk/%407/review/a.png',
-      '/v1/conversation/artifact/pk/%407/screenshots/uat-1.png',
-      `/v1/conversation/local-file-raw?pageKey=pk&path=${encodeURIComponent('D:/wt/docs/images/x.png')}`,
-      `/v1/conversation/local-file-raw?pageKey=pk&path=${encodeURIComponent('D:/x/a%20b.png')}`,
+      '/v1/conversation/artifact/pk/%407/review/a.png?v=1500',
+      '/v1/conversation/artifact/pk/%407/screenshots/uat-1.png?v=1500',
+      `/v1/conversation/local-file-raw?pageKey=pk&path=${encodeURIComponent('D:/wt/docs/images/x.png')}&v=1500`,
+      `/v1/conversation/local-file-raw?pageKey=pk&path=${encodeURIComponent('D:/x/a%20b.png')}&v=1500`,
     ]);
     // A link to a file beside it opens a file tab at its line, which reads the link as written: its name's # is not its fragment.
     const target = doc.querySelector<HTMLElement>('a.path-link')!.dataset['target']!;

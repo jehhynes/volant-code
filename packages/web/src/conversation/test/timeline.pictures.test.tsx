@@ -26,4 +26,27 @@ describe("a reply's pictures", () => {
     render(null, host);
     host.remove();
   });
+
+  it("name their reply, so a later reply reads a picture rewritten since an earlier one drew it, and each keeps its own on a redraw", () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const place = { key: pageKey('k1'), sessionId: 's', cwd: 'D:/w' };
+    const items = [reply('r1', 1, { opening: '![shot](shot.png)' }), reply('r2', 2, { opening: '![shot](shot.png)' })];
+    const draw = (): Array<string | null> => {
+      render(
+        <MarkdownLinksContext.Provider value={markdownHandlers()}>
+          {renderTimeline({ ...NOTHING, connected: true, scope, session: session(), items, ...timelineUi(), place, asker: 'Claude', drafting: false, now: Date.now() }, timelineHandlers(), cardHandlers())}
+        </MarkdownLinksContext.Provider>,
+        host,
+      );
+      return ['r1', 'r2'].map((id) => host.querySelector(`li[data-id="${id}"] img`)?.getAttribute('src') ?? null);
+    };
+    const [one, two] = draw();
+
+    expect(one).not.toBeNull();
+    expect(two).not.toBeNull();
+    expect(two).not.toBe(one);
+    expect(draw()).toEqual([one, two]);
+    render(null, host);
+    host.remove();
+  });
 });
