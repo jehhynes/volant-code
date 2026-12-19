@@ -24,12 +24,15 @@ import { agyMode, sharedMode } from '../settings.js';
 import { PERMISSION_MODES } from '@volant/domain/harnesses/harness';
 import { auditShape } from '@volant/core/shapes';
 import { screenLines } from '@volant/core/terminal/screenLines';
+import type { InterruptIo } from '@volant/core/terminal/escape';
 import { AgyInput, interruptAgy, pasteText, UNCONFIRMED } from '../terminal/input.js';
+import { runsVariant, switchVariant } from '../terminal/switch.js';
 import { promptKeys, readPrompt, screenPrompt } from '../terminal/prompt.js';
 import { AgyPermissions } from '../sessions/permissions.js';
 import { readSteps, STEP_IGNORED, STEP_READ, stepId, stepItem, userText } from '../transcript/steps.js';
 import type { Step, TranscriptSigns } from '../transcript/steps.js';
 import type { AgyObserver } from '../sessions/observer.js';
+import type { HookEvent } from '../sessions/events.js';
 
 /** The transcript of a conversation in `agy`'s data folder, where its hooks' `transcriptPath` points (AG11). */
 export function transcriptPath(home: string, conversation: string): string {
@@ -102,19 +105,18 @@ export class AgyConversationAdapter implements ConversationAdapter {
   readonly #typed = new Map<string, { id: string; text: string; at: number }[]>();
   /** The model and effort each session's launch last reported in its hooks, and so already sent to `modelSwitched`. */
   readonly #running = new Map<string, { launch: string; model: string; effort: string | null }>();
+  /** The last hook event of each session typed onto another model, whose model report the switch made stale. */
+  readonly #switchedAt = new Map<string, HookEvent | null>();
   /** The last report of each session sent to `modelSwitched`, so one is sent once. */
   readonly #sent = new Map<string, string>();
 
   /**
-   * `agy`'s own `/model` also rewrites the operator's default model in its `settings.json` (AG31), so Volant Code never types it: a switch of
-   * the model or the effort restarts the session on the choice (`restarts`), which a resume passes as `--model`. A change made in the Console
-   * still reaches the session from its hooks.
+   * A structured session switches its model and effort with ACP; a terminal one by typing `/model <variant>` in its Console (`switchVariant`),
+   * which also saves `agy`'s default model, as typed there (operator decision 2026-12-18). Either way the variant names both. A change made in the
+   * Console still reaches the session from its hooks.
    */
   readonly models: ModelSwitching = {
-    switches: (session) =>
-      session.nativeSessionId === null
-        ? { readOnly: 'The session has not reported its conversation yet.' }
-        : { model: true, effort: true, speed: false, ...(structured(session) ? {} : { restarts: true as const, effortRestarts: true as const }) },
+    switches: (session) => (session.nativeSessionId === null ? { readOnly: 'The session has not reported its conversation yet.' } : { model: true, effort: true, speed: false }),
     running: (session) => {
       if (structured(session)) {
         const variant = this.deps.observer.acp(session.launchId)?.variant;
@@ -125,11 +127,24 @@ export class AgyConversationAdapter implements ConversationAdapter {
       return found === undefined || found.launch !== session.launchId ? null : { model: found.model, effort: found.effort, speed: null };
     },
     switch: async (session, to, guard) => {
-      if (!structured(session)) throw new Error('An Antigravity session switches its model and effort by restarting.');
       const current = this.models.running(session);
       const model = to.model?.id ?? current?.model ?? session.launched;
       if (!model) throw new Error('Choose a model.');
-      const variant = variantOf(model, to.effort === undefined ? (current?.effort ?? session.effort ?? null) : to.effort);
+      const effort = to.effort === undefined ? (current?.effort ?? session.effort ?? null) : to.effort;
+      const variant = variantOf(model, effort);
+
+      if (!structured(session)) {
+        const why = await switchVariant(variant, this.#keys(session, guard));
+
+        if (why !== null) throw new Error(why);
+        // What runs until a hook event after the switch names a model; the last one before it names the old one.
+        this.#running.set(session.id, { launch: session.launchId!, model, effort });
+        this.#switchedAt.set(session.id, this.deps.observer.hooks(session.launchId!).last);
+        this.#sent.delete(session.id);
+        this.ports.modelSwitched(session.id, session.launchId ?? null, to, variant);
+        return;
+      }
+
       await this.#reserved(guard, async () => {
         await this.#pipe(session).model(variant);
         this.ports.modelSwitched(session.id, session.launchId ?? null, to, variant);
@@ -245,10 +260,38 @@ export class AgyConversationAdapter implements ConversationAdapter {
     for (const session of sessions) {
       this.#read(session);
 
-      const model = structured(session) || session.launchId == null || agyOf(session, ANTIGRAVITY_ID)?.restarting !== undefined ? null : this.deps.observer.hooks(session.launchId).model;
+      const hooks = structured(session) || session.launchId == null || agyOf(session, ANTIGRAVITY_ID)?.restarting !== undefined ? null : this.deps.observer.hooks(session.launchId);
 
-      if (model !== null) this.#reported(session, model);
+      if (this.#switchedAt.has(session.id)) {
+        if (hooks === null || hooks.last === this.#switchedAt.get(session.id) || hooks.last?.model == null) continue;
+        this.#switchedAt.delete(session.id);
+      }
+
+      if (hooks?.model == null) continue;
+      if (await this.#outdated(session, hooks.model)) this.#switchedAt.set(session.id, hooks.last);
+      else this.#reported(session, hooks.model);
     }
+  }
+
+  /**
+   * Whether the hooks' model differs from the record while the status line shows the record's variant: a switch typed since the hook event, as
+   * by a server that stopped before the next one, which a model hook from before would otherwise undo.
+   */
+  async #outdated(session: Session, name: string): Promise<boolean> {
+    const fresh = this.ports.store.sessions.session(session.id) ?? session;
+    const mapped = this.#mapped(name);
+
+    if (!fresh.launched || (fresh.launched === mapped.model && (fresh.effort ?? null) === mapped.effort)) return false;
+
+    const snapshot = await this.ports.screen(session.id, 0).catch(() => null);
+
+    return snapshot !== null && runsVariant((await screenLines(snapshot)).drawn, variantOf(fresh.launched, fresh.effort ?? null));
+  }
+
+  #mapped(name: string): { model: string; effort: string | null } {
+    const list = this.deps.models();
+
+    return (list === null ? null : reverse(name, list.models)) ?? splitVariant(name);
   }
 
   /** The latest model call's size, from its reply step; unknown after a compaction until the next reply, as the summary replaces what came before. */
@@ -387,8 +430,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
 
     if (session.launchId !== launch || agyOf(session, ANTIGRAVITY_ID)?.restarting !== undefined) return;
 
-    const list = this.deps.models();
-    const mapped = (list === null ? null : reverse(name, list.models)) ?? splitVariant(name);
+    const mapped = this.#mapped(name);
     // Sent once per pair of what runs and what the record says, so a record changed since, as by a restart that failed, is set right again.
     const key = `${launch}:${mapped.model}:${mapped.effort ?? ''}:${session.launched ?? ''}:${session.effort ?? ''}`;
 
@@ -530,14 +572,19 @@ export class AgyConversationAdapter implements ConversationAdapter {
         () => null,
         (error: Error) => error.message,
       );
-    return interruptAgy({
+    return interruptAgy(this.#keys(session, guard));
+  }
+
+  /** What writes keys to a terminal session under the server's input reservation: its screen and the holder's revision-checked write. */
+  #keys(session: Session, guard: ResolveGuard): InterruptIo {
+    return {
       snapshot: () => this.ports.screen(session.id, 0),
       write: (data, rev) => this.ports.input.write(session.id, data, rev),
       check: guard.check,
       reserve: guard.reserve,
       now: () => this.ports.now(),
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    });
+    };
   }
 
   close(): void {

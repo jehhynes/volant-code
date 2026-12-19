@@ -25,7 +25,7 @@ const lists = {
 };
 const running: NonNullable<SessionView['model']> = { model: 'gpt-a', effort: 'high', speed: null, requested: { id: 'gpt-a' }, switches: { model: true, effort: true, speed: true }, readOnly: null };
 const terminal: NonNullable<SessionView['model']> = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false }, readOnly: null };
-/** A session whose harness switches its model only by restarting it, as a terminal Antigravity session's. */
+/** A session whose harness switches its model only by restarting it (no harness does now; kept for the `restarts` field). */
 const restarting: NonNullable<SessionView['model']> = { ...terminal, switches: { ...terminal.switches!, restarts: true } };
 const preview = { revision: 'r1', stops: [{ sessionId: 's', name: 'Codex s', background: null }], messages: 4, tokens: 900, targets: [{ id: 'claude opus', harness: 'claude', harnessLabel: 'Claude', model: 'opus', modelLabel: 'Opus 5.5', fits: true, text: 'fits' }, { id: 'claude sonnet', harness: 'claude', harnessLabel: 'Claude', model: 'sonnet', modelLabel: 'Sonnet 5.5', fits: false, text: 'About 900 tokens; Sonnet 5.5 takes 200.' }], chosen: 'claude opus' };
 const claudeTerminal = { harness: 'claude', modes: { active: ['terminal' as const] } };

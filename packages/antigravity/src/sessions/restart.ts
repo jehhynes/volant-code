@@ -31,11 +31,10 @@ export interface AgyRestartPorts {
 type Settle = (step: SwitchStep) => Promise<string | null>;
 
 /**
- * Restarts a held Antigravity session on the model and effort its record names, the one way Volant Code switches them in a terminal session:
- * `agy`'s own `/model` also rewrites the operator's default model in its `settings.json` (AG31), while a resume with `--model` runs the variant
- * for that process alone (AG25). A structured session restarts only to enter or leave Bypass permissions, whose flag holds for the whole `agy acp`
- * process; its resume opens the same conversation with `session/resume`. At a quiet point the old process is ended under its own launch and the conversation resumed under the new one; the record
- * holds the restart from its start, so a server stopped meanwhile settles it at its next read and never starts a process.
+ * Restarts a held Antigravity session to enter or leave Bypass permissions, whose flag holds for the whole process, on the model and effort its
+ * record names, which a resume passes as `--model` (AG25); a structured session's resume opens the same conversation with `session/resume`. At a
+ * quiet point the old process is ended under its own launch and the conversation resumed under the new one; the record holds the restart from
+ * its start, so a server stopped meanwhile settles it at its next read and never starts a process.
  */
 export class AgyRestart {
   readonly #running = new Set<string>();

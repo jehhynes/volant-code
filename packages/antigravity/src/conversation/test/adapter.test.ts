@@ -7,7 +7,8 @@ import type { ConversationPorts, DeliveryOutcome } from '@volant/domain/contract
 import type { Session } from '@volant/domain/model';
 import { AgyConversationAdapter, pointerLine, transcriptPath } from '../adapter.js';
 import { emptyHooks } from '../../sessions/events.js';
-import type { LaunchHooks } from '../../sessions/events.js';
+import type { HookEvent, LaunchHooks } from '../../sessions/events.js';
+import { agy, showing, SWITCHED } from '../../terminal/test/agyTerminal.js';
 import type { AgyObserver } from '../../sessions/observer.js';
 import { normalize, parseVariants } from '../../models.js';
 import { parseUsage } from '../../usage.js';
@@ -130,7 +131,7 @@ describe('AgyConversationAdapter', () => {
     expect(t.subject.cannotSend(session())).toBeNull();
   });
 
-  it('reports the model its launch’s hooks name when it differs from what it launched on, once per launch, and switches by restarting', async () => {
+  it('reports the model its launch’s hooks name when it differs from what it launched on, once per launch, and switches a terminal session in place', async () => {
     const neon = session({ launched: 'gemini-4-neon', effort: 'medium' });
     const t = adapter(neon, { ...emptyHooks(), model: 'gemini-4-hydrogen-low' });
 
@@ -151,9 +152,88 @@ describe('AgyConversationAdapter', () => {
     expect(t.switched).toHaveBeenCalledTimes(2);
     await t.subject.poll([session({ launchId: 'L9' })]);
     expect(t.switched).toHaveBeenCalledTimes(2);
-    expect(t.subject.models.switches(session())).toEqual({ model: true, effort: true, speed: false, restarts: true, effortRestarts: true });
+    expect(t.subject.models.switches(session())).toEqual({ model: true, effort: true, speed: false });
     expect(t.subject.models.switches(session({ nativeSessionId: null }))).toEqual({ readOnly: expect.stringContaining('conversation') });
-    await expect(t.subject.models.switch!(session(), { effort: 'high' }, { check: () => null, reserve: async () => ({ refused: '' }) })).rejects.toThrow('restarting');
+    await expect(t.subject.models.switch!(session(), { effort: 'high' }, { check: () => null, reserve: async () => ({ refused: 'The session ended.' }) })).rejects.toThrow('The session ended.');
+  });
+
+  it('keeps a terminal switch typed in place over the model hooks reported before it, until a hook event after it names one', async () => {
+    const neon = session({ launched: 'gemini-4-hydrogen', effort: 'medium' });
+    const before = { e: 'Stop', at: 1, cid: CONVERSATION, root: CONVERSATION, model: 'gemini-4-hydrogen-medium' } as HookEvent;
+    const hooks: LaunchHooks = { ...emptyHooks(), last: before, model: 'gemini-4-hydrogen-medium' };
+    const t = adapter(neon, hooks);
+    const terminal = agy();
+    const keys = terminal.io();
+    const ports = (t.subject as unknown as { ports: { screen: unknown; input: { write: unknown } } }).ports;
+
+    ports.screen = () => keys.snapshot();
+    ports.input.write = (_id: string, data: string, rev: number) => keys.write(data, rev);
+    await t.subject.poll([neon]);
+    await t.subject.models.switch!(neon, { model: { requested: { id: 'gemini-4-neon' }, id: 'gemini-4-neon' }, effort: 'high' }, { check: () => null, reserve: keys.reserve });
+    expect(t.switched).toHaveBeenLastCalledWith('s1', 'L1', { model: { requested: { id: 'gemini-4-neon' }, id: 'gemini-4-neon' }, effort: 'high' }, 'gemini-4-neon-high');
+    // The server records the switch.
+    Object.assign(neon, { launched: 'gemini-4-neon', effort: 'high' });
+    await t.subject.poll([neon]);
+    expect(t.switched).toHaveBeenCalledTimes(1);
+    expect(t.subject.models.running(neon)).toEqual({ model: 'gemini-4-neon', effort: 'high', speed: null });
+
+    // A later hook event names what runs, as after a switch in the Console.
+    ports.screen = async () => ({ ...(await keys.snapshot()), data: showing(SWITCHED, 'Gemini Hydrogen · low').join('\r\n') });
+    Object.assign(hooks, { last: { ...before, e: 'PreInvocation', at: 2, model: 'gemini-4-hydrogen-low' }, model: 'gemini-4-hydrogen-low' });
+    await t.subject.poll([neon]);
+    expect(t.subject.models.running(neon)).toEqual({ model: 'gemini-4-hydrogen', effort: 'low', speed: null });
+    expect(t.switched).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a switch typed before a server restart over the launch's earlier model hook while the status line shows the recorded variant", async () => {
+    const neon = session({ launched: 'gemini-4-neon', effort: 'high' });
+    const hooks: LaunchHooks = { ...emptyHooks(), last: { e: 'Stop', at: 1, cid: CONVERSATION, root: CONVERSATION, model: 'gemini-4-hydrogen-medium' } as HookEvent, model: 'gemini-4-hydrogen-medium' };
+    const t = adapter(neon, hooks);
+    const ports = (t.subject as unknown as { ports: { screen: unknown } }).ports;
+    let status = 'Gemini Neon · high';
+
+    ports.screen = async () => ({ data: showing(SWITCHED, status).join('\r\n'), cols: 120, rows: 40, rev: 1, keyAt: null });
+    await t.subject.poll([neon]);
+    await t.subject.poll([neon]);
+    expect(t.switched).not.toHaveBeenCalled();
+    expect(t.subject.models.running(neon)).toBeNull();
+
+    // The same event once the Console shows it running is reported.
+    const other = adapter(neon, hooks);
+
+    (other.subject as unknown as { ports: { screen: unknown } }).ports.screen = ports.screen;
+    status = 'Gemini Hydrogen · medium';
+    await other.subject.poll([neon]);
+    expect(other.switched).toHaveBeenCalledWith('s1', 'L1', { model: { requested: { id: 'gemini-4-hydrogen' }, id: 'gemini-4-hydrogen' }, effort: 'medium' }, 'gemini-4-hydrogen-medium');
+  });
+
+  it('reports a Console switch again after a typed switch back, on one launch', async () => {
+    const one = session({ launched: 'gemini-4-hydrogen', effort: 'medium' });
+    const event = { e: 'Stop', at: 1, cid: CONVERSATION, root: CONVERSATION, model: 'gemini-4-neon-high' } as HookEvent;
+    const hooks: LaunchHooks = { ...emptyHooks(), last: event, model: 'gemini-4-neon-high' };
+    const t = adapter(one, hooks);
+    const terminal = agy({ screen: showing(SWITCHED, 'Gemini Neon · high'), runs: 'Gemini Hydrogen · medium' });
+    const keys = terminal.io();
+    const ports = (t.subject as unknown as { ports: { screen: unknown; input: { write: unknown } } }).ports;
+    const neonSwitch = { model: { requested: { id: 'gemini-4-neon' }, id: 'gemini-4-neon' }, effort: 'high' };
+
+    ports.screen = () => keys.snapshot();
+    ports.input.write = (_id: string, data: string, rev: number) => keys.write(data, rev);
+    // Switched to Neon in the Console.
+    await t.subject.poll([one]);
+    expect(t.switched).toHaveBeenLastCalledWith('s1', 'L1', neonSwitch, 'gemini-4-neon-high');
+    Object.assign(one, { launched: 'gemini-4-neon', effort: 'high' });
+
+    // Back to Hydrogen from Volant Code.
+    await t.subject.models.switch!(one, { model: { requested: { id: 'gemini-4-hydrogen' }, id: 'gemini-4-hydrogen' }, effort: 'medium' }, { check: () => null, reserve: keys.reserve });
+    Object.assign(one, { launched: 'gemini-4-hydrogen', effort: 'medium' });
+
+    // Neon again in the Console.
+    ports.screen = async () => ({ ...(await keys.snapshot()), data: showing(SWITCHED, 'Gemini Neon · high').join('\r\n') });
+    Object.assign(hooks, { last: { ...event, at: 2 } });
+    await t.subject.poll([one]);
+    expect(t.switched).toHaveBeenCalledTimes(3);
+    expect(t.switched).toHaveBeenLastCalledWith('s1', 'L1', neonSwitch, 'gemini-4-neon-high');
   });
 
   it('sizes the context from the latest reply step, unknown after a compaction, and reads plan usage for the session’s model', async () => {

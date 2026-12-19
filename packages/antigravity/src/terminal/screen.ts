@@ -42,6 +42,19 @@ function boxOf(rows: readonly string[]): { at: number; end: number; text: string
   return null;
 }
 
+/** What the input box holds, whatever the status line says, as while `agy` lists a slash command's completion; '' with no box. */
+export function boxText(rows: readonly string[]): string {
+  return boxOf(rows.map((row) => row.trimEnd()))?.text ?? '';
+}
+
+/** The rows under the input box, where `agy` lists a slash command's completion; none with no box. */
+export function belowBox(rows: readonly string[]): string[] {
+  const shown = rows.map((row) => row.trimEnd());
+  const box = boxOf(shown);
+
+  return box === null ? [] : shown.slice(box.end + 1);
+}
+
 /** Reads `agy`'s visible rows. */
 export function readScreen(rows: readonly string[]): AgyScreen {
   const shown = rows.map((row) => row.trimEnd());

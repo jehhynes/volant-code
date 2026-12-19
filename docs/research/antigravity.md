@@ -39,6 +39,7 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - [AG31. `/model`, `/compact`, `agy usage` and context sizes, 2026-12-15](#ag31-model-compact-agy-usage-and-context-sizes-2026-12-15)
 - [AG33. ACP settings and resume, 2026-12-17](#ag33-acp-settings-and-resume-2026-12-17)
 - [AG34. Bypass permissions and the IDE extension's Turbo, 2026-12-18](#ag34-bypass-permissions-and-the-ide-extensions-turbo-2026-12-18)
+- [AG35. Typed `/model` and `/effort` in a held 1.6.1 session, 2026-12-18](#ag35-typed-model-and-effort-in-a-held-161-session-2026-12-18)
 - [Proposal: one structured interface for every provider, 2026-12-02](#proposal-one-structured-interface-for-every-provider-2026-12-02)
 
 ## AG1. Programmatic interfaces and terms, 2026-12-02
@@ -313,6 +314,16 @@ AG23 to AG27 use the AG15 setup, with Gemini 4 Hydrogen at low unless stated, la
 - **ACP.** `agy acp` 1.6.0 on Linux, a scratch folder, `initialize` (protocol 1) then `session/new`, with and without `--dangerously-skip-permissions`: `modes.availableModes` and the `mode` config option both list only `default`, `accept-edits`, `auto` and `plan`; the other options are `model` and `thought_level`; `initialize` advertises no extension method. `session/set_config_option` with `configId: "mode"` set `auto`, `accept-edits`, `default` and `plan`, each confirmed by `current_mode_update` and `config_option_update`, and refused `turbo`, `yolo` and `bypassPermissions` with -32602 "Unknown mode". `agy acp --help` takes `--dangerously-skip-permissions` ("Auto-approve all tool permission requests") but no `--settings`.
 - **Consequence.** A structured session enters or leaves Bypass permissions only by a new `agy acp` process with or without the flag, resuming the conversation with `session/resume`. Reaching the hub's language server would need a process Volant Code does not run and an undocumented RPC.
 - **Limits.** No prompt was sent; whether the flag still prompts for the system command denylist or `toolPermission: strict` was not tested. The hub's web UI was not driven, so which RPC its Turbo control sends is inferred from the RPC names.
+
+## AG35. Typed `/model` and `/effort` in a held 1.6.1 session, 2026-12-18
+
+- **Setup:** `agy` 1.6.1 on Linux with the operator's sign-in, `--no-server`, in a throwaway git folder outside any project, through node-pty and @xterm/headless at 120×40. `~/.gemini/antigravity-cli/settings.json` was copied before and restored byte for byte after (operator decision 2026-12-18). Each command was pasted, then Enter sent alone.
+- **`/model <variant>`:** while typed, `agy` lists the completion ("> Gemini Hydrogen (Medium)  gemini-4-hydrogen-medium", "↑/↓ Navigate · enter Select · tab Complete") and its status line reads "esc to cancel". Enter runs it: "> /model" over "⎿  Model set to Gemini Hydrogen (Medium)", the header and the status line's right ("Gemini Hydrogen · medium") change. No confirmation was asked, also after a reply. An unknown ID prints "⎿  Invalid model "nope-9" (available: …)" and changes nothing. The settings file's `model` was rewritten, as AG31 found.
+- **`/effort <level>`:** exists in 1.6.1 (and `--effort`): "⎿  Effort set to low"; an unknown level prints "Invalid effort "bogus" (valid: none, low, medium, high, xhigh, max)". It also rewrote the settings file's `model` ("Gemini Carbon (Low)"). Typed during a turn, it ran at once.
+- **Where it is recorded:** neither command is written to the conversation's `transcript_full.jsonl` or to `cli.log`; `history.jsonl` records the typed text ("type": "slash_command") but not the reply. The echo shows only "> /model", without the ID. The status line is the one place that shows what runs now.
+- **Clearing:** Ctrl+U empties the input box and its completion list; Esc closes the list and leaves the command in the box. A rerun with the settings file restored again checked this.
+- **Recordings:** [screen-switchTyped.txt](../../packages/antigravity/src/test/fixtures/screen-switchTyped.txt) and [screen-switched.txt](../../packages/antigravity/src/test/fixtures/screen-switched.txt), blank rows collapsed, the account and the folder replaced.
+- **Current use:** a terminal session's model and effort switch types `/model <variant>` (`switchVariant` in [switch.ts](../../packages/antigravity/src/terminal/switch.ts)) presses Enter only over its completion row under the input box, never on a turn's "esc to cancel", counts it once an idle input box shows and the status line names the variant, which an earlier reply on the screen cannot fake, and clears a command left in the box with Ctrl+U where nothing else was typed. Until a hook event after the switch names a model, the hooks' earlier model is not reported, nor after a server restart while the status line shows the recorded variant. Bypass permissions still restarts the session (AG34).
 
 ## Proposal: one structured interface for every provider, 2026-12-02
 
