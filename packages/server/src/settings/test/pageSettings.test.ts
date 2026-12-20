@@ -7,7 +7,7 @@ import { PageSettings } from '../pageSettings.js';
 function setup() {
   const pages = new Set(['p1', 'p2']);
   const pageEvents = new PageEvents({ isPage: (key) => pages.has(key), now: () => 0 });
-  let web: WebSettings = { ...DEFAULT_SETTINGS.web, foldReplyDetails: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, appearance: { scheme: 'dark', theme: { light: '', dark: 'monokai' } }, background: { light: { dim: 70, blur: 30 }, dark: { dim: 40, blur: 12 } } };
+  let web: WebSettings = { ...DEFAULT_SETTINGS.web, focusMode: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, appearance: { scheme: 'dark', theme: { light: '', dark: 'monokai' } }, background: { light: { dim: 70, blur: 30 }, dark: { dim: 40, blur: 12 } } };
   let images: { light: string | null; dark: string | null } = { light: null, dark: null };
   let appearance: ViewSettings['appearance'] = { href: 'appearance-0123456789abcdef.css', tokens: { light: null, dark: 'appearance-tokens-fedcba9876543210.json' }, failures: [] };
   const settings = new PageSettings(pageEvents, () => web, () => images, () => appearance);
@@ -25,7 +25,7 @@ describe('PageSettings', () => {
   it("puts the page's view settings, and only those, in each hello", () => {
     const { open } = setup();
 
-    expect(open('p1')[0]!['settings']).toEqual({ foldReplyDetails: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Space', scheme: 'dark', background: { light: { dim: 70, blur: 30, image: null }, dark: { dim: 40, blur: 12, image: null } }, appearance: { href: 'appearance-0123456789abcdef.css', tokens: { light: null, dark: 'appearance-tokens-fedcba9876543210.json' }, failures: [] } });
+    expect(open('p1')[0]!['settings']).toEqual({ focusMode: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Space', scheme: 'dark', background: { light: { dim: 70, blur: 30, image: null }, dark: { dim: 40, blur: 12, image: null } }, appearance: { href: 'appearance-0123456789abcdef.css', tokens: { light: null, dark: 'appearance-tokens-fedcba9876543210.json' }, failures: [] } });
   });
 
   it("sends every page its view settings as they are now on a reload, and its Settings settings-reloaded", () => {
@@ -35,11 +35,11 @@ describe('PageSettings', () => {
 
     // A stream whose page key closed gets neither.
     pages.delete('p2');
-    setWeb({ foldReplyDetails: false, holdToTalk: false, appearance: { scheme: 'light', theme: { light: '', dark: '' } } });
+    setWeb({ focusMode: false, holdToTalk: false, appearance: { scheme: 'light', theme: { light: '', dark: '' } } });
     setAppearance({ href: null, tokens: { light: null, dark: null }, failures: [] });
     settings.reloaded();
 
-    expect(page.slice(1)).toMatchObject([{ type: 'settings', settings: { foldReplyDetails: false, messageTimes: false, iframeBrowser: true, holdToTalk: false, scheme: 'light', appearance: { href: null } } }, { type: 'settings-reloaded' }]);
+    expect(page.slice(1)).toMatchObject([{ type: 'settings', settings: { focusMode: false, messageTimes: false, iframeBrowser: true, holdToTalk: false, scheme: 'light', appearance: { href: null } } }, { type: 'settings-reloaded' }]);
     expect(closing.slice(1)).toEqual([]);
   });
 
@@ -61,7 +61,7 @@ describe('PageSettings', () => {
     setImages({ light: null, dark: 'ba897a741c785036' });
     settings.viewsChanged();
 
-    expect(page.slice(1)).toMatchObject([{ type: 'settings', settings: { foldReplyDetails: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, background: { light: { dim: 70, blur: 30, image: null }, dark: { dim: 40, blur: 12, image: 'ba897a741c785036' } } } }]);
+    expect(page.slice(1)).toMatchObject([{ type: 'settings', settings: { focusMode: true, messageTimes: false, iframeBrowser: true, holdToTalk: true, background: { light: { dim: 70, blur: 30, image: null }, dark: { dim: 40, blur: 12, image: 'ba897a741c785036' } } } }]);
     expect(page).toHaveLength(2);
   });
 });

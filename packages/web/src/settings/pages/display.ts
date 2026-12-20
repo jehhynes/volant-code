@@ -4,7 +4,7 @@ import { fixedPage } from '../settingsPage.js';
 
 /** The Display page: how conversations show. */
 function displayFields(): Section[] {
-  return [{ heading: 'Conversations', fields: [declaredAt(WEB_FIELDS, 'web', 'messageTimes'), declaredAt(WEB_FIELDS, 'web', 'foldReplyDetails'), declaredAt(WEB_FIELDS, 'web', 'holdToTalk'), declaredAt(WEB_FIELDS, 'web', 'holdToTalkKey')] }];
+  return [{ heading: 'Conversations', fields: [declaredAt(WEB_FIELDS, 'web', 'messageTimes'), declaredAt(WEB_FIELDS, 'web', 'focusMode'), declaredAt(WEB_FIELDS, 'web', 'holdToTalk'), declaredAt(WEB_FIELDS, 'web', 'holdToTalkKey')] }];
 }
 
 // It owns the retired `alerts` section, whose warning shows here.

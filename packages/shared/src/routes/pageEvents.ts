@@ -44,7 +44,7 @@ const pageBackground = objectOf<PageBackground>({ dim: numberSchema, blur: numbe
 
 /** The settings the page reads from its stream. */
 export interface PageSettings {
-  foldReplyDetails?: boolean;
+  focusMode?: boolean;
   messageTimes?: boolean;
   iframeBrowser?: boolean;
   holdToTalk?: boolean;
@@ -58,7 +58,7 @@ export interface PageSettings {
 }
 
 const settings = objectOf<PageSettings>({
-  foldReplyDetails: absentOr(booleanSchema),
+  focusMode: absentOr(booleanSchema),
   messageTimes: absentOr(booleanSchema),
   iframeBrowser: absentOr(booleanSchema),
   holdToTalk: absentOr(booleanSchema),

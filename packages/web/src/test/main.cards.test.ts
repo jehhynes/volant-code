@@ -1525,7 +1525,7 @@ describe('the page in use', () => {
     const paragraphs = (count: number) => Array.from({ length: count }, (_, index) => `Line ${index + 1}.`).join('\n\n');
 
     // The newest reply shows whole, with no fade to fit, until a newer one comes.
-    await hello(source, { items: [reply('r1', 2, { opening: `Short.\n\n${paragraphs(3)}`, primaryResponse: 'Short.' }), reply('r2', 3, { opening: `Long.\n\n${paragraphs(6)}`, primaryResponse: 'Long.' }), reply('n1', 4, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
+    await hello(source, { items: [reply('r1', 2, { opening: `Short.\n\n${paragraphs(3)}`, primaryResponse: 'Short.' }), reply('r2', 3, { opening: `Long.\n\n${paragraphs(6)}`, primaryResponse: 'Long.' }), reply('n1', 4, { opening: 'Next.' })], settings: { focusMode: true } });
     expect(observed.map((text) => text.closest<HTMLElement>('li.reply')!.dataset['id'])).toEqual(['r1', 'r2']);
     fit!(observed.map((target) => ({ target })));
     await rendered();
@@ -1593,7 +1593,7 @@ describe('the page in use', () => {
     onTestFinished(() => { vi.unstubAllGlobals(); });
     const { page, source } = start();
 
-    await hello(source, { items: [reply('r1', 2, { opening: 'Long.\n\nLine 1.\n\nLine 2.\n\nLine 3.\n\nLine 4.', primaryResponse: 'Long.' }), reply('n1', 3, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
+    await hello(source, { items: [reply('r1', 2, { opening: 'Long.\n\nLine 1.\n\nLine 2.\n\nLine 3.\n\nLine 4.', primaryResponse: 'Long.' }), reply('n1', 3, { opening: 'Next.' })], settings: { focusMode: true } });
     expect(observed.map((text) => text.closest<HTMLElement>('li.reply')!.dataset['id'])).toEqual(['r1']);
 
     root.querySelector<HTMLElement>('[data-action="diff-tab"]')!.click();
@@ -1607,7 +1607,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     const toggle = () => root.querySelector<HTMLButtonElement>('li[data-id="r1"] > .meta > .reply-toggle')!;
 
-    await hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
+    await hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { focusMode: true } });
     toggle().focus();
     await click('li[data-id="r1"] .reply-toggle');
     expect(root.querySelector('li[data-id="r1"] .reply-details')!.closest('.reply-fade')).toBeNull();
@@ -1636,7 +1636,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     const folded = (id: string) => root.querySelector(`li[data-id="${id}"]`)!.classList.contains('folded');
 
-    await hello(source, { items: [reply('r1', 2, { opening: 'First.\n\nDetails of r1.', primaryResponse: 'First.' })], settings: { foldReplyDetails: true } });
+    await hello(source, { items: [reply('r1', 2, { opening: 'First.\n\nDetails of r1.', primaryResponse: 'First.' })], settings: { focusMode: true } });
     expect(folded('r1')).toBe(false);
     expect(shownText()).toContain('Details of r1.');
     source.emit('reply', { reply: reply('r2', 3, { opening: 'Second.\n\nDetails of r2.', primaryResponse: 'Second.' }) });
@@ -1658,7 +1658,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     const folded = () => root.querySelector('li[data-id="r1"]')!.classList.contains('folded');
 
-    await hello(source, { items: [reply('r1', 2, { opening: 'Fixed it.\n\nSee [the log](https://example.com/log) for more.', primaryResponse: 'Fixed it.' }), reply('n1', 3, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
+    await hello(source, { items: [reply('r1', 2, { opening: 'Fixed it.\n\nSee [the log](https://example.com/log) for more.', primaryResponse: 'Fixed it.' }), reply('n1', 3, { opening: 'Next.' })], settings: { focusMode: true } });
     const link = root.querySelector<HTMLAnchorElement>('li[data-id="r1"] .reply-fade a')!;
     const followed: boolean[] = [];
 
@@ -1678,7 +1678,7 @@ describe('the page in use', () => {
     const folded = (id: string) => root.querySelector(`li[data-id="${id}"]`)!.classList.contains('folded');
     const items = ['r1', 'r2'].map((id, index) => reply(id, index + 1, { opening: `See [the PR](https://example.com/${id}).\n\nDetails of ${id}.`, primaryResponse: `See [the PR](https://example.com/${id}).` }));
 
-    await hello(source, { items: [...items, reply('n1', 5, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
+    await hello(source, { items: [...items, reply('n1', 5, { opening: 'Next.' })], settings: { focusMode: true } });
     // A link in the primary response opens as a link and leaves the reply folded.
     const link = root.querySelector<HTMLAnchorElement>('li[data-id="r1"] .reply-primary a')!;
     const opened: boolean[] = [];
@@ -1703,22 +1703,22 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("follows web.foldReplyDetails and web.messageTimes from the server's settings on every page, a paired device's too, and reads no choice a device kept (operator decision 2026-11-26)", async () => {
+  it("follows web.focusMode and web.messageTimes from the server's settings on every page, a paired device's too, and reads no choice a device kept (operator decision 2026-11-26)", async () => {
     const items = [message('m1', 1), reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })];
     const stamps = () => root.querySelectorAll('.timeline .stamp').length;
     const { page, source } = start();
 
-    // Both are off by default: a reply shows whole, and no item shows its time but while hovered.
+    // Focus mode is on and message times off by default: a reply folds its details, and no item shows its time but while hovered.
     await hello(source, { items });
-    expect(shownText()).toContain('Whole reply.');
+    expect(shownText()).not.toContain('Whole reply.');
     expect(stamps()).toBe(0);
-    source.emit('settings', { settings: { foldReplyDetails: true, messageTimes: true } });
+    source.emit('settings', { settings: { focusMode: false, messageTimes: true } });
+    await rendered();
+    expect(shownText()).toContain('Whole reply.');
+    expect(stamps()).toBe(3);
+    source.emit('settings', { settings: { focusMode: true, messageTimes: false } });
     await rendered();
     expect(shownText()).not.toContain('Whole reply.');
-    expect(stamps()).toBe(3);
-    source.emit('settings', { settings: { foldReplyDetails: false, messageTimes: false } });
-    await rendered();
-    expect(shownText()).toContain('Whole reply.');
     expect(stamps()).toBe(0);
     // The header offers neither, and nothing posts them.
     expect(root.querySelector('button.view-options, [data-action="toggle-brief-replies"], [data-action="toggle-details"]')).toBeNull();
@@ -1732,10 +1732,10 @@ describe('the page in use', () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
     const paired = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, local: false });
 
-    await hello(FakeSource.last!, { items, settings: { foldReplyDetails: false, messageTimes: false } });
+    await hello(FakeSource.last!, { items, settings: { focusMode: false, messageTimes: false } });
     expect(shownText()).toContain('Whole reply.');
     expect(stamps()).toBe(0);
-    FakeSource.last!.emit('settings', { settings: { foldReplyDetails: true, messageTimes: true } });
+    FakeSource.last!.emit('settings', { settings: { focusMode: true, messageTimes: true } });
     await rendered();
     expect(shownText()).not.toContain('Whole reply.');
     expect(stamps()).toBe(3);
@@ -1745,7 +1745,7 @@ describe('the page in use', () => {
   it('opens the session dropdown, selects another work item, pages back, and folds a focused reply', async () => {
     const { page, source } = start();
 
-    await hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
+    await hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { focusMode: true } });
     expect(root.querySelector('#panel')!.textContent).toContain('Short.');
     await click('.reply-fade');
     expect(shownText()).toContain('Whole reply.');

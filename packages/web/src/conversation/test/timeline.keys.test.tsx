@@ -14,7 +14,7 @@ describe("the timeline's keys around Markdown output", () => {
 
     render(
       <MarkdownLinksContext.Provider value={links}>
-        {renderTimeline({ ...NOTHING, connected: true, scope, session: session(), items, foldReplyDetails: true, ...timelineUi(), asker: 'Claude', drafting: false, now: Date.now() }, actions, cardHandlers())}
+        {renderTimeline({ ...NOTHING, connected: true, scope, session: session(), items, focusMode: true, ...timelineUi(), asker: 'Claude', drafting: false, now: Date.now() }, actions, cardHandlers())}
       </MarkdownLinksContext.Provider>,
       host,
     );
@@ -42,7 +42,7 @@ describe("the timeline's keys around Markdown output", () => {
     const draw = (open: string[]) =>
       render(
         <MarkdownLinksContext.Provider value={markdownHandlers()}>
-          {renderTimeline({ ...NOTHING, connected: true, scope, session: session(), items, foldReplyDetails: true, ...timelineUi(), open: new Set(open), asker: 'Claude', drafting: false, now: Date.now() }, actions, cardHandlers())}
+          {renderTimeline({ ...NOTHING, connected: true, scope, session: session(), items, focusMode: true, ...timelineUi(), open: new Set(open), asker: 'Claude', drafting: false, now: Date.now() }, actions, cardHandlers())}
         </MarkdownLinksContext.Provider>,
         host,
       );

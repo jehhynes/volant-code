@@ -284,7 +284,7 @@ interface ReplyCard {
  * reply, so a fold opened or closed draws it again. `child`: a child session's reply, which asks its parent and has no question markup, so its
  * text draws as written.
  */
-type ReplyProps = ReplyCard & { item: ReplyView; open: ReadonlySet<string>; stamped: boolean; foldReplyDetails: boolean; latest: boolean; place: ReplyPlace | null; child: boolean };
+type ReplyProps = ReplyCard & { item: ReplyView; open: ReadonlySet<string>; stamped: boolean; focusMode: boolean; latest: boolean; place: ReplyPlace | null; child: boolean };
 
 /**
  * A reply's Markdown, its pictures thumbnails read as its links open files (`replyPicture`) for the reply `id`; with no place, before the page
@@ -294,7 +294,7 @@ function replyMarkdown(text: string, place: ReplyPlace | null, id: string) {
   return place === null ? renderReply(text) : renderReply(text, `${keyText(place.key)}\n${placeName(place)}\n${id}`, (src) => replyPicture(place, src, id));
 }
 
-function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, place, child, ...asked }: ReplyProps) {
+function Reply({ item, open: opened, stamped: shown, focusMode, latest, place, child, ...asked }: ReplyProps) {
   const actions = TimelineActionsContext.use();
   const reply = useRef<HTMLLIElement>(null);
   // Show less pressed: once folded, the reply's top comes back into view if it was scrolled above it. The scroll event goes at once, as the
@@ -316,7 +316,7 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
   });
   const card = asked.card === null ? null : <QuestionCard card={asked.card} draft={asked.draft} render={{ canAnswer: asked.canAnswer, note: asked.note, sending: asked.sending, error: asked.error, mic: asked.mic }} />;
 
-  // Focused mode, with Fold reply details on: a reply shows its primary response first, then the first lines of its details fading out, and a
+  // With Focus mode on: a reply shows its primary response first, then the first lines of its details fading out, and a
   // click or a tap on it opens it; the keyboard opens it with Show more, which shows only while it holds the keyboard's focus. The newest reply shows whole until a newer one comes. The primary response
   // keeps its place when the whole reply shows.
   // A reply with no [details] line is all primary response, question markup included, which shows no more than the text does.
@@ -332,17 +332,17 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
   const folded = passage !== null && detailsOf(opening, passage) !== null && hasDetails(unasked(opening), unasked(passage));
   // An opened reply folds again with Show less; details too short to fold open for good (`short:`). The newest reply is open until a newer
   // reply makes it fold.
-  const reopenable = folded && foldReplyDetails && !latest && opened.has(`more:${item.id}`);
-  const expanded = !folded || !foldReplyDetails || latest || opened.has(`more:${item.id}`) || opened.has(`short:${item.id}`);
+  const reopenable = folded && focusMode && !latest && opened.has(`more:${item.id}`);
+  const expanded = !folded || !focusMode || latest || opened.has(`more:${item.id}`) || opened.has(`short:${item.id}`);
   // Only the text that ends the reply can end in the card's questions, which it leaves out; questions before the details fold into one line.
   const part = (skipped: boolean) => (text: string, last: boolean): ComponentChild => {
     const markdown = (one: string): ComponentChild => trusted(replyMarkdown(child ? one : withoutSlugs(one), place, item.id), skipped);
 
     return card === null ? markdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, markdown, last, skipped);
   };
-  // With Fold reply details on, details that follow the primary response draw in the fade's box, opened or not, so opening the reply, or
+  // With Focus mode on, details that follow the primary response draw in the fade's box, opened or not, so opening the reply, or
   // folding the newest once a newer reply comes, moves none of its lines; only the box's height and mask change.
-  const rest = folded && foldReplyDetails && passage !== null ? detailsOf(opening, passage) : null;
+  const rest = folded && focusMode && passage !== null ? detailsOf(opening, passage) : null;
   const trailing = rest !== null && rest.trim() !== '';
   const more = !((expanded && !trailing) || passage === null) && (detailsOf(opening, passage) ?? '').trim() !== '';
   // A click or a tap anywhere on a folded reply's text opens it, as one on its fade does; a link, a button or a fold in it does its own thing,
@@ -565,7 +565,7 @@ function ContinuedRows({ item, note, continued, stamped: shown, details }: { ite
 
 /**
  * What the Agent tab draws: the session slice's scope, session, items, whether earlier ones remain and its questions; the artifacts; whether the page
- * is connected; the web settings Fold reply details and Show message times and notes; who asks in the session's terminal (`askerOf`); whether New
+ * is connected; the web settings Focus mode and Show message times and notes; who asks in the session's terminal (`askerOf`); whether New
  * session in this work item…'s draft shows; what the interactions draw (interactions.ts); the folds open; where the replies' pictures are read; and the time now.
  */
 export interface TimelineData {
@@ -576,7 +576,7 @@ export interface TimelineData {
   readonly questions: QuestionsView | null;
   readonly artifacts: readonly ArtifactView[];
   readonly connected: boolean;
-  readonly foldReplyDetails: boolean;
+  readonly focusMode: boolean;
   readonly messageTimes: boolean;
   readonly asker: string;
   /** Where the session shown started, which a handoff's first message shows as a divider; null with no session. */
@@ -657,10 +657,10 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   const shownPrompt = state.prompt !== null && state.prompt.sessionId === state.session.id ? state.prompt : null;
   const spinner = turnRow(state.session, inTurn(state.session) || awaitingReply(state.items, state.session), state.asker, shownPrompt?.prompt != null) ?? backgroundRow(state.session, actions.openSessions);
   let lastDay: number | null = null;
-  // The newest reply, not an aside or a note, which Fold reply details leaves open until a newer one comes.
+  // The newest reply, not an aside or a note, which Focus mode leaves open until a newer one comes.
   const newest = [...entries].reverse().find((entry) => entry.type === 'reply' && entry.item.kind === 'reply');
   const latest = newest?.type === 'reply' ? newest.item.id : null;
-  const foldReplyDetails = state.foldReplyDetails;
+  const focusMode = state.focusMode;
   const child = state.session.parent !== undefined;
   const replyRow = (item: ReplyView, shown: boolean, isLatest: boolean): VNode => {
     if (item.kind === 'note') {
@@ -669,7 +669,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
 
     const card = item.kind === 'reply' ? replyCard(`reply:${item.id}`, links, state, canAnswer) : NO_CARD;
 
-    return <KeptReply key={item.id} item={item} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} foldReplyDetails={foldReplyDetails} latest={isLatest} place={place} child={child} />;
+    return <KeptReply key={item.id} item={item} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} focusMode={focusMode} latest={isLatest} place={place} child={child} />;
   };
   const groups = updateGroups(entries, child);
   // A grouped progress reply's row, kept for its group's line, which is drawn at the group's last one.

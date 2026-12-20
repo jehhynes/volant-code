@@ -49,12 +49,12 @@ export interface Shown {
   readonly artifacts: readonly ArtifactView[];
   readonly unread: number;
   readonly questions: QuestionsView | null;
-  readonly foldReplyDetails: boolean;
+  readonly focusMode: boolean;
   readonly messageTimes: boolean;
 }
 
 /** Nothing shown: no page key, no list, no work item. */
-export const NOTHING: Shown = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], unread: 0, questions: null, foldReplyDetails: false, messageTimes: false };
+export const NOTHING: Shown = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], unread: 0, questions: null, focusMode: false, messageTimes: false };
 
 /** The server's harness descriptors, with stub marks. */
 /** Source kinds' logos as the server sends them in the header: a filled one with a key color for each theme, and an outline in one color. */

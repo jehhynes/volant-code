@@ -102,8 +102,8 @@ export interface ProjectSettings {
 /** The settings the web page reads, in a stream's `hello` and its `settings` event. */
 export interface ViewSettings {
   iframeBrowser?: boolean;
-  /** Fold reply details (`web.foldReplyDetails`). */
-  foldReplyDetails: boolean;
+  /** Focus mode (`web.focusMode`). */
+  focusMode: boolean;
   /** Show message times and notes (`web.messageTimes`). */
   messageTimes: boolean;
   /** Hold to talk (`web.holdToTalk`). */
@@ -156,10 +156,10 @@ export interface WebSettings {
   /** Every message's line on every page shows its time and its optional marks; off by default. */
   messageTimes: boolean;
   /**
-   * Fold reply details: show a reply's primary response first, its details folded under it, but the newest reply whole until a newer one
+   * Focus mode: show a reply's primary response first, its details folded under it, but the newest reply whole until a newer one
    * comes; off, every reply shows whole.
    */
-  foldReplyDetails: boolean;
+  focusMode: boolean;
   /** The experimental hold-to-talk mic button on a touch screen; off by default. */
   holdToTalk: boolean;
   /** The key held to talk, `Ctrl+Space` by default. */

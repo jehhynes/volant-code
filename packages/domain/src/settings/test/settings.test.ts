@@ -94,7 +94,7 @@ describe('parseSettings', () => {
         sources: {},
         schedules: {},
         projects: {},
-        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, autoPair: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', appearance: { scheme: 'system', theme: { light: '', dark: '' } }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
+        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, autoPair: false, messageTimes: false, focusMode: true, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', appearance: { scheme: 'system', theme: { light: '', dark: '' } }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
         ui: { extremeEffort: false },
       },
       warnings: [],
@@ -163,7 +163,7 @@ describe('parseSettings', () => {
         sources: {
           github: { projectKey: 'p', pollIntervalSeconds: 300, triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, holdToTalkKey: 'ctrl + shift + k', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, focusMode: true, holdToTalk: true, holdToTalkKey: 'ctrl + shift + k', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
       }), HARNESSES
     );
 
@@ -189,23 +189,25 @@ describe('parseSettings', () => {
         },
         projects: PROJECT_SETTINGS,
         schedules: {},
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, autoPair: false, messageTimes: true, foldReplyDetails: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Shift+K', appearance: { scheme: 'light', theme: { light: '', dark: '' } }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, autoPair: false, messageTimes: true, focusMode: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Shift+K', appearance: { scheme: 'light', theme: { light: '', dark: '' } }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
         ui: { extremeEffort: false },
       },
       warnings: [],
     });
   });
 
-  it('reads the fold reply details setting and defaults it to off', () => {
+  it('reads Focus mode, defaults it to on, and refuses the retired foldReplyDetails key', () => {
     const fold = (web: Record<string, unknown>) => {
       const result = parseSettings(JSON.stringify({ web }), HARNESSES);
 
-      return 'settings' in result ? result.settings.web.foldReplyDetails : result.errors;
+      return 'settings' in result ? result.settings.web.focusMode : result.errors;
     };
 
-    expect(fold({})).toBe(false);
-    expect(fold({ foldReplyDetails: true })).toBe(true);
-    expect(fold({ foldReplyDetails: 'yes' })).toEqual(['web.foldReplyDetails must be true or false.']);
+    expect(fold({})).toBe(true);
+    expect(fold({ focusMode: false })).toBe(false);
+    expect(fold({ focusMode: true })).toBe(true);
+    expect(fold({ focusMode: 'yes' })).toEqual(['web.focusMode must be true or false.']);
+    expect(fold({ foldReplyDetails: true })).toEqual(['web.foldReplyDetails is not a setting.']);
   });
 
   it('reads the hold-to-talk key in its usual form, and refuses one that types, that the page keeps for itself, or that names no key', () => {

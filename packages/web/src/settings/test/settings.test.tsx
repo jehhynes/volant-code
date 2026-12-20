@@ -176,7 +176,7 @@ describe('Settings on the web page', () => {
     await settle();
     // A number's unit follows it rather than sitting in its label.
     expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-unit')?.textContent).toBe('s');
-    expect(await shown('display')).toEqual({ title: 'Display', headings: ['Conversations'], labels: ['Show message times and notes', 'Collapse reply details', 'Hold to talk (experimental)', 'Hold to talk key'] });
+    expect(await shown('display')).toEqual({ title: 'Display', headings: ['Conversations'], labels: ['Show message times and notes', 'Focus mode', 'Hold to talk (experimental)', 'Hold to talk key'] });
     expect(await shown('browser')).toEqual({ title: 'Embedded browser', headings: [], labels: ['Embedded browser tabs'] });
     expect(host.querySelector('#settings-page-lede')?.textContent).toBe('Links opened in tabs beside conversations, through the browser extension, and its app shortcut.');
     expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Light', 'Dark'], labels: ['Color scheme', 'Theme', 'Dim', 'Blur', 'Theme', 'Dim', 'Blur'] });
@@ -214,7 +214,7 @@ describe('Settings on the web page', () => {
     ['triage', 'triage.model', typed('haiku'), 'haiku'],
     ['triage', 'triage.concurrency', '4', 4],
     ['triage', 'triage.timeoutSeconds', '60', 60],
-    ['display', 'web.foldReplyDetails', true, true],
+    ['display', 'web.focusMode', false, false],
     ['display', 'web.holdToTalk', true, true],
     ['browser', 'web.iframeBrowser', true, true],
     ['devices', 'web.tailscale', true, true],
@@ -833,11 +833,11 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-status')?.textContent).toBe('Saved');
 
     await go('display');
-    field<HTMLInputElement>('web.foldReplyDetails').click();
+    field<HTMLInputElement>('web.focusMode').click();
     expect(host.querySelector('.settings-nav-entry.current .settings-dirty')).not.toBeNull();
     button('Save').click();
     await settle();
-    expect(named('page-settings-save').at(-1)!.body).toMatchObject({ value: { sessions: { nodePath: 'node' }, harnesses: { claude: { codeMode: true } }, web: { foldReplyDetails: true } }, version: 'v2' });
+    expect(named('page-settings-save').at(-1)!.body).toMatchObject({ value: { sessions: { nodePath: 'node' }, harnesses: { claude: { codeMode: true } }, web: { focusMode: false } }, version: 'v2' });
     // Save keeps the page; Settings closes only by leaving it.
     expect(pane.isOpen()).toBe(true);
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Display');

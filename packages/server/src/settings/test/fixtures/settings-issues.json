@@ -59,7 +59,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -152,7 +152,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -248,7 +248,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -350,7 +350,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -457,7 +457,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -588,7 +588,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -716,7 +716,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -789,7 +789,7 @@
     "name": "invalid reply folding",
     "value": {
       "web": {
-        "foldReplyDetails": "x"
+        "focusMode": "x"
       }
     },
     "load": {
@@ -849,7 +849,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -874,15 +874,15 @@
           "extremeEffort": false
         }
       },
-      "settingsError": "web.foldReplyDetails must be true or false.",
+      "settingsError": "web.focusMode must be true or false.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
       {
-        "path": "web.foldReplyDetails",
-        "message": "web.foldReplyDetails must be true or false.",
+        "path": "web.focusMode",
+        "message": "web.focusMode must be true or false.",
         "scope": "file"
       }
     ],
@@ -953,7 +953,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1068,7 +1068,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1207,7 +1207,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1315,7 +1315,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1419,7 +1419,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1522,7 +1522,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1623,7 +1623,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1749,7 +1749,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1867,7 +1867,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1999,7 +1999,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -2161,7 +2161,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -2310,7 +2310,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -2459,7 +2459,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -2715,7 +2715,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -2915,7 +2915,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -3065,7 +3065,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -3228,7 +3228,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -3378,7 +3378,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -3500,7 +3500,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -3637,7 +3637,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -3768,7 +3768,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -3925,7 +3925,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -4087,7 +4087,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -4372,7 +4372,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -4567,7 +4567,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -4709,7 +4709,7 @@
         "tailscale": true,
         "messageTimes": true,
         "iframeBrowser": true,
-        "foldReplyDetails": true
+        "focusMode": true
       },
       "repos": [
         {
@@ -5020,7 +5020,7 @@
           "tailscale": true,
           "autoPair": false,
           "messageTimes": true,
-          "foldReplyDetails": true,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -5300,7 +5300,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -5638,7 +5638,7 @@
           "tailscale": false,
           "autoPair": false,
           "messageTimes": false,
-          "foldReplyDetails": false,
+          "focusMode": true,
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {

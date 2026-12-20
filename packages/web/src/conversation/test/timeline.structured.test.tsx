@@ -11,7 +11,7 @@ function drawn(shown: SessionView, values: ReadonlyMap<string, string> = new Map
   const actions = timelineHandlers();
   const host = document.body.appendChild(document.createElement('div'));
 
-  render(renderTimeline({ ...NOTHING, connected: true, scope, session: shown, items: [], foldReplyDetails: true, ...timelineUi(), requestValues: values, asker: 'Claude', drafting: false, now: Date.now() }, actions, cardHandlers()), host);
+  render(renderTimeline({ ...NOTHING, connected: true, scope, session: shown, items: [], focusMode: true, ...timelineUi(), requestValues: values, asker: 'Claude', drafting: false, now: Date.now() }, actions, cardHandlers()), host);
   return { host, actions };
 }
 

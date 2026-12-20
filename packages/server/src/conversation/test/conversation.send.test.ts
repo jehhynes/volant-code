@@ -326,7 +326,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it('types a message and a slash command without tags', async () => {
-    const settings = { foldReplyDetails: true, messageTimes: false };
+    const settings = { focusMode: true, messageTimes: false };
     const { service, held, open, body, store } = setupSend();
     const mine = open(2);
 
@@ -415,7 +415,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await service.poll();
     expect(mine.frames.filter((frame) => frame.type === 'reply').at(-1)).toMatchObject({ reply: { primaryResponse: 'Done.' } });
     // An event goes to the one window named.
-    pageEvents.notify(mine.key, SETTINGS, { settings: { foldReplyDetails: true } });
+    pageEvents.notify(mine.key, SETTINGS, { settings: { focusMode: true } });
     expect(mine.frames.at(-1)).toMatchObject({ type: 'settings' });
     expect(theirs.frames.some((frame) => frame.type === 'settings') || theirs.frames.some((frame) => JSON.stringify(frame).includes('Done.'))).toBe(false);
   });
@@ -430,7 +430,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
     writeFileSync(join(dir, 'projects', projectSlug('D:/w12'), 'n2.jsonl'), `${JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } })}\n`);
     await service.poll();
-    pageEvents.notify(key, SETTINGS, { settings: { foldReplyDetails: true } });
+    pageEvents.notify(key, SETTINGS, { settings: { focusMode: true } });
 
     const decoded = frames.map((frame) => decodePageEvent(frame.name, frame.data));
 

@@ -208,7 +208,7 @@ export function timelineView(
 
     if (sub !== null) {
       const shown = session.get();
-      const { foldReplyDetails, messageTimes } = settings.get();
+      const { focusMode, messageTimes } = settings.get();
 
       return {
         scope: shown.scope,
@@ -218,7 +218,7 @@ export function timelineView(
         questions: null,
         artifacts: [],
         connected: connection.connected(),
-        foldReplyDetails,
+        focusMode,
         messageTimes,
         asker: askerOf(list.shownHeader(), sub.session),
         continued: null,
@@ -238,7 +238,7 @@ export function timelineView(
     const shown = session.get();
     const asking = asked.get();
     const owned = asked.shown();
-    const { foldReplyDetails, messageTimes } = settings.get();
+    const { focusMode, messageTimes } = settings.get();
     const { items, questions } = withMine(shown, owned.cards);
 
     return {
@@ -249,7 +249,7 @@ export function timelineView(
       questions,
       artifacts: documents.artifacts(),
       connected: connection.connected(),
-      foldReplyDetails,
+      focusMode,
       messageTimes,
       asker: askerOf(list.shownHeader(), shown.session),
       continued: continuedOf(shown),

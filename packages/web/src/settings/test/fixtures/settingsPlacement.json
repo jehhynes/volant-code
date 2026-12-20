@@ -89,12 +89,12 @@
   },
   {
     "name": "invalid reply folding",
-    "value": {"web": {"foldReplyDetails": "x"}},
+    "value": {"web": {"focusMode": "x"}},
     "issues": [
-      {"path": "web.foldReplyDetails", "message": "web.foldReplyDetails must be true or false.", "scope": "file"}
+      {"path": "web.focusMode", "message": "web.focusMode must be true or false.", "scope": "file"}
     ],
     "placed": [
-      {"message": "web.foldReplyDetails must be true or false.", "field": "web.foldReplyDetails", "page": "display"}
+      {"message": "web.focusMode must be true or false.", "field": "web.focusMode", "page": "display"}
     ]
   },
   {
@@ -654,7 +654,7 @@
                "tailscale": true,
                "messageTimes": true,
                "iframeBrowser": true,
-               "foldReplyDetails": true
+               "focusMode": true
              },
       "repos": [
                  {"name": "acme/app", "folder": "D:/git/acme/app"},

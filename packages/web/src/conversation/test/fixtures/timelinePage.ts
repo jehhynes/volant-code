@@ -2,7 +2,7 @@
 // opens one work item whose conversation holds one of every kind of item. `?end=` chooses what ends it (working, activity, permission, question,
 // native-permission, prompt, server, background, idle), `?updates=1` gives its first turn nine progress replies, `?tail=N` ends it with N more, `?times=1` shows message times,
 // `?typed=1` types the answer to the first card as a message, `?long=1` makes a sender's name, a work item's title, a slash command and a held
-// message's reason long and adds a long note, an unbroken one and one of two lines, and `?fold=0` turns Fold reply details off.
+// message's reason long and adds a long note, an unbroken one and one of two lines, and `?fold=0` turns Focus mode off.
 import { startPage } from '../../../main.js';
 import { LINK_KINDS } from '../../../test/linkKinds.js';
 
@@ -98,7 +98,7 @@ const hello = {
   header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [{ id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' }, { id: 'codex', label: 'Codex', icon: 'M1 1h22v22H1z' }] },
   scope, sessions: [session], items, more: true, state: null, questions,
   artifacts: [{ path: 'chat/plan.md', owner: 'chat', kind: 'note', title: 'Export date fix plan', ext: 'md', type: 'markdown', updatedAt: now - 2 * 3_600_000 + 1000, announcedAt: now - 2 * 3_600_000 + 1000 }],
-  settings: { foldReplyDetails: params.get('fold') !== '0', messageTimes: params.get('times') === '1' },
+  settings: { focusMode: params.get('fold') !== '0', messageTimes: params.get('times') === '1' },
 };
 
 class Source {

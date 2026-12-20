@@ -43,7 +43,7 @@ describe('question cards', () => {
 
 describe('question cards in replies', () => {
   const ending = 'Before I go on:\n\n1. Port? {#port}\n   - A) 1\n   - B) 2';
-  const pageState = (items: Array<MessageView | ReplyView>) => ({ ...NOTHING, key: 'k', connected: true, scope, session: session(), items, questions: questionsOf(items), foldReplyDetails: true });
+  const pageState = (items: Array<MessageView | ReplyView>) => ({ ...NOTHING, key: 'k', connected: true, scope, session: session(), items, questions: questionsOf(items), focusMode: true });
 
   it('leaves questions that end a reply out of its text, folds ones written mid-message, and keeps a card open under a message that answers nothing', () => {
     const host = document.createElement('div');
@@ -167,7 +167,7 @@ describe('question cards in replies', () => {
 
 describe('drawing', () => {
   // The page's state with these items, as a hello brings them.
-  const pageState = (items: Array<MessageView | ReplyView>) => ({ ...NOTHING, key: 'k', connected: true, scope, session: session(), items, questions: questionsOf(items), foldReplyDetails: true });
+  const pageState = (items: Array<MessageView | ReplyView>) => ({ ...NOTHING, key: 'k', connected: true, scope, session: session(), items, questions: questionsOf(items), focusMode: true });
 
   it('shows a reply once unfolded when its primary response is not at the start', () => {
     const host = document.createElement('div');
@@ -324,11 +324,11 @@ describe('drawing', () => {
     // A reply that does not start with its primary response, as an older reply's passage, shows as written once opened.
     expect(shape('r2')).toEqual(['', '', '']);
     expect(host.querySelector('li[data-id="r2"] > .body')!.textContent!.match(/Fixed it\./g)).toHaveLength(1);
-    host.innerHTML = html(timelineOf({ ...pageState(items), foldReplyDetails: false }, timelineUi()));
+    host.innerHTML = html(timelineOf({ ...pageState(items), focusMode: false }, timelineUi()));
     expect(shape('r1')).toEqual(['reply-primary', 'reply-details']);
   });
 
-  it('shows the newest reply whole with Fold reply details on, in the box it folds into once a newer reply comes, unlike an aside or a note', () => {
+  it('shows the newest reply whole with Focus mode on, in the box it folds into once a newer reply comes, unlike an aside or a note', () => {
     const host = document.createElement('div');
     const first = reply('r1', 1, { opening: 'Fixed it.\n\n**The three:**\n\n- one\n- two', primaryResponse: 'Fixed it.' });
     const shape = (id: string) => [...host.querySelector(`li[data-id="${id}"] > .body`)!.children].map((child) => child.className);

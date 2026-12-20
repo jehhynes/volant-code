@@ -23,7 +23,7 @@ afterEach(() => {
   }
 });
 
-describe("Fold reply details' fade", () => {
+describe("Focus mode's reply fade", () => {
   it('cuts details after two whole lines with the third fading, only when it hides 1.5 lines or more', () => {
     // Two or three lines, or a fourth just under the cut: nothing worth a click is hidden.
     expect(fadeCut(lines(2), 20)).toBeNull();

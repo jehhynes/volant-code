@@ -346,7 +346,7 @@ function buildRemoteAllowTree(harnesses: HarnessDeclarations, plugins: PluginSet
     schedules: true,
     web: {
       messageTimes: true,
-      foldReplyDetails: true,
+      focusMode: true,
       iframeBrowser: true,
       holdToTalk: true,
       holdToTalkKey: true,

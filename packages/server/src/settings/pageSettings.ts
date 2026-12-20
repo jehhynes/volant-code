@@ -6,7 +6,7 @@ import type { PageEvents } from '../page/pageEvents.js';
 /** The settings the page's views read, from `web`, each scheme's background image's version, null with none, and the themes' stylesheet. */
 function viewSettings(web: WebSettings, images: Readonly<Record<BackgroundScheme, string | null>>, appearance: ViewSettings['appearance']): ViewSettings {
   return {
-    foldReplyDetails: web.foldReplyDetails,
+    focusMode: web.focusMode,
     messageTimes: web.messageTimes,
     iframeBrowser: web.iframeBrowser,
     holdToTalk: web.holdToTalk,

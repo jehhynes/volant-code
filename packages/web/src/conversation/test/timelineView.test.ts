@@ -25,7 +25,7 @@ describe('the timeline view (timelineView.ts)', () => {
       {
         session: { get: shown },
         connection: { connected: () => true, key: () => pageKey('k') },
-        settings: { get: () => ({ foldReplyDetails: true, messageTimes: false, iframeBrowser: false, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', scheme: null, background: null, appearance: null }) },
+        settings: { get: () => ({ focusMode: true, messageTimes: false, iframeBrowser: false, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', scheme: null, background: null, appearance: null }) },
         list: { shownHeader: () => ({ harnesses: [{ id: 'claude', label: 'Claude', icon: '' }, { id: 'codex', label: 'Codex', icon: '' }] }) as never },
         asked: { get: () => asked, owner: () => null, shown: () => asked, cards: { pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), dictated: vi.fn(), key: vi.fn() }, pressPromptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn(), answerPermission: vi.fn(async () => null), answerServerRequest: vi.fn(async () => null) },
         console: { shows: () => false, open: vi.fn() },

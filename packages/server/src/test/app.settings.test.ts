@@ -304,20 +304,20 @@ describe('createServerApp', () => {
     writeSettings({ sessions: { concurrency: 3 } });
     await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
     // The page's view reads the settings again too.
-    writeSettings({ sessions: { concurrency: 3 }, web: { foldReplyDetails: true } });
-    await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings\n') && frame.includes('"foldReplyDetails":true')) ? true : null));
+    writeSettings({ sessions: { concurrency: 3 }, web: { focusMode: true } });
+    await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings\n') && frame.includes('"focusMode":true')) ? true : null));
   });
 
   it("sends a page's views the web settings in its hello, and again as settings to an open stream when they change", async () => {
-    writeSettings({ web: { foldReplyDetails: true } });
+    writeSettings({ web: { focusMode: true } });
     const app = await start();
     const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
     app.conversation!(app.page!.opened(), (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
-    expect(frames[0]).toMatchObject({ type: 'hello', settings: { foldReplyDetails: true } });
-    writeSettings({ web: { foldReplyDetails: false } });
+    expect(frames[0]).toMatchObject({ type: 'hello', settings: { focusMode: true } });
+    writeSettings({ web: { focusMode: false } });
     await until(() => (frames.some((frame) => frame.type === 'settings') ? true : null));
-    expect(frames.find((frame) => frame.type === 'settings')).toMatchObject({ settings: { foldReplyDetails: false } });
+    expect(frames.find((frame) => frame.type === 'settings')).toMatchObject({ settings: { focusMode: false } });
   });
 
   it('reads, checks and saves settings.json with its playbooks for the Settings window, refusing a stale version', async () => {
