@@ -104,8 +104,11 @@ Pass any text holding ", $, a backtick or a line break as a quoted "@<file>" nam
 
   return `Report to Volant Code with these commands:
 Run \`${report} <command> ${sessionId} <arguments>\`, where \`<command> <arguments>\` is one of:
-${contractLines(tools, reports, terms).join('\n')}${finish}${commands}${terms?.titles === true ? `\n\n${TITLE_RULE}` : ''}`;
+${contractLines(tools, reports, terms).join('\n')}\n\n${REPORT_ORDER}${finish}${commands}${terms?.titles === true ? `\n\n${TITLE_RULE}` : ''}`;
 }
+
+/** Every session's rule for when it reports: a turn that ends on a tool call makes Claude Code ask for a reply again, which repeats the last one. */
+export const REPORT_ORDER = 'Send reports before your final reply: a turn ends with your reply, never with a command.';
 
 /** How a session work item's task session names itself, which names the work item when it is its first (`namingSession`). */
 export const TITLE_RULE =

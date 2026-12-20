@@ -275,7 +275,7 @@ const done = reportTool({
 
 /** The review report's contract lines, with what Approve does with the prompt. */
 function reviewContract(approve: string): string {
-  return `- \`review --summary <text> [--prompt <prompt>] [--report <absolute path>]\`, when the work is ready for the operator's review; then end your turn.
+  return `- \`review --summary <text> [--prompt <prompt>] [--report <absolute path>]\`, when the work is ready for the operator's review; then give your final reply and wait for the operator.
   - The summary says what is ready in at most 8 words, without counts.
   - Without --prompt, the operator replies in this session.
   - Give --prompt only when posting or publishing the work needs the operator's approval: ${approve}

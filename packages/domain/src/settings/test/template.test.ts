@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reportTools } from '../../reports/reports.js';
-import { TITLE_RULE, TRIAGE_VARIABLES, render, renderTaskPrompt, sessionContract, sessionPrompt, templateError, triagePrompt } from '../template.js';
+import { REPORT_ORDER, TITLE_RULE, TRIAGE_VARIABLES, render, renderTaskPrompt, sessionContract, sessionPrompt, templateError, triagePrompt } from '../template.js';
 
 describe('render', () => {
   it('replaces variables, with or without inner spaces, and does not re-scan values', () => {
@@ -32,6 +32,16 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
     expect(lines(sessionContract('s-2', 'R', ['link', 'review', 'done', 'worktree', 'stage'], TOOLS, 'child'))).toEqual(['stage <headline>', 'worktree <path>', 'done', 'review --summary <text> [--prompt <prompt>] [--report <absolute path>]', 'link --label <text> --target <url>']);
     expect(sessionContract('s-2', 'R', ['stage', 'link'], TOOLS, 'task')).toContain('\n\nWhen the work is finished, end your turn; the operator reviews it.\n\n');
     expect(sessionContract('s-3', 'R', ['stage', 'review', 'link'], TOOLS, 'task')).not.toContain('end your turn; the operator reviews it');
+  });
+
+  it('tells every session to report before its final reply, and the review report to end with a reply that waits for the operator', () => {
+    for (const kind of ['task', 'setup', 'child'] as const) {
+      expect(sessionContract('s-2', 'R', ['stage', 'review'], TOOLS, kind)).toContain(`\n\n${REPORT_ORDER}`);
+    }
+
+    expect(REPORT_ORDER).toBe('Send reports before your final reply: a turn ends with your reply, never with a command.');
+    expect(sessionContract('s-2', 'R', ['review'], TOOLS, 'task')).toContain("review; then give your final reply and wait for the operator.\n");
+    expect(sessionContract('s-2', 'R', ['review'], TOOLS, 'task')).not.toContain('then end your turn');
   });
 
   it("asks a session work item's task session to name itself with a title line, and no other session", () => {

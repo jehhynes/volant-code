@@ -15,14 +15,14 @@ export const CONTRACT = (id: string, lines: string[] = ['stage', 'worktree', 'do
     done: ['- `done`, when every part of the work item is complete and this session has nothing left to do.'],
     'done-after-review': ['- `done`, only after your `review` report, when every part of the work item is complete and this session has nothing left to do.'],
     review: [
-      "- `review --summary <text> [--prompt <prompt>] [--report <absolute path>]`, when the work is ready for the operator's review; then end your turn.",
+      "- `review --summary <text> [--prompt <prompt>] [--report <absolute path>]`, when the work is ready for the operator's review; then give your final reply and wait for the operator.",
       '  - The summary says what is ready in at most 8 words, without counts.',
       '  - Without --prompt, the operator replies in this session.',
       "  - Give --prompt only when posting or publishing the work needs the operator's approval: Approve sends it to this session as the operator's next message, such as /review-pr pr:123 publish.",
       '  - The report is the drafted text to review, written where you write artifacts; leave it out when nothing is drafted.',
     ],
     'review-in-new-session': [
-      "- `review --summary <text> [--prompt <prompt>] [--report <absolute path>]`, when the work is ready for the operator's review; then end your turn.",
+      "- `review --summary <text> [--prompt <prompt>] [--report <absolute path>]`, when the work is ready for the operator's review; then give your final reply and wait for the operator.",
       '  - The summary says what is ready in at most 8 words, without counts.',
       '  - Without --prompt, the operator replies in this session.',
       "  - Give --prompt only when posting or publishing the work needs the operator's approval: Approve runs it in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.",
@@ -36,7 +36,10 @@ export const CONTRACT = (id: string, lines: string[] = ['stage', 'worktree', 'do
   return [
     'Report to Volant Code with these commands:',
     `Run \`${REPORT} <command> ${id} <arguments>\`, where \`<command> <arguments>\` is one of:`,
-    ...Object.keys(fixed).filter((line) => lines.includes(line)).flatMap((line) => fixed[line]!),
+    ...Object.keys(fixed).filter((line) => line !== 'finish' && lines.includes(line)).flatMap((line) => fixed[line]!),
+    '',
+    'Send reports before your final reply: a turn ends with your reply, never with a command.',
+    ...(lines.includes('finish') ? fixed['finish']! : []),
     '',
     'Start and message other sessions with these commands:',
     `Run \`${REPORT.replace(/report$/, 'session')} <command> ${id} <arguments>\`, where \`<command> <arguments>\` is one of:`,
