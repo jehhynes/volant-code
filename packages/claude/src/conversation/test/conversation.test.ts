@@ -71,8 +71,8 @@ const queued = (uuid: string, at: number, prompt: string, commandMode = 'prompt'
     attachment: { type: 'queued_command', prompt, source_uuid: 'c1', delivery_id: 'd1', commandMode, origin: { kind: commandMode === 'prompt' ? 'human' : 'task-notification' }, timestamp: iso(at), humanTurn: true },
   });
 
-/** A fake clock and timers for the screen hold. */
-function setup() {
+/** A fake clock and timers for the screen hold, on `platform`'s file names. */
+function setup(platform?: string) {
   const store = new MemoryConversations();
   const clock = { t: T0 };
   const timers: Array<{ run: () => void; at: number; cleared: boolean }> = [];
@@ -84,6 +84,7 @@ function setup() {
     newId: () => String(++id),
     onChange: (change) => changes.push(change),
     log: (line) => logs.push(line),
+    ...(platform === undefined ? {} : { platform }),
     hold: {
       now: () => clock.t,
       setTimer: (run, ms) => {
@@ -1175,6 +1176,22 @@ it('confirms messages typed as one by their shared line, each in order with its 
     conversation.readTranscript(fileOf(path.replaceAll('/', '\\')));
 
     expect(items().map((item) => (item.type === 'message' ? item.text : ''))).toEqual(['New question']);
+  });
+
+  // The reader resumes at the saved offset on Windows: the new line is read, and nothing says the session continued from another.
+  it.each([
+    ['win32', ['New question']],
+    ['linux', ['note:Continued from an earlier session.']],
+    ['darwin', ['note:Continued from an earlier session.']],
+  ] as const)('takes a checkpoint whose path differs only in case as its own on Windows, and as another transcript elsewhere (%s)', (platform, shown) => {
+    const { store, conversation, path, append, items } = setup(platform);
+
+    append(user('u0', T0 - 60_000, 'Old question'));
+    store.setCheckpoint({ sessionId: 's1', transcript: path.toUpperCase(), offset: fileOf(path).end(), lastUuid: null, lastAt: T0 });
+    append(user('u1', T0 + 1000, 'New question'));
+    conversation.readTranscript(fileOf(path));
+
+    expect(items().map((item) => (item.type === 'message' ? item.text : `${item.kind}:${item.opening}`))).toEqual(shown);
   });
 
   it('answers the stored message after a restart, and imports no entry twice when the transcript is replaced by a shorter copy', () => {

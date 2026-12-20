@@ -4,6 +4,7 @@ import type { ConversationMessage, TranscriptCheckpoint } from '@volant/domain/c
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { ConversationChange, ConversationStore, ReplyBlock, SessionLog, Via } from '@volant/domain/contract/conversation';
 import type { DeliveryEvidence } from '@volant/domain/conversation/delivery';
+import { hostPlatform } from '@volant/domain/git/pathCase';
 import { parseReply, stripAside } from '@volant/shared/conversation/replyTags';
 import { stripMessageTags } from '@volant/shared/conversation/messageTags';
 import { ScreenHold } from './screenHold.js';
@@ -28,6 +29,8 @@ export interface SessionConversationDeps {
   delivery(messageIds: readonly string[], evidence: DeliveryEvidence): void;
   log(line: string, level?: LogLevel): void;
   hold?: HoldOptions;
+  /** The platform whose file names the transcript paths are, which decides whether case tells two apart; this one's by default. */
+  platform?: string;
 }
 
 /** After a resize, the screen is read again only after this long, and then whatever it shows counts as read. */
@@ -92,9 +95,15 @@ export const COPIED_HEAD_BYTES = 1024 * 1024;
 /** How many stored replies seed the screen reader, so the screen's old replies, redrawn, are never published again. */
 const SEED_REPLIES = 200;
 
-/** Whether two paths name the same transcript, whichever separators built them, as the server's lookups and a stored checkpoint may differ. */
-function sameFile(a: string, b: string): boolean {
-  return a.replaceAll('\\', '/') === b.replaceAll('\\', '/');
+/**
+ * Whether two paths name the same transcript, whichever separators built them, as the server's lookups and a stored checkpoint may differ, and on
+ * Windows whatever their case: Claude Code may spell its project folder's drive `D--` where a checkpoint has `d--`. A macOS volume may be
+ * case-sensitive, where two such paths are two transcripts.
+ */
+function sameFile(a: string, b: string, platform: string | undefined = hostPlatform()): boolean {
+  const key = (path: string): string => (platform === 'win32' ? path.replaceAll('\\', '/').toLowerCase() : path.replaceAll('\\', '/'));
+
+  return key(a) === key(b);
 }
 
 /** How many lines a reply's walk up its chain passes at most before it gives up, which also ends a chain that loops. */
@@ -204,7 +213,7 @@ export class SessionConversation {
 
     let checkpoint = this.deps.store.checkpoint(this.sessionId);
 
-    if (checkpoint === null || !sameFile(checkpoint.transcript, file.path)) {
+    if (checkpoint === null || !sameFile(checkpoint.transcript, file.path, this.deps.platform)) {
       checkpoint = this.#switchTo(file, checkpoint);
     }
 
