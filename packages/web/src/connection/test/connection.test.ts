@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BACKOFF_MS, Connection, GRACE_MS, HELLO_MS, PING_TIMEOUT_MS, WAKE_STALE_MS, WATCHDOG_MS } from '../connection.js';
+import { BACKOFF_MS, Connection, FIRST_GRACE_MS, GRACE_MS, HELLO_MS, PING_TIMEOUT_MS, WAKE_STALE_MS, WATCHDOG_MS } from '../connection.js';
 import type { ConnectionDeps, Stream } from '../connection.js';
+import { ownEnvironment } from '../environment.js';
+import type { Environment } from '../environment.js';
 import { OWN } from '../../test/pageKeys.js';
 
 class FakeStream implements Stream {
@@ -25,7 +27,7 @@ class FakeStream implements Stream {
 type Ping = { build?: string; signedIn?: boolean; deviceOff?: boolean } | 'down' | 'hang';
 
 /** A connection over fake streams, pings answered from a list, a clock and timers run by hand, and random fixed at its middle (no jitter). */
-function rig(pings: Ping[] = [], build: string | null = 'b1', random = 0.5) {
+function rig(pings: Ping[] = [], build: string | null = 'b1', random = 0.5, environment: Environment = OWN) {
   let now = 0;
   const timers: Array<{ at: number; run: () => void; id: number }> = [];
   let ids = 0;
@@ -34,7 +36,7 @@ function rig(pings: Ping[] = [], build: string | null = 'b1', random = 0.5) {
   const asked: string[] = [];
   let changes = 0;
   const deps: ConnectionDeps = {
-    environment: OWN,
+    environment,
     open: () => {
       const stream = new FakeStream();
 
@@ -122,6 +124,27 @@ describe('the page connection', () => {
     await never.advance(1);
     expect(never.connection.state).toBe('offline');
     expect(never.connection.lastLiveAt).toBeNull();
+  });
+
+  it('waits longer to connect first away from this computer, as a device just woken does for its network, and only the usual grace once lost', async () => {
+    const pings: Ping[] = [{ build: 'b1', signedIn: true }];
+    const away = rig(pings, 'b1', 0.5, ownEnvironment({ origin: 'https://desk.example.ts.net', hostname: 'desk.example.ts.net' }));
+
+    away.connection.start();
+    await away.advance(FIRST_GRACE_MS - 1);
+    expect(away.connection.state).toBe('connecting');
+    await away.advance(1);
+    expect(away.connection.state).toBe('offline');
+
+    // The network is back.
+    pings.push({ build: 'b1', signedIn: true });
+    away.connection.retryNow();
+    await away.advance(0);
+    away.last().emit('hello');
+    expect(away.connection.state).toBe('live');
+    away.last().emit('error');
+    await away.advance(GRACE_MS);
+    expect(away.connection.state).toBe('offline');
   });
 
   it('is not live on a hello the page could not read, and is once a readable one comes', async () => {

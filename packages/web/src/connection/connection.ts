@@ -11,7 +11,7 @@ import type { Environment } from './environment.js';
  * - `connecting`: no `hello` yet since the page started.
  * - `live`: events arrive; the last one, or the server's `tick`, is under {@link WATCHDOG_MS} old.
  * - `reconnecting`: lost under {@link GRACE_MS} ago; nothing the operator sees changes.
- * - `offline`: lost for longer, or never connected within {@link GRACE_MS} of the start.
+ * - `offline`: lost for longer, or never connected within {@link GRACE_MS} of the start ({@link FIRST_GRACE_MS} away from this computer).
  * - `signedOut`: the server answers, but this browser's sign-in is gone, or its device is turned off ({@link Connection.deviceOff}).
  * - `incompatible`: another environment answers with a protocol outside this page's window, or this page's is outside its window.
  * - `otherEnvironment`: another environment's address answers with another environment's ID.
@@ -23,6 +23,11 @@ export type Outdated = 'environment' | 'page';
 
 /** How long a lost connection may come back before the page says it is offline. */
 export const GRACE_MS = 4_000;
+/**
+ * How long a page away from this computer may take to connect first before it says it is offline: a device just woken, or a page the
+ * browser restored, waits for its network and tailnet to come back.
+ */
+export const FIRST_GRACE_MS = 15_000;
 /** A live stream silent this long, the server's 15 s `tick` included, is taken for dead and opened again. */
 export const WATCHDOG_MS = 40_000;
 /** A page that comes back to the front, or online, with its last event older than this opens its stream again at once. */
@@ -104,7 +109,7 @@ export class Connection {
   }
 
   /**
-   * Opens the stream; the page is offline if no `hello` comes within {@link GRACE_MS}. Another environment's stream opens only after its ping
+   * Opens the stream; the page is offline if no `hello` comes within its grace period. Another environment's stream opens only after its ping
    * has said which environment answers and that its protocol fits.
    */
   start(): void {
@@ -278,6 +283,8 @@ export class Connection {
   }
 
   #startGrace(): void {
+    const ms = this.lastLiveAt === null && !this.deps.environment.local ? FIRST_GRACE_MS : GRACE_MS;
+
     this.deps.clearTimeout(this.#grace);
     this.#grace = this.deps.setTimeout(() => {
       this.#grace = null;
@@ -286,7 +293,7 @@ export class Connection {
         this.#set('offline');
         this.#settle();
       }
-    }, GRACE_MS);
+    }, ms);
   }
 
   /** Waits the backoff's next wait, then tries. */
