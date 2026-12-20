@@ -51,8 +51,8 @@ export interface DraftCancel {
 /** A kind's part of the composer while its draft shows. */
 export interface DraftKindSpec {
   readonly kind: OtherKind;
-  /** The box's accessible name. */
-  readonly label: string;
+  /** The box's accessible name, or what gives it for the draft shown. */
+  readonly label: string | ((draft: ShownDraft) => string);
   placeholder(draft: ShownDraft): string;
   /**
    * The composer's button: null keeps Send's arrow; else one named for what it does, such as Start, Continue or Save, drawn as Send's arrow

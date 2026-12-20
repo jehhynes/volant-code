@@ -333,42 +333,20 @@ body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk {
 .hold-talk-note { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); color: var(--vc-muted);
   .cancel > & { color: var(--vc-error); }
 }
-/* A start draft's chips, each name cut short, and the strip above its box (startDraft.tsx): one line of the Playbook chip, or its name where
-   nothing else can be chosen, the prompt's first line and Edit prompt, then, expanded, the whole prompt capped and scrolling. */
+/* A start draft's chips, each name cut short, the Playbook chip's name alone where nothing else can be chosen, and Change start…'s prompt
+   above its box (startDraft.tsx): its first line, then, expanded, the whole prompt capped and scrolling. */
 .start-chip { max-width: 16em; }
-.start-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) var(--vc-gap-inline); box-sizing: border-box; margin: 0 0 calc(var(--vc-space) * 2); padding: var(--vc-space) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); background: var(--vc-input); font-size: var(--vc-text-secondary);
-  & .mp-link { flex: none; }
-}
-.start-strip-line { display: flex; flex: 1 1 100%; align-items: center; gap: var(--vc-gap-inline); min-width: 0; min-height: var(--vc-target, var(--vc-control-height-compact));
-  & .start-chip { max-width: 100%; }
-  /* The chip is its menu's anchor on a desktop, the button itself on a phone. */
-  & > :is(.menu-anchor, .start-chip, .start-playbook-plain) { flex: 0 1 auto; min-width: 0; max-width: min(16em, 55%); }
-  /* A name longer than its share of a narrow line: the chip, with Edit prompt beside it, takes the first line, the rest the second. */
-  &.wraps { flex-wrap: wrap; row-gap: 0;
-    & > :is(.menu-anchor, .start-chip, .start-playbook-plain) { max-width: 100%; }
-    & > :is(.menu-anchor, .start-chip, .start-playbook-plain):has(+ .start-strip-edit) { max-width: calc(100% - var(--vc-target, var(--vc-control-height-compact)) - var(--vc-gap-inline)); }
-    & > .start-strip-edit { margin-left: auto; }
-    & > :is(.start-strip-head, .start-strip-edited, .start-strip-text) { min-height: var(--vc-control-height-compact); }
-  }
-}
-.start-strip-break { flex-basis: 100%; height: 0; }
-.start-playbook-plain { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); color: var(--vc-muted);
+.start-playbook-plain { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-width: 0; max-width: 16em; color: var(--vc-muted);
   & > .codicon { flex: none; font-size: var(--vc-icon); }
   & > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
+.start-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) var(--vc-gap-inline); box-sizing: border-box; margin: 0 0 calc(var(--vc-space) * 2); padding: var(--vc-space) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); background: var(--vc-input); font-size: var(--vc-text-secondary); }
+.start-strip-line { display: flex; flex: 1 1 100%; align-items: center; gap: var(--vc-gap-inline); min-width: 0; min-height: var(--vc-target, var(--vc-control-height-compact)); }
 .start-strip-text { flex: 1; min-width: 0; color: var(--vc-muted); }
 .start-strip-head { display: flex; flex: 1 1 0; align-items: center; gap: var(--vc-gap-icon); min-width: 0; padding: 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
   &.static { cursor: default; }
   & > .codicon { flex: none; color: var(--vc-muted); font-size: var(--vc-icon-small); }
 }
 .start-strip-first { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--vc-code-font); color: var(--vc-muted); }
-.start-strip-line:has(> .start-strip-edited) { flex-wrap: wrap; }
-.start-strip-edited { display: flex; flex: 1 0 auto; align-items: center; gap: var(--vc-gap-icon); min-width: 0; color: var(--vc-muted);
-  & > .codicon { flex: none; font-size: var(--vc-icon-small); }
-  & > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-}
-button.icon.start-strip-edit { flex: none; justify-content: center; min-width: var(--vc-target, var(--vc-control-height-compact)); min-height: var(--vc-target, var(--vc-control-height-compact)); margin-right: calc(var(--vc-space) * -1.5);
-  & .codicon { font-size: var(--vc-icon); }
-}
 .start-strip-body { flex: 1 1 100%; box-sizing: border-box; max-height: min(180px, 30vh); overflow: auto; overscroll-behavior: contain; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--vc-code-font); font-size: var(--vc-code-doc); }
 :where(html.phone) .start-strip { margin-inline: calc(var(--vc-space) * 2); }

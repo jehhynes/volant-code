@@ -1,6 +1,7 @@
 // The list header's New session draft's chips, model chip and note (newSession.ts): in the row above the composer Project while several are
 // checked, Environment, Folder and, while the project has schedules, Run as with each schedule's Run now; in the composer Model and harness; the note says what stops
 // the draft, warns, or how its send is going.
+import { LaunchStage } from '../shell/launchStage.js';
 import type { ComponentProps, VNode } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
@@ -139,11 +140,7 @@ export function NewSessionStage({
   const sub = projectKey === null ? 'Choose a project' : form !== null && form.schedule !== '' ? `Run ${form.schedule} now` : folder;
 
   return (
-    <div class="new-session-stage new-session-pane">
-      <div class="new-session-hero">
-        <h2 class="new-session-title">New session</h2>
-        {sub === '' ? null : <p class="new-session-sub">{sub}</p>}
-      </div>
+    <LaunchStage title="New session" sub={sub}>
       {projectKey === null && projects.length > 0 ? (
         <div class="new-session-projects" role="group" aria-label="Project">
           {projects.map((one) => (
@@ -164,7 +161,7 @@ export function NewSessionStage({
           ))}
         </div>
       ) : null}
-    </div>
+    </LaunchStage>
   );
 }
 

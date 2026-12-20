@@ -485,22 +485,23 @@ function PoolHead({ row, dot }: { row: PageRow; dot: DotView | null }) {
  * The head of a draft in the conversation's place, the list header's New session or a pool ticket's start: its name in the dropdown's place, and
  * Back on a phone.
  */
-export function renderNewSessionHead(dot: DotView | null, title = 'New session', icon = 'add'): VNode {
+export function renderNewSessionHead(dot: DotView | null, title?: string, icon = 'add'): VNode {
   return <NewSessionHead dot={dot} title={title} icon={icon} />;
 }
 
-function NewSessionHead({ dot, title, icon }: { dot: DotView | null; title: string; icon: string }) {
+/** The head of a draft in the conversation's place; with no title, New session's, whose stage heading names it (`untitled`, newSession.css). */
+function NewSessionHead({ dot, title, icon }: { dot: DotView | null; title: string | undefined; icon: string }) {
   const actions = HeaderActionsContext.use();
 
   return (
-    <header class="header new-session-head">
+    <header class={`header new-session-head${title === undefined ? ' untitled' : ''}`}>
       <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} data-tip="Back to work items" aria-label="Back to work items">
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
       {/* Drawn as the picker a work item's head has, so the head keeps its height. */}
       <button type="button" class="picker opening-title" tabindex={-1} disabled>
         <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-        <span class="title">{title}</span>
+        <span class="title">{title ?? 'New session'}</span>
       </button>
       <ConnectionDot dot={dot} />
     </header>

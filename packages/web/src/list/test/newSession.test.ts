@@ -390,7 +390,7 @@ describe("the list header's New session draft", () => {
     await click('[data-action="list-new-session"]');
     // Centered stage class and single heading with the header's repository path; Folder is pre-seeded, Model chip is quiet, and no note banner flashes.
     expect([
-      root.classList.contains('new-session-open'),
+      root.classList.contains('launch-open'),
       root.querySelector('#panel .new-session-title')?.textContent,
       root.querySelector('#panel .new-session-sub')?.textContent,
       chips(),

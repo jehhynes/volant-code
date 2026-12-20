@@ -266,9 +266,28 @@ export function composerFeature(
       fill: (typed) => {
         if (text().trim() === '') controls.setText(typed);
       },
+      replaceText: (item, typed) => {
+        if (other()?.kind !== 'start' || shown() !== item || kinds.frozen()) return;
+        set({ text: typed });
+        editing.changed(typed);
+        keep();
+      },
     },
     kinds,
   );
+  /** A press of Start that waits for its draft's reads starts once they answer, unless the draft went or something other than a read stops it. */
+  const startWhenRead = (): void => {
+    const item = start.waiting();
+
+    if (item === null) return;
+    if (other()?.kind !== 'start' || shown() !== item || kinds.frozen()) return start.wait(null);
+    if (canSend()) {
+      start.wait(null);
+      void submit();
+    } else if (!start.reading(item)) start.wait(null);
+  };
+
+  start.subscribe(startWhenRead);
   /** The spec of the kind of draft the box holds for the work item shown, other than the reply; null for the reply. */
   const other = (): DraftKindSpec | null => (kinds.drafting(shown()) ? kinds.spec() : null);
   /** Whether the box's draft holds dictated words: its kind's draft's, or the work item's reply's. */
@@ -572,7 +591,7 @@ export function composerFeature(
           sendLabel: ahead === null ? null : empty ? ahead.empty : ahead.label,
           mic: micShown() ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
           kind: spec?.kind ?? 'reply',
-          label: spec?.label ?? 'Message',
+          label: spec === null ? 'Message' : typeof spec.label === 'string' ? spec.label : spec.label(draft!),
           button: spec === null ? null : spec.button(draft!),
           chips: spec === null ? null : spec.chips(draft!, controls),
           cancel: spec === null ? null : spec.cancel(draft!, controls),
@@ -1602,7 +1621,10 @@ export function composerFeature(
       /** Starts the work item shown through its draft's one send, as the composer's Start does. */
       send: async (): Promise<void> => {
         if (shown() !== null && other() === null) followShown();
-        if (other()?.kind === 'start') await submit();
+        if (other()?.kind !== 'start') return;
+        // A press on a work item just opened waits for its start draft's reads, then starts once.
+        if (!canSend() && start.reading(shown()!)) start.wait(shown());
+        else await submit();
       },
       show: showComposer,
       /**
@@ -1637,7 +1659,7 @@ export function composerFeature(
     LeaveAsk: (): VNode | null => {
       const go = asking.get();
 
-      if (go === null) return null;
+      if (go === null) return start.Ask();
 
       const keep = (): void => asking.set(null);
 

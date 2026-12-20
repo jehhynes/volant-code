@@ -462,12 +462,12 @@ describe('the page in use', () => {
     await flush();
     expect([root.querySelector('.new-session-head .title')?.textContent, root.querySelector('#panel .new-session-pane')?.textContent, root.querySelector('#list .row.selected')?.getAttribute('data-row')]).toEqual([
       'Pool ticket',
-      'Not picked yet.',
+      'Not picked yet',
       'ticket:9',
     ]);
-    // Its strip holds the Playbook chip; only a work item's draft reads the prompt.
-    expect([root.querySelector('#note .start-strip')?.getAttribute('data-strip'), root.querySelector('#note .start-strip-text')?.textContent, root.querySelector('#composer .draft-chips')?.childElementCount]).toEqual(['pool', 'The prompt is filled at start.', 0]);
-    await click('#note [data-action="start-playbook"]');
+    // The New session screen, its chips' row holding the Playbook chip; only a work item's draft reads the prompt, so its box takes guidance.
+    expect([root.classList.contains('launch-open'), root.querySelector('.new-session-head')?.classList.contains('untitled'), root.querySelector('#note .start-strip'), root.querySelector<HTMLTextAreaElement>('#composer textarea')?.placeholder]).toEqual([true, false, null, 'The prompt is filled at start. Guidance (optional)']);
+    await click('#composer [data-action="start-playbook"]');
     expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(["dev:fixtriage's choice", 'dev:build']);
     await click('.start-choice-menu .menu-row[data-value="dev:build"]');
     const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;

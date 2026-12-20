@@ -8,16 +8,16 @@
 }
 .new-session-pane .empty { max-width: 36em; }
 
-/* The centered launch stage (#root.new-session-open): #panel, #note and #composer share a 680 px column positioned in the upper-middle of .main,
+/* The centered launch stage (#root.launch-open: New session, a pool ticket's start, a not-started work item's Agent tab): #panel, #note and #composer share a 680 px column positioned in the upper-middle of .main,
    with a flexible spacer below that collapses when the screen or on-screen keyboard is short. */
-#root.new-session-open > .main { --chat-width: 680px; --vc-composer-pad: var(--vc-pane-padding);
+#root.launch-open > .main { --chat-width: 680px; --vc-composer-pad: var(--vc-pane-padding);
   &::after { content: ''; flex: 3 1 0; min-height: env(safe-area-inset-bottom); pointer-events: none; }
   @media (max-width: 600px) { --vc-composer-pad: var(--vc-pane-padding-narrow); }
 }
-#root.new-session-open #panel { flex: 2 1 auto; display: flex; flex-direction: column; padding: var(--vc-pane-padding) 0 0; }
-:where(html.phone) #root.new-session-open #panel { padding: var(--vc-pane-padding-narrow) 0 0; }
+#root.launch-open #panel { flex: 2 1 auto; display: flex; flex-direction: column; padding: var(--vc-pane-padding) 0 0; }
+:where(html.phone) #root.launch-open #panel { padding: var(--vc-pane-padding-narrow) 0 0; }
 /* The stage heading names New session once, so the top bar stays quiet while keeping Back, the connection dot and any drawer button. */
-#root.new-session-open .new-session-head { border-bottom-color: transparent;
+#root.launch-open .new-session-head.untitled { border-bottom-color: transparent;
   & > .opening-title { visibility: hidden; }
 }
 .new-session-stage { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 680px); margin: auto auto 0; padding: 0 var(--vc-composer-pad); }
@@ -27,22 +27,22 @@
 .new-session-sub { max-width: 100%; margin: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Keep the New session card rounded, padded and multi-line on narrow screens and phone landscape too, since no timeline sits above it. */
-#root.new-session-open #composer .composer textarea { min-height: calc(4.5em + 2 * var(--vc-card-padding-y)); }
-#root.new-session-open :is(#composer, #note) { padding-inline: var(--vc-composer-pad); }
-#root.new-session-open #composer { padding-bottom: calc(var(--vc-space) * 4);
+#root.launch-open #composer .composer textarea { min-height: calc(4.5em + 2 * var(--vc-card-padding-y)); }
+#root.launch-open :is(#composer, #note) { padding-inline: var(--vc-composer-pad); }
+#root.launch-open #composer { padding-bottom: calc(var(--vc-space) * 4);
   & .composer { border-width: 1px; border-radius: var(--vc-radius-popover); box-shadow: var(--vc-composer-shadows); }
   & .composer-footer { padding: var(--vc-space); }
 }
-#root.new-session-open .session-note { border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); }
-:where(html.phone) #root.new-session-open .draft-choices { padding: 0; }
+#root.launch-open .session-note { border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); }
+:where(html.phone) #root.launch-open .draft-choices { padding: 0; }
 /* The New session chips wrap on a phone too, with no sideways scroll or fade: a chip too wide for the row ends in an ellipsis. */
-:where(html.phone) #root.new-session-open .draft-chips { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none;
+:where(html.phone) #root.launch-open .draft-chips { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none;
   & .bar-dropdown { flex-shrink: 1; max-width: 100%; min-width: 0; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  :where(html.phone) #root.new-session-open > .main { --vc-composer-pad: var(--vc-pane-padding-narrow); }
-  :where(html.phone) #root.new-session-open :is(#composer, #note) { padding-inline: var(--vc-composer-pad); }
-  :where(html.phone) #root.new-session-open #composer { padding-bottom: calc(var(--vc-space) * 2.5);
+  :where(html.phone) #root.launch-open > .main { --vc-composer-pad: var(--vc-pane-padding-narrow); }
+  :where(html.phone) #root.launch-open :is(#composer, #note) { padding-inline: var(--vc-composer-pad); }
+  :where(html.phone) #root.launch-open #composer { padding-bottom: calc(var(--vc-space) * 2.5);
     & .composer { flex-direction: column; align-items: stretch; padding: 0; border-width: 1px; border-radius: var(--vc-radius-popover); box-shadow: var(--vc-composer-shadows); }
     & .composer textarea { min-height: calc(3em + 2 * var(--vc-card-padding-y)); }
     & .composer-footer { display: flex; flex-wrap: nowrap; padding: var(--vc-space); border-top: 0.5px solid var(--vc-composer-border); }

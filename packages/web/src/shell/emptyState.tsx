@@ -1,4 +1,5 @@
 import type { VNode } from 'preact';
+import { LaunchStage } from './launchStage.js';
 import { WorkItemIcon } from './workItemIcon.js';
 
 /**
@@ -19,13 +20,7 @@ export function renderNoWorkItem(connected: boolean, next: { workItemId: number;
   );
 }
 
-/** A pool ticket's start draft's pane, in the conversation's place: what Start does with it. */
+/** A pool ticket's start draft's pane, in the conversation's place: the New session screen's stage. */
 export function renderPoolStartPane(): VNode {
-  return (
-    <div class="empty-pane new-session-pane">
-      <p class="empty">
-        <b>Not picked yet.</b>
-      </p>
-    </div>
-  );
+  return <LaunchStage title="Not picked yet" />;
 }

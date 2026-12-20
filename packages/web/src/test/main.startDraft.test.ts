@@ -28,10 +28,13 @@ describe("a not-started work item's start draft", () => {
   let draftWait: Promise<void> | null;
   /** The permission modes Claude lists, in the tests that set them. */
   let permissions: { modes: string[]; default: string } | null;
+  /** A playbook the start draft refuses, as one settings removed; null for none. */
+  let refused: string | null;
 
   beforeEach(() => {
     draftWait = null;
     permissions = null;
+    refused = null;
     posts = [];
     rowAnswers = null;
     modes = {};
@@ -64,6 +67,8 @@ describe("a not-started work item's start draft", () => {
         : url.endsWith('/start-draft')
           ? (await draftWait, body['scopeGen'] === staleGen)
             ? { status: 409, body: { error: 'The page changed; try again.' } }
+            : body['playbook'] === refused && refused !== null
+            ? { status: 409, body: { error: `${refused} is not a playbook this work item can run.` } }
             : { status: 200, body: { ...draftOf((body['playbook'] as string | null) ?? null), ...pending } }
           : url.endsWith('/harnesses')
             ? { status: 200, body: { ...HARNESSES, modes, ...(permissions === null ? {} : { harnesses: HARNESSES.harnesses.map((one) => ({ ...one, permissions })) }) } }
@@ -105,80 +110,318 @@ describe("a not-started work item's start draft", () => {
     await flush();
   };
 
-  it('holds the guidance under the Prompt strip, says it has not started, and starts on Enter, an empty box with no guidance', async () => {
+  const playbook = async (name: string) => {
+    await click('#composer [data-action="start-playbook"]');
+    await click(`.start-choice-menu [data-value="${name}"]`);
+  };
+  /** Drops the start draft's fill from every kept draft, as a draft kept by an earlier build holds guidance alone. */
+  const forgetFills = () => {
+    const strip = (value: unknown): void => {
+      if (value === null || typeof value !== 'object') return;
+      delete (value as Record<string, unknown>)['filled'];
+      Object.values(value).forEach(strip);
+    };
+
+    for (const key of Object.keys(localStorage)) {
+      try {
+        const value = JSON.parse(localStorage.getItem(key)!) as unknown;
+
+        strip(value);
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch {
+        // Not JSON.
+      }
+    }
+  };
+
+  it("draws the New session screen with the playbook's whole prompt in the box, and starts it on Enter as shown", async () => {
     const { page, source } = start();
 
     await open(source);
-    expect([box().placeholder, button().textContent, button().disabled]).toEqual(['Guidance for the session (optional)', 'Start', false]);
+    expect([root.querySelector('#panel .new-session-title')?.textContent, root.classList.contains('launch-open')]).toEqual(['Not started', true]);
+    expect([box().value, box().placeholder, box().getAttribute('aria-label'), button().getAttribute('aria-label'), button().disabled]).toEqual(['Build #1.\nPlan first.', 'The prompt the session runs', 'Prompt', 'Start', false]);
     expect(root.querySelector('#composer .attach')!.hasAttribute('disabled')).toBe(true);
-    expect(root.querySelector('.timeline .start-summary, .start-summary')?.textContent).toBe('Not started.');
-    expect(root.querySelector('#note .start-strip')?.textContent).toBe('dev:buildBuild #1.');
-    // No note above the composer while nothing is wrong.
-    expect(root.querySelector('#note .start-note')).toBeNull();
+    // The Playbook chip is in the chips' row; no strip or note shows above the composer while nothing is wrong.
+    expect(root.querySelector('#composer .draft-chips [data-action="start-playbook"]')?.textContent).toContain('dev:build');
+    expect([root.querySelector('#note .start-strip'), root.querySelector('#note .start-note')]).toEqual([null, null]);
 
     await enter();
-    expect(starts()).toEqual([{ pageKey: 'pk', scopeGen: 3, opId: expect.any(String), workItemId: 1, id: 'start' }]);
+    expect(starts()).toEqual([{ pageKey: 'pk', scopeGen: 3, opId: expect.any(String), workItemId: 1, id: 'start', prompt: 'Build #1.\nPlan first.' }]);
     page.close();
   });
 
-  it('reads the harness list and the prompt again on a reconnect, so a change in Settings shows', async () => {
+  it('fills the prompt again on a reconnect while the box is untouched, and keeps a cleared box cleared', async () => {
     const { page, source } = start();
-    const reads = (path: string) => posts.filter((one) => one.url.endsWith(path)).map((one) => one.body['pageKey'] ?? null);
+    const reconnect = async (key: string, gen: number) => {
+      staleGen = gen - 1;
+      source.emit('hello', { key, groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [START], main: 'start' })])], scope: null });
+      await flush();
+      const renewed = { ...scope, key, scopeGen: gen };
+      source.emit('scope', { scope: renewed });
+      source.emit('hello', { key, groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [START], main: 'start' })])], scope: renewed, sessions: [], items: [], more: false, state: null, artifacts: [] });
+      await flush();
+    };
 
     await open(source);
-    expect(root.querySelector('#note .start-strip')?.textContent).toContain('Build #1.');
-    const lists = reads('/harnesses').length;
-    const drafts = reads('/start-draft');
+    const lists = posts.filter((one) => one.url.endsWith('/harnesses')).length;
 
-    // The new stream keeps the work item shown until its select is taken, under a new scope generation; a read at the earlier one is refused.
     pending = { prompt: 'Build #1 anew.' };
-    staleGen = scope.scopeGen;
-    source.emit('hello', { key: 'pk2', groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [START], main: 'start' })])], scope: null });
-    await flush();
-    const renewed = { ...scope, key: 'pk2', scopeGen: scope.scopeGen + 1 };
-    source.emit('scope', { scope: renewed });
-    source.emit('hello', { key: 'pk2', groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [START], main: 'start' })])], scope: renewed, sessions: [], items: [], more: false, state: null, artifacts: [] });
-    await flush();
+    await reconnect('pk2', scope.scopeGen + 1);
+    expect(posts.filter((one) => one.url.endsWith('/harnesses')).length).toBeGreaterThan(lists);
+    expect(box().value).toBe('Build #1 anew.');
 
-    expect(reads('/harnesses').length).toBeGreaterThan(lists);
-    expect(posts.filter((one) => one.url.endsWith('/start-draft') && one.body['pageKey'] === 'pk2').at(-1)?.body['scopeGen']).toBe(renewed.scopeGen);
-    expect(reads('/start-draft').slice(0, drafts.length)).toEqual(drafts);
-    expect(root.querySelector('#note .start-strip')?.textContent).toContain('Build #1 anew.');
+    await type('');
+    pending = { prompt: 'Build #1 again.' };
+    await reconnect('pk3', scope.scopeGen + 2);
+    expect([box().value, button().disabled, root.querySelector('#note .start-note')?.textContent]).toEqual(['', true, 'The prompt is empty.']);
     page.close();
   });
 
-  it('sends the guidance, a playbook other than triage’s and a model choice with Start, and a refused start goes again as a new operation', async () => {
+  it("fills another playbook's prompt into an untouched box, sends its choice and model, and a refused start goes again as a new operation", async () => {
     const { page, source } = start();
 
     rowAnswers = [];
     await open(source);
-    await click('#note [data-action="start-playbook"]');
-    await click('.start-choice-menu [data-value="dev:fix"]');
-    // The playbook's Run as is what the start inherits now, and its prompt shows.
+    await playbook('dev:fix');
+    // The playbook's Run as is what the start inherits now, and its prompt fills the box with no question.
+    expect([root.querySelector('.dialog'), box().value]).toEqual([null, 'Fix #1.\nSee the trace.']);
     expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).toContain('Sonnet 9');
-    expect(root.querySelector('#note .start-strip')?.textContent).toContain('Fix #1.');
     await click('#composer [data-action="model-picker"]');
     // The test's page is phone-sized, so the selector opens as a sheet, which a pick leaves open and its × closes.
     await click('.mp-sheet .mp-row[data-model="opus-9"]');
-    expect(root.querySelector('.mp-sheet')).not.toBeNull();
     await click('.mp-sheet .dialog-close');
-    expect(root.querySelector('.mp-sheet')).toBeNull();
-    await type('Keep it small.');
     await click('#composer .send');
     rowAnswers.shift()!({ status: 409, body: { error: 'The work item is not waiting for Start.' } });
     await flush();
 
     const [first] = starts();
 
-    expect(first).toMatchObject({ id: 'start', text: 'Keep it small.', choice: 'dev:fix', model: { harness: 'claude' } });
+    expect(first).toMatchObject({ id: 'start', prompt: 'Fix #1.\nSee the trace.', choice: 'dev:fix', model: { harness: 'claude' } });
+    expect(first).not.toHaveProperty('text');
     // Only the model picked goes, so a later Change start… to another playbook takes that playbook's effort.
     expect(Object.keys((first as { model: object }).model).sort()).toEqual(['harness', 'model']);
-    expect([root.querySelector('#note .start-note')?.textContent, box().value]).toEqual(['The work item is not waiting for Start.', 'Keep it small.']);
+    expect(root.querySelector('#note .start-note')?.textContent).toBe('The work item is not waiting for Start.');
 
     await enter();
     rowAnswers.shift()!({ status: 200, body: { done: true } });
     await flush();
     expect(starts()[1]!['opId']).not.toBe(first!['opId']);
+    page.close();
+  });
+
+  it('asks before another playbook replaces an edited prompt: Keep keeps the edits and the playbook, Replace fills the new prompt', async () => {
+    const { page, source } = start();
+
+    await open(source);
+    await type('Build #1 without a plan.');
+    await playbook('dev:fix');
+    expect([root.querySelector('.dialog-title')?.textContent, root.querySelector('.dialog p')?.textContent]).toEqual(['Replace the prompt?', 'Your changes are replaced with dev:fix\'s prompt.']);
+    await click('[data-action="start-replace-keep"]');
+    expect([root.querySelector('.dialog'), box().value, root.querySelector('#composer [data-action="start-playbook"]')?.textContent]).toEqual([null, 'Build #1 without a plan.', expect.stringContaining('dev:build')]);
+
+    await playbook('dev:fix');
+    await click('[data-action="start-replace"]');
+    expect([root.querySelector('.dialog'), box().value, root.querySelector('#composer [data-action="start-playbook"]')?.textContent]).toEqual([null, 'Fix #1.\nSee the trace.', expect.stringContaining('dev:fix')]);
+
+    await type('Fix #1 without the trace.');
+    await enter();
+    expect(starts()).toEqual([expect.objectContaining({ id: 'start', choice: 'dev:fix', prompt: 'Fix #1 without the trace.' })]);
+    page.close();
+  });
+
+  it('keeps an edited prompt with its playbook over a reload, and puts guidance kept from before after the prompt', async () => {
+    const first = start();
+
+    await open(first.source);
+    await playbook('dev:fix');
+    await type('Fix #1 my way.');
+    first.page.close();
+
+    const second = start();
+
+    await open(second.source);
+    expect([box().value, root.querySelector('#composer [data-action="start-playbook"]')?.textContent]).toEqual(['Fix #1 my way.', expect.stringContaining('dev:fix')]);
+    await enter();
+    expect(starts()).toEqual([expect.objectContaining({ choice: 'dev:fix', prompt: 'Fix #1 my way.' })]);
+    second.page.close();
+
+    // A draft an earlier build kept holds guidance alone, with no fill: it follows the prompt.
+    const third = start();
+
+    await open(third.source);
+    await type('Mind the cache.');
+    third.page.close();
+    forgetFills();
+
+    const fourth = start();
+
+    await open(fourth.source);
+    expect(box().value).toBe('Build #1.\nPlan first.\n\nMind the cache.');
+    fourth.page.close();
+  });
+
+  it('keeps words typed before the prompt arrives after it, without taking the focus, and starts nothing before it', async () => {
+    let release!: () => void;
+
+    draftWait = new Promise<void>((resolve) => (release = resolve));
+    const { page, source } = start();
+
+    await open(source);
+    expect([box().value, button().disabled]).toEqual(['', true]);
+    await enter();
+    expect(starts()).toEqual([]);
+    await type('Mind the cache.');
+    act(() => root.querySelector<HTMLElement>('#composer [data-action="start-playbook"], #composer [data-action="model-picker"]')!.focus());
+    const focused = document.activeElement;
+
+    release();
+    await flush();
+    expect([box().value, document.activeElement === focused]).toEqual(['Build #1.\nPlan first.\n\nMind the cache.', true]);
+    page.close();
+  });
+
+  it('starts once from the header when pressed before the reads answer, with no second press', async () => {
+    let release!: () => void;
+
+    window.innerWidth = 1440;
+    history.replaceState(null, '', '#w=1');
+    draftWait = new Promise<void>((resolve) => (release = resolve));
+    const { page, source } = start();
+
+    await open(source);
+    expect(root.querySelector('.row-main')?.textContent).toBe('Start');
+    await click('.row-main');
+    expect(starts()).toEqual([]);
+    release();
+    await flush();
+    expect(starts()).toEqual([expect.objectContaining({ id: 'start', prompt: 'Build #1.\nPlan first.' })]);
+    await flush();
+    expect(starts()).toHaveLength(1);
+    page.close();
+  });
+
+  it('sends the prompt a late answer fills, not the one kept before it, when Start was pressed before the answer', async () => {
+    window.innerWidth = 1440;
+    history.replaceState(null, '', '#w=1');
+    const first = start();
+
+    await open(first.source);
+    first.page.close();
+
+    let release!: () => void;
+
+    // Settings changed the template since: the kept box holds the earlier prompt until the read answers.
+    pending = { prompt: 'Build #1 anew.' };
+    draftWait = new Promise<void>((resolve) => (release = resolve));
+    const second = start();
+
+    await open(second.source);
+    await click('.row-main');
+    expect(starts()).toEqual([]);
+    release();
+    await flush();
+    expect(starts()).toEqual([expect.objectContaining({ prompt: 'Build #1 anew.' })]);
+    second.page.close();
+  });
+
+  it("keeps the edits and the playbook chosen when a later read of a restored playbook fails", async () => {
+    const first = start();
+
+    await open(first.source);
+    await playbook('dev:fix');
+    await type('Fix #1 my way.');
+    first.page.close();
+
+    const second = start();
+
+    await open(second.source);
+    expect(root.querySelector('#composer [data-action="start-playbook"]')?.textContent).toContain('dev:fix');
+    await playbook('dev:build');
+    await click('[data-action="start-replace"]');
+    await type('Build #1 my way.');
+    refused = 'dev:fix';
+    await playbook('dev:fix');
+    await click('[data-action="start-replace"]');
+    // The read fails: the chip stays dev:fix with why, and the edits stay in the box.
+    expect([box().value, root.querySelector('#composer [data-action="start-playbook"]')?.textContent, button().disabled, root.querySelector('#note .start-note .session-note-text')?.textContent]).toEqual([
+      'Build #1 my way.',
+      expect.stringContaining('dev:fix'),
+      true,
+      'dev:fix is not a playbook this work item can run.',
+    ]);
+    second.page.close();
+  });
+
+  it("keeps a typed box through a confirmed Replace's read, and drops a later answer for an earlier playbook", async () => {
+    let release!: () => void;
+    const { page, source } = start();
+
+    await open(source);
+    await type('Build #1 my way.');
+    draftWait = new Promise<void>((resolve) => (release = resolve));
+    await playbook('dev:fix');
+    await click('[data-action="start-replace"]');
+    // Typing while dev:fix's prompt is read keeps what was typed; the answer takes the playbook, not the box.
+    await type('Fix #1 my way.');
+    release();
+    await flush();
+    expect([box().value, root.querySelector('#composer [data-action="start-playbook"]')?.textContent]).toEqual(['Fix #1 my way.', expect.stringContaining('dev:fix')]);
+    await enter();
+    expect(starts()).toEqual([expect.objectContaining({ choice: 'dev:fix', prompt: 'Fix #1 my way.' })]);
+    page.close();
+  });
+
+  it("restores no playbook for an untouched draft over a reload, takes a draft an earlier build kept as an edited prompt, and gives way to triage's for a removed playbook", async () => {
+    const first = start();
+
+    await open(first.source);
+    await playbook('dev:fix');
+    first.page.close();
+
+    const second = start();
+
+    await open(second.source);
+    expect([box().value, root.querySelector('#composer [data-action="start-playbook"]')?.textContent]).toEqual(['Build #1.\nPlan first.', expect.stringContaining('dev:build')]);
+    // An earlier build's edited prompt: `edited` with the prompt it put in the box.
+    await type('Build #1 tweaked.');
+    second.page.close();
+    for (const key of Object.keys(localStorage)) {
+      localStorage.setItem(key, localStorage.getItem(key)!.replace(/"filled":\{[^}]*\}/, '"edited":true,"guidance":"","prompt":"Build #1.\\nPlan first."'));
+    }
+
+    const third = start();
+
+    await open(third.source);
+    expect(box().value).toBe('Build #1 tweaked.');
+    await playbook('dev:fix');
+    expect(root.querySelector('.dialog-title')?.textContent).toBe('Replace the prompt?');
+    await click('[data-action="start-replace-keep"]');
+    await playbook('dev:fix');
+    await click('[data-action="start-replace"]');
+    await type('Fix #1 tweaked.');
+    third.page.close();
+
+    // Settings removed dev:fix since: the chip gives way to triage's playbook and the edits stay.
+    refused = 'dev:fix';
+    const fourth = start();
+
+    await open(fourth.source);
+    expect([box().value, root.querySelector('#composer [data-action="start-playbook"]')?.textContent, button().disabled]).toEqual(['Fix #1 tweaked.', expect.stringContaining('dev:build'), false]);
+    await enter();
+    expect(starts().at(-1)).toEqual(expect.objectContaining({ prompt: 'Fix #1 tweaked.' }));
+    expect(starts().at(-1)).not.toHaveProperty('choice');
+    fourth.page.close();
+  });
+
+  it("shows a refused read of the prompt with Retry, and starts nothing until it reads", async () => {
+    const { page, source } = start();
+
+    staleGen = scope.scopeGen;
+    await open(source);
+    expect([button().disabled, root.querySelector('#note .start-note .session-note-text')?.textContent]).toEqual([true, 'The page changed; try again.']);
+    staleGen = null;
+    await click('#note [data-action="start-prompt-retry"]');
+    expect([box().value, button().disabled, root.querySelector('#note .start-note')]).toEqual(['Build #1.\nPlan first.', false, null]);
     page.close();
   });
 
@@ -192,8 +435,7 @@ describe("a not-started work item's start draft", () => {
     expect([...root.querySelectorAll('.mp-sheet [data-action="permission-mode"]')].map((one) => [one.textContent, one.getAttribute('aria-checked')])).toEqual([['Accept edits', 'false'], ['Auto', 'true'], ['Bypass permissions', 'false']]);
     await click('.mp-sheet [data-action="permission-mode"][data-mode="bypassPermissions"]');
     await click('.mp-sheet .dialog-close');
-    await click('#note [data-action="start-playbook"]');
-    await click('.start-choice-menu [data-value="dev:fix"]');
+    await playbook('dev:fix');
     expect(root.querySelector('#composer [data-action="model-picker"] .mp-bypass')).not.toBeNull();
     await enter();
     expect(starts()[0]).toMatchObject({ choice: 'dev:fix', model: { permission: { mode: 'bypassPermissions' } } });
@@ -242,148 +484,16 @@ describe("a not-started work item's start draft", () => {
     await click('.mp-sheet .mp-dots[aria-label="Effort"] [data-value="low"]');
     await click('.mp-sheet .dialog-close');
     await enter();
-    expect(starts()).toEqual([{ pageKey: 'pk', scopeGen: 3, opId: expect.any(String), workItemId: 1, id: 'start', model: { effort: 'low' } }]);
+    expect(starts()).toEqual([{ pageKey: 'pk', scopeGen: 3, opId: expect.any(String), workItemId: 1, id: 'start', prompt: 'Build #1.\nPlan first.', model: { effort: 'low' } }]);
     page.close();
   });
 
-  it('edits the prompt in the box, sends it in place of the guidance, and puts the guidance back for the generated prompt', async () => {
-    const { page, source } = start();
-
-    await open(source);
-    await type('Mind the cache.');
-    await click('#note [data-action="start-prompt-toggle"]');
-    expect(root.querySelector('#note .start-strip-body')?.textContent).toBe('Build #1.\nPlan first.');
-    await click('#note [data-action="start-prompt-edit"]');
-    expect([box().value, root.querySelector('#note .start-strip')?.getAttribute('data-strip')]).toEqual(['Build #1.\nPlan first.\n\nMind the cache.', 'edited']);
-
-    await click('#note [data-action="start-prompt-restore"]');
-    expect(box().value).toBe('Mind the cache.');
-    await click('#note [data-action="start-prompt-toggle"]');
-    await click('#note [data-action="start-prompt-edit"]');
-    // An emptied edited prompt cannot start.
-    await type('');
-    expect([button().disabled, root.querySelector('#note .start-note')?.textContent]).toEqual([true, 'The prompt is empty.']);
-    await type('Build #1 without a plan.');
-    await enter();
-    expect(starts()).toEqual([expect.objectContaining({ id: 'start', prompt: 'Build #1 without a plan.' })]);
-    expect(starts()[0]).not.toHaveProperty('text');
-    page.close();
-  });
-
-  /** Gives elements the widths `of` says, as a browser lays them out; 0 for any other. */
-  const widths = (of: (element: HTMLElement) => Partial<Record<'clientWidth' | 'scrollWidth' | 'offsetWidth', number>>) => {
-    for (const key of ['clientWidth', 'scrollWidth', 'offsetWidth'] as const) {
-      vi.spyOn(HTMLElement.prototype, key, 'get').mockImplementation(function (this: HTMLElement) {
-        return of(this)[key] ?? 0;
-      });
-    }
-  };
-
-  it('shows a one-line prompt that fits whole with no chevron, and Edit prompt puts it in the box at once, the way back taking its place', async () => {
-    const { page, source } = start();
-
-    pending = { prompt: '/build 1' };
-    await open(source);
-    expect([root.querySelector('#note .start-strip-head.static')?.textContent, root.querySelector('#note [data-action="start-prompt-toggle"]')]).toEqual(['/build 1', null]);
-    await click('#note [data-action="start-prompt-edit"]');
-    expect([box().value, root.querySelector('#note .start-strip')?.textContent, root.querySelector('#note [data-action="start-prompt-edit"]')]).toEqual(['/build 1', 'dev:buildEdited in the boxUse the generated prompt', null]);
-    page.close();
-  });
-
-  it('ends an edited prompt on a change of playbook: the box drops the old prompt where it is whole and keeps the rest as guidance', async () => {
-    const { page, source } = start();
-    const playbook = async (name: string) => {
-      await click('#note [data-action="start-playbook"]');
-      await click(`.start-choice-menu [data-value="${name}"]`);
-    };
-    const draft = () => [box().value, root.querySelector('#note .start-strip')?.getAttribute('data-strip'), root.querySelector('#note .start-strip')?.textContent];
-
-    await open(source);
-    await type('Mind the cache.');
-    await click('#note [data-action="start-prompt-edit"]');
-    await type('Before it.\nBuild #1.\nPlan first.\n\nMind the cache.');
-    // dev:build's prompt would run under dev:fix: the strip shows dev:fix's prompt and the box keeps only what the operator typed.
-    await playbook('dev:fix');
-    expect(draft()).toEqual(['Before it.\n\nMind the cache.', 'prompt', 'dev:fixFix #1.']);
-
-    await click('#note [data-action="start-prompt-edit"]');
-    expect(box().value).toBe('Fix #1.\nSee the trace.\n\nBefore it.\n\nMind the cache.');
-    await type('Fix #1 without the trace.');
-    // A prompt changed in itself is not removed: the whole box stays, as guidance.
-    await playbook('dev:build');
-    expect(draft()).toEqual(['Fix #1 without the trace.', 'prompt', 'dev:buildBuild #1.']);
-    // The kept draft holds no edited prompt either, which a reopen would bring back.
-    expect(Object.keys(localStorage).map((key) => localStorage.getItem(key)).join()).not.toContain('"edited":true');
-    await enter();
-    expect(starts()).toEqual([expect.objectContaining({ id: 'start', text: 'Fix #1 without the trace.' })]);
-    expect(starts()[0]).not.toHaveProperty('prompt');
-    page.close();
-  });
-
-  it('shows the chevron for a one-line prompt its line cuts, and puts the prompt on a line of its own where the playbook name takes more than its share', async () => {
-    const { page, source } = start();
-
-    pending = { prompt: '/build 1 --with every option there is' };
-    widths((element) =>
-      element.classList.contains('start-strip-first')
-        ? { clientWidth: 80, scrollWidth: 240 }
-        : element.classList.contains('start-strip-head')
-          ? { clientWidth: 96 }
-          : element.classList.contains('start-strip-line')
-          ? { clientWidth: 300 }
-          : element.classList.contains('bar-dropdown-label')
-            ? { clientWidth: 100, scrollWidth: 260 }
-            : element.classList.contains('start-chip')
-              ? { offsetWidth: 130 }
-              : {},
-    );
-    await open(source);
-    expect(root.querySelector('#note .start-strip-line')?.classList.contains('wraps')).toBe(true);
-    await click('#note [data-action="start-prompt-toggle"]');
-    expect(root.querySelector('#note .start-strip-body')?.textContent).toBe('/build 1 --with every option there is');
-    page.close();
-  });
-
-  it('measures the line again on a resize: the chevron goes once the prompt fits without it, and comes back once it does not', async () => {
-    // The strip's line's observers, which a resize calls.
-    const resized: Array<() => void> = [];
-    let head = 150;
-
-    vi.stubGlobal('ResizeObserver', class {
-      constructor(private readonly changed: () => void) {}
-      observe(target: Element): void {
-        if (target.classList.contains('start-strip-line')) resized.push(this.changed);
-      }
-      unobserve(): void {}
-      disconnect(): void {}
-    });
-    const { page, source } = start();
-    const resize = async (width: number) => {
-      head = width;
-      act(() => resized.forEach((changed) => changed()));
-      await flush();
-    };
-    const chevron = () => root.querySelector('#note [data-action="start-prompt-toggle"]') !== null;
-
-    pending = { prompt: '/build 1 --all' };
-    // The text is 200 wide; the chevron, while it shows, takes 16 px of the head.
-    widths((element) => (element.classList.contains('start-strip-first') ? { clientWidth: element.parentElement?.tagName === 'BUTTON' ? head - 16 : head, scrollWidth: 200 } : element.classList.contains('start-strip-head') ? { clientWidth: head } : {}));
-    await open(source);
-    expect(chevron()).toBe(true);
-    await resize(200);
-    expect([chevron(), root.querySelector('#note .start-strip-head.static')?.textContent]).toEqual([false, '/build 1 --all']);
-    await resize(199);
-    expect(chevron()).toBe(true);
-    page.close();
-    vi.unstubAllGlobals();
-  });
-
-  it('shows the one playbook there is to run as its name, with no chip', async () => {
+  it('shows the one playbook there is to run as its name in the chips, with no chip', async () => {
     const { page, source } = start();
 
     pending = { playbooks: [{ name: 'dev:build', runAs: { harness: 'claude' } }] };
     await open(source);
-    expect([root.querySelector('#note .start-playbook-plain')?.textContent, root.querySelector('[data-action="start-playbook"]')]).toEqual(['dev:build', null]);
+    expect([root.querySelector('#composer .draft-chips .start-playbook-plain')?.textContent, root.querySelector('[data-action="start-playbook"]')]).toEqual(['dev:build', null]);
     page.close();
   });
 
@@ -405,11 +515,11 @@ describe("a not-started work item's start draft", () => {
     page.close();
   });
 
-  it("puts an ad-hoc work item's prompt in the box with no strip, and starts nothing while it is empty", async () => {
+  it("puts an ad-hoc work item's prompt in the box with no Playbook chip, and starts nothing while it is empty", async () => {
     const { page, source } = start();
 
     await open(source, { playbook: 'ad-hoc', standIn: true, adhocPrompt: 'Write hello.txt' });
-    expect([box().value, root.querySelector('#note .start-strip')]).toEqual(['Write hello.txt', null]);
+    expect([box().value, root.querySelector('#note .start-strip'), root.querySelector('[data-action="start-playbook"], .start-playbook-plain')]).toEqual(['Write hello.txt', null, null]);
     await type('');
     await enter();
     expect([starts(), button().disabled, root.querySelector('#note .start-note')?.textContent]).toEqual([[], true, 'The prompt is empty.']);
@@ -419,44 +529,35 @@ describe("a not-started work item's start draft", () => {
     page.close();
   });
 
-  it("keeps the Prompt strip's line in place and an ad-hoc draft's model chip quiet while the start draft is read", async () => {
+  it("keeps an ad-hoc draft's model chip quiet while the start draft is read", async () => {
     let release!: () => void;
 
     draftWait = new Promise<void>((resolve) => (release = resolve));
     const { page, source } = start();
     const model = () => root.querySelector('#composer [data-action="model-picker"]')?.textContent ?? null;
 
-    await open(source);
-    // The line's span stays mounted, empty, so Edit prompt does not move when the prompt arrives.
-    expect(root.querySelector('#note .start-strip-text')?.textContent).toBe('');
-    release();
-    await flush();
-    expect(root.querySelector('#note .start-strip')?.textContent).toBe('dev:buildBuild #1.');
-    page.close();
-
-    draftWait = new Promise<void>((resolve) => (release = resolve));
-    const second = start();
-
-    await open(second.source, { playbook: 'ad-hoc', standIn: true, adhocPrompt: 'Write hello.txt' });
+    await open(source, { playbook: 'ad-hoc', standIn: true, adhocPrompt: 'Write hello.txt' });
     // The harness list is in, but the ad-hoc draft's model is not known until its start draft answers.
     expect(posts.some((one) => one.url.endsWith('/harnesses'))).toBe(true);
     expect(model()).not.toBe('Choose a model');
     release();
     await flush();
     expect(model()).not.toBe('Choose a model');
-    second.page.close();
+    page.close();
   });
 
-  it("shows a changed draft that is out of view instead of starting it from the header, and offers Start with options… in the row's menu", async () => {
+  it("shows a changed draft that is out of view instead of starting it from the header, and starts an untouched one at once", async () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
 
     const { page, source } = start();
 
     await open(source);
+    // Untouched, the header's Start starts it as shown.
+    expect(root.querySelector('.row-main')?.textContent).toBe('Start');
     await type('Mind the cache.');
     await click('#detail .panel-max');
-    expect(root.classList.contains('maximized')).toBe(true);
+    expect([root.classList.contains('maximized'), root.classList.contains('launch-open')]).toEqual([true, false]);
     expect(root.querySelector('.row-main')?.textContent).toBe('Start…');
     await click('.row-main');
     expect(starts()).toEqual([]);
@@ -467,7 +568,7 @@ describe("a not-started work item's start draft", () => {
     await click('button.actions');
     expect([...root.querySelectorAll('.actions-menu .menu-row .title')].map((one) => one.textContent).slice(0, 2)).toEqual(['Start', 'Start with options…']);
     await click('.actions-menu [data-id="start"]');
-    expect(starts()).toEqual([expect.objectContaining({ id: 'start', text: 'Mind the cache.' })]);
+    expect(starts()).toEqual([expect.objectContaining({ id: 'start', prompt: 'Mind the cache.' })]);
     page.close();
   });
 
@@ -482,20 +583,20 @@ describe("a not-started work item's start draft", () => {
     await click('.conversation-head .actions, [data-action="actions"]');
     await click('.actions-menu [data-id="change-start"]');
     // Seeded from the work item: its guidance in the box, its model in the composer's chip; no Environment chip.
-    expect([box().value, button().textContent, root.querySelector('#composer .composer-controls [data-action="model-picker"]')?.textContent, root.querySelector('#composer [data-action="start-environment"]')]).toEqual([
+    expect([box().value, box().placeholder, button().textContent, root.querySelector('#composer .composer-controls [data-action="model-picker"]')?.textContent, root.querySelector('#composer [data-action="start-environment"]')]).toEqual([
       'Be brief.',
+      'Guidance for the session (optional)',
       'Save',
       expect.stringContaining('Sonnet 9'),
       null,
     ]);
-    // The note says why it waits; its strip holds the Playbook chip and the prompt, with no Edit prompt, as Save takes no edited prompt; the
-    // row above the composer only Cancel.
+    // The note says why it waits, and the prompt it runs shows above the composer, read-only, as Save keeps guidance alone; the chips' row
+    // holds the Playbook chip and Cancel.
     expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Waits: Claude is signed out.');
-    expect([...root.querySelectorAll('#note .start-strip button')].map((one) => one.getAttribute('data-action'))).toEqual(['start-playbook', 'start-prompt-toggle']);
-    expect([...root.querySelectorAll('#composer .draft-choices button')].map((one) => one.getAttribute('data-action'))).toEqual(['draft-cancel']);
-    await click('#note [data-action="start-playbook"]');
-    expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(['dev:buildnow', 'dev:fix']);
-    await click('.start-choice-menu [data-value="dev:fix"]');
+    expect([...root.querySelectorAll('#note .start-strip button')].map((one) => one.getAttribute('data-action'))).toEqual(['start-prompt-toggle']);
+    expect([...root.querySelectorAll('#composer .draft-choices button')].map((one) => one.getAttribute('data-action'))).toEqual(['start-playbook', 'draft-cancel']);
+    await playbook('dev:fix');
+    expect(root.querySelector('.dialog')).toBeNull();
     await type('');
     await click('#composer .send');
     expect(starts()).toEqual([{ pageKey: 'pk', scopeGen: 3, opId: expect.any(String), workItemId: 1, id: 'change-start', choice: 'dev:fix', text: '', model: { harness: 'claude', model: { id: 'sonnet-9' } }, mode: null }]);

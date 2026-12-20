@@ -277,9 +277,9 @@ describe('a page that reaches two environments', () => {
         ['start', 'Start in laptop'],
         ['start-options', 'Start with options…'],
       ]);
-      // The composer's start draft starts it there too, its button's tooltip naming where, its model chip read-only, its strip saying the
-      // Playbook chip naming the laptop's triage, which fills the prompt there.
-      expect([root.querySelector('#composer .send')?.textContent, root.querySelector<HTMLElement>('#composer .send')?.dataset['tip'], root.querySelector('#note .start-strip')?.textContent]).toEqual(['Start', 'Start in laptop (Enter)', 'Chosen by triage in laptoplaptop fills the prompt at start.']);
+      // The composer's start draft starts it there too, its button's tooltip naming where, its Playbook chip naming the laptop's triage, and its
+      // box taking guidance, as the laptop fills the prompt.
+      expect([root.querySelector('#composer .send')?.getAttribute('aria-label'), root.querySelector<HTMLElement>('#composer .send')?.dataset['tip'], root.querySelector('#composer [data-action="start-playbook"]')?.textContent, box.placeholder, root.querySelector('#note .start-strip')]).toEqual(['Start', 'Start in laptop (Enter)', expect.stringContaining('Chosen by triage in laptop'), 'laptop fills the prompt at start. Guidance (optional)', null]);
       await click('.actions-menu [data-id="start"]');
       await vi.waitFor(() => expect(starts()).toHaveLength(1));
 
@@ -313,6 +313,48 @@ describe('a page that reaches two environments', () => {
       expect([root.querySelector('.row-main'), root.querySelector('#note .start-note')?.textContent, starts()]).toEqual([null, expect.stringContaining('laptop did not answer'), [expect.anything(), expect.anything()]]);
       await click('#composer .draft-choices [data-action="draft-cancel"]');
       expect([root.querySelector('.row-main')?.textContent, starts().length]).toEqual(['Start in laptop', 2]);
+      page.close();
+    });
+
+    it('fills the box again when the start moves by itself, and holds edits for Replace whichever way it moved', async () => {
+      const { page, own, laptop } = await start();
+      const box = () => root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
+      const send = () => root.querySelector<HTMLButtonElement>('#composer .send')!;
+      const { workedIn: _laptop, ...here } = waiting;
+      const type = async (text: string) => {
+        act(() => {
+          box().value = text;
+          box().dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await rendered();
+      };
+
+      await both(own, laptop);
+      await click('#list .row[data-row="item:1"]');
+      await shows(own, 'Fix the cache');
+      // Last worked on the laptop, which fills the prompt: the box takes guidance.
+      expect([box().value, box().getAttribute('aria-label')]).toEqual(['', 'Guidance']);
+
+      // No longer last worked there, an untouched box takes this environment's prompt.
+      act(() => own.emit('list', { groups: [listGroup('unstarted', [here])] }));
+      await vi.waitFor(() => expect(box().value).toBe('Build the change.'));
+      expect(box().getAttribute('aria-label')).toBe('Prompt');
+
+      // Edited, a move back to the laptop holds Start until Replace, so the prompt never goes there as guidance.
+      await type('Build it my way.');
+      act(() => own.emit('list', { groups: [listGroup('unstarted', [waiting])] }));
+      await rendered();
+      expect([box().value, send().disabled, root.querySelector('#note .start-note .session-note-text')?.textContent]).toEqual(['Build it my way.', true, 'Your prompt was written for this environment; this starts on laptop.']);
+      await click('#note [data-action="start-prompt-replace"]');
+      expect([box().value, send().disabled]).toEqual(['', false]);
+
+      // Guidance typed for the laptop holds Start the same way when the start moves here.
+      await type('Mind the cache.');
+      act(() => own.emit('list', { groups: [listGroup('unstarted', [here])] }));
+      await rendered();
+      expect([box().value, send().disabled, root.querySelector('#note .start-note .session-note-text')?.textContent]).toEqual(['Mind the cache.', true, 'Your guidance was written for another environment; this starts here.']);
+      await click('#note [data-action="start-prompt-replace"]');
+      expect(box().value).toBe('Build the change.');
       page.close();
     });
 
@@ -355,7 +397,7 @@ describe('a page that reaches two environments', () => {
       ]);
       // Back in the managing environment, Start starts it there, and every Start says so.
       await click('.start-choice-menu [data-value="env-a"]');
-      expect([chip().textContent, root.querySelector('#composer .send')?.textContent, root.querySelector('.row-main')?.textContent]).toEqual(['This computer', 'Start', 'Start']);
+      expect([chip().textContent, root.querySelector('#composer .send')?.getAttribute('aria-label'), root.querySelector('.row-main')?.textContent]).toEqual(['This computer', 'Start', 'Start']);
 
       // A model that only this computer runs cannot start in the laptop, which does not offer its harness.
       await click('#composer [data-action="model-picker"]');
@@ -392,11 +434,11 @@ describe('a page that reaches two environments', () => {
       await rendered();
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');
-      expect(root.querySelector('#composer .send')?.textContent).toBe('Start');
+      expect(root.querySelector('#composer .send')?.getAttribute('aria-label')).toBe('Start');
       await click('#composer [data-action="start-environment"]');
       await click('.start-choice-menu [data-value="env-b"]');
       // The Environment chip names laptop; Start stays Start, its tooltip naming laptop.
-      expect([root.querySelector('#composer .draft-chips [data-action="start-environment"]')?.textContent, root.querySelector('#composer .send')?.textContent, root.querySelector<HTMLElement>('#composer .send')?.dataset['tip']]).toEqual(['laptop', 'Start', 'Start in laptop (Enter)']);
+      expect([root.querySelector('#composer .draft-chips [data-action="start-environment"]')?.textContent, root.querySelector('#composer .send')?.getAttribute('aria-label'), root.querySelector<HTMLElement>('#composer .send')?.dataset['tip']]).toEqual(['laptop', 'Start', 'Start in laptop (Enter)']);
 
       // Snoozed meanwhile, the ticket starts only here: the draft keeps laptop, says why, and Start stays off.
       act(() => own.emit('list', { groups: [listGroup('unstarted', [{ ...snoozed, onlyHere: 'It is snoozed' }])] }));
@@ -404,14 +446,14 @@ describe('a page that reaches two environments', () => {
 
       const send = () => root.querySelector<HTMLButtonElement>('#composer .send')!;
 
-      expect([send().textContent, send().disabled, root.querySelector('#note .start-note')?.textContent]).toEqual(['Start', true, expect.stringContaining('laptop cannot take this ticket now: It is snoozed. Choose another environment.')]);
+      expect([send().getAttribute('aria-label'), send().disabled, root.querySelector('#note .start-note')?.textContent]).toEqual(['Start', true, expect.stringContaining('laptop cannot take this ticket now: It is snoozed. Choose another environment.')]);
       await click('#composer [data-action="row-action"], .row-main');
       expect(posts.filter((one) => one.url.endsWith('/row-action') || one.url.endsWith('/start-ticket'))).toEqual([]);
       const lists = () => posts.filter((one) => one.url.endsWith('/harnesses') && !one.url.startsWith(LAPTOP)).length;
       const before = lists();
 
       await click('#note [data-action="start-environment-reset"]');
-      expect([send().textContent, send().disabled]).toEqual(['Start', false]);
+      expect([send().getAttribute('aria-label'), send().disabled]).toEqual(['Start', false]);
       // Back here, the draft reads this environment's harnesses again for its model chip.
       expect(lists()).toBe(before + 1);
       page.close();
@@ -430,13 +472,18 @@ describe('a page that reaches two environments', () => {
       await shows(own, 'Fix the cache');
       expect(root.querySelector('#composer [data-action="model-picker"]')?.getAttribute('data-tip')).toBe('laptop needs a newer Volant Code to choose a model.');
 
-      // A snoozed ticket starts only in its managing environment: nothing to choose, so no Environment chip.
+      // A snoozed ticket starts only in its managing environment: the Environment chip still lists the laptop, disabled with why.
       const { startElsewhere: _gone, ...snoozed } = waiting;
 
       act(() => own.emit('list', { groups: [listGroup('unstarted', [{ ...snoozed, onlyHere: 'It is snoozed' }])] }));
       await rendered();
 
-      expect([root.querySelector('#composer [data-action="start-environment"]'), root.querySelector('#composer .send')?.textContent]).toEqual([null, 'Start']);
+      expect([root.querySelector('#composer [data-action="start-environment"]')?.textContent, root.querySelector('#composer .send')?.getAttribute('aria-label')]).toEqual(['This computer', 'Start']);
+      await click('#composer [data-action="start-environment"]');
+      expect([...root.querySelectorAll<HTMLButtonElement>('.start-choice-menu .menu-row')].map((one) => [one.getAttribute('data-value'), one.disabled, one.textContent])).toEqual([
+        ['env-a', false, expect.stringContaining('This computer')],
+        ['env-b', true, expect.stringContaining('It is snoozed')],
+      ]);
       page.close();
     });
 
@@ -449,7 +496,7 @@ describe('a page that reaches two environments', () => {
       await shows(own, 'Fix the cache');
       expect(root.querySelector<HTMLButtonElement>('.row-main')!.dataset['tip']).toBe('Start');
       expect((await menu()).map(([id]) => id)).toEqual(['start', 'start-options']);
-      expect(root.querySelector('#composer .send')?.textContent).toBe('Start');
+      expect(root.querySelector('#composer .send')?.getAttribute('aria-label')).toBe('Start');
       page.close();
     });
   });

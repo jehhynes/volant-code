@@ -49,8 +49,8 @@ describe('where a row of the managing environment may start its ticket', () => {
     expect(startTargets(row(), 'desk', 'acme', [desk, environment('laptop', { capabilities: ['notice', 'start-elsewhere', 'start-choice'] }), environment('tower')])?.choosing).toEqual(['laptop']);
   });
 
-  it("keeps the ticket in its managing environment with the ticket's or the project's reason", () => {
-    expect(startTargets(listRow(1, { onlyHere: 'It is snoozed' }), 'desk', 'acme', [desk, laptop])).toMatchObject({ default: at(desk, true), places: [at(desk, true)], refused: [], only: 'It is snoozed' });
+  it("keeps the ticket in its managing environment with the ticket's or the project's reason, which each other environment shows", () => {
+    expect(startTargets(listRow(1, { onlyHere: 'It is snoozed' }), 'desk', 'acme', [desk, laptop])).toMatchObject({ default: at(desk, true), places: [at(desk, true)], refused: [{ id: 'laptop', name: 'laptop', reason: 'It is snoozed' }], only: 'It is snoozed' });
     expect(startTargets(listRow(1), 'desk', 'acme', [desk, laptop])?.only).toBe('Its source cannot start it elsewhere');
     expect(startTargets(row(), 'desk', 'acme', [desk, environment('laptop', { managedBy: null })])?.only).toBe('laptop does not name the managing environment');
     expect(startTargets(row(), 'desk', 'acme', [environment('desk', { managedBy: null }), laptop])?.only).toBe('desk does not name the managing environment');

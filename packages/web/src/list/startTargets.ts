@@ -74,7 +74,8 @@ export function startTargets(row: Pick<PageRow, 'workItemId' | 'startElsewhere' 
     one.id === null || !one.connected ? 'Offline' : !one.capabilities.includes(START_ELSEWHERE) ? 'Needs a newer Volant Code' : !looksUp(one.header, elsewhere!, project) ? `Cannot look up ${elsewhere!.source} tickets` : null;
   const peers = only === null ? others.filter((one) => why(one) === null) : [];
   const places = [place(managing), ...peers.map(place)];
-  const refused = only === null ? others.flatMap((one) => ((reason) => (reason === null ? [] : [{ id: one.id ?? one.address, name: one.name, reason }]))(why(one))) : [];
+  // Every other environment of the project shows in the Environment chip, the ones that cannot take the ticket disabled with why.
+  const refused = others.flatMap((one) => ((reason) => (reason === null ? [] : [{ id: one.id ?? one.address, name: one.name, reason }]))(only ?? why(one)));
   const chosen = places.find((one) => !one.managing && one.id === row.workedIn) ?? places[0]!;
 
   return { project, default: chosen, places, refused, only, choosing: peers.filter((one) => one.capabilities.includes(START_CHOICE)).map((one) => one.id!) };

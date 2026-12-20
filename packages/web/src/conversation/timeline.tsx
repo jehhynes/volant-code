@@ -4,6 +4,7 @@ import { Component } from 'preact';
 import type { ComponentChild, ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { handlersContext } from '../shell/handlersContext.js';
+import { LaunchStage } from '../shell/launchStage.js';
 import { CopyButton } from '../shell/copyButton.js';
 import { deliveryMark, HoverTime, MetaLine, StampTime, stamped, voiceMark } from './messageMeta.js';
 import { Going, PermissionCardView, ServerRequestView } from './permissionCard.js';
@@ -574,7 +575,8 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   }
 
   if (state.session === null) {
-    return <p class={state.start == null ? 'empty' : 'empty start-summary'}>{state.start ?? 'No session yet.'}</p>;
+    // A not-started work item's Agent tab is the New session screen's stage over its start draft.
+    return state.start == null ? <p class="empty">No session yet.</p> : <LaunchStage title={state.start} />;
   }
 
   const entries = timeline(state.items, state.artifacts, shownSpans(state));

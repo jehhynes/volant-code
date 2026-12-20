@@ -111,7 +111,7 @@ export interface PageTreeOwners {
   readonly kinds: readonly TabKind[];
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
   readonly tabs: Pick<TabCommands, 'pickNamed'>;
-  readonly composer: Pick<ComposerFeature, 'Shows' | 'LeaveAsk' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'dictating' | 'hidden' | 'subscribe'>;
+  readonly composer: Pick<ComposerFeature, 'Shows' | 'LeaveAsk' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'dictating' | 'hidden' | 'subscribe' | 'start'>;
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'boxed' | 'enabledOnTouch' | 'subscribe'>;
   readonly resuming: Pick<Resume, 'resume' | 'resuming' | 'stop'>;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
@@ -470,7 +470,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ['mobile-alerts', owners.holdTalk.enabledOnTouch()],
       ['hold-talk-box', owners.holdTalk.boxed()],
       ['work-item-open', view === null && layout.workItemOpen()],
-      ['new-session-open', view === null && owners.cover.shown() && owners.cover.pool() === null],
+      // New session, a pool ticket's start and a not-started work item's Agent tab draw the New session screen (newSession.css).
+      ['launch-open', view === null && (owners.cover.shown() || (pending === null && choice.main().id === 'conversation' && !composer.hidden() && composer.start?.summary() != null))],
     ];
 
     useLayoutEffect(() => {
