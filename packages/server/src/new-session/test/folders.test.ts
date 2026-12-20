@@ -1,7 +1,7 @@
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { allowedFolder, canonicalFolder } from '../folders.js';
+import { allowedFolder, canonicalFolder, remoteNewFolder } from '../folders.js';
 import { useTempDir, dir } from '../../conversation/test/conversationFixtures.js';
 
 useTempDir();
@@ -69,5 +69,53 @@ describe('allowedFolder', () => {
     expect(allowedFolder(lower, [repo])).toEqual(distinct ? { error: expect.any(String) } : { folder: canonicalFolder(repo) });
     expect(allowedFolder(join(dir, 'a', 'b'), [slashed])).toHaveProperty('error');
     expect(allowedFolder(slashed, [slashed])).toEqual({ folder: canonicalFolder(slashed) });
+  });
+});
+
+describe('remoteNewFolder', () => {
+  it("takes exactly a repository or an open work item's worktree, by real path, never a folder inside one, a link out, a relative path or another folder", () => {
+    const repo = join(dir, 'Repo');
+    const tree = join(dir, 'Repo.worktrees', 'fix');
+    const other = join(dir, 'Other');
+
+    mkdirSync(join(repo, 'src'), { recursive: true });
+    mkdirSync(tree, { recursive: true });
+    mkdirSync(other);
+    symlinkSync(repo, join(dir, 'repo-link'), 'junction');
+    symlinkSync(other, join(repo, 'out'), 'junction');
+
+    const roots = { repos: [{ name: 'acme/app', folder: repo }], worktrees: [tree] };
+    const refused = (typed: string) => ({ refused: `${typed} is not a repository of project acme on this environment, or a worktree of one of its open work items.` });
+
+    expect(remoteNewFolder(repo, roots, 'acme')).toEqual({ folder: canonicalFolder(repo) });
+    expect(remoteNewFolder(join(dir, 'repo-link'), roots, 'acme')).toEqual({ folder: canonicalFolder(repo) });
+    expect(remoteNewFolder(tree, roots, 'acme')).toEqual({ folder: canonicalFolder(tree) });
+
+    for (const typed of [join(repo, 'src'), join(repo, 'out'), other, 'Repo', join(dir, 'missing')]) {
+      expect(remoteNewFolder(typed, roots, 'acme')).toEqual(refused(typed));
+    }
+  });
+
+  it('refuses a folder whose name differs from a repository only in case, on a file system that holds both', () => {
+    const repo = join(dir, 'App');
+    const sibling = join(dir, 'app');
+
+    mkdirSync(repo);
+
+    try {
+      mkdirSync(sibling);
+    } catch {
+      return; // A case-insensitive file system holds one folder for both names.
+    }
+
+    expect(remoteNewFolder(sibling, { repos: [{ name: 'acme/app', folder: repo }], worktrees: [] }, 'acme')).toEqual({ refused: `${sibling} is not a repository of project acme on this environment, or a worktree of one of its open work items.` });
+  });
+
+  it('goes to the first repository whose folder exists when none is named, and refuses when none does', () => {
+    const repo = join(dir, 'Second');
+
+    mkdirSync(repo);
+    expect(remoteNewFolder(undefined, { repos: [{ name: 'acme/gone', folder: join(dir, 'gone') }, { name: 'acme/app', folder: repo }], worktrees: [] }, 'acme')).toEqual({ folder: canonicalFolder(repo) });
+    expect(remoteNewFolder(undefined, { repos: [{ name: 'acme/gone', folder: join(dir, 'gone') }], worktrees: [] }, 'acme')).toEqual({ refused: 'No repository of project acme exists on this environment; give --folder.' });
   });
 });

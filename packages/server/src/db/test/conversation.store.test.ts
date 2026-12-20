@@ -404,6 +404,6 @@ describe('conversation store', () => {
     old.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
     old.close();
     // The refusal is the one Store.open gives (store.test.ts).
-    expect(() => Store.openReadOnly(path)).toThrow(/^The database is schema version 157, and this build needs version 156\. A newer build wrote it/);
+    expect(() => Store.openReadOnly(path)).toThrow(/^The database is schema version 158, and this build needs version 157\. A newer build wrote it/);
   });
 });

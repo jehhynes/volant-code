@@ -760,7 +760,7 @@ describe('the list header', () => {
   it("closes Pair an environment…'s panel on the server's environment-paired event, its code used up, and lists the new environment", async () => {
     const { page, source } = start();
     const now = Date.now();
-    const laptop = { environment: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'laptop.tail.ts.net', pairedAt: now, usedAt: now, takesMessages: false };
+    const laptop = { environment: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'laptop.tail.ts.net', pairedAt: now, usedAt: now, takesMessages: false, takesWork: false };
 
     answers['/page-settings-check'] = { status: 200, body: { issues: [] } };
     answers['/page-settings-read'] = { status: 200, body: { settings: { path: 'C:/s.json', version: 'v1', value: {}, error: null }, harnesses: ['claude'], templateVariables: [], sourceKinds: ['github'], inUse: {}, enabled: {}, configDir: 'C:/c' } };

@@ -51,6 +51,25 @@ export function folderRootsOf(
   return { recent, repos: snapshot.repos, worktrees: [...new Set(snapshot.workItems.flatMap((item) => (item.status === 'done' ? [] : item.worktrees.map((worktree) => worktree.path))))].filter(exists) };
 }
 
+/**
+ * The folder a paired environment's `session new` runs in: `typed`, an absolute path that is exactly one of the project's repositories or
+ * worktrees here, both sides canonical, never a folder inside one; left out, the first repository whose folder exists; else why not.
+ */
+export function remoteNewFolder(typed: string | undefined, roots: Pick<FolderRoots, 'repos' | 'worktrees'>, project: string): { folder: string } | { refused: string } {
+  const allowed = [...roots.repos.map((repo) => repo.folder), ...roots.worktrees].flatMap((root) => canonicalFolder(root) ?? []);
+
+  if (typed === undefined) {
+    const first = roots.repos.map((repo) => canonicalFolder(repo.folder)).find((folder) => folder !== null);
+
+    return first === undefined ? { refused: `No repository of project ${project} exists on this environment; give --folder.` } : { folder: first };
+  }
+
+  const folder = isAbsolute(typed) ? canonicalFolder(typed) : null;
+
+  // Exact real paths: `sameSessionFolder` folds case on macOS, where a case-sensitive volume can hold two folders it would call one.
+  return folder !== null && allowed.includes(folder) ? { folder } : { refused: `${typed} is not a repository of project ${project} on this environment, or a worktree of one of its open work items.` };
+}
+
 /** The starting places of the New session form's folder list and the page's folder browser. */
 export interface FolderPlaces extends FolderRoots {
   /** On this computer's page only: the home folder, then each drive or the file system's root. */

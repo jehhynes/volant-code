@@ -28,8 +28,8 @@ export function alwaysLogged(event: FlowEvent): boolean {
 function actorOf(event: FlowEvent): Actor {
   const { type } = event;
 
-  // A session's `session new` makes a work item as the operator's New session does.
-  if (type === 'new-session' && event.by !== undefined) {
+  // A session's `session new`, here or on a paired environment, makes a work item as the operator's New session does.
+  if (type === 'new-session' && (event.by !== undefined || event.remote !== undefined)) {
     return 'session';
   }
 
@@ -166,7 +166,7 @@ export function recordFact(event: FlowEvent): RecordFact | null {
     case 'done-checked':
       return { type: 'done-check-read', attempt: event.attempt, ...('failed' in event ? { failed: event.failed } : { assigned: event.assigned }) };
     case 'new-session':
-      return { type: 'session-opened' };
+      return event.remote === undefined ? { type: 'session-opened' } : { type: 'session-opened', by: event.remote };
     case 'item-session':
       return { type: 'item-session-started' };
     case 'conversation-title':

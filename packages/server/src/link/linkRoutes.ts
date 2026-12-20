@@ -6,8 +6,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { PROTOCOL, protocolFit } from '@volant/shared/routes/pageRoutes';
 import type { Protocol } from '@volant/shared/routes/pageRoutes';
-import { LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE } from '@volant/shared/routes/linkRoutes';
-import type { LinkDevicesInput, LinkForgetInput, LinkPairCodeInput, LinkPairInput, LinkPluginInstallInput, LinkReleasePin, LinkSessionLine, LinkSessionListInput, LinkSessionMessageAnswer, LinkSessionMessageInput, NoticeAnswer, NoticeInput, RelayedDeviceState } from '@volant/shared/routes/linkRoutes';
+import { LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_SESSION_NEW } from '@volant/shared/routes/linkRoutes';
+import type { LinkDevicesInput, LinkForgetInput, LinkPairCodeInput, LinkPairInput, LinkPluginInstallInput, LinkReleasePin, LinkSessionLine, LinkSessionListInput, LinkSessionMessageAnswer, LinkSessionMessageInput, LinkSessionNewAnswer, LinkSessionNewInput, NoticeAnswer, NoticeInput, RelayedDeviceState } from '@volant/shared/routes/linkRoutes';
 import type { AssignmentLookup } from '@volant/domain/contract/source';
 import type { Schema } from '@volant/shared/routes/schema';
 import { linkProof, otherMachine } from '../access/linkAccess.js';
@@ -62,6 +62,8 @@ export interface LinkRoutesDeps {
   sessionList(project: string): { sessions: LinkSessionLine[] } | { refused: string };
   /** Delivers a message from session `input.from` of the paired environment `peer` on `machine` (`SessionCommands.peerMessage`), or why not. */
   sessionMessage(peer: string, machine: string, input: Omit<LinkSessionMessageInput, 'token' | 'protocol'>): LinkSessionMessageAnswer | { refused: string };
+  /** Makes a session work item for session `input.from` of the paired environment `peer` on `machine` (`SessionCommands.peerNew`), or why not. */
+  sessionNew(peer: string, machine: string, input: Omit<LinkSessionNewInput, 'token' | 'protocol'>): LinkSessionNewAnswer | { refused: string };
   /** How sessions here name the paired environment `peer`'s machine, so a reply to `<machine>:<session>` finds it (`LinkSender.machineName`). */
   machineName(peer: string): string;
   log(line: string): void;
@@ -88,7 +90,7 @@ export const shortName = (host: string): string => host.split('.')[0] ?? host;
 /**
  * The link routes. Each call is admitted by `linkCaller` before its body counts: through `tailscale serve`, from another machine of the
  * tailnet that Tailscale names. Pairing uses up a link code; the challenge answers only the machine a pairing was made with; the notice, the
- * pairing code, the device check, the session list and message and the forget take the pairing's token from that machine, and their sender is the pairing's, never the
+ * pairing code, the device check, the session list, message and new work item and the forget take the pairing's token from that machine, and their sender is the pairing's, never the
  * message's.
  */
 export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMessage, response: ServerResponse, path: string): void } {
@@ -300,33 +302,35 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
   };
 
   /**
-   * The pairing a session list or message comes through, once its caller names `session-message` and this environment's operator let that
-   * pairing's sessions message sessions here; or the refusal to answer.
+   * The pairing a session list or message (`messages`) or a new work item (`work`) comes through, once its caller names the capability and this
+   * environment's operator let that pairing's sessions do it here; or the refusal to answer.
    */
-  const messaging = (caller: LinkCallerIdentity, token: string, protocol: Protocol): LinkPair | LinkReply => {
+  const sessionsMay = (caller: LinkCallerIdentity, token: string, protocol: Protocol, what: 'messages' | 'work'): LinkPair | LinkReply => {
     const pairing = held(token, caller);
 
     if (!('peer' in pairing)) {
       return pairing;
     }
 
-    const unfit = incompatible(PROTOCOL, protocol, caller.machine) ?? (protocol.capabilities.includes('session-message') ? null : `${shortName(caller.machine)} does not message sessions on other environments. Update Volant Code on ${shortName(caller.machine)}.`);
+    const there = shortName(caller.machine);
+    const [capability, doing] = what === 'messages' ? ['session-message', 'message sessions'] : ['session-new', 'start work items'];
+    const unfit = incompatible(PROTOCOL, protocol, caller.machine) ?? (protocol.capabilities.includes(capability) ? null : `${there} does not ${doing} on other environments. Update Volant Code on ${there}.`);
 
     if (unfit !== null) {
       return refusal(409, unfit, REFUSAL.incompatible);
     }
 
-    if (!pairing.takesMessages) {
+    if (!(what === 'messages' ? pairing.takesMessages : pairing.takesWork)) {
       const here = shortName(caller.host);
 
-      return refusal(403, `Sessions on ${shortName(pairing.machine)} may not message sessions on ${here}. Turn it on for ${shortName(pairing.machine)} in Settings › Devices on ${here}.`);
+      return refusal(403, `Sessions on ${shortName(pairing.machine)} may not ${doing} on ${here}. Turn it on for ${shortName(pairing.machine)} in Settings › Devices on ${here}.`);
     }
 
     return pairing;
   };
 
   const sessionList = (caller: LinkCallerIdentity, input: LinkSessionListInput): LinkReply => {
-    const pairing = messaging(caller, input.token, input.protocol);
+    const pairing = sessionsMay(caller, input.token, input.protocol, 'messages');
 
     if (!('peer' in pairing)) {
       return pairing;
@@ -338,7 +342,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
   };
 
   const sessionMessage = (caller: LinkCallerIdentity, input: LinkSessionMessageInput): LinkReply => {
-    const pairing = messaging(caller, input.token, input.protocol);
+    const pairing = sessionsMay(caller, input.token, input.protocol, 'messages');
 
     if (!('peer' in pairing)) {
       return pairing;
@@ -347,6 +351,20 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     const { token: _token, protocol: _protocol, ...message } = input;
     const answer = deps.sessionMessage(pairing.peer, deps.machineName(pairing.peer), message);
 
+    return 'refused' in answer ? refusal(409, answer.refused) : { status: 200, body: answer };
+  };
+
+  const sessionNew = (caller: LinkCallerIdentity, input: LinkSessionNewInput): LinkReply => {
+    const pairing = sessionsMay(caller, input.token, input.protocol, 'work');
+
+    if (!('peer' in pairing)) {
+      return pairing;
+    }
+
+    const { token: _token, protocol: _protocol, ...request } = input;
+    const answer = deps.sessionNew(pairing.peer, deps.machineName(pairing.peer), request);
+
+    deps.log(`link: ${caller.machine}'s session ${input.from.session} asked for a work item here: ${'refused' in answer ? `refused, ${answer.refused}` : answer.outcome}`);
     return 'refused' in answer ? refusal(409, answer.refused) : { status: 200, body: answer };
   };
 
@@ -366,7 +384,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
 
   return {
     answer(request, response, path) {
-      const route = [LINK_PAIR, LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR_CODE, LINK_DEVICES, LINK_FORGET, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE].find((one) => one.path === path) ?? null;
+      const route = [LINK_PAIR, LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR_CODE, LINK_DEVICES, LINK_FORGET, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_SESSION_NEW].find((one) => one.path === path) ?? null;
 
       if (request.method !== 'POST' || route === null) {
         request.resume();
@@ -428,6 +446,12 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
             const input = LINK_SESSION_MESSAGE.input.parse(body);
 
             return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : sessionMessage(caller, input.value);
+          }
+
+          if (route === LINK_SESSION_NEW) {
+            const input = LINK_SESSION_NEW.input.parse(body);
+
+            return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : sessionNew(caller, input.value);
           }
 
           if (route === LINK_DEVICES) {

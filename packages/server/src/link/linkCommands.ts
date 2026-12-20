@@ -3,7 +3,7 @@
 // one is paired with.
 import { PAGE_PAIR_CODE } from '@volant/shared/routes/pageRoutes';
 import type { RefusalCode } from '@volant/shared/routes/route';
-import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINK_TAKE_MESSAGES, LINKS } from '@volant/shared/routes/linkRoutes';
+import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINK_TAKE_MESSAGES, LINK_TAKE_WORK, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinksView } from '@volant/shared/routes/linkRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
@@ -15,7 +15,7 @@ import type { LinkSender } from './linkSender.js';
 
 export interface LinkCommandsDeps {
   access: LinkAccess;
-  sender: Pick<LinkSender, 'pairAt' | 'forget' | 'paired' | 'pairCode' | 'takeMessages'>;
+  sender: Pick<LinkSender, 'pairAt' | 'forget' | 'paired' | 'pairCode' | 'takeMessages' | 'takeWork'>;
   remote(): RemoteAccess;
   /** The sign-in a page key's stream opened with, by its stored key; null for none. */
   signInOf(key: string): string | null;
@@ -64,6 +64,11 @@ export function linkCommands({ access, sender, remote, signInOf, relayedThrough 
     }),
     handleRoute(LINK_TAKE_MESSAGES, async ({ environment, on }) => {
       const refused = sender.takeMessages(environment, on);
+
+      return refused === null ? links() : { status: 409, body: { error: refused } };
+    }),
+    handleRoute(LINK_TAKE_WORK, async ({ environment, on }) => {
+      const refused = sender.takeWork(environment, on);
 
       return refused === null ? links() : { status: 409, body: { error: refused } };
     }),

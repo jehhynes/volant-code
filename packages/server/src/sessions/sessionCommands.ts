@@ -7,7 +7,7 @@ import { otherLine, parentLine, VOLANT_LINE } from '@volant/domain/conversation/
 import type { SessionVerb } from '@volant/domain/transitions/sessionCommands';
 import { CHILD_START, NEW_ITEM_START, SESSION_LIST, SESSION_SEND, SESSION_STOP } from '@volant/shared/routes/controlRoutes';
 import type { AnswerBy, ChildStart, NewItemStart, SendOutcome, SessionCaller, SessionList, SessionSend, SessionStop } from '@volant/shared/routes/controlRoutes';
-import type { LinkSessionLine, LinkSessionMessageAnswer, LinkSessionMessageInput } from '@volant/shared/routes/linkRoutes';
+import type { LinkSessionLine, LinkSessionMessageAnswer, LinkSessionMessageInput, LinkSessionNewAnswer, LinkSessionNewInput } from '@volant/shared/routes/linkRoutes';
 import type { MessageSender } from '@volant/domain/conversation/conversation';
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
 import type { FlowEvent, FlowResult } from '../flow/flow.js';
@@ -65,6 +65,12 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   peers: Pick<LinkSender, 'named' | 'sessionList' | 'sessionMessage'>;
   /** Whether session `sessionId` received a message from session `peerSession` of the paired environment `environment` (`ConversationQueries.mayReply`). */
   mayReply(sessionId: string, environment: string, peerSession: string): boolean;
+  /** Lets session `sessionId` message session `peerSession` of the paired environment `environment` without the operator's Allow (`ConversationQueries.addReplyGrant`). */
+  addReplyGrant(sessionId: string, environment: string, peerSession: string): void;
+  /** The harnesses registered here, by ID. */
+  harnessIds(): string[];
+  /** The folder a paired environment's `session new` in project `project` runs in, `typed` or the project's first repository here (`remoteNewFolder`), or why not. */
+  remoteFolder(project: string, typed: string | undefined): { folder: string } | { refused: string };
   /** The messages held for the operator's Allow and the environments each work item may message. */
   approvals: Pick<MessageApprovalQueries, 'hold' | 'forSession' | 'all' | 'consume' | 'grant' | 'granted'>;
   /** Runs `fn` in one store transaction. */
@@ -405,6 +411,63 @@ export class SessionCommands {
 
     this.deps.send({ type: 'session-messaged', sessionId: target.id, sent: false, other, title: input.from.title });
     return { outcome: sent.queued ? 'queued' : 'sent', session: target.id, harness: this.deps.harnessLabel(target.harness), title: this.#title(target) };
+  }
+
+  /**
+   * A session work item of project `input.project` made for session `input.from` of the paired environment `peer` on `machine`, as its `session new`
+   * makes one here: in a registered, Ready harness and an allowed folder, checked before anything is made. Its session gets the message under
+   * the line that names the maker with its machine, its History names the maker, and the two sessions may message each other without an Allow.
+   */
+  peerNew(peer: string, machine: string, input: Omit<LinkSessionNewInput, 'token' | 'protocol'>): LinkSessionNewAnswer | { refused: string } {
+    const offered = this.deps.harnessIds();
+
+    if (!offered.includes(input.harness)) {
+      return { refused: `This environment has no harness ${input.harness}; it offers ${offered.join(', ')}.` };
+    }
+
+    const unready = this.deps.harnessRefusal(input.harness);
+
+    if (unready !== null) {
+      return { refused: `${unready} This environment offers ${offered.join(', ')}.` };
+    }
+
+    const place = this.deps.remoteFolder(input.project, input.folder);
+
+    if ('refused' in place) {
+      return place;
+    }
+
+    const text = redactCredentials(input.text);
+    const from = otherLine(input.from.harness, input.from.session, input.from.title, machine);
+    const result = this.deps.send({
+      type: 'new-session',
+      remote: `${input.from.harness} session ${input.from.session} on ${machine} (${input.from.title})`,
+      project: input.project,
+      repoRoot: place.folder,
+      harness: input.harness,
+      ...(input.title === undefined ? {} : { title: redactCredentials(input.title) }),
+      ...(input.model === undefined ? {} : { model: { id: input.model } }),
+      ...(input.effort === undefined ? {} : { effort: input.effort }),
+      ...(input.speed === undefined ? {} : { speed: input.speed }),
+      prompt: text,
+      attachPrompt: () => `${from}\n${text}`,
+    });
+
+    if (result.refused !== null || result.made === undefined) {
+      return { refused: result.refused ?? 'The work item was not made.' };
+    }
+
+    const item = this.deps.work.workItem(result.made.workItemId)!;
+    const title = shownTitle(item, this.deps.work.ticket(item.ticketId)!);
+    const id = result.made.sessionId;
+
+    if (id === undefined) {
+      return { outcome: 'blocked', title, reason: item.error ?? 'No session started.' };
+    }
+
+    this.deps.addReplyGrant(id, peer, input.from.session);
+    this.deps.send({ type: 'session-messaged', sessionId: id, sent: false, other: `${input.from.harness} session ${input.from.session} on ${machine}`, title: input.from.title });
+    return { outcome: 'made', session: id, harness: this.deps.harnessLabel(input.harness), title };
   }
 
   /** The title of the session's work item, as the page shows it. */

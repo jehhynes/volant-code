@@ -22,8 +22,8 @@ import { fetchPost, LinkSender, machineNameIn } from '../linkSender.js';
 import { listenHttp } from '../../routes/http.js';
 import { handleRoute } from '../../routes/routeHandler.js';
 import { PageAccess } from '../../access/pageAccess.js';
-import { LINK_CHALLENGE, LINK_CODE, LINK_DEVICES, LINK_FORGET, LINK_FORGET_ENVIRONMENT, LINK_INSTALL_MS, LINK_PAIR, LINK_PAIR_AT, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_TAKE_MESSAGES, LINKS } from '@volant/shared/routes/linkRoutes';
-import type { LinkReleasePin, LinkSessionMessageInput } from '@volant/shared/routes/linkRoutes';
+import { LINK_CHALLENGE, LINK_CODE, LINK_DEVICES, LINK_FORGET, LINK_FORGET_ENVIRONMENT, LINK_INSTALL_MS, LINK_PAIR, LINK_PAIR_AT, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_SESSION_NEW, LINK_TAKE_MESSAGES, LINK_TAKE_WORK, LINKS } from '@volant/shared/routes/linkRoutes';
+import type { LinkReleasePin, LinkSessionMessageInput, LinkSessionNewInput } from '@volant/shared/routes/linkRoutes';
 import { PAGE_PAIR_CODE } from '@volant/shared/routes/pageRoutes';
 import type { RouteHandler } from '../../routes/routeHandler.js';
 import type { RemoteAccess } from '../../access/pageAccess.js';
@@ -62,6 +62,7 @@ class Manager {
   /** The session lists and messages its sessions were asked for, with the pairing's environment and machine for a message. */
   readonly lists: string[] = [];
   readonly messages: [string, string, Omit<LinkSessionMessageInput, 'token' | 'protocol'>][] = [];
+  readonly news: [string, string, Omit<LinkSessionNewInput, 'token' | 'protocol'>][] = [];
   server: Server | null = null;
 
   async listen(): Promise<number> {
@@ -102,6 +103,10 @@ class Manager {
       sessionMessage: (peer, machine, input) => {
         this.messages.push([peer, machine, input]);
         return input.target === 's-50' ? { outcome: 'queued', session: 's-50', harness: 'Codex', title: 'Fix' } : { refused: `This environment has no session ${input.target}.` };
+      },
+      sessionNew: (peer, machine, input) => {
+        this.news.push([peer, machine, input]);
+        return input.project === 'acme' ? { outcome: 'made', session: 's-60', harness: 'Codex', title: 'Run the Linux build' } : { refused: `This environment does not run project ${input.project}.` };
       },
       machineName: (peer) => machineNameIn(this.h.store.link.pairs(this.id), peer),
       log: (line) => this.logged.push(line),
@@ -208,7 +213,7 @@ describe('pairing', () => {
     // Each side is bound to the other's machine: the laptop to the host it dialed, normalized; the desk to the caller whois named.
     expect([laptop.machine, desk.machine, laptop.secret]).toEqual(['desk.example.ts.net', 'laptop.example.ts.net', desk.secret]);
     expect([tokenHash(laptop.token), tokenHash(desk.token)]).toEqual([desk.tokenHash, laptop.tokenHash]);
-    expect(one.paired()).toEqual([{ environment: M_ID, machine: 'desk.example.ts.net', pairedAt: manager.h.now, usedAt: manager.h.now, takesMessages: false }]);
+    expect(one.paired()).toEqual([{ environment: M_ID, machine: 'desk.example.ts.net', pairedAt: manager.h.now, usedAt: manager.h.now, takesMessages: false, takesWork: false }]);
     // The desk's pages are told once, so the page showing the code closes it; a used code tells them nothing more.
     expect(await one.pairAt('desk.example.ts.net', code)).toMatch(/wrong or has expired/);
     expect(manager.pairedTold).toEqual([S_ID]);
@@ -562,8 +567,9 @@ describe('the link commands', () => {
     const code = ((await answer(handlers, LINK_CODE, {})) as { body: { code: string } }).body.code;
 
     expect(await answer(handlers, LINK_PAIR_AT, { address: DESK, code, manager: 'aaaaaaaa-0000-4000-8000-000000000001' })).toMatchObject({ status: 409, body: { error: expect.stringMatching(/^This is environment 6f0d/) } });
-    expect(await answer(handlers, LINK_PAIR_AT, { address: DESK, code, manager: M_ID })).toEqual({ status: 200, body: { paired: [{ environment: M_ID, machine: 'desk.example.ts.net', pairedAt: manager.h.now, usedAt: manager.h.now, takesMessages: false }] } });
+    expect(await answer(handlers, LINK_PAIR_AT, { address: DESK, code, manager: M_ID })).toEqual({ status: 200, body: { paired: [{ environment: M_ID, machine: 'desk.example.ts.net', pairedAt: manager.h.now, usedAt: manager.h.now, takesMessages: false, takesWork: false }] } });
     expect(await answer(handlers, LINK_TAKE_MESSAGES, { environment: M_ID, on: true })).toEqual({ status: 200, body: { paired: [expect.objectContaining({ environment: M_ID, takesMessages: true })] } });
+    expect(await answer(handlers, LINK_TAKE_WORK, { environment: M_ID, on: true })).toEqual({ status: 200, body: { paired: [expect.objectContaining({ environment: M_ID, takesMessages: true, takesWork: true })] } });
     expect(await answer(handlers, LINK_TAKE_MESSAGES, { environment: 'aaaaaaaa-0000-4000-8000-000000000001', on: true })).toEqual({ status: 409, body: { error: 'This environment holds no pairing with environment aaaaaaaa-0000-4000-8000-000000000001.' } });
     expect(await answer(handlers, LINKS, {})).toMatchObject({ body: { paired: [expect.objectContaining({ environment: M_ID })] } });
     expect(await answer(handlers, LINK_FORGET_ENVIRONMENT, { environment: M_ID })).toEqual({ status: 200, body: { paired: [] } });
@@ -993,6 +999,55 @@ describe('session lists and messages from a paired environment', () => {
     expect(deskRow()).toBeNull();
   });
 });
+describe('work items a paired environment\'s session makes here', () => {
+  let token: string;
+
+  beforeEach(async () => {
+    await paired();
+    token = laptopRow()!.token;
+  });
+
+  const NEW = { project: 'acme', from: { session: 's1', harness: 'Claude', title: 'Port the importer' }, harness: 'codex', text: 'Run the Linux build.' };
+  const post = (body: Record<string, unknown>, from?: string) => servePost(() => port, from === undefined ? {} : { 'X-Forwarded-For': from })(`${DESK}${LINK_SESSION_NEW.path}`, { token, protocol: PROTOCOL, ...body });
+  const OFF = 'Sessions on laptop may not start work items on desk. Turn it on for laptop in Settings › Devices on desk.';
+
+  it("is refused until this environment's operator lets that pairing's sessions start work items here, which the message switch does not do", async () => {
+    expect(await post(NEW)).toEqual({ status: 403, body: { error: OFF } });
+    manager.h.store.link.setTakesMessages(M_ID, S_ID, true);
+    expect(await post(NEW)).toEqual({ status: 403, body: { error: OFF } });
+    expect(manager.news).toEqual([]);
+
+    manager.h.store.link.setTakesWork(M_ID, S_ID, true);
+    manager.h.store.link.setTakesMessages(M_ID, S_ID, false);
+
+    // The maker is the pairing's environment and machine, never the request's.
+    expect(await post({ ...NEW, title: 'Linux build', folder: 'D:/git/app' })).toEqual({ status: 200, body: { outcome: 'made', session: 's-60', harness: 'Codex', title: 'Run the Linux build' } });
+    expect(manager.news).toEqual([[S_ID, 'laptop', { ...NEW, title: 'Linux build', folder: 'D:/git/app' }]]);
+    expect(await post({ ...NEW, project: 'globex' })).toEqual({ status: 409, body: { error: 'This environment does not run project globex.' } });
+    expect(manager.logged.slice(-2)).toEqual(["link: laptop.example.ts.net's session s1 asked for a work item here: made", "link: laptop.example.ts.net's session s1 asked for a work item here: refused, This environment does not run project globex."]);
+  });
+
+  it('is refused with an unknown token, from another machine, from a build without session-new, and with a message over the limit', async () => {
+    manager.h.store.link.setTakesWork(M_ID, S_ID, true);
+
+    expect(await post({ ...NEW, token: 'ab'.repeat(32) })).toMatchObject({ status: 401, body: { code: 'link-revoked' } });
+    expect(await post(NEW, '100.64.0.3')).toEqual({ status: 403, body: { error: OTHER_MACHINE } });
+    expect(await post({ ...NEW, protocol: { ...PROTOCOL, capabilities: PROTOCOL.capabilities.filter((one) => one !== 'session-new') } })).toEqual({
+      status: 409,
+      body: { code: 'incompatible', error: 'laptop does not start work items on other environments. Update Volant Code on laptop.' },
+    });
+    expect(await post({ ...NEW, text: 'x'.repeat(10_001) })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+    expect(await post({ ...NEW, harness: undefined })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+    expect(manager.news).toEqual([]);
+  });
+
+  it('starts off for a new pairing, which replaces the old one', async () => {
+    manager.h.store.link.setTakesWork(M_ID, S_ID, true);
+    await paired();
+    expect(deskRow()!.takesWork).toBe(false);
+  });
+});
+
 describe('listing and messaging sessions on a paired environment, from the sending side', () => {
   const MESSAGE = { project: 'acme', from: { session: 's1', harness: 'Claude', title: 'Port the importer' }, target: 's-50', text: 'Run the Linux tests.' };
   const later = () => manager.h.now + 9_000;

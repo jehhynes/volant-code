@@ -674,7 +674,7 @@ describe('Settings on the web page', () => {
 
   it('lists the paired environments on Devices in one list, pairs from one panel either way, and forgets one', async () => {
     const now = Date.now();
-    const laptop = { environment: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'laptop.tail.ts.net', pairedAt: now, usedAt: now, takesMessages: false };
+    const laptop = { environment: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'laptop.tail.ts.net', pairedAt: now, usedAt: now, takesMessages: false, takesWork: false };
 
     answers['page-devices'] = { status: 200, body: { devices: [] } };
     answers['links'] = { status: 200, body: { paired: [laptop] } };
@@ -727,7 +727,7 @@ describe('Settings on the web page', () => {
     expect([panel(), host.querySelector('.settings-page') !== null]).toEqual([null, true]);
 
     // The other half pairs this one with another by its address and code.
-    const desktop = { environment: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', machine: 'desktop.tail.ts.net', pairedAt: now, usedAt: now, takesMessages: false };
+    const desktop = { environment: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', machine: 'desktop.tail.ts.net', pairedAt: now, usedAt: now, takesMessages: false, takesWork: false };
 
     buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
     await settle();
@@ -782,7 +782,7 @@ describe('Settings on the web page', () => {
     await settle();
     expect(host.querySelector('[data-key="pair-panel"] .pair-code')?.textContent).toBe('WXYZ-2345');
 
-    answers['links'] = { status: 200, body: { paired: [{ environment: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'laptop.tail.ts.net', pairedAt: now, usedAt: now, takesMessages: false }] } };
+    answers['links'] = { status: 200, body: { paired: [{ environment: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'laptop.tail.ts.net', pairedAt: now, usedAt: now, takesMessages: false, takesWork: false }] } };
     pane.environmentPaired();
     await settle();
     expect(host.querySelector('[data-key="pair-panel"]')).toBeNull();

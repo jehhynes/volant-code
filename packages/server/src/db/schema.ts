@@ -536,6 +536,8 @@ export const MIGRATIONS: readonly string[] = [
   UPDATE events SET type = replace(type, '-cancelled', '-canceled') WHERE type IN ('triage-cancelled', 'release-cancelled');
   UPDATE events SET fact = json_set(fact, '$.type', replace(json_extract(fact, '$.type'), '-cancelled', '-canceled'))
     WHERE json_extract(fact, '$.type') IN ('triage-cancelled', 'release-cancelled');`,
+  // 157: whether the paired environment's sessions may start work items here; off until the operator turns it on.
+  'ALTER TABLE linkPairs ADD COLUMN takesWork INTEGER NOT NULL DEFAULT 0;',
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -1002,6 +1004,7 @@ export const SCHEMA = `
     pairedAt INTEGER NOT NULL,
     usedAt INTEGER NOT NULL,
     takesMessages INTEGER NOT NULL DEFAULT 0,
+    takesWork INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (self, peer),
     UNIQUE (self, tokenHash)
   );

@@ -38,7 +38,8 @@ export type RecordFact =
   | { type: 'release-canceled' }
   /** A done report's second read: whether the ticket is `assigned`, or why the lookup `failed`. */
   | { type: 'done-check-read'; attempt: number; assigned?: boolean; failed?: string }
-  | { type: 'session-opened' }
+  /** A session work item made; `by`: the paired environment's session that asked for it, as `Claude session s-9 on laptop (<its work item>)`. */
+  | { type: 'session-opened'; by?: string }
   | { type: 'item-session-started' }
   | { type: 'conversation-titled'; title: string }
   /** A step of a switch of a session's mode before its end, whose changes are its record. */
@@ -139,6 +140,9 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'schedule-changed':
     case 'schedule-due':
       return serverLine(fact, context.now);
+    case 'session-opened':
+      // A session work item a paired environment's session asked for names it; one made here has no headline.
+      return fact.by === undefined ? { category: 'ticket', icon: 'circle-small', text: '' } : { category: 'session', icon: 'remote', text: `Made at the request of ${fact.by}` };
     case 'polled':
     case 'poll-failed':
     case 'ticked':
@@ -151,7 +155,6 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'resume-launched':
     case 'release-canceled':
     case 'done-check-read':
-    case 'session-opened':
     case 'item-session-started':
     case 'conversation-titled':
     case 'mode-switch-stepped':

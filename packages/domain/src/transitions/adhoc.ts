@@ -15,9 +15,10 @@ export const NEW_SESSION_TITLE = 'New session';
  * A standalone session, empty or with `prompt` as its first message. `mode`: the mode of its next work session, for a harness whose modes switch
  * (`workItems.mode`). `effort`, `speed`: the model's, null or absent for the inherited ones. `project`: the project the work item is made in, the
  * page's; left out, the first project settings name. `by`: the session whose `session new` made it, in its own work item's project and folders;
- * the operator's otherwise. `title`: the title that session gave it, which the harness's own title does not replace.
+ * the operator's otherwise. `remote`: the paired environment's session that made it, as History names it, in `project` and a folder its link request checked.
+ * `title`: the title that session gave it, which the harness's own title does not replace.
  */
-export type NewSessionEvent = { type: 'new-session'; project?: string; repoRoot: string; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode; permissionMode?: string; by?: string; title?: string };
+export type NewSessionEvent = { type: 'new-session'; project?: string; repoRoot: string; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode; permissionMode?: string; by?: string; remote?: string; title?: string };
 /**
  * A title for a session work item: session `sessionId`'s name from its harness or its title report (`reply`), as `origin` says, or
  * its first message's when absent.

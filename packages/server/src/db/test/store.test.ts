@@ -46,6 +46,7 @@ describe('Store', () => {
     'DROP TABLE messageApprovals;',
     'DROP TABLE messageGrants;',
     'ALTER TABLE linkPairs DROP COLUMN takesMessages;',
+    'ALTER TABLE linkPairs DROP COLUMN takesWork;',
   ].join('\n');
 
   const version = (path: string): unknown => {
@@ -662,7 +663,7 @@ describe('Store', () => {
 
     const store = Store.open(path);
     expect(version(path)).toBe(SCHEMA_VERSION);
-    expect(store.link.pair('a', 'b')).toMatchObject({ takesMessages: false });
+    expect(store.link.pair('a', 'b')).toMatchObject({ takesMessages: false, takesWork: false });
     expect(store.conversations.message('m1')).not.toHaveProperty('sender');
     expect(store.conversations.mayReply('s1', 'b', 's-9')).toBe(false);
     expect([store.approvals.all(), store.approvals.granted(1, 'b')]).toEqual([[], false]);
@@ -1010,7 +1011,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 156. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 157. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -1026,8 +1027,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 156. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [157, 'The database is schema version 157, and this build needs version 156. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 157. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [158, 'The database is schema version 158, and this build needs version 157. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -1049,7 +1050,7 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 156\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 157\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);

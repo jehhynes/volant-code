@@ -302,8 +302,69 @@ export const LINK_SESSION_MESSAGE = {
   timeoutMs: LINK_TIMEOUT_MS,
 } satisfies Route<LinkSessionMessageInput, LinkSessionMessageAnswer, 'POST'>;
 
+/**
+ * `POST /v1/link/session-new`: session `from` of the paired environment, of the work item titled `from.title` in project `project`, makes a session
+ * work item here, as its `session new` does on its own environment: its session in harness `harness`, an ID, started with `text`.
+ */
+export interface LinkSessionNewInput {
+  token: string;
+  project: string;
+  from: { session: string; harness: string; title: string };
+  harness: string;
+  title?: string | undefined;
+  model?: string | undefined;
+  effort?: string | undefined;
+  speed?: string | undefined;
+  /** A folder on this environment, as the session typed it; absent for the project's first repository here. */
+  folder?: string | undefined;
+  text: string;
+  protocol: Protocol;
+}
+
+/**
+ * What the request made: the work item with its started session (`made`), named by its ID and harness as the page names it, and the work item's
+ * title; or the work item without a session (`blocked`), with why its session did not start.
+ */
+export type LinkSessionNewAnswer = { outcome: 'made'; session: string; harness: string; title: string } | { outcome: 'blocked'; title: string; reason: string };
+
+export const linkSessionNewAnswerSchema: Schema<LinkSessionNewAnswer> = {
+  parse(value) {
+    const kind = objectOf<{ outcome: LinkSessionNewAnswer['outcome'] }>({ outcome: oneOf('made', 'blocked') }).parse(value);
+
+    if ('error' in kind) {
+      return kind;
+    }
+
+    return kind.value.outcome === 'made'
+      ? objectOf<LinkSessionNewAnswer & { outcome: 'made' }>({ outcome: oneOf('made'), session: stringSchema, harness: stringSchema, title: stringSchema }).parse(value)
+      : objectOf<LinkSessionNewAnswer & { outcome: 'blocked' }>({ outcome: oneOf('blocked'), title: stringSchema, reason: stringSchema }).parse(value);
+  },
+};
+
+export const LINK_SESSION_NEW = {
+  method: 'POST',
+  path: '/v1/link/session-new',
+  input: objectOf<LinkSessionNewInput>({
+    token: hex64,
+    project: textOf(100),
+    from: objectOf<{ session: string; harness: string; title: string }>({ session: id, harness: textOf(100), title: textOf(1000) }),
+    harness: textOf(100),
+    title: absentOr(textOf(1000)),
+    model: absentOr(textOf(200)),
+    effort: absentOr(textOf(100)),
+    speed: absentOr(textOf(100)),
+    folder: absentOr(textOf(1000)),
+    text: textOf(MAX_MESSAGE_CHARS),
+    protocol: protocolSchema,
+  }),
+  response: linkSessionNewAnswerSchema,
+  // Served to another environment's server through tailscale serve; `linkCaller` checks the caller, not a page sign-in.
+  access: { scope: 'none', localOnly: false },
+  timeoutMs: LINK_TIMEOUT_MS,
+} satisfies Route<LinkSessionNewInput, LinkSessionNewAnswer, 'POST'>;
+
 /** The paths of the link routes, which the page port answers before a page's sign-in. */
-export const LINK_PATHS: readonly string[] = [LINK_PAIR.path, LINK_CHALLENGE.path, LINK_NOTICE.path, LINK_PAIR_CODE.path, LINK_DEVICES.path, LINK_FORGET.path, LINK_PLUGIN_INSTALL.path, LINK_SESSION_LIST.path, LINK_SESSION_MESSAGE.path];
+export const LINK_PATHS: readonly string[] = [LINK_PAIR.path, LINK_CHALLENGE.path, LINK_NOTICE.path, LINK_PAIR_CODE.path, LINK_DEVICES.path, LINK_FORGET.path, LINK_PLUGIN_INSTALL.path, LINK_SESSION_LIST.path, LINK_SESSION_MESSAGE.path, LINK_SESSION_NEW.path];
 
 /** A link code for another environment: the code, the host it pairs through and when it stops working. */
 export interface LinkCode {
@@ -312,13 +373,17 @@ export interface LinkCode {
   expiresAt: number;
 }
 
-/** An environment this one is paired with: its ID, its machine, when the pairing was made and last used, and whether its sessions may message sessions here. */
+/**
+ * An environment this one is paired with: its ID, its machine, when the pairing was made and last used, and whether its sessions may message
+ * sessions here and start work items here.
+ */
 export interface LinkPairingView {
   environment: string;
   machine: string;
   pairedAt: number;
   usedAt: number;
   takesMessages: boolean;
+  takesWork: boolean;
 }
 
 export interface LinksView {
@@ -342,7 +407,7 @@ export const LINKS: Route<Record<string, never>, LinksView> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}links`,
   input: nothing,
-  response: objectOf<LinksView>({ paired: arrayOf(objectOf<LinkPairingView>({ environment: stringSchema, machine: stringSchema, pairedAt: numberSchema, usedAt: numberSchema, takesMessages: booleanSchema })) }),
+  response: objectOf<LinksView>({ paired: arrayOf(objectOf<LinkPairingView>({ environment: stringSchema, machine: stringSchema, pairedAt: numberSchema, usedAt: numberSchema, takesMessages: booleanSchema, takesWork: booleanSchema })) }),
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
@@ -364,6 +429,16 @@ export const LINK_PAIR_AT: Route<{ address: string; code: string; manager?: stri
 export const LINK_TAKE_MESSAGES: Route<{ environment: string; on: boolean }, LinksView> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}link-take-messages`,
+  input: expecting('Expected {pageKey, environment, on}.', objectOf<{ environment: string; on: boolean }>({ environment: id, on: booleanSchema })),
+  response: LINKS.response,
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** Lets the paired environment `environment`'s sessions start work items here, or stops them. */
+export const LINK_TAKE_WORK: Route<{ environment: string; on: boolean }, LinksView> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}link-take-work`,
   input: expecting('Expected {pageKey, environment, on}.', objectOf<{ environment: string; on: boolean }>({ environment: id, on: booleanSchema })),
   response: LINKS.response,
   access: { localOnly: true, scope: 'page', project: 'machine' },
