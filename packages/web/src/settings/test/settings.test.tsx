@@ -703,6 +703,17 @@ describe('Settings on the web page', () => {
     await settle();
     expect(named('link-take-messages').map((one) => one.body)).toEqual([{ environment: laptop.environment, on: true }]);
     expect(messages().checked).toBe(true);
+
+    // Its second switch, apart from messages and off until turned on, lets its sessions start work items here.
+    const work = () => block().querySelector<HTMLInputElement>(`[data-key="paired-${laptop.environment}"] .link-work input[role="switch"]`)!;
+
+    expect([work().checked, block().querySelector('.link-work')?.textContent?.trim()]).toEqual([false, 'Sessions on laptop can start work items here']);
+    answers['link-take-work'] = { status: 200, body: { paired: [{ ...laptop, takesMessages: true, takesWork: true }] } };
+    answers['links'] = { status: 200, body: { paired: [{ ...laptop, takesMessages: true, takesWork: true }] } };
+    work().click();
+    await settle();
+    expect(named('link-take-work').map((one) => one.body)).toEqual([{ environment: laptop.environment, on: true }]);
+    expect([messages().checked, work().checked]).toEqual([true, true]);
     answers['links'] = { status: 200, body: { paired: [laptop] } };
 
     // While remote access is off the code's half says why, and the other half still pairs.

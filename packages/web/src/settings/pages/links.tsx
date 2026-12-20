@@ -94,6 +94,13 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
                   </span>
                   Sessions on {one.machine.split('.')[0]} can message sessions here
                 </label>
+                <label class="device-detail link-work" data-tip={`Whether sessions on ${one.machine.split('.')[0]} can start work items here, on this computer's harnesses`}>
+                  <span class="settings-switch">
+                    <input type="checkbox" role="switch" checked={one.takesWork} disabled={links.busy} onChange={(event) => on.takeWork(one.environment, (event.currentTarget as HTMLInputElement).checked)} />
+                    <span class="settings-switch-track" aria-hidden="true"></span>
+                  </span>
+                  Sessions on {one.machine.split('.')[0]} can start work items here
+                </label>
               </span>
               <button type="button" class="dialog-button danger" data-tip="End this pairing on both environments" disabled={links.busy} onClick={() => on.forgetEnvironment(one.environment)}>
                 Forget

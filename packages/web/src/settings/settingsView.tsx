@@ -137,6 +137,8 @@ export interface Handlers {
   forgetEnvironment(environment: string): void;
   /** Lets the paired environment's sessions message sessions here, or stops them. */
   takeMessages(environment: string, on: boolean): void;
+  /** Lets the paired environment's sessions start work items here, or stops them. */
+  takeWork(environment: string, on: boolean): void;
   /** Makes a file a color scheme's background image, or removes it. */
   setBackground(scheme: BackgroundScheme, file: File): void;
   removeBackground(scheme: BackgroundScheme): void;
