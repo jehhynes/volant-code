@@ -460,7 +460,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
   const answerServerRequest = async (requestId: number, decision: 'allow' | 'deny'): Promise<string | null> => {
     const current = session.session();
 
-    if (current == null || current.serverRequests?.some((one) => one.id === requestId) !== true) {
+    if (current == null || [...(current.serverRequests ?? []), ...(current.newWorkRequests ?? [])].some((one) => one.id === requestId) !== true) {
       return 'This message was already answered.';
     }
 

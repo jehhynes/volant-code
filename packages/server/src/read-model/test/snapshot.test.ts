@@ -252,7 +252,7 @@ describe("a message held for the operator's Allow", () => {
     const build = () => buildSnapshot(store, inputs(), BUILT_IN_HARNESSES);
 
     expect(build().workItems[0]).not.toHaveProperty('asksApproval');
-    const held = store.approvals.hold({ sessionId: 's1', workItemId: 1, environment: 'env-laptop', machine: 'laptop', target: 's-51', text: 'Hi.', at: T0 })!;
+    const held = store.approvals.hold({ sessionId: 's1', workItemId: 1, environment: 'env-laptop', machine: 'laptop', kind: 'message', target: 's-51', options: null, text: 'Hi.', at: T0 })!;
     const snapshot = build();
     const row = readModel(snapshot, T0, 'C:/w', LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)!;
 

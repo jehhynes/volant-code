@@ -538,6 +538,37 @@ export const MIGRATIONS: readonly string[] = [
     WHERE json_extract(fact, '$.type') IN ('triage-cancelled', 'release-cancelled');`,
   // 157: whether the paired environment's sessions may start work items here; off until the operator turns it on.
   'ALTER TABLE linkPairs ADD COLUMN takesWork INTEGER NOT NULL DEFAULT 0;',
+  // 158: a held request is a message to a session (`target`) or a paired environment's `session new` (`options`, JSON), and a work item's grant
+  // to an environment is for messages or for new work items, apart. Both tables are rebuilt, as a CHECK and a key cannot be altered, keeping
+  // the held requests' AUTOINCREMENT sequence, so an answer to a dropped request never finds a new one; held requests and grants kept are messages.
+  `CREATE TABLE messageApprovalsNext (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sessionId TEXT NOT NULL UNIQUE REFERENCES sessions(id) ON DELETE CASCADE,
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    environment TEXT NOT NULL,
+    machine TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'message' CHECK (kind IN ('message', 'new')),
+    target TEXT,
+    options TEXT,
+    text TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    CHECK ((kind = 'message') = (target IS NOT NULL AND options IS NULL)),
+    CHECK ((kind = 'new') = (target IS NULL AND options IS NOT NULL))
+  );
+  INSERT INTO sqlite_sequence (name, seq) SELECT 'messageApprovalsNext', seq FROM sqlite_sequence WHERE name = 'messageApprovals';
+  INSERT INTO messageApprovalsNext (id, sessionId, workItemId, environment, machine, kind, target, text, at) SELECT id, sessionId, workItemId, environment, machine, 'message', target, text, at FROM messageApprovals;
+  DROP TABLE messageApprovals;
+  ALTER TABLE messageApprovalsNext RENAME TO messageApprovals;
+  CREATE TABLE messageGrantsNext (
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    environment TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'message' CHECK (kind IN ('message', 'new')),
+    at INTEGER NOT NULL,
+    PRIMARY KEY (workItemId, environment, kind)
+  );
+  INSERT INTO messageGrantsNext (workItemId, environment, kind, at) SELECT workItemId, environment, 'message', at FROM messageGrants;
+  DROP TABLE messageGrants;
+  ALTER TABLE messageGrantsNext RENAME TO messageGrants;`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -1023,15 +1054,20 @@ export const SCHEMA = `
     workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
     environment TEXT NOT NULL,
     machine TEXT NOT NULL,
-    target TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'message' CHECK (kind IN ('message', 'new')),
+    target TEXT,
+    options TEXT,
     text TEXT NOT NULL,
-    at INTEGER NOT NULL
+    at INTEGER NOT NULL,
+    CHECK ((kind = 'message') = (target IS NOT NULL AND options IS NULL)),
+    CHECK ((kind = 'new') = (target IS NULL AND options IS NOT NULL))
   );
   CREATE TABLE messageGrants (
     workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
     environment TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'message' CHECK (kind IN ('message', 'new')),
     at INTEGER NOT NULL,
-    PRIMARY KEY (workItemId, environment)
+    PRIMARY KEY (workItemId, environment, kind)
   );
 
   CREATE TABLE linkNotices (

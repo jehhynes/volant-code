@@ -9,7 +9,7 @@ export interface SessionCommandDeps {
   noServer(): string;
   /** Whether the recorded server's process runs, so a command it did not answer in time may still have been handled. */
   serverRuns?(): boolean;
-  /** When `post` stops waiting for the answer (epoch milliseconds), which `list` and `send` pass on, so the server's work with a paired environment ends in time. */
+  /** When `post` stops waiting for the answer (epoch milliseconds), which `list`, `send` and `new` pass on, so the server's work with a paired environment ends in time. */
   answerBy?: number;
   /** The session credential the caller's shell holds. */
   credential: string | null;
@@ -41,10 +41,11 @@ const VERBS: Readonly<Record<string, Verb>> = {
     print: (body) => `${(body as { id: string }).id}\n`,
   },
   new: {
-    flags: ['title', 'harness', 'model', 'effort', 'speed', 'folder'],
+    flags: ['title', 'harness', 'model', 'effort', 'speed', 'folder', 'environment'],
     text: true,
-    usage: 'new [--title <text>] [--harness <id>] [--model <id>] [--effort <e>] [--speed <s>] [--folder <path>] --text <text or @file>    Start a session in a new work item with that message and title, when the operator asks for one; prints its ID',
-    print: (body) => `${(body as { id: string }).id}\n`,
+    usage:
+      "new [--title <text>] [--harness <id>] [--model <id>] [--effort <e>] [--speed <s>] [--folder <path>] [--environment <machine>] --text <text or @file>    Start a session in a new work item with that message and title, when the operator asks for one, on that paired environment with --environment, its folder a path there; prints its ID, as machine:id on a paired environment, or waiting for the operator's Allow",
+    print: (body) => ('id' in (body as object) ? `${(body as { id: string }).id}\n` : "waiting for the operator's Allow\n"),
   },
   send: {
     target: true,
@@ -170,7 +171,8 @@ function parse(argv: readonly string[], readText: (path: string) => string): { v
 
     if (value !== undefined) {
       // `environment` in the body is the caller's shell variables, which the caller check reads, so the paired environment goes as `targetEnvironment`.
-      fields[flag === 'environment' ? 'targetEnvironment' : flag] = flag === 'folder' ? resolve(value) : value;
+      // A folder on a paired environment is a path there, which this computer cannot resolve.
+      fields[flag === 'environment' ? 'targetEnvironment' : flag] = flag === 'folder' && flags['environment'] === undefined ? resolve(value) : value;
     }
   }
 
@@ -205,14 +207,26 @@ export async function runSession(argv: readonly string[], deps: SessionCommandDe
     return 1;
   }
 
-  const timed = (parsed.verb === 'list' || parsed.verb === 'send') && deps.answerBy !== undefined ? { answerBy: deps.answerBy } : {};
+  const timed = (parsed.verb === 'list' || parsed.verb === 'send' || parsed.verb === 'new') && deps.answerBy !== undefined ? { answerBy: deps.answerBy } : {};
   const target = parsed.fields['target'];
   const remote = parsed.verb === 'send' && typeof target === 'string' ? /^([^:]+):/.exec(target) : null;
   // What a server that ran when the command was posted may have done, though it did not answer: sent a message to the paired environment, or
   // started a session, which running the command again would start twice.
-  const effect = remote !== null ? `sent the message to ${remote[1]}` : parsed.verb === 'start' ? 'started the session; run list before you run it again' : parsed.verb === 'new' ? 'made the work item; check the work items before you run it again' : null;
+  const elsewhere = parsed.verb === 'new' ? parsed.fields['targetEnvironment'] : undefined;
+  const effect =
+    remote !== null
+      ? `sent the message to ${remote[1]}`
+      : parsed.verb === 'start'
+        ? 'started the session; run list before you run it again'
+        : typeof elsewhere === 'string'
+          ? `made the work item on ${elsewhere}; check its work items on the page before you run it again`
+          : parsed.verb === 'new'
+            ? 'made the work item; check the work items before you run it again'
+            : null;
   const ranBefore = effect !== null && deps.serverRuns?.() === true;
-  const reply = await deps.post(`/session/${parsed.verb}`, { ...parsed.fields, ...timed, environment: deps.environment, ...(deps.credential === null ? {} : { credential: deps.credential }) });
+  // A work item on another environment goes to its own route, which a server of an earlier build does not have, so it makes nothing here.
+  const path = typeof elsewhere === 'string' ? '/session/new-elsewhere' : `/session/${parsed.verb}`;
+  const reply = await deps.post(path, { ...parsed.fields, ...timed, environment: deps.environment, ...(deps.credential === null ? {} : { credential: deps.credential }) });
 
   if (reply === null) {
     deps.err(
@@ -223,6 +237,11 @@ export async function runSession(argv: readonly string[], deps: SessionCommandDe
           : `The Volant Code server stopped before it answered; it may have ${effect}.\n`,
     );
     return 2;
+  }
+
+  if (reply.status === 404 && typeof elsewhere === 'string') {
+    deps.err('The running Volant Code server is of an earlier build, which makes no work items on other environments, so nothing was made. Restart it (server.js restart) and run the command again.\n');
+    return 3;
   }
 
   if (reply.status !== 200) {

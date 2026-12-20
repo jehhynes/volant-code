@@ -545,7 +545,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
         background: () => {},
         now: () => NOW,
       } as Partial<SessionCommandsDeps> as SessionCommandsDeps);
-      const approval = store.approvals.hold({ sessionId: 's2', workItemId: 2, environment: 'env-laptop', machine: 'laptop', target: 's-51', text: 'Run it.', at: NOW })!;
+      const approval = store.approvals.hold({ sessionId: 's2', workItemId: 2, environment: 'env-laptop', machine: 'laptop', kind: 'message', target: 's-51', options: null, text: 'Run it.', at: NOW })!;
 
       expect(commands.answerApproval('s2', approval.id, 'deny')).toEqual({ answered: true });
       expect(resumes).toEqual(['s2']);

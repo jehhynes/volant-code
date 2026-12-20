@@ -631,12 +631,14 @@ export class ConversationService {
     const activity = session.state === 'running' ? (adapter?.activity?.(session) ?? null) : null;
     const model = this.#modelView(session);
     const permissionMode = this.#permissionView(session);
-    const serverRequests = this.deps.serverRequests?.(session) ?? [];
+    const held = this.deps.serverRequests?.(session) ?? [];
+    const serverRequests = held.filter((one) => one.kind === 'message-approval');
+    const newWorkRequests = held.filter((one) => one.kind === 'new-approval');
     // Whether the harness reads context at all, asked of its adapter even where an ended session takes no message, so an ended session that
     // reports context is not called one that never does.
     const reports = this.#adapters.get(session.harness)?.context !== undefined;
     const parent = session.parentId == null ? null : this.deps.sessions.session(session.parentId);
-    const view = { ...sessionView(session, shown, true, standalone, this.#continuesAfterLimit(session)), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
+    const view = { ...sessionView(session, shown, true, standalone, this.#continuesAfterLimit(session)), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(newWorkRequests.length === 0 ? {} : { newWorkRequests }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
@@ -1418,7 +1420,7 @@ export class ConversationService {
     if (session.kind === 'setup' || view.conversation !== 'full') {
       const reason = session.kind === 'setup' ? 'A setup session takes no reply.' : view.reason;
 
-      return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason, interactions: [], permissions: [], serverRequests: [], earlier: 'read-only' };
+      return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason, interactions: [], permissions: [], serverRequests: [], newWorkRequests: [], earlier: 'read-only' };
     }
 
     // A child takes replies, answers its cards and switches its model as the current session does, and stays a child.
@@ -1430,7 +1432,7 @@ export class ConversationService {
     const earlier = TURN_IN_PROGRESS.includes(session.state) ? 'running' : current !== undefined && current.id !== session.id && TURN_IN_PROGRESS.includes(current.state) && current.cwd === session.cwd ? 'beside' : 'resumes';
 
     // An earlier session's permission prompts are answered once it is the work item's session again, or in its console.
-    return { ...view, permissions: [], serverRequests: [], earlier };
+    return { ...view, permissions: [], serverRequests: [], newWorkRequests: [], earlier };
   }
 
   /** Sends each window its current session when its view differs from the one it was last sent. */

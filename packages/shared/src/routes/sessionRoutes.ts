@@ -40,7 +40,9 @@ export interface SessionView {
    */
   readonly permissions?: readonly PermissionCard[];
   /** What Volant Code itself asks the operator to decide in the session's conversation, answered with `message-approval-answer`; absent for none. */
-  readonly serverRequests?: readonly ServerRequest[];
+  readonly serverRequests?: readonly MessageRequest[];
+  /** Its held new work items on paired environments, apart from `serverRequests`, so a page of an earlier build, which reads only messages there, ignores them. */
+  readonly newWorkRequests?: readonly NewWorkRequest[];
   /** While the session waits for a usage or rate limit to reset: when it resumes, and `retry` for the server's next attempt. */
   /** `throttle` for a harness's rate limit rather than a usage limit. */
   readonly limit: { readonly until: number; readonly retry: boolean; readonly throttle?: boolean } | null;
@@ -87,17 +89,16 @@ export interface SessionModesView {
 }
 
 /**
- * A session's first message to a session on another environment, which Volant Code holds until the operator allows the work item to message
- * that environment's sessions, or denies it.
+ * A session's first request to a paired environment, which Volant Code holds until the operator allows the work item to do that there, or
+ * denies it: a message to a session there (`message-approval`), or a new work item there (`new-approval`).
  */
-export interface ServerRequest {
-  readonly kind: 'message-approval';
-  /** The held message, which the answer names. */
+export type ServerRequest = MessageRequest | NewWorkRequest;
+
+interface HeldRequest {
+  /** The held request, which the answer names. */
   readonly id: number;
   /** The paired environment's machine, such as `laptop`. */
   readonly machine: string;
-  /** The session there, as the session named it. */
-  readonly target: string;
   /** The message's first line. */
   readonly summary: string;
   /** The whole message when it has more than its first line; null otherwise. */
@@ -105,7 +106,21 @@ export interface ServerRequest {
   readonly since: number;
 }
 
-const serverRequest = viewOf<ServerRequest>({ kind: oneOf('message-approval'), id: numberSchema, machine: stringSchema, target: stringSchema, summary: stringSchema, detail: nullOr(stringSchema), since: numberSchema });
+export interface MessageRequest extends HeldRequest {
+  readonly kind: 'message-approval';
+  /** The session there, as the session named it. */
+  readonly target: string;
+}
+
+export interface NewWorkRequest extends HeldRequest {
+  readonly kind: 'new-approval';
+  /** Where and how the work item runs there, as one line: its harness, model, folder and title, those named. */
+  readonly options: string;
+}
+
+const held = { id: numberSchema, machine: stringSchema, summary: stringSchema, detail: nullOr(stringSchema), since: numberSchema };
+const messageRequest = viewOf<MessageRequest>({ kind: oneOf('message-approval'), target: stringSchema, ...held });
+const newWorkRequest = viewOf<NewWorkRequest>({ kind: oneOf('new-approval'), options: stringSchema, ...held });
 
 /** A question or approval a session asks through its harness's own protocol, answered with the `answer` command. */
 export interface NativeRequest {
@@ -173,7 +188,8 @@ const sessionView = viewOf<SessionView>({
   reason: nullOr(stringSchema),
   interactions: arrayOf(interaction),
   permissions: absentOr(arrayOf(permissionCardSchema)),
-  serverRequests: absentOr(arrayOf(serverRequest)),
+  serverRequests: absentOr(arrayOf(messageRequest)),
+  newWorkRequests: absentOr(arrayOf(newWorkRequest)),
   limit: nullOr(objectOf<NonNullable<SessionView['limit']>>({ until: numberSchema, retry: booleanSchema, throttle: absentOr(booleanSchema) })),
   context: nullOr(objectOf<ContextView>({ used: numberSchema, window: nullOr(numberSchema), model: nullOr(stringSchema) })),
   contextUnreported: absentOr(stringSchema),

@@ -1,15 +1,18 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { registry } from '@volant/shared/registry';
 import type { HarnessKind } from '@volant/domain/contract/harness';
 import { CHILD_COMMANDS, CHILD_START_STATUS, NOT_CURRENT } from '@volant/domain/transitions/sessionCommands';
-import type { Store } from '../../db/store.js';
+import { Store } from '../../db/store.js';
 import type { FlowEvent } from '../../flow/flow.js';
 import { migrated } from '../../test/migrated.js';
 import { storeOwners } from '../../test/owners.js';
 import { SessionCommands } from '../sessionCommands.js';
 import type { SessionCommandsDeps } from '../sessionCommands.js';
 import type { MessageSender } from '@volant/domain/conversation/conversation';
-import type { LinkSessionLine, LinkSessionMessageAnswer } from '@volant/shared/routes/linkRoutes';
+import type { LinkSessionLine, LinkSessionMessageAnswer, LinkSessionNewAnswer } from '@volant/shared/routes/linkRoutes';
 import { PEER_COMMAND_MS } from '../sessionCommands.js';
 import { messageApprovalVia, scopedBy } from '../../conversation/test/sessionRouteCalls.js';
 import type { PageScope } from '../../access/pageScopes.js';
@@ -26,8 +29,7 @@ afterEach(() => {
  * Session commands over three work items, "Fix the login bug" running Claude session s1, "Review the plan" running Codex session s2 and a done one
  * with s3, where s1 started child c1 and s2 child c2; each session has a current credential under its launch, by its ID in `credential`.
  */
-function commanding() {
-  const store = migrated.open();
+function commanding(store: Store = migrated.open()) {
 
   stores.push(store);
   storeOwners(store, [1, 2, 3], { s1: 1, s2: 2, s3: 3 });
@@ -63,9 +65,10 @@ function commanding() {
   /** What happens while git adds a worktree. */
   const during = { git: async () => {} };
   /** The paired environment laptop, which answers `peer.listed` and `peer.answer`; `twin` names two pairings. */
-  const peer: { listed: { sessions: LinkSessionLine[] } | { error: string }; answer: LinkSessionMessageAnswer | { notSent: string } | { unknown: string }; delay: number } = {
+  const peer: { listed: { sessions: LinkSessionLine[] } | { error: string }; answer: LinkSessionMessageAnswer | { notSent: string } | { unknown: string }; made: LinkSessionNewAnswer | { notSent: string } | { unknown: string }; delay: number } = {
     listed: { sessions: [{ id: 's-50', harness: 'Codex', state: 'idle', title: 'Port the importer' }] },
     answer: { outcome: 'sent', session: 's-50', harness: 'Codex', title: 'Port the importer' },
+    made: { outcome: 'made', session: 's-60', harness: 'Codex', title: 'Run the Linux build' },
     delay: 0,
   };
   const peerCalls: unknown[][] = [];
@@ -79,6 +82,7 @@ function commanding() {
           : { error: `This environment is not paired with ${name}. Pair it in Settings › Devices.` },
     sessionList: async (environment: string, project: string, deadline: number) => (peerCalls.push(['list', environment, project, deadline, clock]), peer.listed),
     sessionMessage: async (environment: string, message: unknown, deadline: number) => (peerCalls.push(['message', environment, message, deadline, clock]), peer.answer),
+    sessionNew: async (environment: string, request: unknown, deadline: number) => (peerCalls.push(['new', environment, request, deadline, clock]), peer.made),
   };
   /** The work each Allow runs after its answer, which a test awaits; and how often the held messages changed. */
   const background: Promise<void>[] = [];
@@ -540,7 +544,7 @@ describe("a message held for the operator's Allow", () => {
     expect(commands.answerApproval('s1', id, 'allow')).toEqual({ answered: true });
     // Taken out and granted before anything is sent.
     expect(store.approvals.forSession('s1')).toBeNull();
-    expect(store.approvals.granted(1, 'env-laptop')).toBe(true);
+    expect(store.approvals.granted(1, 'env-laptop', 'message')).toBe(true);
     await Promise.all(background);
     expect(peerCalls).toEqual([['message', 'env-laptop', { project: 'p', from: { session: 's1', harness: 'Claude', title: 'Fix the login bug' }, target: 's-51', text: 'Run the Linux build.\nThen report.' }, PEER_COMMAND_MS, 0]]);
     expect(sent).toEqual([{ type: 'session-messaged', sessionId: 's1', sent: true, other: 'Codex session s-50 on laptop', title: 'Port the importer' }]);
@@ -558,7 +562,7 @@ describe("a message held for the operator's Allow", () => {
 
     expect(commands.answerApproval('s1', id, 'deny')).toEqual({ answered: true });
     expect(messages).toEqual([[{ server: true }, 's1', '[from Volant Code]\nThe operator did not allow your message to laptop:s-51.']]);
-    expect(store.approvals.granted(1, 'env-laptop')).toBe(false);
+    expect(store.approvals.granted(1, 'env-laptop', 'message')).toBe(false);
     expect(peerCalls).toEqual([]);
     expect(await commands.send({ ...caller('s1'), target: 'laptop:s-51', text: 'Please?' })).toEqual({ outcome: 'waiting' });
   });
@@ -624,7 +628,7 @@ describe("a message held for the operator's Allow", () => {
     store.sessions.insertSession({ ...store.sessions.session('s1')!, id: 's6', shortId: 'short-s6', launchId: 'L-s6', state: 'running', currentAt: undefined as never, currents: undefined as never });
     expect(commands.serverRequests(store.sessions.session('s1')!)).toEqual([]);
     expect(commands.answerApproval('s1', id, 'allow')).toEqual({ refused: "Its session is no longer the work item's current session. The message was dropped." });
-    expect(store.approvals.granted(1, 'env-laptop')).toBe(false);
+    expect(store.approvals.granted(1, 'env-laptop', 'message')).toBe(false);
     expect(notes).toEqual([['s1', "The message to laptop:s-51 waiting for your Allow was dropped: Its session is no longer the work item's current session."]]);
 
     const done = commanding();
@@ -660,5 +664,155 @@ describe('the message-approval-answer route', () => {
     expect((await messageApprovalVia(routed, ports, body('op-3', 'maybe'))).status).toBe(400);
     await Promise.all(background);
     expect(peerCalls).toHaveLength(1);
+  });
+});
+
+describe('SessionCommands.newItem on a paired environment', () => {
+  const NEW = { targetEnvironment: 'laptop', text: 'Run the Linux build.\nvsc_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', title: 'Linux vsc_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', harness: 'codex', model: 'gpt-5.5', folder: 'D:\\git\\app' };
+  const REQUEST = {
+    project: 'p',
+    from: { session: 's1', harness: 'Claude', title: 'Fix the login bug' },
+    harness: 'codex',
+    title: 'Linux vsc_[redacted]',
+    model: 'gpt-5.5',
+    folder: 'D:\\git\\app',
+    text: 'Run the Linux build.\nvsc_[redacted]',
+  };
+
+  it("holds a work item's first request for the operator's Allow, redacted, with its options on the card, and refuses a second", async () => {
+    const { store, commands, caller, peerCalls, changes } = commanding();
+
+    expect(await commands.newItem({ ...caller('s1'), ...NEW })).toEqual({ outcome: 'waiting' });
+    expect(peerCalls).toEqual([]);
+    expect(changes.count).toBe(1);
+
+    const held = store.approvals.forSession('s1')!;
+
+    expect(held).toMatchObject({ kind: 'new', target: null, machine: 'laptop', environment: 'env-laptop', text: REQUEST.text, options: { harness: 'codex', title: REQUEST.title, model: 'gpt-5.5', folder: 'D:\\git\\app' } });
+    expect(commands.serverRequests(store.sessions.session('s1')!)).toEqual([
+      { kind: 'new-approval', id: held.id, machine: 'laptop', options: 'Codex · gpt-5.5, in D:\\git\\app, titled "Linux vsc_[redacted]"', summary: 'Run the Linux build.', detail: REQUEST.text, since: 0 },
+    ]);
+    expect(await commands.newItem({ ...caller('s1'), ...NEW })).toEqual({ refused: "A new work item to laptop already waits for the operator's Allow." });
+    expect(await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: 'Hi.' })).toEqual({ refused: "A new work item to laptop already waits for the operator's Allow." });
+  });
+
+  it('on Allow, grants new work items there and no messages, asks once, records the made session, lets the two message each other and tells the outcome', async () => {
+    const { store, commands, caller, peerCalls, sent, notes, messages, background } = commanding();
+
+    await commands.newItem({ ...caller('s1'), ...NEW });
+    const id = store.approvals.forSession('s1')!.id;
+
+    expect(commands.answerApproval('s1', id, 'allow')).toEqual({ answered: true });
+    expect(commands.answerApproval('s1', id, 'allow')).toEqual({ refused: 'This message was already answered.' });
+    expect([store.approvals.granted(1, 'env-laptop', 'new'), store.approvals.granted(1, 'env-laptop', 'message')]).toEqual([true, false]);
+    await Promise.all(background);
+    expect(peerCalls).toEqual([['new', 'env-laptop', REQUEST, PEER_COMMAND_MS, 0]]);
+    expect(sent).toEqual([{ type: 'session-messaged', sessionId: 's1', sent: true, other: 'Codex session s-60 on laptop', title: 'Run the Linux build' }]);
+    expect(notes).toEqual([['s1', 'Started a Codex session s-60 on laptop in a new work item · Run the Linux build: Run the Linux build.']]);
+    expect(messages).toEqual([[{ server: true }, 's1', '[from Volant Code]\nYour work item on laptop started; its session is laptop:s-60.']]);
+    expect(store.conversations.mayReply('s1', 'env-laptop', 's-60')).toBe(true);
+
+    // The made session takes messages without a card; another session there still needs one.
+    expect(await commands.send({ ...caller('s1'), target: 'laptop:s-60', text: 'Status?' })).toEqual({ outcome: 'sent' });
+    expect(await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: 'Hi.' })).toEqual({ outcome: 'waiting' });
+    expect(store.approvals.forSession('s1')).toMatchObject({ kind: 'message', target: 's-50' });
+
+    // A later request from the work item goes at once and prints the made session.
+    store.approvals.consume(store.approvals.forSession('s1')!.id, 's1');
+    expect(await commands.newItem({ ...caller('s1'), ...NEW })).toEqual({ id: 'laptop:s-60' });
+    expect(peerCalls.filter((one) => one[0] === 'new')).toHaveLength(2);
+  });
+
+  it('keeps the held request through a restart, whose server shows it and sends it once on Allow', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'volant-new-held-'));
+    const path = join(dir, 'volant.db');
+
+    migrated.write(path);
+
+    const before = Store.open(path);
+    const { commands, make, caller, peerCalls, messages, background } = commanding(before);
+
+    expect(await commands.newItem({ ...caller('s1'), ...NEW })).toEqual({ outcome: 'waiting' });
+    stores.splice(stores.indexOf(before), 1);
+    before.close();
+
+    const after = Store.open(path);
+
+    stores.push(after);
+
+    const restarted = make({
+      sessions: after.sessions,
+      work: after.work,
+      credentials: after.credentials,
+      approvals: after.approvals,
+      transaction: (fn) => after.transaction(fn),
+      mayReply: (sessionId, environment, peerSession) => after.conversations.mayReply(sessionId, environment, peerSession),
+      addReplyGrant: (sessionId, environment, peerSession) => after.conversations.addReplyGrant(sessionId, environment, peerSession, 0),
+      stage: (sessionId) => after.conversations.latestState(sessionId)?.headline ?? null,
+      message: (from, to, text) => (messages.push([from, to, text]), { queued: false, id: `m-${messages.length}` }),
+    });
+    const [held] = restarted.serverRequests(after.sessions.session('s1')!);
+
+    expect(held).toMatchObject({ kind: 'new-approval', machine: 'laptop', summary: 'Run the Linux build.' });
+    expect(restarted.answerApproval('s1', held!.id, 'allow')).toEqual({ answered: true });
+    expect(restarted.answerApproval('s1', held!.id, 'allow')).toEqual({ refused: 'This message was already answered.' });
+    await Promise.all(background);
+    expect(peerCalls).toEqual([['new', 'env-laptop', REQUEST, PEER_COMMAND_MS, 0]]);
+    expect([after.approvals.granted(1, 'env-laptop', 'new'), after.approvals.granted(1, 'env-laptop', 'message')]).toEqual([true, false]);
+    expect(after.conversations.mayReply('s1', 'env-laptop', 's-60')).toBe(true);
+    expect(messages).toEqual([[{ server: true }, 's1', '[from Volant Code]\nYour work item on laptop started; its session is laptop:s-60.']]);
+    after.close();
+    stores.splice(stores.indexOf(after), 1);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('on Deny, tells the session and grants nothing; a message grant does not let it make work items', async () => {
+    const { store, commands, caller, peerCalls, messages } = commanding();
+
+    store.approvals.grant(1, 'env-laptop', 'message', 0);
+    expect(await commands.newItem({ ...caller('s1'), ...NEW })).toEqual({ outcome: 'waiting' });
+    expect(commands.answerApproval('s1', store.approvals.forSession('s1')!.id, 'deny')).toEqual({ answered: true });
+    expect(messages).toEqual([[{ server: true }, 's1', '[from Volant Code]\nThe operator did not allow your new work item on laptop.']]);
+    expect(store.approvals.granted(1, 'env-laptop', 'new')).toBe(false);
+    expect(peerCalls).toEqual([]);
+  });
+
+  it('says whether a granted request made a blocked work item, surely made nothing, or may have made one', async () => {
+    const { store, commands, caller, peer, notes, sent } = commanding();
+
+    store.approvals.grant(1, 'env-laptop', 'new', 0);
+    peer.made = { outcome: 'blocked', title: 'Run the Linux build', reason: 'No model is set for Codex.' };
+    expect(await commands.newItem({ ...caller('s1'), ...NEW })).toEqual({ refused: 'Made the work item "Run the Linux build" on laptop, but its session did not start: No model is set for Codex.' });
+    expect(notes).toEqual([['s1', 'Made the work item "Run the Linux build" on laptop, but its session did not start: No model is set for Codex.']]);
+    expect(store.conversations.mayReply('s1', 'env-laptop', 's-60')).toBe(false);
+
+    peer.made = { notSent: 'Sessions on desk may not start work items on laptop.' };
+    expect(await commands.newItem({ ...caller('s1'), ...NEW })).toEqual({ refused: 'The work item was not made: Sessions on desk may not start work items on laptop.' });
+
+    peer.made = { unknown: 'laptop did not answer' };
+    expect(await commands.newItem({ ...caller('s1'), ...NEW })).toEqual({ refused: "laptop did not answer; the work item may have been made, so check laptop's work items on the page before you run it again." });
+    expect(await commands.newItem({ ...caller('s1'), ...NEW, text: 'x'.repeat(10_001) })).toEqual({ refused: 'The message has 10001 characters; a message to another environment holds at most 10000.' });
+    expect(sent).toEqual([]);
+  });
+
+  it('refuses a child caller, an unknown environment, and ends its work before the CLI stops waiting', async () => {
+    const { store, commands, caller, peerCalls } = commanding();
+
+    expect(await commands.newItem({ ...caller('c1'), ...NEW })).toEqual({ refused: CHILD_COMMANDS });
+    expect(await commands.newItem({ ...caller('s1'), ...NEW, targetEnvironment: 'desk' })).toEqual({ refused: 'This environment is not paired with desk. Pair it in Settings › Devices.' });
+
+    store.approvals.grant(1, 'env-laptop', 'new', 0);
+    expect(await commands.newItem({ ...caller('s1'), ...NEW, answerBy: 4_000 })).toEqual({ id: 'laptop:s-60' });
+    expect(peerCalls).toEqual([['new', 'env-laptop', REQUEST, 3_500, 0]]);
+  });
+
+  it('drops a held request whose session is no longer current, naming the new work item', () => {
+    const { store, commands, notes } = commanding();
+
+    store.approvals.hold({ sessionId: 's1', workItemId: 1, environment: 'env-laptop', machine: 'laptop', kind: 'new', target: null, options: { harness: 'codex' }, text: 'Go.', at: 0 });
+    store.work.updateWorkItem(1, { status: 'done' });
+    commands.sweep();
+    expect(notes).toEqual([['s1', 'The new work item on laptop waiting for your Allow was dropped: Its work item is done.']]);
+    expect(store.approvals.all()).toEqual([]);
   });
 });

@@ -750,8 +750,8 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       {(state.session.permissions ?? []).map((card) => (
         <PermissionCardView key={`${state.owner ?? ''} ${card.id}`} card={card} who={state.asker} values={state.requestValues} actions={actions} now={() => Date.now()} />
       ))}
-      {(state.session.serverRequests ?? []).map((request) => (
-        <ServerRequestView key={`${state.owner ?? ''} message-approval:${request.id}`} request={request} values={state.requestValues} answer={actions.answerServerRequest} requestValue={actions.requestValue} now={() => Date.now()} />
+      {[...(state.session.serverRequests ?? []), ...(state.session.newWorkRequests ?? [])].map((request) => (
+        <ServerRequestView key={`${state.owner ?? ''} ${request.kind}:${request.id}`} request={request} values={state.requestValues} answer={actions.answerServerRequest} requestValue={actions.requestValue} now={() => Date.now()} />
       ))}
       {requests.length > 0
         ? requests.map((request) => <Request key={`${state.owner ?? ''} ${request.id}`} request={request} values={state.requestValues} />)

@@ -64,6 +64,27 @@ describe('runSession', () => {
     }
   });
 
+  it("posts new --environment as targetEnvironment with its folder as typed, a path there, and prints machine:id or that it waits for the operator's Allow", async () => {
+    const made = await run(['new', 'a1b2c3d4', '--environment', 'laptop', '--folder', 'D:\\git\\app', '--text', 'Run the Linux build.'], { status: 200, error: null, body: { id: 'laptop:s-60' } });
+
+    expect(made).toMatchObject({ code: 0, out: 'laptop:s-60\n' });
+    expect(made.posted[0]).toMatchObject({ path: '/session/new-elsewhere', body: { targetEnvironment: 'laptop', folder: 'D:\\git\\app' } });
+    expect(NEW_ITEM_START.input.parse(made.posted[0]!.body)).toMatchObject({ value: { targetEnvironment: 'laptop', folder: 'D:\\git\\app' } });
+
+    const held = await run(['new', 'a1b2c3d4', '--environment', 'laptop', '--text', 'Run the Linux build.'], { status: 200, error: null, body: { outcome: 'waiting' } });
+
+    expect(held).toMatchObject({ code: 0, out: "waiting for the operator's Allow\n" });
+    expect(NEW_ITEM_START.response.parse({ outcome: 'waiting' })).toEqual({ value: { outcome: 'waiting' } });
+    expect(NEW_ITEM_START.response.parse({ id: 'laptop:s-60' })).toEqual({ value: { id: 'laptop:s-60' } });
+  });
+
+  it('says a server of an earlier build made nothing, as it has no route for a work item on another environment', async () => {
+    expect(await run(['new', 'a1b2c3d4', '--environment', 'laptop', '--text', 'Go.'], { status: 404, error: 'not found', body: null })).toMatchObject({
+      code: 3,
+      err: 'The running Volant Code server is of an earlier build, which makes no work items on other environments, so nothing was made. Restart it (server.js restart) and run the command again.\n',
+    });
+  });
+
   it("sends to <machine>:<id> as the target, and prints a message waiting for the operator's Allow", async () => {
     const result = await run(['send', 'a1b2c3d4', 'laptop:s-50', '--text', 'Hi.'], { status: 200, error: null, body: { outcome: 'waiting' } });
 
@@ -100,6 +121,7 @@ describe('runSession', () => {
     expect(await go(['start', 'a1b2c3d4', '--text', 'Hi.'], true)).toBe(2);
     expect(await go(['new', 'a1b2c3d4', '--text', 'Hi.'], true, true)).toBe(2);
     expect(await go(['new', 'a1b2c3d4', '--text', 'Hi.'], false)).toBe(2);
+    expect(await go(['new', 'a1b2c3d4', '--environment', 'laptop', '--text', 'Hi.'], true)).toBe(2);
     expect(err).toEqual([
       'The Volant Code server (pid 42) did not answer in time; it may still have sent the message to laptop.\n',
       'The Volant Code server is not running, so the command was not run.\n',
@@ -110,9 +132,11 @@ describe('runSession', () => {
       'The Volant Code server (pid 42) did not answer in time; it may still have started the session; run list before you run it again.\n',
       'The Volant Code server stopped before it answered; it may have made the work item; check the work items before you run it again.\n',
       'The Volant Code server is not running, so the command was not run.\n',
+      "The Volant Code server (pid 42) did not answer in time; it may still have made the work item on laptop; check its work items on the page before you run it again.\n",
     ]);
-    // Only list and send carry the moment the CLI stops waiting, which the control routes read.
-    expect(posted.map((body) => (body as { answerBy?: number }).answerBy)).toEqual([1_700_000_010_000, 1_700_000_010_000, 1_700_000_010_000, 1_700_000_010_000, undefined, 1_700_000_010_000, undefined, undefined, undefined]);
+    // Only list, send and new carry the moment the CLI stops waiting, which the control routes read.
+    expect(posted.map((body) => (body as { answerBy?: number }).answerBy)).toEqual([1_700_000_010_000, 1_700_000_010_000, 1_700_000_010_000, 1_700_000_010_000, undefined, 1_700_000_010_000, undefined, 1_700_000_010_000, 1_700_000_010_000, 1_700_000_010_000]);
+    expect(NEW_ITEM_START.input.parse(posted[9])).toMatchObject({ value: { targetEnvironment: 'laptop', answerBy: 1_700_000_010_000 } });
     expect(SESSION_SEND.input.parse(posted[0])).toMatchObject({ value: { answerBy: 1_700_000_010_000 } });
     expect(SESSION_LIST.input.parse(posted[3])).toMatchObject({ value: { targetEnvironment: 'laptop', answerBy: 1_700_000_010_000 } });
   });

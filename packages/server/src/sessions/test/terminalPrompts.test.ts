@@ -64,6 +64,19 @@ describe('PagePrompts', () => {
     expect(shown().serverRequests).toEqual([request]);
   });
 
+  it('carries a held new work item apart from held messages, so a page of an earlier build, which reads only messages there, still reads the view', () => {
+    const message: ServerRequest = { kind: 'message-approval', id: 1, machine: 'laptop', target: 's-51', summary: 'Hi.', detail: null, since: NOW };
+    const work: ServerRequest = { kind: 'new-approval', id: 2, machine: 'laptop', options: 'Codex, in D:/git/app', summary: 'Run the Linux build.', detail: null, since: NOW };
+    const { pageEvents, openPage, scopes, select } = setup({ serverRequests: [message, work] });
+    const page = openPage();
+
+    select(scopes, page.key, { workItemId: 3 });
+
+    const shown = (pageEvents.hello(page.key) as { sessions: Array<{ serverRequests?: readonly unknown[]; newWorkRequests?: readonly unknown[] }> }).sessions[0]!;
+
+    expect([shown.serverRequests, shown.newWorkRequests]).toEqual([[message], [work]]);
+  });
+
   it('refuses a key from a page of an older build on a prompt this build answers through its permission card', async () => {
     const { store, prompts, openPage, held, scopes, select } = setup({ permissionCards: true });
     const page = openPage();

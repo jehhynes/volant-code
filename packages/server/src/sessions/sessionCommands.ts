@@ -5,8 +5,8 @@ import { callerRefusal, itemRefusal } from '@volant/domain/transitions/sessionCo
 import { redactCredentials } from '@volant/domain/reports/credential';
 import { otherLine, parentLine, VOLANT_LINE } from '@volant/domain/conversation/sender';
 import type { SessionVerb } from '@volant/domain/transitions/sessionCommands';
-import { CHILD_START, NEW_ITEM_START, SESSION_LIST, SESSION_SEND, SESSION_STOP } from '@volant/shared/routes/controlRoutes';
-import type { AnswerBy, ChildStart, NewItemStart, SendOutcome, SessionCaller, SessionList, SessionSend, SessionStop } from '@volant/shared/routes/controlRoutes';
+import { CHILD_START, NEW_ITEM_ELSEWHERE, NEW_ITEM_START, SESSION_LIST, SESSION_SEND, SESSION_STOP } from '@volant/shared/routes/controlRoutes';
+import type { AnswerBy, ChildStart, NewItemAnswer, NewItemStart, SendOutcome, SessionCaller, SessionList, SessionSend, SessionStop } from '@volant/shared/routes/controlRoutes';
 import type { LinkSessionLine, LinkSessionMessageAnswer, LinkSessionMessageInput, LinkSessionNewAnswer, LinkSessionNewInput } from '@volant/shared/routes/linkRoutes';
 import type { MessageSender } from '@volant/domain/conversation/conversation';
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
@@ -22,7 +22,7 @@ import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
 import { callerRefused, COMMAND_WORDS } from './callerCheck.js';
 import type { CallerCheckDeps } from './callerCheck.js';
 import type { LinkSender } from '../link/linkSender.js';
-import type { MessageApproval, MessageApprovalQueries } from '../db/messageApprovals.js';
+import type { MessageApproval, MessageApprovalQueries, NewWorkOptions } from '../db/messageApprovals.js';
 import type { ServerRequest } from '@volant/shared/routes/sessionRoutes';
 
 /** How long the caller check may wait for a roster read, inside the session command's 10-second wait. */
@@ -62,7 +62,7 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   /** The parent stopped its child: its open result ends with nothing pushed (`ChildResults.stoppedByParent`). */
   stoppedByParent(childId: string): void;
   /** The paired environments, which list and take messages for their sessions (`LinkSender`). */
-  peers: Pick<LinkSender, 'named' | 'sessionList' | 'sessionMessage'>;
+  peers: Pick<LinkSender, 'named' | 'sessionList' | 'sessionMessage' | 'sessionNew'>;
   /** Whether session `sessionId` received a message from session `peerSession` of the paired environment `environment` (`ConversationQueries.mayReply`). */
   mayReply(sessionId: string, environment: string, peerSession: string): boolean;
   /** Lets session `sessionId` message session `peerSession` of the paired environment `environment` without the operator's Allow (`ConversationQueries.addReplyGrant`). */
@@ -80,6 +80,9 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   /** Runs `work` after the answer, as an operation a server restart waits for. */
   background(work: () => Promise<void>): void;
 }
+
+/** What a paired environment's `session new` came to without a started session: made but blocked, surely not made, or maybe made. */
+type NewNotMade = { blocked: string } | { notSent: string } | { unknown: string };
 
 /** A message's whole first line, for a note; the page cuts the note to its column's width. */
 function firstLine(text: string): string {
@@ -206,7 +209,11 @@ export class SessionCommands {
    * the caller's own and the folder named or the caller's own; answers the session's ID. The message starts with the line that names the caller
    * and its work item, and both work items' History record it. The new work item is no child: its session's replies stay in it.
    */
-  async newItem(input: SessionCaller & NewItemStart): Promise<{ id: string } | { refused: string }> {
+  async newItem(input: SessionCaller & NewItemStart): Promise<NewItemAnswer | { refused: string }> {
+    if (input.targetEnvironment !== undefined) {
+      return this.#peerNew(input, input.targetEnvironment);
+    }
+
     const refused = await this.#refused(input, 'new');
 
     if (refused !== null) {
@@ -592,16 +599,16 @@ export class SessionCommands {
     }
 
     // The operator allowed this work item to message the environment, or the session there messaged the caller first.
-    if (this.deps.approvals.granted(caller.workItemId, peer.environment) || this.deps.mayReply(caller.id, peer.environment, id)) {
+    if (this.deps.approvals.granted(caller.workItemId, peer.environment, 'message') || this.deps.mayReply(caller.id, peer.environment, id)) {
       const sent = await this.#deliver(caller, peer, id, text, deadline);
 
       return 'notSent' in sent ? { refused: `The message was not sent: ${sent.notSent}` } : 'unknown' in sent ? { refused: `${sent.unknown}; the message may have arrived.` } : sent;
     }
 
-    const held = this.deps.approvals.hold({ sessionId: caller.id, workItemId: caller.workItemId, environment: peer.environment, machine: peer.machine, target: id, text, at: this.deps.now() });
+    const held = this.deps.approvals.hold({ sessionId: caller.id, workItemId: caller.workItemId, environment: peer.environment, machine: peer.machine, kind: 'message', target: id, options: null, text, at: this.deps.now() });
 
     if (held === null) {
-      return { refused: `A message to ${this.deps.approvals.forSession(caller.id)?.machine ?? peer.machine} already waits for the operator's Allow.` };
+      return { refused: this.#alreadyHeld(caller.id, peer.machine) };
     }
 
     this.deps.changed();
@@ -627,6 +634,102 @@ export class SessionCommands {
     return { outcome: sent.outcome };
   }
 
+  /** Why the caller's request cannot be held: another of its requests already waits for the operator's Allow. */
+  #alreadyHeld(sessionId: string, machine: string): string {
+    const held = this.deps.approvals.forSession(sessionId);
+
+    return `${held?.kind === 'new' ? 'A new work item' : 'A message'} to ${held?.machine ?? machine} already waits for the operator's Allow.`;
+  }
+
+  /**
+   * `new --environment <name>`: a work item of the caller's project on the paired environment `name` names, with the caller's message, redacted,
+   * sent once. It goes now when the operator allowed the work item to make work items there, and is otherwise held for the operator's Allow
+   * (`waiting`). Its folder is a path there, which that environment checks.
+   */
+  async #peerNew(input: SessionCaller & NewItemStart, name: string): Promise<NewItemAnswer | { refused: string }> {
+    const deadline = this.#deadline(input);
+    const refused = await this.#refused(input, 'new', deadline);
+
+    if (refused !== null) {
+      return { refused };
+    }
+
+    const caller = this.deps.sessions.session(input.sessionId)!;
+    const closed = itemRefusal(this.deps.work.workItem(caller.workItemId)!);
+
+    if (closed !== null) {
+      return { refused: closed };
+    }
+
+    const peer = this.deps.peers.named(name);
+
+    if ('error' in peer) {
+      return { refused: peer.error };
+    }
+
+    const text = redactCredentials(input.text);
+
+    if (text.length > MAX_MESSAGE_CHARS) {
+      return { refused: `The message has ${text.length} characters; a message to another environment holds at most ${MAX_MESSAGE_CHARS}.` };
+    }
+
+    const options: NewWorkOptions = {
+      harness: input.harness ?? caller.harness,
+      ...(input.title === undefined ? {} : { title: redactCredentials(input.title) }),
+      ...(input.model === undefined ? {} : { model: input.model }),
+      ...(input.effort === undefined ? {} : { effort: input.effort }),
+      ...(input.speed === undefined ? {} : { speed: input.speed }),
+      ...(input.folder === undefined ? {} : { folder: input.folder }),
+    };
+
+    if (this.deps.approvals.granted(caller.workItemId, peer.environment, 'new')) {
+      const made = await this.#deliverNew(caller, peer, options, text, deadline);
+
+      return 'id' in made ? made : { refused: this.#newOutcome(made, peer.machine) };
+    }
+
+    const held = this.deps.approvals.hold({ sessionId: caller.id, workItemId: caller.workItemId, environment: peer.environment, machine: peer.machine, kind: 'new', target: null, options, text, at: this.deps.now() });
+
+    if (held === null) {
+      return { refused: this.#alreadyHeld(caller.id, peer.machine) };
+    }
+
+    this.deps.changed();
+    return { outcome: 'waiting' };
+  }
+
+  /**
+   * Asks the paired environment once for the caller's work item, and records what it made in the caller's History and conversation; the caller
+   * and the made session may message each other from then on. Answers the made session as `<machine>:<id>`; `blocked` when the work item was
+   * made but its session did not start, with why; `notSent` when surely nothing was made; `unknown` when something may have been.
+   */
+  async #deliverNew(caller: Session, peer: { environment: string; machine: string }, options: NewWorkOptions, text: string, deadline: number): Promise<{ id: string } | NewNotMade> {
+    const made = await this.deps.peers.sessionNew(peer.environment, { project: this.#project(caller), from: { session: caller.id, harness: this.deps.harnessLabel(caller.harness), title: this.#title(caller) }, ...options, text }, deadline);
+
+    if ('notSent' in made || 'unknown' in made) {
+      return made;
+    }
+
+    if (made.outcome === 'blocked') {
+      const blocked = `Made the work item "${made.title}" on ${peer.machine}, but its session did not start: ${made.reason}`;
+
+      this.deps.note(caller.id, blocked);
+      return { blocked };
+    }
+
+    const other = `${made.harness} session ${made.session} on ${peer.machine}`;
+
+    this.deps.addReplyGrant(caller.id, peer.environment, made.session);
+    this.deps.send({ type: 'session-messaged', sessionId: caller.id, sent: true, other, title: made.title });
+    this.deps.note(caller.id, `Started a ${other} in a new work item · ${made.title}: ${firstLine(text)}`);
+    return { id: `${peer.machine}:${made.session}` };
+  }
+
+  /** What a `new --environment` that made no session tells its caller. */
+  #newOutcome(made: NewNotMade, machine: string): string {
+    return 'blocked' in made ? made.blocked : 'notSent' in made ? `The work item was not made: ${made.notSent}` : `${made.unknown}; the work item may have been made, so check ${machine}'s work items on the page before you run it again.`;
+  }
+
   /** Why a held message can no longer be answered: its session is gone or no longer its work item's current one, or the work item is done; else null. */
   #stale(approval: MessageApproval): string | null {
     const session = this.deps.sessions.session(approval.sessionId);
@@ -648,8 +751,16 @@ export class SessionCommands {
     }
 
     const [first = '', ...rest] = held.text.split('\n');
+    const shown = { id: held.id, machine: held.machine, summary: first, detail: rest.join('\n').trim() === '' ? null : held.text, since: held.at };
 
-    return [{ kind: 'message-approval', id: held.id, machine: held.machine, target: held.target, summary: first, detail: rest.join('\n').trim() === '' ? null : held.text, since: held.at }];
+    return [held.kind === 'message' ? { kind: 'message-approval', target: held.target, ...shown } : { kind: 'new-approval', options: this.#optionsLine(held.options), ...shown }];
+  }
+
+  /** A held new work item's options as the card shows them: its harness, model, effort and speed, then its folder and title. */
+  #optionsLine(options: NewWorkOptions): string {
+    const model = [this.deps.harnessLabel(options.harness), options.model, options.effort, options.speed].filter((one) => one !== undefined).join(' · ');
+
+    return [model, `in ${options.folder ?? 'the first repository of this project there'}`, ...(options.title === undefined ? [] : [`titled "${options.title}"`])].join(', ');
   }
 
   /**
@@ -663,8 +774,9 @@ export class SessionCommands {
       const one = this.deps.approvals.consume(approvalId, sessionId);
       const stale = one === null ? null : this.#stale(one);
 
+      // The grant is of the request's kind only: allowing a new work item lets the work item message no one there, and the reverse.
       if (one !== null && stale === null && decision === 'allow') {
-        this.deps.approvals.grant(one.workItemId, one.environment, this.deps.now());
+        this.deps.approvals.grant(one.workItemId, one.environment, one.kind, this.deps.now());
       }
 
       return one === null ? null : { approval: one, stale };
@@ -677,12 +789,17 @@ export class SessionCommands {
     this.deps.changed();
 
     const { approval, stale } = taken;
-    const named = `${approval.machine}:${approval.target}`;
 
     if (stale !== null) {
-      this.deps.note(approval.sessionId, `The message to ${named} waiting for your Allow was dropped: ${stale}`);
-      return { refused: `${stale} The message was dropped.` };
+      this.deps.note(approval.sessionId, `${this.#heldName(approval)} waiting for your Allow was dropped: ${stale}`);
+      return { refused: `${stale} The ${approval.kind === 'new' ? 'request' : 'message'} was dropped.` };
     }
+
+    if (approval.kind === 'new') {
+      return this.#answerNew(approval, decision);
+    }
+
+    const named = `${approval.machine}:${approval.target}`;
 
     if (decision === 'deny') {
       this.#tell(approval, `The operator did not allow your message to ${named}.`);
@@ -711,10 +828,31 @@ export class SessionCommands {
       const stale = this.#stale(held);
 
       if (stale !== null && this.deps.approvals.consume(held.id, held.sessionId) !== null) {
-        this.deps.note(held.sessionId, `The message to ${held.machine}:${held.target} waiting for your Allow was dropped: ${stale}`);
+        this.deps.note(held.sessionId, `${this.#heldName(held)} waiting for your Allow was dropped: ${stale}`);
         this.deps.changed();
       }
     }
+  }
+
+  /** A held request as a note names it: the message to `<machine>:<id>`, or the new work item on `<machine>`. */
+  #heldName(held: MessageApproval): string {
+    return held.kind === 'message' ? `The message to ${held.machine}:${held.target}` : `The new work item on ${held.machine}`;
+  }
+
+  /** The operator's answer to a held new work item, taken out already: Deny tells the session; Allow asks for the work item and tells it what came of it. */
+  #answerNew(approval: MessageApproval & { kind: 'new' }, decision: 'allow' | 'deny'): { answered: true } {
+    if (decision === 'deny') {
+      this.#tell(approval, `The operator did not allow your new work item on ${approval.machine}.`);
+      return { answered: true };
+    }
+
+    this.deps.background(async () => {
+      const caller = this.deps.sessions.session(approval.sessionId);
+      const made = caller === null ? { notSent: 'its session is gone.' } : await this.#deliverNew(caller, approval, approval.options, approval.text, this.deps.now() + PEER_COMMAND_MS);
+
+      this.#tell(approval, 'id' in made ? `Your work item on ${approval.machine} started; its session is ${made.id}.` : this.#newOutcome(made, approval.machine));
+    });
+    return { answered: true };
   }
 
   /** Tells the held message's session `text` in a message from Volant Code, which resumes a session the idle release ended; a note when it cannot. */
@@ -756,6 +894,7 @@ export function sessionCommandRoutes(commands: Pick<SessionCommands, 'list' | 's
     handleRoute(SESSION_LIST, async (caller) => replyOf(await activity.run(COMMANDING, () => commands.list(caller)))),
     handleRoute(CHILD_START, async (input) => replyOf(await activity.run(COMMANDING, () => commands.start(input)))),
     handleRoute(NEW_ITEM_START, async (input) => replyOf(await activity.run(COMMANDING, () => commands.newItem(input)))),
+    handleRoute(NEW_ITEM_ELSEWHERE, async (input) => replyOf(input.targetEnvironment === undefined ? { refused: 'Name the paired environment with --environment.' } : await activity.run(COMMANDING, () => commands.newItem(input)))),
   ];
 }
 

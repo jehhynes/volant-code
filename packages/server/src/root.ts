@@ -214,7 +214,7 @@ export interface ServiceParts {
   /** The parent stopped its child (`ChildResults.stoppedByParent`). */
   stoppedByParent(childId: string): void;
   /** The paired environments, which list and take messages for their sessions (`LinkSender`), built after the services. */
-  peers: Pick<LinkSender, 'named' | 'sessionList' | 'sessionMessage'>;
+  peers: Pick<LinkSender, 'named' | 'sessionList' | 'sessionMessage' | 'sessionNew'>;
   /** The folder a paired environment's `session new` in project `project` runs in (`remoteNewFolder`), or why not. */
   remoteFolder(project: string, typed: string | undefined): { folder: string } | { refused: string };
   /** The name of the work item's artifact at `path`, with its session's folder `cwd`, or why it is none (`ConversationService.artifactNamed`). */
@@ -566,7 +566,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       sessionMessage: (from, to, text) => conversation.sessionMessage(from, to, text),
       resultOpened: (childId, parentId, messageId) => results.opened(childId, parentId, messageId),
       stoppedByParent: (childId) => results.stoppedByParent(childId),
-      peers: { named: (name) => linkSender.named(name), sessionList: (id, project, deadline) => linkSender.sessionList(id, project, deadline), sessionMessage: (id, message, deadline) => linkSender.sessionMessage(id, message, deadline) },
+      peers: { named: (name) => linkSender.named(name), sessionList: (id, project, deadline) => linkSender.sessionList(id, project, deadline), sessionMessage: (id, message, deadline) => linkSender.sessionMessage(id, message, deadline), sessionNew: (id, request, deadline) => linkSender.sessionNew(id, request, deadline) },
       remoteFolder: (project, typed) => {
         // The state as it is now, not a worker build that may predate a work item done or a repository removed.
         const { repos, workItems } = builder.current().snapshot;

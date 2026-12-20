@@ -1136,6 +1136,33 @@ describe('listing and messaging sessions on a paired environment, from the sendi
     expect(sent.map(([path]) => path)).toEqual([LINK_CHALLENGE.path, LINK_CHALLENGE.path]);
   });
 
+  it('asks for a work item once through the real route, after the proof, refused by the switch and by a peer without session-new', async () => {
+    const NEW = { project: 'acme', from: { session: 's1', harness: 'Claude', title: 'Port the importer' }, harness: 'codex', text: 'Run the Linux build.' };
+    const { post, sent } = recording();
+    const one = await paired(post);
+
+    expect(await one.sessionNew(M_ID, NEW, later())).toEqual({ notSent: 'Sessions on laptop may not start work items on desk. Turn it on for laptop in Settings › Devices on desk.' });
+    manager.h.store.link.setTakesWork(M_ID, S_ID, true);
+    sent.length = 0;
+    expect(await one.sessionNew(M_ID, NEW, later())).toEqual({ outcome: 'made', session: 's-60', harness: 'Codex', title: 'Run the Linux build' });
+    expect(sent.map(([path]) => path)).toEqual([LINK_CHALLENGE.path, LINK_SESSION_NEW.path]);
+    expect(manager.news).toEqual([[S_ID, 'laptop', NEW]]);
+
+    // A peer that messages sessions but makes no work items is refused before the token-bearing call.
+    const old = { ...PROTOCOL, capabilities: PROTOCOL.capabilities.filter((cap) => cap !== 'session-new') };
+    const messaging = recording((path, body) =>
+      path === LINK_CHALLENGE.path ? Promise.resolve({ status: 200, body: { protocol: old, proof: linkProof(laptopRow()!.secret, { manager: M_ID, sender: S_ID, origin: DESK, nonce: body['nonce'] as string, protocol: old }) } }) : null,
+    );
+    const two = await paired(messaging.post);
+
+    manager.h.store.link.setTakesWork(M_ID, S_ID, true);
+    manager.h.store.link.setTakesMessages(M_ID, S_ID, true);
+    messaging.sent.length = 0;
+    expect(await two.sessionNew(M_ID, NEW, later())).toEqual({ notSent: 'desk does not take work items from sessions on other environments. Update Volant Code on desk.' });
+    expect(await two.sessionMessage(M_ID, { ...NEW, target: 's-50' }, later())).toMatchObject({ outcome: 'queued' });
+    expect(messaging.sent.map(([path]) => path)).toEqual([LINK_CHALLENGE.path, LINK_CHALLENGE.path, LINK_SESSION_MESSAGE.path]);
+  });
+
   it('says a message surely did not arrive when it failed before it went out, and may have when it went out and got no answer', async () => {
     let fail: { path: string; with: () => Promise<LinkResponse> } | null = null;
     const { post } = recording((path) => (fail !== null && fail.path === path ? fail.with() : null));

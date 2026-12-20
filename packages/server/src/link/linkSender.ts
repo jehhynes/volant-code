@@ -8,8 +8,8 @@ import { manages } from '@volant/domain/settings/settings';
 import type { ManagedBy, ProjectSettings } from '@volant/domain/settings/settings';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import type { Protocol } from '@volant/shared/routes/pageRoutes';
-import { environmentAddress, LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_INSTALL_MS, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_TIMEOUT_MS } from '@volant/shared/routes/linkRoutes';
-import type { LinkDevicesAnswer, LinkPairingView, LinkReleasePin, LinkSessionLine, LinkSessionMessageAnswer, LinkSessionMessageInput, NoticeAnswer } from '@volant/shared/routes/linkRoutes';
+import { environmentAddress, LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_INSTALL_MS, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_SESSION_NEW, LINK_TIMEOUT_MS } from '@volant/shared/routes/linkRoutes';
+import type { LinkDevicesAnswer, LinkPairingView, LinkReleasePin, LinkSessionLine, LinkSessionMessageAnswer, LinkSessionMessageInput, LinkSessionNewAnswer, LinkSessionNewInput, NoticeAnswer } from '@volant/shared/routes/linkRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { proofHolds, tokenHash } from '../access/linkAccess.js';
 import type { LinkPair, LinkQueries, NoticeFields } from '../db/link.js';
@@ -460,8 +460,9 @@ export class LinkSender {
   }
 
   /**
-   * Proves the pairing with `environment` and posts `body` with its token to session route `path`, both before `deadline`: the 200 answer; `notSent`
-   * when it failed before the token-bearing request went out or the peer refused it; `unknown` when that request went out and got no answer.
+   * Proves the pairing with `environment` and posts `body` with its token to session route `path`, both before `deadline`, once the peer names
+   * `session-new` for a new work item or `session-message` otherwise: the 200 answer; `notSent` when it failed before the token-bearing request
+   * went out or the peer refused it; `unknown` when that request went out and got no answer.
    */
   async #session(environment: string, path: string, body: object, deadline: number): Promise<{ response: LinkResponse } | { notSent: string } | { unknown: string }> {
     const pair = this.deps.store.pair(this.deps.environment(), environment);
@@ -483,8 +484,10 @@ export class LinkSender {
       return { notSent: ready.error };
     }
 
-    if (!ready.protocol.capabilities.includes('session-message')) {
-      return { notSent: `${machine} does not take messages from sessions on other environments. Update Volant Code on ${machine}.` };
+    const making = path === LINK_SESSION_NEW.path;
+
+    if (!ready.protocol.capabilities.includes(making ? 'session-new' : 'session-message')) {
+      return { notSent: `${machine} does not take ${making ? 'work items' : 'messages'} from sessions on other environments. Update Volant Code on ${machine}.` };
     }
 
     const left = deadline - this.deps.now();
@@ -549,6 +552,23 @@ export class LinkSender {
 
     return 'error' in answer ? { unknown: 'The other environment answered in another form' } : answer.value;
   }
+
+  /**
+   * Asks the paired environment `environment` for a work item for a session here, once, before `deadline`: its answer; `notSent` with why, when
+   * surely nothing was made; `unknown` when something may have been.
+   */
+  async sessionNew(environment: string, request: Omit<LinkSessionNewInput, 'token' | 'protocol'>, deadline: number): Promise<LinkSessionNewAnswer | { notSent: string } | { unknown: string }> {
+    const sent = await this.#session(environment, LINK_SESSION_NEW.path, request, deadline);
+
+    if (!('response' in sent)) {
+      return sent;
+    }
+
+    const answer = LINK_SESSION_NEW.response.parse(sent.response.body);
+
+    return 'error' in answer ? { unknown: 'The other environment answered in another form' } : answer.value;
+  }
+
   /**
    * Pairs this environment with the environment at `typed`, by a link code from that environment's Devices, for both directions; with
    * `manager`, only when the environment that answers is that one. Answers why not, or null.

@@ -218,3 +218,21 @@ describe("a message Volant Code holds for the operator's Allow", () => {
     expect(refused.host.querySelector('.permission-refused')?.textContent).toBe('This message was already answered.');
   });
 });
+
+describe("a new work item Volant Code holds for the operator's Allow", () => {
+  const request: ServerRequest = { kind: 'new-approval', id: 8, machine: 'laptop', options: 'Codex · gpt-5.5, in D:/git/app, titled "Linux build"', summary: 'Run the Linux build.', detail: null, since: NOW };
+
+  it('asks whether the work item may start work items there, says where and how it runs, and sends Allow on its first press', async () => {
+    const host = document.createElement('div');
+    const answer = vi.fn(async (): Promise<string | null> => null);
+
+    document.body.append(host);
+    await act(() => void mount(host, <ServerRequestView request={request} values={new Map()} answer={answer} requestValue={vi.fn()} now={() => NOW} />));
+
+    expect(host.querySelector('.permission-asker')?.textContent).toBe('Let this work item start work items on laptop?');
+    expect(host.querySelector('.permission-why')?.textContent).toBe('On laptop: Codex · gpt-5.5, in D:/git/app, titled "Linux build"');
+    expect(host.querySelector('.permission-summary')?.textContent).toBe('Run the Linux build.');
+    await act(async () => host.querySelector<HTMLButtonElement>('button[data-decision="allow"]')!.click());
+    expect(answer.mock.calls).toEqual([[8, 'allow']]);
+  });
+});

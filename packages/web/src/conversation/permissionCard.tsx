@@ -207,17 +207,18 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
 }
 
 /**
- * A message Volant Code holds for the operator's Allow, as the permission card draws it: who it goes to, its first line and the whole message,
- * Allow for this work item as a lasting grant, and Deny. The grant takes one press, unlike a tool's lasting rule (operator decision 2026-12-20).
+ * A request Volant Code holds for the operator's Allow, as the permission card draws it: the session a message goes to, or where and how a new
+ * work item runs, the message's first line and the whole message, Allow for this work item as a lasting grant, and Deny. The grant takes one
+ * press, unlike a tool's lasting rule (operator decision 2026-12-20).
  */
 export function serverRequestCard(request: ServerRequest): PermissionCard {
   return {
-    id: `message-approval:${request.id}`,
-    tool: 'a message',
+    id: `${request.kind}:${request.id}`,
+    tool: request.kind === 'message-approval' ? 'a message' : 'a new work item',
     summary: request.summary,
     detail: request.detail,
     asker: { kind: 'main' },
-    why: `To ${request.machine}:${request.target}`,
+    why: request.kind === 'message-approval' ? `To ${request.machine}:${request.target}` : `On ${request.machine}: ${request.options}`,
     since: request.since,
     expires: null,
     decisions: [
@@ -229,9 +230,9 @@ export function serverRequestCard(request: ServerRequest): PermissionCard {
   };
 }
 
-/** The held message's card, answered through `answer`; it has no reason field and no Console. */
+/** The held request's card, answered through `answer`; it has no reason field and no Console. */
 export function ServerRequestView({ request, values, answer, requestValue, now }: { request: ServerRequest; values: ReadonlyMap<string, string>; answer: (requestId: number, decision: 'allow' | 'deny') => Promise<string | null>; requestValue: PermissionCardActions['requestValue']; now: () => number }): VNode {
   const actions: PermissionCardActions = { answerPermission: (_id, decision) => answer(request.id, decision === 'allow' ? 'allow' : 'deny'), requestValue, openConsole: null };
 
-  return <PermissionCardView card={serverRequestCard(request)} who="Volant Code" values={values} actions={actions} now={now} title={`Let this work item message sessions on ${request.machine}?`} />;
+  return <PermissionCardView card={serverRequestCard(request)} who="Volant Code" values={values} actions={actions} now={now} title={request.kind === 'message-approval' ? `Let this work item message sessions on ${request.machine}?` : `Let this work item start work items on ${request.machine}?`} />;
 }
