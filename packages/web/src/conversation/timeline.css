@@ -62,7 +62,7 @@
     & > .meta { align-self: stretch; }
   }
   & .meta { justify-content: flex-end; }
-  & .box { max-width: 100%; margin: 0; border-radius: var(--vc-radius-card); background: var(--vc-message-bubble); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3); white-space: pre-wrap; overflow-wrap: anywhere;
+  & .box { max-width: 100%; margin: 0; border-radius: var(--vc-radius-card); background: var(--vc-message-bubble); padding: var(--vc-tint-padding-y) var(--vc-tint-padding-x); white-space: pre-wrap; overflow-wrap: anywhere;
     &.command { font-family: var(--vc-code-font); }
   }
   &.provisional .box { opacity: 0.7; }
@@ -220,7 +220,8 @@
     & .request-reason { flex: 1 1 auto; min-width: 0; margin: 0; }
   }
   & .permission-more { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 3); margin: var(--vc-gap-stack) 0 0; color: var(--vc-muted); font-size: var(--vc-em-detail);
-    & button.link { min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
+    /* Its touch target overflows the line evenly, so the line, the card's last, stays one line tall. */
+    & button.link { min-height: var(--vc-target, auto); margin-block: calc((1lh - var(--vc-target, 1lh)) / 2); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
       @media (hover: hover) { &:hover { text-decoration: underline; } }
     }
   }

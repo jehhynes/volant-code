@@ -28,7 +28,7 @@
    message and the reference above a typed answer included.
    Above a message that answered a question card: a quoted line per question answered, which goes to the card. Each line keeps to one line, the
    question giving way before the answer. */
-.answer-ref { display: flex; flex-direction: column; justify-content: center; gap: calc(var(--vc-space) * 0.25); box-sizing: border-box; max-width: 100%; min-height: var(--vc-target, auto); margin: 0 0 var(--vc-space) auto; padding: var(--vc-space) calc(var(--vc-space) * 3); border: none; border-radius: var(--vc-radius-card); background: var(--vc-message-bubble); color: var(--vc-muted); font: inherit; font-size: var(--vc-em-meta); text-align: left; cursor: pointer;
+.answer-ref { display: flex; flex-direction: column; justify-content: center; gap: calc(var(--vc-space) * 0.25); box-sizing: border-box; max-width: 100%; min-height: var(--vc-target, auto); margin: 0 0 var(--vc-space) auto; padding: var(--vc-tint-padding-y) var(--vc-tint-padding-x); border: none; border-radius: var(--vc-radius-card); background: var(--vc-message-bubble); color: var(--vc-muted); font: inherit; font-size: var(--vc-em-meta); text-align: left; cursor: pointer;
   &:focus-visible { color: var(--vc-foreground); outline: 1px solid var(--vc-focus); outline-offset: -1px; }
   @media (hover: hover) { &:hover { color: var(--vc-foreground); } }
 }

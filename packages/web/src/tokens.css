@@ -103,6 +103,7 @@
  * - field-padding-y, field-padding-x, field-padding-x-compact: a text field's, and a compact field's.
  * - row-padding-y, row-padding-x: a list's or a menu's row.
  * - card-padding-y, card-padding-x: a card (a question, the composer's field, a settings row).
+ * - tint-padding-y, tint-padding-x: the tint surface of what the operator said (a message's bubble, the reference above a typed answer).
  * - popover-padding: the inset of a menu's rows.
  * - pane-padding, pane-padding-narrow: a scrolling pane's content, and on a narrow screen.
  * - dialog-padding-x: a dialog's and Settings' sides.
@@ -125,6 +126,8 @@
   --vc-row-padding-x: calc(var(--vc-space) * 2);
   --vc-card-padding-y: calc(var(--vc-space) * 2.5);
   --vc-card-padding-x: calc(var(--vc-space) * 3.5);
+  --vc-tint-padding-y: calc(var(--vc-space) * 1.5);
+  --vc-tint-padding-x: calc(var(--vc-space) * 3);
   --vc-popover-padding: calc(var(--vc-space) * 1.5);
   --vc-pane-padding: calc(var(--vc-space) * 5);
   --vc-pane-padding-narrow: calc(var(--vc-space) * 3);

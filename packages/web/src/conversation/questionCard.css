@@ -5,7 +5,7 @@
 /* The question card (questionCard.ts). The card never scrolls or takes touch gestures of its own, so a
    vertical pan over it scrolls the conversation. */
 .question-card.qc { position: relative; display: flex; flex-direction: column; gap: var(--vc-gap-stack); max-width: 760px; margin: calc(var(--vc-space) * 2) 0 0; overflow: visible; touch-action: auto;
-  &.qc-collapsed { gap: 0; }
+  &.qc-collapsed { justify-content: center; gap: 0; }
   &:focus { outline: none; }
   @media (prefers-reduced-motion: reduce) {
     /* A card the Questions link went to is focused as well as highlighted; under reduced motion its still outline (bubbles.css) outranks the rule above. */
@@ -13,6 +13,12 @@
   }
   &:focus-visible, &:focus-within { border-color: color-mix(in srgb, var(--qc-accent) 55%, var(--qc-border)); }
 }
+/* A one-line card, an artifact's row or a closed question card: one line of the card's text between its paddings and borders, at least the
+   touch target tall, its line centered, so the two are one height. */
+:where(.artifact-open, .question-card.qc.qc-collapsed) { min-height: max(var(--vc-target, 0px), calc(1lh + 2 * var(--vc-card-padding-y) + 2px)); }
+/* A header's line keeps one line's height: a control in it, a step dot, the menu or a cross link, takes its touch target without making the
+   line taller, the target overflowing it evenly above and below, so a card's or a bubble's space above its first line equals its padding. */
+:is(.qc-head, .answers-head) { box-sizing: border-box; height: 1lh; }
 /* Header labels, short questions and notes: the description color taken a little toward the background, quieter than the answers. */
 :is(.question-card.qc, .request, .answers-bubble) { --qc-muted: color-mix(in srgb, var(--vc-muted) 85%, var(--vc-content, transparent)); }
 .qc-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); min-width: 0; font-size: var(--vc-em-secondary); line-height: 1.5; }
@@ -128,7 +134,7 @@
 }
 /* The Answers bubble: an answer message, its tag hidden, a line per question, "Short question: Choice", in the bubble our other messages have. */
 .answers-bubble { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 1.5); }
-.answers-head { display: flex; align-items: baseline; gap: calc(var(--vc-space) * 2.5); min-width: 0; font-size: 0.82em; line-height: 1.5; }
+.answers-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); min-width: 0; font-size: 0.82em; line-height: 1.5; }
 .answers-title { overflow: hidden; color: var(--qc-muted); text-overflow: ellipsis; white-space: nowrap; }
 .answers-line { overflow-wrap: anywhere; }
 .answers-question { color: var(--qc-muted); }

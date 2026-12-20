@@ -35,9 +35,12 @@ afterAll(async () => {
   await browser?.close();
 }, BROWSER_HOOK_MS);
 
-/** The page at `width` by `height`, as a phone with `mobile`, once its conversation shows; `search` is the fixture's options. */
-async function open(width: number, height: number, search = '', mobile = false): Promise<Page> {
-  const context = await browser.newContext({ viewport: { width, height }, hasTouch: mobile, isMobile: mobile });
+/**
+ * The page at `width` by `height`, as a phone with `mobile`, once its conversation shows; `search` is the fixture's options. `touch` gives a
+ * touch screen, which a phone has, so a desktop's page can have one too.
+ */
+async function open(width: number, height: number, search = '', mobile = false, touch = mobile): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: mobile });
   const page = await context.newPage();
   const errors: string[] = [];
 
@@ -435,6 +438,53 @@ describe('the conversation column', () => {
 
     expect([...seen]).toHaveLength(1);
     expect([...seen][0]).toMatch(/ 1px 8px 10px 14px$/);
+  });
+
+  it('leaves as much room above a card\'s or a tint\'s first line as below its last, and gives a closed card the artifact row\'s height, with a mouse, a touch screen and on a phone', async () => {
+    for (const [width, height, mobile, touch] of [[1280, 900, false, false], [1280, 900, false, true], [390, 844, true, true]] as const) {
+      // The permission card, then a terminal prompt with a typed answer's reference; both hold the open, Still open and closed question cards.
+      for (const search of ['?end=permission', '?end=prompt&typed=1']) {
+        const page = await open(width, height, search, mobile, touch);
+        const surfaces = await page.evaluate(() => [...document.querySelectorAll('.question-card.qc, .artifact-open, .request, .message .box, .answer-ref')].filter((surface) => surface.checkVisibility()).map((surface) => {
+          // What the surface draws: its text, and its boxes with a fill or a border, such as an option row or a button.
+          const drawn: DOMRect[] = [];
+          const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            if (node.textContent!.trim() === '' || !node.parentElement!.checkVisibility({ visibilityProperty: true }) || node.parentElement!.closest('.qc-sr') !== null) continue;
+            const range = document.createRange();
+
+            range.selectNodeContents(node);
+            drawn.push(...range.getClientRects());
+          }
+
+          for (const element of surface.querySelectorAll('*')) {
+            const style = getComputedStyle(element);
+
+            if (element.checkVisibility({ visibilityProperty: true }) && (parseFloat(style.borderTopWidth) > 0 || style.backgroundColor !== 'rgba(0, 0, 0, 0)')) drawn.push(element.getBoundingClientRect());
+          }
+
+          const box = surface.getBoundingClientRect();
+          const style = getComputedStyle(surface);
+          const sized = drawn.filter((rect) => rect.height > 0);
+
+          return {
+            name: surface.className,
+            height: box.height,
+            above: Math.min(...sized.map((rect) => rect.top)) - box.top - parseFloat(style.borderTopWidth),
+            below: box.bottom - parseFloat(style.borderBottomWidth) - Math.max(...sized.map((rect) => rect.bottom)),
+          };
+        }));
+        const label = `${width}${touch ? ' touch' : ''} ${search}`;
+        const tall = (name: string) => surfaces.find((one) => one.name.split(' ').includes(name))!.height;
+
+        expect(surfaces.length, label).toBeGreaterThan(8);
+        // A line's text sits a pixel or two off its line box's middle, by the font's ascent and descent.
+        for (const one of surfaces) expect(Math.abs(one.above - one.below), `${label} ${one.name}: ${one.above} above, ${one.below} below`).toBeLessThanOrEqual(2.5);
+        expect(tall('qc-collapsed'), label).toBeCloseTo(tall('artifact-open'), 1);
+        await page.context().close();
+      }
+    }
   });
 
   it('draws a harness\'s question and a terminal prompt\'s options as the question card\'s rows', async () => {
