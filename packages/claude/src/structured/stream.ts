@@ -1,6 +1,7 @@
 import type { Ignored } from '@volant/core/shapes';
 import type { LiveState } from '@volant/domain/contract/harness';
 import type { PermissionEnd } from '@volant/domain/contract/permission';
+import { redactCredentials } from '@volant/domain/reports/credential';
 import { RATE_LIMITED } from '../usage/limit.js';
 import { PERMISSION_PROMPT } from '../view.js';
 
@@ -108,13 +109,16 @@ interface RunningTool {
 /** The input fields that say what a running tool does, in the order they are looked for. */
 const TOOL_INPUTS = ['command', 'file_path', 'notebook_path', 'path', 'pattern', 'url', 'query', 'description', 'skill'];
 const PATH_INPUTS = new Set(['file_path', 'notebook_path', 'path']);
-/** The most characters of a running tool's input the activity shows. */
-export const ACTIVITY_INPUT_CHARS = 80;
+/** The most characters of a running tool's input the activity shows, enough to fill the page's one line; a path keeps its end, with the file's name. */
+export const ACTIVITY_INPUT_CHARS = 120;
 
-/** What a running tool does, as the turn row shows it (§7): `Bash: npm test`, a long path by its end. */
+/**
+ * What a running tool does, as the turn row shows it (§7): `Bash: npm test`, its input's first line cut at `ACTIVITY_INPUT_CHARS`, a long path by
+ * its end; with no report credential.
+ */
 export function toolActivity(name: string, input: Json | null): string {
   const key = TOOL_INPUTS.find((one) => typeof input?.[one] === 'string' && (input[one] as string).trim() !== '');
-  const value = key === undefined ? '' : (input![key] as string).trim().split(/\r?\n/)[0]!.trim();
+  const value = key === undefined ? '' : redactCredentials((input![key] as string).trim().split(/\r?\n/)[0]!.trim());
   const short = value.length <= ACTIVITY_INPUT_CHARS ? value : PATH_INPUTS.has(key!) ? `…${value.slice(-(ACTIVITY_INPUT_CHARS - 1))}` : `${value.slice(0, ACTIVITY_INPUT_CHARS - 1)}…`;
 
   return short === '' ? name : `${name}: ${short}`;

@@ -444,9 +444,13 @@ describe('StreamReader running tool', () => {
     expect(reader.activity()).toBeNull();
   });
 
-  it('shows a long command by its start on one line, and a long path by its end', () => {
-    expect(toolActivity('Bash', { command: `npm run verify -- --force ${'x'.repeat(100)}\nsecond line` })).toBe(`Bash: ${`npm run verify -- --force ${'x'.repeat(100)}`.slice(0, ACTIVITY_INPUT_CHARS - 1)}…`);
-    expect(toolActivity('Read', { file_path: `C:/${'d/'.repeat(50)}notes.txt` })).toBe(`Read: …${`C:/${'d/'.repeat(50)}notes.txt`.slice(-(ACTIVITY_INPUT_CHARS - 1))}`);
+  it("shows a command's first line cut at ACTIVITY_INPUT_CHARS, a long path by its end, and no report credential", () => {
+    expect(toolActivity('Bash', { command: `npm run verify -- --force ${'x'.repeat(60)}\nsecond line` })).toBe(`Bash: npm run verify -- --force ${'x'.repeat(60)}`);
+    expect(toolActivity('Bash', { command: `npm run verify -- --force ${'x'.repeat(200)}` })).toBe(`Bash: ${`npm run verify -- --force ${'x'.repeat(200)}`.slice(0, ACTIVITY_INPUT_CHARS - 1)}…`);
+    expect(toolActivity('Bash', { command: `curl -H "X: vsc_${'A'.repeat(43)}" ${'x'.repeat(200)}` })).toBe(`Bash: ${`curl -H "X: vsc_[redacted]" ${'x'.repeat(200)}`.slice(0, ACTIVITY_INPUT_CHARS - 1)}…`);
+    // Redacted before the cut, so no part of a credential stays at a path's end.
+    expect(toolActivity('Read', { file_path: `C:/${'d/'.repeat(80)}vsc_${'A'.repeat(43)}` })).toBe(`Read: …${`C:/${'d/'.repeat(80)}vsc_[redacted]`.slice(-(ACTIVITY_INPUT_CHARS - 1))}`);
+    expect(toolActivity('Read', { file_path: `C:/${'d/'.repeat(80)}notes.txt` })).toBe(`Read: …${`C:/${'d/'.repeat(80)}notes.txt`.slice(-(ACTIVITY_INPUT_CHARS - 1))}`);
     expect(toolActivity('TodoWrite', { todos: [] })).toBe('TodoWrite');
   });
 
