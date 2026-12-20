@@ -155,8 +155,6 @@ export interface ParsedReply {
   primaryResponse: string | null;
   /** The artifact tags, which `opening` leaves out, in order. */
   artifacts: ArtifactTag[];
-  /** The session name its last `[title: <title>]` line gives (`splitTitle`), which `opening` leaves out, or null. */
-  title: string | null;
 }
 
 /** An artifact tag's file: its path as written, absolute or relative to the session's folder, and the title and kind it gives, null for none. */
@@ -263,66 +261,6 @@ function codeLines(lines: string[]): boolean[] {
   return fenced.map((inFence, index) => inFence || spanned.has(index));
 }
 
-/** A title tag, `[title: <title>]`, alone on its line, up to three spaces in. */
-const TITLE_LINE = /^ {0,3}\[title:[ \t]*([^\]\n]*?)[ \t]*\][ \t\r]*$/i;
-/** The start of a title tag still being drawn, alone on the text's last line: `[t` to `[title: <words>` with no closing bracket. */
-const OPEN_TITLE = /^ {0,3}\[(?:t|ti|tit|titl|title|title:[^\]\n]*)$/i;
-/** The longest title a tag gives; a longer one is cut at a word. */
-export const TITLE_MAX = 80;
-
-/** A line that is only a title tag, kept apart when the screen's wrapped lines are joined. */
-export const isTitleLine = (line: string): boolean => TITLE_LINE.test(line);
-/** A line that starts a title tag, which the screen may wrap onto the line after it. */
-export const startsTitleLine = (line: string): boolean => /^ {0,3}\[title:/i.test(line);
-
-/**
- * The session name a reply's `[title: <title>]` lines give, the last one outside code, and the text without them. A last line that is a title
- * tag still being drawn is left out too, so a copy of a reply still being written never shows it. Null when no tag gives a title.
- */
-export function splitTitle(text: string): { title: string | null; text: string } {
-  if (!/\[t/i.test(text)) {
-    return { title: null, text };
-  }
-
-  const lines = text.split('\n');
-  const code = codeLines(lines);
-  let last = lines.length - 1;
-
-  while (last >= 0 && lines[last]!.trim() === '') last--;
-
-  let title: string | null = null;
-  let tagged = false;
-  let removed = false;
-  const kept: string[] = [];
-
-  lines.forEach((line, index) => {
-    const tag = code[index] ? null : TITLE_LINE.exec(line);
-
-    if (tag !== null || (index === last && !code[index] && OPEN_TITLE.test(line.trimEnd()))) {
-      const given = tag?.[1]!.replace(/\s+/g, ' ').trim() ?? '';
-
-      title = given === '' ? title : cutTitle(given);
-      tagged = removed = true;
-    } else if (!(removed && line.trim() === '' && (kept.length === 0 || kept.at(-1)!.trim() === ''))) {
-      // A blank line a removed tag would leave doubled is dropped.
-      kept.push(line);
-      removed = false;
-    }
-  });
-
-  // Only blank lines go from the start, so an indented code block stays indented.
-  return tagged ? { title, text: kept.join('\n').replace(/^(?:[ \t]*\n)+/, '').trimEnd() } : { title: null, text };
-}
-
-/** A title cut to `TITLE_MAX` characters at a word. */
-function cutTitle(title: string): string {
-  if (title.length <= TITLE_MAX) return title;
-  const short = title.slice(0, TITLE_MAX + 1).replace(/\s+\S*$/, '').trim();
-
-  // A word longer than the cap is cut inside it.
-  return short === '' || short.length > TITLE_MAX ? title.slice(0, TITLE_MAX).trim() : short;
-}
-
 /** Whether a tag's path names a folder: it ends in a slash, or its last part has no extension, as `.wip` or `docs`. */
 export const folderTag = (path: string): boolean => !((path.split(/[\\/]/).pop() ?? '').lastIndexOf('.') > 0);
 
@@ -417,18 +355,17 @@ export function splitHeard(text: string): { heard: HeardTag[]; text: string } {
 /** Splits a reply's text into its parts. Every session is read as if it carries the current conversation rules. */
 export function parseReply(text: string): ParsedReply {
   // Each tag parser reads lines as written, so a code block's indentation is still there when the other runs.
-  const { title, text: unnamed } = splitTitle(text);
-  const { artifacts, text: untagged } = splitArtifacts(unnamed);
+  const { artifacts, text: untagged } = splitArtifacts(text);
   const { reply, state } = splitState(untagged);
   // Earlier sessions could open a reply with `[rewrite]`, which is no longer read and is dropped.
   const { aside, text: unaside } = stripAside(reply.replace(/^\s*\[rewrite\](?=\s|$)/i, ''));
   const { text: unheard } = splitHeard(unaside);
   const { primary, text: body } = splitPrimary(unheard);
 
-  return { kind: aside ? 'aside' : 'reply', opening: body.trim(), state, primaryResponse: aside ? null : primary, artifacts, title };
+  return { kind: aside ? 'aside' : 'reply', opening: body.trim(), state, primaryResponse: aside ? null : primary, artifacts };
 }
 
-const TAG_WORDS = ['aside', 'state', 'status', 'details', 'artifact', 'title'];
+const TAG_WORDS = ['aside', 'state', 'status', 'details', 'artifact'];
 
 /**
  * Whether the text's last line ends in a tag or an HTML comment still being drawn, such as "Done. <!--as" or "[asi": read now, it would be
@@ -438,7 +375,7 @@ export function endsInOpenTag(text: string): boolean {
   const last = text.trimEnd().split('\n').at(-1) ?? '';
   const open = /(?:^|\s)\[([a-z]*)$/i.exec(last) ?? /\[(\/[a-z]*)$/i.exec(last);
 
-  if ((open !== null && TAG_WORDS.some((word) => word.startsWith(open[1]!.toLowerCase()))) || OPEN_ARTIFACT.test(last) || OPEN_TITLE.test(last)) {
+  if ((open !== null && TAG_WORDS.some((word) => word.startsWith(open[1]!.toLowerCase()))) || OPEN_ARTIFACT.test(last)) {
     return true;
   }
 

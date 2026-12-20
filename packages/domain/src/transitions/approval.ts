@@ -206,7 +206,7 @@ export function reviewGate(kind: SessionKind, item: Pick<WorkItem, 'playbook'>, 
 
 /**
  * What a session's contract says, read at each start and resume: its review gate, whether Approve runs a review's prompt in a new session, and
- * whether it names itself with a `[title: …]` line, as a session work item's task session does.
+ * whether it names itself with the title report, as a session work item's task session does.
  */
 export interface ContractTerms {
   gate: ReviewGate;

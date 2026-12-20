@@ -21,8 +21,8 @@ import { migrated } from '../../test/migrated.js';
 import { claudeService } from '../../test/claudeService.js';
 import type { ClaudeServiceDeps } from '../../test/claudeService.js';
 import { threadRecord } from '@volant/codex';
-import { conversationTitles } from '../conversationTitles.js';
-import { applyConversationTitle } from '../../transitions/adhocStore.js';
+import { applySessionReport } from '../../reports/reportsStore.js';
+import { reportTools } from '@volant/domain/reports/reports';
 
 useTempDir();
 
@@ -50,11 +50,6 @@ describe('standalone sessions on the page', () => {
       now: () => NOW,
       newId: () => String(++id),
       harnessTitle: (workItemId, title) => titles.push({ workItemId, title }),
-      // A title line names the work item through the flow's own transition.
-      sessionTitled: conversationTitles(store.work, (event) => {
-        if (event.type === 'conversation-title') applyConversationTitle(store.work, store.sessions, (sessionId) => store.conversations.answered(sessionId), event);
-        return { actions: [], refused: null };
-      }).sessionTitled,
       log: (line) => logs.push(line),
     }));
     const logs: string[] = [];
@@ -172,25 +167,37 @@ describe('standalone sessions on the page', () => {
     expect(await sendVia(service, { pageKey: itemPage.key, scopeGen: 1, opId: 'h3', sessionId: 'f1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
   });
 
-  it("names a session from its reply's title line, which names its work item when it is the first task session, and sends an open page the names", async () => {
+  it("names a session with its title report, which names its work item when it is the first task session, sends an open page the names once the views are built, and leaves a [title] line as text", async () => {
     const { store, service, standalone, open, transcript } = setup();
     const workItemId = standalone('t1');
     const page = open(workItemId);
     const reply = (uuid: string, text: string) => JSON.stringify({ type: 'assistant', uuid, timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text }] } });
     const ticketTitle = () => store.work.ticket(store.work.workItem(workItemId)!.ticketId)?.title;
     const entry = () => page.frames.filter((frame) => frame.type === 'work-item').at(-1)?.['workItem'] as WorkItemEntry | undefined;
+    // The flow's report transaction, after which a views build sends the pages their sessions (`sessionsChanged`).
+    const report = (sessionId: string, title: string) => {
+      const refused = applySessionReport({ work: store.work, sessions: store.sessions, conversations: store.conversations, recordFact: () => {} }, { playbooks: new Map() }, reportTools(), store.sessions.session(sessionId)!, { kind: 'title', title }, { now: NOW, stopTarget: () => null, actions: { push: () => {} } });
 
-    transcript('n-t1', [reply('x1', 'Planned.\n\n[title: Fix the plug icon on the list]')]);
+      service.sessionsChanged();
+      return refused;
+    };
+
+    store.sessions.updateSession('t1', { reports: ['stage', 'title'] });
+    transcript('n-t1', [reply('x1', 'Planned.\n\n[title: Not a name]')]);
     await service.poll();
-    expect(page.frames.filter((frame) => frame.type === 'reply').map((frame) => (frame['reply'] as { opening: string }).opening)).toEqual(['Planned.']);
+    expect(page.frames.filter((frame) => frame.type === 'reply').map((frame) => (frame['reply'] as { opening: string }).opening)).toEqual(['Planned.\n\n[title: Not a name]']);
+    expect([store.sessions.session('t1')?.title, ticketTitle()]).toEqual([null, 'New session']);
+
+    expect(report('t1', 'Fix the plug icon on the list')).toBeNull();
     expect([store.sessions.session('t1')?.title, ticketTitle(), store.work.workItem(workItemId)?.titleOrigin]).toEqual(['Fix the plug icon on the list', 'Fix the plug icon on the list', 'reply']);
     expect(entry()).toMatchObject({ sessionTitle: 'Fix the plug icon on the list' });
+    // The report adds no reply.
+    expect(store.conversations.latestReplies('t1', 10)).toHaveLength(1);
 
     // A later task session, as one that ships the work, names only itself, and the open page hears its name.
-    const later = session({ id: 't2', workItemId, cwd: 'D:/w12', harnessRecord: heldRecord(true), nativeSessionId: 'n-t2', state: 'idle', startedAt: NOW + 1 });
+    const later = session({ id: 't2', workItemId, cwd: 'D:/w12', harnessRecord: heldRecord(true), nativeSessionId: 'n-t2', state: 'idle', startedAt: NOW + 1, reports: ['title'] });
     store.sessions.insertSession(later as StoredSession);
-    transcript('n-t2', [reply('y1', 'Shipped.\n[title: Ship the plug icon fix]')]);
-    await service.poll();
+    expect(report('t2', 'Ship the plug icon fix')).toBeNull();
     expect([store.sessions.session('t2')?.title, ticketTitle()]).toEqual(['Ship the plug icon fix', 'Fix the plug icon on the list']);
     expect(entry()).toMatchObject({ sessionTitle: 'Ship the plug icon fix', sessions: [expect.objectContaining({ sessionId: 't1', title: 'Fix the plug icon on the list' })] });
   });

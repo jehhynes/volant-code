@@ -109,9 +109,9 @@ export function startFailed(session: Session, item: WorkItem | null, approval: P
 
 /**
  * The reports a session's prompt offers. A playbook's task session gets stage, link and the playbook's own; a setup or approved
- * session finishes with done, and an ad-hoc prompt has no playbook to narrow them.
+ * session finishes with done, and an ad-hoc prompt has no playbook to narrow them. Only a session work item's task session (`titles`) names itself.
  */
-export function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, approved: boolean, playbook: TaskPlaybook | null): string[] {
+export function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, approved: boolean, playbook: TaskPlaybook | null, titles: boolean): string[] {
   const offered = (report: string, offer: ReportTool['offer']): boolean => {
     switch (offer) {
       case 'always':
@@ -119,6 +119,8 @@ export function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, a
       case 'playbook':
         // An ad-hoc work item has no playbook to change.
         return kind !== 'task' || approved ? SETUP_REPORTS.has(report) : playbook === null ? report !== 'playbook' : playbook.reports.includes(report);
+      case 'titles':
+        return titles;
     }
   };
 

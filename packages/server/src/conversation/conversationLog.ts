@@ -120,7 +120,6 @@ export class ConversationLog implements ConversationSink, SessionLog {
       this.deps.store.updateReply(existing.id, patch);
       this.state(existing.id, via, parsed.state, patch.at);
       this.artifacts(existing.id, via, parsed.artifacts);
-      this.title(existing.id, via, parsed.title);
       this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(existing.id)! });
       return existing.id;
     }
@@ -145,7 +144,6 @@ export class ConversationLog implements ConversationSink, SessionLog {
 
     this.state(reply.id, via, parsed.state, at);
     this.artifacts(reply.id, via, parsed.artifacts);
-    this.title(reply.id, via, parsed.title);
     this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(reply.id)! });
     return reply.id;
   }
@@ -162,19 +160,6 @@ export class ConversationLog implements ConversationSink, SessionLog {
       fresh.forEach((tag) => this.#artifactsSent.add(key(tag)));
       this.deps.onChange({ type: 'artifacts', replyId, artifacts: fresh });
     }
-  }
-
-  /** The title each reply last passed on, so a reply read again or a later line of it passes a title on once. */
-  readonly #titlesSent = new Map<string, string>();
-
-  /** Passes on the session name a reply's transcript copy gives; a screen or stream copy's is not, since it may be withdrawn or still drawn. */
-  protected title(replyId: string, via: Via, title: string | null): void {
-    if (via !== 'transcript' || title === null || this.#titlesSent.get(replyId) === title) {
-      return;
-    }
-
-    this.#titlesSent.set(replyId, title);
-    this.deps.onChange({ type: 'title', replyId, title });
   }
 
   /**

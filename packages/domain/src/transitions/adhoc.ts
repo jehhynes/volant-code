@@ -19,7 +19,7 @@ export const NEW_SESSION_TITLE = 'New session';
  */
 export type NewSessionEvent = { type: 'new-session'; project?: string; repoRoot: string; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode; permissionMode?: string; by?: string; title?: string };
 /**
- * A title for a session work item: session `sessionId`'s name from its harness or its reply's `[title: …]` line (`reply`), as `origin` says, or
+ * A title for a session work item: session `sessionId`'s name from its harness or its title report (`reply`), as `origin` says, or
  * its first message's when absent.
  */
 export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'harness-manual' | 'reply'; sessionId?: string };
@@ -158,7 +158,7 @@ export interface TitleChanges {
 
 /**
  * Names a session work item after the session that names it (`namingSession`), whose own name is, by precedence, a name given in its harness,
- * then its reply's `[title: …]` line; a title the session whose `session new` made the work item gave it outlasts that line. Its first message
+ * then its title report; a title the session whose `session new` made the work item gave it outlasts that report. Its first message
  * titles it only while it has the new session's title and no name yet. Null when the title stays.
  */
 export function conversationTitle({ item, ticket, sessionName, naming }: TitleRecords, event: ConversationTitleEvent): TitleChanges | null {
@@ -170,7 +170,7 @@ export function conversationTitle({ item, ticket, sessionName, naming }: TitleRe
   if (origin === undefined) {
     if (ticket.title !== NEW_SESSION_TITLE || item.titleOrigin != null) return null;
   } else if (origin === 'reply') {
-    // A name given in the harness, or by the session whose `session new` made the work item, outlasts a title line.
+    // A name given in the harness, or by the session whose `session new` made the work item, outlasts a title report.
     if (item.titleOrigin === 'harness-manual' || item.titleOrigin === 'session' || (title === ticket.title && item.titleOrigin === 'reply')) return null;
   } else if ((title === item.lastHarnessName && origin === item.titleOrigin) || title === sessionName) {
     return null;

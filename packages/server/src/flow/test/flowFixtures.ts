@@ -11,6 +11,7 @@ import { REPORT } from './flowRig.js';
 export const CONTRACT = (id: string, lines: string[] = ['stage', 'worktree', 'done', 'review', 'link']) => {
   const fixed: Record<string, string[]> = {
     stage: ["- `stage <headline>`, when you start a new phase of the work: it sets your state's headline, written as the `[state]` rule says."],
+    title: ['- `title <title>`, at the start of your first turn and again when the operator redirects the work entirely: names this session with the whole goal in at most 8 words, such as `title Agent-written conversation titles`.'],
     worktree: ['- `worktree <path>`, when you create or move to a worktree.'],
     done: ['- `done`, when every part of the work item is complete and this session has nothing left to do.'],
     'done-after-review': ['- `done`, only after your `review` report, when every part of the work item is complete and this session has nothing left to do.'],

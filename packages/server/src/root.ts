@@ -852,7 +852,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     stateAdded: () => builder.schedule(),
     serverRequests: (session) => services.sessionCommands.serverRequests(session),
     messageAdded: titles.messageAdded,
-    sessionTitled: titles.sessionTitled,
     log,
   });
   const modes = new ModeSwitch({

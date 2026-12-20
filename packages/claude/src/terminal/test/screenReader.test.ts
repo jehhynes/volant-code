@@ -54,9 +54,8 @@ describe('screen blocks', () => {
     expect(screenBlocks(['● Report ready.', '  [artifact: D:/git/research/rep', '', '> '], all)).toEqual([null]);
     expect(screenBlocks(['● Plan: [artifact: D:/git/research/rep', '', '> '], all)).toEqual([null]);
     expect(screenBlocks(['● Done. [asi', '', '> '], all)).toEqual([null]);
-    // A title tag keeps a line of its own, its wrapped rest joined to it, and the prose after it stays apart; one still being drawn waits.
-    expect(parseReply(screenBlocks(['● Planned.', '  [title: Fix the plug icon on the', '  work item list]', '  Next.', '', '> '], all)[0]!)).toMatchObject({ opening: 'Planned.\nNext.', title: 'Fix the plug icon on the work item list' });
-    expect(screenBlocks(['● Planned.', '  [title: Fix the plu', '', '> '], all)).toEqual([null]);
+    // A [title] line is prose, joined as any wrapped line is.
+    expect(parseReply(screenBlocks(['● Planned.', '  [title: Fix the plug icon on the', '  work item list]', '', '> '], all)[0]!)).toMatchObject({ opening: 'Planned. [title: Fix the plug icon on the work item list]' });
     expect(screenBlocks(['● Answer', '', '> '], () => false)).toEqual([]);
   });
 

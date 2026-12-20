@@ -107,6 +107,8 @@ export interface ReportChanges {
   approval?: Approval;
   /** The work item's writes, such as a new status with the times that change with it. */
   workItem?: { id: number; patch: Partial<NewWorkItem> };
+  /** The session's new name, which also names its work item when it is the work item's naming session (`applyConversationTitle`). */
+  sessionTitle?: { sessionId: string; workItemId: number; title: string };
 }
 
 /** The server's reads a report's check uses before its transition. */
@@ -203,7 +205,7 @@ const NO_TERMS: ContractTerms = { gate: 'off', approveInNewSession: false, title
 export function contractLines(tools: Registry<ReportTool>, reports: readonly string[], terms: ContractTerms = NO_TERMS): string[] {
   const closed = terms.gate === 'closed' && reports.includes('review');
 
-  return tools.all().flatMap(([kind, entry]) => (reports.includes(kind) ? [(closed ? entry.closedContract : undefined) ?? (terms.approveInNewSession ? entry.newSessionContract : undefined) ?? entry.contract] : []));
+  return tools.all().flatMap(([kind, entry]) => (reports.includes(kind) && (entry.offer !== 'titles' || terms.titles) ? [(closed ? entry.closedContract : undefined) ?? (terms.approveInNewSession ? entry.newSessionContract : undefined) ?? entry.contract] : []));
 }
 
 const stage = reportTool({
@@ -218,6 +220,28 @@ const stage = reportTool({
     return { changes: latest === null || headline === '' ? {} : { state: { id: `stage-${session.id}-${now}`, sessionId: session.id, workItemId: latest.id, replyId: null, at: now, headline } } };
   },
   history: (detail) => ({ state: true, icon: 'pulse', text: str(detail['stage']).trim(), says: ['stage'] }),
+});
+
+/** The longest title a title report gives; a longer one is cut at a word. */
+export const TITLE_MAX = 80;
+
+/** A title cut to `TITLE_MAX` characters at a word. */
+function cutTitle(title: string): string {
+  if (title.length <= TITLE_MAX) return title;
+  const short = title.slice(0, TITLE_MAX + 1).replace(/\s+\S*$/, '').trim();
+
+  // A word longer than the cap is cut inside it.
+  return short === '' || short.length > TITLE_MAX ? title.slice(0, TITLE_MAX).trim() : short;
+}
+
+const title = reportTool({
+  args: [{ key: 'title', meta: 'title', type: 'trimmed', rest: true, kept: true }],
+  offer: 'titles',
+  contract: '- `title <title>`, at the start of your first turn and again when the operator redirects the work entirely: names this session with the whole goal in at most 8 words, such as `title Agent-written conversation titles`.',
+  // The session's name, which names its work item too while it is the work item's naming session and no name given in its harness outranks it.
+  apply: ({ session }, input) => ({ changes: { sessionTitle: { sessionId: session.id, workItemId: session.workItemId, title: cutTitle(input.title.replace(/\s+/g, ' ').trim()) } } }),
+  // The name as the session got it, cut as `apply` cuts it, though History keeps the report as sent.
+  history: (detail) => ({ icon: 'edit', text: `Named the session ${cutTitle(oneLine(str(detail['title'])))}` }),
 });
 
 const worktree = reportTool({
@@ -367,7 +391,7 @@ const playbook = reportTool({
 export function reportTools(): Registry<ReportTool> {
   const tools = registry<ReportTool>();
 
-  for (const [kind, entry] of Object.entries({ stage, worktree, done, review, link, playbook })) {
+  for (const [kind, entry] of Object.entries({ stage, title, worktree, done, review, link, playbook })) {
     tools.add(kind, entry);
   }
 

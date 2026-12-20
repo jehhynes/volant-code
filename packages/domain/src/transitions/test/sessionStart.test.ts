@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Session, WorkItem } from '../../model.js';
 import type { Playbook } from '../../settings/playbook.js';
-import { modelLayers, preference, sessionStarted } from '../sessionStart.js';
+import { modelLayers, preference, sessionReports, sessionStarted } from '../sessionStart.js';
+import { reportTools } from '../../reports/reports.js';
 import { harnessSettings } from '../../harnesses/test/harnesses.js';
 
 const NOW = 1_000_000_000;
@@ -49,5 +50,18 @@ describe('modelLayers', () => {
   it('builds a preference of the fields set, so an unset one inherits', () => {
     expect(preference(null, '', undefined)).toEqual({});
     expect(preference({ id: 'gpt-6' }, 'high', 'priority', 'codex')).toEqual({ harness: 'codex', model: { id: 'gpt-6' }, effort: 'high', speed: 'priority' });
+  });
+});
+
+describe('sessionReports', () => {
+  const tools = reportTools();
+  const playbook = { reports: ['done', 'review'] } as Parameters<typeof sessionReports>[3];
+
+  it("offers the title report only to a session work item's task session", () => {
+    expect(sessionReports(tools, 'task', false, null, true)).toEqual(['stage', 'title', 'worktree', 'done', 'review', 'link']);
+    expect(sessionReports(tools, 'task', false, null, false)).not.toContain('title');
+    expect(sessionReports(tools, 'task', false, playbook, false)).toEqual(['stage', 'done', 'review', 'link']);
+    expect(sessionReports(tools, 'setup', false, null, false)).not.toContain('title');
+    expect(sessionReports(tools, 'child', false, null, false)).not.toContain('title');
   });
 });

@@ -119,7 +119,7 @@ describe('AgyConversationAdapter', () => {
     expect(t.notes).toEqual([]);
   });
 
-  it("passes a planner response's title line to the sink as written, which the server's conversation log reads as the session's name", async () => {
+  it("passes a planner response's text to the sink as written, a [title] line included", async () => {
     const t = adapter();
     const step = { step_index: 21, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: '2026-12-15T02:08:00Z', model: 'gemini-4-hydrogen-low', content: 'Planned.\n\n[title: Count unread mail per folder]' };
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { TITLE_RULE } from '@volant/domain/settings/template';
 import type { PolledTicket } from '../../../../domain/src/contract/source.js';
 import { MESSAGES } from '../flow.js';
 import { Rig, defaultRepositoryIdentity, MINUTE, T0, issue, playbooks, settings } from './flowRig.js';
@@ -265,7 +264,7 @@ describe('ad-hoc', () => {
       cwd: 'D:/scratch',
       prompt: '  Write hello.txt\nthen report done',
       // No playbook: done waits for a review.
-      contract: `${CONTRACT('s1', ['stage', 'worktree', 'done-after-review', 'review', 'link'])}\n\n${TITLE_RULE}`,
+      contract: CONTRACT('s1', ['stage', 'title', 'worktree', 'done-after-review', 'review', 'link']),
       // A session work item's session takes its harness's own name.
       name: '',
       permissionMode: 'auto',

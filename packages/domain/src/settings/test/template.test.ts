@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reportTools } from '../../reports/reports.js';
-import { REPORT_ORDER, TITLE_RULE, TRIAGE_VARIABLES, render, renderTaskPrompt, sessionContract, sessionPrompt, templateError, triagePrompt } from '../template.js';
+import { REPORT_ORDER, TRIAGE_VARIABLES, render, renderTaskPrompt, sessionContract, sessionPrompt, templateError, triagePrompt } from '../template.js';
 
 describe('render', () => {
   it('replaces variables, with or without inner spaces, and does not re-scan values', () => {
@@ -44,13 +44,14 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
     expect(sessionContract('s-2', 'R', ['review'], TOOLS, 'task')).not.toContain('then end your turn');
   });
 
-  it("asks a session work item's task session to name itself with a title line, and no other session", () => {
+  it("asks a session work item's task session to name itself with the title report, and no other session", () => {
     const terms = { gate: 'off', approveInNewSession: false } as const;
+    const line = '\n- `title <title>`, at the start of your first turn and again when the operator redirects the work entirely: names this session with the whole goal in at most 8 words, such as `title Agent-written conversation titles`.\n';
 
-    expect(sessionContract('s-2', 'R', ['stage'], TOOLS, 'task', { ...terms, titles: true }).endsWith(`\n\n${TITLE_RULE}`)).toBe(true);
-    expect(TITLE_RULE).toContain('at most 8 words');
-    expect(sessionContract('s-2', 'R', ['stage'], TOOLS, 'task', { ...terms, titles: false })).not.toContain('[title:');
-    expect(sessionContract('s-2', 'R', ['stage'], TOOLS, 'child')).not.toContain('[title:');
+    expect(sessionContract('s-2', 'R', ['stage', 'title'], TOOLS, 'task', { ...terms, titles: true })).toContain(line);
+    expect(sessionContract('s-2', 'R', ['stage', 'title'], TOOLS, 'task', { ...terms, titles: false })).not.toContain('`title ');
+    expect(sessionContract('s-2', 'R', ['stage'], TOOLS, 'child')).not.toContain('`title ');
+    expect(sessionContract('s-2', 'R', ['stage', 'title'], TOOLS, 'task', { ...terms, titles: true })).not.toContain('[title:');
   });
 
   it('lists nothing for a report an earlier server offered a session, such as the task, claim and question reports', () => {

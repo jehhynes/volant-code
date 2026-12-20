@@ -90,7 +90,7 @@ export interface WorkItem {
   effort?: string | null;
   speed?: string | null;
   /**
-   * Where a session work item's title came from: its first message (`generated`), a title the session whose `session new` made it gave it (`session`), its naming session's reply `[title: …]` line (`reply`), a
+   * Where a session work item's title came from: its first message (`generated`), a title the session whose `session new` made it gave it (`session`), its naming session's title report (`reply`, the value an earlier title line stored too), a
    * name given in that session's harness (`harness-manual`), or, before Volant Code stopped reading them, the harness's own title (`harness-auto`).
    */
   titleOrigin?: 'harness-manual' | 'harness-auto' | 'generated' | 'session' | 'reply' | null;
@@ -307,7 +307,7 @@ export interface Session {
   parentId?: string | null;
   /** The name its parent gave a child session (`session start --name`), which the page shows in place of its harness and short ID. */
   name?: string | null;
-  /** The name its latest reply's `[title: …]` line gives it; null or absent before one does. */
+  /** The name its latest title report gives it; null or absent before one does. */
   title?: string | null;
 }
 

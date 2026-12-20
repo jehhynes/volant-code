@@ -64,12 +64,11 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(p.appServer.request).not.toHaveBeenCalled();
   });
   it('names no session or work item after a thread name Codex gives',async()=>{
-    const named:string[]=[];
-    const p=setup(undefined,undefined,{sessionTitled:(_workItemId,_sessionId,title)=>void named.push(title)});
+    const p=setup();
     p.emit({method:'thread/name/updated',params:{threadId:'thread-1',threadName:'Investigate startup failure'}});
     p.runner.follow.mockResolvedValue({name:'Investigate startup failure',status:{type:'idle'}});
     await p.service.poll();
-    expect([named,p.store.sessions.session('s1')?.title]).toEqual([[],null]);
+    expect(p.store.sessions.session('s1')?.title).toBeNull();
   });
   it('resumes an ended thread before sending a message typed to it, under its new launch, and gives the message back when it cannot',async()=>{
     let refuse:string|null=null;
@@ -186,15 +185,14 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(ordered.map(i=>i.type)).toEqual(['message','reply']);
     expect(p.store.conversations.latestReplies('s1',10)[0]?.answers).toBe(ordered[0]!.id);
   });
-  it("names a Codex session from its agent message's title line and passes the name on, without showing the tag",async()=>{
-    const named:Array<{sessionId:string;title:string}>=[];
-    const p=setup(undefined,undefined,{sessionTitled:(_workItemId,sessionId,title)=>void named.push({sessionId,title})});
+  it("shows a Codex agent message's [title] line as text and names no session by it",async()=>{
+    const p=setup();
     const reply=recorded.reply['params'] as Json;
     const item={...(reply['item'] as Json),id:'titled-1',text:'Planned.\n\n[title: Count unread mail per folder]'};
     p.turns([{items:[item]}]);
     await p.service.poll();
-    expect(p.store.conversations.latestReplies('s1',10)[0]?.opening).toBe('Planned.');
-    expect([p.store.sessions.session('s1')?.title,named]).toEqual(['Count unread mail per folder',[{sessionId:'s1',title:'Count unread mail per folder'}]]);
+    expect(p.store.conversations.latestReplies('s1',10)[0]?.opening).toBe('Planned.\n\n[title: Count unread mail per folder]');
+    expect(p.store.sessions.session('s1')?.title).toBeNull();
   });
   it('holds back a turn end while a thread is not followed or live items wait, and catches up on request',async()=>{
     const p=setup();

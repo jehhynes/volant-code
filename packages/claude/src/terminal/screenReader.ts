@@ -3,7 +3,7 @@
  * the whole model message is saved, while the screen shows it as soon as the text block is drawn. Claude Code's classic renderer draws a reply as
  * "● text" with two-space continuation lines; a block counts as finished once something is drawn after it.
  */
-import { endsInOpenTag, isArtifactLine, isDetailsLine, isStateLine, isTitleLine, startsArtifactLine, startsTitleLine, parseReply, stripAside } from '@volant/shared/conversation/replyTags';
+import { endsInOpenTag, isArtifactLine, isDetailsLine, isStateLine, startsArtifactLine, parseReply, stripAside } from '@volant/shared/conversation/replyTags';
 import { drawnKeysOf, keyOf } from '../conversation/replyMatching.js';
 
 /** The part of an xterm buffer cell the reader uses. */
@@ -150,15 +150,15 @@ export function unwrap(lines: string[]): string {
     const previous = out.at(-1);
     const tag = isStateLine(line) || isDetailsLine(line);
 
-    // An artifact or title tag or a list item starts a line of its own, and the screen's wrapped rest of it joins it. Claude Code numbers a nested list's
+    // An artifact tag or a list item starts a line of its own, and the screen's wrapped rest of it joins it. Claude Code numbers a nested list's
     // items with letters.
-    if (previous !== undefined && previous !== '' && !alone && !tag && !startsArtifactLine(line) && !startsTitleLine(line) && !/^\s*([-*•]|\d+\.)\s|^\s+([a-z]{1,2}|[ivxlcdm]{1,8})\.\s/.test(line)) {
+    if (previous !== undefined && previous !== '' && !alone && !tag && !startsArtifactLine(line) && !/^\s*([-*•]|\d+\.)\s|^\s+([a-z]{1,2}|[ivxlcdm]{1,8})\.\s/.test(line)) {
       out[out.length - 1] = `${previous} ${line.trim()}`;
     } else {
       out.push(line.trimEnd());
     }
 
-    alone = tag || isArtifactLine(out.at(-1)!) || isTitleLine(out.at(-1)!);
+    alone = tag || isArtifactLine(out.at(-1)!);
   }
 
   return out.join('\n').replace(/\n{3,}/g, '\n\n');

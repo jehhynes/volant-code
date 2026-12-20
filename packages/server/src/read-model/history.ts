@@ -837,7 +837,7 @@ const FIELD_NAMES: Record<PlainField, string> = {
 
 /** The words for the coded values of fields that have them. */
 const VALUE_WORDS: Partial<Record<PlainField, Readonly<Record<string, string>>>> = {
-  titleOrigin: { generated: 'the first message', 'harness-manual': 'the name given in the harness', 'harness-auto': "the harness's title", session: 'the session that made it', reply: "the session's title line" },
+  titleOrigin: { generated: 'the first message', 'harness-manual': 'the name given in the harness', 'harness-auto': "the harness's title", session: 'the session that made it', reply: 'the name its session gave itself' },
   linkedBy: { report: 'a report', convention: 'its branch' },
 };
 

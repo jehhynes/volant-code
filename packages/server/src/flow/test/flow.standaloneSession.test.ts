@@ -1,4 +1,3 @@
-import { TITLE_RULE } from '@volant/domain/settings/template';
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
@@ -27,7 +26,8 @@ describe('standalone sessions', () => {
 
     expect(action).toMatchObject({ harness: 'codex', model: 'gpt-6.2-sol', cwd: 'D:/git/widgets-app', prompt: '' });
     expect(action.contract).toContain('\n- `done`, only after your `review` report, when');
-    expect(action.contract.endsWith(`\n\n${TITLE_RULE}`)).toBe(true);
+    expect(action.contract).toContain('\n- `title <title>`, at the start of your first turn');
+    expect(h.store.sessions.session(action.sessionId)?.reports).toContain('title');
     expect(item).toMatchObject({ playbook: null, status: 'running', taskPrompt: null, model: { id: 'gpt-6.2-sol' } });
     expect(h.store.sessions.session(action.sessionId)).toMatchObject({ requested: { id: 'gpt-6.2-sol' }, launched: 'gpt-6.2-sol' });
     expect(h.store.work.ticket(item.ticketId)).toMatchObject({ title: 'New session' });
@@ -44,11 +44,12 @@ describe('standalone sessions', () => {
     expect(item).toMatchObject({ playbook: null, status: 'running', taskPrompt: 'Please find why the inbox badge counts archived threads. Then fix it.', titleOrigin: 'generated' });
     expect(h.store.work.ticket(item.ticketId)?.title).toBe('find why the inbox badge counts archived threads');
     expect(h.store.sessions.session(action.sessionId)).toMatchObject({ promptless: false });
-    // The first send's summary does not replace it; the session's title line does.
+    // The first send's summary does not replace it; the session's title report does.
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Something else entirely' });
     expect(h.store.work.ticket(item.ticketId)?.title).toBe('find why the inbox badge counts archived threads');
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: action.sessionId, text: 'Inbox badge fix', origin: 'reply' });
-    expect(h.store.work.ticket(item.ticketId)?.title).toBe('Inbox badge fix');
+    h.act({ type: 'report', sessionId: action.sessionId, report: { kind: 'title', title: '  Inbox   badge fix ' } });
+    expect([h.store.work.ticket(item.ticketId)?.title, h.store.sessions.session(action.sessionId)?.title]).toEqual(['Inbox badge fix', 'Inbox badge fix']);
+    expect(h.store.ticketHistory(item.ticketId)!.events.at(-1)).toMatchObject({ type: 'report', refused: null, fact: { type: 'report', report: { kind: 'title', title: '  Inbox   badge fix ' } } });
   });
 
   it("follows its first task session's name through a handoff, and a later session names only itself", () => {
@@ -57,10 +58,10 @@ describe('standalone sessions', () => {
     const item = () => h.item(1);
     const title = () => h.store.work.ticket(item().ticketId)?.title;
 
-    // The first reply's title line names it, and a reply after the operator redirects the work names it again.
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Inbox badge counts archived threads', origin: 'reply' });
+    // The first title report names it, and one after the operator redirects the work names it again.
+    h.act({ type: 'report', sessionId: first, report: { kind: 'title', title: 'Inbox badge counts archived threads' } });
     expect([title(), item().titleOrigin, item().lastHarnessName]).toEqual(['Inbox badge counts archived threads', 'reply', null]);
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Unread counts across folders', origin: 'reply' });
+    h.act({ type: 'report', sessionId: first, report: { kind: 'title', title: 'Unread counts across folders' } });
     expect(title()).toBe('Unread counts across folders');
     // The flow stops the session before the handoff's new one starts.
     h.store.sessions.updateSession(first, { state: 'ended', outcome: 'stopped' });
@@ -69,14 +70,15 @@ describe('standalone sessions', () => {
     const next = h.act({ type: 'item-session', workItemId: 1, prompt: 'Read the handoff file', harness: 'codex', carried: { label: 'Claude Code', messages: 2, tokens: 10 } }).find((action) => action.type === 'start-session');
     const second = h.started(next);
 
-    // The later session, such as one that ships the work, names only itself, by its title line or a name given in its harness.
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Ship the unread counts fix', origin: 'reply' });
+    // The later session, such as one that ships the work, names only itself, by its title report or a name given in its harness.
+    h.act({ type: 'report', sessionId: second, report: { kind: 'title', title: 'Ship the unread counts fix' } });
+    expect([h.store.sessions.session(second)?.title, h.store.sessions.session(first)?.title]).toEqual(['Ship the unread counts fix', 'Unread counts across folders']);
     h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Badge counts', origin: 'harness-manual' });
     expect(title()).toBe('Unread counts across folders');
-    // A name given in the first session's harness still names it, and its later title lines do not replace that name.
+    // A name given in the first session's harness still names it, and its later title reports do not replace that name.
     h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Inbox badge rename', origin: 'harness-manual' });
     expect([title(), item().lastHarnessName]).toEqual(['Inbox badge rename', 'Inbox badge rename']);
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Something else', origin: 'reply' });
+    h.act({ type: 'report', sessionId: first, report: { kind: 'title', title: 'Something else' } });
     expect(title()).toBe('Inbox badge rename');
   });
 
@@ -85,7 +87,7 @@ describe('standalone sessions', () => {
     const first = h.started(start(h, 'claude', null));
     const title = () => h.store.work.ticket(h.item(1).ticketId)?.title;
 
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'New session', origin: 'reply' });
+    h.act({ type: 'report', sessionId: first, report: { kind: 'title', title: 'New session' } });
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Please fix the plug icon. It shows twice.' });
     expect([title(), h.item(1).titleOrigin]).toEqual(['New session', 'reply']);
   });
@@ -101,9 +103,9 @@ describe('standalone sessions', () => {
     const second = h.started(h.act({ type: 'item-session', workItemId: 1, prompt: 'Carry on', harness: 'codex' }).find((action) => action.type === 'start-session'));
 
     h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Please carry on with the badge.' });
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Ship the badge fix', origin: 'reply' });
+    h.act({ type: 'report', sessionId: second, report: { kind: 'title', title: 'Ship the badge fix' } });
     expect(title()).toBe('New session');
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Inbox badge counts', origin: 'reply' });
+    h.act({ type: 'report', sessionId: first, report: { kind: 'title', title: 'Inbox badge counts' } });
     expect(title()).toBe('Inbox badge counts');
   });
 
@@ -117,9 +119,9 @@ describe('standalone sessions', () => {
     h.now += 60_000;
     const second = h.started(only(h.act({ type: 'retry', workItemId: 1 })));
 
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first.sessionId, text: 'Failed start', origin: 'reply' });
+    expect(h.report(first.sessionId, { kind: 'title', title: 'Failed start' }).refused).toBe('The session failed to start; retry the work item before reporting.');
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).not.toBe('Failed start');
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Repository tour', origin: 'reply' });
+    h.act({ type: 'report', sessionId: second, report: { kind: 'title', title: 'Repository tour' } });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Repository tour');
   });
 
@@ -131,7 +133,7 @@ describe('standalone sessions', () => {
     h.now += 60_000;
     const second = h.started(only(h.act({ type: 'retry', workItemId: 1 })));
 
-    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Repository tour', origin: 'reply' });
+    h.act({ type: 'report', sessionId: second, report: { kind: 'title', title: 'Repository tour' } });
     expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Repository tour');
   });
 

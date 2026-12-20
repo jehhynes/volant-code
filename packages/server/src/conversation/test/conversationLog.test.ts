@@ -60,18 +60,13 @@ describe('ConversationLog native entries', () => {
     store.close();
   });
 
-  it("passes on the session name a transcript copy's title line gives, once per reply and title, never a screen copy's, and shows no tag", () => {
+  it("shows a transcript copy's [title] line as text and passes on no name, since a session names itself with the title report", () => {
     const store = migrated.open(); storeOwners(store, [1], { s1: 1 }); let id = 0; const changes: ConversationChange[] = [];
     const log = new Screen('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: (change: ConversationChange) => changes.push(change) });
-    const titled = () => changes.filter((change) => change.type === 'title').map((change) => change.type === 'title' && change.title);
 
-    log.screen('Planned.\n[title: Fix the plug icon]');
-    expect(titled()).toEqual([]);
     log.reply('reply-1', 'Planned.\n[title: Fix the plug icon]', 4);
-    log.reply('reply-1', 'Planned.\n[title: Fix the plug icon]', 4);
-    log.reply('reply-2', 'Redirected.\n[title: Count unread mail per folder]', 5);
-    expect(titled()).toEqual(['Fix the plug icon', 'Count unread mail per folder']);
-    expect(store.conversations.latestReplies('s1', 10).map((reply) => reply.opening).sort()).toEqual(['Planned.', 'Planned.', 'Redirected.']);
+    expect(changes.map((change) => change.type)).toEqual(['reply']);
+    expect(store.conversations.latestReplies('s1', 10).map((reply) => reply.opening)).toEqual(['Planned.\n[title: Fix the plug icon]']);
     store.close();
   });
 
@@ -235,21 +230,6 @@ describe('ConversationLog stream copies', () => {
     expect(items().at(-1)).toBe('reply transcript placed: First.\n\nSecond, being written.');
     expect(store.conversations.reply(id)).toMatchObject({ at: 10, answers: 'm1', transcriptUuid: 'a1' });
     expect(store.conversations.workItemStates(1)).toEqual([]);
-    store.close();
-  });
-
-  it('never shows a title tag still being written in a stream copy or the live text after it', () => {
-    const { store, log, changes } = open();
-
-    for (const open of ['[t', '[tit', '[title', '[title: Fix']) {
-      const id = log.publish({ text: `Planned.\n\n${open}`, at: 10, via: 'stream', answers: 'm1', transcriptUuid: null, apiMessage: { id: `msg-${open}`, blocks: [] } });
-      expect(store.conversations.reply(id)?.opening).toBe('Planned.');
-    }
-
-    const placed = log.publish({ text: 'First.', at: 10, via: 'transcript', answers: 'm1', transcriptUuid: 'a1' });
-    log.publish({ text: 'First.', at: 30, via: 'stream', replaces: placed, answers: null, transcriptUuid: null, live: 'Then.\n[title: Fix the plu' });
-    expect(store.conversations.reply(placed)?.opening).toBe('First.\n\nThen.');
-    expect(changes.filter((change) => change.type === 'title')).toEqual([]);
     store.close();
   });
 

@@ -9,13 +9,14 @@ import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 import type { Registry } from '@volant/shared/registry';
 import { markDone } from '../transitions/statusStore.js';
+import { applyConversationTitle } from '../transitions/adhocStore.js';
 import type { StatusContext } from '../transitions/statusStore.js';
 
 /** The queries a report transition reads and writes, and History's facts. */
 export interface ReportStore extends FactLog<ReportFact> {
-  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'linkWorktree' | 'addLink' | 'updateWorkItem' | 'setApproval' | 'approval' | 'setApprovalState' | 'setApproved' | 'setSending'>;
+  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'updateTicket' | 'linkWorktree' | 'addLink' | 'updateWorkItem' | 'setApproval' | 'approval' | 'setApprovalState' | 'setApproved' | 'setSending'>;
   sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession' | 'doneCheck' | 'startDoneCheck' | 'endDoneCheck'>;
-  conversations: Pick<ConversationQueries, 'setState'>;
+  conversations: Pick<ConversationQueries, 'setState' | 'answered'>;
 }
 
 /** The records read from the session's work item. */
@@ -164,6 +165,14 @@ function write(store: ReportStore, changes: ReportChanges): void {
 
   if (changes.playbook !== undefined) {
     store.work.updateWorkItem(changes.playbook.workItemId, { playbook: changes.playbook.playbook });
+  }
+
+  if (changes.sessionTitle !== undefined) {
+    const { sessionId, workItemId, title } = changes.sessionTitle;
+
+    store.sessions.updateSession(sessionId, { title });
+    // In this transaction, not as a flow event, which would nest one.
+    applyConversationTitle(store.work, store.sessions, (id) => store.conversations.answered(id), { type: 'conversation-title', workItemId, text: title, origin: 'reply', sessionId });
   }
 
 }

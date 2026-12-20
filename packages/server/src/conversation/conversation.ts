@@ -299,7 +299,7 @@ export interface ConversationServiceDeps {
   conversations: ConversationStore &
     ConversationDeps['store'] &
     Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'artifacts' | 'announceArtifact'>;
-  sessions: Pick<Store['sessions'], 'session' | 'sessionsFor' | 'activeSessions' | 'updateSession'>;
+  sessions: Pick<Store['sessions'], 'session' | 'sessionsFor' | 'activeSessions'>;
   work: Pick<Store['work'], 'workItem' | 'ticket'>;
   /** The server's running operations: each typed message runs under it from when it is stored until its outcome. */
   activity: Activity;
@@ -318,8 +318,6 @@ export interface ConversationServiceDeps {
   serverRequests?(session: Session): ServerRequest[];
   /** A message was added to session `sessionId` of a work item's conversation, whose first titles a session work item. */
   messageAdded?(workItemId: number, sessionId: string, text: string): void;
-  /** A reply's `[title: …]` line named a session, which names its work item when it is the work item's first task session. */
-  sessionTitled?(workItemId: number, sessionId: string, title: string): void;
   /** Resumes an ended Codex app-server session before a message typed to it is sent; why not, or null. */
   resume?(sessionId: string): Promise<string | null>;
   /** Tells the flow that a message carrying an approved prompt did not surely reach its session (`prompt-unsent`). */
@@ -547,16 +545,6 @@ export class ConversationService {
     }
   }
 
-  /** Stores the name a reply's `[title: …]` line gives a session that is not a child, and sends the pages its new name. */
-  #titled(sessionId: string, title: string): void {
-    const session = this.deps.sessions.session(sessionId);
-
-    if (session === null || session.kind === 'child' || session.title === title) return;
-    this.deps.sessions.updateSession(sessionId, { title });
-    this.workItemChanged();
-    this.deps.sessionTitled?.(session.workItemId, sessionId, title);
-  }
-
   /** Whether `item` is a session work item, whose task sessions are named interactive. */
   #standalone(item: WorkItem | null): boolean {
     const ticket = item === null ? null : this.deps.work.ticket(item.ticketId);
@@ -566,7 +554,7 @@ export class ConversationService {
 
   /**
    * A session's name on the page's dropdown: a child's own (`#shownName`), as its first message is its parent's; else the one its CLI gives it
-   * (`SessionTitles`), else the one its reply's `[title: …]` line gives it, else, until it has one, the operator's first message in it that
+   * (`SessionTitles`), else the one its title report gives it, else, until it has one, the operator's first message in it that
    * stands, cut to its first sentence as a new conversation's title is, else its session type; never its ID, which for a Codex thread is a long
    * UUID.
    */
@@ -959,11 +947,6 @@ export class ConversationService {
       this.#stateChanged(change.state.workItemId === null ? [] : this.deps.pageScopes.listing(change.state.workItemId));
       // The list row shows the work item's state.
       this.deps.stateAdded?.();
-      return;
-    }
-
-    if (change.type === 'title') {
-      this.#titled(sessionId, change.title);
       return;
     }
 

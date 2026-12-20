@@ -65,6 +65,19 @@ Send reports before your final reply: a turn ends with your reply, never with a 
     expect(playbookOptions(tools).map((option) => option.kind)).toEqual(['done', 'review', 'worktree', 'playbook']);
   });
 
+  it('name the session with a title report, its spaces joined and a long title cut at a word, and offer its line only to a session that names itself', () => {
+    expect(transition('title')(RECORDS, { title: 'Fix  the\nplug icon' }, 1000)).toEqual({ changes: { sessionTitle: { sessionId: 's1', workItemId: 3, title: 'Fix the plug icon' } } });
+    const long = (transition('title')(RECORDS, { title: 'word '.repeat(30) }, 1000) as { changes: { sessionTitle: { title: string } } }).changes.sessionTitle.title;
+
+    expect(long.length).toBeLessThanOrEqual(80);
+    expect(long.endsWith('word')).toBe(true);
+    expect(reportInput(tools.get('title')!, { title: '  ' })).toBeNull();
+    expect(contractLines(tools, ['stage', 'title'], { gate: 'off', approveInNewSession: false, titles: true })).toHaveLength(2);
+    expect(contractLines(tools, ['stage', 'title'], { gate: 'off', approveInNewSession: false, titles: false })).toHaveLength(1);
+    expect(reportLine(tools.get('title'), { kind: 'title', title: 'Fix the plug icon' }, 7)).toMatchObject({ category: 'report', text: 'Named the session Fix the plug icon' });
+    expect(reportLine(tools.get('title'), { kind: 'title', title: 'word '.repeat(30) }, 7).text).toBe(`Named the session ${long}`);
+  });
+
   it('set a stage as the latest session state, and change nothing for a blank stage or a superseded session', () => {
     expect(transition('stage')(RECORDS, { stage: ' Fixing tests ' }, 1000)).toEqual({
       changes: { state: { id: 'stage-s1-1000', sessionId: 's1', workItemId: 3, replyId: null, at: 1000, headline: 'Fixing tests' } },

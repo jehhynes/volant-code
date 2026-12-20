@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endsInOpenTag, parseReply, folderTag, isArtifactLine, isDetailsLine, isStateLine, splitArtifacts, splitHeard, splitPrimary, splitState, splitTitle, startsArtifactLine, stripAside, isTitleLine, TITLE_MAX } from '../replyTags.js';
+import { endsInOpenTag, parseReply, folderTag, isArtifactLine, isDetailsLine, isStateLine, splitArtifacts, splitHeard, splitPrimary, splitState, startsArtifactLine, stripAside } from '../replyTags.js';
 
 describe('screen tag lines', () => {
   it.each([
@@ -40,14 +40,14 @@ describe('reply tags', () => {
   });
 
   it('parses a reply into its kind, text and status, keeps any other bracketed word as text', () => {
-    expect(parseReply('Done.\n[details]\nx')).toEqual({ kind: 'reply', opening: 'Done.\n\nx', state: null, primaryResponse: 'Done.', artifacts: [], title: null });
-    expect(parseReply('[aside] Reading files.')).toEqual({ kind: 'aside', opening: 'Reading files.', state: null, primaryResponse: null, artifacts: [], title: null });
-    expect(parseReply('Fixed.\n\n[status]\n## Done\n- the badge')).toEqual({ kind: 'reply', opening: 'Fixed.\n\n- the badge', state: 'Done', primaryResponse: 'Fixed.\n\n- the badge', artifacts: [], title: null });
-    expect(parseReply('[state]\nAll green.')).toEqual({ kind: 'reply', opening: '', state: 'All green.', primaryResponse: null, artifacts: [], title: null });
+    expect(parseReply('Done.\n[details]\nx')).toEqual({ kind: 'reply', opening: 'Done.\n\nx', state: null, primaryResponse: 'Done.', artifacts: [] });
+    expect(parseReply('[aside] Reading files.')).toEqual({ kind: 'aside', opening: 'Reading files.', state: null, primaryResponse: null, artifacts: [] });
+    expect(parseReply('Fixed.\n\n[status]\n## Done\n- the badge')).toEqual({ kind: 'reply', opening: 'Fixed.\n\n- the badge', state: 'Done', primaryResponse: 'Fixed.\n\n- the badge', artifacts: [] });
+    expect(parseReply('[state]\nAll green.')).toEqual({ kind: 'reply', opening: '', state: 'All green.', primaryResponse: null, artifacts: [] });
   });
 
   it("drops the [rewrite] tag an earlier session's reply opens with, and keeps one anywhere else as text", () => {
-    expect(parseReply('[rewrite] Both done.\n\n- a\n- b')).toEqual({ kind: 'reply', opening: 'Both done.\n\n- a\n- b', state: null, primaryResponse: 'Both done.\n\n- a\n- b', artifacts: [], title: null });
+    expect(parseReply('[rewrite] Both done.\n\n- a\n- b')).toEqual({ kind: 'reply', opening: 'Both done.\n\n- a\n- b', state: null, primaryResponse: 'Both done.\n\n- a\n- b', artifacts: [] });
     expect(parseReply('[rewrite]\n[aside] Reading files.')).toMatchObject({ kind: 'aside', opening: 'Reading files.' });
     expect(parseReply('Use `[rewrite]` then.').opening).toBe('Use `[rewrite]` then.');
   });
@@ -199,45 +199,9 @@ describe('artifact tags', () => {
   });
 });
 
-describe('title tags', () => {
-  it('names the session with the last tag alone on its line, and removes the tags from the reply', () => {
-    expect(splitTitle('Done.\n\n[title: First name]\n\nMore.\n[TITLE:   Fix   the plug icon  ]')).toEqual({ title: 'Fix the plug icon', text: 'Done.\n\nMore.' });
-    expect(parseReply('Planned.\n\n[title: Agent-written conversation titles]\n\n[state]\nplan ready')).toMatchObject({ opening: 'Planned.', state: 'plan ready', title: 'Agent-written conversation titles' });
-    expect(parseReply('No tag here.').title).toBeNull();
-  });
-
-  it('leaves a tag in code, in a code span across lines, inside a sentence or indented as code as text', () => {
-    for (const text of ['```\n[title: Quoted]\n```', 'Write `[title: Quoted]` to name it.', 'Write `\n[title: Quoted]\n` to name it.', '    [title: Quoted]', 'See [title: Quoted] here.']) {
-      expect(splitTitle(text)).toEqual({ title: null, text });
-    }
-
-    // Another tag removed from the reply leaves the code block indented.
-    expect(parseReply('    [title: Code]\n\n[artifact: a.txt]')).toMatchObject({ title: null, artifacts: [{ path: 'a.txt' }] });
-    expect(splitTitle('[title: Named]\n\n    indented code')).toEqual({ title: 'Named', text: '    indented code' });
-  });
-
-  it('removes an empty tag without naming the session, and cuts a long title at a word', () => {
-    expect(splitTitle('Done.\n[title: ]')).toEqual({ title: null, text: 'Done.' });
-    const long = splitTitle(`[title: ${'word '.repeat(30)}]`).title!;
-    expect(long.length).toBeLessThanOrEqual(TITLE_MAX);
-    expect(long.endsWith('word')).toBe(true);
-    expect(splitTitle(`[title: ${'x'.repeat(100)}]`).title).toHaveLength(TITLE_MAX);
-  });
-
-  it('hides a title tag still being drawn on the last line, and keeps a completed reply that only mentions one', () => {
-    for (const open of ['[t', '[tit', '[title', '[title:', '[title: Fix the']) {
-      expect(splitTitle(`Done.\n\n${open}`)).toEqual({ title: null, text: 'Done.' });
-      expect(parseReply(`Done.\n\n${open}`).opening).toBe('Done.');
-      expect(endsInOpenTag(`Done.\n${open}`)).toBe(true);
-    }
-
-    expect(splitTitle('[t] is a footnote.\nDone.').text).toBe('[t] is a footnote.\nDone.');
-    expect(splitTitle('Done. [tit').text).toBe('Done. [tit');
-  });
-
-  it('recognizes a title line alone, for the screen reader', () => {
-    expect(isTitleLine('  [title: Fix it]')).toBe(true);
-    expect(isTitleLine('See [title: Fix it]')).toBe(false);
-    expect(isTitleLine('    [title: Fix it]')).toBe(false);
+describe('a [title] line', () => {
+  it('stays text, since a session names itself with the title report', () => {
+    expect(parseReply('Planned.\n\n[title: Example]')).toMatchObject({ opening: 'Planned.\n\n[title: Example]' });
+    expect(endsInOpenTag('Done.\n[tit')).toBe(false);
   });
 });

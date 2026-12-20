@@ -77,11 +77,11 @@ describe("a session work item's title", () => {
     expect(conversationTitle({ item: { ...item, titleOrigin: 'reply' }, ticket, sessionName: '', naming: null }, event('Fix it.'))).toBeNull();
   });
 
-  it("takes its naming session's title line over the first message and an earlier server's automatic title, never over a name given in the harness, and records no harness name", () => {
+  it("takes its naming session's title report over the first message and an earlier server's automatic title, never over a name given in the harness, and records no harness name", () => {
     expect(conversationTitle({ item: { ...item, titleOrigin: 'generated' }, ticket: { ...ticket, title: 'fix it' }, sessionName: '', naming: true }, event('Plug icon shows twice', 'reply'))).toEqual({ ticket: { id: 7, title: 'Plug icon shows twice' }, workItem: { id: 1, patch: { titleOrigin: 'reply' } } });
     expect(conversationTitle({ item: { ...item, titleOrigin: 'harness-auto' }, ticket, sessionName: '', naming: true }, event('Plug icon', 'reply'))?.ticket.title).toBe('Plug icon');
     expect(conversationTitle({ item: { ...item, titleOrigin: 'harness-manual' }, ticket, sessionName: '', naming: true }, event('Plug icon', 'reply'))).toBeNull();
-    // A title the session whose `session new` made the work item gave it outlasts a title line too.
+    // A title the session whose `session new` made the work item gave it outlasts a title report too.
     expect(conversationTitle({ item: { ...item, titleOrigin: 'session' }, ticket, sessionName: '', naming: true }, event('Plug icon', 'reply'))).toBeNull();
     expect(conversationTitle({ item, ticket, sessionName: '', naming: false }, event('Plug icon', 'reply'))).toBeNull();
     expect(conversationTitle({ item: { ...item, titleOrigin: 'reply' }, ticket, sessionName: '', naming: true }, event('Rename', 'harness-manual'))?.workItem.patch).toEqual({ titleOrigin: 'harness-manual', lastHarnessName: 'Rename' });

@@ -1,4 +1,3 @@
-import { TITLE_RULE } from '@volant/domain/settings/template';
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { REVIEW_FIRST } from '../../../../domain/src/transitions/approval.js';
@@ -88,7 +87,8 @@ describe('the review gate', () => {
 
     expect(start.contract).toContain(CLOSED);
     // A playbook's work item is titled by its ticket, so its session is not asked to name itself.
-    expect(start.contract).not.toContain(TITLE_RULE);
+    expect(start.contract).not.toContain('`title <title>`');
+    expect(h.report(session, { kind: 'title', title: 'Renamed' }).refused).toBe("This session's report contract does not offer the title report.");
     expect(h.report(session, { kind: 'done' }).refused).toBe(REVIEW_FIRST);
     unchanged(h, session, 'running');
 
