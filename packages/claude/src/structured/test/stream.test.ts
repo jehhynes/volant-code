@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { ACTIVITY_INPUT_CHARS, ANSWERED_UNSEEN, initializeAnswer, STREAM_IGNORED, STREAM_READ, StreamReader, toolActivity, WITHDRAWN } from '../stream.js';
+import { ANSWERED_UNSEEN, initializeAnswer, STREAM_IGNORED, STREAM_READ, StreamReader, WITHDRAWN } from '../stream.js';
 import type { StreamChange } from '../stream.js';
 import { recorded, stdout } from './fixtures.js';
 import { PERMISSION_PROMPT } from '../../view.js';
@@ -468,7 +468,7 @@ describe('StreamReader running tool', () => {
     expect(seen).toEqual(['Read', 'Read: C:\\work\\repo\\notes.txt', null]);
   });
 
-  it('keeps the newest of overlapping tool calls, and the older one when the newer ends first', () => {
+  it('shows overlapping tool calls, and the older one when the newer ends first', () => {
     const reader = new StreamReader();
     const event = (seq: number, event: Record<string, unknown>) => reader.line(seq, JSON.stringify({ type: 'stream_event', event, parent_tool_use_id: null, api_message_id: 'm1' }));
     const call = (seq: number, id: string, name: string, input: Record<string, unknown>) =>
@@ -482,21 +482,32 @@ describe('StreamReader running tool', () => {
     event(4, { type: 'content_block_stop', index: 0 });
     expect(reader.activity()).toBe('Bash: npm test');
     call(5, 't2', 'Grep', { pattern: 'TODO' });
-    expect(reader.activity()).toBe('Grep: TODO');
+    expect(reader.activity()).toBe('Grep: TODO and 1 more');
     result(6, 't2');
     expect(reader.activity()).toBe('Bash: npm test');
     result(7, 't1');
     expect(reader.activity()).toBeNull();
   });
 
-  it("shows a command's first line cut at ACTIVITY_INPUT_CHARS, a long path by its end, and no report credential", () => {
-    expect(toolActivity('Bash', { command: `npm run verify -- --force ${'x'.repeat(60)}\nsecond line` })).toBe(`Bash: npm run verify -- --force ${'x'.repeat(60)}`);
-    expect(toolActivity('Bash', { command: `npm run verify -- --force ${'x'.repeat(200)}` })).toBe(`Bash: ${`npm run verify -- --force ${'x'.repeat(200)}`.slice(0, ACTIVITY_INPUT_CHARS - 1)}…`);
-    expect(toolActivity('Bash', { command: `curl -H "X: vsc_${'A'.repeat(43)}" ${'x'.repeat(200)}` })).toBe(`Bash: ${`curl -H "X: vsc_[redacted]" ${'x'.repeat(200)}`.slice(0, ACTIVITY_INPUT_CHARS - 1)}…`);
-    // Redacted before the cut, so no part of a credential stays at a path's end.
-    expect(toolActivity('Read', { file_path: `C:/${'d/'.repeat(80)}vsc_${'A'.repeat(43)}` })).toBe(`Read: …${`C:/${'d/'.repeat(80)}vsc_[redacted]`.slice(-(ACTIVITY_INPUT_CHARS - 1))}`);
-    expect(toolActivity('Read', { file_path: `C:/${'d/'.repeat(80)}notes.txt` })).toBe(`Read: …${`C:/${'d/'.repeat(80)}notes.txt`.slice(-(ACTIVITY_INPUT_CHARS - 1))}`);
-    expect(toolActivity('TodoWrite', { todos: [] })).toBe('TodoWrite');
+  it('shows every running call, newest first with how many others run, leaving out Code Mode wrappers and Volant Code commands', () => {
+    const reader = new StreamReader();
+    const call = (seq: number, id: string, name: string, input: Record<string, unknown>) =>
+      reader.line(seq, JSON.stringify({ type: 'assistant', parent_tool_use_id: null, message: { id: `m${seq}`, content: [{ type: 'tool_use', id, name, input }] } }));
+    const result = (seq: number, id: string) => reader.line(seq, JSON.stringify({ type: 'user', parent_tool_use_id: null, message: { content: [{ type: 'tool_result', tool_use_id: id }] } }));
+
+    // Two calls a Code Mode script dispatched at once, as measured (toolu_cc_* IDs, no REPL block), then a Poll that waits on them.
+    call(1, 'toolu_cc_a', 'Bash', { command: 'sleep 8; echo alpha' });
+    call(2, 'toolu_cc_b', 'Bash', { command: 'echo beta' });
+    call(3, 'p1', 'Poll', {});
+    expect(reader.activity()).toBe('Bash: echo beta and 1 more');
+    // They finish in reverse order.
+    result(4, 'toolu_cc_b');
+    expect(reader.activity()).toBe('Bash: sleep 8; echo alpha');
+    call(5, 'r1', 'Bash', { command: 'node "C:/Users/a/.volant/server.js" report stage s1 "2/3 testing"' });
+    expect(reader.activity()).toBe('Bash: sleep 8; echo alpha');
+    result(6, 'toolu_cc_a');
+    // Only the wrapper and the report run: the turn row shows Thinking.
+    expect(reader.activity()).toBeNull();
   });
 
   it('forgets the running tool at the turn result and after a gap', () => {

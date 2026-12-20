@@ -1,8 +1,9 @@
 import type { Ignored } from '@volant/core/shapes';
 import type { LiveState } from '@volant/domain/contract/harness';
 import type { PermissionEnd } from '@volant/domain/contract/permission';
-import { redactCredentials } from '@volant/domain/reports/credential';
+import { runningLabel } from '@volant/domain/conversation/tools';
 import type { ClaudeRunning } from '../transcript/subagents.js';
+import { claudeLabel, countsAsCall } from '../transcript/tools.js';
 import { RATE_LIMITED } from '../usage/limit.js';
 import { PERMISSION_PROMPT } from '../view.js';
 
@@ -105,24 +106,6 @@ interface RunningTool {
   name: string;
   json: string;
   input: Json | null;
-}
-
-/** The input fields that say what a running tool does, in the order they are looked for. */
-const TOOL_INPUTS = ['command', 'file_path', 'notebook_path', 'path', 'pattern', 'url', 'query', 'description', 'skill'];
-const PATH_INPUTS = new Set(['file_path', 'notebook_path', 'path']);
-/** The most characters of a running tool's input the activity shows, enough to fill the page's one line; a path keeps its end, with the file's name. */
-export const ACTIVITY_INPUT_CHARS = 120;
-
-/**
- * What a running tool does, as the turn row shows it (§7): `Bash: npm test`, its input's first line cut at `ACTIVITY_INPUT_CHARS`, a long path by
- * its end; with no report credential.
- */
-export function toolActivity(name: string, input: Json | null): string {
-  const key = TOOL_INPUTS.find((one) => typeof input?.[one] === 'string' && (input[one] as string).trim() !== '');
-  const value = key === undefined ? '' : redactCredentials((input![key] as string).trim().split(/\r?\n/)[0]!.trim());
-  const short = value.length <= ACTIVITY_INPUT_CHARS ? value : PATH_INPUTS.has(key!) ? `…${value.slice(-(ACTIVITY_INPUT_CHARS - 1))}` : `${value.slice(0, ACTIVITY_INPUT_CHARS - 1)}…`;
-
-  return short === '' ? name : `${name}: ${short}`;
 }
 
 /** The tool whose request is a question to the operator; every other tool's is a permission prompt, ExitPlanMode's included (design §6.1). */
@@ -696,11 +679,9 @@ export class StreamReader {
     this.#untrack(changes, () => this.#tools.clear());
   }
 
-  /** What the running turn does now: its newest running tool call, or null. */
+  /** What the running turn does now: its running tool calls, newest last, as the turn row shows them, or null. */
   activity(): string | null {
-    const tool = [...this.#tools.values()].at(-1);
-
-    return tool === undefined ? null : toolActivity(tool.name, tool.input);
+    return runningLabel([...this.#tools.values()].filter((tool) => countsAsCall(tool.name, tool.input)).map((tool) => claudeLabel(tool.name, tool.input)));
   }
 
   /** Changes the running tools and reports `activity` when what the turn row shows changed. */
