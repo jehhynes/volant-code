@@ -97,8 +97,14 @@ export function timelineView(
     { capture: true, signal },
   );
 
-  const openReply = (id: string): void => setFold([`more:${id}`], true);
-  const closeReply = (id: string): void => setFold([`more:${id}`], false);
+  /** Told of each reply the operator opens or closes, before it is drawn (conversationPane.tsx holds the conversation's place for it). */
+  const folding = new Set<() => void>();
+  const operatorFold = (id: string, open: boolean): void => {
+    for (const listener of folding) listener();
+    setFold([`more:${id}`], open);
+  };
+  const openReply = (id: string): void => operatorFold(id, true);
+  const closeReply = (id: string): void => operatorFold(id, false);
   /** The question cards' controls, with links to another card or to the message that answered one. */
   const cardActions: CardActions = {
     ...asked.cards,
@@ -227,6 +233,11 @@ export function timelineView(
     tree: (): VNode => renderTimeline(data(), timelineActions, cardActions),
     /** Runs `listener` after each change of the folds the page has to draw; a fold the operator toggled, which it already shows, runs none. */
     subscribe: (listener: () => void): (() => void) => folds.subscribe(() => quiet || listener()),
+    /** Runs `listener` as the operator opens or closes a reply, before it is drawn again; not for folds the page opens. */
+    onFold: (listener: () => void): (() => void) => {
+      folding.add(listener);
+      return () => void folding.delete(listener);
+    },
 
     // ---- Commands ----
     /** Opens folds for good, by name, as details too short to fold (`short:<reply ID>`). */

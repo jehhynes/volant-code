@@ -1,5 +1,5 @@
 // The conversation's pane: the timeline in the conversation's pane host, which scrolls it. It
-// follows the conversation's end until the operator scrolls away, comes back where the operator left it when another tab or a pool ticket took
+// follows the conversation's end until the operator scrolls away or opens or closes a fold that leaves it short of its end, comes back where the operator left it when another tab or a pool ticket took
 // its place, and, the first time a conversation shows in the page's life, as after a reload, where it was by the item first in view.
 import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect, useMemo } from 'preact/hooks';
@@ -28,10 +28,41 @@ export interface ConversationPaneOwners {
   fades: ReplyFades;
 }
 
+/** What the conversation's pane draws, and the reply folds the operator opens or closes there (timelineView.ts `onFold`). */
+export interface PaneTimeline {
+  tree(): ComponentChild;
+  onFold(listener: () => void): () => void;
+}
+
 /** How long a send holds the conversation at its end against scrolls the operator did not make. */
 const SEND_HOLD_MS = 1500;
-/** The operator's own input in the pane, which ends a send's hold. */
+/** The operator's own input in the pane, which ends a send's hold and a fold's. */
 const HOLD_ENDS = ['touchstart', 'wheel', 'pointerdown', 'keydown'] as const;
+/** How long a fold the operator opened or closed holds the conversation where it is, against following its end, for the draws and fits it causes. */
+const FOLD_HOLD_MS = 1000;
+/** A control in a fold's summary, whose click does its own thing and leaves the fold as it is. */
+const SUMMARY_CONTROL = 'a, button, input, select, textarea, label';
+
+/**
+ * Whether a click opens or closes a native fold: on a details element's own summary, not on a control in it nor canceled, as the sender's
+ * button in a session message's line is; or on a details element with no summary, whose summary the browser draws.
+ */
+export function foldClick(event: Event): boolean {
+  const target = event.target;
+
+  if (event.defaultPrevented || !(target instanceof Element)) {
+    return false;
+  }
+
+  if (target instanceof HTMLDetailsElement) {
+    return target.querySelector(':scope > summary') === null;
+  }
+
+  const summary = target.closest('summary');
+  const control = target.closest(SUMMARY_CONTROL);
+
+  return summary !== null && summary.parentElement instanceof HTMLDetailsElement && summary.parentElement.querySelector(':scope > summary') === summary && (control === null || !summary.contains(control));
+}
 
 /** The conversation's pane and the commands that scroll it. */
 export interface ConversationPane {
@@ -47,7 +78,7 @@ export interface ConversationPane {
  * The conversation's pane in `panel`, the conversation's pane host, drawing `timeline`; its place for a reload is kept in this tab's `storage` by
  * `<work item> conversation <session>` (route.ts). Its listeners end with `signal`.
  */
-export function conversationPane(panel: HTMLElement, storage: DeviceStorage, signal: AbortSignal, owners: ConversationPaneOwners, timeline: { tree(): ComponentChild }): ConversationPane {
+export function conversationPane(panel: HTMLElement, storage: DeviceStorage, signal: AbortSignal, owners: ConversationPaneOwners, timeline: PaneTimeline): ConversationPane {
   const { session, tabs, pool } = owners;
   /** Whether the conversation follows its end, set by the operator's own scrolling, and where the page itself last scrolled it. */
   let pinned = true;
@@ -57,6 +88,13 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
    * composer's height or a momentum scroll moves the pane as the sent message draws; the operator's own touch, wheel, pointer or key ends it.
    */
   let holdUntil = 0;
+  /**
+   * Until when a fold the operator opened or closed holds the conversation where it is: following the end would move what they clicked by
+   * all the fold grew. Meanwhile the conversation follows its end only if it is still there, within 1 px. Their own input, a send, another
+   * conversation, or the fold's change leaving the conversation at its end (`foldHeight` the timeline's height before) ends it.
+   */
+  let foldUntil = 0;
+  let foldHeight = 0;
   /** Whether a conversation shows in the pane host now, put there and not yet ended. */
   let showing = false;
   /** Where the conversation was when another tab or a pool ticket took its place. */
@@ -78,8 +116,16 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
   );
 
   const atEnd = (): boolean => panel.scrollHeight - panel.scrollTop - panel.clientHeight < 24;
+  const folding = (): boolean => Date.now() < foldUntil;
+  /** The timeline's height as drawn, which a fold changes even while the conversation fits the pane and its scroll height does not. */
+  const drawnHeight = (): number => panel.querySelector('.timeline')?.getBoundingClientRect().height ?? panel.scrollHeight;
   const followEnd = (): void => {
-    if (showing && pinned && panel.scrollTop < panel.scrollHeight - panel.clientHeight - 1) {
+    if (folding()) {
+      pinned = panel.scrollTop >= panel.scrollHeight - panel.clientHeight - 1;
+      ownTop = panel.scrollTop;
+      // A fold that changed the conversation and left it at its end, as one closed there does, holds nothing more, so what comes next is followed.
+      if (pinned && drawnHeight() !== foldHeight) foldUntil = 0;
+    } else if (showing && pinned && panel.scrollTop < panel.scrollHeight - panel.clientHeight - 1) {
       panel.scrollTop = panel.scrollHeight;
       ownTop = panel.scrollTop;
     }
@@ -107,6 +153,7 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
 
     left = null;
     showing = true;
+    foldUntil = 0;
 
     if (key !== null) {
       placed.add(key);
@@ -139,7 +186,9 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
       const onScroll = (): void => {
         if (!showing) return;
 
-        if (atEnd()) {
+        if (folding()) {
+          followEnd();
+        } else if (atEnd()) {
           pinned = true;
         } else if (Date.now() < holdUntil) {
           pinned = true;
@@ -159,10 +208,23 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
         place(workItemId, sessionId);
       }
 
-      const operator = (): void => void (holdUntil = 0);
+      const operator = (): void => {
+        holdUntil = 0;
+        foldUntil = 0;
+      };
+      const fold = (): void => {
+        foldUntil = Date.now() + FOLD_HOLD_MS;
+        foldHeight = drawnHeight();
+      };
+      // After the element's own handlers, so a canceled click starts no hold; before the browser opens or closes the fold.
+      const nativeFold = (event: MouseEvent): void => {
+        if (foldClick(event)) fold();
+      };
+      const stopFolds = timeline.onFold(fold);
 
       resized?.observe(host);
       host.addEventListener('scroll', onScroll);
+      host.addEventListener('click', nativeFold);
       for (const type of HOLD_ENDS) host.addEventListener(type, operator, { passive: true });
       window.addEventListener('pagehide', hide);
       document.addEventListener('visibilitychange', hidden);
@@ -178,6 +240,8 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
         stop();
         resized?.disconnect();
         host.removeEventListener('scroll', onScroll);
+        host.removeEventListener('click', nativeFold);
+        stopFolds();
         for (const type of HOLD_ENDS) host.removeEventListener(type, operator);
         window.removeEventListener('pagehide', hide);
         document.removeEventListener('visibilitychange', hidden);
@@ -210,6 +274,7 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
     followEnd,
     toEnd: () => {
       pinned = true;
+      foldUntil = 0;
       holdUntil = Date.now() + SEND_HOLD_MS;
       followEnd();
     },

@@ -259,6 +259,138 @@ describe('the conversation column', () => {
     for (const one of [page, detailed, phone, phoneDetailed]) await one.context().close();
   });
 
+  for (const [name, width, height, mobile] of [['a desktop', 1280, 1900, false], ['a phone', 390, 2400, true]] as const) {
+    it(`keeps a fold the operator opens or closes where it was in a conversation at its end, on ${name}, and follows the end again once scrolled there`, async () => {
+      const page = await open(width, height, '?end=idle', mobile);
+      const press = (selector: string) => (mobile ? page.locator(selector).first().tap({ position: { x: 5, y: 5 } }) : page.locator(selector).first().click({ position: { x: 5, y: 5 } }));
+      // Each element `selector` finds first: its top below the pane's top, its height; and how far the pane is from its end.
+      const at = (selector: string) => page.evaluate((selector) => {
+        const pane = document.querySelector('.scroll')!;
+        const box = document.querySelector(selector)!.getBoundingClientRect();
+
+        return { top: Math.round(box.top - pane.getBoundingClientRect().top), height: Math.round(box.height), gap: Math.round(pane.scrollHeight - pane.scrollTop - pane.clientHeight) };
+      }, selector);
+      // Until the pane's height and scroll hold for three frames running, the draws and fits a fold causes done.
+      const settle = () => page.evaluate(() => new Promise<void>((done) => {
+        const pane = document.querySelector('.scroll')!;
+        let last = '';
+        let same = 0;
+        const check = (): void => {
+          const now = `${pane.scrollHeight} ${pane.scrollTop}`;
+
+          same = now === last ? same + 1 : 0;
+          last = now;
+          if (same >= 3) done();
+          else requestAnimationFrame(check);
+        };
+
+        requestAnimationFrame(check);
+      }));
+      const toEnd = () => page.evaluate(() => {
+        const pane = document.querySelector('.scroll')!;
+
+        pane.scrollTop = pane.scrollHeight;
+        pane.dispatchEvent(new Event('scroll'));
+      });
+      // The pane holds the end, and the fold is in view.
+      const id = await page.locator('.reply.folded').first().getAttribute('data-id');
+      const reply = `li[data-id="${id}"]`;
+      const before = await at(reply);
+
+      expect(before.gap).toBeLessThanOrEqual(1);
+      expect(before.top).toBeGreaterThan(0);
+      // A click opens the reply, which grows below where it was.
+      await press(`${reply} .reply-fade`);
+      await settle();
+      const opened = await at(reply);
+
+      expect(opened.height).toBeGreaterThan(before.height + 20);
+      expect(Math.abs(opened.top - before.top)).toBeLessThanOrEqual(1);
+      // Show less with room below keeps it too.
+      await press(`${reply} .reply-toggle`);
+      await settle();
+      expect(Math.abs((await at(reply)).top - before.top)).toBeLessThanOrEqual(1);
+      // Show less at the end moves it no further than the end must, and leaves its top in view.
+      await press(`${reply} .reply-fade`);
+      await settle();
+      await toEnd();
+      await settle();
+      const ended = await at(reply);
+
+      await press(`${reply} .reply-toggle`);
+      await settle();
+      const folded = await at(reply);
+
+      expect(folded.top).toBeGreaterThanOrEqual(0);
+      expect(folded.top - ended.top).toBeGreaterThanOrEqual(0);
+      expect(folded.top - ended.top).toBeLessThanOrEqual(ended.height - folded.height + 1);
+      // Closed at the end, it leaves the conversation following its end: what grows next, within the hold, is followed.
+      await page.evaluate(() => void ((document.querySelector('.timeline > li:last-child') as HTMLElement).style.paddingBottom = '200px'));
+      await settle();
+      expect((await at('.timeline')).gap).toBeLessThanOrEqual(1);
+      await page.evaluate(() => void ((document.querySelector('.timeline > li:last-child') as HTMLElement).style.paddingBottom = ''));
+      // A session message's line, clicked or with Enter, at the end, keeps its place as it opens.
+      for (const [index, how] of [[0, 'press'], [1, 'enter']] as const) {
+        await toEnd();
+        await settle();
+        const line = await page.locator('.from-session > .from-fold > summary').nth(index).evaluate((element) => element.closest('li')!.getAttribute('data-id'));
+        const target = `li[data-id="${line}"] > .from-fold > summary`;
+        const shut = await at(target);
+
+        expect(shut.gap, how).toBeLessThanOrEqual(1);
+        if (how === 'press') await press(target);
+        else {
+          await page.locator(target).focus();
+          await page.keyboard.press('Enter');
+        }
+        await settle();
+        expect(await page.locator(target).evaluate((element) => (element.parentElement as HTMLDetailsElement).open), how).toBe(true);
+        expect(Math.abs((await at(target)).top - shut.top), how).toBeLessThanOrEqual(1);
+      }
+      // A reply's questions fold too.
+      await toEnd();
+      await settle();
+      const questions = page.locator('.questions-fold > summary');
+
+      expect(await questions.count()).toBeGreaterThan(0);
+      const shut = await at('.questions-fold > summary');
+
+      await press('.questions-fold > summary');
+      await settle();
+      expect(await questions.first().evaluate((element) => (element.parentElement as HTMLDetailsElement).open)).toBe(true);
+      expect(Math.abs((await at('.questions-fold > summary')).top - shut.top)).toBeLessThanOrEqual(1);
+      // Scrolled back to its end by the operator, which ends the hold, the conversation follows its end as it grows.
+      await page.mouse.move(Math.round(width / 2), 200);
+      await page.mouse.wheel(0, 5000);
+      await settle();
+      expect((await at('.timeline')).gap).toBeLessThanOrEqual(1);
+      await page.evaluate(() => void ((document.querySelector('.timeline > li:last-child') as HTMLElement).style.paddingBottom = '300px'));
+      await settle();
+      expect((await at('.timeline')).gap).toBeLessThanOrEqual(1);
+      await page.context().close();
+    }, 30_000);
+  }
+
+  it('follows the end of a conversation that fit its pane when a fold closed there and a reply then overflows it', async () => {
+    const page = await open(1280, 3400, '?end=idle');
+    const pane = () => page.evaluate(() => { const one = document.querySelector('.scroll')!; return { fits: one.scrollHeight <= one.clientHeight, gap: Math.round(one.scrollHeight - one.scrollTop - one.clientHeight) }; });
+    const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const reply = page.locator(`li[data-id="${await page.locator('.reply.folded').first().getAttribute('data-id')}"]`);
+
+    await reply.locator('.reply-fade').click({ position: { x: 5, y: 5 } });
+    await page.mouse.wheel(0, 100);
+    await frames();
+    expect((await pane()).fits).toBe(true);
+    // Show less while it fits, then, within the hold, the end grows past the pane.
+    await reply.locator('.reply-toggle').click();
+    await frames();
+    expect((await pane()).fits).toBe(true);
+    await page.evaluate(() => void ((document.querySelector('.timeline > li:last-child') as HTMLElement).style.paddingBottom = '2000px'));
+    await frames();
+    expect(await pane()).toEqual({ fits: false, gap: 0 });
+    await page.context().close();
+  });
+
   it('draws what the operator said on one tint surface: a message, a slash command, an answer message and the reference above a typed answer', async () => {
     const surface = (page: Page, selector: string) => page.evaluate((selector) => [...document.querySelectorAll(selector)].map((element) => {
       const style = getComputedStyle(element);
