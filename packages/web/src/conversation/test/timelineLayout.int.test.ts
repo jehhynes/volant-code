@@ -376,7 +376,7 @@ describe('the conversation column', () => {
     await page.locator('.reply.folded .reply-fade').first().click({ position: { x: 5, y: 5 } });
     await page.locator('.reply-toggle[aria-expanded="true"]').first().waitFor();
     const measured = await page.evaluate(() => {
-      const controls = ['.earlier-items', '.from-fold > summary', '.from-fold > summary button.from-name', '.updates-fold > summary', '.questions-fold > summary', '.reply-toggle[aria-expanded="true"]', '.continued-from', '.answer-ref', '.qc-cross-link', '.from-open', '.from-actions .copy', '.meta .resend', '.artifact-open', '.request .qc-primary', '.request .question-other', '.question-waiting'];
+      const controls = ['.earlier-items', '.note-fold > summary', '.from-fold > summary', '.from-fold > summary button.from-name', '.updates-fold > summary', '.questions-fold > summary', '.reply-toggle[aria-expanded="true"]', '.continued-from', '.answer-ref', '.qc-cross-link', '.from-open', '.from-actions .copy', '.meta .resend', '.artifact-open', '.request .qc-primary', '.request .question-other', '.question-waiting'];
       const heights = (selector: string): number[] => [...document.querySelectorAll(selector)].filter((control) => control.checkVisibility()).map((control) => Math.round(control.getBoundingClientRect().height));
       const scroller = document.querySelector('.timeline')!.closest('.scroll')!;
 
@@ -388,6 +388,84 @@ describe('the conversation column', () => {
     expect(measured.rows.length).toBeGreaterThan(2);
     expect(Math.min(...measured.rows)).toBeGreaterThanOrEqual(56);
     expect(measured.overflow).toBe(0);
+    await page.context().close();
+  });
+
+  it('draws a note as one line cut with an ellipsis, which a click or a tap opens whole in its place and another closes', async () => {
+    for (const [width, height, mobile] of [[1280, 900, false], [390, 844, true]] as const) {
+      const page = await open(width, height, '?long=1', mobile);
+      /** Each note's text: its rendered lines, whether it is cut with an ellipsis, whether it is a fold, open, and the column's sideways overflow. */
+      const notes = (): Promise<Array<{ text: string; lines: number; ellipsis: boolean; fold: boolean; open: boolean; overflow: number }>> =>
+        page.evaluate(() => {
+          const scroller = document.querySelector('.timeline')!.closest('.scroll')!;
+
+          return [...document.querySelectorAll<HTMLElement>('.timeline > .note')].map((note) => {
+            const line = note.querySelector<HTMLElement>('.note-text')!;
+            const range = document.createRange();
+
+            range.selectNodeContents(line);
+            return {
+              text: line.innerText,
+              lines: new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top))).size,
+              ellipsis: getComputedStyle(line).textOverflow === 'ellipsis' && line.scrollWidth > line.clientWidth,
+              fold: note.querySelector('summary') !== null,
+              open: note.querySelector('details')?.open === true,
+              overflow: scroller.scrollWidth - scroller.clientWidth,
+            };
+          });
+        });
+      const press = (text: string) => (mobile ? page.locator('.note summary', { hasText: text }).tap() : page.locator('.note summary', { hasText: text }).click());
+      const [short, started, unbroken, twoLines] = await notes();
+
+      // A short note is plain text; the long ones and the one of two lines are closed folds of one line.
+      expect(short, `${width}`).toMatchObject({ text: 'Allowed once from Android · Chrome.', lines: 1, ellipsis: false, fold: false });
+      expect(started, `${width}`).toMatchObject({ lines: 1, ellipsis: true, fold: true, open: false });
+      expect(unbroken, `${width}`).toMatchObject({ lines: 1, ellipsis: true, fold: true, open: false });
+      expect(twoLines, `${width}`).toMatchObject({ text: 'Codex is retrying. …', lines: 1, fold: true, open: false });
+
+      await press('Started a Claude session');
+      await press('unbroken-unbroken');
+      await press('Codex is retrying');
+      const [, startedOpen, unbrokenOpen, twoLinesOpen] = await notes();
+
+      expect(startedOpen!.text).toBe('Started a Claude session, b0f48c4c: Plan and build a Volant Code change in this worktree (D:/git/volant-code.worktrees/note-gist-cut, branch fix/note-gist-cut, from origin/main), then reply with the commits.');
+      expect([startedOpen!.open, startedOpen!.lines > 1, startedOpen!.ellipsis], `${width}`).toEqual([true, true, false]);
+      expect([unbrokenOpen!.open, unbrokenOpen!.lines > 1, unbrokenOpen!.overflow], `${width}`).toEqual([true, true, 0]);
+      expect(twoLinesOpen, `${width}`).toMatchObject({ text: 'Codex is retrying.\nAttempt 2 of 5.', lines: 2, open: true });
+
+      await press('Started a Claude session');
+      expect((await notes())[1], `${width}`).toMatchObject({ lines: 1, ellipsis: true, open: false });
+
+      // The keyboard opens a note too.
+      await page.locator('.note summary', { hasText: 'Started a Claude session' }).focus();
+      await page.keyboard.press('Enter');
+      expect((await notes())[1]!.open, `${width}`).toBe(true);
+      await page.context().close();
+    }
+  });
+
+  it('makes a note a fold as it is cut, and plain text again once it fits and is closed, as the column narrows and widens', async () => {
+    const page = await open(1280, 900);
+    const fold = (): Promise<boolean> => page.evaluate(() => document.querySelector('.timeline > .note summary') !== null);
+
+    expect(await fold()).toBe(false);
+    // The column narrowed below the note's width, then widened again.
+    await page.evaluate(() => void (document.querySelector<HTMLElement>('.timeline')!.style.width = '120px'));
+    await page.waitForFunction(() => document.querySelector('.timeline > .note summary') !== null);
+    await page.evaluate(() => void (document.querySelector<HTMLElement>('.timeline')!.style.width = ''));
+    await page.waitForFunction(() => document.querySelector('.timeline > .note summary') === null);
+
+    // Opened while cut, then closed once it fits: plain text again.
+    await page.evaluate(() => void (document.querySelector<HTMLElement>('.timeline')!.style.width = '120px'));
+    await page.locator('.timeline > .note summary').first().click();
+    // Another fold's change draws the conversation again, with the note's fold open.
+    await page.locator('.reply.folded .reply-fade').first().click({ position: { x: 5, y: 5 } });
+    await page.locator('.reply-toggle[aria-expanded="true"]').first().waitFor();
+    await page.evaluate(() => void (document.querySelector<HTMLElement>('.timeline')!.style.width = ''));
+    expect(await page.evaluate(() => document.querySelector<HTMLDetailsElement>('.timeline > .note details')?.open)).toBe(true);
+    await page.locator('.timeline > .note summary').first().click();
+    // Within a frame, with no other draw of the conversation.
+    expect(await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector('.timeline > .note summary') === null)))))).toBe(true);
     await page.context().close();
   });
 

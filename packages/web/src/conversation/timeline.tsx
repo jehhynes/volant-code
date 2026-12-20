@@ -2,7 +2,7 @@
 // responses and question cards, artifact rows, the turn row, and the prompt or request the session waits on.
 import { Component } from 'preact';
 import type { ComponentChild, ComponentChildren, VNode } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { handlersContext } from '../shell/handlersContext.js';
 import { LaunchStage } from '../shell/launchStage.js';
 import { CopyButton } from '../shell/copyButton.js';
@@ -169,6 +169,76 @@ function SessionMessage({ item, open, stamped: shown }: { item: MessageView; ope
 }
 
 /**
+ * A note: one muted line, cut with an ellipsis where it does not fit. A note that is cut, or that has more lines, which its line ends with an
+ * ellipsis for, is a fold of its own line: a click, a tap, Enter or Space shows the whole text in its place, wrapped, and another closes it.
+ * A note that fits is plain text.
+ */
+function Note({ item, open }: { item: ReplyView; open: boolean }) {
+  const li = useRef<HTMLLIElement>(null);
+  const [cut, setCut] = useState(false);
+  // Open as last toggled here: a toggle writes the fold without a redraw, so `open` may still say open after the note closed.
+  const [opened, setOpened] = useState(open);
+
+  useLayoutEffect(() => setOpened(open), [open]);
+  const text = item.opening.trim();
+  const [first = '', ...rest] = text.split(/\r?\n/);
+  const more = rest.some((line) => line.trim() !== '');
+  // Measures whether the closed line is cut, on each render, resize and close; an open note wraps, so it keeps what was measured closed.
+  const measure = useRef((): void => undefined);
+
+  measure.current = () => {
+    const line = li.current?.querySelector<HTMLElement>('.note-text') ?? null;
+
+    if (line === null || line.closest('details')?.open === true) return;
+
+    const now = line.scrollWidth > line.clientWidth;
+
+    setCut((before) => (before === now ? before : now));
+  };
+  useLayoutEffect(() => measure.current());
+  useEffect(() => {
+    if (li.current === null || typeof ResizeObserver !== 'function') return undefined;
+
+    const observer = new ResizeObserver(() => measure.current());
+
+    observer.observe(li.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const closed = (
+    <span class="note-closed">
+      {first.trim()}
+      {more ? ' …' : ''}
+    </span>
+  );
+
+  return (
+    <li ref={li} class="note" data-id={item.id}>
+      {cut || more || opened ? (
+        <details
+          class="note-fold"
+          data-fold={`note:${item.id}`}
+          open={opened}
+          onToggle={(event) => {
+            setOpened(event.currentTarget.open);
+            measure.current();
+          }}
+        >
+          <summary>
+            <span class="note-text">
+              {closed}
+              <span class="note-whole">{text}</span>
+            </span>
+          </summary>
+        </details>
+      ) : (
+        <span class="note-text">{closed}</span>
+      )}
+    </li>
+  );
+}
+
+/**
  * A group of progress replies (`updateGroups`): one line, a fold as the others are, saying how many it holds, then the replies under its
  * label once opened. It is open while any of its replies' names is in `open`, so it stays open as the run grows at either end. It carries
  * its unread replies' IDs, so seeing its line while it is closed marks them seen (seenMarks.ts).
@@ -239,14 +309,6 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
     }
   });
   const card = asked.card === null ? null : <QuestionCard card={asked.card} draft={asked.draft} render={{ canAnswer: asked.canAnswer, note: asked.note, sending: asked.sending, error: asked.error, mic: asked.mic }} />;
-
-  if (item.kind === 'note') {
-    return (
-      <li class="note" data-id={item.id}>
-        {item.opening}
-      </li>
-    );
-  }
 
   // Focused mode, with Fold reply details on: a reply shows its primary response first, then the first lines of its details fading out, and a
   // click or a tap on it opens it; the keyboard opens it with Show more, which shows only while it holds the keyboard's focus. The newest reply shows whole until a newer one comes. The primary response
@@ -339,6 +401,7 @@ const NO_CARD: ReplyCard = { card: null, draft: undefined, canAnswer: false, not
 const KeptMessage = kept(Message);
 const KeptSessionMessage = kept(SessionMessage);
 const KeptReply = kept(Reply);
+const KeptNote = kept(Note);
 const NONE: LedgerQuestion[] = [];
 
 /** Each reply's own open folds as last drawn, so a fold of another reply changes none of its props. */
@@ -592,6 +655,10 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   const latest = newest?.type === 'reply' ? newest.item.id : null;
   const foldReplyDetails = state.foldReplyDetails;
   const replyRow = (item: ReplyView, shown: boolean, isLatest: boolean): VNode => {
+    if (item.kind === 'note') {
+      return <KeptNote key={item.id} item={item} open={open.has(`note:${item.id}`)} />;
+    }
+
     const card = item.kind === 'reply' ? replyCard(`reply:${item.id}`, links, state, canAnswer) : NO_CARD;
 
     return <KeptReply key={item.id} item={item} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} foldReplyDetails={foldReplyDetails} latest={isLatest} place={place} />;

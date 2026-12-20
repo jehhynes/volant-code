@@ -2,7 +2,7 @@
 // opens one work item whose conversation holds one of every kind of item. `?end=` chooses what ends it (working, activity, permission, question,
 // native-permission, prompt, server, background, idle), `?updates=1` gives its first turn nine progress replies, `?tail=N` ends it with N more, `?times=1` shows message times,
 // `?typed=1` types the answer to the first card as a message, `?long=1` makes a sender's name, a work item's title, a slash command and a held
-// message's reason long, and `?fold=0` turns Fold reply details off.
+// message's reason long and adds a long note, an unbroken one and one of two lines, and `?fold=0` turns Fold reply details off.
 import { startPage } from '../../../main.js';
 import { LINK_KINDS } from '../../../test/linkKinds.js';
 
@@ -49,6 +49,11 @@ items.push(msg('[from child Codex session c2] failed: The harness exited with co
 if (long) items.push(msg('[from Codex session s-9 on laptop · Rework the weekly summary so its dates follow the account time zone and not the server time zone]\nThe summary now reads the account time zone.', { fromSession: 's-9', sender: { name: 'Codex s-9-with-an-unbroken-identifier-that-is-longer-than-a-phone-is-wide-0123456789 on laptop', workItemId: 2 } }));
 items.push(msg('[from Volant Code]\nYour message to laptop:s-51 was delivered.', { sender: { name: 'Volant Code' } }));
 items.push(reply('Allowed once from Android · Chrome.', { kind: 'note' }));
+if (long) {
+  items.push(reply('Started a Claude session, b0f48c4c: Plan and build a Volant Code change in this worktree (D:/git/volant-code.worktrees/note-gist-cut, branch fix/note-gist-cut, from origin/main), then reply with the commits.', { kind: 'note' }));
+  items.push(reply(`Codex warns: ${'unbroken-'.repeat(30)}end`, { kind: 'note' }));
+  items.push(reply('Codex is retrying.\nAttempt 2 of 5.', { kind: 'note' }));
+}
 const r2primary = 'The importer is fine. Two decisions before I commit.';
 const r2 = reply(r2primary + qText, { primaryResponse: r2primary + qText, at: now - 3 * 3_600_000 }) as { id: string }; items.push(r2);
 const answerMsg = msg(params.get('typed') === '1' ? 'Fix them now, and no release note.' : '[answers]\n- other-callers: Fix the three other callers now, or leave them? → A) Fix them now\n- release-note: Add one? → B) No', { at: now - 3 * 3_600_000 + 60_000 }) as { id: string }; items.push(answerMsg);

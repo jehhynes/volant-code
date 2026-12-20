@@ -71,7 +71,21 @@
      opens it, as Show more does. */
   &.folded > .body { cursor: pointer; }
 }
-.note { color: var(--vc-muted); font-size: var(--vc-em-meta); }
+/* A note: one line cut with an ellipsis (timeline.tsx Note). A cut one, or one with more lines, is a fold of that line, with no chevron, since it
+   opens no text under it: a click shows the whole text in its place, wrapped. */
+.note { color: var(--vc-muted); font-size: var(--vc-em-meta);
+  & .note-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .note-whole { display: none; }
+  & > .note-fold > summary { display: flex; align-items: center; min-height: var(--vc-target, auto); margin: 0 calc(var(--vc-space) * -1); padding: 0 var(--vc-space); border-radius: var(--vc-radius-control); list-style: none; cursor: pointer;
+    &::-webkit-details-marker { display: none; }
+    &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+    @media (hover: hover) { &:hover { background: var(--vc-hover); } }
+  }
+  & > .note-fold[open] .note-text { white-space: pre-wrap; overflow-wrap: anywhere;
+    & > .note-closed { display: none; }
+    & > .note-whole { display: inline; }
+  }
+}
 /* A message from another session: one muted line, a fold as the others are, closed until opened (timeline.tsx SessionMessage): its chevron
    at the column's left edge, its sender's icon, who sent it, its first line cut with an ellipsis, and its time at the right. */
 .from-session {
