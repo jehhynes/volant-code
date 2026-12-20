@@ -62,7 +62,7 @@ items.push(msg('And squash the two commits.', { at: now - 3_400_000, delivery: '
 for (const text of UPDATES.slice(0, Number(params.get('tail') ?? 0))) items.push(reply(text, { kind: 'aside' }));
 
 const opt = (letter: string, label: string, description: string, recommended = false) => ({ letter, label, description, recommended });
-const q = (replyId: string, slug: string, topic: string, text: string, context: string, options: unknown[], state: string, answer: unknown = null) => ({ key: `reply:${replyId}#${slug}`, card: `reply:${replyId}`, replyId, question: { number: 1, slug, written: true, topic, text, context, multi: false, options }, state, answer, reason: null, replacedBy: null });
+const q = (replyId: string, slug: string, topic: string, text: string, context: string, options: unknown[], state: string, answer: unknown = null) => ({ key: `reply:${replyId}#${slug}`, card: `reply:${replyId}`, replyId, question: { number: 1, slug, topic, text, context, multi: false, options }, state, answer, reason: null, replacedBy: null });
 const cards = [
   { key: `reply:${r2.id}`, replyId: r2.id, questions: [
     q(r2.id, 'other-callers', 'Scope', 'Fix the three other callers now, or leave them?', 'They share the helper.', [opt('A', 'Fix them now', 'one commit.', true), opt('B', 'Leave them', 'smaller change.')], 'answered', { messageId: answerMsg.id, letters: ['A'], other: '', via: 'card', sending: false }),

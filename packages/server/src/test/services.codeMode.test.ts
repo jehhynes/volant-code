@@ -140,7 +140,7 @@ describe('Code Mode sessions', () => {
 
     services.flow.send({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     expect(store.sessions.session(id)?.state).toBe('running');
-    store.conversations.addReply({ id: 'r1', sessionId: id, workItemId: 1, at: T0, kind: 'reply', answers: null, opening: '1. Which?\n   - A) One\n   - B) Two', source: 'transcript', withdrawn: false, transcriptUuid: 'r1' });
+    store.conversations.addReply({ id: 'r1', sessionId: id, workItemId: 1, at: T0, kind: 'reply', answers: null, opening: '1. Which? {#which-one}\n   - A) One\n   - B) Two', source: 'transcript', withdrawn: false, transcriptUuid: 'r1' });
     release();
     await activity.settled();
     expect(store.sessions.session(id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
@@ -400,7 +400,7 @@ describe('Code Mode sessions', () => {
     services.flow.setConversationReader({
       read: (ids) => {
         reads.push([...ids]);
-        reply('r1', 'Before I go on:\n\n1. Which port?\n   - A) 8765\n   - B) 8799');
+        reply('r1', 'Before I go on:\n\n1. Which port? {#port}\n   - A) 8765\n   - B) 8799');
       },
       catchUp: () => null,
     });

@@ -15,14 +15,12 @@ export interface QuestionOption {
 }
 
 /**
- * One question: its written number, or null for a lone question with no number; its id, written by the session or derived from its text; its
- * topic, text and context; whether it takes several options.
+ * One question: its written number, or null for a lone question with no number; the id its line ends in; its topic, text and context; whether
+ * it takes several options.
  */
 export interface Question {
   number: number | null;
   slug: string;
-  /** Whether the session wrote the slug, rather than Volant Code deriving it. */
-  written: boolean;
   topic: string | null;
   text: string;
   /** Markdown: the indented lines under the question, with their line breaks, blank lines and relative indentation, as lists need. */

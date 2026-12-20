@@ -72,7 +72,7 @@ describe('the page in use', () => {
   let shown: Array<MessageView | ReplyView> = [];
   /** The server's `hello`, with the questions of its items, with what the patch's `questions` gives in their place. */
   const hello = async (source: FakeSource, patch: Record<string, unknown> = {}) => {
-    shown = (patch['items'] as Array<MessageView | ReplyView> | undefined) ?? [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })];
+    shown = (patch['items'] as Array<MessageView | ReplyView> | undefined) ?? [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port? {#port}\n   - A) 1\n   - B) 2', answers: 'm1' })];
 
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: shown, more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', stale: null }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch, questions: { ...questionsOf(shown), ...(patch['questions'] as object | undefined) } });
     await rendered();
@@ -86,7 +86,7 @@ describe('the page in use', () => {
   it('links an answer and its card both ways, each going to the other and highlighting it', async () => {
     const { page, source } = start();
     const scrolled: string[] = [];
-    const asked = '1. Move this work to a Code Mode session?\n   - A) Not now, keep it here\n   - B) Yes';
+    const asked = '1. Move this work to a Code Mode session? {#move-work-code}\n   - A) Not now, keep it here\n   - B) Yes';
 
     HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
       scrolled.push(this.dataset['cardKey'] ?? this.dataset['id'] ?? '');
@@ -124,7 +124,7 @@ describe('the page in use', () => {
 
     const { page, source } = start();
     const scrolled: string[] = [];
-    const asked = '1. Port?\n   - A) 1\n   - B) 2';
+    const asked = '1. Port? {#port}\n   - A) 1\n   - B) 2';
 
     HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
       scrolled.push(this.dataset['cardKey'] ?? '');
@@ -169,7 +169,7 @@ describe('the page in use', () => {
 
     const { page, source } = start();
     const scrolled: string[] = [];
-    const asked = '1. Port?\n   - A) 1\n   - B) 2';
+    const asked = '1. Port? {#port}\n   - A) 1\n   - B) 2';
     const items = [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Checking.', kind: 'aside' })];
 
     HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
@@ -202,7 +202,7 @@ describe('the page in use', () => {
 
     const { page, source } = start();
     const scrolled: string[] = [];
-    const asked = '1. Port?\n   - A) 1\n   - B) 2';
+    const asked = '1. Port? {#port}\n   - A) 1\n   - B) 2';
     // The server's questions come from the whole conversation, the reply before the items the page holds too.
     const questions = questionsOf([reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Checking.', kind: 'aside' })]);
 
@@ -298,7 +298,7 @@ describe('the page in use', () => {
     let cardTop = -500;
     const rect = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
     const original = Element.prototype.getBoundingClientRect;
-    const asked = '1. Port?\n   - A) 1\n   - B) 2';
+    const asked = '1. Port? {#port}\n   - A) 1\n   - B) 2';
 
     HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
       return this.id === 'panel' ? rect(0, 400) : this.classList.contains('question-card') ? rect(cardTop, 200) : original.call(this);

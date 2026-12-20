@@ -28,7 +28,7 @@ Ask with a card only for a real decision between known alternatives that blocks 
      - B) Register after the connection check — a new source can't be picked until its check passes; Save takes about 2 s longer.
   \`\`\`
 
-- End each question's line with \`{#slug}\`, a lowercase hyphenated name of the decision, not its position; asking with the same slug again replaces the open question.
+- End each question's line with \`{#slug}\`, a lowercase hyphenated name of the decision, not its position; without it the view shows the question as plain text, not a card. Asking with the same slug again replaces the open question.
 - Give each question the context it needs to be answered alone, and two to four options that each say what choosing it does, one marked \`(recommended)\`; no bare Yes or No, and no Other option, since the card has a Comment field.
 - Add "Select all that apply." when several options can go together.
 - Withdraw an open question that no longer matters with a line \`[withdraw: <slug>]\`.

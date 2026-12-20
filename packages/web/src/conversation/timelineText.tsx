@@ -1,5 +1,5 @@
 import type { ComponentChild } from 'preact';
-import { questionSegments, stripQuestionMarkup } from './questionDisplay.js';
+import { questionSegments } from './questionDisplay.js';
 
 const DAY = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const DAY_WITH_YEAR = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
@@ -27,16 +27,16 @@ function QuestionsFold({ fold, count, open, skipped, children }: { fold: string;
 }
 
 /**
- * A reply's Markdown when its card draws its questions: questions that end it are left out; questions with text after them stay
- * in place, folded into one line that opens them (`QuestionsFold`). `ends` is false for text the details follow, whose questions all fold.
- * `markdown` draws a piece of the text; `skipped` keeps the folds from the keyboard, as in a folded reply's fade.
+ * A reply's Markdown, its `{#slug}` ids kept (`withQuestionIds`), when its card draws its questions: questions that end it are left out;
+ * questions with text after them stay in place, folded into one line that opens them (`QuestionsFold`). `ends` is false for text the details
+ * follow, whose questions all fold. `markdown` draws a piece of the text and takes its ids off; `skipped` keeps the folds from the keyboard, as
+ * in a folded reply's fade.
  */
 export function withoutQuestions(source: string, key: string, open: ReadonlySet<string>, markdown: (text: string) => ComponentChild, ends = true, skipped = false): ComponentChild {
-  const text = stripQuestionMarkup(source);
-  const segments = questionSegments(text);
+  const segments = questionSegments(source);
 
   if (segments === null) {
-    return markdown(text);
+    return markdown(source);
   }
 
   // The last run of questions, when only blank lines follow it, ends the message as the rules ask, and the card alone shows it.

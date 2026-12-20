@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answerMessage, cardSteps, carriedQuestions, currentStep, deriveSlug, parseQuestions, picked, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '../questions.js';
+import { answerMessage, cardSteps, carriedQuestions, currentStep, parseQuestions, picked, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '../questions.js';
 import type { LedgerItem, QuestionLedger } from '../questions.js';
 import type { StoredAnswer } from '../../routes/questionRoutes.js';
 
@@ -9,7 +9,7 @@ import type { StoredAnswer } from '../../routes/questionRoutes.js';
 const fixture = (name: string): string => readFileSync(join(__dirname, 'fixtures', 'questions', name), 'utf8');
 
 /** The shape the conversation rules show, with a second question. */
-const ASKED = 'Two things before I start:\n\n1. Which port?\n   - A) 8765 (recommended)\n   - B) 8799\n2. **Keep the old route?**\n   - A) Yes\n   - B) No, remove it\n   - C) Keep it behind a flag\n\nSay if neither fits.';
+const ASKED = 'Two things before I start:\n\n1. Which port? {#port}\n   - A) 8765 (recommended)\n   - B) 8799\n2. **Keep the old route?** {#keep-old-route}\n   - A) Yes\n   - B) No, remove it\n   - C) Keep it behind a flag\n\nSay if neither fits.';
 
 /** The shape the new rules ask for: ids, topics, context and options with descriptions. */
 const NEW = [
@@ -37,7 +37,6 @@ describe('parsing questions', () => {
     expect(first).toEqual({
       number: 1,
       slug: 'source-registered',
-      written: true,
       topic: 'Source registration',
       text: 'Register a source as soon as you save it, or only after its connection check passes?',
       context: 'Today Save registers it at once. I keep building the phone layout whichever you pick.',
@@ -54,12 +53,12 @@ describe('parsing questions', () => {
     expect(third).toMatchObject({ slug: 'design-first', topic: 'Design first?', text: 'Mock up the phone layout before I build it?' });
   });
 
-  it('keeps reading the old shape, with derived slugs, no context and label-only options', () => {
+  it('reads the shorter shape, with no topic, no context and label-only options', () => {
     const questions = parseQuestions(ASKED);
 
-    expect(questions.map((question) => [question.number, question.slug, question.written, question.topic, question.text, question.context])).toEqual([
-      [1, 'port', false, null, 'Which port?', ''],
-      [2, 'keep-old-route', false, null, 'Keep the old route?', ''],
+    expect(questions.map((question) => [question.number, question.slug, question.topic, question.text, question.context])).toEqual([
+      [1, 'port', null, 'Which port?', ''],
+      [2, 'keep-old-route', null, 'Keep the old route?', ''],
     ]);
     // "(recommended)" is lifted off an old option's label too.
     expect(questions[0]!.options).toEqual([
@@ -68,17 +67,25 @@ describe('parsing questions', () => {
     ]);
   });
 
-  it('derives a meaningful slug from the topic or the first significant words, and suffixes a slug used twice in one reply', () => {
-    expect(deriveSlug('Source registration', 'Anything?')).toBe('source-registration');
-    expect(deriveSlug(null, 'Should we register a source on save?')).toBe('register-source-save');
-    expect(deriveSlug(null, '42 is the port?')).toBe('q-42-port');
-    expect(deriveSlug(null, 'Ok?')).toBe('question');
-
+  it('asks only a question whose line ends in its slug, and suffixes a slug used twice in one reply (operator decision 2026-12-20)', () => {
     const twice = parseQuestions('1. Port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Port again? {#port-choice}\n   - A) 3\n   - B) 4\n3. Port? \n   - A) x\n   - B) y\n4. Port? \n   - A) x\n   - B) y');
 
-    expect(twice.map((question) => question.slug)).toEqual(['port-choice', 'port-choice-2', 'port', 'port-2']);
-    // A malformed id is text, not a slug.
-    expect(parseQuestions('1. Which? {#Q1}\n   - A) x\n   - B) y')[0]).toMatchObject({ slug: 'question', written: false, text: 'Which? {#Q1}' });
+    // Questions 3 and 4 have no slug, so their options are text.
+    expect(twice.map((question) => question.slug)).toEqual(['port-choice', 'port-choice-2']);
+    // A malformed id is no slug.
+    expect(parseQuestions('1. Which? {#Q1}\n   - A) x\n   - B) y')).toEqual([]);
+    // A numbered line with lettered options and no slug is a list.
+    expect(parseQuestions('Steps:\n\n1. Pick a plan\n   - A) Basic\n   - B) Pro\n2. Pay')).toEqual([]);
+    expect(questionLines('1. Which port?\n   - A) 8765\n   - B) 8799')).toBeNull();
+    // A slug and two options, but no question text, asks nothing.
+    expect(parseQuestions('1. {#port-choice}\n   - A) 8765\n   - B) 8799')).toEqual([]);
+  });
+
+  it('keeps a lettered list without a slug out of the card beside questions that have one', () => {
+    const questions = parseQuestions('Options I looked at:\n\n1. Cache it\n   - A) In memory\n   - B) On disk\n\n2. **Cache.** Which should I build? {#cache-choice}\n   - A) Memory — fast.\n   - B) Disk — survives a restart.');
+
+    expect(questions.map((question) => [question.number, question.slug, question.options.map((option) => option.label)])).toEqual([[2, 'cache-choice', ['Memory', 'Disk']]]);
+    expect(questionLines('Options I looked at:\n\n1. Cache it\n   - A) In memory\n   - B) On disk\n\n2. **Cache.** Which should I build? {#cache-choice}\n   - A) Memory — fast.\n   - B) Disk — survives a restart.')).toEqual({ first: 6, last: 8 });
   });
 
   it('gives every question of a reply its own slug: a suffix fits within 40 characters and never takes a slug another question wrote', () => {
@@ -103,7 +110,7 @@ describe('parsing questions', () => {
   });
 
   it('takes the option shapes Claude writes, a bold or parenthesized letter, a lower-case one, and lines that continue the context or an option', () => {
-    const questions = parseQuestions('1) Scope\n   for this run\n**A)** Only the inbox\n(b) Everything\n  including the dock\nc) Nothing\n\n2. Name?\n   A. Short\n   B: Long');
+    const questions = parseQuestions('1) Scope {#scope}\n   for this run\n**A)** Only the inbox\n(b) Everything\n  including the dock\nc) Nothing\n\n2. Name? {#name}\n   A. Short\n   B: Long');
 
     expect(questions.map((question) => [question.number, question.text, question.context, question.options.map((option) => `${option.letter} ${option.label}|${option.description}`)])).toEqual([
       [1, 'Scope', 'for this run', ['A Only the inbox|', 'B Everything|including the dock', 'C Nothing|']],
@@ -167,7 +174,7 @@ describe('parsing questions', () => {
     expect(questions[1]!.options.map((option) => option.label)).toEqual(['Keep', 'Rename']);
     // Not indented to its question's text, or ending in a slug, a numbered line is a question of its own, as before.
     expect(parseQuestions('1. Which? {#which-one}\n1. Other? {#other-one}\n   - A) One\n   - B) Two').map((question) => question.slug)).toEqual(['other-one']);
-    expect(parseQuestions('1. Intro\n  2. Which port?\n   - A) One\n   - B) Two').map((question) => [question.number, question.text, question.context])).toEqual([[2, 'Which port?', '']]);
+    expect(parseQuestions('1. Intro\n  2. Which port? {#port-choice}\n   - A) One\n   - B) Two').map((question) => [question.number, question.text, question.context])).toEqual([[2, 'Which port?', '']]);
     expect(parseQuestions('1. Intro\n   2. Which port? {#port-choice}\n   - A) One\n   - B) Two').map((question) => [question.number, question.slug, question.context])).toEqual([[2, 'port-choice', '']]);
     // A numbered list under an option stays its description.
     expect(parseQuestions('1. Which? {#which-one}\n   - A) One — two steps:\n     1. build\n     2. ship\n   - B) Two')[0]!.options[0]!.description).toBe('two steps:\n1. build\n2. ship');
@@ -181,29 +188,39 @@ describe('parsing questions', () => {
     expect(parseQuestions('1. Which checks? {#which-checks}\n   Select all that\n   apply.\n   - A) Lint\n   - B) Tests')[0]!.multi).toBe(true);
   });
 
-  it('reads a lone question with lettered options and no number', () => {
-    const questions = parseQuestions('Which one should I keep?\n\n- A) The first\n- B) The second');
+  it('reads a lone question with lettered options and no number when its line ends in its slug, but not across code', () => {
+    const questions = parseQuestions('Which one should I keep? {#keep-one}\n\n- A) The first\n- B) The second');
 
-    expect(questions).toMatchObject([{ number: null, slug: 'one-keep', text: 'Which one should I keep?' }]);
+    expect(questions).toMatchObject([{ number: null, slug: 'keep-one', text: 'Which one should I keep?' }]);
+    expect(questionLines('Intro\n\nWhich one should I keep? {#keep-one}\n- A) The first\n- B) The second')).toEqual({ first: 2, last: 4 });
+    // Options with no slugged line above them, or none at all, are text.
+    expect(parseQuestions('Which one should I keep?\n\n- A) The first\n- B) The second')).toEqual([]);
+    expect(parseQuestions('- A) The first\n- B) The second')).toEqual([]);
+    // A withdraw line is no part of a question: one between a question and its options leaves them together and stays out of its context.
+    expect(parseQuestions('1. Which port? {#port}\n   - A) 1\n   - B) 2\n2. Which name? {#name}\n   [withdraw: {#old-one}]\n[withdraw: other-one]\n   - A) x\n   - B) y').map((question) => [question.slug, question.context, question.options.length])).toEqual([['port', '', 2], ['name', '', 2]]);
+    // An option line ending in a slug asks no run after it.
+    expect(parseQuestions('- A) Documented anchor {#anchor}\n\n- A) Basic\n- B) Pro')).toEqual([]);
+    // A slugged line before a code block asks nothing after it.
+    expect(parseQuestions('## Which one? {#keep-one}\n\n```\nexample\n```\n- A) The first\n- B) The second')).toEqual([]);
   });
 
   it('marks a question that says it takes several options, in its text or its context', () => {
-    expect(parseQuestions('1. Which checks should run? Pick any that apply.\n   - A) Lint\n   - B) Tests')[0]?.multi).toBe(true);
-    expect(parseQuestions('1. Which checks should run?\n   Choose one or more.\n   - A) Lint\n   - B) Tests')[0]?.multi).toBe(true);
+    expect(parseQuestions('1. Which checks should run? Pick any that apply. {#checks}\n   - A) Lint\n   - B) Tests')[0]?.multi).toBe(true);
+    expect(parseQuestions('1. Which checks should run? {#checks}\n   Choose one or more.\n   - A) Lint\n   - B) Tests')[0]?.multi).toBe(true);
     expect(parseQuestions(ASKED)[0]?.multi).toBe(false);
   });
 
   it('finds no question in lists, prose, code or shapes whose answers could not be told apart', () => {
     expect(parseQuestions('1. Build\n2. Test\n3. Ship')).toEqual([]);
-    expect(parseQuestions('1. Which?\n   - A) Only one')).toEqual([]);
-    expect(parseQuestions('1. Which?\n   - B) One\n   - C) Two')).toEqual([]);
-    expect(parseQuestions('1. Which?\n   - A) One\n   - C) Two')).toEqual([]);
-    expect(parseQuestions('1. Which?\n   - A) One\n   - B) Two\n   - D) Four')).toEqual([]);
+    expect(parseQuestions('1. Which? {#which-one}\n   - A) Only one')).toEqual([]);
+    expect(parseQuestions('1. Which? {#which-one}\n   - B) One\n   - C) Two')).toEqual([]);
+    expect(parseQuestions('1. Which? {#which-one}\n   - A) One\n   - C) Two')).toEqual([]);
+    expect(parseQuestions('1. Which? {#which-one}\n   - A) One\n   - B) Two\n   - D) Four')).toEqual([]);
     expect(parseQuestions('Asked J. Smith and\nK. Jones about it.')).toEqual([]);
     expect(parseQuestions('```\n1. Which? {#which-one}\n   - A) One\n   - B) Two\n```')).toEqual([]);
-    expect(parseQuestions('1. Which?\nI think so.\n- A) One\n- B) Two').map((question) => question.number)).toEqual([null]);
-    expect(parseQuestions('1. One?\n   - A) x\n   - B) y\n1. Again?\n   - A) x\n   - B) y')).toEqual([]);
-    expect(parseQuestions('1. One?\n   - A) x\n   - B) y\n\nAlso:\n\n- A) p\n- B) q')).toEqual([]);
+    expect(parseQuestions('1. Which?\nI think so. {#think-so}\n- A) One\n- B) Two').map((question) => question.number)).toEqual([null]);
+    expect(parseQuestions('1. One? {#one-q}\n   - A) x\n   - B) y\n1. Again? {#again-q}\n   - A) x\n   - B) y')).toEqual([]);
+    expect(parseQuestions('1. One? {#one-q}\n   - A) x\n   - B) y\n\nAlso: {#also-q}\n\n- A) p\n- B) q')).toEqual([]);
     expect(parseQuestions('- A) p\n- B) q')).toEqual([]);
   });
 
@@ -292,7 +309,7 @@ describe('resolving a message against the open questions (design § 4)', () => {
   });
 
   it('takes several letters for one unnumbered question on the newest card', () => {
-    const asked = parseQuestions('Which checks? Select all that apply.\n- A) Build\n- B) Unit tests\n- C) Browser checks')[0]!;
+    const asked = parseQuestions('Which checks? Select all that apply. {#checks}\n- A) Build\n- B) Unit tests\n- C) Browser checks')[0]!;
 
     expect(resolveAnswers('A and C', [...open, { replyId: 'r2', question: asked }])).toEqual([
       { replyId: 'r2', slug: asked.slug, letters: ['A', 'C'], other: '' },
@@ -562,39 +579,32 @@ describe('the questions the server sends its pages', () => {
 });
 
 describe('where the questions are', () => {
-  const asked = 'Two things before I go on.\n\n1. Which port?\n   - A) 8765\n   - B) 8799\n2. Which checks?\n   - A) Unit\n   - B) Live\n     and the smoke run';
+  const asked = 'Two things before I go on.\n\n1. Which port? {#port}\n   - A) 8765\n   - B) 8799\n2. Which checks? {#checks}\n   - A) Unit\n   - B) Live\n     and the smoke run';
 
   it('finds the lines from the first question to the last option or its continuation, and the line a lone run asks', () => {
     expect(questionLines(asked)).toEqual({ first: 2, last: 8 });
-    expect(questionLines('Intro\n\nPick one:\n- A) x\n- B) y\n\nThen more.')).toEqual({ first: 2, last: 4 });
+    expect(questionLines('Intro\n\nPick one: {#pick-one}\n- A) x\n- B) y\n\nThen more.')).toEqual({ first: 2, last: 4 });
+    expect(questionLines('Intro\n\nPick one:\n- A) x\n- B) y\n\nThen more.')).toBeNull();
     expect(questionLines('No questions.')).toBeNull();
   });
 
 });
 
 describe('slugs and labels written loosely', () => {
-  it('leaves a backticked slug before a dash or colon out of the question, deriving the id from the whole line as before', () => {
-    const dash = parseQuestions("Should it count?\n\n`row-actions-terminal` — The dock's row menu has two items. Its Console tab covers them.\n- A) Count it\n- B) Add both")[0]!;
-    const colon = parseQuestions('1. **`port-choice`:** Which port?\n   - A) 8765\n   - B) 8799')[0]!;
+  it('leaves a backticked slug before a dash or colon out of the question, and takes the {#slug} the line ends with as the id', () => {
+    const dash = parseQuestions("Should it count?\n\n`row-actions-terminal` — The dock's row menu has two items. Its Console tab covers them. {#row-actions-terminal}\n- A) Count it\n- B) Add both")[0]!;
+    const colon = parseQuestions('1. **`port-choice`:** Which port? {#port-choice}\n   - A) 8765\n   - B) 8799')[0]!;
 
-    const longer = parseQuestions('1. `use-the-new-api` — Switch to it now?\n   - A) Yes\n   - B) No')[0]!;
-
-    expect(dash).toMatchObject({ slug: 'row-actions-terminal', written: false, text: "The dock's row menu has two items. Its Console tab covers them." });
+    expect(dash).toMatchObject({ slug: 'row-actions-terminal', text: "The dock's row menu has two items. Its Console tab covers them." });
     expect(colon).toMatchObject({ slug: 'port-choice', text: 'Which port?' });
-    // The id stays the one derived before the lead was recognized, so an answer stored for it still settles the question.
-    expect(longer).toMatchObject({ slug: 'use-new-api', text: 'Switch to it now?' });
-    const ledger = questionLedger([{ type: 'reply', id: 'r1', kind: 'reply', opening: '1. `use-the-new-api` — Switch to it now?\n   - A) Yes\n   - B) No', withdrawn: false, at: 1 }, { type: 'message', id: 'm1', text: 'x', withdrawn: false, delivery: 'sent', at: 2, answers: [{ replyId: 'r1', slug: 'use-new-api', letters: ['A'], other: '', via: 'card' }] }]);
-    expect(ledger.cards.get('reply:r1')!.questions[0]!.state).toBe('answered');
+    expect(parseQuestions('1. `use-the-new-api` — **API choice.** Switch to it now? {#new-api}\n   - A) Yes\n   - B) No')[0]).toMatchObject({ slug: 'new-api', topic: 'API choice', text: 'Switch to it now?' });
+    // A backticked lead alone is no slug.
+    expect(parseQuestions('1. `use-the-new-api` — Switch to it now?\n   - A) Yes\n   - B) No')).toEqual([]);
   });
-
-  it('keeps the derived id when a topic follows the backticked lead', () => {
-    expect(parseQuestions('1. `use-the-new-api` — **API choice.** Switch to it now?\n   - A) Yes\n   - B) No')[0]).toMatchObject({ slug: 'use-new-api', topic: 'API choice', text: 'Switch to it now?' });
-  });
-
 
   it('keeps a backticked lead that is not a slug as question text, and a {#slug} the line ends with as the id', () => {
-    expect(parseQuestions('1. `npm ci` — run it now?\n   - A) Yes, now\n   - B) Later')[0]).toMatchObject({ written: false, text: '`npm ci` — run it now?' });
-    expect(parseQuestions('1. `old-name` — rename it? {#rename-choice}\n   - A) Rename\n   - B) Keep')[0]).toMatchObject({ slug: 'rename-choice', written: true, text: 'rename it?' });
+    expect(parseQuestions('1. `npm ci` — run it now? {#run-ci}\n   - A) Yes, now\n   - B) Later')[0]).toMatchObject({ slug: 'run-ci', text: '`npm ci` — run it now?' });
+    expect(parseQuestions('1. `old-name` — rename it? {#rename-choice}\n   - A) Rename\n   - B) Keep')[0]).toMatchObject({ slug: 'rename-choice', text: 'rename it?' });
   });
 
   it('reads "(recommended): " as the end of an option\'s label and the start of its description', () => {

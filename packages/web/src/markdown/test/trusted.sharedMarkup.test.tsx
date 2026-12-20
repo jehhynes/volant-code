@@ -68,7 +68,7 @@ describe('HTML from the shared renderers', () => {
       message('m1', { origin: 'voice' }),
       message('m2', { delivery: 'uncertain', error: 'No answer' }),
       reply('r1', { opening: 'Intro.\n\nSaid aloud.\n\n\`\`\`\ncode\n\`\`\`', primaryResponse: 'Intro.' }),
-      reply('r2', { opening: 'Pick:\n- A) **x**\n- B) y' }),
+      reply('r2', { opening: 'Pick: {#pick}\n- A) **x**\n- B) y' }),
       reply('r3'),
       reply('r4', { opening: 'New text with \`code\`' }),
     ];

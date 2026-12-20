@@ -433,6 +433,19 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(store.conversations.message(lone.id)?.answers).toEqual([{ replyId: 'q2', slug: 'port-choice', letters: ['B'], other: '', via: 'typed' }]);
     });
 
+    it('opens no card for a stored reply whose lettered options have no slug, so a typed letter answers nothing (operator decision 2026-12-20)', async () => {
+      const { service, questions, store, open, body } = setupSend();
+      const mine = open(2);
+
+      ask(store, 'q1', 'Two ways:\n\n1. Which port?\n   - A) 8765\n   - B) 8799');
+      expect(questions.ledger('s2').cards.size).toBe(0);
+      expect(questions.ledger('s2').open).toEqual([]);
+
+      const typed = messageOf(await sendVia(service, body(mine.key, { text: 'A' })));
+
+      expect(store.conversations.message(typed.id)?.answers ?? []).toEqual([]);
+    });
+
     it('keeps each card\'s draft for every window, sends it in hello and as questions events, and refuses a malformed one', async () => {
       const { service, questions, pageEvents, open, view } = setupCards();
       const mine = open(2);

@@ -373,10 +373,10 @@ describe('ConversationService', () => {
   it('reads a live session\'s transcript at once when the server asks before a turn end, and nothing for an unknown session', () => {
     const { service, transcript, reply, store } = setup();
 
-    transcript('D:/w12', 'n2', [reply('a1', 'Which one?\n\n- A) This\n- B) That')]);
+    transcript('D:/w12', 'n2', [reply('a1', 'Which one? {#which-one}\n\n- A) This\n- B) That')]);
     service.readNow(['s2', 'forged']);
 
-    expect(store.conversations.conversation('s2', null, 10).items).toMatchObject([{ type: 'reply', opening: 'Which one?\n\n- A) This\n- B) That' }]);
+    expect(store.conversations.conversation('s2', null, 10).items).toMatchObject([{ type: 'reply', opening: 'Which one? {#which-one}\n\n- A) This\n- B) That' }]);
     expect(store.conversations.conversation('s3', null, 10).items).toEqual([]);
   });
 
@@ -535,14 +535,14 @@ describe('ConversationService', () => {
     it('reads a backlog past one read to the end before a turn end is decided, so the last question counts', async () => {
       const { service, transcript, reply, store } = setup(new FakeHeld(), { transcriptReadBytes: 256 });
 
-      transcript('D:/w12', 'n2', [...replies(reply, 20), reply('q', 'Which one?\n\n- A) This\n- B) That')]);
+      transcript('D:/w12', 'n2', [...replies(reply, 20), reply('q', 'Which one? {#which-one}\n\n- A) This\n- B) That')]);
       // The turn end's own read is one bounded batch; the rest is read first, in batches that let other work run.
       await service.catchUp('s2');
       service.readNow(['s2']);
 
       const items = store.conversations.conversation('s2', null, 50).items;
       expect(items).toHaveLength(21);
-      expect(items.at(-1)).toMatchObject({ type: 'reply', opening: 'Which one?\n\n- A) This\n- B) That' });
+      expect(items.at(-1)).toMatchObject({ type: 'reply', opening: 'Which one? {#which-one}\n\n- A) This\n- B) That' });
     });
 
     it('reads all of an ended session\'s backlog before dropping its reader', async () => {

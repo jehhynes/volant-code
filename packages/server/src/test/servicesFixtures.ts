@@ -623,7 +623,7 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   const at = new Date(T0).toISOString();
   const lines = {
     prompt: JSON.stringify({ type: 'user', uuid: 'u1', timestamp: at, message: { role: 'user', content: 'Start' } }),
-    question: JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: at, message: { role: 'assistant', content: [{ type: 'text', text: 'Before I go on:\n\n1. Which port?\n   - A) 8765\n   - B) 8799' }] } }),
+    question: JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: at, message: { role: 'assistant', content: [{ type: 'text', text: 'Before I go on:\n\n1. Which port? {#port}\n   - A) 8765\n   - B) 8799' }] } }),
     hooks: JSON.stringify({ type: 'system', subtype: 'stop_hook_summary', uuid: 's1', timestamp: at, isSidechain: false }),
     duration: JSON.stringify({ type: 'system', subtype: 'turn_duration', uuid: 's2', timestamp: at, durationMs: 4026, isSidechain: false }),
   };

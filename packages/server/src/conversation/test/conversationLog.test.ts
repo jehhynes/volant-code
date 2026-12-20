@@ -184,6 +184,8 @@ describe('ConversationLog asides by position', () => {
     const card = '1. **Store.** Keep the cache on disk? {#cache-disk}\n   It decides what a restart keeps.\n   - A) On disk (recommended) — survives a restart.\n   - B) In memory — starts empty.';
     expect(store.conversations.reply(log.publish({ ...copy, text: card, via: 'transcript', aside: true }))?.kind).toBe('reply');
     expect(store.conversations.reply(log.publish({ ...copy, text: '[withdraw: cache-disk]', via: 'transcript', aside: true }))?.kind).toBe('reply');
+    // A lettered list without a slug asks nothing, so the progress stays one (operator decision 2026-12-20).
+    expect(store.conversations.reply(log.publish({ ...copy, text: 'Two ways to cache:\n1. Store\n   - A) On disk\n   - B) In memory', via: 'transcript', aside: true }))?.kind).toBe('aside');
 
     // Codex's commentary through the sink, and its final answer.
     log.reply('item-1', 'Checking the logs.', 2, true);

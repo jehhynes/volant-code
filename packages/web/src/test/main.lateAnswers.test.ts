@@ -132,7 +132,7 @@ describe('the page against late answers', () => {
   it("unlocks a card whose answer was refused after the server took it", async () => {
     const { page, source } = start(/send/);
 
-    await helloFor(source, 1, 3, [reply('r1', 1, { opening: 'Pick:\n- A) x\n- B) y' })]);
+    await helloFor(source, 1, 3, [reply('r1', 1, { opening: 'Pick: {#pick}\n- A) x\n- B) y' })]);
     root.querySelector<HTMLElement>('.qc-option[data-letter="A"]')!.click();
     await rendered();
     root.querySelector<HTMLElement>('.qc-send')!.click();

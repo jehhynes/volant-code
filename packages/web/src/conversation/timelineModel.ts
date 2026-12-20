@@ -2,8 +2,7 @@ import type { ItemView, ReplyView } from '@volant/shared/routes/conversationRout
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { CurrentSpan, ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
-import { withdrawals } from '@volant/shared/conversation/questions';
-import { questionSegments, stripQuestionMarkup } from './questionDisplay.js';
+import { questionLines, withdrawals } from '@volant/shared/conversation/questions';
 
 /**
  * When the shown session was its work item's session, which bounds the artifacts its timeline shows; null, for no bound, when the page shows no
@@ -83,7 +82,7 @@ const GROUP_MIN = 2;
  * holds the earlier ones; a later reply folds it in. A run that would hide fewer than two forms no group.
  */
 export function updateGroups(entries: readonly Entry[]): UpdateGroup[] {
-  const asks = (text: string): boolean => questionSegments(stripQuestionMarkup(text)) !== null || withdrawals(text).length > 0;
+  const asks = (text: string): boolean => questionLines(text) !== null || withdrawals(text).length > 0;
   const update = (entry: Entry | undefined): entry is Extract<Entry, { type: 'reply' }> => entry?.type === 'reply' && entry.item.kind === 'aside' && !asks(entry.item.opening);
   // The agent's latest message: its last reply or progress reply.
   let latest = entries.length - 1;

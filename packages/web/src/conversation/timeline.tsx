@@ -9,7 +9,7 @@ import { CopyButton } from '../shell/copyButton.js';
 import { deliveryMark, HoverTime, MetaLine, StampTime, stamped, voiceMark } from './messageMeta.js';
 import { Going, PermissionCardView, ServerRequestView } from './permissionCard.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
-import { stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
+import { withQuestionIds, withoutEndingQuestions, withoutSlugs } from './questionDisplay.js';
 import type { ItemView, MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
@@ -252,9 +252,10 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
   // click or a tap on it opens it; the keyboard opens it with Show more, which shows only while it holds the keyboard's focus. The newest reply shows whole until a newer one comes. The primary response
   // keeps its place when the whole reply shows.
   // A reply with no [details] line is all primary response, question markup included, which shows no more than the text does.
-  const passage = item.kind === 'reply' && item.primaryResponse !== null && item.primaryResponse.trim() !== '' ? stripQuestionMarkup(item.primaryResponse) : null;
-  // Question ids and withdraw lines are for the view and the session, not the operator.
-  const opening = stripQuestionMarkup(item.opening);
+  const passage = item.kind === 'reply' && item.primaryResponse !== null && item.primaryResponse.trim() !== '' ? withQuestionIds(item.primaryResponse) : null;
+  // Withdraw lines and backticked slugs are for the session, not the operator; question ids stay until the text is drawn, since they mark its
+  // questions.
+  const opening = withQuestionIds(item.opening);
   // The questions that end a reply show in its card, so they alone leave nothing to fold.
   const unasked = (text: string): string => (card === null ? text : withoutEndingQuestions(text));
   // A reply that does not start with its primary response, as an older reply's [speak] passage can, shows whole and never folds, so no text
@@ -266,7 +267,7 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
   const expanded = !folded || !foldReplyDetails || latest || opened.has(`more:${item.id}`) || opened.has(`short:${item.id}`);
   // Only the text that ends the reply can end in the card's questions, which it leaves out; questions before the details fold into one line.
   const part = (skipped: boolean) => (text: string, last: boolean): ComponentChild => {
-    const markdown = (one: string): ComponentChild => trusted(replyMarkdown(one, place, item.id), skipped);
+    const markdown = (one: string): ComponentChild => trusted(replyMarkdown(withoutSlugs(one), place, item.id), skipped);
 
     return card === null ? markdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, markdown, last, skipped);
   };

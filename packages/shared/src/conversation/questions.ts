@@ -44,18 +44,13 @@ interface Block {
   /** The block's first and last lines in the Markdown: its question, or the line a lone run asks, to its last option or continuation. */
   first: number;
   last: number;
-  /** The topic and text a missing slug is derived from, when they differ from the question's own. */
-  basis?: { topic: string | null; text: string };
 }
 
 /** A backticked slug that leads a question line before a dash or colon, as "`port-choice` — Which port?" or "**`port-choice`:** Which port?". */
 export const TICK_SLUG = /^(?:\*\*|__)?`([a-z][a-z0-9-]{2,39})`(?:\*\*|__)?\s*(?:—|–|--|:)(?:\*\*|__)?\s+(\S.*)$/;
 
-/**
- * A question line's text split into its id, its bold topic and the question. A backticked slug leading the line is left out of the question; a
- * slug derived for such a line comes from the whole line, as before the lead was recognized, so answers stored for it still match.
- */
-function questionHead(raw: string): { slug: string | null; topic: string | null; text: string; basis?: { topic: string | null; text: string } } {
+/** A question line's text split into its id, its bold topic and the question. A backticked slug leading the line is left out of the question. */
+function questionHead(raw: string): { slug: string | null; topic: string | null; text: string } {
   let rest = raw;
   let slug: string | null = null;
   const mark = SLUG_MARK.exec(rest) ?? /\s*\{#([a-z][a-z0-9-]{2,39})\}\s*(\*\*|__)$/.exec(rest);
@@ -67,13 +62,7 @@ function questionHead(raw: string): { slug: string | null; topic: string | null;
 
   const tick = TICK_SLUG.exec(rest);
 
-  if (tick !== null) {
-    const whole = headParts(slug, rest);
-
-    return { ...headParts(slug, tick[2]!), ...(slug === null ? { basis: { topic: whole.topic, text: whole.text } } : {}) };
-  }
-
-  return headParts(slug, rest);
+  return headParts(slug, tick === null ? rest : tick[2]!);
 }
 
 /** A question line's text, its id taken off, split into its bold topic and the question. */
@@ -116,43 +105,22 @@ function optionParts(letter: string, raw: string): QuestionOption {
   return { letter, label, description, recommended: mark !== null };
 }
 
-/** Words a derived slug leaves out. */
-const STOP = new Set(['a', 'an', 'the', 'or', 'and', 'of', 'to', 'in', 'on', 'at', 'for', 'by', 'it', 'its', 'is', 'are', 'be', 'do', 'does', 'should', 'would', 'could', 'can', 'will', 'i', 'we', 'you', 'your', 'my', 'me', 'this', 'that', 'which', 'what', 'how', 'when', 'where', 'who', 'why', 'as', 'so', 'if', 'with', 'only', 'after', 'before', 'than', 'then', 'there', 'these', 'those']);
-
-/** A slug made from a question's topic or its first three significant words, as `register-source-save`; "question" when it has none. */
-export function deriveSlug(topic: string | null, text: string): string {
-  const words = (source: string): string[] =>
-    source
-      .toLowerCase()
-      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .split(/[^a-z0-9]+/)
-      .filter((word) => word !== '' && !STOP.has(word));
-  const picked = (topic === null ? [] : words(topic)).slice(0, 4);
-  const chosen = picked.length > 0 ? picked : words(text).slice(0, 3);
-  let slug = chosen.join('-').slice(0, 40).replace(/-+$/, '');
-
-  if (!/^[a-z]/.test(slug)) {
-    slug = `q-${slug}`.replace(/-+$/, '');
-  }
-
-  return slug.length >= 3 ? slug : 'question';
-}
-
 /**
- * The questions a reply's Markdown asks, outside fenced code: each numbered question followed by at least two options lettered from A in order,
- * or a lone unnumbered run of such options under the line that asks it. A numbered list item with no options is not a question. Indented lines
- * between a question and its first option are its context; indented lines under an option continue its description. Returns none when the shape
- * is ambiguous: a number used twice, or an unnumbered run beside other questions, whose answers could not be told apart. A slug the reply uses
- * twice gets the first of `-2`, `-3`, … on its later questions that no other question of the reply uses, within 40 characters.
+ * The questions a reply's Markdown asks, outside fenced code: each question line that ends in `{#slug}` and is followed by at least two options
+ * lettered from A in order, numbered, or an unnumbered line just above a lone run of options (operator decision 2026-12-20). Lettered options
+ * under a line without a slug, or with no line asking them, are text. Indented lines between a question and its first option are its context;
+ * indented lines under an option continue its description. Returns none when the shape is ambiguous: a number used twice, or an unnumbered
+ * question beside other questions, whose answers could not be told apart. A slug the reply uses twice gets the first of `-2`, `-3`, … on its
+ * later questions that no other question of the reply uses, within 40 characters.
  */
 export function parseQuestions(markdown: string): Question[] {
   const blocks = parseBlocks(markdown);
-  const bases = blocks.map(({ slug, topic, text, basis }) => slug ?? (basis === undefined ? deriveSlug(topic, text) : deriveSlug(basis.topic, basis.text)));
+  const bases = blocks.map((block) => block.slug!);
   // Each slug's first question keeps it, so a written `port-choice-2` is never taken by the second `port-choice`; a later one gets the first free suffix.
   const taken = new Set(bases);
   const first = new Set<string>();
 
-  return blocks.map(({ number, slug, topic, text, context, options, multi }, index) => {
+  return blocks.map(({ number, topic, text, context, options, multi }, index) => {
     const base = bases[index]!;
     let id = base;
 
@@ -165,7 +133,7 @@ export function parseQuestions(markdown: string): Question[] {
     }
 
     first.add(base);
-    return { number, slug: id, written: slug !== null, topic, text, context, multi, options };
+    return { number, slug: id, topic, text, context, multi, options };
   });
 }
 
@@ -195,7 +163,8 @@ export function parseBlocks(markdown: string): Array<Block & { multi: boolean }>
   let fence: string | null = null;
 
   const close = (): void => {
-    if (open !== null && open.options.length >= 2) {
+    // A question needs its slug, its text and two options; lettered options under any other line are text.
+    if (open !== null && open.slug !== null && open.text !== '' && open.options.length >= 2) {
       const block: Block = open;
 
       block.context = markdownLines(block.lines);
@@ -226,6 +195,14 @@ export function parseBlocks(markdown: string): Array<Block & { multi: boolean }>
     if (fenced !== null) {
       close();
       fence = fenced[1]!;
+      // A line before the code asks no options after it.
+      previous = '';
+      previousAt = -1;
+      continue;
+    }
+
+    // A withdraw line is for the session, not part of a question, and the views leave it out before they find questions.
+    if (WITHDRAW.test(line)) {
       continue;
     }
 
@@ -250,10 +227,10 @@ export function parseBlocks(markdown: string): Array<Block & { multi: boolean }>
           continue;
         }
 
-        // A run of options with no numbered question above it asks the line before it.
-        const asked = questionHead(previous.replace(/^\s*(?:[-*+]\s+|#{1,6}\s+)?/, '').trim());
+        // A run of options with no numbered question above it asks the line before it, when that line ends in its slug and is no option.
+        const asked = questionHead(OPTION.test(previous) ? '' : previous.replace(/^\s*(?:[-*+]\s+|#{1,6}\s+)?/, '').trim());
 
-        open = { number: null, ...asked, context: '', options: [], offset: 0, lines: [], more: new Map(), first: previousAt === -1 ? at : previousAt, last: at };
+        open = { number: null, ...asked, context: '', options: [], offset: 0, lines: [], more: new Map(), first: previousAt, last: at };
       }
 
       last = optionParts(letter, option[4]!);
@@ -311,7 +288,7 @@ export function parseBlocks(markdown: string): Array<Block & { multi: boolean }>
 
   const numbered = blocks.map((block) => block.number).filter((number) => number !== null);
 
-  if (blocks.length === 0 || new Set(numbered).size !== numbered.length || (numbered.length !== blocks.length && blocks.length > 1) || (blocks[0]!.number === null && blocks[0]!.text === '')) {
+  if (blocks.length === 0 || new Set(numbered).size !== numbered.length || (numbered.length !== blocks.length && blocks.length > 1)) {
     return [];
   }
 

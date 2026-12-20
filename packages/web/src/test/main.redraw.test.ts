@@ -388,7 +388,7 @@ describe('the page', () => {
     onTestFinished(() => void delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView);
 
     const { page, source } = start();
-    const items = [reply('r1', 1, { opening: '1. Port?\n   - A) 1\n   - B) 2' })];
+    const items = [reply('r1', 1, { opening: '1. Port? {#port}\n   - A) 1\n   - B) 2' })];
 
     source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items, questions: questionsOf(items), more: false, state: null, artifacts: [] });
     await rendered();

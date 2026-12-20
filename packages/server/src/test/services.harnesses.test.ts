@@ -543,7 +543,7 @@ describe('Codex turn ends during a failed restart onto a new build', () => {
   });
 
   it('shows the question card of a turn end the roster read settles after a failed handover, reading the held-back last reply first', async () => {
-    const question = { type: 'agentMessage', id: 'r1', text: 'Before I go on:\n\n1. Which port?\n   - A) 8765\n   - B) 8799' };
+    const question = { type: 'agentMessage', id: 'r1', text: 'Before I go on:\n\n1. Which port? {#port}\n   - A) 8765\n   - B) 8799' };
     // The last reply arrives live while the server has not read the thread's history yet, so it is held back until that read.
     const h = await turnEndDuringFailedHandover([{ id: 't1', status: 'completed', items: [prompt, question] }], (deliver) => deliver({ method: 'item/completed', params: { threadId: 's1-thread', turnId: 't1', item: question } }));
 

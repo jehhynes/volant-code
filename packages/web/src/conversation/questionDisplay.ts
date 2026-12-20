@@ -1,17 +1,12 @@
 import { BATCH, FENCE, TICK_SLUG, WITHDRAW, cardSteps, currentStep, parseBlocks, picked, plain } from '@volant/shared/conversation/questions';
 import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question } from '@volant/shared/routes/questionRoutes';
 
-/**
- * The Markdown as the views show it: without `[withdraw: …]` lines and the `{#slug}` ids that end question lines, which are for the view
- * and the session, not the operator. Code is left as it is.
- */
-export function stripQuestionMarkup(markdown: string): string {
+/** The Markdown's lines, each outside fenced code passed through `change`, which drops a line by returning null; code is left as it is. */
+function outsideCode(markdown: string, change: (line: string, at: number) => string | null): string {
   let fence: string | null = null;
   const kept: string[] = [];
-  const lines = markdown.replace(/\r/g, '').split('\n');
-  const starts = new Set(parseBlocks(markdown).map((block) => block.first));
 
-  for (const [at, line] of lines.entries()) {
+  for (const [at, line] of markdown.replace(/\r/g, '').split('\n').entries()) {
     const fenced = FENCE.exec(line);
 
     if (fence !== null || fenced !== null) {
@@ -20,14 +15,29 @@ export function stripQuestionMarkup(markdown: string): string {
       continue;
     }
 
-    if (WITHDRAW.test(line)) {
-      continue;
-    }
+    const changed = change(line, at);
 
-    kept.push((starts.has(at) ? withoutTickSlug(line) : line).replace(/\s*\{#[a-z][a-z0-9-]{2,39}\}(\s*(?:\*\*|__)?)\s*$/, '$1'));
+    if (changed !== null) {
+      kept.push(changed);
+    }
   }
 
   return kept.join('\n');
+}
+
+/**
+ * The Markdown without its `[withdraw: …]` lines and the backticked slugs that lead question lines, which are for the session, not the operator.
+ * It keeps the `{#slug}` ids, since a question is only found by its id; a view takes them off as it draws the text (`withoutSlugs`).
+ */
+export function withQuestionIds(markdown: string): string {
+  const starts = new Set(parseBlocks(markdown).map((block) => block.first));
+
+  return outsideCode(markdown, (line, at) => (WITHDRAW.test(line) ? null : starts.has(at) ? withoutTickSlug(line) : line));
+}
+
+/** The Markdown as a view draws it: without the `{#slug}` ids that end question lines. */
+export function withoutSlugs(markdown: string): string {
+  return outsideCode(markdown, (line) => line.replace(/\s*\{#[a-z][a-z0-9-]{2,39}\}(\s*(?:\*\*|__)?)\s*$/, '$1'));
 }
 
 /** A question's line without the backticked slug that leads it. */
@@ -39,8 +49,9 @@ function withoutTickSlug(line: string): string {
 }
 
 /**
- * A reply's or a status's Markdown cut into runs of text and runs of questions, in order, for a view that draws the questions as a card: blocks
- * with only blank lines between them are one run, and `count` is how many questions a run asks. Null when it asks none.
+ * A reply's Markdown, its `{#slug}` ids kept (`withQuestionIds`), cut into runs of text and runs of questions, in order, for a view that
+ * draws the questions as a card: blocks with only blank lines between them are one run, and `count` is how many questions a run asks. Null when
+ * it asks none.
  */
 export function questionSegments(markdown: string): Array<{ questions: number; text: string }> | null {
   const blocks = parseBlocks(markdown);

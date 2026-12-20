@@ -29,7 +29,7 @@ const renderState = (state: StateView | null, now: number) => renderHistory(null
 
 describe('question cards', () => {
   it('reads numbered questions outside code, with ids, and resolves a typed answer against them', () => {
-    const text = '1. Which port? {#port-choice}\n   - A) 8765\n   - B) 8799\n2. Which checks? Choose all that apply.\n   - A) Unit\n   - B) Live\n\n```\n3. Not a question\n   - A) x\n   - B) y\n```';
+    const text = '1. Which port? {#port-choice}\n   - A) 8765\n   - B) 8799\n2. Which checks? Choose all that apply. {#checks-choose-all}\n   - A) Unit\n   - B) Live\n\n```\n3. Not a question\n   - A) x\n   - B) y\n```';
     const questions = parseQuestions(text);
 
     expect(questions.map((question) => [question.number, question.slug, question.multi, question.options.length])).toEqual([[1, 'port-choice', false, 2], [2, 'checks-choose-all', true, 2]]);
@@ -37,12 +37,12 @@ describe('question cards', () => {
       { replyId: 'r1', slug: 'port-choice', letters: ['B'], other: '' },
       { replyId: 'r1', slug: 'checks-choose-all', letters: ['A', 'B'], other: '' },
     ]);
-    expect(parseQuestions('Pick one:\n- A) x\n- B) y')).toMatchObject([{ number: null, text: 'Pick one:' }]);
+    expect(parseQuestions('Pick one: {#pick-one}\n- A) x\n- B) y')).toMatchObject([{ number: null, text: 'Pick one:' }]);
   });
 });
 
 describe('question cards in replies', () => {
-  const ending = 'Before I go on:\n\n1. Port?\n   - A) 1\n   - B) 2';
+  const ending = 'Before I go on:\n\n1. Port? {#port}\n   - A) 1\n   - B) 2';
   const pageState = (items: Array<MessageView | ReplyView>) => ({ ...NOTHING, key: 'k', connected: true, scope, session: session(), items, questions: questionsOf(items), foldReplyDetails: true });
 
   it('leaves questions that end a reply out of its text, folds ones written mid-message, and keeps a card open under a message that answers nothing', () => {
@@ -59,6 +59,22 @@ describe('question cards in replies', () => {
     // A question id and a withdraw line never show.
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: 'Before I go on:\n[withdraw: old-one]\n\n1. Port? {#port-choice}\n   - A) 1\n   - B) 2\n\nThen I start.' })]), timelineUi()));
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).not.toMatch(/withdraw|\{#/);
+    // A withdraw line after the questions that end a reply leaves them ending it, whole or after its primary response.
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: `${ending}\n\n[withdraw: old-one]` })]), timelineUi()));
+    expect(host.querySelector('li[data-id="r1"] > .body')?.textContent?.trim()).toBe('Before I go on:');
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: `${ending}\n[withdraw: old-one]`, primaryResponse: ending }), reply('r2', 2)]), timelineUi()));
+    expect(host.querySelector('li[data-id="r1"] details.questions-fold')).toBeNull();
+    expect(host.querySelector('li[data-id="r1"] > .body')?.textContent?.trim()).toBe('Before I go on:');
+    // A question whose options follow the primary response never shows its backticked slug.
+    const split = 'Before I go on:\n\n1. `port-choice` — Which port? {#port-choice}';
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: `${split}\n   - A) 1\n   - B) 2`, primaryResponse: split })]), timelineUi()));
+    expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).not.toMatch(/port-choice|\{#/);
+    // A lettered list without a slug is text beside the card's questions (operator decision 2026-12-20).
+    host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: `Steps:\n\n1. Pick a plan\n   - A) Basic\n   - B) Pro\n\n${ending}` })]), timelineUi()));
+    expect([...host.querySelectorAll('.question-card .qc-label')].map((label) => label.textContent)).toEqual(['1', '2']);
+    expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).toContain('Basic');
+    expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).not.toContain('Port?');
+    expect(host.querySelector('li[data-id="r1"] details.questions-fold')).toBeNull();
     // A message that answers nothing leaves the card open.
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'Later.' })]), timelineUi()));
     expect(host.querySelector('.question-card .qc-option')).not.toBeNull();
@@ -366,7 +382,7 @@ describe('drawing', () => {
 
   it('gives a reply whose only text besides its primary response is the questions its card draws no fade', () => {
     const host = document.createElement('div');
-    const asked = 'Fixed it.\n\n1. Ship it?\n   - A) Yes\n   - B) No';
+    const asked = 'Fixed it.\n\n1. Ship it? {#ship}\n   - A) Yes\n   - B) No';
 
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: asked, primaryResponse: 'Fixed it.' }), reply('r2', 2, { opening: `${asked}\n\nMore after.`, primaryResponse: 'Fixed it.' }), reply('r3', 3)]), timelineUi()));
     expect(host.querySelector('li[data-id="r1"] .reply-fade')).toBeNull();
@@ -868,7 +884,7 @@ describe('drawing', () => {
   });
 
   it('draws a card under a reply that asks, answered by the next message', () => {
-    const items = [reply('r1', 1, { opening: 'Pick:\n- A) x\n- B) y' }), message('m1', 2, { text: 'B' })];
+    const items = [reply('r1', 1, { opening: 'Pick: {#pick}\n- A) x\n- B) y' }), message('m1', 2, { text: 'B' })];
     const state = { ...NOTHING, connected: true, scope, session: session(), items, questions: questionsOf(items) };
 
     expect(html(timelineOf(state, timelineUi()))).toMatch(/question-card qc qc-settled-card qc-collapsed[\s\S]*Question answered[\s\S]*answer-ref-answer">→ y</);
