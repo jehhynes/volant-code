@@ -11,7 +11,7 @@ export function renderNoWorkItem(connected: boolean, next: { workItemId: number;
     <div class="empty-pane">
       {connected ? <p class="empty">No work item open.</p> : renderConnecting()}
       {connected && next !== null ? (
-        <button type="button" class="dialog-button primary empty-pane-next" data-action="select" data-work-item={String(next.workItemId)} data-tip={next.title} onClick={() => open(next.workItemId)}>
+        <button type="button" class="dialog-button primary empty-pane-next" data-action="select" data-work-item={String(next.workItemId)} data-tip={`Open ${next.title}`} onClick={() => open(next.workItemId)}>
           <WorkItemIcon />
           <span class="empty-pane-label">Open {next.title}</span>
         </button>

@@ -763,7 +763,7 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
                           <bdi>{row.cwd}</bdi>
                         </span>
                       </div>
-                      <div role="cell" class="hs-cell hs-id" data-tip={`Volant Code ID ${row.session}`}>
+                      <div role="cell" class="hs-cell hs-id" data-tip={row.session}>
                         {row.session}
                       </div>
                     </div>

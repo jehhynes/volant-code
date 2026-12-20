@@ -102,7 +102,7 @@ function AddressBar({ link, location, icons, go, external }: { link: FrameLink; 
   return (
     <div class="artifact-head address-bar">
       {refused ? <span class="codicon codicon-warning address-warning" role="img" data-tip="Refused to show here" aria-label="Refused to show here"></span> : <LinkIcon link={link} icons={icons} />}
-      <span class="address" data-tip={at}>
+      <span class="address" data-tip={`${url.host}${url.pathname}${url.search}${url.hash}`}>
         <span class="address-host">{url.host}</span>
         {`${url.pathname}${url.search}${url.hash}`}
       </span>

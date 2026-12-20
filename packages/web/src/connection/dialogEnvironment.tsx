@@ -71,7 +71,7 @@ export function EnvironmentsPicker({ choices, shown, toggle, note }: { choices: 
   const icon = showing.length === 1 ? <MachineIcon icon={showing[0]!.icon} /> : <span class="codicon codicon-layers" aria-hidden="true"></span>;
 
   return (
-    <MenuButton as="span" anchor="menu-anchor environment-picker" look="bar" class="environment-picker-button" action="environments-switch" name={`Environments: ${label}`} title={`Environments: ${label}`} icon={icon} label={label} menu="environment-menu" menuName="Environments">
+    <MenuButton as="span" anchor="menu-anchor environment-picker" look="bar" class="environment-picker-button" action="environments-switch" name={`Environments: ${label}`} title={label} icon={icon} label={label} menu="environment-menu" menuName="Environments">
       {() =>
         choices.map((one) => {
           const checked = shown.includes(one.address);
@@ -97,7 +97,7 @@ export function EnvironmentPicker({ choice, disabled = false, note }: { choice: 
   }
 
   return (
-    <MenuButton as="span" anchor="menu-anchor environment-picker" look="bar" class="environment-picker-button" action="environment-switch" disabled={disabled} name={`Environment: ${current.name}`} title={`Environment: ${current.name}`} icon={<MachineIcon icon={current.icon} />} label={current.name} menu="environment-menu" menuName="Environment">
+    <MenuButton as="span" anchor="menu-anchor environment-picker" look="bar" class="environment-picker-button" action="environment-switch" disabled={disabled} name={`Environment: ${current.name}`} title={current.name} icon={<MachineIcon icon={current.icon} />} label={current.name} menu="environment-menu" menuName="Environment">
       {(close) =>
         choices.map((one) => (
           <MenuRow

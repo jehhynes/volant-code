@@ -1592,7 +1592,7 @@ describe('the page in use', () => {
     // Where the frame is now, as the host's controller posts it (iframeHostController.located), shows in the address bar, which loads the
     // link in its place again.
     await fromHost({ type: 'volant-iframe-location', url: 'https://github.com/o/r/pull/99', at: 'https://github.com/o/r/pull/99/files', refused: false });
-    expect(root.querySelector('.address-bar .address')?.getAttribute('data-tip')).toBe('https://github.com/o/r/pull/99/files');
+    expect(root.querySelector('.address-bar .address')?.getAttribute('data-tip')).toBe('github.com/o/r/pull/99/files');
     await click('.address-bar button[aria-label="Back to the link"]');
     expect(postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe-go')).toEqual([{ type: 'volant-iframe-go', url: 'https://github.com/o/r/pull/99', to: 'https://github.com/o/r/pull/99' }]);
 

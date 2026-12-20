@@ -129,7 +129,8 @@ function PlaceFacts({ view }: { view: PlaceView }): VNode {
  * the details, a panel on a desktop and a sheet on a phone.
  */
 export function PlaceChip({ view }: { view: PlaceView }): VNode {
-  const named = `Runs in ${[view.environment, view.project].filter((one) => one !== null).join(' · ')}`;
+  const shown = [view.environment, view.project].filter((one) => one !== null).join(' · ');
+  const named = `Runs in ${shown}`;
 
   return (
     <MenuButton
@@ -140,7 +141,7 @@ export function PlaceChip({ view }: { view: PlaceView }): VNode {
       popup="dialog"
       chevron={false}
       name={named}
-      title={named}
+      title={shown}
       face={
         <>
           <MachineIcon icon={view.machine.icon} />

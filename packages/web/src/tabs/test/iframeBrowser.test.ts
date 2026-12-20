@@ -219,7 +219,8 @@ describe('the address bar', () => {
       const shown = bar(r.host);
       expect(shown.address?.textContent).toBe('git.acme.example/acme/rocket/issues/18');
       expect(shown.address?.querySelector('.address-host')?.textContent).toBe('git.acme.example');
-      expect(shown.address?.getAttribute('data-tip')).toBe(link);
+      // The tooltip is the address as shown, without the scheme, so it shows only while the address is cut off.
+      expect(shown.address?.getAttribute('data-tip')).toBe(shown.address?.textContent);
       expect(shown.tools).toEqual(['Copy link', 'Open in browser']);
       expect(shown.labeled).toEqual([]);
       shown.button('Open in browser')!.click();
@@ -241,7 +242,7 @@ describe('the address bar', () => {
       r.tabs.located(link, moved, false); r.draw(acme(), false);
       const shown = bar(r.host);
       expect(shown.address?.textContent).toBe('git.acme.example/acme/rocket/issues/27?notification_referrer_id=NT_1#issuecomment-4');
-      expect(shown.address?.getAttribute('data-tip')).toBe(moved);
+      expect(shown.address?.getAttribute('data-tip')).toBe(shown.address?.textContent);
       expect(shown.tools).toEqual(['Back to the link', 'Reload', 'Copy link', 'Open in browser']);
       shown.button('Reload')!.click(); shown.button('Back to the link')!.click(); shown.button('Open in browser')!.click();
       // Going to the same address with its fragment would only scroll, so Reload loads it without the fragment.

@@ -815,9 +815,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     // settings moved to another project, keeps the chip.
     if (values.length === 0 || (values.length < 2 && values.some((one) => one.value === chosen))) {
       return chosen === null ? null : (
-        <span class="start-playbook-plain" data-tip={`Playbook: ${chosen}`}>
+        <span class="start-playbook-plain">
           <span class="codicon codicon-book" aria-hidden="true"></span>
-          <span>{chosen}</span>
+          <span data-tip={chosen}>{chosen}</span>
         </span>
       );
     }

@@ -630,6 +630,8 @@ describe("Settings › a project's General page", () => {
       await open(two, HERE, true, [], { shownProjects: () => ['contoso'] });
       // Settings opens on that project's General page, the picker heading its section.
       expect(picker()?.getAttribute('aria-label')).toBe('Project: Contoso');
+      // The tooltip is the name, without "Project:".
+      expect(picker()?.getAttribute('data-tip')).toBe('Contoso');
       expect(picker()?.closest('.settings-nav-category')?.getAttribute('data-category')).toBe('Project');
       expect([host.querySelector('.settings-page-heading')?.textContent, value('settings-project-key')]).toEqual(['General', 'contoso']);
       // The bar names the project, then the page.
@@ -769,8 +771,8 @@ describe("Settings › a project's General page", () => {
       expect(texts('.settings-nav-entry .settings-nav-label')[0]).toBe('board (github)');
       host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-key="source:board"]')!.click();
       await vi.advanceTimersByTimeAsync(0);
-      // The bar shows the project's tile, its name in the tooltip.
-      expect(host.querySelector('.settings-main-head .settings-crumb')?.getAttribute('data-tip')).toBe('ACME Shop');
+      // The bar shows the project's tile, its name in the tile's tooltip, and the name's own tooltip, which shows while it is cut off.
+      expect(['.settings-crumb-icon', '.settings-crumb-name'].map((one) => host.querySelector(`.settings-main-head ${one}`)?.getAttribute('data-tip'))).toEqual(['ACME Shop', 'ACME Shop']);
       await back();
       await back();
       expect([box().getAttribute('data-depth'), picker()?.getAttribute('aria-label')]).toEqual(['0', 'Project: ACME Shop']);

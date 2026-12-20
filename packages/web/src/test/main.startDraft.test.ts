@@ -143,6 +143,10 @@ describe("a not-started work item's start draft", () => {
     expect(root.querySelector('#composer .attach')!.hasAttribute('disabled')).toBe(true);
     // The Playbook chip is in the chips' row; no strip or note shows above the composer while nothing is wrong.
     expect(root.querySelector('#composer .draft-chips [data-action="start-playbook"]')?.textContent).toContain('dev:build');
+    // The chip's name holds its value, and its tooltip is that value, without "Playbook:", so it shows only while the label is cut off.
+    const chip = root.querySelector<HTMLElement>('#composer .draft-chips [data-action="start-playbook"]')!;
+
+    expect([chip.getAttribute('aria-label'), chip.getAttribute('data-tip')]).toEqual(['Playbook: dev:build', 'dev:build']);
     expect([root.querySelector('#note .start-strip'), root.querySelector('#note .start-note')]).toEqual([null, null]);
 
     await enter();

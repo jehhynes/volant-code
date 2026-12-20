@@ -69,6 +69,7 @@
 .settings-crumb { flex: 0 1 auto; display: inline-flex; align-items: center; gap: var(--vc-gap-inline); min-width: 0; color: var(--vc-muted); font-size: var(--vc-text-title);
   & > .codicon { flex: none; font-size: var(--vc-icon); }
 }
+.settings-crumb-icon { flex: none; display: inline-flex; }
 .settings-crumb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-main-head > .settings-title { flex: 0 1 auto; }
 .settings-main-head > .settings-help-tip { flex: none; margin-right: auto; }

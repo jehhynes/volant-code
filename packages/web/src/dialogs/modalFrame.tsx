@@ -62,7 +62,7 @@ export function ModalFrame({ title, subtitle, titleId, dismiss, buttons, close =
             </h2>
           ) : (
             <div class="dialog-titles">
-              <h2 id={titleId} class="dialog-title">
+              <h2 id={titleId} class="dialog-title" data-tip={typeof title === 'string' ? title : undefined}>
                 {title}
               </h2>
               <p class="dialog-subtitle" data-tip={subtitle}>

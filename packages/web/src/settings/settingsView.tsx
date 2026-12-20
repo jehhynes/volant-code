@@ -318,9 +318,14 @@ function PageTitle({ state, view }: { state: EditorState | null; view: View }) {
   return (
     <>
       {crumb === null ? null : (
-        <span class="settings-crumb" data-tip={crumb.name}>
-          {crumb.icon}
-          <span class="settings-crumb-name">{crumb.name}</span>
+        <span class="settings-crumb">
+          {/* The icon says the name in its tooltip, as it stands alone on a phone; the name's own tooltip shows it while it is cut off. */}
+          <span class="settings-crumb-icon" data-tip={crumb.name}>
+            {crumb.icon}
+          </span>
+          <span class="settings-crumb-name" data-tip={crumb.name}>
+            {crumb.name}
+          </span>
           <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
         </span>
       )}
@@ -451,7 +456,7 @@ function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNo
 
   return (
     <div class="settings-nav-project">
-    <MenuButton as="span" anchor="menu-anchor settings-project-anchor" look="quiet" action="settings-project" title={`Project: ${name}`} name={`Project: ${name}`} menuName="Project" icon={<ProjectTile project={look} size="menu" />} label={name} menu="project-menu">
+    <MenuButton as="span" anchor="menu-anchor settings-project-anchor" look="quiet" action="settings-project" title={name} name={`Project: ${name}`} menuName="Project" icon={<ProjectTile project={look} size="menu" />} label={name} menu="project-menu">
       {(close) => [
         choices.map((key) => (
           <MenuRow
