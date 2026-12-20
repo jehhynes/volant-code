@@ -85,6 +85,20 @@ describe('the timeline model', () => {
       expect(groups([message('m1', 1), ...updates(2), update('p1', 13, { provisional: true })])).toEqual(['a1 a2 +latest']);
       expect(groups([message('m1', 1), update('a1', 11), update('gone', 12, { withdrawn: true }), update('a2', 13), reply('r1', 20)])).toEqual(['a1 a2']);
     });
+
+    it('leaves out an update with no text, which neither shows nor counts toward a group', () => {
+      const items = [message('m1', 1), update('empty', 11, { opening: ' ' }), update('a1', 12), reply('r1', 20)];
+
+      expect(timeline(items, []).map((entry) => (entry.type === 'artifact' ? entry.artifact.path : entry.item.id))).toEqual(['m1', 'a1', 'r1']);
+      expect(groups(items)).toEqual([]);
+    });
+
+    it('keeps an artifact that an empty first update announced', () => {
+      const items = [update('empty', 11, { opening: '' }), reply('r1', 20)];
+      const announced = { ...artifact('chat/a.md', 'markdown', 'md'), updatedAt: 1_011, announcedAt: 1_011 };
+
+      expect(timeline(items, [announced]).map((entry) => (entry.type === 'artifact' ? entry.artifact.path : entry.item.id))).toEqual(['chat/a.md', 'r1']);
+    });
   });
 });
 

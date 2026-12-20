@@ -26,7 +26,8 @@ export function shownSpans(state: { readonly scope: ScopeView | null }): readonl
 export type Entry = { type: 'message'; item: Extract<ItemView, { type: 'message' }> } | { type: 'reply'; item: ReplyView } | { type: 'artifact'; artifact: ArtifactView };
 
 /**
- * The timeline: withdrawn items and replies that are only a state left out, and each artifact written or announced since the oldest item shown, and within `spans`, after the last item from no later than the later of its write and its
+ * The timeline: withdrawn items and replies or progress replies with no text (only a state or an artifact) left out, and each artifact written or
+ * announced since the oldest item loaded, and within `spans`, after the last item from no later than the later of its write and its
  * announcement, so a file written last week and announced today shows today. A session's spans are when it was its work item's session
  * (`shownSpans`), so an artifact shows only in the timeline of the session current then.
  */
@@ -35,14 +36,16 @@ export function timeline(items: readonly ItemView[], artifacts: readonly Artifac
   const entries: Entry[] = [];
 
   for (const item of items) {
-    if (!item.withdrawn && !(item.type === 'reply' && item.kind === 'reply' && item.opening.trim() === '')) {
+    if (!item.withdrawn && !(item.type === 'reply' && item.kind !== 'note' && item.opening.trim() === '')) {
       entries.push(item.type === 'message' ? { type: 'message', item } : { type: 'reply', item });
     }
   }
 
   const placedAt = (artifact: ArtifactView): number => Math.max(artifact.updatedAt, artifact.announcedAt ?? 0);
   const atOf = (entry: Entry): number => (entry.type === 'artifact' ? placedAt(entry.artifact) : entry.item.at);
-  const oldest = entries[0] === undefined ? null : atOf(entries[0]);
+  // Taken before empty replies are left out, so an artifact that an empty first reply announced still shows.
+  const first = items.find((item) => !item.withdrawn);
+  const oldest = first === undefined ? null : first.at;
 
   if (oldest !== null) {
     for (const artifact of [...artifacts].filter((one) => placedAt(one) >= oldest && within(placedAt(one))).sort((a, b) => placedAt(a) - placedAt(b))) {
