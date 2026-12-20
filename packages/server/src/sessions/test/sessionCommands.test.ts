@@ -15,6 +15,8 @@ import { messageApprovalVia, scopedBy } from '../../conversation/test/sessionRou
 import type { PageScope } from '../../access/pageScopes.js';
 
 const stores: Store[] = [];
+/** A first line well over the 80 characters notes were once cut to, which a note keeps whole. */
+const LONG = `Review the diff on main, ${'then the tests and the docs, '.repeat(12)}and report back.`;
 
 afterEach(() => {
   for (const store of stores.splice(0)) store.close();
@@ -152,14 +154,14 @@ describe('SessionCommands.start', () => {
   it("starts a child with the parent's message under a line naming the parent, under the name given on one line, in the caller's harness unless named, notes it in the parent's conversation and answers its ID", async () => {
     const { commands, caller, sent, notes, opened } = commanding();
 
-    expect(await commands.start({ ...caller('s1'), text: 'Review the diff on main.\nThen reply.' })).toEqual({ id: 'c3' });
+    expect(await commands.start({ ...caller('s1'), text: `${LONG}\nThen reply.` })).toEqual({ id: 'c3' });
     expect(await commands.start({ ...caller('s1'), text: 'Review it.', name: ' Finder\n (security) ', harness: 'codex', model: 'gpt-5.5', effort: 'high', speed: 'fast', folder: 'D:/acme' })).toEqual({ id: 'c3' });
     expect(sent).toEqual([
-      { type: 'child-start', sessionId: 's1', prompt: '[from parent Claude session s1]\nReview the diff on main.\nThen reply.', harness: 'claude', label: 'Claude' },
+      { type: 'child-start', sessionId: 's1', prompt: `[from parent Claude session s1]\n${LONG}\nThen reply.`, harness: 'claude', label: 'Claude' },
       { type: 'child-start', sessionId: 's1', prompt: '[from parent Claude session s1]\nReview it.', name: 'Finder (security)', harness: 'codex', label: 'Codex', model: 'gpt-5.5', effort: 'high', speed: 'fast', folder: 'D:/acme' },
     ]);
     expect(notes).toEqual([
-      ['s1', 'Started a Claude session, c3: Review the diff on main.'],
+      ['s1', `Started a Claude session, c3: ${LONG}`],
       ['s1', 'Started a Codex session, c3: Review it.'],
     ]);
     // Each start opens the child's result.
@@ -182,17 +184,17 @@ describe('SessionCommands.newItem', () => {
   it("makes a work item through the flow with the message, under a line naming the caller and its work item, records it in both work items' History, notes it and opens no result", async () => {
     const { store, commands, caller, sent, notes, opened } = commanding();
 
-    expect(await commands.newItem({ ...caller('s1'), text: 'Port the importer.\nvsc_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', title: 'Port vsc_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', harness: 'codex', model: 'gpt-5.5', effort: 'high' })).toEqual({ id: 'c3' });
+    expect(await commands.newItem({ ...caller('s1'), text: `${LONG}\nvsc_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA`, title: 'Port vsc_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', harness: 'codex', model: 'gpt-5.5', effort: 'high' })).toEqual({ id: 'c3' });
 
     const [made, ...rest] = sent as [Extract<FlowEvent, { type: 'new-session' }>, ...FlowEvent[]];
 
-    expect(made).toMatchObject({ type: 'new-session', by: 's1', repoRoot: store.sessions.session('s1')!.cwd, harness: 'codex', model: { id: 'gpt-5.5' }, effort: 'high', title: 'Port vsc_[redacted]', prompt: 'Port the importer.\nvsc_[redacted]' });
-    expect(made.attachPrompt!(1)).toBe('[from Claude session s1 · Fix the login bug]\nPort the importer.\nvsc_[redacted]');
+    expect(made).toMatchObject({ type: 'new-session', by: 's1', repoRoot: store.sessions.session('s1')!.cwd, harness: 'codex', model: { id: 'gpt-5.5' }, effort: 'high', title: 'Port vsc_[redacted]', prompt: `${LONG}\nvsc_[redacted]` });
+    expect(made.attachPrompt!(1)).toBe(`[from Claude session s1 · Fix the login bug]\n${LONG}\nvsc_[redacted]`);
     expect(rest).toEqual([
       { type: 'session-messaged', sessionId: 's1', sent: true, other: 'Codex session c3', title: 'Fix the login bug' },
       { type: 'session-messaged', sessionId: 'c3', sent: false, other: 'Claude session s1', title: 'Fix the login bug' },
     ]);
-    expect(notes).toEqual([['s1', 'Started a Codex session, c3, in a new work item · Fix the login bug: Port the importer.']]);
+    expect(notes).toEqual([['s1', `Started a Codex session, c3, in a new work item · Fix the login bug: ${LONG}`]]);
     expect(opened).toEqual([]);
   });
 
@@ -249,15 +251,15 @@ describe('SessionCommands.send', () => {
   it("sends the parent's message to its child, by its ID or short ID, under the line naming the parent, notes it, and answers sent or queued", async () => {
     const { store, commands, caller, messages, notes, opened } = commanding();
 
-    expect(await commands.send({ ...caller('s1'), target: 'c1', text: 'Now check the tests.' })).toEqual({ outcome: 'sent' });
+    expect(await commands.send({ ...caller('s1'), target: 'c1', text: `${LONG}\nNow check the tests.` })).toEqual({ outcome: 'sent' });
     store.sessions.updateSession('c1', { state: 'running' });
     expect(await commands.send({ ...caller('s1'), target: 'short-c1', text: 'And the docs.' })).toEqual({ outcome: 'queued' });
     expect(messages).toEqual([
-      ['s1', 'c1', '[from parent Claude session s1]\nNow check the tests.'],
+      ['s1', 'c1', `[from parent Claude session s1]\n${LONG}\nNow check the tests.`],
       ['s1', 'c1', '[from parent Claude session s1]\nAnd the docs.'],
     ]);
     expect(notes).toEqual([
-      ['s1', 'Sent a message to the Codex session c1: Now check the tests.'],
+      ['s1', `Sent a message to the Codex session c1: ${LONG}`],
       ['s1', 'Sent a message to the Codex session c1: And the docs.'],
     ]);
     // Each message opens or joins the child's result.
@@ -270,13 +272,13 @@ describe('SessionCommands.send', () => {
   it("sends a message to another work item's current session under the line naming the sender and its work item, records it in both work items' History and opens no result", async () => {
     const { commands, caller, messages, notes, opened, sent } = commanding();
 
-    expect(await commands.send({ ...caller('s1'), target: 'short-s2', text: 'Is the plan final?' })).toEqual({ outcome: 'queued' });
-    expect(messages).toEqual([['s1', 's2', '[from Claude session s1 · Fix the login bug]\nIs the plan final?']]);
+    expect(await commands.send({ ...caller('s1'), target: 'short-s2', text: `${LONG}\nIs the plan final?` })).toEqual({ outcome: 'queued' });
+    expect(messages).toEqual([['s1', 's2', `[from Claude session s1 · Fix the login bug]\n${LONG}\nIs the plan final?`]]);
     expect(sent).toEqual([
       { type: 'session-messaged', sessionId: 's1', sent: true, other: 'Codex session s2', title: 'Review the plan' },
       { type: 'session-messaged', sessionId: 's2', sent: false, other: 'Claude session s1', title: 'Fix the login bug' },
     ]);
-    expect(notes).toEqual([['s1', 'Sent a message to the Codex session s2 · Review the plan: Is the plan final?']]);
+    expect(notes).toEqual([['s1', `Sent a message to the Codex session s2 · Review the plan: ${LONG}`]]);
     expect(opened).toEqual([]);
   });
 
@@ -442,10 +444,10 @@ describe('SessionCommands on a paired environment', () => {
     const { store, commands, caller, peerCalls, sent, notes } = commanding();
 
     replied(store);
-    expect(await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: `Done; token vsc_${'A'.repeat(43)}.` })).toEqual({ outcome: 'sent' });
-    expect(peerCalls).toEqual([['message', 'env-laptop', { project: 'p', from: { session: 's1', harness: 'Claude', title: 'Fix the login bug' }, target: 's-50', text: 'Done; token vsc_[redacted].' }, PEER_COMMAND_MS, 0]]);
+    expect(await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: `${LONG} Done; token vsc_${'A'.repeat(43)}.\nBye.` })).toEqual({ outcome: 'sent' });
+    expect(peerCalls).toEqual([['message', 'env-laptop', { project: 'p', from: { session: 's1', harness: 'Claude', title: 'Fix the login bug' }, target: 's-50', text: `${LONG} Done; token vsc_[redacted].\nBye.` }, PEER_COMMAND_MS, 0]]);
     expect(sent).toEqual([{ type: 'session-messaged', sessionId: 's1', sent: true, other: 'Codex session s-50 on laptop', title: 'Port the importer' }]);
-    expect(notes).toEqual([['s1', 'Sent a message to the Codex session s-50 on laptop · Port the importer: Done; token vsc_[redacted].']]);
+    expect(notes).toEqual([['s1', `Sent a message to the Codex session s-50 on laptop · Port the importer: ${LONG} Done; token vsc_[redacted].`]]);
   });
 
   it("holds a first message to a session that has not messaged the caller for the operator's Allow, one per session, and holds one from a session that replaced the one it messaged", async () => {

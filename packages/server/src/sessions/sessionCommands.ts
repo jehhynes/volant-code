@@ -75,11 +75,9 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   background(work: () => Promise<void>): void;
 }
 
-/** A note's first line of a message, cut to about 80 characters. */
-function gist(text: string): string {
-  const line = text.trim().split('\n')[0]!.trim();
-
-  return line.length > 80 ? `${line.slice(0, 79)}…` : line;
+/** A message's whole first line, for a note; the page cuts the note to its column's width. */
+function firstLine(text: string): string {
+  return text.trim().split('\n')[0]!.trim();
 }
 
 /** The commands a session runs through `server.js session <verb>`, each as that session, checked by its credential. */
@@ -192,7 +190,7 @@ export class SessionCommands {
     }
 
     this.deps.opened(id, caller.id, null);
-    this.deps.note(caller.id, `Started a ${label} session, ${id}: ${gist(text)}`);
+    this.deps.note(caller.id, `Started a ${label} session, ${id}: ${firstLine(text)}`);
 
     return { id };
   }
@@ -242,7 +240,7 @@ export class SessionCommands {
 
     this.deps.send({ type: 'session-messaged', sessionId: caller.id, sent: true, other: `${label} session ${id}`, title });
     this.deps.send({ type: 'session-messaged', sessionId: id, sent: false, other: `${this.deps.harnessLabel(caller.harness)} session ${caller.id}`, title: this.#title(caller) });
-    this.deps.note(caller.id, `Started a ${label} session, ${id}, in a new work item · ${title}: ${gist(text)}`);
+    this.deps.note(caller.id, `Started a ${label} session, ${id}, in a new work item · ${title}: ${firstLine(text)}`);
 
     return { id };
   }
@@ -301,11 +299,11 @@ export class SessionCommands {
 
     if (child) {
       this.deps.opened(target.id, caller.id, sent.id);
-      this.deps.note(caller.id, `Sent a message to the ${name(target)}: ${gist(text)}`);
+      this.deps.note(caller.id, `Sent a message to the ${name(target)}: ${firstLine(text)}`);
     } else {
       this.deps.send({ type: 'session-messaged', sessionId: caller.id, sent: true, other: name(target), title: this.#title(target) });
       this.deps.send({ type: 'session-messaged', sessionId: target.id, sent: false, other: name(caller), title: this.#title(caller) });
-      this.deps.note(caller.id, `Sent a message to the ${name(target)} · ${this.#title(target)}: ${gist(text)}`);
+      this.deps.note(caller.id, `Sent a message to the ${name(target)} · ${this.#title(target)}: ${firstLine(text)}`);
     }
 
     return { outcome: sent.queued ? 'queued' : 'sent' };
@@ -562,7 +560,7 @@ export class SessionCommands {
     const other = `${sent.harness} session ${sent.session} on ${peer.machine}`;
 
     this.deps.send({ type: 'session-messaged', sessionId: caller.id, sent: true, other, title: sent.title });
-    this.deps.note(caller.id, `Sent a message to the ${other} · ${sent.title}: ${gist(text)}`);
+    this.deps.note(caller.id, `Sent a message to the ${other} · ${sent.title}: ${firstLine(text)}`);
     return { outcome: sent.outcome };
   }
 
