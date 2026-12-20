@@ -174,7 +174,14 @@ describe('Code Mode command', () => {
   it("appends only the panel's Code References and Focus view sections", () => {
     expect(PANEL_PROMPT.match(/^## .*$/gm)).toEqual(['## Code References in Text', '## Focus view in this editor']);
     expect(PANEL_PROMPT).toContain('DO NOT USE backtickets ` or HTML tags');
-    expect(PANEL_PROMPT).toMatch(/^## Code References in Text\n[\s\S]*the user's workspace\.\n\n## Focus view in this editor\nThis section applies only while a section titled "Focus mode"[\s\S]*so put everything it needs there\.$/);
+    expect(PANEL_PROMPT).toMatch(/^## Code References in Text\n[\s\S]*the user's workspace\.\n\n## Focus view in this editor\nWhen a section titled "Focus mode" appears earlier in this prompt, the user still sees every text message you write[\s\S]*so put everything it needs there\.$/);
+  });
+
+  it('tells the session to write updates and a final reply that stands on its own, which the Focus view section does not contradict', () => {
+    expect(RULES).toContain('When you move to a new step of the work, such as from reading code to editing it or running tests, write a one-line update on what you found or what you do next. Make your final reply stand on its own, with the results, decisions and what the operator must do: earlier updates can fold away, and a session that started you gets only your final reply.');
+    expect(PROMPT.indexOf(RULES)).toBeGreaterThan(PROMPT.indexOf('## Focus view in this editor'));
+    expect(PANEL_PROMPT).toContain("that section's guidance not to narrate between tool calls does not apply");
+    expect(PANEL_PROMPT).not.toMatch(/Do not repeat|recap|brief closing note/);
   });
 
   it('adds a link section after the contract and the panel\'s, so relative link targets start with./ and the terminal makes them clickable', () => {

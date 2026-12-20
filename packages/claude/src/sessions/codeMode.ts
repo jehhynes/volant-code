@@ -78,9 +78,11 @@ export function codeModeEnvironment(base: NodeJS.ProcessEnv, launchId: string, c
 }
 
 /**
- * Sections of the system prompt the VS Code extension appends to its Claude panel, copied word for word from its `extension.js`, version
- * 2.1.327, so a Code Mode session writes as the panel does: file references as relative Markdown links, and text between tool calls kept
- * visible in Focus view. The panel's "User Selection Context" and "Who you are writing for" sections are left out.
+ * Sections of the system prompt the VS Code extension appends to its Claude panel, from its `extension.js`, version 2.1.327, so a Code Mode
+ * session writes as the panel does: file references as relative Markdown links (copied word for word), and text between tool calls kept
+ * visible in Focus view. The Focus view section is narrowed to override only the CLI's "Focus mode" guidance on what is seen between tool calls:
+ * the panel's own also said not to repeat earlier text in the final message, which the conversation rules' standalone final reply contradicts.
+ * The panel's "User Selection Context" and "Who you are writing for" sections are left out.
  */
 export const PANEL_PROMPT = `## Code References in Text
 IMPORTANT: When referencing files or code locations, use markdown link syntax to make them clickable:
@@ -92,10 +94,10 @@ Unless explicitly asked for by the user, DO NOT USE backtickets \` or HTML tags 
 The URL links should be relative paths from the root of  the user's workspace.
 
 ## Focus view in this editor
-This section applies only while a section titled "Focus mode" appears earlier in this prompt; if there is none, ignore this section. That section describes the terminal's Focus view and does not apply here, and neither does guidance above that text between tool calls may not be shown to the user, or that you should close with a recap that stands on its own. In this editor's Focus view, tool calls, tool results, and thinking are collapsed into expandable summary rows, and every text message you write stays visible in order, including text between tool calls, so the user can see it. Brief updates between tool calls are fine. Do not repeat what you already said in your final message; if the tool calls since your last text message did not change what you said, a brief closing note is enough. Still end each turn with a text message, even a short one, rather than ending on a tool call. If you are running as a subagent, ignore this section. Only your final message is returned to your caller, so put everything it needs there.`;
+When a section titled "Focus mode" appears earlier in this prompt, the user still sees every text message you write, including text between tool calls: this editor's Focus view collapses only tool calls, tool results and thinking into summary rows. So that section's guidance not to narrate between tool calls does not apply, and brief updates between tool calls are fine. End each turn with a text message rather than a tool call. If you are running as a subagent, ignore this section: only your final message is returned to your caller, so put everything it needs there.`;
 
 /**
- * Volant Code's own section after the panel's: VS Code's terminal makes a relative path clickable only when it starts with "./". Its own heading keeps it out of the Focus view section, which tells the session to ignore that section outside Focus view.
+ * Volant Code's own section after the panel's: VS Code's terminal makes a relative path clickable only when it starts with "./". Its own heading keeps it out of the Focus view section, which applies only while the CLI's Focus mode section is present.
  */
 export const LINK_PROMPT = `## Links in this terminal
 Start each relative file link target with "./", as in [filename.ts:42](./src/filename.ts#L42), so VS Code's terminal makes it clickable.`;

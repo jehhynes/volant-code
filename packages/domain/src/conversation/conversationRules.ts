@@ -6,14 +6,17 @@ export const ARTIFACTS_ENV = 'CLAUDE_ARTIFACTS_DIR';
 /**
  * The conversation rules every session gets after its report contract: the tags and the question card the web page's conversation reads, how to
  * read a dictated message, and where to write and how to list an artifact. Each rule gives a format the page parses, a local fact or an operator
- * preference; none says how long or in what style to write. `instructions` adds the harness's own line, left out for a harness not registered.
+ * preference; one says what to write: an update at each new step and a final reply that stands on its own, since the page folds
+ * updates and a parent session gets only the final reply. `instructions` adds the harness's own line, left out for a harness not registered.
  * `artifactsDir` is the session's artifact folder (`sessions.artifactsFolder`), which its environment also names.
  */
 export function conversationRules(artifactsDir: string | null, instructions: HarnessInstructions | undefined): string {
   const view = instructions?.view == null ? '' : `\n${instructions.view}`;
 
   return `## Conversation view
-The operator reads your replies in Volant Code's conversation view. Put each tag below on a line of its own.
+The operator reads your replies in Volant Code's conversation view. When you move to a new step of the work, such as from reading code to editing it or running tests, write a one-line update on what you found or what you do next. Make your final reply stand on its own, with the results, decisions and what the operator must do: earlier updates can fold away, and a session that started you gets only your final reply.
+
+Put each tag below on a line of its own.
 
 - \`[details]\`: before the part of a reply the operator can skip and still act correctly, such as evidence, how you checked, file lists and background; results, decisions, questions and risks stay above it. Leave it out when nothing can be skipped.
 - \`[state]\`: at the end of a turn that changed where the work stands, then the headline on the next line and nothing more; the work item list and History show it. The headline, also the \`stage\` report's, is an -ing or result phrase of at most 40 characters with no ending punctuation, optionally after a step count, such as \`2/5 fixing tests\` or \`ready for review\`.${view}
