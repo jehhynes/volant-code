@@ -580,6 +580,12 @@ describe('the page', () => {
 
     const { source } = start();
 
+    // Before the server answers, the pane and the list say the page connects, with a spinner, not that there are no work items.
+    await rendered();
+    for (const place of ['#panel', '#list']) {
+      expect(root.querySelector(`${place} .empty`)?.textContent).toBe(' Connecting to the server…');
+      expect(root.querySelector(`${place} .empty .codicon-loading.codicon-modifier-spin`)).not.toBeNull();
+    }
     source.emit('hello', { key: 'pk', groups: [listGroup('blocked', [listRow(3, { title: 'Not on you', stripe: null }), listRow(4, { title: 'Answer me', stripe: 'turn' })]), listGroup('progress', [listRow(1)])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     await rendered();
     const next = root.querySelector<HTMLElement>('#panel .empty-pane-next');

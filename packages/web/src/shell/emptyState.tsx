@@ -9,7 +9,7 @@ import { WorkItemIcon } from './workItemIcon.js';
 export function renderNoWorkItem(connected: boolean, next: { workItemId: number; title: string } | null, open: (workItemId: number) => void): VNode {
   return (
     <div class="empty-pane">
-      <p class="empty">{connected ? 'No work item open.' : 'Connecting to the server…'}</p>
+      {connected ? <p class="empty">No work item open.</p> : renderConnecting()}
       {connected && next !== null ? (
         <button type="button" class="dialog-button primary empty-pane-next" data-action="select" data-work-item={String(next.workItemId)} data-tip={next.title} onClick={() => open(next.workItemId)}>
           <WorkItemIcon />
@@ -17,6 +17,15 @@ export function renderNoWorkItem(connected: boolean, next: { workItemId: number;
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** In an empty pane or list while the page connects: that it connects, with a spinner. */
+export function renderConnecting(): VNode {
+  return (
+    <p class="empty" aria-busy="true">
+      <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span> Connecting to the server…
+    </p>
   );
 }
 

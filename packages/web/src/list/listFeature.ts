@@ -22,6 +22,7 @@ import type { Documents } from '../documents/documents.js';
 import type { Settings } from '../settings/settings.js';
 import { isPhone } from '../shell/layout.js';
 import { device } from '../shell/deviceStorage.js';
+import { renderConnecting } from '../shell/emptyState.js';
 import { soon } from '../shell/soon.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import { tabUrl } from '../tabs/linkTab.js';
@@ -598,7 +599,11 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     const pinned = pinnedGroup(shown.groups);
     const listedGroups = pinned === null ? shown.groups : [pinned, ...shown.groups];
 
-    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.iconsOf, menuCloseOn, itemNumbers.get(), listed.harnessesOf, projectBadges.get()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
+    const empty = shown.groups.every((group) => group.rows.length === 0);
+    // An empty list before the page first connected says it connects, not that there are no work items.
+    const rows = empty && !shown.filtering && connection.view().lastLiveAt === null ? renderConnecting() : renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.iconsOf, menuCloseOn, itemNumbers.get(), listed.harnessesOf, projectBadges.get());
+
+    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(rows, h(SearchEnd, { search, empty }))));
   };
   /** The left vertical icon strip, drawn into its host by the page's tree; it shows the pinned work items' icons whether or not the list is pinned. */
   const IconStrip = ({ meters }: { meters?: readonly { readonly id: string; readonly strip: ComponentChild }[] }): ComponentChild => {
