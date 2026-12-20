@@ -808,7 +808,7 @@ describe('the page in use', () => {
   it("lists the work item's earlier sessions newest first in the dropdown, opens one read-only and goes back to the current one", async () => {
     const earlier = [
       { sessionId: 's1', title: 'Task session s1', state: 'ended' as const, startedAt: 10_000 - 3 * 3_600_000, harness: 'claude', spans: [{ from: 10_000 - 3 * 3_600_000, to: 1_200 }] },
-      { sessionId: 's0', title: 'Worktree setup session s0', state: 'ended' as const, startedAt: 10_000 - 2 * 86_400_000, harness: 'claude', spans: [{ from: 10_000 - 2 * 86_400_000, to: 10_000 - 3 * 3_600_000 }] },
+      { sessionId: 's0', title: 'Worktree setup session s0', stage: 'set up', state: 'ended' as const, startedAt: 10_000 - 2 * 86_400_000, harness: 'claude', spans: [{ from: 10_000 - 2 * 86_400_000, to: 10_000 - 3 * 3_600_000 }] },
     ];
     const listed = { ...scope, sessionId: 's2', workItem: { ...scope.workItem!, sessionId: 's2', sessionTitle: 'Fix the badge count', sessionSpans: [{ from: 1_200 }], sessions: earlier } };
     const { page, source } = start();
@@ -821,9 +821,11 @@ describe('the page in use', () => {
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [row.querySelector('.title')!.textContent, row.getAttribute('aria-checked'), row.querySelector('.menu-note')?.textContent ?? null])).toEqual([
       ['Fix the badge count', 'true', null],
       ['Task session s1', 'false', '3 h ago'],
-      ['Worktree setup session s0', 'false', '2 d ago'],
+      ['Worktree setup session s0 · set up', 'false', '2 d ago'],
     ]);
     expect(root.querySelector('.session-row .codicon')!.getAttribute('aria-label')).toBe('Ended');
+    // A session row's tooltip is its label, with its stage when it has one, and leaves out the age its note shows.
+    expect([...root.querySelectorAll('.session-row')].map((row) => row.getAttribute('data-tip'))).toEqual(['Task session s1', 'Worktree setup session s0 · set up']);
 
     // The artifact open stays open through choosing a session.
     await click('[data-action="artifact"][data-path="chat/plan.md"] .tab-open, [data-action="artifact"][data-path="chat/plan.md"]');

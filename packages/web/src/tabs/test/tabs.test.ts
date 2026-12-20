@@ -157,12 +157,12 @@ describe('the strips drawn from stripTabs', () => {
     expect(host.querySelector('[data-side="history"]')).toBeNull();
   });
 
-  it('uses a link tab\'s full name and URL as its tooltip', () => {
+  it('uses a link tab\'s label, its full name and its URL as its tooltip', () => {
     const host = document.createElement('div');
 
     mount(host, drawSideSwitch('browser', state, true, strip, true));
     expect(host.querySelector<HTMLElement>(`[data-url="${links[0]!.url}"].tab-open`)!.textContent).toBe('#1');
-    expect(host.querySelector<HTMLElement>(`[data-url="${links[0]!.url}"].tab-open`)!.dataset['tip']).toBe(`Issue 1 · ${links[0]!.url}`);
+    expect(host.querySelector<HTMLElement>(`[data-url="${links[0]!.url}"].tab-open`)!.dataset['tip']).toBe(`#1 · Issue 1\n${links[0]!.url}`);
   });
 });
 

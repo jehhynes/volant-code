@@ -394,7 +394,9 @@ describe('the Changes list', () => {
     await start();
     await openList();
     expect(rangeButton().textContent).toBe('All changes');
-    expect(rangeButton().dataset['tip']).toBe('Comparing: All changes since the base, 0123456');
+    expect(rangeButton().dataset['tip']).toBe('All changes since the base, 0123456');
+    // Go to names the file count; its tooltip adds the lines added and deleted.
+    expect(root.querySelector<HTMLElement>('[data-action="changes-menu"]')!.dataset['tip']).toMatch(/^Go to a changed file\n\+\d+ −\d+$/);
     // The tree and the range button's menu choose the range; the bar has no back arrow for a range (operator decision 2026-12-12).
     expect(root.querySelector('.range-menu, [data-action="changes-back"]')).toBeNull();
 
@@ -419,6 +421,8 @@ describe('the Changes list', () => {
     expect(listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk&from=HEAD&to=worktree');
     expect(rangeButton().textContent).toBe('Uncommitted');
     expect(rangeButton().querySelector('.codicon-diff-modified')).not.toBeNull();
+    // Go to's tooltip says its lines are uncommitted ones.
+    expect(goToButton().dataset['tip']).toMatch(/^Go to a changed file\nUncommitted · \+\d+ −\d+$/);
     act(() => goToButton().click());
     await rendered();
     expect(root.querySelectorAll('.change-row')).toHaveLength(2);

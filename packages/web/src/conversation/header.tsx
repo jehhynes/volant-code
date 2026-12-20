@@ -307,7 +307,7 @@ function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one
         checked={shown}
         action="select-session"
         data={{ 'data-work-item': String(entry.workItemId), 'data-session': one.sessionId }}
-        title={`${one.title}, started ${ago(one.startedAt, now)}${child ? `, child of ${one.parentName ?? 'another session'}` : ''}`}
+        title={`${one.stage === undefined ? one.title : `${one.title} · ${one.stage}`}${child ? `, child of ${one.parentName ?? 'another session'}` : ''}`}
         lead={
           child ? (
             <>
@@ -438,7 +438,7 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
         class="menu-anchor picker-anchor"
         closeOn={shown}
         button={(open, toggle) => (
-          <button type="button" class="picker" data-action="picker" onClick={toggle} aria-haspopup="menu" aria-expanded={open} data-tip={drafting ? `New session · ${title}` : tooltip}>
+          <button type="button" class="picker" data-action="picker" onClick={toggle} aria-haspopup="menu" aria-expanded={open} data-tip={drafting ? named : tooltip}>
             {drafting ? (
               <PickerLabel icon={<span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>} tile={tile} title={title} session="New session" />
             ) : earlier !== null ? (

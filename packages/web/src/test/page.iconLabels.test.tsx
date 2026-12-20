@@ -112,7 +112,8 @@ describe('the tab strips', () => {
         ['codicon codicon-globe', null, null, null, '9'],
         ['codicon codicon-globe', null, null, null, 'Docs'],
       ]);
-      expect(tabs.map((tab) => tab.dataset['tip'])).toEqual(['gh 21602', 'PR #22234', 'zoho 4521', 'plug 9', 'Docs'].map((name, index) => `${name} · ${links[index]!.url}`));
+      // The tooltip: the label the tab may cut, the full name where it says more, then the address.
+      expect(tabs.map((tab) => tab.dataset['tip'])).toEqual(['#21602 · gh 21602', '#22234 · PR #22234', '4521 · zoho 4521', '9 · plug 9', 'Docs'].map((name, index) => `${name}\n${links[index]!.url}`));
     }
     // In the colors of the list's links, which the links' views give both.
     expect(css).toContain('.link-icon[data-glyph]::before { content: attr(data-glyph); }');

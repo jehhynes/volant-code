@@ -306,7 +306,7 @@ function PushGroups({ stack, own, depth, state, now, shown, selectedPath, commit
 
     return ids.length === 0 ? null : (
       <>
-        <ToggleRow depth={depth} rowKey={key} open={open} label={label} sub={sub} title={`${label}: ${commitCount(ids.length)}`} className={`push-group${outgoing ? ' out' : ''}`} before={<span class={`codicon codicon-${icon} group-icon`} aria-hidden="true"></span>}>
+        <ToggleRow depth={depth} rowKey={key} open={open} label={label} sub={sub} className={`push-group${outgoing ? ' out' : ''}`} before={<span class={`codicon codicon-${icon} group-icon`} aria-hidden="true"></span>}>
           <span class={`push-count${outgoing ? ' out' : ''}`} aria-label={commitCount(ids.length)}>
             {ids.length}
           </span>
@@ -439,7 +439,7 @@ function LinkTools({ link, state }: { link: StackLink; state: TreeState }): VNod
       {link.forkPoint === null ? null : <RangeLink range={{ from: link.forkPoint, to: 'worktree' }} title={`Show every change since ${link.name}`} disabled={!link.actions.diffSince} />}
       {link.forkPoint === null ? null : <PointMore point={link.forkPoint} label={link.name} />}
       {link.pr === undefined ? null : (
-        <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" data-tip={`Pull request #${link.pr.number}, ${link.pr.state}`}>
+        <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" data-tip={`Pull request, ${link.pr.state}`}>
           #{link.pr.number}
         </a>
       )}
@@ -452,7 +452,7 @@ function UpperRow({ link }: { link: StackLink }): VNode {
   return (
     <TreeRow depth={1} action="tree-noop" label={link.name} sub={<LinkInfo link={link} />} title={`${link.name}, stacked on this branch`} className="branch above" before={<BranchIcon />}>
       {link.pr === undefined ? null : (
-        <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" data-tip={`Pull request #${link.pr.number}, ${link.pr.state}`}>
+        <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" data-tip={`Pull request, ${link.pr.state}`}>
           #{link.pr.number}
         </a>
       )}

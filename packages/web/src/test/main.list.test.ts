@@ -151,6 +151,18 @@ describe('the page in use', () => {
     expect(root.querySelector('.actions-menu')).toBeNull();
     page.close();
   });
+  it("keeps the ticket's title in the header's tooltip while a new session is drafted in a named work item", async () => {
+    const { page, source } = start();
+    const named = listRow(1, { title: 'Badge', sourceTitle: 'Fix it' });
+
+    await hello(source, { groups: [listGroup('progress', [named])], scope: { ...scope, title: 'Badge', workItem: { ...scope.workItem, title: 'Badge' } } });
+    await click('[data-action="picker"]');
+    await click('[data-action="new-conversation"]');
+    await rendered();
+    expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('New session');
+    expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Badge\nTicket title: Fix it');
+    page.close();
+  });
   it("customizes a work item from the header's Actions menu and the row's menu, shows the ticket's title in the header's tooltip while named, and resets it", async () => {
     const { page, source } = start();
     const named = listRow(1, { title: 'Badge', sourceTitle: 'Fix it', actions: [customizeAction(customizeForm('Badge', { ticketTitle: 'Fix it' }))] });

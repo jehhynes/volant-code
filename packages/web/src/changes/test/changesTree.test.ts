@@ -1150,6 +1150,8 @@ describe('the Changes tree', () => {
       ['main', 'behind 15 · last fetch here 2 h ago'],
     ]);
     expect(fixture.tree().querySelector('.outgoing-note')).toBeNull();
+    // Outgoing shows its count beside it, so it has no tooltip.
+    expect(fixture.tree().querySelector('.push-group .tree-row')!.hasAttribute('data-tip')).toBe(false);
   });
 
   it('lists a branch whose upstream is gone flat, saying so', async () => {

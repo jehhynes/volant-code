@@ -447,7 +447,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
         <span class="wt-end">
           {worktree.locked ? <span class="codicon codicon-lock" data-tip="Locked" aria-label="Locked"></span> : null}
           {changed != null && changed > 0 ? (
-            <span class="worktree-count" data-tip={`${changed} uncommitted ${changed === 1 ? 'change' : 'changes'}`}>
+            <span class="worktree-count" data-tip="Uncommitted changes">
               {changed}
             </span>
           ) : null}

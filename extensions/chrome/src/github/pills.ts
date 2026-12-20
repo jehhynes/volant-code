@@ -55,9 +55,12 @@ function pill(doc: Document, ticket: BoardTicket): HTMLElement {
   const group = ticket.snoozed ? 'Snoozed' : GROUPS[ticket.group];
   const mark = ticket.mark == null ? null : MARK_TITLES[ticket.mark];
 
-  element.title = `Volant Code: ${group}${mark === null ? '' : ` · ${mark}`}. Click to open in Volant Code.`;
+  // The group and the mark, each once and only where the pill does not show it already, as its label.
+  const said = [...new Set([group, mark])].filter((one) => one !== null && one !== label).join(' · ');
+
+  element.title = `Volant Code${said === '' ? '' : `: ${said}`}. Click to open in Volant Code.`;
   // Screen readers often skip the title, so the name says the group and the mark too.
-  element.setAttribute('aria-label', [...new Set([label, group]), ...(mark === null ? [] : [mark]), 'open in Volant Code'].join(', '));
+  element.setAttribute('aria-label', [...new Set([label, group, ...(mark === null ? [] : [mark])]), 'open in Volant Code'].join(', '));
   namespace.className = 'volant-namespace';
   namespace.textContent = label.slice(0, colon + 1);
 

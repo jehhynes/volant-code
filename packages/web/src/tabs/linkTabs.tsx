@@ -12,6 +12,9 @@ import type { StripKind, TabKind, TabPane, TabView } from './tabs.js';
 import { routeWith } from '../shell/route.js';
 
 /** A link tab's icon: its link kind's SVG or glyph in its color, the ticket's source kind's declared logo where it has one (`icons`), else the globe. */
+/** A link tab's tooltip: its label, which the tab may cut, its name where it says more, then its address. */
+const linkTip = (link: FrameLink): string => `${link.name === link.label ? link.label : `${link.label} · ${link.name}`}\n${link.url}`;
+
 export function LinkIcon({ link, icons }: { link: FrameLink; icons: Readonly<Record<string, SourceIcon>> }) {
   const { icon } = link;
 
@@ -32,7 +35,7 @@ export function LinkIcon({ link, icons }: { link: FrameLink; icons: Readonly<Rec
 function LinkTab({ link, selected, icons, input }: { link: FrameLink; selected: boolean; icons: Readonly<Record<string, SourceIcon>>; input: LinksStripInput }) {
   return (
     <span class={`tab artifact-tab link-tab${selected ? ' selected' : ''}`} role="presentation">
-      <button class="tab-open" type="button" role="tab" data-action="iframe-open" data-url={link.url} data-tip={`${link.name} · ${link.url}`} aria-selected={selected} tabindex={selected ? 0 : -1} onClick={() => input.open(link.url)}><LinkIcon link={link} icons={icons} /><span class="tab-label">{link.label}</span></button>
+      <button class="tab-open" type="button" role="tab" data-action="iframe-open" data-url={link.url} data-tip={linkTip(link)} aria-selected={selected} tabindex={selected ? 0 : -1} onClick={() => input.open(link.url)}><LinkIcon link={link} icons={icons} /><span class="tab-label">{link.label}</span></button>
       <button class="tab-close" type="button" data-action="iframe-close" data-url={link.url} aria-label={`Close ${link.name}`} data-tip="Close" tabindex={selected ? 0 : -1} onClick={() => input.close(link.url)}><span class="codicon codicon-close" aria-hidden="true" /></button>
     </span>
   );
@@ -71,7 +74,7 @@ export function linksStrip(input: LinksStripInput): StripKind {
           closable: true,
           subject: link.url,
           tab: () => LinkTab({ link, selected, icons: input.icons(), input }),
-          row: () => <MenuRow note="" action="iframe-open" data={{ 'data-url': link.url }} icon={<LinkIcon link={link} icons={input.icons()} />} label={link.label} type="link" title={`${link.name} · ${link.url}`} onClick={() => input.open(link.url)} />,
+          row: () => <MenuRow note="" action="iframe-open" data={{ 'data-url': link.url }} icon={<LinkIcon link={link} icons={input.icons()} />} label={link.label} type="link" title={linkTip(link)} onClick={() => input.open(link.url)} />,
         };
       });
     },

@@ -609,7 +609,7 @@ describe('the page in use', () => {
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('New session');
     expect(root.querySelector('#composer .context-ring')).toBeNull();
-    expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('New session · Fix it');
+    expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Fix it');
     expect(input.value).toBe('');
     expect(document.activeElement).toBe(input);
     expect(draftPosts()).toEqual([]);

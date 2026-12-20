@@ -178,6 +178,15 @@ export function listNote(list: ChangesList): string {
   return list.shown < list.total ? `Showing ${list.shown} of ${files}${lines}` : `${files}${lines}`;
 }
 
+/** Go to's tooltip: the lines added and deleted, after the files shown of all when the list holds only some; Go to names the count itself. */
+function goToTip(list: ChangesList): string {
+  const { additions, deletions } = totals(list);
+
+  const uncommitted = rangeKind(rangeOf(list), list.commits, list.base) === 'uncommitted' ? 'Uncommitted · ' : '';
+
+  return `Go to a changed file\n${list.shown < list.total ? listNote(list) : `${uncommitted}+${additions} −${deletions}`}`;
+}
+
 /** The tooltip of Go to's summary: what the list compares. */
 export function listBase(list: ChangesList): string {
   return rangeTitle(rangeOf(list), list.commits, list.base);
@@ -534,7 +543,7 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
     // The chip first. A range other than every change has no way back of its own: the range menu's first row is All
     // changes (operator decision 2026-12-12).
     chip,
-    <MenuButton as="span" anchor="changes-goto-anchor" place={inBar} rows=".change-row" look="bar" class="changes-goto" action="changes-menu" buttonRef={goTo} title={list === null ? 'Go to a changed file' : `Go to a changed file\n${listNote(list)}`} name={list === null ? 'Go to' : `Go to, ${goToCount(list)}`} label={list === null ? 'Go to' : goToCount(list)}>
+    <MenuButton as="span" anchor="changes-goto-anchor" place={inBar} rows=".change-row" look="bar" class="changes-goto" action="changes-menu" buttonRef={goTo} title={list === null ? 'Go to a changed file' : goToTip(list)} name={list === null ? 'Go to' : `Go to, ${goToCount(list)}`} label={list === null ? 'Go to' : goToCount(list)}>
       {(close) => <GoToMenu changes={changes} close={close} />}
     </MenuButton>,
     changes.compare !== null && tree.compare !== null ? <CompareMenu query={changes.compare.query} label={tree.compare.label} points={tree.compare.points} goTo={goTo} /> : null,
@@ -548,7 +557,7 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
       look="bar"
       class="changes-range"
       action="changes-range"
-      title={`Comparing: ${title}`}
+      title={title}
       face={[
         <span class={`codicon codicon-${RANGE_ICONS[rangeKind(changes.range, commits, base)]}`} aria-hidden="true"></span>,
         label.sha === null ? null : <span class="changes-range-sha">{label.sha}</span>,

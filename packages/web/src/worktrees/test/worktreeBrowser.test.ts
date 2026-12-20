@@ -58,6 +58,8 @@ describe('the worktree browser', () => {
     act(() => button.click());
     await rendered();
     await vi.waitFor(() => expect(fixture.root.querySelectorAll('.wt-item .worktree-count')).toHaveLength(2));
+    // The count shows the number; its tooltip says what it counts.
+    expect([...fixture.root.querySelectorAll('.wt-item .worktree-count')].map((one) => one.getAttribute('data-tip'))).toEqual(['Uncommitted changes', 'Uncommitted changes']);
     return started;
   };
   const items = () => [...fixture.root.querySelectorAll<HTMLElement>('.wt-item')];

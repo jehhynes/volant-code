@@ -283,6 +283,18 @@ describe('applyPills', () => {
     expect(pills().map((pill) => pill.title)).toEqual(['Volant Code: Blocked on you. Click to open in Volant Code.', 'Volant Code: In progress. Click to open in Volant Code.']);
   });
 
+  it('names the group in the tooltip only where the pill does not show it', () => {
+    applyPills(document, boardTicketsByIssue([{ ...needs, playbook: null }, { ...working, playbook: null, mark: 'failed' }]));
+
+    expect(pills().map((pill) => [pill.text, pill.title])).toEqual([
+      ['Blocked on you', 'Volant Code. Click to open in Volant Code.'],
+      [expect.stringContaining('In progress'), 'Volant Code: Failed. Click to open in Volant Code.'],
+    ]);
+    // A review mark on a ticket in review says it once.
+    applyPills(document, boardTicketsByIssue([{ ...needs, group: 'review', mark: 'review' }]));
+    expect(pills().map((pill) => pill.title)).toContain('Volant Code: Ready for review. Click to open in Volant Code.');
+  });
+
   it('colors a Failed mark with content.css and spins Running and Triaging', () => {
     document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
     applyPills(document, boardTicketsByIssue([{ ...needs, mark: 'failed' }, { ...working, mark: 'running' }, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', mark: 'triaging', snoozed: false, stripe: null, links: [], workItemId: null }]));

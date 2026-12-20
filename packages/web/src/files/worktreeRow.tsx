@@ -110,11 +110,11 @@ export function WorktreeRowView({ row, selected, depth, onChoose }: { row: Workt
           session
         </span>
       ) : row.child !== undefined ? (
-        <span class="worktree-tag" data-tip={`Child session ${row.child}'s worktree`}>
+        <span class="worktree-tag" data-tip="A child session's worktree">
           {row.child}
         </span>
       ) : row.changed !== null && row.changed > 0 ? (
-        <span class="worktree-count" data-tip={`${row.changed} uncommitted ${row.changed === 1 ? 'change' : 'changes'}`}>
+        <span class="worktree-count" data-tip="Uncommitted changes">
           {row.changed}
         </span>
       ) : null}
