@@ -1,5 +1,6 @@
 import { win32 } from 'node:path';
 import type { HostCommand } from '../hosts.js';
+import { TRAY_ICOS } from '../icons.js';
 
 /**
  * The Windows tray host, run by Windows PowerShell 5.1, which every Windows 10 and 11 has: a NotifyIcon whose menu, tooltip and icon each line
@@ -25,7 +26,7 @@ $icons = @{}
 
 function Show-View($view) {
   if (-not $icons.ContainsKey($view.icon)) {
-    $stream = New-Object IO.MemoryStream (, [Convert]::FromBase64String($view.ico))
+    $stream = New-Object IO.MemoryStream (, [Convert]::FromBase64String($view.image))
     $icons[$view.icon] = New-Object Drawing.Icon ($stream, [Windows.Forms.SystemInformation]::SmallIconSize)
   }
   $notify.Icon = $icons[$view.icon]
@@ -127,6 +128,7 @@ Send @{ ready = $true }
 export function windowsHost(env: NodeJS.ProcessEnv): HostCommand {
   return {
     command: win32.join(env['SystemRoot'] || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    icons: TRAY_ICOS,
     args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-Sta', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(WINDOWS_HOST, 'utf16le').toString('base64')],
   };
 }

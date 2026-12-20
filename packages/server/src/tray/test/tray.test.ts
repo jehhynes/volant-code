@@ -3,13 +3,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { volantFolderOf } from '@volant/core/folders/paths';
-import { TRAY_ICONS } from '../icons.js';
 import { holdTrayLock, runTrayCommand, Tray, trayOffPath } from '../tray.js';
 import type { HostIo, TrayDeps } from '../tray.js';
-import type { HolderState, ServerState } from '../state.js';
+import type { HostCommand } from '../hosts.js';
+import type { HolderState, ServerState, TrayIcon } from '../state.js';
 
 const RUNNING: ServerState = { kind: 'running', version: '0.9.0', build: 'aaaaaaa', installed: 'aaaaaaa' };
 const HOLDER: HolderState = { kind: 'not-running' };
+/** A host's images, each naming its state, so a view showing another host's image fails. */
+const ICONS: Record<TrayIcon, string> = { running: 'host-running', starting: 'host-starting', update: 'host-update', stopped: 'host-stopped', error: 'host-error' };
 
 /** The host's end of the lines: what the tray sent, a way to send it a message, and its exit, which closing its stdin also brings. */
 function fakeHost(): { io: HostIo; sent: Record<string, unknown>[]; say(message: Record<string, unknown>): void; exit(why: string): void } {
@@ -35,6 +37,7 @@ function fixture(state: { server: ServerState; holder?: HolderState }) {
   const current = { server: state.server, holder: state.holder ?? HOLDER, autostart: false, off: false, newBuild: false };
   const deps = {
     host: host.io,
+    icons: ICONS,
     read: vi.fn(async () => ({ server: current.server, holder: current.holder })),
     autostartOn: vi.fn(async () => current.autostart),
     setAutostart: vi.fn(async (on: boolean) => {
@@ -78,11 +81,11 @@ describe('Tray', () => {
 
     await vi.waitFor(() => expect(one.deps.read.mock.calls.length).toBeGreaterThan(3));
     expect(views(one.host.sent)).toEqual(['Volant Code: server running · terminal host not running']);
-    expect(one.host.sent[0]).toMatchObject({ icon: 'running', ico: TRAY_ICONS.running });
+    expect(one.host.sent[0]).toMatchObject({ icon: 'running', image: 'host-running' });
 
     one.current.server = { kind: 'stopped', at: 0 };
     await vi.waitFor(() => expect(views(one.host.sent)).toHaveLength(2));
-    expect(one.host.sent[1]).toMatchObject({ icon: 'stopped', ico: TRAY_ICONS.stopped, tip: 'Volant Code: server stopped · terminal host not running' });
+    expect(one.host.sent[1]).toMatchObject({ icon: 'stopped', image: 'host-stopped', tip: 'Volant Code: server stopped · terminal host not running' });
     await quit(one);
   });
 
@@ -266,7 +269,7 @@ describe('runTrayCommand', () => {
     }
   });
 
-  function command(argv: string[], home: string, host: { command: string; args: string[] } | { unsupported: string } = { command: 'host', args: [] }) {
+  function command(argv: string[], home: string, host: HostCommand | { unsupported: string } = { command: 'host', args: [], icons: ICONS }) {
     const out: string[] = [];
     const err: string[] = [];
     const deps = { home, host, run: vi.fn(async () => 'quit' as const), startTray: vi.fn(), out: (text: string) => out.push(text), err: (text: string) => err.push(text) };

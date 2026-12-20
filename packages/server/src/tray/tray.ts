@@ -15,11 +15,10 @@ import { call } from '../lifecycle/http.js';
 import { lockAddress } from '../lifecycle/processLock.js';
 import { loadConfigFolder } from '../settings/configFolder.js';
 import type { HostCommand } from './hosts.js';
-import { TRAY_ICONS } from './icons.js';
 import { bundleBuilds, readHolder, readServer } from './services.js';
 import type { StartWatch } from './services.js';
 import { trayView } from './state.js';
-import type { HolderState, ServerState, TrayAction } from './state.js';
+import type { HolderState, ServerState, TrayAction, TrayIcon } from './state.js';
 
 /** How often the tray reads the services while both answer, and while either does not. */
 export const STEADY_POLL_MS = 5_000;
@@ -65,8 +64,8 @@ export function spawnHost(host: HostCommand): HostIo {
   let errors = '';
   const ended = new Promise<string>((done) => {
     child.once('error', (error) => done(`it did not start: ${error.message}`));
-    // Its error output only with a failure: PowerShell also writes progress there.
-    child.once('exit', (code, signal) => done(`it exited with ${signal ?? `code ${code}`}${code === 0 || errors.trim() === '' ? '' : `: ${errors.trim().split('\n').slice(-3).join(' ')}`}`));
+    // On close, not exit, when stderr may still hold the last lines. Its error output only with a failure: PowerShell also writes progress there.
+    child.once('close', (code, signal) => done(`it exited with ${signal ?? `code ${code}`}${code === 0 || errors.trim() === '' ? '' : `: ${errors.trim().split('\n').slice(-3).join(' ')}`}`));
   });
 
   child.stderr.setEncoding('utf8');
@@ -98,6 +97,8 @@ export function spawnHost(host: HostCommand): HostIo {
 
 export interface TrayDeps {
   host: HostIo;
+  /** The host's image for each icon state. */
+  icons: Record<TrayIcon, string>;
   /** Reads the server and the terminal host; the tray's own start and a lock held without answering go in `watch`. */
   read(watch: StartWatch): Promise<{ server: ServerState; holder: HolderState }>;
   autostartOn(): Promise<boolean>;
@@ -221,7 +222,7 @@ export class Tray {
 
     if (this.#end === null && shown !== this.#shown) {
       this.#shown = shown;
-      deps.host.send({ ...view, ico: TRAY_ICONS[view.icon] });
+      deps.host.send({ ...view, image: deps.icons[view.icon] });
     }
   }
 
@@ -425,6 +426,7 @@ export async function runTray(ports: TrayPorts): Promise<TrayEnd | null> {
 
     const tray = new Tray({
       host: spawnHost(ports.host),
+      icons: ports.host.icons,
       read: async (watch) => ({ server: await readServer(home, bundle, builds, watch, Date.now()), holder: await readHolder(folder) }),
       autostartOn: ports.autostartOn,
       setAutostart: ports.setAutostart,

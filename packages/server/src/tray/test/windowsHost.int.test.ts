@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { windowsHost } from '../hosts/windows.js';
-import { TRAY_ICONS } from '../icons.js';
+import { TRAY_ICOS } from '../icons.js';
 import { trayView } from '../state.js';
 import { spawnHost } from '../tray.js';
 
@@ -16,8 +16,9 @@ describe.runIf(process.platform === 'win32')('the Windows tray host', () => {
 
       const view = trayView({ server: { kind: 'not-answering', pid: 18244 }, holder: { kind: 'not-answering', pid: 9120 }, autostart: true });
 
-      host.send({ ...view, ico: TRAY_ICONS[view.icon] });
-      host.send({ ...view, tip: 'Volant Code: server running & ready', ico: TRAY_ICONS.running });
+      host.send({ ...view, image: TRAY_ICOS[view.icon] });
+      // Another icon state, so its image is decoded too.
+      host.send({ ...view, icon: 'running', tip: 'Volant Code: server running & ready', image: TRAY_ICOS.running });
     } finally {
       host.close();
     }

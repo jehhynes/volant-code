@@ -1,5 +1,5 @@
-// Draws the tray icon's five states from the tile with brace points and writes tray/<state>.ico and packages/server/src/tray/icons.ts, which
-// carries them in the server bundle. Run: node assets/brand/tray.mjs. It needs Chrome, through playwright-core.
+// Draws the tray icon's five states from the tile with brace points and writes tray/<state>.ico, tray/<state>.png and
+// packages/server/src/tray/icons.ts, which carries them in the server bundle. Run: node assets/brand/tray.mjs. It needs Chrome, through playwright-core.
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,8 @@ import { drawing, ico, render } from './generate.mjs';
 const DIR = dirname(fileURLToPath(import.meta.url));
 /** The frames of each .ico, for the notification area at 100% to 300% scaling. */
 export const TRAY_SIZES = [16, 20, 24, 32, 40, 48];
+/** The PNG's size: twice the 16 px of GNOME's top bar icons. */
+export const PNG_SIZE = 32;
 const GRAY = '#6B7280';
 
 /** A badge at the bottom right, in 64 units, cut out of the tile by a ring so it reads on a light and a dark taskbar. */
@@ -36,7 +38,8 @@ export function trayDrawing(n, state) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const browser = await chromium.launch({ channel: 'chrome' });
-  const files = {};
+  const icos = {};
+  const pngs = {};
 
   for (const state of Object.keys(STATES)) {
     const frames = [];
@@ -45,17 +48,19 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       frames.push({ size, png: await render(browser, trayDrawing(size, state), size) });
     }
 
-    files[state] = ico(frames);
-    writeFileSync(resolve(DIR, `tray/${state}.ico`), files[state]);
+    icos[state] = ico(frames);
+    pngs[state] = frames.find((frame) => frame.size === PNG_SIZE).png;
+    writeFileSync(resolve(DIR, `tray/${state}.ico`), icos[state]);
+    writeFileSync(resolve(DIR, `tray/${state}.png`), pngs[state]);
   }
 
   await browser.close();
 
-  const lines = Object.entries(files).map(([state, bytes]) => `  ${state}: '${bytes.toString('base64')}',`);
+  const map = (files) => Object.entries(files).map(([state, bytes]) => `  ${state}: '${bytes.toString('base64')}',`).join('\n');
 
   writeFileSync(
     resolve(DIR, '../../packages/server/src/tray/icons.ts'),
-    `// Written by assets/brand/tray.mjs from assets/brand/tray/<state>.ico; run it again to change them.\nimport type { TrayIcon } from './state.js';\n\n/** Each tray icon state's .ico, in base64. */\nexport const TRAY_ICONS: Record<TrayIcon, string> = {\n${lines.join('\n')}\n};\n`,
+    `// Written by assets/brand/tray.mjs from assets/brand/tray/<state>.ico and .png; run it again to change them.\nimport type { TrayIcon } from './state.js';\n\n/** Each tray icon state's .ico, in base64, for the Windows host. */\nexport const TRAY_ICOS: Record<TrayIcon, string> = {\n${map(icos)}\n};\n\n/** Each tray icon state's ${PNG_SIZE} px PNG, in base64, for the Linux host. */\nexport const TRAY_PNGS: Record<TrayIcon, string> = {\n${map(pngs)}\n};\n`,
   );
-  console.log(`Wrote ${lines.length} tray icons.`);
+  console.log(`Wrote ${Object.keys(icos).length} tray icons as .ico and .png.`);
 }
