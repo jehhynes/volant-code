@@ -186,7 +186,7 @@ describe("a message Volant Code holds for the operator's Allow", () => {
     return { host, answer, button: (id: string) => host.querySelector<HTMLButtonElement>(`button[data-decision="${id}"]`)! };
   }
 
-  it('asks whether the work item may message the environment, names the session it goes to and shows the message, with Allow as a lasting grant', async () => {
+  it('asks whether the work item may message the environment, names the session it goes to and shows the message, with Allow for this work item as its primary action', async () => {
     const { host } = await held();
 
     expect(host.querySelector('.permission-asker')?.textContent).toBe('Let this work item message sessions on laptop?');
@@ -194,20 +194,18 @@ describe("a message Volant Code holds for the operator's Allow", () => {
     expect(host.querySelector('.permission-summary')?.textContent).toBe('Run the Linux build.');
     expect(host.querySelector('.permission-detail pre')?.textContent).toBe('Run the Linux build.\nThen report.');
     expect([...host.querySelectorAll('.request-actions button')].map((one) => [one.textContent, ['primary', 'emphasis'].filter((name) => one.classList.contains(name))])).toEqual([
-      ['Allow for this work item', ['emphasis']],
+      ['Allow for this work item', ['primary']],
       ['Deny', []],
     ]);
     expect(host.querySelector('.permission-countdown')).toBeNull();
     expect(host.querySelector('.permission-more')).toBeNull();
   });
 
-  it('sends Deny at once and Allow on its second press, saying what the grant covers, and shows a refusal in the card', async () => {
+  it('sends Allow and Deny on their first press and shows a refusal in the card', async () => {
     const { host, answer, button } = await held();
 
     await act(async () => button('allow').click());
-    expect(host.querySelector('.permission-armed')?.textContent).toBe('It applies to later messages from this work item to laptop too.');
-    expect(answer).not.toHaveBeenCalled();
-    await act(async () => button('allow').click());
+    expect(host.querySelector('.permission-armed')).toBeNull();
     await act(async () => button('deny').click());
     expect(answer.mock.calls).toEqual([
       [7, 'allow'],

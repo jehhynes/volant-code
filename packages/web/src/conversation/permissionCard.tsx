@@ -67,9 +67,9 @@ function Countdown({ expires, now }: { expires: number; now: () => number }): VN
 const ORDER: Record<PermissionDecision['kind'], number> = { 'allow-once': 0, 'allow-always': 1, deny: 2 };
 
 /**
- * `title` replaces the line naming who asks, for a card Volant Code itself asks; `armedNote` replaces what an armed lasting grant says it covers.
+ * `title` replaces the line naming who asks, for a card Volant Code itself asks.
  */
-export function PermissionCardView({ card, who, values, actions, now, title, armedNote = 'It applies to later prompts too.' }: { card: PermissionCard; who: string; values: ReadonlyMap<string, string>; actions: PermissionCardActions; now: () => number; title?: string; armedNote?: string }): VNode {
+export function PermissionCardView({ card, who, values, actions, now, title }: { card: PermissionCard; who: string; values: ReadonlyMap<string, string>; actions: PermissionCardActions; now: () => number; title?: string }): VNode {
   const shape = JSON.stringify(card);
   // The decision armed, with the card as it was then, so a card that changed since never takes the second press as a confirmation.
   const [armedAt, setArmed] = useState<{ id: string; shape: string } | null>(null);
@@ -171,7 +171,7 @@ export function PermissionCardView({ card, who, values, actions, now, title, arm
                 );
               })}
           </div>
-          {armed === null ? null : <p class="permission-armed">{armedNote}</p>}
+          {armed === null ? null : <p class="permission-armed">It applies to later prompts too.</p>}
           {reasoned === undefined ? null : (
             <div class="permission-deny">
               <input
@@ -208,7 +208,7 @@ export function PermissionCardView({ card, who, values, actions, now, title, arm
 
 /**
  * A message Volant Code holds for the operator's Allow, as the permission card draws it: who it goes to, its first line and the whole message,
- * Allow for this work item as a lasting grant, which takes two presses, and Deny.
+ * Allow for this work item as a lasting grant, and Deny. The grant takes one press, unlike a tool's lasting rule (operator decision 2026-12-20).
  */
 export function serverRequestCard(request: ServerRequest): PermissionCard {
   return {
@@ -221,7 +221,7 @@ export function serverRequestCard(request: ServerRequest): PermissionCard {
     since: request.since,
     expires: null,
     decisions: [
-      { id: 'allow', kind: 'allow-always', label: 'Allow for this work item' },
+      { id: 'allow', kind: 'allow-once', label: 'Allow for this work item' },
       { id: 'deny', kind: 'deny', label: 'Deny' },
     ],
     more: false,
@@ -233,5 +233,5 @@ export function serverRequestCard(request: ServerRequest): PermissionCard {
 export function ServerRequestView({ request, values, answer, requestValue, now }: { request: ServerRequest; values: ReadonlyMap<string, string>; answer: (requestId: number, decision: 'allow' | 'deny') => Promise<string | null>; requestValue: PermissionCardActions['requestValue']; now: () => number }): VNode {
   const actions: PermissionCardActions = { answerPermission: (_id, decision) => answer(request.id, decision === 'allow' ? 'allow' : 'deny'), requestValue, openConsole: null };
 
-  return <PermissionCardView card={serverRequestCard(request)} who="Volant Code" values={values} actions={actions} now={now} title={`Let this work item message sessions on ${request.machine}?`} armedNote={`It applies to later messages from this work item to ${request.machine} too.`} />;
+  return <PermissionCardView card={serverRequestCard(request)} who="Volant Code" values={values} actions={actions} now={now} title={`Let this work item message sessions on ${request.machine}?`} />;
 }
