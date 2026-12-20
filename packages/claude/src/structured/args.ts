@@ -38,7 +38,8 @@ export function structuredStartArgs(action: Pick<StartAction, 'permissionMode' |
 }
 
 /**
- * A structured resume with the session's current `contract`, as a start has it; as a terminal resume, it passes the model (`resumeModel`) and
+ * A structured resume with the session's current `contract`, as a start has it, though Claude Code 2.1.353 sends the sections the start recorded
+ * (docs/research/claude-code.md M205); as a terminal resume, it passes the model (`resumeModel`) and
  * effort the session recorded, since a switch does not survive `--resume`.
  */
 export function structuredResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, contract: string, artifacts: string | null, codeMode: boolean, effort: string | null = null, model: string | null = null): string[] {

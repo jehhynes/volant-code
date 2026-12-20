@@ -104,7 +104,8 @@ Start each relative file link target with "./", as in [filename.ts:42](./src/fil
 
 /**
  * What a terminal leg appends to the system prompt at every start and resume: the session's report contract, the panel's sections, Volant
- * Code's link section and the conversation rules. A compaction keeps the system prompt, so nothing gives them again.
+ * Code's link section and the conversation rules. A compaction keeps the system prompt, so nothing gives them again; a resume keeps the sections
+ * its start recorded, not these (docs/research/claude-code.md M205).
  */
 export function codeModePrompt(contract: string, artifacts: string | null): string {
   return `${contract}\n\n${PANEL_PROMPT}\n\n${LINK_PROMPT}\n\n${conversationRules(artifacts)}`;
@@ -175,8 +176,9 @@ export function resumeModel(session: Pick<Session, 'launched'>): string | null {
 }
 
 /**
- * A promptless resume, which reads as idle until the operator types. Claude builds a resumed process's system prompt from its own flags, so the
- * resume appends `codeModePrompt` with the session's current `contract`, as a start does. It passes the model and effort the session recorded
+ * A promptless resume, which reads as idle until the operator types. It appends `codeModePrompt` with the session's current `contract`, as a
+ * start does, but Claude Code 2.1.353 sends the sections the session's start recorded, so a changed contract does not reach it
+ * (docs/research/claude-code.md M205). It passes the model and effort the session recorded
  * (`resumeModel`), which Claude takes from each process's flags. `codeMode` false resumes one that ran without Code Mode.
  */
 export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, contract: string, artifacts: string | null, codeMode = true, effort: string | null = null, model: string | null = null): string[] {
