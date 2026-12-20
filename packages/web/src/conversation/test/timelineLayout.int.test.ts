@@ -179,7 +179,7 @@ describe('the conversation column', () => {
       const body = item.querySelector(':scope > .body')!.getBoundingClientRect();
       const copy = item.querySelector(':scope > .meta .copy')!;
 
-      return { under: copy.getBoundingClientRect().top >= body.bottom, left: Math.round(copy.getBoundingClientRect().left), right: Math.round(body.right), copy: getComputedStyle(copy).opacity };
+      return { under: copy.getBoundingClientRect().top >= body.bottom, left: Math.round(copy.getBoundingClientRect().left), right: Math.round(body.right), copy: getComputedStyle(copy.closest('.meta-marks')!).opacity };
     }));
 
     expect(asides.length).toBeGreaterThan(0);
@@ -194,12 +194,69 @@ describe('the conversation column', () => {
     const copy = page.locator('.timeline > .reply.aside').first().locator('.copy');
 
     await page.locator('.timeline > .reply.aside').first().hover();
-    expect(await copy.evaluate((button) => getComputedStyle(button).opacity)).toBe('1');
+    expect(await copy.evaluate((button) => getComputedStyle(button.closest('.meta-marks')!).opacity)).toBe('1');
     await page.mouse.move(0, 0);
     await page.locator('#composer textarea, #composer [contenteditable]').first().focus();
     for (let presses = 0; presses < 200 && !(await copy.evaluate((button) => button === document.activeElement)); presses++) await page.keyboard.press('Shift+Tab');
-    expect(await copy.evaluate((button) => [button === document.activeElement, getComputedStyle(button).opacity])).toEqual([true, '1']);
+    expect(await copy.evaluate((button) => [button === document.activeElement, getComputedStyle(button.closest('.meta-marks')!).opacity])).toEqual([true, '1']);
     await page.context().close();
+  });
+
+  it('shows a meta line\'s time, Copy and marks together: on hover or focus without message details, always with them or under a held or unconfirmed message', async () => {
+    // Each item's meta line, the time on a session message's folded line, as what of them is seen: time, Copy, Dictated, delivery mark.
+    const lines = (page: Page) => page.evaluate(() => {
+      const seen = (element: Element | null): boolean => {
+        if (element === null || !element.checkVisibility({ visibilityProperty: true })) return false;
+        for (let one: Element | null = element; one !== null; one = one.parentElement) if (getComputedStyle(one).opacity === '0') return false;
+        return true;
+      };
+
+      return [...document.querySelectorAll('.timeline > li[data-id]:is(.reply, .message, .from-session)')].map((item) => {
+        const time = item.querySelector(':scope > .meta > time, :scope .bubble > .meta > time, :scope summary > time');
+        const parts = [time === null ? null : `time ${seen(time)}`, ...[...item.querySelectorAll('.meta .copy, .meta .voice-mark, .delivery')].map((part) => `${part.className.split(' ')[0]} ${seen(part)}`)];
+
+        return `${item.getAttribute('data-id')}: ${parts.filter((part) => part !== null).join(', ')}`;
+      });
+    });
+    const page = await open(1280, 900, '?end=idle');
+    const all = await lines(page);
+    const held = (line: string): boolean => / delivery true/.test(line);
+
+    // Unhovered: only the held and unconfirmed messages show their lines, time included; no other item, the first after a divider included.
+    expect(all.filter(held).length).toBe(2);
+    for (const line of all) expect(line, line).toMatch(held(line) ? /^[^:]+: time true(, \S+ true)+$/ : /^[^:]+: (time false)?(, )?(copy false)?$/);
+    // Hovered, a reply's whole line shows; then the line hides again.
+    const reply = page.locator('.timeline > .reply:not(.aside)').first();
+    const id = await reply.getAttribute('data-id');
+    const line = async (): Promise<string> => (await lines(page)).find((one) => one.startsWith(`${id}:`))!;
+
+    await reply.hover();
+    expect(await line()).toBe(`${id}: time true, copy true`);
+    await page.mouse.move(0, 0);
+    expect(await line()).toBe(`${id}: time false, copy false`);
+    // The keyboard reaches Copy, and the whole line shows while it holds the focus.
+    await reply.locator('.meta .copy').focus();
+    expect(await line()).toBe(`${id}: time true, copy true`);
+    await page.locator('#composer textarea, #composer [contenteditable]').first().focus();
+    expect(await line()).toBe(`${id}: time false, copy false`);
+    // A click that opens the reply gives it the focus, which shows nothing once the pointer leaves.
+    await reply.locator('.reply-fade').click({ position: { x: 5, y: 5 } });
+    await page.mouse.move(0, 0);
+    expect(await page.evaluate((id) => document.activeElement?.getAttribute('data-id'), id)).toBe(id);
+    expect(await line()).toBe(`${id}: time false, copy false`);
+    // With message details on, every line shows, Dictated included.
+    const detailed = await open(1280, 900, '?end=idle&times=1');
+
+    for (const one of await lines(detailed)) expect(one, one).not.toMatch(/false/);
+    expect((await lines(detailed)).some((one) => one.includes('voice-mark true'))).toBe(true);
+    // On a phone, with no hover, a line shows only where it always does, and never a meta line's Copy.
+    const phone = await open(390, 844, '?end=idle', true);
+
+    for (const one of await lines(phone)) expect(one, one).toMatch(held(one) ? /^[^:]+: time true(, (?!copy)\S+ true)+$/ : /^[^:]+: (time false)?(, )?(copy false)?$/);
+    const phoneDetailed = await open(390, 844, '?end=idle&times=1', true);
+
+    for (const one of await lines(phoneDetailed)) expect(one, one).toMatch(/^[^:]+: time true(, (copy false|\S+ true))*$/);
+    for (const one of [page, detailed, phone, phoneDetailed]) await one.context().close();
   });
 
   it('draws what the operator said on one tint surface: a message, a slash command, an answer message and the reference above a typed answer', async () => {

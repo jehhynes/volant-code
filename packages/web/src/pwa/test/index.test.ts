@@ -118,8 +118,9 @@ describe('the installable page', () => {
     expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n(  (?:\/\*| {3})[^\n]*\n)*  \.code-block > \.copy \{ opacity: 1; align-items: center; justify-content: center; \}\n/);
     expect(css).toMatch(/\n\.code-block > \.copy \{[^}]*min-width: var\(--vc-target, auto\); min-height: var\(--vc-target, auto\);/);
     expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n(  (?:\/\*| {3})[^\n]*\n)*  \.meta \.copy \{ display: none; \}\n/);
-    // The hover rule a desktop uses is unchanged.
-    expect(css).toContain('@media (hover: hover) { .code-block:hover > .copy, .reply:hover .meta .copy { opacity: 1; } }');
+    // A code block's Copy shows on hover; a meta line's shows with its line.
+    expect(css).toContain('@media (hover: hover) { .code-block:hover > .copy { opacity: 1; } }');
+    expect(css).toContain('\n.meta .copy { opacity: 1; }');
     expect(css).toContain('\n.copy:focus-visible { opacity: 1; }');
     expect(css).not.toMatch(/\.meta \.copy::after/);
   });

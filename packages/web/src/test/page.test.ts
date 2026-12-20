@@ -198,7 +198,7 @@ describe('drawing', () => {
     expect([...host.querySelectorAll('.timeline > li')].map((li) => li.getAttribute('data-id') ?? li.textContent)).toEqual(['Yesterday', 'm2', 'Today', 'm3', 'm0']);
   });
 
-  it('shows the time only on the first item after a day\'s divider, and the optional marks and every time only with message details on', () => {
+  it('shows a whole meta line only on hover without message details, the first item after a day\'s divider too, a message whose delivery is uncertain always, and every line with message details on', () => {
     const at = (hour: number, minute = 0): number => new Date(2026, 10, 20, hour, minute).getTime();
     const items = [
       message('m1', 1, { at: at(9), origin: 'voice' }),
@@ -210,20 +210,22 @@ describe('drawing', () => {
     const stamps = (): string[] => [...host.querySelectorAll('.timeline > li[data-id]')].map((li) => `${li.getAttribute('data-id')}:${li.querySelector('.stamp')?.textContent ?? '-'}`);
 
     host.innerHTML = html(timelineOf(pageState(items), timelineUi(), at(12)));
-    expect(stamps()).toEqual(['m1:9:00 AM', 'r1:-', 'm2:-', 'm3:-']);
-    // Off: no Dictated, but the copy button and the error mark stay, and each other item has its time to show while hovered, with no tooltip.
+    // Off: the line of the first item after the divider shows while hovered as every other's does; the uncertain delivery's shows always.
+    expect(stamps()).toEqual(['m1:-', 'r1:-', 'm2:10:00 AM', 'm3:-']);
     expect(host.querySelector('.voice-mark')).toBeNull();
     expect(host.querySelector('li[data-id="r1"] .copy')).not.toBeNull();
+    expect(host.querySelector('li[data-id="m2"] .meta')!.className).toBe('meta');
     expect(host.querySelector('li[data-id="m2"] .delivery.uncertain')).not.toBeNull();
     const hover = (id: string): string => [...host.querySelectorAll(`li[data-id="${id}"] .hover-time`)].map((time) => `${time.parentElement!.className}:${time.textContent}`).join();
-    expect(hover('m1')).toBe('');
-    expect(hover('r1')).toBe('meta:9:05 AM');
+    expect(hover('m1')).toBe('meta hover-meta:9:00 AM');
+    expect(hover('r1')).toBe('meta hover-meta:9:05 AM');
     // A reply's Copy keeps the left edge: its hovered time follows it.
     expect(host.querySelector('li[data-id="r1"] .hover-time')!.previousElementSibling!.className).toBe('meta-marks');
     // Every message keeps a meta line, its time first, before its marks or alone.
-    expect(hover('m2')).toBe('meta:10:00 AM');
-    expect(host.querySelector('li[data-id="m2"] .meta')!.firstElementChild!.className).toBe('hover-time');
-    expect(hover('m3')).toBe('meta:11:00 AM');
+    expect(hover('m2')).toBe('');
+    expect(host.querySelector('li[data-id="m2"] .meta')!.firstElementChild!.className).toBe('stamp');
+    expect(hover('m3')).toBe('meta hover-meta:11:00 AM');
+    expect(host.querySelector('li[data-id="m3"] .meta')!.firstElementChild!.className).toBe('hover-time');
     expect(host.querySelectorAll('.timeline [data-tip^="2026-"]:not(.stamp)')).toHaveLength(0);
 
     host.innerHTML = html(timelineOf({ ...pageState(items), messageTimes: true }, timelineUi(), at(12)));
@@ -261,7 +263,7 @@ describe('drawing', () => {
     expect(kinds('r1')).toEqual(['primary:Fixed it.', 'div']);
     expect([...host.querySelector('li[data-id="r1"] .reply-details')!.children].map((child) => child.tagName.toLowerCase())).toEqual(['p', 'ul']);
     expect(host.querySelector('li[data-id="r1"] > .body')!.textContent!.match(/Fixed it\./g)).toHaveLength(1);
-    expect([...host.querySelector('li[data-id="r1"]')!.children].map((child) => child.className)).toEqual(['body', 'meta']);
+    expect([...host.querySelector('li[data-id="r1"]')!.children].map((child) => child.className)).toEqual(['body', 'meta hover-meta']);
   });
 
   it('fades the start of a folded reply\'s details under its primary response, hidden from screen readers, with Show more on its meta line', () => {
@@ -878,7 +880,7 @@ describe('drawing', () => {
 
   it('gives a time a tooltip of its date, 24-hour time and zone', () => {
     const at = Date.UTC(2026, 10, 20, 18, 30, 17);
-    const markup = html(timelineOf({ ...NOTHING, connected: true, scope, session: session({ state: 'idle' }), items: [message('m1', at - 1_000), reply('r1', at)] }, timelineUi()));
+    const markup = html(timelineOf({ ...NOTHING, connected: true, scope, session: session({ state: 'idle' }), items: [message('m1', at - 1_000), reply('r1', at)], messageTimes: true }, timelineUi()));
 
     expect(markup).toMatch(/<time class="stamp" datetime="2026-11-20T18:30:17\.000Z" data-tip="2026-11-20 \d{2}:30:17 [^"]+">/);
   });

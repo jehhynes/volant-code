@@ -1,7 +1,7 @@
 /**
- * The line under a message or a reply, drawn by the web page for every message and reply: its time, then its marks. The copy button and error marks always show; the
- * optional marks (a dictated message's) and every item's time show only with Show message details on; without it only the
- * first item after a day's divider shows its time, and the others show theirs only while hovered (HoverTime).
+ * The line under a message or a reply, drawn by the web page for every message and reply: its time, then its marks. Its time, Copy and marks
+ * show or hide together: with Show message details on, and for a message whose delivery is held or not confirmed, the line always shows;
+ * otherwise it shows only while its item is hovered or holds the keyboard's focus, and never on a touch screen. A reply's Show less always shows.
  */
 import type { VNode } from 'preact';
 import { timeAt } from '@volant/shared/time';
@@ -17,10 +17,7 @@ export function StampTime({ at }: { at: number }) {
   );
 }
 
-/**
- * The time of an item whose time is not shown, as a shown one reads (its day is the divider's), visible only while the item is hovered or
- * holds the focus, and never on a touch screen.
- */
+/** The time of an item whose line shows only while the item is hovered or holds the focus, as a shown one reads (its day is the divider's). */
 export function HoverTime({ at }: { at: number }) {
   return (
     <time class="hover-time" dateTime={new Date(at).toISOString()}>
@@ -29,21 +26,21 @@ export function HoverTime({ at }: { at: number }) {
   );
 }
 
-/** Whether an item shows its time: with message details on every timed item does, otherwise only the first after a day's divider. */
-export function stamped(timed: boolean, details: boolean, divider: boolean): boolean {
-  return timed && (details || divider);
+/** Whether an item's line, time included, always shows: with message details on, every timed item's does. */
+export function stamped(timed: boolean, details: boolean): boolean {
+  return timed && details;
 }
 
 /**
- * The line, in one order: a reply's Show less (`lead`), its time, its marks (Copy first), its actions. A time not shown is drawn only with
- * `hover`, to show while the item is hovered: `'first'` in the time's place, where the line ends at the right edge,
- * or `'last'` after the marks, so a reply's Copy keeps the left edge. Nothing with none.
+ * The line, in one order: a reply's Show less (`lead`), its time, its marks (Copy first), its actions. A line not `shown` shows all but its
+ * lead only while the item is hovered or holds the keyboard's focus (`hover-meta`), and draws its time only with `hover`: `'first'` in the time's place,
+ * where the line ends at the right edge, or `'last'` after the marks, so a reply's Copy keeps the left edge. Nothing with none.
  */
 export function MetaLine({ marks, lead = null, at, shown, hover = false }: { marks: readonly (VNode | null)[]; lead?: VNode | null; at: number; shown: boolean; hover?: 'first' | 'last' | false }) {
   const left = marks.filter((mark) => mark !== null);
 
   return left.length === 0 && lead === null && !shown && hover === false ? null : (
-    <div class="meta">
+    <div class={shown ? 'meta' : 'meta hover-meta'}>
       {lead}
       {shown ? <StampTime at={at} /> : hover === 'first' ? <HoverTime at={at} /> : null}
       {left.length === 0 ? null : <span class="meta-marks">{left}</span>}

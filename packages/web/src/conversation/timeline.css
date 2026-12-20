@@ -28,10 +28,16 @@
     & .codicon { font-size: var(--vc-icon); }
   }
 }
-/* An item's time when it is not shown (HoverTime): it keeps its place, after a reply's copy button or first on the meta line under a
-   message's bubble, and shows while the item is hovered or holds the focus. */
+/* A meta line's time, Copy and marks show or hide together. A line not always shown (hover-meta) keeps its room, so hovering moves nothing, and
+   shows while its item is hovered or holds the keyboard's focus, not a click's; its Show less always shows. Its marks hide by opacity, so the
+   keyboard still reaches Copy; its time (HoverTime), as a session message's on its folded line, by visibility, so screen readers skip it too. */
 .hover-time { flex: none; visibility: hidden; white-space: nowrap; cursor: default; }
-@media (hover: hover) { :is(.reply, .message, .from-session):is(:hover, :focus-within) .hover-time { visibility: visible; } }
+.meta .copy { opacity: 1; }
+.meta.hover-meta > :not(.reply-toggle, .hover-time) { opacity: 0; }
+@media (hover: hover) {
+  :is(.reply, .message, .from-session):is(:hover, :has(:focus-visible)) .meta.hover-meta > * { opacity: 1; }
+  :is(.reply, .message, .from-session):is(:hover, :has(:focus-visible)) .hover-time { visibility: visible; }
+}
 .meta-marks { display: flex; flex: 0 1 auto; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0; overflow: hidden; }
 .delivery.uncertain { color: var(--vc-warning); }
 /* A held message's reason may be long, so it shortens rather than pushing the time off the line. */
@@ -231,8 +237,8 @@
 @media (hover: none), (pointer: coarse) {
   /* A reply's copy button on the metadata line is left out, since the reply's text is selected and copied as the system does. */
   .meta .copy { display: none; }
-  /* With no hover, an item's time shows only where it is shown. */
-  .hover-time { display: none; }
+  /* With no hover, a line that shows only while hovered shows nothing but its Show less. */
+  .meta.hover-meta > :not(.reply-toggle), .hover-time { display: none; }
 }
 
 

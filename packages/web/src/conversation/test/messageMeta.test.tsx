@@ -11,15 +11,15 @@ afterEach(() => {
 const at = new Date(2026, 10, 20, 9, 5, 7).getTime();
 
 describe('the message meta line the web page draws', () => {
-  it('stamps every timed item with message details on, and otherwise only the first after a day divider', () => {
-    expect([stamped(true, true, false), stamped(true, false, true), stamped(true, false, false), stamped(false, true, true)]).toEqual([true, true, false, false]);
+  it('shows every timed item\'s line with message details on, and none otherwise', () => {
+    expect([stamped(true, true), stamped(true, false), stamped(false, true)]).toEqual([true, false, false]);
   });
 
-  it('puts Show less first, then the time, then the marks, a hovered time where asked, and nothing with none', () => {
+  it('puts Show less first, then the time, then the marks, a hovered time where asked, a line shown while hovered marked so, and nothing with none', () => {
     expect(html(<MetaLine marks={[<b>x</b>, null]} lead={<i>l</i>} at={at} shown />)).toMatch(/^<div class="meta"><i>l<\/i><time class="stamp" datetime="[^"]+" data-tip="2026-11-20 09:05:07 [^"]+">9:05 AM<\/time><span class="meta-marks"><b>x<\/b><\/span><\/div>$/);
-    expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} hover="first" />)).toMatch(/^<div class="meta"><time class="hover-time"[^>]+>9:05 AM<\/time><span class="meta-marks"><b>x<\/b><\/span><\/div>$/);
-    expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} hover="last" />)).toMatch(/^<div class="meta"><span class="meta-marks"><b>x<\/b><\/span><time class="hover-time"[^>]+>9:05 AM<\/time><\/div>$/);
-    expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} />)).toBe('<div class="meta"><span class="meta-marks"><b>x</b></span></div>');
+    expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} hover="first" />)).toMatch(/^<div class="meta hover-meta"><time class="hover-time"[^>]+>9:05 AM<\/time><span class="meta-marks"><b>x<\/b><\/span><\/div>$/);
+    expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} hover="last" />)).toMatch(/^<div class="meta hover-meta"><span class="meta-marks"><b>x<\/b><\/span><time class="hover-time"[^>]+>9:05 AM<\/time><\/div>$/);
+    expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} />)).toBe('<div class="meta hover-meta"><span class="meta-marks"><b>x</b></span></div>');
     expect(html(<MetaLine marks={[null]} at={at} shown={false} />)).toBe('');
   });
 

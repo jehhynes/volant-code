@@ -103,7 +103,7 @@ export const WEB_FIELDS: readonly Field[] = [
     key: 'messageTimes',
     label: 'Show message times and notes',
     type: 'boolean',
-    help: "Every message shows its time and its marks, such as dictated. When off, only the first message after each day's divider shows its time.",
+    help: 'Every message shows its time, Copy and marks, such as dictated. When off, they show only while the message is hovered or has the focus, except under a message whose delivery is held or not confirmed.',
     default: false,
   },
   { key: 'foldReplyDetails', label: 'Collapse reply details', type: 'boolean', help: "Collapse a reply's details under a fade until you open it; the newest reply shows in full.", default: false },

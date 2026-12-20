@@ -1707,10 +1707,10 @@ describe('the page in use', () => {
     const stamps = () => root.querySelectorAll('.timeline .stamp').length;
     const { page, source } = start();
 
-    // Both are off by default: a reply shows whole, and only the first item after the day's divider shows its time.
+    // Both are off by default: a reply shows whole, and no item shows its time but while hovered.
     await hello(source, { items });
     expect(shownText()).toContain('Whole reply.');
-    expect(stamps()).toBe(1);
+    expect(stamps()).toBe(0);
     source.emit('settings', { settings: { foldReplyDetails: true, messageTimes: true } });
     await rendered();
     expect(shownText()).not.toContain('Whole reply.');
@@ -1718,7 +1718,7 @@ describe('the page in use', () => {
     source.emit('settings', { settings: { foldReplyDetails: false, messageTimes: false } });
     await rendered();
     expect(shownText()).toContain('Whole reply.');
-    expect(stamps()).toBe(1);
+    expect(stamps()).toBe(0);
     // The header offers neither, and nothing posts them.
     expect(root.querySelector('button.view-options, [data-action="toggle-brief-replies"], [data-action="toggle-details"]')).toBeNull();
     expect(posts.filter((post) => post.url.endsWith('/brief-replies'))).toEqual([]);
@@ -1733,7 +1733,7 @@ describe('the page in use', () => {
 
     await hello(FakeSource.last!, { items, settings: { foldReplyDetails: false, messageTimes: false } });
     expect(shownText()).toContain('Whole reply.');
-    expect(stamps()).toBe(1);
+    expect(stamps()).toBe(0);
     FakeSource.last!.emit('settings', { settings: { foldReplyDetails: true, messageTimes: true } });
     await rendered();
     expect(shownText()).not.toContain('Whole reply.');

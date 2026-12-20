@@ -76,15 +76,16 @@ export interface TimelineActions {
 export const TimelineActionsContext = handlersContext<TimelineActions>('A timeline piece');
 
 /**
- * One of our messages: its bubble over its meta line. A failed delivery always shows; with
- * message details on, a dictated message's mark too. A message whose time is not shown has it on its meta line, under the bubble at the right, while hovered.
+ * One of our messages: its bubble over its meta line, under the bubble at the right. With message details on, a dictated message's mark
+ * shows too. A held or unconfirmed delivery shows its whole line always, as message details do; otherwise the line shows while hovered.
  */
 function Message({ item, stamped: shown, details, answered }: { item: MessageView; stamped: boolean; details: boolean; answered: LedgerQuestion[] }) {
   const actions = TimelineActionsContext.use();
   // An answer message shows as the Answers bubble; any other message that answered questions, as one typed "slug B", quotes them above it.
   const bubble = isAnswerMessage(item.text);
   // An answer's questions are answered again on their card, not from the composer.
-  const marks = [voiceMark(item, details), deliveryMark(item, bubble ? undefined : () => actions.resend(item), actions.openConsole)];
+  const delivery = deliveryMark(item, bubble ? undefined : () => actions.resend(item), actions.openConsole);
+  const marks = [voiceMark(item, details), delivery];
 
   return (
     <li class={`message${item.provisional ? ' provisional' : ''}`} data-id={item.id}>
@@ -98,7 +99,7 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
           <div class={`box${/^\/[\w:.-]+(\s|$)/.test(item.text) ? ' command' : ''}`}>{item.text}</div>
         )}
         {/* Every message has its meta line, so its time, shown or shown while hovered, has room under the bubble at its right. */}
-        <MetaLine marks={marks} at={item.at} shown={shown} hover="first" />
+        <MetaLine marks={marks} at={item.at} shown={shown || delivery !== null} hover="first" />
       </div>
     </li>
   );
@@ -138,6 +139,8 @@ function SessionMessage({ item, open, stamped: shown }: { item: MessageView; ope
       </button>
     );
   const gist = body.split('\n').find((line) => line.trim() !== '')?.trim() ?? '';
+  // A held or unconfirmed delivery shows with its time, as a message's line does.
+  const delivery = deliveryMark(item, undefined, actions.openConsole);
 
   return (
     <li class={`from-session${item.provisional ? ' provisional' : ''}`} data-id={item.id}>
@@ -149,8 +152,8 @@ function SessionMessage({ item, open, stamped: shown }: { item: MessageView; ope
             {sender.kind === 'parent' ? <>From parent {who}</> : sender.kind === 'child' ? <>{who} {sender.outcome}</> : sender.kind === 'volant' ? <>From {who}</> : <>From {who} · {sender.title}</>}
           </span>
           {gist === '' ? null : <span class="from-gist">— {gist}</span>}
-          {deliveryMark(item, undefined, actions.openConsole)}
-          {shown ? <StampTime at={item.at} /> : <HoverTime at={item.at} />}
+          {delivery}
+          {shown || delivery !== null ? <StampTime at={item.at} /> : <HoverTime at={item.at} />}
         </summary>
         <div class="from-body">
           <div class="from-text">{body}</div>
@@ -683,9 +686,9 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
 
     lastDay = divider !== null ? day : lastDay;
 
-    // The first item after a day's divider shows its time; with message details on, every item does.
+    // With message details on, every item's line shows; otherwise it shows while the item is hovered, the first after a divider's too.
     const timed = entry.type === 'message' || entry.item.kind !== 'note';
-    const shown = stamped(timed, state.messageTimes, divider !== null);
+    const shown = stamped(timed, state.messageTimes);
     const note = entry.type === 'message' ? handoffNote(entry.item.text) : null;
     const row =
       entry.type === 'message' && note !== null ? (
