@@ -96,7 +96,7 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
             <AnswersBubble text={item.text} answered={answered} />
           </div>
         ) : (
-          <div class={`box${/^\/[\w:.-]+(\s|$)/.test(item.text) ? ' command' : ''}`}>{item.text}</div>
+          <div class="box">{item.text}</div>
         )}
         {/* Every message has its meta line, so its time, shown or shown while hovered, has room under the bubble at its right. */}
         <MetaLine marks={marks} at={item.at} shown={shown || delivery !== null} hover="first" />

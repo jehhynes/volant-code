@@ -404,7 +404,8 @@ describe('the conversation column', () => {
     const boxes = await surface(page, '.message .box');
 
     expect(await page.locator('.message .box.answers').count()).toBe(1);
-    expect(await page.locator('.message .box.command').count()).toBe(1);
+    // A slash command is a message like any other, in the message's font.
+    expect(new Set(await page.evaluate(() => [...document.querySelectorAll('.message .box')].map((box) => getComputedStyle(box).fontFamily))).size).toBe(1);
     expect(new Set(boxes).size).toBe(1);
     expect(boxes[0]).toMatch(/ 8px 8px 0px 0px 12px$/);
     await page.context().close();

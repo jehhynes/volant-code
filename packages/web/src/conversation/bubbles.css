@@ -13,7 +13,7 @@
   --vc-details-scale: 1;
 }
 
-/* Our messages' text, slash commands included. */
+/* Our messages' text, slash commands included, in one font. */
 .message .box { font-size: 110%; }
 /* A reply is plain text with no bubble or mark; an aside stays smaller and dimmed. */
 .reply:not(.aside) > .body { font-size: calc(var(--vc-reply-scale) * 100%); }
