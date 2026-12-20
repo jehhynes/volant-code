@@ -69,6 +69,8 @@ export interface DraftKindSpec {
   cancel(draft: ShownDraft, controls: DraftControls): DraftCancel | null;
   /** Whether the box takes dictation: the mic and a hold, whose release sends as in a reply. */
   readonly dictates: boolean;
+  /** Whether the box takes pasted, picked or dropped files for the first message now, which `send` gets; none when left out. */
+  attaches?(draft: ShownDraft): boolean;
   /** Whether the box's text, with dictated words that may still change, can be sent now. */
   ready(draft: ShownDraft, text: string, files: number): boolean;
   /** Sends the draft with its opId and the fields kept with it, so the server acts once however often the send arrives. */
@@ -79,6 +81,8 @@ export interface DraftKindSpec {
   readonly emptyByButton?: boolean;
   /** Why the box takes no text now, shown in its place with the box off and its text kept, as for a schedule's run; null while it takes text. */
   off?(draft: ShownDraft): string | null;
+  /** The draft's files changed, by an attach or a remove, while it shows. */
+  filesChanged?(): void;
   /** The box's text changed, as by typing or dictation, while the draft shows. */
   typed?(text: string): void;
   /** The box's text of a new draft, such as an ad-hoc work item's saved prompt for its start; empty when left out. */

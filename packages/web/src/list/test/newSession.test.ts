@@ -150,6 +150,9 @@ describe("the list header's New session draft", () => {
       files: [{ name: 'image.png', base64: 'iVBORw==' }],
     }]));
     expect(root.querySelector('.attachment-name')).toBeNull();
+    // The next New session starts with no file of the one sent.
+    await click('[data-action="list-new-session"]');
+    expect(root.querySelector('.attachment-name')).toBeNull();
     page.close();
   });
 

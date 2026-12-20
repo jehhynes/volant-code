@@ -522,6 +522,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     // Choosing a work item leaves the draft (`ComposerFeature.mayLeave`); only one sent with no answer offers Cancel.
     cancel: (draft) => (draft.phase === 'unknown' ? { disabled: false, press: api.discard } : null),
     dictates: true,
+    attaches: () => true,
     emptyByButton: true,
     off: () => (slice.get()?.schedule ? 'The schedule runs its own prompt.' : null),
     ready: () => {

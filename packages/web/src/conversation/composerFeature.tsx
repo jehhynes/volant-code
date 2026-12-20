@@ -19,6 +19,7 @@ import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { selectedKey } from '../connection/environment.js';
 import { Confirm } from '../dialogs/confirm.js';
 import { mount } from '../shell/island.js';
+import { soon } from '../shell/soon.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
@@ -40,9 +41,9 @@ import { contextMenu } from './contextMenu.js';
 import { modelChip } from './modelChip.js';
 import type { ChoiceOutcome, ChoiceSend } from './modelChip.js';
 import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, SESSION_STOP } from './dictation.js';
-import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
+import { draftOf, isDictated, keepDictated, keepDraft, keptDraft } from './drafts.js';
 import { kindDrafts } from './kindDrafts.js';
-import type { DraftControls, DraftKindSpec, OtherKind } from './kindDrafts.js';
+import type { DraftControls, DraftKindSpec, OtherKind, OtherTarget } from './kindDrafts.js';
 import { fileDrop } from './fileDrop.js';
 import { messageSends } from './messageSends.js';
 import type { SendOutcome } from './messageSends.js';
@@ -233,20 +234,35 @@ export function composerFeature(
   const files = attachments(store, server.requests, connection, refuse);
   const shownFiles = (): readonly Attached[] => (shown() === null ? [] : files.of(shown()!));
   const kinds = kindDrafts(store, server.newOp, connection);
-  let draftFiles: Array<{ size: number; chip: Attached; encoded: SessionFile | null }> = [];
+  type DraftFile = { size: number; chip: Attached; encoded: SessionFile | null };
+  /**
+   * The files of each draft in this page, by its kind and work item, as its kept draft is: a start's stay while another work item shows and
+   * go with its kept draft, when it is sent, cancelled or dropped.
+   */
+  const draftFilesBy = new Map<string, DraftFile[]>();
   let draftFileId = 0;
-  let attachmentTarget = kinds.get()?.target;
-  const clearDraftFiles = (): void => {
-    for (const { chip } of draftFiles) if (chip.preview !== null) URL.revokeObjectURL(chip.preview);
-    draftFiles = [];
+  const filesKey = (target: OtherTarget): string => `${target.kind}\n${target.item}`;
+  /** The files of the draft shown; none while the reply shows. */
+  const shownDraftFiles = (): readonly DraftFile[] => ((target) => (target === undefined ? [] : (draftFilesBy.get(filesKey(target)) ?? [])))(kinds.get()?.target);
+  /** Puts `files` as the files of the draft keyed `key`, revoking the previews of those it drops. */
+  const putDraftFiles = (key: string, files: DraftFile[]): void => {
+    for (const { chip } of draftFilesBy.get(key) ?? []) if (chip.preview !== null && !files.some((one) => one.chip === chip)) URL.revokeObjectURL(chip.preview);
+    if (files.length === 0) draftFilesBy.delete(key);
+    else draftFilesBy.set(key, files);
   };
-  kinds.subscribe(() => {
-    const target = kinds.get()?.target;
-    if (target === attachmentTarget) return;
+  const clearDraftFiles = (): void => {
+    for (const key of [...draftFilesBy.keys()]) putDraftFiles(key, []);
+  };
+  // A draft that is no longer kept takes its files with it; checked after the change, as a draft that closes drops its kept draft after it.
+  kinds.subscribe(() =>
+    soon(() => {
+      for (const key of [...draftFilesBy.keys()]) {
+        const [kind, item] = key.split('\n') as [OtherKind, string];
 
-    clearDraftFiles();
-    attachmentTarget = target;
-  });
+        if (keptDraft({ item, kind }) === undefined) putDraftFiles(key, []);
+      }
+    }),
+  );
   const newSession = newSessionDraft(store, server, session, selection, kinds, keyOf);
   const start = startDraft(
     store,
@@ -272,6 +288,7 @@ export function composerFeature(
         editing.changed(typed);
         keep();
       },
+      files: (item) => draftFilesBy.get(filesKey({ item, kind: 'start' }))?.length ?? 0,
     },
     kinds,
   );
@@ -459,10 +476,13 @@ export function composerFeature(
     showError(null);
     box.current?.focus();
   };
+  /** Whether the draft shown takes files now, by its kind's say (`attaches`), and goes with them. */
   const takesDraftFiles = (): boolean => {
     const spec = other();
-    return (spec?.kind === 'new-session' || spec?.kind === 'new-work-item') && spec.off?.(kinds.get()!) == null;
+    return spec !== null && spec.attaches?.(kinds.get()!) === true && spec.off?.(kinds.get()!) == null;
   };
+  /** Whether the draft shown shows its files: while it takes them, and while it holds some it cannot send, so they can be removed. */
+  const showsDraftFiles = (): boolean => takesDraftFiles() || (other() !== null && other()!.off?.(kinds.get()!) == null && shownDraftFiles().length > 0);
   const canAttach = (): boolean => connection.connected() && (takesDraftFiles()
     ? !kinds.frozen()
     : shown() !== null && connection.key() !== null && session.scope() !== null && session.session()?.conversation === 'full' && other() === null);
@@ -473,7 +493,7 @@ export function composerFeature(
     !slice.get().sending &&
     (other() !== null || (!models.busy() && models.ahead()?.blocked !== true)) &&
     (other() !== null
-      ? (!takesDraftFiles() || draftFiles.every(({ encoded }) => encoded !== null)) && kinds.ready(joinWords(text(), slice.get().live), takesDraftFiles() ? draftFiles.length : 0)
+      ? (!takesDraftFiles() || shownDraftFiles().every(({ encoded }) => encoded !== null)) && kinds.ready(joinWords(text(), slice.get().live), showsDraftFiles() ? shownDraftFiles().length : 0)
       : !shownFiles().some((one) => one.path === null) &&
         (models.ahead()?.performs === true || (session.session()?.conversation === 'full' && (text().trim() !== '' || slice.get().live.trim() !== '' || shownFiles().length > 0))));
   /** An interrupt is on its way: Stop takes no press until it settles. */
@@ -574,7 +594,7 @@ export function composerFeature(
           chip: cards.chip(),
           sent,
           menu: list.shown(),
-          files: spec === null ? previewed(shownFiles(), selectedKey(connection.key(), session.scope())) : takesDraftFiles() ? draftFiles.map(({ chip }) => chip) : [],
+          files: spec === null ? previewed(shownFiles(), selectedKey(connection.key(), session.scope())) : showsDraftFiles() ? shownDraftFiles().map(({ chip }) => chip) : [],
           filesReadOnly: spec !== null && kinds.frozen(),
           text: off === null ? typed : '',
           live,
@@ -609,6 +629,9 @@ export function composerFeature(
     }
 
     if (takesDraftFiles()) {
+      const key = filesKey(kinds.get()!.target);
+      const held = (entry: DraftFile): boolean => (draftFilesBy.get(key) ?? []).includes(entry);
+      const draftFiles = [...shownDraftFiles()];
       let size = draftFiles.reduce((sum, entry) => sum + entry.size, 0);
       const refused: string[] = [];
 
@@ -626,23 +649,25 @@ export function composerFeature(
         const image = file.type.startsWith('image/');
         const preview = image && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null;
         const chip = { id: ++draftFileId, name, image, preview, path: name, abort: null };
-        const entry: (typeof draftFiles)[number] = { size: file.size, chip, encoded: null };
+        const entry: DraftFile = { size: file.size, chip, encoded: null };
         draftFiles.push(entry);
         size += file.size;
 
+        // A file still encoding when its draft hides finishes into its draft's files.
         void encodeFile(file).then((encoded) => {
-          if (!draftFiles.includes(entry)) return;
+          if (!held(entry)) return;
           entry.encoded = encoded;
           draw();
         }, (error: unknown) => {
-          if (!draftFiles.includes(entry)) return;
-          if (preview !== null) URL.revokeObjectURL(preview);
-          draftFiles = draftFiles.filter((one) => one !== entry);
+          if (!held(entry)) return;
+          putDraftFiles(key, (draftFilesBy.get(key) ?? []).filter((one) => one !== entry));
           showError(String(error));
           draw();
         });
       }
 
+      putDraftFiles(key, draftFiles);
+      other()?.filesChanged?.();
       if (refused.length > 0) showError(refused.join(' '));
       draw();
       return;
@@ -834,7 +859,7 @@ export function composerFeature(
    */
   const buttonOnly = (): boolean =>
     joinWords(text(), slice.get().live).trim() === '' &&
-    (other() !== null ? other()!.emptyByButton === true && !(takesDraftFiles() && draftFiles.length > 0) : models.ahead()?.performs === true && shownFiles().length === 0);
+    (other() !== null ? other()!.emptyByButton === true && !(takesDraftFiles() && shownDraftFiles().length > 0) : models.ahead()?.performs === true && shownFiles().length === 0);
   /**
    * Sends the box, by Enter, the button or a hold's release alike: as a reply, or through the draft of another kind shown, whose empty box goes
    * only from the button (`button`) where its kind says so.
@@ -854,7 +879,7 @@ export function composerFeature(
       }
 
       // The box takes the work item's own draft once the draft went, while the composer still shows its work item and no other draft.
-      if ((await kinds.send(text(), takesDraftFiles() ? draftFiles.map(({ encoded }) => encoded!) : [])) && shown() === from && other() === null) {
+      if ((await kinds.send(text(), takesDraftFiles() ? shownDraftFiles().map(({ encoded }) => encoded!) : [])) && shown() === from && other() === null) {
         restoreBox();
       }
 
@@ -1303,12 +1328,12 @@ export function composerFeature(
     attach,
     // A chip's remove button drops its file and ends its upload.
     remove: (id) => {
-      if (takesDraftFiles()) {
+      if (showsDraftFiles()) {
         if (kinds.frozen()) return;
-        const entry = draftFiles.find(({ chip }) => chip.id === id);
+        const entry = shownDraftFiles().find(({ chip }) => chip.id === id);
         if (entry === undefined) return;
-        if (entry.chip.preview !== null) URL.revokeObjectURL(entry.chip.preview);
-        draftFiles = draftFiles.filter((one) => one !== entry);
+        putDraftFiles(filesKey(kinds.get()!.target), shownDraftFiles().filter((one) => one !== entry));
+        other()?.filesChanged?.();
       } else if (shown() === null || !files.remove(shown()!, id)) {
         return;
       }
@@ -1650,7 +1675,7 @@ export function composerFeature(
      * which goes then, holds a message, which the operator is asked to discard first; Discard drops it and runs `go`, the choice again.
      */
     mayLeave(go: () => void): boolean {
-      if ((other()?.kind !== 'new-session' && other()?.kind !== 'new-work-item') || kinds.frozen() || (text().trim() === '' && draftFiles.length === 0)) return true;
+      if ((other()?.kind !== 'new-session' && other()?.kind !== 'new-work-item') || kinds.frozen() || (text().trim() === '' && shownDraftFiles().length === 0)) return true;
 
       asking.set(go);
       return false;

@@ -22,6 +22,8 @@ import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { POOL_ACTION } from '@volant/shared/routes/workItemActionRoutes';
 import type { Route } from '@volant/shared/routes/route';
+import { UPLOAD_MS } from '@volant/shared/routes/route';
+import type { SessionFile } from '@volant/shared/routes/newSessionRoutes';
 import type { ListRow } from '../list/listState.js';
 import type { RemoteStarts } from '../list/remoteStarts.js';
 import { byTriage } from '../list/startTargets.js';
@@ -154,6 +156,8 @@ export interface StartDraftOwners {
   readonly fill: (text: string) => void;
   /** Puts `text` in the box of `item`'s start draft while it shows and is editable, keeping the focus where it is. */
   readonly replaceText: (item: string, text: string) => void;
+  /** How many files `item`'s start draft holds; none when left out. */
+  readonly files?: (item: string) => number;
 }
 
 /** Adds the `startDraft` slice to the store and the `start` kind to the composer's drafts. */
@@ -545,6 +549,10 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     if (poolOf(item) === null && !changing(item) && moved(item, row)) {
       return `Your ${filled!.place === HERE ? 'prompt was' : 'guidance was'} written for ${filled!.place === HERE ? 'this environment' : 'another environment'}; this starts ${where(item, row)}.`;
     }
+    // Files are saved where the start runs, so only a start here takes them.
+    if (poolOf(item) === null && !changing(item) && machine !== null && (owners.files?.(item) ?? 0) > 0) {
+      return `Files go only with a start in this environment. Remove them to start ${where(item, row)}.`;
+    }
     if (prompts && !adhoc(row)) {
       const read = readNow(item);
       if (read?.error != null) return read.error;
@@ -555,6 +563,11 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       }
     }
     if ((adhoc(row) || prompts) && (text ?? (slice.get().blank ? '' : '-')).trim() === '') return 'The prompt is empty.';
+    // Files go only to an environment that says it saves them.
+    if (poolOf(item) === null && !changing(item) && (owners.files?.(item) ?? 0) > 0 && readFor(item)?.files !== true) {
+      if (readFor(item) === null) return (slice.get().read?.item === item ? slice.get().read?.error : null) ?? (quietReads ? null : 'Reading how it starts…');
+      return 'This environment does not save files sent with Start. Remove them, or update Volant Code here.';
+    }
     if (gone(item, row) !== null) return gone(item, row);
     if (!empty(choicesOf(item).model) && !takesModel(item, row)) return MODEL_REFUSED(machine!);
     // A start that takes a choice waits for the list of the environment it is for, which shows whether that environment can run it and the
@@ -576,14 +589,14 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
   /** The box's text as Start sends it here: the whole prompt, as shown, so what runs is what the operator saw even when the start queues. */
   const sent = (text: string): RowControl => ({ prompt: text });
 
-  /** Sends Start to the row's own environment with the draft's opId: done, refused with why, or unknown with no answer. */
-  const startHere = async (shown: ShownDraft, row: ListRow, text: string): Promise<DraftOutcome> => {
+  /** Sends Start to the row's own environment with the draft's opId and files: done, refused with why, or unknown with no answer. */
+  const startHere = async (shown: ShownDraft, row: ListRow, text: string, files: SessionFile[]): Promise<DraftOutcome> => {
     const item = shown.target.item;
     const scope = session.scope();
     const choices = choicesOf(item);
     const model = withShownMode(item, row, choices.model);
     const triaged = readFor(item)?.playbook ?? row.playbook;
-    const answer = await server.callRoute(ROW_ACTION, {
+    const answer = await server.callRoute(files.length === 0 ? ROW_ACTION : { ...ROW_ACTION, timeoutMs: UPLOAD_MS }, {
       // A page that moved to another work item meanwhile sends a scope generation the server refuses, so it never starts there.
       scopeGen: scope?.workItemId === row.workItemId ? scope.scopeGen : -1,
       opId: shown.opId,
@@ -593,6 +606,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       ...(choices.playbook === null || choices.playbook === triaged ? {} : { choice: choices.playbook }),
       // The model as chosen: this environment resolves what the work item inherits, as the chip shows it, and Change start… may change it later.
       ...(empty(model) ? {} : { model }),
+      ...(files.length === 0 ? {} : { files }),
     });
 
     return outcomeOf(answer, 'Start did not work.', 'It may have started; its row shows whether it did.');
@@ -687,14 +701,16 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     // Change start… always has Cancel, waiting while its save is on its way; a start, only once it went with no answer, to drop it.
     cancel: (shown, controls) => (shown.target.kind === 'change-start' ? { disabled: shown.phase === 'sending', press: controls.cancel } : shown.phase === 'unknown' ? { disabled: false, press: controls.cancel } : null),
     dictates: true,
+    // Files go with a start here, saved by an environment that says it saves them; Change start… and a pool ticket's start take none.
+    attaches: (shown) => shown.target.kind === 'start' && elsewhere(shown.target.item, rowOf(shown.target.item)) === null && readFor(shown.target.item)?.files === true,
     ready: (shown, text) => problem(shown.target.item, text) === null,
-    async send(shown, text) {
+    async send(shown, text, _dictated, files) {
       const row = rowOf(shown.target.item);
 
       going = null;
       if (row === null) return { refused: 'This work item is not in the list.' };
 
-      const outcome = await (elsewhere(shown.target.item, row) === null ? startHere(shown, row, text) : startThere(shown, row, text));
+      const outcome = await (elsewhere(shown.target.item, row) === null ? startHere(shown, row, text, files) : startThere(shown, row, text));
 
       if ('done' in outcome) {
         // A start's choices apply to it alone; no Start shows for it until its row stops offering one.
@@ -708,6 +724,10 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       return outcome;
     },
     dropsOnLeave: false,
+    // A file added or removed drops a press of Start waiting for its reads, as typing does.
+    filesChanged: () => {
+      going = null;
+    },
     typed: (text) => {
       // Typing drops a Replace still waiting for its prompt, and a press of Start waiting for its reads.
       if (!filling) {
@@ -759,6 +779,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
   const other = (kind: 'change-start' | 'pool-start'): DraftKindSpec => ({
     ...spec,
     kind,
+    attaches: () => false,
     // A pool ticket's prompt is filled once it is picked, which no read shows before.
     placeholder: () => (kind === 'pool-start' ? 'The prompt is filled at start. Guidance (optional)' : 'Guidance for the session (optional)'),
     label: 'Guidance',
@@ -1124,13 +1145,13 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       return row === null ? undefined : offersStart(row) && !started.has(item) ? 'start' : null;
     },
     /**
-     * Whether a work item's start draft differs from what a press of Start alone sends: a chip set, or kept text other than an ad-hoc work
+     * Whether a work item's start draft differs from what a press of Start alone sends: a chip set, files attached, or kept text other than an ad-hoc work
      * item's prompt or than the prompt last filled, as an edited, cleared or guidance-holding box; `adhocPrompt` is its row's.
      */
     changed(item: string, adhocPrompt: string | undefined): boolean {
       const kept = keptDraft({ item, kind: 'start' });
 
-      if (slice.get().choices.has(item)) return true;
+      if (slice.get().choices.has(item) || (owners.files?.(item) ?? 0) > 0) return true;
       if (kept === undefined) return false;
       if (adhocPrompt !== undefined) return kept.text.trim() !== adhocPrompt.trim();
 

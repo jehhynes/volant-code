@@ -576,6 +576,113 @@ describe("a not-started work item's start draft", () => {
     page.close();
   });
 
+  /** Pastes an image into the composer's box; answers whether the page took it as a file. */
+  const paste = async (): Promise<boolean> => {
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+
+    Object.defineProperty(event, 'clipboardData', { value: { files: [new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'image.png', { type: 'image/png' })], types: ['Files'] } });
+    act(() => void box().dispatchEvent(event));
+    await flush();
+    return event.defaultPrevented;
+  };
+  const attached = () => [...root.querySelectorAll('#composer .attachment-name')].map((one) => one.textContent);
+
+  it('attaches a pasted image to a start in this environment and sends it with Start, once the environment says it saves files', async () => {
+    const { page, source } = start();
+
+    pending = { files: true };
+    await open(source);
+    expect(root.querySelector('#composer .attach')!.hasAttribute('disabled')).toBe(false);
+    expect(await paste()).toBe(true);
+    expect(attached()).toEqual(['image.png']);
+    await vi.waitFor(() => expect(button().disabled).toBe(false));
+    await enter();
+    expect(starts()).toEqual([{ pageKey: 'pk', scopeGen: 3, opId: expect.any(String), workItemId: 1, id: 'start', prompt: 'Build #1.\nPlan first.', files: [{ name: 'image.png', base64: 'iVBORw==' }] }]);
+    expect(attached()).toEqual([]);
+    page.close();
+  });
+
+  it('holds Start while its files would not be saved, as after a read without `files`, and takes at most 10 files', async () => {
+    const { page, source } = start();
+
+    pending = { files: true };
+    await open(source);
+    await paste();
+    pending = {};
+    await playbook('dev:fix');
+    await vi.waitFor(() => expect(box().value).toBe('Fix #1.\nSee the trace.'));
+    expect([button().disabled, root.querySelector('#note .start-note')?.textContent, attached()]).toEqual([true, 'This environment does not save files sent with Start. Remove them, or update Volant Code here.', ['image.png']]);
+    await click('#composer .attachment-remove');
+    expect(button().disabled).toBe(false);
+
+    pending = { files: true };
+    await playbook('dev:build');
+    for (let at = 0; at < 11; at++) await paste();
+    expect(attached()).toHaveLength(10);
+    expect(root.textContent).toContain('A message takes at most 10 files.');
+    page.close();
+  });
+
+  it('takes no file from an environment that does not say it saves them', async () => {
+    const { page, source } = start();
+
+    await open(source);
+    expect([root.querySelector('#composer .attach')!.hasAttribute('disabled'), await paste(), attached()]).toEqual([true, false, []]);
+    page.close();
+  });
+
+  it("keeps a start's files while another work item shows, and its header Start then shows the composer instead of starting", async () => {
+    window.innerWidth = 1440;
+    history.replaceState(null, '', '#w=1');
+
+    const { page, source } = start();
+    const other = { ...scope, scopeGen: 4, workItemId: 2, title: 'Item 2', workItem: { ...scope.workItem, workItemId: 2, title: 'Item 2' } };
+
+    pending = { files: true };
+    source.emit('hello', { key: 'pk', groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [START], main: 'start' }), listRow(2, { actions: [START], main: 'start' })])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await flush();
+    await paste();
+    expect(attached()).toEqual(['image.png']);
+    source.emit('scope', { scope: other });
+    await flush();
+    expect(attached()).toEqual([]);
+    source.emit('scope', { scope: { ...scope, scopeGen: 5 } });
+    await flush();
+    expect(attached()).toEqual(['image.png']);
+
+    // A file alone is a change: out of view, the header's Start shows the composer rather than start unseen.
+    await click('#detail .panel-max');
+    expect(root.querySelector('.row-main')?.textContent).toBe('Start…');
+    await click('.row-main');
+    expect(starts()).toEqual([]);
+    page.close();
+  });
+
+  it('keeps Start off with the empty-prompt note while the box holds only files', async () => {
+    const { page, source } = start();
+
+    pending = { files: true };
+    await open(source, { playbook: 'ad-hoc', standIn: true, adhocPrompt: 'Write hello.txt' });
+    await type('');
+    await paste();
+    await enter();
+    expect([starts(), button().disabled, root.querySelector('#note .start-note')?.textContent, attached()]).toEqual([[], true, 'The prompt is empty.', ['image.png']]);
+    page.close();
+  });
+
+  it('takes no file in Change start…', async () => {
+    const { page, source } = start();
+    const CHANGE = { id: 'change-start', label: 'Change start…', icon: 'edit', group: 'work' as const, form: null };
+
+    pending = { files: true, guidance: 'Be brief.' };
+    source.emit('hello', { key: 'pk', groups: [listGroup('queued', [listRow(1, { title: 'Fix it', actions: [CHANGE] })])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await flush();
+    await click('.conversation-head .actions, [data-action="actions"]');
+    await click('.actions-menu [data-id="change-start"]');
+    expect([root.querySelector('#composer .attach')!.hasAttribute('disabled'), await paste(), attached()]).toEqual([true, false, []]);
+    page.close();
+  });
+
   it("opens Change start… on a queued work item seeded with its pending choices, and saves every choice whole, a cleared guidance among them; a refusal stays with why", async () => {
     const { page, source } = start();
     const CHANGE = { id: 'change-start', label: 'Change start…', icon: 'edit', group: 'work' as const, form: null };

@@ -358,6 +358,46 @@ describe('a page that reaches two environments', () => {
       page.close();
     });
 
+    it('holds files attached to a start here when the start moves to another environment, which takes none, until they are removed', async () => {
+      answer = (url) => (url.endsWith('/start-draft') ? Promise.resolve({ status: 200, body: { playbook: 'dev:build', playbooks: [{ name: 'dev:build', runAs: { harness: 'claude' } }], own: null, mode: null, prompt: 'Build the change.', files: true } }) : undefined);
+
+      const { page, own, laptop } = await start();
+      const box = () => root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
+      const send = () => root.querySelector<HTMLButtonElement>('#composer .send')!;
+      const attached = () => [...root.querySelectorAll('#composer .attachment-name')].map((one) => one.textContent);
+      const { workedIn: _laptop, ...here } = waiting;
+      const paste = () => {
+        const event = new Event('paste', { bubbles: true, cancelable: true });
+
+        Object.defineProperty(event, 'clipboardData', { value: { files: [new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'image.png', { type: 'image/png' })], types: ['Files'] } });
+        act(() => void box().dispatchEvent(event));
+        return event.defaultPrevented;
+      };
+
+      act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('unstarted', [here])], header: managed('env-a'), scope: null }));
+      act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [], header: managed('env-a'), scope: null }));
+      await rendered();
+      await click('#list .row[data-row="item:1"]');
+      await shows(own, 'Fix the cache');
+      await vi.waitFor(() => expect(box().value).toBe('Build the change.'));
+      expect(paste()).toBe(true);
+      await rendered();
+      expect(attached()).toEqual(['image.png']);
+
+      // Moved to the laptop by itself: the files stay in view, the box takes no more, and Start waits until they are removed.
+      act(() => own.emit('list', { groups: [listGroup('unstarted', [waiting])] }));
+      await rendered();
+      expect([attached(), root.querySelector('#composer .attach')!.hasAttribute('disabled'), send().disabled, root.querySelector('#note .start-note .session-note-text')?.textContent]).toEqual([
+        ['image.png'],
+        true,
+        true,
+        'Files go only with a start in this environment. Remove them to start on laptop.',
+      ]);
+      await click('#composer .attachment-remove');
+      expect([attached(), send().disabled]).toEqual([[], false]);
+      page.close();
+    });
+
     it('chooses the environment in the Environment chip, reads its harnesses, and sends the model choice to one that takes it', async () => {
       const shown = (id: string, harness: string, label: string) => ({ harness, id, label, coding: null, efforts: ['low', 'high'], defaultEffort: 'high', speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' });
       const claude = { id: 'claude', label: 'Claude', icon: 'claude' };
