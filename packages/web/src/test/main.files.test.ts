@@ -191,7 +191,8 @@ describe('the page in use', () => {
     expect([...windowHead.children].map((node) => node.className)).toEqual(['file-icon seti-1 artifact-type', 'artifact-title', 'artifact-age']);
     expect(windowHead.firstElementChild!.getAttribute('aria-label')).toBe('Markdown document');
     expect(openedPage.querySelector('style')!.textContent).toContain(`src:url('${location.origin}/page/seti.woff')`);
-    expect(time.getAttribute('title')).toBe(time.textContent);
+    // The full time is its text, so no tooltip repeats it.
+    expect(time.hasAttribute('title')).toBe(false);
     expect(time.textContent).toMatch(/^\d{4}-\d{2}-\d{2} /);
     // Its pictures and links name the server in full, since a blob: document has no base for the page's paths.
     expect(html).toContain(`src="${location.origin}/v1/conversation/artifact/pk/chat/plan/pic.png?v=4000"`);

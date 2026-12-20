@@ -13,7 +13,7 @@ import { menuPlace } from '../shell/menuPlace.js';
 import { commentFieldId } from './cardDictation.js';
 import type { CardDictationState } from './cardDictation.js';
 import { composerMax } from './composer.js';
-import { answerBrief, cardLater, draftAnswers, questionBrief, sendLabel, withoutMultiAsk } from './questionDisplay.js';
+import { answerBrief, cardLater, draftAnswers, questionBrief, questionLeftOut, sendLabel, withoutMultiAsk } from './questionDisplay.js';
 import { cardSteps, currentStep, picked, plain } from '@volant/shared/conversation/questions';
 import type { CardDraft, LedgerCard, LedgerQuestion } from '@volant/shared/routes/questionRoutes';
 import { renderCardText, renderInline } from '../markdown/markdown.js';
@@ -138,7 +138,7 @@ function allAnswered(card: LedgerCard): boolean {
 
 /**
  * The settled questions as rows, each with its state's icon: the question's short form (`questionBrief`), then the chosen labels on the same
- * line, or struck through when withdrawn or replaced with its state's note under it; the whole question in its tooltip.
+ * line, or struck through when withdrawn or replaced with its state's note under it; the whole question in its tooltip when the brief leaves part of it out.
  */
 function SettledRows({ rows }: { rows: readonly LedgerQuestion[] }) {
   if (rows.length === 0) {
@@ -150,7 +150,6 @@ function SettledRows({ rows }: { rows: readonly LedgerQuestion[] }) {
       {rows.map((one) => {
         const [name, icon] = one.answer?.sending === true ? ['Sending…', 'sync'] : STATE[one.state];
         const struck = one.state === 'withdrawn' || one.state === 'replaced';
-        const whole = plain(one.question.text).replace(/\s+/g, ' ');
         const brief = questionBrief(one.question);
         const answered = one.state === 'answered';
 
@@ -160,7 +159,7 @@ function SettledRows({ rows }: { rows: readonly LedgerQuestion[] }) {
               <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
               <span class="qc-sr">{name}</span>
             </span>
-            <span class="qc-row-main" data-tip={whole}>
+            <span class="qc-row-main" data-tip={questionLeftOut(one.question) ?? undefined}>
               <MarkdownBody tag="span" class={`qc-row-question${struck ? ' qc-struck' : ''}`} webLinks={false}>{trusted(renderInline(answered ? briefLead(brief) : brief))}</MarkdownBody>
               {answered ? ' ' : null}
               <span class="qc-row-detail">

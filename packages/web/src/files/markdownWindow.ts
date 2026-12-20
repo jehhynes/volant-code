@@ -94,9 +94,12 @@ export function openMarkdownWindow(button: HTMLElement): void {
   head.append(...(icon === undefined ? [] : [icon]), title, ...(time === undefined ? [] : [time]));
   view.append(head, page.importNode(copy, true));
   page.body.append(view);
-  // The window runs none of the page's scripts, so its tooltips are the browser's.
+  // The window runs none of the page's scripts, so its tooltips are the browser's, which cannot tell whether their text is cut off: a tip that
+  // only repeats its element's text, such as the time above or a path link named by its path, is left out.
+  const words = (text: string | null): string => (text ?? '').replace(/\s+/g, ' ').trim();
+
   for (const one of page.querySelectorAll<HTMLElement>('[data-tip]')) {
-    one.title = one.dataset['tip']!;
+    if (words(one.dataset['tip']!) !== words(one.textContent)) one.title = one.dataset['tip']!;
     one.removeAttribute('data-tip');
   }
 

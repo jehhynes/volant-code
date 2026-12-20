@@ -54,7 +54,7 @@ export function AheadBehind({ row }: { row: { branch: string | null; upstream: s
 
   if (row.upstream === null) {
     return (
-      <span class="ab" data-tip="This branch has no upstream">
+      <span class="ab">
         no upstream
       </span>
     );

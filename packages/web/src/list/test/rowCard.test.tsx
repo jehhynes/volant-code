@@ -88,6 +88,9 @@ describe("a list row's card", () => {
   it('says a detail its tooltip repeats once: the tooltip line holding its words takes its place with its age, the rest follow', () => {
     // An approval summary whose tooltip repeats it before the last state.
     expect(detailLines({ text: 'Post the review, approve · 2h', title: 'Post the review, approve\nLast state: 5 of 5 checked', tone: null })).toEqual(['Post the review, approve · 2h', 'Last state: 5 of 5 checked']);
+    // An uncut approval summary, whose tooltip holds only the last state, even when the state holds the summary's words.
+    expect(detailLines({ text: 'Post the review · 2h', title: 'Last state: 5 of 5 checked', tone: null })).toEqual(['Post the review · 2h', 'Last state: 5 of 5 checked']);
+    expect(detailLines({ text: 'drafting · 2h', title: 'Last state: drafting tests', tone: null })).toEqual(['drafting · 2h', 'Last state: drafting tests']);
     // A cut one, and a state from an earlier session, which its tooltip names.
     expect(detailLines({ text: 'Writing the coupon…  · 2m', title: 'Writing the coupon rounding test\nLast state: drafting', tone: null })).toEqual(['Writing the coupon rounding test  · 2m', 'Last state: drafting']);
     expect(detailLines({ text: 'fixing tests · 1m', title: 'Last state: fixing tests', tone: 'dim' })).toEqual(['Last state: fixing tests · 1m', null]);

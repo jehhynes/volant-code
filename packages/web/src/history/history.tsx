@@ -395,7 +395,7 @@ function Entry({ entry, pinned, local }: { entry: HistoryEntry; pinned: boolean;
           <span class="hist-words">{text}</span>
           {entry.stage && !pinned ? <span class="hist-tag">stage report</span> : null}
           {entry.shortId === null || text.includes(entry.shortId) ? null : (
-            <span class="hist-sid" data-tip={`Session ${entry.shortId}`}>
+            <span class="hist-sid">
               {entry.shortId}
             </span>
           )}

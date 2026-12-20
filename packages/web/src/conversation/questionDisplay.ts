@@ -133,6 +133,18 @@ export function questionBrief(question: Question): string {
   return sentences.length < 2 ? question.text : (sentences.filter((one) => /\?["'`*_)]*$/.test(one)).at(-1) ?? question.text);
 }
 
+/**
+ * The whole question for the tooltip of a row that names it by `questionBrief`, in plain text; null when the brief already says all of it,
+ * apart from its closing punctuation, which `briefLead` may turn into a colon.
+ */
+export function questionLeftOut(question: Question): string | null {
+  const words = (text: string): string => plain(text).replace(/\s+/g, ' ').trim();
+  const bare = (text: string): string => text.replace(/[.:?!]+$/, '');
+  const whole = words(question.text);
+
+  return bare(words(questionBrief(question))) === bare(whole) ? null : whole;
+}
+
 /** What an answer chose, as the answered rows and the Answers bubble show it: the chosen labels without their letters, then "Comment: text". */
 export function answerBrief(question: Question, letters: readonly string[], other: string, dismissed = false): string {
   if (dismissed) {

@@ -378,6 +378,8 @@ describe('the Answers bubble (design § 4)', () => {
     expect(drawBubble('[answers]\n- gone-one: Which? → B) Two; Comment: Step A', []).querySelector('.answers-answer')?.textContent).toBe('Two; Comment: Step A');
     expect(drawBubble('[answers]\n- gone-one: Which? → Comment: mine', []).querySelector('.answers-answer')?.textContent).toBe('Comment: mine');
     expect(view.querySelector('.answers-line')?.getAttribute('data-tip')).toBe('Register on save, or after its connection check?');
+    // A line that shows its whole question repeats it in no tooltip.
+    expect([...view.querySelectorAll('.answers-line')].map((line) => line.getAttribute('data-tip'))).toEqual(['Register on save, or after its connection check?', null, null, null]);
     expect(view.querySelector('.answers-head .answers-link')?.getAttribute('data-target-card')).toBe('reply:r1');
     const actions = noActions();
 

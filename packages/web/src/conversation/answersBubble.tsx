@@ -4,7 +4,7 @@
  */
 import { plain } from '@volant/shared/conversation/questions';
 import type { LedgerQuestion } from '@volant/shared/routes/questionRoutes';
-import { answerBrief, questionBrief } from './questionDisplay.js';
+import { answerBrief, questionBrief, questionLeftOut } from './questionDisplay.js';
 import { briefLead, CardActionsContext } from './questionCard.js';
 
 /** Whether a message's text is an answer message the server wrote, or one typed in its shape. */
@@ -43,7 +43,7 @@ export function AnswersBubble({ text, answered }: { text: string; answered: read
       const answer = dismissed ? 'Skipped' : one?.answer == null ? picks.replace(/(^|; )[A-H]\) /g, '$1') + (other === -1 ? '' : said.slice(other)) : answerBrief(one.question, one.answer.letters, one.answer.other);
 
       return (
-        <div class="answers-line" data-tip={asked ?? undefined}>
+        <div class="answers-line" data-tip={one === undefined ? undefined : (questionLeftOut(one.question) ?? undefined)}>
           <span class="answers-question">{answer === '' ? question : briefLead(question)}</span>
           {answer === '' ? null : ' '}
           {answer === '' ? null : <span class={dismissed ? 'answers-dismissed' : 'answers-answer'}>{answer}</span>}

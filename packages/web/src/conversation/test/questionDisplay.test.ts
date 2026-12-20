@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BATCH, cardSteps, currentStep, parseQuestions, questionLedger } from '@volant/shared/conversation/questions';
 import type { LedgerItem } from '@volant/shared/conversation/questions';
-import { answerBrief, draftAnswers, moveStep, pickLetter, questionBrief, questionSegments, sendLabel, setComment, withoutEndingQuestions, withQuestionIds, withoutMultiAsk, withoutSlugs } from '../questionDisplay.js';
+import { answerBrief, draftAnswers, moveStep, pickLetter, questionBrief, questionLeftOut, questionSegments, sendLabel, setComment, withoutEndingQuestions, withQuestionIds, withoutMultiAsk, withoutSlugs } from '../questionDisplay.js';
 
 /** The shape the new rules ask for: ids, topics, context and options with descriptions. */
 const NEW = [
@@ -124,6 +124,15 @@ describe('the short forms the answered rows and the Answers bubble show', () => 
     expect(questionBrief(topic!)).toBe('Port');
     expect(questionBrief(asks!)).toBe('Register after the check instead?');
     expect(questionBrief(plainText!)).toBe('The page has no menu.');
+  });
+
+  it('gives the whole question for the tooltip only when the short form leaves part of it out', () => {
+    const [shown, styled] = parseQuestions(['1. Messages after a remote new work item: what may it message there without another Allow? {#remote-messages}', '   - A) Just the session', '   - B) Any', '2. Keep **the** `cache`? {#keep-cache}', '   - A) Yes', '   - B) No'].join('\n'));
+
+    expect(questionLeftOut(topic!)).toBe('Which port?');
+    expect(questionLeftOut(asks!)).toBe('Today it registers at once. Register after the check instead?');
+    // The whole text as the brief, whether it ends in a period the row turns into a colon or in Markdown the row renders.
+    expect([questionLeftOut(plainText!), questionLeftOut(shown!), questionLeftOut(styled!)]).toEqual([null, null, null]);
   });
 
   it('gives the chosen labels without letters or Markdown, then the comment, or the dismissal', () => {

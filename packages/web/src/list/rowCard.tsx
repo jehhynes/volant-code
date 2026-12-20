@@ -38,7 +38,8 @@ export interface RowCardContext {
 /**
  * A detail's text in full, each fact once. Its title, written for a tooltip, may repeat the text: the title's lines that hold the text's words
  * (the whole, then without each ` · ` part from the end, such as an age, then before a cut) take the text's place, keeping what follows those
- * words unless they say it already, and the title's other lines follow; a title that holds none follows whole.
+ * words unless they say it already, and the title's other lines follow; a title that holds none follows whole. An approval summary (no tone)
+ * is never its "Last state: …" line, which may hold the same words; an earlier session's state (dim) is, and says so.
  */
 export function detailLines(detail: ListRow['details'][number]): [string, string | null] {
   const { text, title } = detail;
@@ -50,9 +51,9 @@ export function detailLines(detail: ListRow['details'][number]): [string, string
 
   for (const { lead, after } of leads) {
     const at = lead === '' ? -1 : title.indexOf(lead);
+    const start = title.lastIndexOf('\n', at) + 1;
 
-    if (at !== -1) {
-      const start = title.lastIndexOf('\n', at) + 1;
+    if (at !== -1 && !(detail.tone === null && title.startsWith('Last state: ', start))) {
       const end = title.indexOf('\n', at + lead.length);
       const said = title.slice(start, end === -1 ? undefined : end);
       const rest = [title.slice(0, Math.max(0, start - 1)), end === -1 ? '' : title.slice(end + 1)].filter((one) => one !== '').join('\n');

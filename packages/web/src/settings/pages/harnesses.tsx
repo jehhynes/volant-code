@@ -322,7 +322,7 @@ export function HarnessCard({ state, section, view, on, compact }: { state: Edit
         </span>
       )}
       {version === null || status === 'off' || status === 'not-found' ? null : <span class="settings-harness-version">{version}</span>}
-      {errors ? <span class="settings-harness-error-mark" data-tip="A setting has an error">Error in its settings</span> : null}
+      {errors ? <span class="settings-harness-error-mark">Error in its settings</span> : null}
     </>
   );
 

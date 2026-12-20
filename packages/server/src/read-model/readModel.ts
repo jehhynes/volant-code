@@ -518,7 +518,10 @@ function progress(item: WorkItemView, now: number): RowText[] {
     const whole = summary.charAt(0).toUpperCase() + summary.slice(1);
     const { text, full } = clip(whole, CAPS.approval);
 
-    return [{ text: `${text} · ${age(item.statusAt, now)}`, title: state === null ? full : `${whole}\nLast state: ${state.headline}`, tone: null }];
+    // The summary only when it was cut, so the tooltip never repeats it.
+    const lines = [full, state === null ? null : `Last state: ${state.headline}`].filter((line) => line !== null);
+
+    return [{ text: `${text} · ${age(item.statusAt, now)}`, title: lines.length === 0 ? null : lines.join('\n'), tone: null }];
   }
 
   const stale = staleSince(item, now);
