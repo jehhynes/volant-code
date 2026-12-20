@@ -1,9 +1,7 @@
 // The routes that make new sessions or read folders for them: the New session form's folders, its new session or task, a schedule
 // run now, and New session in this work item….
-import { mentionOf } from '@volant/shared/fileMention';
-import { rmSync } from 'node:fs';
-import { writeUpload } from '../conversation/uploads.js';
-import { FOLDERS, MAX_SESSION_FILE_BYTES, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
+import { AttachmentError, firstMessageFiles } from './firstMessageFiles.js';
+import { FOLDERS, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import type { NewSessionMade, SessionFile } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import { pageClosed } from '../access/pageScopes.js';
@@ -87,45 +85,6 @@ function keep<T>(answers: Map<string, T>, key: string, answer: T): void {
   for (const old of [...answers.keys()].slice(0, -KEPT)) {
     answers.delete(old);
   }
-}
-
-class AttachmentError extends Error {}
-
-function firstMessageFiles(files: SessionFile[], text: string, now: number, dir?: string) {
-  const paths: string[] = [];
-  return {
-    prompt(workItemId: number): string {
-      const decoded = files.map(({ name, base64 }) => {
-        const bytes = Buffer.from(base64, 'base64');
-        if (bytes.toString('base64') !== base64) throw new AttachmentError(`${name} is not a valid attachment.`);
-        return { name, bytes };
-      });
-
-      if (decoded.reduce((size, file) => size + file.bytes.length, 0) > MAX_SESSION_FILE_BYTES) {
-        throw new AttachmentError('Files in the first message must total at most 10 MB.');
-      }
-
-      const mentions = decoded.map(({ name, bytes }) => {
-        let saved: ReturnType<typeof writeUpload>;
-        try {
-          saved = writeUpload(name, bytes, now, workItemId, dir);
-        } catch (error) {
-          throw new AttachmentError(`${name} was not saved: ${(error as Error).message}`);
-        }
-
-        if ('error' in saved) throw new AttachmentError(saved.error);
-        paths.push(saved.path);
-        const mention = mentionOf(saved.path.replaceAll('\\', '/'));
-        if (mention === null) throw new AttachmentError(`${name} could not be attached because its path contains quotes or line breaks.`);
-        return mention;
-      });
-
-      return [text.trimEnd(), ...mentions].filter(Boolean).join(' ');
-    },
-    discard(): void {
-      for (const path of paths) rmSync(path, { force: true });
-    },
-  };
 }
 
 export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {

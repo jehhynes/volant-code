@@ -2163,6 +2163,13 @@ describe('the web page routes', () => {
     expect([malformed.status, JSON.parse(malformed.body)]).toEqual([400, { error: 'Expected {pageKey, scopeGen, opId, text, harness?, model?, modelRef?, effort?, speed?, mode?, permissionMode?, files?}.', code: 'invalid-input' }]);
     expect(posted).toEqual([]);
 
+    // Start's files pass the 1 MiB default body limit, as New session's do.
+    const start = { scopeGen: 3, opId: 's1', workItemId: 7, id: 'start', prompt: 'Look', files: [{ name: 'shot.png', base64: Buffer.alloc(1536 * 1024).toString('base64') }] };
+
+    expect((await post(ROW_ACTION.path, ada, { pageKey: 'page-1', ...start })).status).toBe(200);
+    expect(posted.splice(0)).toEqual([start]);
+    contexts.splice(0);
+
     // Ben's own page key reaches the handler, which has no folder for it.
     expect(JSON.parse((await send(http.port, 'GET', `${PICKER_FILES.path}?pageKey=page-2&q=a`, { Cookie: ben })).body)).toEqual({ error: 'This page has no conversation folder to list files from.' });
     expect(contexts.splice(0)).toEqual([{ key: 'page-2', remote: false }]);
@@ -2403,7 +2410,7 @@ describe('the web page routes', () => {
     }
 
     const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
-    const action = 'Expected {pageKey, scopeGen, opId, workItemId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?, mode?, prompt?}.';
+    const action = 'Expected {pageKey, scopeGen, opId, workItemId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?, mode?, prompt?, files?}.';
     const pool = 'Expected {pageKey, opId, ticketId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?, mode?, prompt?}.';
     const command = 'Expected {pageKey, scopeGen, opId, workItemId}.';
     const open = 'Expected {pageKey, opId, workItemId or ticketId, url}.';

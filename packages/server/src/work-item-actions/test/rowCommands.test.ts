@@ -4,7 +4,9 @@ import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@volant/shared/r
 import type { ControlName, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
 import { declared } from '../../routes/test/declared.js';
-import { useTempDir, WINDOWS, stored, world } from '../../conversation/test/conversationFixtures.js';
+import { dir, useTempDir, WINDOWS, stored, world } from '../../conversation/test/conversationFixtures.js';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { uploadFolder } from '../../conversation/uploads.js';
 import { RowCommands, workItemActionRoutes } from '../rowCommands.js';
 import type { Route } from '@volant/shared/routes/route';
 import type { RowTarget } from '../../read-model/rowTarget.js';
@@ -27,7 +29,11 @@ describe("the web page's row commands in the window scope rule", () => {
     const routes = workItemActionRoutes(new RowCommands({
       rowAction: (workItemId, name, snooze) => {
         actions.push([workItemId, name, snooze]);
-        return 'id' in name && name.id === 'approve' ? { error: 'This work item can no longer do that.', code: 'not-offered' } : null;
+        return 'id' in name && (name.id === 'approve' || snooze.prompt?.startsWith('Refuse') === true) ? { error: 'This work item can no longer do that.', code: 'not-offered' } : null;
+      },
+      now: () => Date.UTC(2026, 11, 20, 9, 30),
+      get uploadDir() {
+        return dir;
       },
       rowCommand: async (workItemId) => {
         commands.push(workItemId);
@@ -81,6 +87,45 @@ describe("the web page's row commands in the window scope rule", () => {
       [3, { id: 'approve' }, {}],
       [3, { id: 'comment' }, { text: 'Asked Ana', choice: null }],
     ]);
+  });
+
+  it("saves Start's files under the work item and appends their mentions to its prompt, deleting them when the start is refused", async () => {
+    const { scopes, rows, openPage, actions } = setup();
+    const page = openPage();
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==', 'base64');
+    const shot = { name: 'shot.png', base64: png.toString('base64') };
+    const saved = () => (existsSync(uploadFolder(3, dir)) ? readdirSync(uploadFolder(3, dir)) : []);
+
+    scopes.select(page.key, 3);
+    expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, id: 'start', prompt: 'Fix the layout', files: [shot] })).toEqual({ status: 200, body: { done: true } });
+
+    const [, , sent] = actions.splice(0)[0]!;
+    const path = sent.prompt!.replace(/^Fix the layout @"?|"$/g, '');
+
+    expect(sent.prompt).toMatch(/^Fix the layout @"?.*\.png"?$/);
+    expect(path.startsWith(uploadFolder(3, dir).replaceAll('\\', '/') + '/')).toBe(true);
+    expect(readFileSync(path)).toEqual(png);
+    // A repeated opId answers the first result and saves nothing more.
+    expect((await rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, id: 'start', prompt: 'Fix the layout', files: [shot] })).status).toBe(200);
+    expect([actions.length, saved().length]).toEqual([0, 1]);
+
+    // A refused start leaves no file of its own.
+    expect((await rows.rowAction(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, id: 'start', prompt: 'Refuse it', files: [shot] })).status).toBe(409);
+    expect(saved()).toHaveLength(1);
+
+    // A file not saved leaves none of the others: the second is not a PNG.
+    expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'c', workItemId: 3, id: 'start', prompt: 'Two', files: [shot, { name: 'fake.png', base64: Buffer.from('text').toString('base64') }] })).toEqual({ status: 400, body: { error: 'fake.png is not a PNG, JPEG, GIF or WebP image.' } });
+    expect(saved()).toHaveLength(1);
+
+    // More than 10 files are refused before anything is saved.
+    expect((await rows.rowAction(page.key, { scopeGen: 1, opId: 'f', workItemId: 3, id: 'start', prompt: 'Many', files: Array.from({ length: 11 }, () => shot) })).status).toBe(400);
+    expect(saved()).toHaveLength(1);
+
+    // Files go only with Start, and only with a prompt.
+    expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'd', workItemId: 3, id: 'snooze', until: 5, files: [shot] })).toEqual({ status: 400, body: { error: 'Only Start takes files.' } });
+    expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'e', workItemId: 3, id: 'start', files: [shot] })).toEqual({ status: 400, body: { error: 'Files go with a prompt.' } });
+    expect(actions.splice(0).map(([, name, extra]) => [name.id, extra.prompt])).toEqual([['start', expect.stringMatching(/^Refuse it @/)]]);
+    expect(saved()).toHaveLength(1);
   });
 
   it("runs Open in VS Code only on the page's selected work item, for its scope generation, once per opId", async () => {

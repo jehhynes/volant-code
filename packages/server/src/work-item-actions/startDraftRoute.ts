@@ -85,7 +85,7 @@ export function startDraftRoutes(deps: StartDraftDeps): RouteHandler[] {
     handleWorkItemRoute(START_DRAFT, async ({ playbook }, { workItemId }) => {
       const draft = startDraft(deps, workItemId, playbook);
 
-      return 'refused' in draft ? { status: 409, body: { error: draft.refused } } : { status: 200, body: draft };
+      return 'refused' in draft ? { status: 409, body: { error: draft.refused } } : { status: 200, body: { ...draft, files: true as const } };
     }),
   ];
 }

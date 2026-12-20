@@ -120,7 +120,8 @@ export interface SessionFile {
   base64: string;
 }
 
-const sessionFilesSchema: Schema<SessionFile[]> = {
+/** Files sent with a first message: at most 10, together at most 10 MB. */
+export const sessionFilesSchema: Schema<SessionFile[]> = {
   parse(value) {
     if (!Array.isArray(value) || value.length > MAX_SESSION_FILES) return { error: 'A message takes at most 10 files.' };
 

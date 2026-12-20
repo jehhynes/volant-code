@@ -23,6 +23,7 @@ import type { ScopeSource, WorkItemScope } from '../access/pageScopes.js';
 import { deviceRoutes } from '../access/deviceRoutes.js';
 import { pairPage, refuseSignedOut, signInPage } from '../access/pageSignIn.js';
 import { NEW_SESSION, PAGE_SESSION, SESSION_FILE_BODY_LIMIT } from '@volant/shared/routes/newSessionRoutes';
+import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
 import { failed, json, jsonCompressed, queryOf, readJson, refuseHeld } from './jsonReplies.js';
 import { PageStreams } from './pageStreams.js';
 import { handleRoute, handleStream, handleWorkItemStream } from './routeHandler.js';
@@ -128,6 +129,8 @@ const CONTROL_CONTEXT: RouteContext = { key: '', remote: false };
  * How often each stream hears from the server: a comment, or for a web page's stream a `tick` event, which its watchdog sees.
  */
 const HEARTBEAT_MS = 15_000;
+/** The routes whose body may carry a first message's files: New session, New session in this work item… and Start. */
+const FILE_ROUTES = new Set([NEW_SESSION.path, PAGE_SESSION.path, ROW_ACTION.path]);
 /** How long the page's fixed port is tried again while taken. */
 const PAGE_PORT_WAIT_MS = 3_000;
 /** The answer to a preflight of another environment's page in this tailnet. */
@@ -545,7 +548,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         }
       }
     } else {
-      readJson(request, false, declared.route.path === NEW_SESSION.path || declared.route.path === PAGE_SESSION.path ? SESSION_FILE_BODY_LIMIT : undefined).then(
+      readJson(request, false, FILE_ROUTES.has(declared.route.path) ? SESSION_FILE_BODY_LIMIT : undefined).then(
         (body) => {
           const key = (body as { pageKey?: unknown } | null)?.pageKey;
           const now = stillAllowed() ? keyRefusal(key) : DEVICE_GONE;

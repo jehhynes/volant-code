@@ -2,6 +2,7 @@
 // link opened in the default browser.
 import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowOpen } from '@volant/shared/routes/workItemActionRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
+import { AttachmentError, firstMessageFiles } from '../new-session/firstMessageFiles.js';
 import type { RowTarget } from '../read-model/rowTarget.js';
 import type { Why } from '../routes/commandResult.js';
 import { doneOr, handleRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
@@ -19,6 +20,10 @@ export interface RowCommandsDeps {
   rowOpen(target: RowTarget, url: string): string | null;
   /** Runs one of a pool ticket's row controls, named as `rowAction`'s are, after checking that its list row still offers it: why not, or null. */
   poolAction(ticketId: number, name: ControlName, sent: RowControl): Why;
+  /** The time Start's files are saved at; `Date.now` when left out. */
+  now?(): number;
+  /** The folder Start's files are saved in; the upload folder when left out. */
+  uploadDir?: string;
 }
 
 /** The page's row commands, each run once per page key and `opId`. */
@@ -36,18 +41,38 @@ export class RowCommands {
    * `row-action` (`ROW_ACTION`): one of the server's row controls on the page's selected work item, named by its ID,
    * rechecked against its row when it runs. 409 with the refusal, such as a control the row no longer offers.
    */
-  rowAction(pageKey: string, { scopeGen: _scopeGen, opId, workItemId, id, ...sent }: RowAction): ReplyTo<typeof ROW_ACTION> {
+  rowAction(pageKey: string, { scopeGen: _scopeGen, opId, workItemId, id, files, ...sent }: RowAction): ReplyTo<typeof ROW_ACTION> {
     const done = this.#rowActions.get(`${pageKey} ${opId}`);
 
     if (done !== undefined) {
       return done;
     }
 
-    const why = this.deps.rowAction(workItemId, { id }, sent);
-    const answer = doneOr(why);
+    const answer = files?.length ? this.#startWithFiles(workItemId, id, sent, files) : doneOr(this.deps.rowAction(workItemId, { id }, sent));
 
     keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);
     return answer;
+  }
+
+  /** Start with files: saves them under the work item, appends their mentions to the prompt and starts; deletes them when the start is refused. */
+  #startWithFiles(workItemId: number, id: string, sent: RowControl, files: NonNullable<RowAction['files']>): RouteReply<{ done: true }> {
+    if (id !== 'start') return { status: 400, body: { error: 'Only Start takes files.' } };
+    // A start without a prompt runs its playbook's; files go only with a prompt the page shows.
+    if (sent.prompt == null || sent.prompt.trim() === '') return { status: 400, body: { error: 'Files go with a prompt.' } };
+
+    const attachments = firstMessageFiles(files, sent.prompt, this.deps.now?.() ?? Date.now(), this.deps.uploadDir);
+    let why: ReturnType<RowCommandsDeps['rowAction']>;
+
+    try {
+      why = this.deps.rowAction(workItemId, { id }, { ...sent, prompt: attachments.prompt(workItemId) });
+    } catch (error) {
+      attachments.discard();
+      if (!(error instanceof AttachmentError)) throw error;
+      return { status: 400, body: { error: error.message } };
+    }
+
+    if (why !== null) attachments.discard();
+    return doneOr(why);
   }
 
   /**

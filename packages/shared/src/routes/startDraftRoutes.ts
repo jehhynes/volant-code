@@ -2,7 +2,7 @@
 // harness chips offer, and the prompt a playbook would send.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, arrayOf, expecting, nullOr, numberSchema, objectOf, stringSchema } from './schema.js';
+import { absentOr, arrayOf, expecting, nullOr, numberSchema, objectOf, stringSchema, trueSchema } from './schema.js';
 import { modelPreferenceSchema } from '../models.js';
 import type { ModelPreference } from '../models.js';
 import { sessionModeSchema } from '../sessionMode.js';
@@ -29,6 +29,8 @@ export interface StartDraft {
   readonly guidance?: string | null;
   /** The asked playbook's template filled for the work item's ticket, as its task session would get it before the guidance; null for none. */
   readonly prompt: string | null;
+  /** Whether Start takes files with its prompt (`row-action`'s `files`); absent from an environment too old to save them. */
+  readonly files?: true;
 }
 
 export type StartDraftInput = { scopeGen: number; playbook: string | null };
@@ -50,6 +52,7 @@ export const START_DRAFT: Route<StartDraftInput, StartDraft> = {
     startChoice: absentOr(nullOr(modelPreferenceSchema)),
     guidance: absentOr(nullOr(stringSchema)),
     prompt: nullOr(stringSchema),
+    files: absentOr(trueSchema),
   }),
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,

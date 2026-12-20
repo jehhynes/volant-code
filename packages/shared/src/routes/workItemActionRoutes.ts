@@ -8,6 +8,8 @@ import { absentOr, booleanSchema, expecting, integerSchema, isObject, nullOr, nu
 import { modelPreferenceSchema } from '../models.js';
 import type { ModelPreference } from '../models.js';
 import { sessionModeSchema } from '../sessionMode.js';
+import { sessionFilesSchema } from './newSessionRoutes.js';
+import type { SessionFile } from './newSessionRoutes.js';
 import type { SessionMode } from '../sessionMode.js';
 
 /** The longest text a control's input takes from the page, such as an edited prompt. */
@@ -59,7 +61,8 @@ const control = {
   prompt: absentOr(nullOr(textUpTo(MAX_INPUT_CHARS))),
 };
 
-export type RowAction = RowControl & ControlName & { scopeGen: number; opId: string; workItemId: number };
+/** `files`: Start's files, saved under the work item with an `@` mention of each appended to its `prompt`; no other control takes them. */
+export type RowAction = RowControl & ControlName & { scopeGen: number; opId: string; workItemId: number; files?: SessionFile[] };
 
 /**
  * One of the server's row controls on the page's selected work item, rechecked against its row when it runs. 403 outside the page's scope, 409 for
@@ -69,7 +72,7 @@ export type RowAction = RowControl & ControlName & { scopeGen: number; opId: str
 export const ROW_ACTION: Route<RowAction, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}row-action`,
-  input: expecting('Expected {pageKey, scopeGen, opId, workItemId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?, mode?, prompt?}.', objectOf<RowAction>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, id: actionIdSchema, ...control })),
+  input: expecting('Expected {pageKey, scopeGen, opId, workItemId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?, mode?, prompt?, files?}.', objectOf<RowAction>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, id: actionIdSchema, ...control, files: absentOr(sessionFilesSchema) })),
   response: done,
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
