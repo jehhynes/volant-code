@@ -118,15 +118,17 @@ const NO_ASK_TOOL = ['--disallowedTools', 'AskUserQuestion'];
 
 /**
  * `--settings` overrides user settings, so a gateway or credential there cannot apply; empty strings remove the credential variables, so the
- * session uses the subscription sign-in. `viewMode: "focus"` starts the terminal in Focus view and adds the CLI's "Focus mode"
- * prompt section, which the panel's Focus view section requires. `tui: "default"` keeps the classic renderer, whose finished output scrolls into
- * the scrollback the screen copy reads, over a user setting of `fullscreen`. A held session without Code Mode
+ * session uses the subscription sign-in. A terminal leg (`terminal`) passes `viewMode: "focus"`, which starts it in Focus view, whose screen
+ * the screen copy reads, and adds the CLI's "Focus mode" prompt section, which the panel's Focus view section qualifies; and `tui: "default"`,
+ * which keeps the classic renderer, whose finished output scrolls into the scrollback the screen copy reads, over a user setting of
+ * `fullscreen`. A structured leg passes neither: it has no screen, and the Focus mode section would tell it that only its final message is seen,
+ * while the page shows every message. A held session without Code Mode
  * keeps the operator's API settings, gateway and credentials included. Code Mode's variable goes in the env block too: `claude -p` turns Code
  * Mode on only from there, and a Code Mode session resumed without it leaves Code Mode for good (research M, Claude Code 2.1.345), so every leg
  * of either mode passes it.
  */
-export function codeModeSettings(codeMode = true): string {
-  const view = { viewMode: 'focus', tui: 'default' };
+export function codeModeSettings(codeMode = true, terminal = true): string {
+  const view = terminal ? { viewMode: 'focus', tui: 'default' } : {};
 
   return JSON.stringify(codeMode ? { env: { ANTHROPIC_BASE_URL: DIRECT_API, ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_CUSTOM_HEADERS: '', [CODE_MODE_VARIABLE]: '1' }, ...view } : view);
 }

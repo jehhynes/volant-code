@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { codeModeSettings } from '../../sessions/codeMode.js';
 import { structuredResumeArgs, structuredStartArgs } from '../args.js';
 import { StreamReader } from '../stream.js';
 import type { ToolRequest } from '../stream.js';
@@ -214,6 +213,7 @@ describe("Deny with the operator's reason (§16 q7)", () => {
 });
 
 describe('structured arguments (§4)', () => {
+  const settings = (args: string[]) => JSON.parse(args[args.indexOf('--settings') + 1]!) as { env?: Record<string, string> } & Record<string, unknown>;
   const action = { permissionMode: 'acceptEdits', name: 'Task 7', model: 'haiku', contract: 'Report to Volant Code.', cwd: 'C:/work/repo', workItemId: 7 };
 
   it('starts with stream-json on both pipes and the stdio permission prompt tool, Code Mode in the settings env block, and no terminal-only prompt', () => {
@@ -221,8 +221,10 @@ describe('structured arguments (§4)', () => {
 
     expect(args.slice(0, 11)).toEqual(['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio', '--session-id']);
     expect(args).toEqual(expect.arrayContaining(['--permission-mode', 'acceptEdits', '-n', 'Task 7', '--model', 'haiku']));
-    expect(args.at(-1)).toBe(codeModeSettings(true));
-    expect(JSON.parse(args.at(-1)!).env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE).toBe('1');
+    // Without Focus view, Claude Code adds no "Focus mode" section, which says only the final message is seen.
+    expect(Object.keys(settings(args))).toEqual(['env']);
+    expect(settings(args).env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE).toBe('1');
+    expect(settings(structuredStartArgs(action, 'native-1', false))).toEqual({});
 
     const prompt = args[args.indexOf('--append-system-prompt') + 1]!;
 
@@ -235,6 +237,10 @@ describe('structured arguments (§4)', () => {
 
   it('resumes with the stdio permission prompt tool, Code Mode, the contract and the rules as a start has them, and no model', () => {
     const args = structuredResumeArgs('native-1', 'auto', 'Report to Volant Code.', 'C:/work/repo/.volant/artifacts/7', true);
+
+    expect(Object.keys(settings(args))).toEqual(['env']);
+    expect(settings(args).env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE).toBe('1');
+    expect(settings(structuredResumeArgs('native-1', 'auto', 'C', null, false))).toEqual({});
 
     expect(args).toEqual(expect.arrayContaining(['--permission-prompt-tool', 'stdio', '--resume', 'native-1']));
     expect(args[args.indexOf('--append-system-prompt') + 1]).toBe(structuredStartArgs({ ...action, artifacts: 'C:/work/repo/.volant/artifacts/7' }, 'native-1', true).at(-3));

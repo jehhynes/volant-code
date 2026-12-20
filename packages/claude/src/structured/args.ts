@@ -12,7 +12,8 @@ const STREAM = ['-p', '--input-format', 'stream-json', '--output-format', 'strea
 
 /**
  * What a structured leg appends to the system prompt at every start and resume: the session's report contract and the conversation rules,
- * without the terminal-only sections (`PANEL_PROMPT`'s Focus view and `LINK_PROMPT`), which describe a terminal this leg does not have.
+ * without the terminal-only sections (`PANEL_PROMPT`'s Focus view and `LINK_PROMPT`), which describe a terminal this leg does not have. Its
+ * settings leave out Focus view too (`codeModeSettings`), so Claude Code adds no "Focus mode" section.
  */
 export function structuredPrompt(contract: string, artifacts: string | null): string {
   return `${contract}\n\n${conversationRules(artifacts)}`;
@@ -32,7 +33,7 @@ export function structuredStartArgs(action: Pick<StartAction, 'permissionMode' |
     '--append-system-prompt',
     structuredPrompt(action.contract, action.artifacts ?? null),
     '--settings',
-    codeModeSettings(codeMode),
+    codeModeSettings(codeMode, false),
   ];
 }
 
@@ -41,5 +42,5 @@ export function structuredStartArgs(action: Pick<StartAction, 'permissionMode' |
  * effort the session recorded, since a switch does not survive `--resume`.
  */
 export function structuredResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, contract: string, artifacts: string | null, codeMode: boolean, effort: string | null = null, model: string | null = null): string[] {
-  return [...STREAM, '--resume', nativeSessionId, '--permission-mode', permissionMode, ...(model === null ? [] : ['--model', model]), ...effortArgs(effort), '--append-system-prompt', structuredPrompt(contract, artifacts), '--settings', codeModeSettings(codeMode)];
+  return [...STREAM, '--resume', nativeSessionId, '--permission-mode', permissionMode, ...(model === null ? [] : ['--model', model]), ...effortArgs(effort), '--append-system-prompt', structuredPrompt(contract, artifacts), '--settings', codeModeSettings(codeMode, false)];
 }
