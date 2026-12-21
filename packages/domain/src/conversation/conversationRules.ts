@@ -36,7 +36,7 @@ export function questionRules(kind: SessionKind): string {
 }
 
 const CHILD_QUESTIONS = `## Questions
-When you need a decision, end your turn with the question in your reply; your reply goes to the session that started you, which answers it or asks the operator.`;
+When you need a decision, end your turn with the question in your reply, not with your harness's question tool; your reply goes to the session that started you, which answers it or asks the operator.`;
 
 const CARD_QUESTIONS = `## Questions
 Ask with a card only for a real decision between known alternatives that blocks or shapes your work. Ask for a description in a plain sentence, never ask while the operator is mid-thought, and when the choice is low-stakes and easy to undo, act on your recommendation and say what you chose. Ask only in a reply, never in a file: at its end, before any \`[state]\`, at most four questions, in this shape, which the view draws as a card answered one question at a time, often on a phone:

@@ -9,7 +9,7 @@ import type { StructuredRunnerPorts } from '../runner.js';
 import { session, setup, tick } from './leg.js';
 
 const ACTION: StartAction = {
-  sessionId: 's1', workItemId: 1, harness: 'claude', cwd: 'C:/work/repo', prompt: 'Say hello in exactly three words.', contract: 'Report.', name: 'Task 1',
+  sessionId: 's1', workItemId: 1, kind: 'task', harness: 'claude', cwd: 'C:/work/repo', prompt: 'Say hello in exactly three words.', contract: 'Report.', name: 'Task 1',
   permissionMode: 'auto', model: null, effort: null, speed: null, mode: 'structured', nativeSessionId: 'native-1', launchId: 'L1', harnessRecord: heldRecord(false, 'structured'),
 };
 
@@ -162,6 +162,31 @@ describe('a structured resume (§10.2, §10.3)', () => {
 
     await resume(kept, {}, { name: 'Task 1' });
     expect(kept.args()).toContain('--resume');
+  });
+
+  it("turns off AskUserQuestion for a child at its start, its resume and a start again with no transcript, and for no other session", async () => {
+    const off = (args: string[]) => args.some((arg, index) => arg === '--disallowedTools' && args[index + 1] === 'AskUserQuestion');
+    const started = runnerOf();
+    const startedChild = runnerOf();
+
+    await started.runner.start(ACTION);
+    await startedChild.runner.start({ ...ACTION, kind: 'child' });
+    expect([off(started.args()), off(startedChild.args())]).toEqual([false, true]);
+
+    const resumed = runnerOf();
+    const resumedChild = runnerOf();
+
+    await resume(resumed);
+    await resume(resumedChild, { kind: 'child' });
+    expect([off(resumed.args()), off(resumedChild.args())]).toEqual([false, true]);
+
+    const again = runnerOf({ transcriptExists: () => false });
+    const againChild = runnerOf({ transcriptExists: () => false });
+
+    await resume(again, {}, { name: 'Task 1' });
+    await resume(againChild, { kind: 'child' }, { name: 'Task 1' });
+    expect(againChild.args()).not.toContain('--resume');
+    expect([off(again.args()), off(againChild.args())]).toEqual([false, true]);
   });
 
   it('refuses a session that never started, and one another Claude process runs or whose roster cannot be read, before spawning', async () => {

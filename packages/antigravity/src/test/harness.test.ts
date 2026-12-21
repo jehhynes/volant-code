@@ -199,6 +199,7 @@ describe('Antigravity as a harness', () => {
       await t.runtime.start({
         sessionId: 's1',
         workItemId: 1,
+        kind: 'task',
         harness: 'antigravity',
         cwd: 'C:/w',
         prompt: 'p',

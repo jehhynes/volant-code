@@ -1,7 +1,11 @@
-import type { PermissionMode } from '@volant/domain/model';
+import type { PermissionMode, SessionKind } from '@volant/domain/model';
 import type { StartAction } from '@volant/domain/contract/harness';
-import { codeModeSettings, effortArgs } from '../sessions/codeMode.js';
+import { codeModeSettings, effortArgs, NO_ASK_TOOL } from '../sessions/codeMode.js';
 import { conversationRules } from '../sessions/conversationRules.js';
+
+
+/** A child asks its parent in its reply, never with AskUserQuestion, which would wait on the operator in its conversation. */
+const childArgs = (kind: SessionKind): string[] => (kind === 'child' ? NO_ASK_TOOL : []);
 
 /**
  * `claude -p` with stream-json on both pipes (§4). `--permission-prompt-tool stdio` is required: without it every permission prompt is denied
@@ -20,9 +24,10 @@ export function structuredPrompt(contract: string, artifacts: string | null): st
 }
 
 /** A structured start under a known session ID; it waits for its first message on stdin. */
-export function structuredStartArgs(action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract'> & { effort?: string | null; artifacts?: string | null }, nativeSessionId: string, codeMode: boolean): string[] {
+export function structuredStartArgs(action: Pick<StartAction, 'kind' | 'permissionMode' | 'name' | 'model' | 'contract'> & { effort?: string | null; artifacts?: string | null }, nativeSessionId: string, codeMode: boolean): string[] {
   return [
     ...STREAM,
+    ...childArgs(action.kind),
     '--session-id',
     nativeSessionId,
     '--permission-mode',
@@ -42,6 +47,6 @@ export function structuredStartArgs(action: Pick<StartAction, 'permissionMode' |
  * (docs/research/claude-code.md M205); as a terminal resume, it passes the model (`resumeModel`) and
  * effort the session recorded, since a switch does not survive `--resume`.
  */
-export function structuredResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, contract: string, artifacts: string | null, codeMode: boolean, effort: string | null = null, model: string | null = null): string[] {
-  return [...STREAM, '--resume', nativeSessionId, '--permission-mode', permissionMode, ...(model === null ? [] : ['--model', model]), ...effortArgs(effort), '--append-system-prompt', structuredPrompt(contract, artifacts), '--settings', codeModeSettings(codeMode, false)];
+export function structuredResumeArgs(kind: SessionKind, nativeSessionId: string, permissionMode: PermissionMode, contract: string, artifacts: string | null, codeMode: boolean, effort: string | null = null, model: string | null = null): string[] {
+  return [...STREAM, ...childArgs(kind), '--resume', nativeSessionId, '--permission-mode', permissionMode, ...(model === null ? [] : ['--model', model]), ...effortArgs(effort), '--append-system-prompt', structuredPrompt(contract, artifacts), '--settings', codeModeSettings(codeMode, false)];
 }

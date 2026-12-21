@@ -1,4 +1,4 @@
-import type { Immediacy, LimitReading, HarnessRecord, Session, SessionMode, SessionState, Severity, PermissionMode, Harness } from '../model.js';
+import type { Immediacy, LimitReading, HarnessRecord, Session, SessionKind, SessionMode, SessionState, Severity, PermissionMode, Harness } from '../model.js';
 import type { Field } from '@volant/shared/settings/field';
 import type { ConversationHarness } from './conversation.js';
 import type { LogLevel, RepeatedWarnings } from './log.js';
@@ -375,6 +375,8 @@ export type HarnessEvent =
 export type StartAction = {
   sessionId: string;
   workItemId: number;
+  /** A child asks its parent in its reply, so a harness turns off its own question tool for one where it can. */
+  kind: SessionKind;
   /** The harness that starts it. */
   harness: Harness;
   cwd: string;
@@ -497,7 +499,7 @@ export interface SessionRunner {
    * credential is issued against.
    */
   resumeHeld?(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched' | 'launchId'>,
+    session: Pick<Session, 'id' | 'kind' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched' | 'launchId'>,
     permissionMode: PermissionMode,
     label: string,
     launchId: string | undefined,

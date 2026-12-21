@@ -115,7 +115,7 @@ export function codeModePrompt(contract: string, artifacts: string | null): stri
  * A terminal leg cannot ask with AskUserQuestion: its menu holds the session until it is answered in the terminal, so the operator's messages
  * wait behind it. The session asks in a reply instead, which the page draws as a card.
  */
-const NO_ASK_TOOL = ['--disallowedTools', 'AskUserQuestion'];
+export const NO_ASK_TOOL = ['--disallowedTools', 'AskUserQuestion'];
 
 /**
  * `--settings` overrides user settings, so a gateway or credential there cannot apply; empty strings remove the credential variables, so the

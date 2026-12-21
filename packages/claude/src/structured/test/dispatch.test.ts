@@ -8,7 +8,7 @@ import { session } from './leg.js';
 
 const terminalSession = session({ id: 's2', nativeSessionId: 'native-2', harnessRecord: heldRecord(true, 'terminal') });
 const structuredSession = session();
-const ACTION = { sessionId: 's1', workItemId: 1, harness: 'claude', cwd: 'C:/work/repo', prompt: 'hi', contract: 'Report.', name: 'Task 1', permissionMode: 'auto', model: null, effort: null, speed: null, mode: 'structured' } satisfies StartAction;
+const ACTION = { sessionId: 's1', workItemId: 1, kind: 'task', harness: 'claude', cwd: 'C:/work/repo', prompt: 'hi', contract: 'Report.', name: 'Task 1', permissionMode: 'auto', model: null, effort: null, speed: null, mode: 'structured' } satisfies StartAction;
 
 /** A dispatcher over a terminal runner and a structured one that each answer with their own name, and the sessions `stored` holds. */
 function dispatcher(terminal: Partial<SessionRunner> = {}, stored: Session[] = [structuredSession, terminalSession], ran?: ConstructorParameters<typeof ClaudeRunner>[5]) {

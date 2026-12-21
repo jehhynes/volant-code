@@ -140,7 +140,7 @@ describe('Code Mode command', () => {
     const child = codeModePrompt(sessionContract('c1', 'R', ['stage', 'link'], reportTools(), 'child'), ARTIFACTS);
     const task = codeModePrompt(sessionContract('s1', 'R', ['stage'], reportTools(), 'task'), ARTIFACTS);
 
-    expect(child).toContain('When you need a decision, end your turn with the question in your reply; your reply goes to the session that started you');
+    expect(child).toContain('When you need a decision, end your turn with the question in your reply, not with your harness\'s question tool; your reply goes to the session that started you');
     for (const marker of ['{#', '[withdraw', '[answers]', 'a card']) expect(child).not.toContain(marker);
     expect(task).toContain(questionRules('task'));
   });
@@ -346,6 +346,7 @@ function entry(session: string, exited = false): SessionEntry {
 const ACTION: StartAction = {
   sessionId: 'vc-1',
   workItemId: 1,
+  kind: 'task',
   harness: 'claude',
   cwd: 'D:/work',
   prompt: 'Do it',

@@ -81,7 +81,7 @@ export class StructuredRunner {
    * another Claude process runs the session (§10.3).
    */
   async resumeHeld(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched' | 'launchId'>,
+    session: Pick<Session, 'id' | 'kind' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched' | 'launchId'>,
     permissionMode: PermissionMode,
     label: string,
     launch: string,
@@ -102,8 +102,8 @@ export class StructuredRunner {
     const artifacts = this.ports.held.artifactsDir(session.cwd, session.workItemId);
     const again = fresh !== undefined && !this.ports.transcriptExists(session.cwd, session.nativeSessionId);
     const args = again
-      ? structuredStartArgs({ permissionMode, name: fresh.name, model: resumeModel(session), effort: session.effort ?? null, contract, artifacts }, session.nativeSessionId, codeMode)
-      : structuredResumeArgs(session.nativeSessionId, permissionMode, contract, artifacts, codeMode, session.effort ?? null, resumeModel(session));
+      ? structuredStartArgs({ kind: session.kind, permissionMode, name: fresh.name, model: resumeModel(session), effort: session.effort ?? null, contract, artifacts }, session.nativeSessionId, codeMode)
+      : structuredResumeArgs(session.kind, session.nativeSessionId, permissionMode, contract, artifacts, codeMode, session.effort ?? null, resumeModel(session));
     const spawned = await this.ports.held.spawn(this.ports.held.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, { launchId: launch, expected: session.launchId ?? null }, artifacts, codeMode, 'pipe');
 
     if ('error' in spawned) {

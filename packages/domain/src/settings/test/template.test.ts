@@ -116,7 +116,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
 
     const child = sessionContract('c-8', 'R', ['stage', 'link'], TOOLS, 'child');
 
-    expect(child.endsWith('\n\n## Questions\nWhen you need a decision, end your turn with the question in your reply; your reply goes to the session that started you, which answers it or asks the operator.')).toBe(true);
+    expect(child.endsWith('\n\n## Questions\nWhen you need a decision, end your turn with the question in your reply, not with your harness\'s question tool; your reply goes to the session that started you, which answers it or asks the operator.')).toBe(true);
     for (const marker of ['card', '{#', '[withdraw', '[answers]', '(recommended)']) expect(child).not.toContain(marker);
   });
 });

@@ -16,7 +16,6 @@ import type { SessionStep } from './observation.js';
 /** A session's start as the flow issues it: what its harness runs, and what the server checks before. */
 export type StartSession = {
   type: 'start-session';
-  kind: SessionKind;
   /** The `repos` entry whose checkout `cwd` must be, when its folder is the start's; the server refuses a folder that is not a checkout. */
   clone?: string;
   /** A start no one asked for now, as the queue's, which runs only in a Ready harness; a manual start leaves it out. */

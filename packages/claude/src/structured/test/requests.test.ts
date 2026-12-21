@@ -214,7 +214,7 @@ describe("Deny with the operator's reason (§16 q7)", () => {
 
 describe('structured arguments (§4)', () => {
   const settings = (args: string[]) => JSON.parse(args[args.indexOf('--settings') + 1]!) as { env?: Record<string, string> } & Record<string, unknown>;
-  const action = { permissionMode: 'acceptEdits', name: 'Task 7', model: 'haiku', contract: 'Report to Volant Code.', cwd: 'C:/work/repo', workItemId: 7 };
+  const action = { kind: 'task' as const, permissionMode: 'acceptEdits', name: 'Task 7', model: 'haiku', contract: 'Report to Volant Code.', cwd: 'C:/work/repo', workItemId: 7 };
 
   it('starts with stream-json on both pipes and the stdio permission prompt tool, Code Mode in the settings env block, and no terminal-only prompt', () => {
     const args = structuredStartArgs(action, 'native-1', true);
@@ -231,16 +231,16 @@ describe('structured arguments (§4)', () => {
     expect(prompt.startsWith('Report to Volant Code.')).toBe(true);
     expect(prompt).not.toContain('Focus view');
     expect(prompt).not.toContain('Links in this terminal');
-    // The page draws a structured leg's AskUserQuestion as a card, so only terminal legs turn it off.
+    // The page draws a structured leg's AskUserQuestion as a card, so only terminal legs and children turn it off.
     expect(args).not.toContain('--disallowedTools');
   });
 
   it('resumes with the stdio permission prompt tool, Code Mode, the contract and the rules as a start has them, and no model', () => {
-    const args = structuredResumeArgs('native-1', 'auto', 'Report to Volant Code.', 'C:/work/repo/.volant/artifacts/7', true);
+    const args = structuredResumeArgs('task', 'native-1', 'auto', 'Report to Volant Code.', 'C:/work/repo/.volant/artifacts/7', true);
 
     expect(Object.keys(settings(args))).toEqual(['env']);
     expect(settings(args).env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE).toBe('1');
-    expect(settings(structuredResumeArgs('native-1', 'auto', 'C', null, false))).toEqual({});
+    expect(settings(structuredResumeArgs('task', 'native-1', 'auto', 'C', null, false))).toEqual({});
 
     expect(args).toEqual(expect.arrayContaining(['--permission-prompt-tool', 'stdio', '--resume', 'native-1']));
     expect(args[args.indexOf('--append-system-prompt') + 1]).toBe(structuredStartArgs({ ...action, artifacts: 'C:/work/repo/.volant/artifacts/7' }, 'native-1', true).at(-3));
@@ -248,10 +248,23 @@ describe('structured arguments (§4)', () => {
     expect(args).not.toContain('--model');
     expect(args).not.toContain('--effort');
     expect(JSON.parse(args.at(-1)!).env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE).toBe('1');
-    expect(structuredResumeArgs('native-1', 'auto', 'C', null, true, 'high')).toEqual(expect.arrayContaining(['--effort', 'high']));
-    expect(structuredResumeArgs('native-1', 'auto', 'C', null, true, 'high', 'claude-sonnet-5-5')).toEqual(expect.arrayContaining(['--model', 'claude-sonnet-5-5']));
-    expect(structuredResumeArgs('native-1', 'auto', 'C', null, true, 'high')).not.toContain('--model');
-    expect(structuredStartArgs({ permissionMode: 'auto', name: '', model: 'opus', effort: 'max', contract: 'C' }, 'native-1', true)).toEqual(expect.arrayContaining(['--model', 'opus', '--effort', 'max']));
+    expect(structuredResumeArgs('task', 'native-1', 'auto', 'C', null, true, 'high')).toEqual(expect.arrayContaining(['--effort', 'high']));
+    expect(structuredResumeArgs('task', 'native-1', 'auto', 'C', null, true, 'high', 'claude-sonnet-5-5')).toEqual(expect.arrayContaining(['--model', 'claude-sonnet-5-5']));
+    expect(structuredResumeArgs('task', 'native-1', 'auto', 'C', null, true, 'high')).not.toContain('--model');
+    expect(structuredStartArgs({ kind: 'task', permissionMode: 'auto', name: '', model: 'opus', effort: 'max', contract: 'C' }, 'native-1', true)).toEqual(expect.arrayContaining(['--model', 'opus', '--effort', 'max']));
+  });
+});
+
+describe("a structured child's arguments", () => {
+  it('turn off AskUserQuestion at its start and resume, since a child asks its parent in its reply', () => {
+    const child = { kind: 'child' as const, permissionMode: 'auto', name: 'Asker', model: null, contract: 'C' };
+    const off = ['--disallowedTools', 'AskUserQuestion'];
+    const has = (args: string[]) => args.some((arg, index) => arg === off[0] && args[index + 1] === off[1]);
+
+    expect(has(structuredStartArgs(child, 'native-1', true))).toBe(true);
+    expect(has(structuredResumeArgs('child', 'native-1', 'auto', 'C', null, true))).toBe(true);
+    expect(has(structuredStartArgs({ ...child, kind: 'task' }, 'native-1', true))).toBe(false);
+    expect(has(structuredResumeArgs('task', 'native-1', 'auto', 'C', null, true))).toBe(false);
   });
 });
 

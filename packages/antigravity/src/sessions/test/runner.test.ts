@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 const entry = (patch: Partial<SessionEntry> = {}): SessionEntry => ({ session: 's1', label: '', owner: null, pid: 9, cwd: 'C:/work', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, starting: false, ...patch });
-const action = (patch: Partial<StartAction> = {}): StartAction => ({ sessionId: 's1', workItemId: 1, harness: 'antigravity', cwd: 'C:/work', prompt: 'Fix it', contract: 'Report.', name: 'Task', permissionMode: 'acceptEdits', model: 'gemini-4-hydrogen', effort: 'low', speed: null, mode: 'terminal', launchId: 'L1', ...patch });
+const action = (patch: Partial<StartAction> = {}): StartAction => ({ sessionId: 's1', workItemId: 1, kind: 'task', harness: 'antigravity', cwd: 'C:/work', prompt: 'Fix it', contract: 'Report.', name: 'Task', permissionMode: 'acceptEdits', model: 'gemini-4-hydrogen', effort: 'low', speed: null, mode: 'terminal', launchId: 'L1', ...patch });
 
 /** A runner over a temp Volant Code folder and a fake holder; `hooked` appends the launch's first hook when the spawn happens. */
 function runner(options: { entries?: SessionEntry[]; hooked?: boolean; spawn?: HolderAccess['spawn']; variants?: Set<string> | null; screen?: string; refuseIssue?: boolean } = {}) {

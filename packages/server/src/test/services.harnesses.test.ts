@@ -226,7 +226,7 @@ describe('Codex app-server resume', () => {
     await h.activity.settled();
 
     const [parent, child] = starts.map((one) => String(one['developerInstructions']));
-    const ask = 'When you need a decision, end your turn with the question in your reply; your reply goes to the session that started you';
+    const ask = 'When you need a decision, end your turn with the question in your reply, not with your harness\'s question tool; your reply goes to the session that started you';
 
     expect(parent).toContain('Ask with a card only for a real decision');
     expect(child).toContain(ask);
