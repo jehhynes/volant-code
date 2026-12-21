@@ -276,6 +276,18 @@ describe('two environments', () => {
 
     expect(await routeOf(laptop, LINK_PAIR_AT.path)({ address: 'desk.example.ts.net', code: code.body.code })).toMatchObject({ status: 200, body: { paired: [{ environment: deskId, machine: 'desk.example.ts.net' }] } });
 
+    // Each `hello` lists the pairing; the desk's also names its page at its tailnet name, which the laptop, off Tailscale, has none of.
+    const helloOf = (app: typeof desk): Record<string, unknown> => {
+      const frames: string[] = [];
+
+      app.conversation!(app.page!.opened(false, null), (frame) => frames.push(frame))!.close();
+      return JSON.parse(/^data: (.*)$/m.exec(frames[0]!)![1]!) as Record<string, unknown>;
+    };
+
+    expect(helloOf(desk)).toMatchObject({ paired: [{ id: laptopId, address: 'https://laptop.example.ts.net' }], address: 'https://desk.example.ts.net' });
+    expect(helloOf(laptop)).toMatchObject({ paired: [{ id: deskId, address: 'https://desk.example.ts.net' }] });
+    expect(helloOf(laptop)).not.toHaveProperty('address');
+
     // A phone signed in to the laptop's page asks the laptop for a code from the desk.
     const at = { host: 'laptop.example.ts.net', login: 'alex@example.com', origin: 'https://laptop.example.ts.net' } as const;
     const phone = laptop.page!.access.exchangeCode(laptop.page!.access.pair('laptop.example.ts.net').code, undefined, at, 'Android · Chrome')!;

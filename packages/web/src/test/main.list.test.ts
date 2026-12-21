@@ -64,6 +64,21 @@ describe('the page in use', () => {
     expect(document.title).toBe('Volant Code · This computer');
     page.close();
   });
+  it("names on the 127.0.0.1 page the environments its own pairs with, which it does not reach, linking its page at its tailnet name as its last hello says", async () => {
+    const { page, source } = start();
+    const notice = () => root.querySelector('.environment-notice[data-environment="unreached"]');
+
+    await hello(source, { paired: [{ id: 'id-l', address: 'https://liberty.example.ts.net' }], address: 'https://pc.example.ts.net' });
+    expect(notice()?.textContent).toMatch(/^liberty is not reached from this page at http:\/\/.+, so its work items are not shown\. Open https:\/\/pc\.example\.ts\.net\/page\/\.$/);
+    expect(notice()?.querySelector('a')?.getAttribute('href')).toBe('https://pc.example.ts.net/page/');
+
+    // A later hello without the tailnet name drops the link, and one with no pairing the notice.
+    await hello(source, { paired: [{ id: 'id-l', address: 'https://liberty.example.ts.net' }] });
+    expect(notice()?.querySelector('a')).toBeNull();
+    await hello(source, { paired: [] });
+    expect(notice()).toBeNull();
+    page.close();
+  });
   it("runs the selected work item's row actions from the header: the main button, Stop session and Delete after their question, and Snooze with a choice", async () => {
     const { page, source } = start();
     const actions = [

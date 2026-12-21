@@ -11,6 +11,7 @@ import type { EnvironmentStorage } from '../connection/deviceEnvironments.js';
 import { environmentName, otherEnvironment } from '../connection/environment.js';
 import type { EnvironmentClient, PageEnvironments } from '../connection/environments.js';
 import type { RequestDeps } from '../connection/request.js';
+import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
@@ -37,6 +38,17 @@ interface EnvironmentsForm {
 
 /** A pairing through the page's own environment: asking for its code, or why it failed, `off` when the environment has auto pairing off. */
 export type Relay = { readonly asking: true } | { readonly error: string; readonly off: boolean };
+
+/**
+ * What the `127.0.0.1` page shows for the environments its own environment pairs with, which it does not reach: their names and the own
+ * environment's page at its tailnet name, both as its last `hello` said; empty on any other page.
+ */
+export interface Unreached {
+  readonly names: readonly string[];
+  readonly page: string | null;
+}
+
+const NONE_UNREACHED: Unreached = { names: [], page: null };
 
 const EMPTY: EnvironmentsForm = { address: '', code: '', busy: false, error: null, camera: false, scanning: false, scanned: false, listed: [], relays: {} };
 
@@ -71,6 +83,8 @@ type Environments = Pick<PageEnvironments, 'all' | 'of' | 'byId' | 'add' | 'remo
  */
 export function environmentsDialog(store: Store, deps: { environments: Environments; storage: EnvironmentStorage; requests: RequestDeps; dialogs: HeaderDialog; camera: Camera; removed?: (address: string) => void }) {
   const slice = store.own<'environmentsDialog', EnvironmentsForm>('environmentsDialog', EMPTY);
+  // Apart from the form, which Open empties.
+  const unreached = store.own<'environmentsUnreached', Unreached>('environmentsUnreached', NONE_UNREACHED);
   const own = deps.environments.own;
   /** The addresses this device keeps, which it added itself. */
   const kept = (): Set<string> => new Set(keptEnvironments(deps.storage).map((one) => one.address));
@@ -219,17 +233,24 @@ export function environmentsDialog(store: Store, deps: { environments: Environme
     listed,
     /** The page's own environment's name, which a listed environment is reached through. */
     through: (): string => environmentName(own.environment),
+    /** The `127.0.0.1` page's environments it does not reach, as its own environment's last `hello` said. */
+    unreached: { get: unreached.get, subscribe: unreached.subscribe },
     /**
      * The environments the page's own environment lists, from its `hello`: each not reached yet is reached, and one only listed that the list
-     * dropped is no longer reached. The `127.0.0.1` page reaches no other environment.
+     * dropped is no longer reached. The `127.0.0.1` page reaches no other environment; it names them, with `address`, the own environment's
+     * page at its tailnet name.
      */
-    paired: (paired: readonly PairedEnvironment[]): void => {
+    paired: (paired: readonly PairedEnvironment[], address: string | null = null): void => {
+      const now = paired.filter((one) => environmentAddress(one.address) === one.address && one.id !== own.link.id());
+
       if (!own.environment.address.startsWith('https://')) {
+        const page = address !== null && environmentAddress(address) === address ? `${address}/page/` : null;
+
+        unreached.set(now.length === 0 ? NONE_UNREACHED : { names: now.map((one) => environmentName(one)), page });
         return;
       }
 
       const before = slice.get().listed;
-      const now = paired.filter((one) => environmentAddress(one.address) === one.address && one.id !== own.link.id());
       const added = kept();
 
       slice.set({ ...slice.get(), listed: now });
@@ -420,16 +441,18 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
  * none while all are. A listed environment being paired through the page's own environment shows none, nor one whose auto pairing is off, which
  * the dialog alone says; one whose pairing failed otherwise says why.
  */
-export function EnvironmentNotices({ environments, open, dialog }: { environments: Pick<PageEnvironments, 'all'>; open(): void; dialog?: Pick<EnvironmentsDialog, 'get' | 'listed'> }) {
+export function EnvironmentNotices({ environments, open, dialog }: { environments: Pick<PageEnvironments, 'all'>; open(): void; dialog?: Pick<EnvironmentsDialog, 'get' | 'listed' | 'unreached'> }) {
   const relays = dialog?.get().relays ?? {};
+  const unreached = useSlice(dialog?.unreached ?? { get: () => NONE_UNREACHED, subscribe: () => () => {} });
   const failing = environments.all().filter(({ environment, link }) => {
     const relay = relays[environment.address];
 
     return !environment.own && !['live', 'connecting', 'reconnecting'].includes(link.view().state) && (relay === undefined || (!('asking' in relay) && !relay.off));
   });
 
-  return failing.length === 0 ? null : (
+  return failing.length === 0 && unreached.names.length === 0 ? null : (
     <ul class="environment-notices" aria-label="Environments">
+      {unreached.names.length === 0 ? null : <UnreachedNotice unreached={unreached} here={environments.all().find((one) => one.environment.own)?.environment.address ?? ''} />}
       {failing.map((client) => {
         const relay = relays[client.environment.address];
 
@@ -443,5 +466,31 @@ export function EnvironmentNotices({ environments, open, dialog }: { environment
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * The `127.0.0.1` page's notice: the environments it does not reach, why their work items are missing, and where the page reaches them, in a
+ * new tab, since a page framed by the browser extension cannot show the pairing form.
+ */
+function UnreachedNotice({ unreached: { names, page }, here }: { unreached: Unreached; here: string }) {
+  const several = names.length > 1;
+  const named = several ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}` : names[0]!;
+
+  return (
+    <li class="environment-notice" data-environment="unreached">
+      {named} {several ? 'are' : 'is'} not reached from this page at {here}, so {several ? 'their' : 'its'} work items are not shown.{' '}
+      {page === null ? (
+        "This computer's page has no tailnet name now: check that Tailscale runs here and is on in Settings › Devices, then reload this page."
+      ) : (
+        <>
+          Open{' '}
+          <a class="link" data-action="environment-tailnet" href={page} target="_blank" rel="noopener noreferrer">
+            {page}
+          </a>
+          .
+        </>
+      )}
+    </li>
   );
 }

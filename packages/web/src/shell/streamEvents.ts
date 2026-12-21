@@ -68,8 +68,8 @@ export interface StreamOwners {
   routeTab(): void;
   /** Whether the shown work item's conversation is on screen: the page visible, no view, dialog or picture over it or in its place, and its tab chosen with no maximized column over it. */
   conversationShown(): boolean;
-  /** The environments the page's own environment lists as paired with it, from its `hello` (environmentsDialog.tsx). */
-  paired?(paired: readonly PairedEnvironment[]): void;
+  /** The environments the page's own environment lists as paired with it, and its page at its tailnet name, from its `hello` (environmentsDialog.tsx). */
+  paired?(paired: readonly PairedEnvironment[], address: string | null): void;
 }
 
 /**
@@ -164,7 +164,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
 
       // The environments it holds a pairing with, which the page reaches too.
       if (data.type === 'hello') {
-        owners.paired?.(data.paired ?? []);
+        owners.paired?.(data.paired ?? [], data.address ?? null);
       }
 
       // A device paired: Devices closes its pairing dialog and shows the device.

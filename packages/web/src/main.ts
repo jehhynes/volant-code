@@ -40,8 +40,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const onEvent = streamEvents(
     { environments: page.environments, shown: () => selection.wantedEnvironment(), list: listed, plugins: page.plugins, webSettings: page.webSettings, session, tabs, documents: page.documents, selection, rowControl, seen: page.seen, settings: page.settings, toast, selecting, answers, interactions: page.interactions, composer, opened, routing, choice, routeTab: workTabs.routeTab,
       conversationShown: () => !document.hidden && list.views.shown() === null && !layout.listing() && links.pool.row() === null && !page.cover.shown() && page.opening() === null && tabs.homeShown() && !page.layers.modal(),
-      paired: (paired) => {
-        page.header.environmentsDialog.paired(paired);
+      paired: (paired, address) => {
+        page.header.environmentsDialog.paired(paired, address);
         browsing.listed();
       } },
     page.moments.event,

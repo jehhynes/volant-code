@@ -344,6 +344,49 @@ describe('the Environments dialog', () => {
       expect(environments.add).not.toHaveBeenCalled();
     });
 
+    it("names them on the 127.0.0.1 page in one notice that links the page at its tailnet name, through opening the dialog, until the list drops them", () => {
+      const environments = environmentsOf();
+      const { dialog } = build({ status: 200, body: {} }, fakeCamera(false), environments);
+      const host = document.body.appendChild(document.createElement('div'));
+      const draw = () => act(() => render(<EnvironmentNotices environments={environments} open={() => {}} dialog={dialog} />, host));
+      const notice = () => host.querySelector('[data-environment="unreached"]');
+
+      draw();
+      expect(notice()).toBeNull();
+
+      act(() => dialog.paired([{ id: 'id-n', address: LAPTOP }], 'https://pc.example.ts.net'));
+      expect(notice()?.textContent).toBe(`laptop is not reached from this page at ${OWN.address}, so its work items are not shown. Open https://pc.example.ts.net/page/.`);
+      expect([notice()?.querySelector('a')?.getAttribute('href'), notice()?.querySelector('a')?.getAttribute('target')]).toEqual(['https://pc.example.ts.net/page/', '_blank']);
+      expect(environments.add).not.toHaveBeenCalled();
+
+      // Opening and closing the dialog keeps it.
+      act(() => dialog.open());
+      act(() => dialog.close());
+      expect(notice()).not.toBeNull();
+
+      // Two environments, and a hello without the tailnet name or with one that is not a page origin: no link.
+      act(() => dialog.paired([{ id: 'id-n', address: LAPTOP }, { id: 'id-d', address: 'https://desk.example.ts.net' }], null));
+      expect([notice()?.textContent, notice()?.querySelector('a')]).toEqual([`laptop and desk are not reached from this page at ${OWN.address}, so their work items are not shown. This computer's page has no tailnet name now: check that Tailscale runs here and is on in Settings › Devices, then reload this page.`, null]);
+      act(() => dialog.paired([{ id: 'id-n', address: LAPTOP }], 'javascript:alert(1)'));
+      expect(notice()?.querySelector('a')).toBeNull();
+
+      act(() => dialog.paired([], 'https://pc.example.ts.net'));
+      expect(host.querySelector('.environment-notices')).toBeNull();
+      render(null, host);
+      host.remove();
+    });
+
+    it('draws no such notice on the page at a tailnet name, which reaches them', () => {
+      const { dialog, environments } = listing(() => ({ value: { code: 'C' } }));
+      const host = document.body.appendChild(document.createElement('div'));
+
+      dialog.paired([{ id: 'id-n', address: LAPTOP }], 'https://desktop.example.ts.net');
+      act(() => render(<EnvironmentNotices environments={environments} open={() => {}} dialog={dialog} />, host));
+      expect(host.querySelector('[data-environment="unreached"]')).toBeNull();
+      render(null, host);
+      host.remove();
+    });
+
     it("asks the page's own environment for a code once per signed-out state, in either order of the pings, and connects again", async () => {
       const { dialog, environments, laptop, posted } = listing(() => ({ value: { code: 'KX4P-9TQM' } }));
 

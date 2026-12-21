@@ -886,8 +886,14 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
   pageEvents.register(questions);
   // Each stream's `hello` names this environment, so a page keeps its work items under its ID, gives its icon, and lists the environments it
-  // is paired with, which its own page also reaches.
-  pageEvents.register({ hello: () => ({ environment: environment.id, icon: store.environment.icon(), paired: linkSender.paired().map((one) => ({ id: one.environment, address: `https://${one.machine}` })) }) });
+  // is paired with, which its own page also reaches; its `127.0.0.1` page reaches none of them and links its tailnet page in their place.
+  pageEvents.register({
+    hello: () => {
+      const address = remote.ownAddress();
+
+      return { environment: environment.id, icon: store.environment.icon(), paired: linkSender.paired().map((one) => ({ id: one.environment, address: `https://${one.machine}` })), ...(address === null ? {} : { address }) };
+    },
+  });
   // The plugins' server code, made again as their keys change; each stream's `hello` lists their slots.
   // Volant Code's own memory, which plugins read (the load meter): the terminal host's last read, and its live sessions' process trees.
   const usage = {

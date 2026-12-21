@@ -91,6 +91,8 @@ export interface Hello {
   projects?: ProjectEntry[];
   /** The environments this one holds a pairing with, which its own page also reaches (multi-environment.md § Auto pairing); absent from an older server. */
   paired?: PairedEnvironment[];
+  /** This environment's page origin at its tailnet name, which its `127.0.0.1` page links for the environments it does not reach; absent while Tailscale names none. */
+  address?: string;
   scope?: ScopeView | null;
   sessions?: SessionView[];
   items?: ItemView[];
@@ -119,6 +121,7 @@ export const HELLO: StreamEvent<'hello', Hello> = {
     header: absentOr(pageHeaderSchema),
     projects: absentOr(arrayOf(projectEntrySchema)),
     paired: absentOr(arrayOf(objectOf<PairedEnvironment>({ id: stringSchema, address: stringSchema }))),
+    address: absentOr(stringSchema),
     scope: absentOr(nullOr(scopeSchema)),
     sessions: absentOr(arrayOf(sessionSchema)),
     items: absentOr(arrayOf(itemSchema)),
