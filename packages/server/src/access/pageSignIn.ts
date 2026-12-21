@@ -25,6 +25,14 @@ export function signInPage(request: IncomingMessage, response: ServerResponse, u
     return;
   }
 
+  // A handoff link opened by a browser already signed in here keeps that sign-in. The Cookie header is read whole: the own page's `Lax` cookie
+  // comes with a navigation from another site, and nothing here ends or replaces it.
+  if (remote && code === null && access.keepsHandoff(url.searchParams.get('t') ?? '', request.headers.cookie, origin, label)) {
+    response.writeHead(303, { Location: '/page/', 'Cache-Control': 'no-store' });
+    response.end();
+    return;
+  }
+
   const cookie = code !== null ? access.exchangeCode(code, held, origin, label) : access.exchange(url.searchParams.get('t') ?? '', held, origin, label);
 
   if (cookie === null && remote) {

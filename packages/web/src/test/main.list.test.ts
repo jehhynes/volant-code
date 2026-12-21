@@ -70,11 +70,20 @@ describe('the page in use', () => {
 
     await hello(source, { paired: [{ id: 'id-l', address: 'https://liberty.example.ts.net' }], address: 'https://pc.example.ts.net' });
     expect(notice()?.textContent).toMatch(/^liberty is not reached from this page at http:\/\/.+, so its work items are not shown\. Open https:\/\/pc\.example\.ts\.net\/page\/\.$/);
-    expect(notice()?.querySelector('a')?.getAttribute('href')).toBe('https://pc.example.ts.net/page/');
+    // Open asks this computer's server for its one-time link to the tailnet page, in a tab opened on the press.
+    const tab = { location: { href: '' }, close: () => {} };
+    const opened = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
 
-    // A later hello without the tailnet name drops the link, and one with no pairing the notice.
+    answers['/page-tailnet-link'] = { status: 200, body: { url: 'https://pc.example.ts.net/page?t=abc' } };
+
+    await click('[data-action="environment-tailnet"]');
+    await flush();
+    expect([opened.mock.calls.length, posts.some((post) => post.url.endsWith('/page-tailnet-link')), tab.location.href]).toEqual([1, true, 'https://pc.example.ts.net/page?t=abc']);
+    opened.mockRestore();
+
+    // A later hello without the tailnet name drops Open, and one with no pairing the notice.
     await hello(source, { paired: [{ id: 'id-l', address: 'https://liberty.example.ts.net' }] });
-    expect(notice()?.querySelector('a')).toBeNull();
+    expect(notice()?.querySelector('[data-action="environment-tailnet"]')).toBeNull();
     await hello(source, { paired: [] });
     expect(notice()).toBeNull();
     page.close();

@@ -4,6 +4,7 @@
 // pairing code from one it is not signed in to (multi-environment.md § Auto pairing).
 import type { PairedEnvironment } from '@volant/shared/routes/pageEvents';
 import { PAGE_PAIR_CODE } from '@volant/shared/routes/pageRoutes';
+import { TAILNET_LINK } from '@volant/shared/routes/deviceRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import type { ConnectionView } from '../connection/connectionView.js';
 import { environmentAddress, keepEnvironments, keptEnvironments, pairEnvironment, pairingLink } from '../connection/deviceEnvironments.js';
@@ -81,10 +82,25 @@ type Environments = Pick<PageEnvironments, 'all' | 'of' | 'byId' | 'add' | 'remo
  * Adds the `environmentsDialog` slice: the add form's address, code and pairing, and its scan; and the environments the page's own environment
  * lists, with each pairing through it.
  */
-export function environmentsDialog(store: Store, deps: { environments: Environments; storage: EnvironmentStorage; requests: RequestDeps; dialogs: HeaderDialog; camera: Camera; removed?: (address: string) => void }) {
+export function environmentsDialog(
+  store: Store,
+  deps: {
+    environments: Environments;
+    storage: EnvironmentStorage;
+    requests: RequestDeps;
+    dialogs: HeaderDialog;
+    camera: Camera;
+    removed?: (address: string) => void;
+    /** Opens an empty tab, or null where the browser blocks it (`window.open`). */
+    openTab?: () => Pick<Window, 'location' | 'close'> | null;
+    /** Says why Open did not take this browser to the tailnet page. */
+    refused?: (text: string) => void;
+  },
+) {
   const slice = store.own<'environmentsDialog', EnvironmentsForm>('environmentsDialog', EMPTY);
   // Apart from the form, which Open empties.
   const unreached = store.own<'environmentsUnreached', Unreached>('environmentsUnreached', NONE_UNREACHED);
+  let opening = false;
   const own = deps.environments.own;
   /** The addresses this device keeps, which it added itself. */
   const kept = (): Set<string> => new Set(keptEnvironments(deps.storage).map((one) => one.address));
@@ -235,6 +251,49 @@ export function environmentsDialog(store: Store, deps: { environments: Environme
     through: (): string => environmentName(own.environment),
     /** The `127.0.0.1` page's environments it does not reach, as its own environment's last `hello` said. */
     unreached: { get: unreached.get, subscribe: unreached.subscribe },
+    /**
+     * Opens this computer's page at its tailnet name in a new tab, opened on the press so no pop-up blocker stops it, through a one-time link that
+     * signs this browser in there or keeps the sign-in it holds; a link to another origin than the notice names is refused.
+     */
+    openTailnet: async (): Promise<void> => {
+      const page = unreached.get().page;
+      const refused = deps.refused ?? (() => {});
+
+      if (page === null || opening) {
+        return;
+      }
+
+      const tab = (deps.openTab ?? (() => window.open('', '_blank')))();
+
+      if (tab === null) {
+        refused(`Allow pop-ups for this page, or open ${page}.`);
+        return;
+      }
+
+      if ('opener' in tab) {
+        (tab as { opener: unknown }).opener = null;
+      }
+
+      opening = true;
+
+      try {
+        const answer = await own.callRoute(TAILNET_LINK, {});
+
+        if ('failed' in answer) {
+          const said = answer.failed.body['error'];
+
+          tab.close();
+          refused(typeof said === 'string' ? said : `${environmentName(own.environment)} did not answer.`);
+        } else if (!URL.canParse(answer.value.url) || new URL(answer.value.url).origin !== new URL(page).origin) {
+          tab.close();
+          refused("This computer's tailnet name changed: reload this page.");
+        } else {
+          tab.location.href = answer.value.url;
+        }
+      } finally {
+        opening = false;
+      }
+    },
     /**
      * The environments the page's own environment lists, from its `hello`: each not reached yet is reached, and one only listed that the list
      * dropped is no longer reached. The `127.0.0.1` page reaches no other environment; it names them, with `address`, the own environment's
@@ -441,7 +500,7 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
  * none while all are. A listed environment being paired through the page's own environment shows none, nor one whose auto pairing is off, which
  * the dialog alone says; one whose pairing failed otherwise says why.
  */
-export function EnvironmentNotices({ environments, open, dialog }: { environments: Pick<PageEnvironments, 'all'>; open(): void; dialog?: Pick<EnvironmentsDialog, 'get' | 'listed' | 'unreached'> }) {
+export function EnvironmentNotices({ environments, open, dialog }: { environments: Pick<PageEnvironments, 'all'>; open(): void; dialog?: Pick<EnvironmentsDialog, 'get' | 'listed' | 'unreached' | 'openTailnet'> }) {
   const relays = dialog?.get().relays ?? {};
   const unreached = useSlice(dialog?.unreached ?? { get: () => NONE_UNREACHED, subscribe: () => () => {} });
   const failing = environments.all().filter(({ environment, link }) => {
@@ -452,7 +511,7 @@ export function EnvironmentNotices({ environments, open, dialog }: { environment
 
   return failing.length === 0 && unreached.names.length === 0 ? null : (
     <ul class="environment-notices" aria-label="Environments">
-      {unreached.names.length === 0 ? null : <UnreachedNotice unreached={unreached} here={environments.all().find((one) => one.environment.own)?.environment.address ?? ''} />}
+      {unreached.names.length === 0 ? null : <UnreachedNotice unreached={unreached} open={() => void dialog?.openTailnet()} here={environments.all().find((one) => one.environment.own)?.environment.address ?? ''} />}
       {failing.map((client) => {
         const relay = relays[client.environment.address];
 
@@ -470,10 +529,10 @@ export function EnvironmentNotices({ environments, open, dialog }: { environment
 }
 
 /**
- * The `127.0.0.1` page's notice: the environments it does not reach, why their work items are missing, and where the page reaches them, in a
- * new tab, since a page framed by the browser extension cannot show the pairing form.
+ * The `127.0.0.1` page's notice: the environments it does not reach, why their work items are missing, and Open, which takes this browser to
+ * this computer's page at its tailnet name, signed in, in a new tab, since a page framed by the browser extension cannot show the pairing form.
  */
-function UnreachedNotice({ unreached: { names, page }, here }: { unreached: Unreached; here: string }) {
+function UnreachedNotice({ unreached: { names, page }, here, open }: { unreached: Unreached; here: string; open(): void }) {
   const several = names.length > 1;
   const named = several ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}` : names[0]!;
 
@@ -484,10 +543,9 @@ function UnreachedNotice({ unreached: { names, page }, here }: { unreached: Unre
         "This computer's page has no tailnet name now: check that Tailscale runs here and is on in Settings › Devices, then reload this page."
       ) : (
         <>
-          Open{' '}
-          <a class="link" data-action="environment-tailnet" href={page} target="_blank" rel="noopener noreferrer">
-            {page}
-          </a>
+          <button type="button" class="link" data-action="environment-tailnet" onClick={open}>
+            Open {page}
+          </button>
           .
         </>
       )}

@@ -801,6 +801,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     requests: timers,
     dialogs: headerDialogs,
     camera: browserCamera,
+    refused: (text) => toastBox.show(text, 'danger'),
     // Its work item open leaves the page showing none, its address with it.
     removed: (address) => {
       if (selection.wantedEnvironment() === address) {

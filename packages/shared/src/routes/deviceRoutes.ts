@@ -66,6 +66,16 @@ export const PAIR: Route<Record<string, never>, Pairing> = {
   timeoutMs: COMMAND_MS,
 };
 
+/** A one-time link to this computer's page at its tailnet name, which signs this browser in there or keeps its sign-in; 409 while Tailscale names no host. */
+export const TAILNET_LINK: Route<Record<string, never>, { url: string }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}page-tailnet-link`,
+  input: nothing,
+  response: objectOf<{ url: string }>({ url: stringSchema }),
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
 /** The remembered sign-ins, the one used last first. */
 export const DEVICES: Route<Record<string, never>, { devices: DeviceView[] }> = {
   method: 'POST',

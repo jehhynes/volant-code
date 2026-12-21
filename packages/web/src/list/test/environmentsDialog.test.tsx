@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { ENVIRONMENTS_KEY } from '../../connection/deviceEnvironments.js';
-import { otherEnvironment, ownEnvironment } from '../../connection/environment.js';
+import { environmentName, otherEnvironment, ownEnvironment } from '../../connection/environment.js';
 import type { Environment } from '../../connection/environment.js';
 import type { ConnectionView } from '../../connection/connectionView.js';
 import type { PageEnvironments } from '../../connection/environments.js';
@@ -98,14 +98,14 @@ function fakeCamera(present: boolean, refusal: unknown = null) {
 /** The page at this computer's tailnet name, which adds environments; the 127.0.0.1 page does not. */
 const TAILNET_OWN = ownEnvironment({ origin: 'https://pc.example.ts.net', hostname: 'pc.example.ts.net' });
 
-function build(answer: { status: number; body: unknown }, camera: Camera = fakeCamera(false), environments = environmentsOf()) {
+function build(answer: { status: number; body: unknown }, camera: Camera = fakeCamera(false), environments = environmentsOf(), extra: Pick<Parameters<typeof environmentsDialog>[1], 'openTab' | 'refused'> = {}) {
   const store = new Store();
   const kept = new Map<string, string>();
   const storage = { read: (key: string) => kept.get(key) ?? null, write: (key: string, value: string) => void kept.set(key, value) };
   const posted: string[] = [];
   const fetch = (async (url: string) => (posted.push(url), new Response(JSON.stringify(answer.body), { status: answer.status }))) as typeof globalThis.fetch;
   const dialogs = headerDialog(store);
-  const dialog = environmentsDialog(store, { environments, storage, requests: { fetch, setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>) }, dialogs, camera });
+  const dialog = environmentsDialog(store, { environments, storage, requests: { fetch, setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>) }, dialogs, camera, ...extra });
 
   return { dialog, dialogs, environments, kept, posted };
 }
@@ -356,7 +356,7 @@ describe('the Environments dialog', () => {
 
       act(() => dialog.paired([{ id: 'id-n', address: LAPTOP }], 'https://pc.example.ts.net'));
       expect(notice()?.textContent).toBe(`laptop is not reached from this page at ${OWN.address}, so its work items are not shown. Open https://pc.example.ts.net/page/.`);
-      expect([notice()?.querySelector('a')?.getAttribute('href'), notice()?.querySelector('a')?.getAttribute('target')]).toEqual(['https://pc.example.ts.net/page/', '_blank']);
+      expect(notice()?.querySelector('[data-action="environment-tailnet"]')?.textContent).toBe('Open https://pc.example.ts.net/page/');
       expect(environments.add).not.toHaveBeenCalled();
 
       // Opening and closing the dialog keeps it.
@@ -366,14 +366,54 @@ describe('the Environments dialog', () => {
 
       // Two environments, and a hello without the tailnet name or with one that is not a page origin: no link.
       act(() => dialog.paired([{ id: 'id-n', address: LAPTOP }, { id: 'id-d', address: 'https://desk.example.ts.net' }], null));
-      expect([notice()?.textContent, notice()?.querySelector('a')]).toEqual([`laptop and desk are not reached from this page at ${OWN.address}, so their work items are not shown. This computer's page has no tailnet name now: check that Tailscale runs here and is on in Settings › Devices, then reload this page.`, null]);
+      expect([notice()?.textContent, notice()?.querySelector('button')]).toEqual([`laptop and desk are not reached from this page at ${OWN.address}, so their work items are not shown. This computer's page has no tailnet name now: check that Tailscale runs here and is on in Settings › Devices, then reload this page.`, null]);
       act(() => dialog.paired([{ id: 'id-n', address: LAPTOP }], 'javascript:alert(1)'));
-      expect(notice()?.querySelector('a')).toBeNull();
+      expect(notice()?.querySelector('button')).toBeNull();
 
       act(() => dialog.paired([], 'https://pc.example.ts.net'));
       expect(host.querySelector('.environment-notices')).toBeNull();
       render(null, host);
       host.remove();
+    });
+
+    it("opens the tailnet page in a tab opened on the press, through the one-time link the page's own environment gives", async () => {
+      const tab = { location: { href: '' }, close: vi.fn(), opener: {} as unknown };
+      let answer: unknown = { value: { url: 'https://pc.example.ts.net/page?t=abc' } };
+      const environments = environmentsOf(OWN, () => answer);
+      const refused = vi.fn<(text: string) => void>();
+      let opened: typeof tab | null = tab;
+      const { dialog } = build({ status: 200, body: {} }, fakeCamera(false), environments, { openTab: () => opened as unknown as Window, refused });
+
+      dialog.paired([{ id: 'id-n', address: LAPTOP }], 'https://pc.example.ts.net');
+      const first = dialog.openTailnet();
+      // A second press while the first waits asks for no second link.
+      await dialog.openTailnet();
+      await first;
+      expect(environments.own.callRoute).toHaveBeenCalledTimes(1);
+      expect(environments.own.callRoute).toHaveBeenCalledWith(expect.objectContaining({ path: '/v1/conversation/page-tailnet-link' }), {});
+      expect([tab.location.href, tab.opener]).toEqual(['https://pc.example.ts.net/page?t=abc', null]);
+      expect(refused).not.toHaveBeenCalled();
+
+      // A link to another origin than the notice names, and a refusal, close the tab and say why.
+      answer = { value: { url: 'https://other.example.com/page?t=abc' } };
+      await dialog.openTailnet();
+      expect(tab.close).toHaveBeenCalledTimes(1);
+      expect(refused).toHaveBeenLastCalledWith("This computer's tailnet name changed: reload this page.");
+      answer = { value: { url: 'not a url' } };
+      await dialog.openTailnet();
+      expect([tab.close.mock.calls.length, refused.mock.lastCall]).toEqual([2, ["This computer's tailnet name changed: reload this page."]]);
+      answer = { failed: { status: 409, body: { error: 'This computer has no tailnet name now.' } } };
+      await dialog.openTailnet();
+      expect([tab.close.mock.calls.length, refused.mock.lastCall]).toEqual([3, ['This computer has no tailnet name now.']]);
+      answer = { failed: { status: 0, body: {} } };
+      await dialog.openTailnet();
+      expect(refused).toHaveBeenLastCalledWith(`${environmentName(OWN)} did not answer.`);
+
+      // A blocked pop-up asks for nothing.
+      opened = null;
+      environments.own.callRoute.mockClear();
+      await dialog.openTailnet();
+      expect([environments.own.callRoute.mock.calls.length, refused.mock.lastCall]).toEqual([0, ['Allow pop-ups for this page, or open https://pc.example.ts.net/page/.']]);
     });
 
     it('draws no such notice on the page at a tailnet name, which reaches them', () => {

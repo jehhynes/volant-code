@@ -853,6 +853,61 @@ describe('the web page routes', () => {
     expect([elsewhere.status, elsewhere.headers['access-control-allow-origin']]).toEqual([403, undefined]);
   });
 
+  it("gives this computer's page a one-time link to its tailnet name, which signs a browser in there once and keeps the sign-in it holds", async () => {
+    const { url } = await serve();
+    const localCookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const localStream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: localCookie } }, (response) => response.resume());
+
+    localStream.on('error', () => {});
+    localStream.end();
+    await until(() => (http.clients() === 1 ? true : null));
+
+    const here = `http://127.0.0.1:${http.port}`;
+    const post = (command: string, headers: Record<string, string>) => send(http.port, 'POST', `/v1/conversation/${command}`, { 'Content-Type': 'application/json', ...headers }, { pageKey: 'page-1' });
+    const devices = async () => (JSON.parse((await post('page-devices', { Cookie: localCookie, Origin: here })).body) as { devices: unknown[] }).devices.length;
+
+    // A host configured by hand is not this computer's tailnet name.
+    remoteAccess = { hosts: ['pc.example.com'], logins: ['alex@example.com'] };
+    expect(JSON.parse((await post('page-tailnet-link', { Cookie: localCookie, Origin: here })).body)).toEqual({ error: expect.stringMatching(/^This computer has no tailnet name now/) });
+    remoteAccess = { hosts: ['pc.tail.ts.net', 'pc.example.com'], logins: ['alex@example.com'], machine: { host: 'pc.tail.ts.net', addresses: ['100.64.0.1'] } };
+
+    const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'Tailscale-User-Login': 'alex@example.com', 'Sec-Fetch-Site': 'cross-site', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/141.0 Safari/537.36' };
+    const link = async () => new URL((JSON.parse((await post('page-tailnet-link', { Cookie: localCookie, Origin: here })).body) as { url: string }).url);
+    const first = await link();
+
+    expect(first.origin).toBe('https://pc.tail.ts.net');
+    const signedIn = await send(http.port, 'GET', `${first.pathname}${first.search}`, ts);
+    const browser = String(signedIn.headers['set-cookie']).split(';')[0]!;
+
+    expect([signedIn.status, signedIn.headers.location, await devices()]).toEqual([303, '/page/', 2]);
+
+    // Its open page, which keeping the sign-in leaves open.
+    let ended = false;
+    const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { ...ts, 'Sec-Fetch-Site': 'same-origin', Cookie: browser } }, (response) => {
+      response.resume();
+      response.on('end', () => (ended = true));
+    });
+
+    stream.on('error', () => {});
+    stream.end();
+    await until(() => (http.clients() === 2 ? true : null));
+
+    // Opened again from another site with that sign-in's cookie: kept, no new device, the token used up.
+    const second = await link();
+    const kept = await send(http.port, 'GET', `${second.pathname}${second.search}`, { ...ts, Cookie: browser });
+
+    expect([kept.status, kept.headers.location, kept.headers['set-cookie'], await devices()]).toEqual([303, '/page/', undefined, 2]);
+    expect((await send(http.port, 'GET', `${second.pathname}${second.search}`, ts)).status).toBe(403);
+    expect([http.clients(), ended]).toEqual([2, false]);
+    expect((await send(http.port, 'GET', '/v1/page/list', { ...ts, 'Sec-Fetch-Site': 'same-origin', Cookie: browser })).status).toBe(200);
+
+    // An ordinary pairing link with the same cookie still signs in again, as before.
+    const pairing = new URL((JSON.parse((await post('page-pair', { Cookie: localCookie, Origin: here })).body) as { url: string }).url);
+
+    expect((await send(http.port, 'GET', `${pairing.pathname}${pairing.search}`, { ...ts, Cookie: browser })).headers['set-cookie']).toBeDefined();
+    expect(await devices()).toBe(3);
+  });
+
   it('pairs a device only from this computer, by link or code once, with a Secure cookie bound to its host and login, and lists and revokes devices', async () => {
     const { url, posted } = await serve();
     const localCookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
@@ -920,7 +975,7 @@ describe('the web page routes', () => {
     // A paired device posts from its own origin and may not pair, list devices, sign a device out, open a link or VS Code on this computer, or restart the holder.
     expect((await fromPhone('held-list', {}, here)).status).toBe(403);
     expect((await fromPhone('held-list')).status).toBe(200);
-    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'row-open', 'row-command', 'page-holder-restart']) {
+    for (const command of ['page-pair', 'page-tailnet-link', 'page-devices', 'page-device-revoke', 'row-open', 'row-command', 'page-holder-restart']) {
       const refused = await fromPhone(command, local);
 
       expect(refused.status).toBe(403);

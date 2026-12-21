@@ -422,6 +422,45 @@ describe('remote access', () => {
     expect(access.devices()).toEqual([expect.objectContaining({ id, name: null, enabled: true, usedAt: now })]);
   });
 
+  it('signs a browser in by a handoff link only where it holds no sign-in, keeping one it holds, and answers no Pair a device dialog', () => {
+    const paired: string[] = [];
+    let now = 1_000;
+    const access = new PageAccess(store.access, () => now, (id) => paired.push(id));
+    const at = { host: 'pc.tail.ts.net', login: 'alex@example.com', origin: 'https://pc.tail.ts.net' } as const;
+    const tokenOf = (url: string) => new URL(url).searchParams.get('t')!;
+    const link = access.handoff('pc.tail.ts.net');
+
+    expect(new URL(link).origin).toBe('https://pc.tail.ts.net');
+    // No sign-in held: nothing kept, and the token signs in, once.
+    expect(access.keepsHandoff(tokenOf(link), undefined, at)).toBe(false);
+    const cookie = access.exchange(tokenOf(link), undefined, at, 'Windows · Chrome')!;
+
+    expect(access.devices()).toHaveLength(1);
+    expect(access.exchange(tokenOf(link), undefined, at)).toBeNull();
+    expect(paired).toEqual([]);
+
+    // Held: kept, the token used up, no new sign-in.
+    const again = tokenOf(access.handoff('pc.tail.ts.net'));
+
+    expect(access.keepsHandoff(again, `vc_page=${cookie}`, at)).toBe(true);
+    expect(access.exchange(again, undefined, at)).toBeNull();
+    expect(access.devices()).toHaveLength(1);
+    expect(access.allows(`vc_page=${cookie}`, at)).toBe(true);
+
+    // Another host, a login the sign-in was not made for, a turned-off sign-in, an expired or ordinary pairing token: not kept.
+    const other = tokenOf(access.handoff('laptop.tail.ts.net'));
+
+    expect(access.keepsHandoff(other, `vc_page=${cookie}`, at)).toBe(false);
+    expect(access.keepsHandoff(tokenOf(access.handoff('pc.tail.ts.net')), `vc_page=${cookie}`, { ...at, login: 'other@example.com' })).toBe(false);
+    expect(access.keepsHandoff(tokenOf(access.pair('pc.tail.ts.net').url), `vc_page=${cookie}`, at)).toBe(false);
+    const late = tokenOf(access.handoff('pc.tail.ts.net'));
+
+    now += PAIR_MS + 1;
+    expect(access.keepsHandoff(late, `vc_page=${cookie}`, at)).toBe(false);
+    access.enable(createHash('sha256').update(cookie).digest('hex'), false);
+    expect(access.keepsHandoff(tokenOf(access.handoff('pc.tail.ts.net')), `vc_page=${cookie}`, at)).toBe(false);
+  });
+
   it("keeps a relayed code's environment and device with the sign-in, signs in only another environment's page with it, and lists, turns and forgets by it", () => {
     const paired: string[] = [];
     const access = new PageAccess(store.access, Date.now, (id) => paired.push(id));

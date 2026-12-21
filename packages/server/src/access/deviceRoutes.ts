@@ -1,4 +1,4 @@
-import { DEVICE_ENABLE, DEVICE_NAME, DEVICE_REVOKE, DEVICES, PAIR, relayedSwitch } from '@volant/shared/routes/deviceRoutes';
+import { DEVICE_ENABLE, DEVICE_NAME, DEVICE_REVOKE, DEVICES, PAIR, relayedSwitch, TAILNET_LINK } from '@volant/shared/routes/deviceRoutes';
 import type { DeviceView, Pairing } from '@volant/shared/routes/deviceRoutes';
 import { PAGE_DEVICES, PAGE_PAIR, PAGE_REVOKE } from '@volant/shared/routes/controlRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
@@ -8,6 +8,9 @@ import type { PageAccess, RemoteAccess } from './pageAccess.js';
 
 /** Why a pairing link cannot be made with no remote host and login. */
 export const REMOTE_OFF = 'Pairing a device needs remote access: turn on Tailscale, or set the allowed hosts and logins, on the Devices page of Settings, and run tailscale serve.';
+
+/** Why there is no link to this computer's page at its tailnet name. */
+export const NO_TAILNET_NAME = "This computer has no tailnet name now: check that Tailscale runs here and is on in Settings › Devices.";
 
 /** What the device routes read and end. */
 export interface DeviceRoutesDeps {
@@ -58,6 +61,12 @@ export function deviceRoutes({ access, remote, signInOf, endSignIn, relayedBy = 
 
   return [
     handleRoute(PAIR, async () => pairing()),
+    handleRoute(TAILNET_LINK, async () => {
+      const allowed = remote?.() ?? { hosts: [], logins: [] };
+      const host = allowed.machine?.host;
+
+      return host === undefined || allowed.logins.length === 0 ? { status: 409, body: { error: NO_TAILNET_NAME } } : { status: 200, body: { url: access.handoff(host) } };
+    }),
     handleRoute(DEVICES, async (_input, { key }) => devices(signInOf(key))),
     handleRoute(DEVICE_REVOKE, async ({ id }) => revokeDevice(id)),
     handleRoute(DEVICE_NAME, async ({ id, name }) => {

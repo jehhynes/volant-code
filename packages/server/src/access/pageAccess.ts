@@ -209,8 +209,8 @@ function hashOf(cookie: string): string {
  * for `PAGE_SESSION_MS` or is revoked, and it works only from where it was made: this computer, or the remote host and login it was paired through.
  */
 export class PageAccess {
-  // Each token's expiry and, for a pairing token, its remote host, its code and, for one relayed, where from.
-  readonly #tokens = new Map<string, { until: number; host: string | null; code: string | null; via: Via | null }>();
+  // Each token's expiry and, for a pairing token, its remote host, its code and, for one relayed, where from; `handoff` for one `handoff` gave.
+  readonly #tokens = new Map<string, { until: number; host: string | null; code: string | null; via: Via | null; handoff?: true }>();
   readonly #codes = new Map<string, string>();
   #wrongCodes = 0;
 
@@ -274,6 +274,34 @@ export class PageAccess {
   }
 
   /**
+   * A one-time link that takes this computer's browser to its page at `host`, its own tailnet name, good for `PAIR_MS`: it signs the browser in
+   * there unless the browser already holds a sign-in there (`keepsHandoff`). It has no code, and answers no Pair a device dialog.
+   */
+  handoff(host: string): string {
+    this.#prune();
+
+    const token = randomBytes(32).toString('hex');
+
+    this.#tokens.set(token, { until: this.now() + PAIR_MS, host, code: null, via: null, handoff: true });
+    return `https://${host}/page?t=${token}`;
+  }
+
+  /**
+   * Whether `token` is an unexpired handoff link for where the request came from while the request's Cookie header holds a valid, turned-on sign-in
+   * there: the token is then used up and the sign-in kept, so opening the link again makes no new sign-in.
+   */
+  keepsHandoff(token: string, header: string | undefined, origin: PageOrigin, label?: string): boolean {
+    const entry = this.#tokens.get(token);
+
+    if (entry?.handoff !== true || entry.until < this.now() || entry.host !== origin.host || this.signIn(header, origin, label) === null) {
+      return false;
+    }
+
+    this.#drop(token);
+    return true;
+  }
+
+  /**
    * A new cookie value for a token not used yet and not expired, given out for where the request came from, which it uses up; null otherwise.
    * The sign-in the request's Cookie header already holds is forgotten, so signing in again leaves no old cookie valid. A relayed code signs in
    * only another environment's page, the one it was relayed for.
@@ -298,8 +326,8 @@ export class PageAccess {
     this.sessions.savePageSession(hashOf(cookie), this.now(), { label, host: origin.host, login: origin.login, pageOrigin, via: entry.via });
     this.sessions.trimPageSessions(this.now() - PAGE_SESSION_MS, PAGE_SESSIONS_KEPT);
 
-    // A sign-in relayed through another environment answers no Pair a device dialog here.
-    if (entry.host !== null && entry.via === null) {
+    // A sign-in relayed through another environment, or made by a handoff link, answers no Pair a device dialog here.
+    if (entry.host !== null && entry.via === null && entry.handoff !== true) {
       this.paired(deviceId(hashOf(cookie)));
     }
 
