@@ -853,6 +853,47 @@ describe('the web page routes', () => {
     expect([elsewhere.status, elsewhere.headers['access-control-allow-origin']]).toEqual([403, undefined]);
   });
 
+  it("gives the tray a link that signs this computer's browser in at its tailnet name while Tailscale names it, else here, keeping a sign-in it holds", async () => {
+    await serve();
+    const openLink = async () => new URL(JSON.parse((await send(http.port, 'POST', '/page/open-link', { Authorization: `Bearer ${http.token}` })).body).url);
+
+    expect((await send(http.port, 'POST', '/page/open-link', {})).status).toBe(401);
+
+    // No tailnet name: signs in here once, then keeps that sign-in, its open page left open.
+    const first = await openLink();
+    const signedIn = await send(http.port, 'GET', `${first.pathname}${first.search}`, {});
+    const cookie = String(signedIn.headers['set-cookie']).split(';')[0]!;
+
+    expect([first.origin, signedIn.status, signedIn.headers.location, cookie.startsWith('vc_page=')]).toEqual([`http://127.0.0.1:${http.port}`, 303, '/page/', true]);
+    expect((await send(http.port, 'GET', `${first.pathname}${first.search}`, {})).status).toBe(403);
+
+    const stream = request({ host: '127.0.0.1', port: http.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${http.port}`, Cookie: cookie } }, (response) => response.resume());
+
+    stream.on('error', () => {});
+    stream.end();
+    await until(() => (http.clients() === 1 ? true : null));
+
+    const again = await openLink();
+    const kept = await send(http.port, 'GET', `${again.pathname}${again.search}`, { Cookie: cookie });
+
+    expect([kept.status, kept.headers.location, kept.headers['set-cookie'], http.clients()]).toEqual([303, '/page/', undefined, 1]);
+
+    // Its token is not taken through a remote host.
+    remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'], machine: { host: 'pc.tail.ts.net', addresses: ['100.64.0.1'] } };
+    const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.1', 'Tailscale-User-Login': 'alex@example.com' };
+    const remote = await openLink();
+
+    expect((await send(http.port, 'GET', `${remote.pathname}${remote.search}`, ts)).headers['set-cookie']).toBeUndefined();
+
+    // With the tailnet name: on to a handoff link there, signing in nothing here; that link signs in there once.
+    const onward = await openLink();
+    const moved = await send(http.port, 'GET', `${onward.pathname}${onward.search}`, {});
+    const handoff = new URL(String(moved.headers.location));
+
+    expect([moved.status, moved.headers['set-cookie'], handoff.origin]).toEqual([303, undefined, 'https://pc.tail.ts.net']);
+    expect((await send(http.port, 'GET', `${handoff.pathname}${handoff.search}`, ts)).headers['set-cookie']).toBeDefined();
+  });
+
   it("gives this computer's page a one-time link to its tailnet name, which signs a browser in there once and keeps the sign-in it holds", async () => {
     const { url } = await serve();
     const localCookie = String((await send(http.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;

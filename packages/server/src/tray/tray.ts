@@ -11,7 +11,6 @@ import { logLine } from '@volant/core/log';
 import { LOG_FILE } from '@volant/holder';
 import { postToServer } from '../lifecycle/client.js';
 import { findServer, readServerRecord, recordedServerPid } from '../lifecycle/discover.js';
-import { call } from '../lifecycle/http.js';
 import { lockAddress } from '../lifecycle/processLock.js';
 import { loadConfigFolder } from '../settings/configFolder.js';
 import type { HostCommand } from './hosts.js';
@@ -104,10 +103,11 @@ export interface TrayDeps {
   autostartOn(): Promise<boolean>;
   /** Turns autostart on or off; why it failed, or null. */
   setAutostart(on: boolean): Promise<string | null>;
-  /** The page's address from `GET /tray`, or null when the server does not answer. */
-  page(): Promise<string | null>;
-  /** A one-time sign-in link from `/page/link`, or null. */
-  signInLink(): Promise<string | null>;
+  /**
+   * A one-time link from `/page/open-link` that signs this computer's browser in at the page's tailnet name while Tailscale names it, else at
+   * this computer's page, keeping a sign-in it holds; null when the server does not answer.
+   */
+  openLink(): Promise<string | null>;
   /** Starts the server as `server.js start --no-wait` does; why it could not, or null. */
   startServer(): Promise<string | null>;
   /** Posts to the running server, answering its error, or null once it took the request. */
@@ -271,12 +271,12 @@ export class Tray {
   }
 
   async #openPage(hash: string): Promise<void> {
-    const page = await this.deps.page();
+    const link = await this.deps.openLink();
 
-    if (page === null) {
-      this.deps.log("tray: could not open the page: the server did not give its address", 'warn');
+    if (link === null) {
+      this.deps.log('tray: could not open the page: the server gave no link', 'warn');
     } else {
-      this.deps.open(`${page}${hash}`);
+      this.deps.open(`${link}${hash}`);
     }
   }
 
@@ -300,17 +300,6 @@ export class Tray {
 
         if (server.kind === 'stopped' || server.kind === 'not-running' || server.kind === 'did-not-start') {
           await this.#start();
-        }
-
-        return;
-      }
-      case 'sign-in': {
-        const link = await deps.signInLink();
-
-        if (link === null) {
-          deps.log('tray: could not sign in a browser: the server gave no link', 'warn');
-        } else {
-          deps.open(link);
         }
 
         return;
@@ -430,19 +419,11 @@ export async function runTray(ports: TrayPorts): Promise<TrayEnd | null> {
       read: async (watch) => ({ server: await readServer(home, bundle, builds, watch, Date.now()), holder: await readHolder(folder) }),
       autostartOn: ports.autostartOn,
       setAutostart: ports.setAutostart,
-      page: async () => {
+      openLink: async () => {
         const server = await findServer(home, 10_000);
-        const reply = server === null ? null : await call(server.port, 'GET', '/tray', server.token);
-
-        try {
-          return reply?.status === 200 ? (JSON.parse(reply.body) as { page: string }).page : null;
-        } catch {
-          return null;
-        }
-      },
-      signInLink: async () => {
-        const server = await findServer(home, 10_000);
-        const reply = server === null ? null : await postToServer(server, '/page/link', {}, 10_000);
+        const opened = server === null ? null : await postToServer(server, '/page/open-link', {}, 10_000);
+        // A server of an earlier build, before the tray restarted it, has only its one-time link to this computer's page.
+        const reply = server === null || opened?.status !== 404 ? opened : await postToServer(server, '/page/link', {}, 10_000);
         const url = (reply?.body as { url?: unknown } | null | undefined)?.url;
 
         return typeof url === 'string' ? url : null;

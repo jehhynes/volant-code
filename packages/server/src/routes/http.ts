@@ -15,7 +15,7 @@ import type { ExtensionRouteHandler } from './extension.js';
 import { sendArtifact, sendFile, sendPageAsset } from './fileReplies.js';
 import { NO_ARTIFACT } from './commandResult.js';
 import type { PageAsset } from './fileReplies.js';
-import { PAGE_LINK, RESTART, SERVER, SHUTDOWN, STATUS } from '@volant/shared/routes/controlRoutes';
+import { PAGE_LINK, PAGE_OPEN_LINK, RESTART, SERVER, SHUTDOWN, STATUS } from '@volant/shared/routes/controlRoutes';
 import { deviceLabel, fromThisMachine, pageCookie, pageCookieHeader, pageOrigin, publicPageFile, tailnetOrigin, tailnetPage } from '../access/pageAccess.js';
 import type { PageAccess, RemoteAccess } from '../access/pageAccess.js';
 import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
@@ -225,6 +225,11 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       await pageReady;
       return { status: 200, body: { url: `http://127.0.0.1:${pagePort ?? controlPort}/page?t=${page.access.token()}`, ...(pageNotice === null ? {} : { notice: pageNotice }) } };
     }),
+    // The tray's Open Volant Code (pageSignIn.ts).
+    handleRoute(PAGE_OPEN_LINK, async () => {
+      await pageReady;
+      return { status: 200, body: { url: `http://127.0.0.1:${pagePort ?? controlPort}/page?t=${page.access.opener()}` } };
+    }),
     handleStream(PAGE_STREAM, (caller) => streams.openPage(caller)),
     ...(page.console === undefined
       ? []
@@ -382,7 +387,11 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     }
 
     if (request.method === 'GET' && path === '/page') {
-      signInPage(request, response, url, origin, page.access, (signIn) => streams.endSignIn(signIn));
+      signInPage(request, response, url, origin, page.access, (signIn) => streams.endSignIn(signIn), () => {
+        const remote = remoteOf();
+
+        return remote.logins.length === 0 ? null : (remote.machine?.host ?? null);
+      });
       return true;
     }
 

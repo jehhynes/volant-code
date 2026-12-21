@@ -209,8 +209,8 @@ function hashOf(cookie: string): string {
  * for `PAGE_SESSION_MS` or is revoked, and it works only from where it was made: this computer, or the remote host and login it was paired through.
  */
 export class PageAccess {
-  // Each token's expiry and, for a pairing token, its remote host, its code and, for one relayed, where from; `handoff` for one `handoff` gave.
-  readonly #tokens = new Map<string, { until: number; host: string | null; code: string | null; via: Via | null; handoff?: true }>();
+  // Each token's expiry and, for a pairing token, its remote host, its code and, for one relayed, where from; `handoff` or `opens` for one `handoff` or `opener` gave.
+  readonly #tokens = new Map<string, { until: number; host: string | null; code: string | null; via: Via | null; handoff?: true; opens?: true }>();
   readonly #codes = new Map<string, string>();
   #wrongCodes = 0;
 
@@ -271,6 +271,28 @@ export class PageAccess {
     this.#codes.set(code, token);
     // `c` carries the code for another environment's page that scans the QR code; signing in by the link reads only `t`.
     return { url: `https://${host}/page?t=${token}&c=${shown}`, code: shown, host, expiresAt: until };
+  }
+
+  /** A new one-time token for this computer's page, good for `PAGE_LINK_MS`, that the tray opens (`opens`). */
+  opener(): string {
+    this.#prune();
+
+    const token = randomBytes(32).toString('hex');
+
+    this.#tokens.set(token, { until: this.now() + PAGE_LINK_MS, host: null, code: null, via: null, opens: true });
+    return token;
+  }
+
+  /** Whether `token` is an unexpired token `opener` gave, which this uses up. */
+  opens(token: string): boolean {
+    const entry = this.#tokens.get(token);
+
+    if (entry?.opens !== true || entry.until < this.now()) {
+      return false;
+    }
+
+    this.#drop(token);
+    return true;
   }
 
   /**

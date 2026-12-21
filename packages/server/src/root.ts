@@ -38,7 +38,6 @@ import { LinkSender } from './link/linkSender.js';
 import type { LinkPost } from './link/linkSender.js';
 import { environmentIdentity, readMachineId } from './environment/identity.js';
 import { PageAddress } from './access/pageAddress.js';
-import { trayRoute } from './tray/route.js';
 import { PageScopes } from './access/pageScopes.js';
 import { projectsRoute, selectRoute } from './access/select.js';
 import { windowsDir } from './access/workspaces.js';
@@ -1127,7 +1126,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...reportRoutes({ reports: services.reports, tools, activity, sessions: store.sessions, harnesses: registered }),
     ...sessionCommandRoutes(services.sessionCommands, activity),
     ...messageApprovalRoutes(services.sessionCommands, { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
-    trayRoute({ pageUrl: () => address.url(), ownAddress: () => remote.ownAddress() }),
   ];
 
   return {

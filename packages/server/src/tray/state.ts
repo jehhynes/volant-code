@@ -23,7 +23,6 @@ export interface Services {
 /** What a menu item or the left click asks for. */
 export type TrayAction =
   | 'open'
-  | 'sign-in'
   | 'start'
   | 'stop'
   | 'restart'
@@ -131,15 +130,12 @@ function iconOf({ server, holder }: Services): TrayIcon {
 export function trayView(services: Services): TrayView {
   const server = serverItems(services.server);
   const holder = holderItems(services.holder);
-  const running = services.server.kind === 'running';
 
   return {
     icon: iconOf(services),
     tip: `Volant Code: server ${serverWords(services.server)} · terminal host ${holderWords(services.holder)}`,
     menu: [
       { id: 'open', label: 'Open Volant Code', default: true },
-      // The one-time link needs the running server.
-      ...(running ? [{ id: 'sign-in', label: 'Sign in a browser on this computer' } as const] : []),
       SEPARATOR,
       ...server.items,
       SEPARATOR,

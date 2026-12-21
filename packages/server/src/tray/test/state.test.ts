@@ -21,7 +21,6 @@ describe('trayView', () => {
     expect(shown.tip).toBe('Volant Code: server running · terminal host running');
     expect(lines(shown.menu)).toEqual([
       '[open] Open Volant Code',
-      '[sign-in] Sign in a browser on this computer',
       '---',
       'Server: running · 0.9.0 build 4f2a91c',
       '[restart] Restart server',
@@ -40,16 +39,16 @@ describe('trayView', () => {
 
     expect(server.icon).toBe('update');
     expect(server.tip).toBe('Volant Code: server older build · terminal host running');
-    expect(lines(server.menu).slice(3, 6)).toEqual(['Server: running · build 4f2a91c, 7c03be1 installed', '[restart] Restart server', '[stop] Stop server']);
+    expect(lines(server.menu).slice(2, 5)).toEqual(['Server: running · build 4f2a91c, 7c03be1 installed', '[restart] Restart server', '[stop] Stop server']);
 
     const holder = view(RUNNING, { ...HOLDER, older: true });
 
     expect(holder.icon).toBe('update');
     expect(holder.tip).toBe('Volant Code: server running · terminal host older build');
-    expect(lines(holder.menu)[7]).toBe('Terminal host: running · older build 9be21d0');
+    expect(lines(holder.menu)[6]).toBe('Terminal host: running · older build 9be21d0');
   });
 
-  it('shows Starting with no action and no sign-in', () => {
+  it('shows Starting with no action', () => {
     const shown = view({ kind: 'starting' });
 
     expect(shown.icon).toBe('starting');
@@ -89,7 +88,7 @@ describe('trayView', () => {
   });
 
   it('leaves out the terminal host log until a terminal host has written one', () => {
-    expect(lines(view(RUNNING, { kind: 'not-running', logged: false }).menu).slice(9)).toEqual(foot(['[server-log] Open server log']));
+    expect(lines(view(RUNNING, { kind: 'not-running', logged: false }).menu).slice(8)).toEqual(foot(['[server-log] Open server log']));
   });
 
   it('shows why the server did not start, with Open settings.json only when the reason names it', () => {
@@ -117,8 +116,8 @@ describe('trayView', () => {
     const shown = view(RUNNING, { kind: 'not-answering', pid: 9120 });
 
     expect(shown.icon).toBe('error');
-    expect(lines(shown.menu).slice(7, 10)).toEqual(['Terminal host: not answering (pid 9120)', '[end-holder] End terminal host…', '[holder-log] Open terminal host log']);
-    expect(lines(shown.menu).slice(11)).toEqual(foot(['[server-log] Open server log']));
+    expect(lines(shown.menu).slice(6, 9)).toEqual(['Terminal host: not answering (pid 9120)', '[end-holder] End terminal host…', '[holder-log] Open terminal host log']);
+    expect(lines(shown.menu).slice(10)).toEqual(foot(['[server-log] Open server log']));
     expect(lines(view(RUNNING).menu).some((line) => line.includes('end-holder'))).toBe(false);
   });
 

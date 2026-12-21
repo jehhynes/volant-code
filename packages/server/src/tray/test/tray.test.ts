@@ -44,8 +44,7 @@ function fixture(state: { server: ServerState; holder?: HolderState }) {
       current.autostart = on;
       return null;
     }),
-    page: vi.fn(async () => 'http://127.0.0.1:47700/page/'),
-    signInLink: vi.fn(async () => 'http://127.0.0.1:47700/page?t=one-time'),
+    openLink: vi.fn(async () => 'http://127.0.0.1:47700/page?t=one-time'),
     startServer: vi.fn(async (): Promise<string | null> => null),
     post: vi.fn(async (_path: '/shutdown' | '/restart'): Promise<string | null> => null),
     killTree: vi.fn(async (_pid: number): Promise<{ error: string } | null> => null),
@@ -94,9 +93,9 @@ describe('Tray', () => {
 
     await vi.waitFor(() => expect(one.host.sent).toHaveLength(1));
     one.host.say({ click: 'open' });
-    await vi.waitFor(() => expect(one.deps.open).toHaveBeenCalledWith('http://127.0.0.1:47700/page/'));
+    await vi.waitFor(() => expect(one.deps.open).toHaveBeenCalledWith('http://127.0.0.1:47700/page?t=one-time'));
     one.host.say({ menu: 'settings' });
-    await vi.waitFor(() => expect(one.deps.open).toHaveBeenCalledWith('http://127.0.0.1:47700/page/#settings'));
+    await vi.waitFor(() => expect(one.deps.open).toHaveBeenCalledWith('http://127.0.0.1:47700/page?t=one-time#settings'));
     expect(one.deps.startServer).not.toHaveBeenCalled();
     await quit(one);
   });
@@ -115,8 +114,26 @@ describe('Tray', () => {
     expect(one.deps.open).not.toHaveBeenCalled();
 
     one.current.server = RUNNING;
-    await vi.waitFor(() => expect(one.deps.open).toHaveBeenCalledWith('http://127.0.0.1:47700/page/'));
+    await vi.waitFor(() => expect(one.deps.open).toHaveBeenCalledWith('http://127.0.0.1:47700/page?t=one-time'));
     expect(one.deps.open).toHaveBeenCalledTimes(1);
+    await quit(one);
+  });
+
+  it('asks the started server for its link once it answers, and keeps Open settings\' hash', async () => {
+    const one = fixture({ server: { kind: 'stopped', at: 0 } });
+
+    one.deps.startServer.mockImplementation(async () => {
+      one.current.server = { kind: 'starting' };
+      return null;
+    });
+    await vi.waitFor(() => expect(one.host.sent).toHaveLength(1));
+    one.host.say({ menu: 'settings' });
+    await vi.waitFor(() => expect(one.deps.startServer).toHaveBeenCalledTimes(1));
+    expect(one.deps.openLink).not.toHaveBeenCalled();
+
+    one.current.server = RUNNING;
+    await vi.waitFor(() => expect(one.deps.open).toHaveBeenCalledWith('http://127.0.0.1:47700/page?t=one-time#settings'));
+    expect(one.deps.openLink).toHaveBeenCalledTimes(1);
     await quit(one);
   });
 
@@ -134,19 +151,18 @@ describe('Tray', () => {
     await quit(one);
   });
 
-  it('runs each menu item: the server control routes, the sign-in link, the files and the folder', async () => {
+  it('runs each menu item: the server control routes, the files and the folder', async () => {
     const one = fixture({ server: RUNNING });
 
     await vi.waitFor(() => expect(one.host.sent).toHaveLength(1));
 
-    for (const menu of ['stop', 'restart', 'sign-in', 'server-log', 'holder-log', 'folder']) {
+    for (const menu of ['stop', 'restart', 'server-log', 'holder-log', 'folder']) {
       one.host.say({ menu });
     }
 
-    await vi.waitFor(() => expect(one.deps.open).toHaveBeenCalledTimes(4));
+    await vi.waitFor(() => expect(one.deps.open).toHaveBeenCalledTimes(3));
     expect(one.deps.post.mock.calls).toEqual([['/shutdown'], ['/restart']]);
-    // The sign-in link opens once the server gave it, so after the files.
-    expect(one.deps.open.mock.calls.map(([target]) => target).sort()).toEqual(['C:\\home\\.volant', 'C:\\home\\.volant\\holder.log', 'C:\\home\\.volant\\server.log', 'http://127.0.0.1:47700/page?t=one-time']);
+    expect(one.deps.open.mock.calls.map(([target]) => target).sort()).toEqual(['C:\\home\\.volant', 'C:\\home\\.volant\\holder.log', 'C:\\home\\.volant\\server.log']);
 
     one.current.server = { kind: 'did-not-start', reason: 'settings.json is not valid JSON', settings: true };
     await vi.waitFor(() => expect(views(one.host.sent)).toHaveLength(2));
@@ -209,7 +225,7 @@ describe('Tray', () => {
     await vi.waitFor(() => expect(one.deps.startServer).toHaveBeenCalledTimes(1));
     finish!();
     one.current.server = RUNNING;
-    await vi.waitFor(() => expect(one.deps.open).toHaveBeenCalledWith('http://127.0.0.1:47700/page/'));
+    await vi.waitFor(() => expect(one.deps.open).toHaveBeenCalledWith('http://127.0.0.1:47700/page?t=one-time'));
     await quit(one);
   });
 

@@ -96,8 +96,17 @@ export const PAGE_LINK: ControlRoute<Record<string, never>, { url: string; notic
   access: token,
 };
 
-/** The tray: the page's address, at this computer's tailnet name where the page is served there. */
-export const TRAY: ControlRoute<Record<string, never>, { page: string }, 'GET'> = { method: 'GET', path: '/tray', input: anything, response: objectOf<{ page: string }>({ page: stringSchema }), access: token };
+/**
+ * The tray's Open Volant Code: a one-time link to this computer's page on its fixed port, which takes the browser on to the page at this
+ * computer's tailnet name, signed in, while Tailscale names it, and otherwise signs it in here, keeping a sign-in it holds either way.
+ */
+export const PAGE_OPEN_LINK: ControlRoute<Record<string, never>, { url: string }, 'POST'> = {
+  method: 'POST',
+  path: '/page/open-link',
+  input: anything,
+  response: objectOf<{ url: string }>({ url: stringSchema }),
+  access: token,
+};
 
 /** `server.js web pair`: as the page's `page-pair`. */
 export const PAGE_PAIR: ControlRoute<Record<string, never>, Pairing, 'POST'> = { method: 'POST', path: '/page/pair', input: anything, response: PAIR.response, access: token };
