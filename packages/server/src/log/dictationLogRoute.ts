@@ -37,6 +37,7 @@ export function dictationLine(line: DictationEndLine): string {
     ...optional('noResultAfter', line.noResultMs),
     ...(line.held === undefined ? [] : [`held=${line.held}`]),
     ...(line.heldAgeMs === undefined ? [] : [`heldAgeMs=${line.heldAgeMs === null ? 'none' : line.heldAgeMs}`]),
+    ...(line.recAgeMs === undefined ? [] : [`recAgeMs=${line.recAgeMs === null ? 'none' : line.recAgeMs}`]),
     ...(line.pressMs === undefined ? [] : [`pressed=${seconds(line.pressMs)}`]),
     ...(line.movedPx === undefined ? [] : [`moved=${line.movedPx}px`]),
     ...(line.offPx === undefined ? [] : [`offButton=${line.offPx}px`]),

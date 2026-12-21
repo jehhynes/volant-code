@@ -183,7 +183,8 @@ export function restartsFor(userAgent: string, finePointer = true): Restarts {
  * recognition resumed the dictation after it; then how long it ran, how long since its last result (null with none) and how many results it
  * gave, and how many of them were final; how many rollovers, relistens included, and resumes the dictation had so far, this one's included; how long after its start
  * the browser said it started, opened the mic and heard sound, and the page said it heard no words yet, each null where it did not; and how
- * the dictation had the held microphone stream ({@link HeldUse}) and how old the stream was when this recognition started, null with none.
+ * the dictation had the held microphone stream ({@link HeldUse}) and how old the stream was when this recognition started, null with none; and how
+ * long the shared recognition (sharedRecognition.ts) had run when this one started, 0 for a new one, null with none.
  */
 export interface DictationEnd {
   readonly cause: string;
@@ -200,6 +201,7 @@ export interface DictationEnd {
   readonly noResultMs: number | null;
   readonly held: HeldUse;
   readonly heldAgeMs: number | null;
+  readonly recAgeMs: number | null;
   /**
    * Whether the end is one to diagnose: it said why it stopped, a duplicate check fired, or the browser did not end a stopped recognition or
    * start one; and then the dictation's trace ({@link Dictation.trace}), else ''.
@@ -316,6 +318,7 @@ export class Dictation {
   /** How the dictation had the held stream, and the stream's age when the current recognition started; null with none open. */
   #held: HeldUse = 'none';
   #heldAgeMs: number | null = null;
+  #recAgeMs: number | null = null;
   /** The dictation's events, without words, each `+<ms since its start> <code>`, and when it started. */
   #trail: string[] = [];
   #tracedFrom = 0;
@@ -422,6 +425,7 @@ export class Dictation {
     // Until the stream is live, the dictation had none.
     this.#held = 'none';
     this.#heldAgeMs = null;
+    this.#recAgeMs = null;
     this.#opening = opening;
     this.#startedAt = this.#now();
     this.#lastResultAt = null;
@@ -487,6 +491,7 @@ export class Dictation {
     this.#stopped = false;
     this.#startedAt = this.#now();
     this.#heldAgeMs = this.#held === 'none' ? null : (this.deps.microphone?.age() ?? null);
+    this.#recAgeMs = null;
     this.#lastResultAt = null;
     this.#results = 0;
     this.#finals = 0;
@@ -648,6 +653,8 @@ export class Dictation {
 
       return;
     }
+
+    this.#recAgeMs = recognition.ageMs ?? null;
 
     if (current() && !shown) {
       shown = true;
@@ -824,6 +831,7 @@ export class Dictation {
       noResultMs: this.#events.noResult,
       held: this.#held,
       heldAgeMs: this.#heldAgeMs,
+      recAgeMs: this.#recAgeMs,
       notable: false,
       trace: '',
     };

@@ -121,14 +121,14 @@ describe('the page-dictation-end route', () => {
   it('says how the dictation had the microphone held open on iPhone and iPad, and how old it was, where the page sent them', async () => {
     const { logged, post } = start();
 
-    expect(await post({ ...line, cause: 'stop', held: 'reused', heldAgeMs: 42_000 })).toEqual({ status: 200, body: { logged: true } });
+    expect(await post({ ...line, cause: 'stop', held: 'reused', heldAgeMs: 42_000, recAgeMs: 9_000 })).toEqual({ status: 200, body: { logged: true } });
     expect(await post({ ...line, cause: 'error:not-allowed', held: 'opened', heldAgeMs: null })).toEqual({ status: 200, body: { logged: true } });
     expect(logged).toEqual([
-      'Dictation ended: mic=composer cause=stop ran=61.3s sinceResult=0.8s results=14 held=reused heldAgeMs=42000 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
+      'Dictation ended: mic=composer cause=stop ran=61.3s sinceResult=0.8s results=14 held=reused heldAgeMs=42000 recAgeMs=9000 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
       'Dictation ended: mic=composer cause=error:not-allowed ran=61.3s sinceResult=0.8s results=14 held=opened heldAgeMs=none browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
     ]);
 
-    for (const body of [{ ...line, held: 'kept' }, { ...line, heldAgeMs: -1 }]) {
+    for (const body of [{ ...line, held: 'kept' }, { ...line, heldAgeMs: -1 }, { ...line, recAgeMs: -1 }]) {
       expect(await post(body), JSON.stringify(body)).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
     }
   });

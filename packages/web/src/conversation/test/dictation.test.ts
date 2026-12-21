@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { browserEnd, Dictation, MIC_STOPPED, TRACE_CHARS, dictationError, dictationRecognition, HIDDEN_STOP, MAX_RESUMES, MicGroup, NO_RESULT, NO_RESULT_MS, onIos, PAUSE_MS, PAUSE_STOP, RELISTEN_FAILED, restartsFor, ROLLOVER_MS, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd, RecognitionClass, Restarts } from '../dictation.js';
 import { heldMicrophone } from '../heldMicrophone.js';
 import type { HeldStream, HeldTake } from '../heldMicrophone.js';
+import { sharedRecognition } from '../sharedRecognition.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import type { MicState } from '../voiceControls.js';
 
@@ -28,7 +29,7 @@ const deps = () => {
 };
 
 /** An end whose browser gave none of its start events and that never said it heard nothing, with no held microphone. */
-const NO_EVENTS = { startEventMs: null, audioStartMs: null, soundStartMs: null, noResultMs: null, held: 'none', heldAgeMs: null };
+const NO_EVENTS = { startEventMs: null, audioStartMs: null, soundStartMs: null, noResultMs: null, held: 'none', heldAgeMs: null, recAgeMs: null };
 /** An end not to diagnose, with no trace; and one to diagnose, with its trace. */
 const QUIET = { notable: false, trace: '' };
 const NOTABLE = { notable: true, trace: expect.stringMatching(/^\+0 start .* end:[a-z:-]+$/) as unknown as string };
@@ -164,7 +165,7 @@ describe('dictation with the browser speech recognition', () => {
     one.clock.at += 2_000;
     dictation.stop();
     FakeRecognition.last!.end();
-    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'stop', ms: NO_RESULT_MS + 2_000, sinceResultMs: null, results: 0, ...ALONE, startEventMs: 37, audioStartMs: 47, soundStartMs: null, noResultMs: NO_RESULT_MS, held: 'none', heldAgeMs: null, ...QUIET });
+    expect(one.ended).toHaveBeenLastCalledWith({ cause: 'stop', ms: NO_RESULT_MS + 2_000, sinceResultMs: null, results: 0, ...ALONE, startEventMs: 37, audioStartMs: 47, soundStartMs: null, noResultMs: NO_RESULT_MS, held: 'none', heldAgeMs: null, recAgeMs: null, ...QUIET });
     expect(one.failed).not.toHaveBeenCalled();
 
     // Words before the wait, or a stop, say nothing more.
@@ -516,7 +517,7 @@ describe('dictation with the browser speech recognition', () => {
 
         expect(second.started).toBe(true);
         expect([second.continuous, second.interimResults, second.lang]).toEqual([true, true, 'en-GB']);
-        expect(one.continued).toHaveBeenCalledWith({ cause: 'rollover', resumed: false, ms: ROLLOVER_MS + 400, sinceResultMs: 0, results: 3, finals: 3, rollovers: 1, resumes: 0, startEventMs: 0, audioStartMs: null, soundStartMs: null, noResultMs: null, held: 'none', heldAgeMs: null, ...QUIET });
+        expect(one.continued).toHaveBeenCalledWith({ cause: 'rollover', resumed: false, ms: ROLLOVER_MS + 400, sinceResultMs: 0, results: 3, finals: 3, rollovers: 1, resumes: 0, startEventMs: 0, audioStartMs: null, soundStartMs: null, noResultMs: null, held: 'none', heldAgeMs: null, recAgeMs: null, ...QUIET });
         expect(one.state()).toBe('listening');
         expect(one.ended).not.toHaveBeenCalled();
         expect(one.failed).not.toHaveBeenCalled();
@@ -952,6 +953,40 @@ describe('dictation with the browser speech recognition', () => {
       expect(one.final).toHaveBeenCalledWith('hello');
       expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', results: 1, held: 'opened', heldAgeMs: 0 }));
       expect(microphone.done).toHaveBeenCalledOnce();
+    });
+
+    it('logs how long the shared recognition had run: 0 for a new one, its age for the next, none for one whose stream did not open', async () => {
+      vi.useFakeTimers();
+      onTestFinished(() => void vi.useRealTimers());
+      FakeRecognition.made.length = 0;
+      const one = deps();
+      const { Lease } = sharedRecognition(FakeRecognition, { now: () => one.clock.at, ended: () => {} });
+      const reused = new Dictation(Lease, { ...one, microphone: held({ held: 'reused' }) });
+
+      reused.start();
+      FakeRecognition.last!.listen();
+      FakeRecognition.last!.hear(['first', true]);
+      reused.stop();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', recAgeMs: 0 }));
+      one.clock.at += 6_000;
+      reused.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(one.state()).toBe('listening');
+      FakeRecognition.last!.heardFrom(1, ['first', true], ['second', true]);
+      reused.stop();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(one.final).toHaveBeenLastCalledWith('second');
+      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', recAgeMs: 6_000 }));
+      expect(FakeRecognition.made).toHaveLength(1);
+
+      const stream = opening();
+      const refused = new Dictation(Lease, { ...one, microphone: held(stream.taken) });
+
+      refused.start();
+      stream.fail(new DOMException('Permission denied', 'NotAllowedError'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'error:not-allowed', recAgeMs: null }));
     });
 
     it('ends at once, starting no recognition, when stopped, finished or aborted while the stream opens', async () => {

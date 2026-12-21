@@ -99,6 +99,11 @@ export type DictationEndLine = {
   held?: (typeof HELD_USES)[number];
   heldAgeMs?: number | null;
   /**
+   * How long the recognition the page keeps running between dictations on iPhone and iPad had run when this one's started: 0 for a new one,
+   * null where the page keeps none. Left out by a page from before it kept one.
+   */
+  recAgeMs?: number | null;
+  /**
    * For a hold-to-talk press that ended its dictation without a release that sends (a slide-off cancel, or the browser taking the touch): how
    * long the finger was down, how far it moved from where it pressed and how far it was from the button's edge, 0 on the button, in pixels.
    */
@@ -162,6 +167,7 @@ export const DICTATION_END: Route<DictationEndLine, { logged: boolean }> = {
       noResultMs: absentOr(nullOr(msSchema)),
       held: absentOr(oneOf(...HELD_USES)),
       heldAgeMs: absentOr(nullOr(msSchema)),
+      recAgeMs: absentOr(nullOr(msSchema)),
       pressMs: absentOr(msSchema),
       movedPx: absentOr(pxSchema),
       offPx: absentOr(pxSchema),

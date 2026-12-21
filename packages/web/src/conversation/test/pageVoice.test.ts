@@ -55,15 +55,15 @@ function start(browser: VoiceBrowser = { userAgent: 'Mozilla/5.0 Test', onLine: 
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** An end whose browser gave none of its start events and that never said it heard nothing. */
-const NO_EVENTS = { resumed: false, finals: 0, rollovers: 0, resumes: 0, startEventMs: null, audioStartMs: null, soundStartMs: null, noResultMs: null, held: 'none', heldAgeMs: null, notable: false, trace: '' } as const;
+const NO_EVENTS = { resumed: false, finals: 0, rollovers: 0, resumes: 0, startEventMs: null, audioStartMs: null, soundStartMs: null, noResultMs: null, held: 'none', heldAgeMs: null, recAgeMs: null, notable: false, trace: '' } as const;
 
 describe("the page's dictation log", () => {
   it('sends one line for each end, with the page and browser around it and no words', () => {
     const { voice, sent } = start();
 
-    voice.report('hold', { cause: 'error:network', resumed: true, ms: 61_234.4, sinceResultMs: 800, results: 0, finals: 3, rollovers: 1, resumes: 2, startEventMs: 36.6, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000, held: 'reused', heldAgeMs: 12_345.6, notable: false, trace: '+0 start' });
+    voice.report('hold', { cause: 'error:network', resumed: true, ms: 61_234.4, sinceResultMs: 800, results: 0, finals: 3, rollovers: 1, resumes: 2, startEventMs: 36.6, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000, held: 'reused', heldAgeMs: 12_345.6, recAgeMs: 4_000.4, notable: false, trace: '+0 start' });
     expect(sent.map((one) => one.line)).toEqual([
-      { mic: 'hold', cause: 'error:network', resumed: true, ms: 61_234, sinceResultMs: 800, results: 0, finals: 3, rollovers: 1, resumes: 2, startEventMs: 37, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000, held: 'reused', heldAgeMs: 12_346, browser: 'Mozilla/5.0 Test', online: true, visible: true, focused: false, installed: true, connection: 'live', lateMs: 0 },
+      { mic: 'hold', cause: 'error:network', resumed: true, ms: 61_234, sinceResultMs: 800, results: 0, finals: 3, rollovers: 1, resumes: 2, startEventMs: 37, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000, held: 'reused', heldAgeMs: 12_346, recAgeMs: 4_000, browser: 'Mozilla/5.0 Test', online: true, visible: true, focused: false, installed: true, connection: 'live', lateMs: 0 },
     ]);
   });
 

@@ -126,6 +126,7 @@ export function pageVoice({ callRoute, connection, installed, now, browser, docu
         noResultMs: end.noResultMs === null ? null : clamp(end.noResultMs),
         held: end.held,
         heldAgeMs: end.heldAgeMs === null ? null : clamp(end.heldAgeMs),
+        recAgeMs: end.recAgeMs === null ? null : clamp(end.recAgeMs),
         ...(press === undefined ? {} : { pressMs: clamp(press.ms), movedPx: pixels(press.movedPx), offPx: pixels(press.offPx) }),
         ...(end.notable ? { notable: true, trace: traceOf(end.trace) } : {}),
         browser: browserName(browser),
