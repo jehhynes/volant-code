@@ -41,6 +41,7 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - [AG34. Bypass permissions and the IDE extension's Turbo, 2026-12-18](#ag34-bypass-permissions-and-the-ide-extensions-turbo-2026-12-18)
 - [AG35. Typed `/model` and `/effort` in a held 1.6.1 session, 2026-12-18](#ag35-typed-model-and-effort-in-a-held-161-session-2026-12-18)
 - [AG36. Auto without the terminal sandbox, 2026-12-19](#ag36-auto-without-the-terminal-sandbox-2026-12-19)
+- [AG37. A subagent's transcript and its end, 2026-12-20](#ag37-a-subagents-transcript-and-its-end-2026-12-20)
 - [Proposal: one structured interface for every provider, 2026-12-02](#proposal-one-structured-interface-for-every-provider-2026-12-02)
 
 ## AG1. Programmatic interfaces and terms, 2026-12-02
@@ -335,6 +336,18 @@ AG23 to AG27 use the AG15 setup, with Gemini 4 Hydrogen at low unless stated, la
 - **Terminal.** In the trusted folder, `agy --mode auto` started with no message and a status line naming no mode, which is `default` (AG8); `--mode accept-edits` showed "accept-edits · Gemini Carbon · medium".
 - **Consequence.** On such a computer an Antigravity session cannot run Auto: a structured start must refuse it, and a terminal start runs `default`, which asks before edits and commands. Antigravity's log suggests the sysctl or an AppArmor profile to restore its sandbox; neither was tried.
 - **Limits.** One computer. AG34's `auto` listing on 1.6.0 was not reproduced, and why it differed is unknown. Whether Auto appears once the sandbox works, and whether the account's rollout also gates it, were not tested.
+
+## AG37. A subagent's transcript and its end, 2026-12-20
+
+- **Source.** The recorded conversations under `~/.gemini/antigravity-cli/brain/` on the operator's computer, 2026-12-02 to 2026-12-21 (`agy` 1.5.22 to 1.6.1): the eight parents whose transcripts hold an `invoke_subagent` call, and their eight subagents. Records only; no `agy` was run.
+- **Where.** The step after each `invoke_subagent` call is a `GENERIC` step "Created the following subagent:" with a JSON object holding the subagent's `conversationId`, a `logAbsoluteUri` naming its `transcript.jsonl`, and its `workspaceUris`. Every subagent had its own `brain/<conversationId>/.system_generated/logs/` with both `transcript.jsonl` and `transcript_full.jsonl`, the same steps in each, as AG11 found for a parent; `transcript_full.jsonl` is the one to read.
+- **Start.** Each subagent's step 0 is a `SYSTEM_MESSAGE` from the parent, `[Message] timestamp=… sender=<parent conversation> priority=MESSAGE_PRIORITY_HIGH content=<the call's Prompt>`, so the assignment shows twice: in the parent's call and as the subagent's first step.
+- **End.** Each subagent ended with a `send_message` call whose `Recipient` is the parent and `Message` its answer, a `GENERIC` "Message sent to …" step, and a last `PLANNER_RESPONSE` with text and no call. `carried` shows the `send_message` call as a tool line only, losing the answer.
+- **The parent.** The answer reaches the parent as a `SYSTEM_MESSAGE` with `sender=<subagent conversation>` and the answer as `content`. A parent also gets `sender=system` notices, such as "All your subagents and background tasks have been stopped due to server restart", and, in three parents, messages whose sender was the parent's own ID.
+- **Nesting.** None of the eight subagents called `invoke_subagent`; a nested subagent's records were not seen.
+- **Timing.** A subagent's transcript is written by the time its parent's next step is; each file's modification time was its last step's. Whether its steps are written as they happen, as AG11 measured for a parent, cannot be told from records; live acceptance checks it.
+- **Consequence.** A subagent is listed from the call and the created step, its conversation read from its own `transcript_full.jsonl` with the parent's prompt shown once and each `send_message` shown as its text. It is finished once the parent holds its message and its own last step is a reply with no call; while it runs, only the launch's hooks show it (AG26).
+- **Limits.** Eight short subagents, each sending one message; a subagent that messages its parent more than once, or is stopped, was not recorded.
 
 ## Proposal: one structured interface for every provider, 2026-12-02
 
