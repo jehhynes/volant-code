@@ -41,7 +41,7 @@ describe('Store', () => {
     'DROP TABLE turnCalls;',
     'DROP TABLE childResults;',
     'DROP TABLE messages;',
-    SCHEMA.match(/CREATE TABLE messages \([\s\S]*?\n {2}\);/)![0].replace(',\n    fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL,\n    sender TEXT', ''),
+    SCHEMA.match(/CREATE TABLE messages \([\s\S]*?\n {2}\);/)![0].replace(',\n    fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL,\n    sender TEXT,\n    queued TEXT', ''),
     ...SCHEMA.match(/CREATE INDEX messages\w+ ON messages [^;]*;/g)!,
     'DROP TABLE messageReplies;',
     'DROP TABLE messageApprovals;',
@@ -925,6 +925,25 @@ describe('Store', () => {
     after.close();
   });
 
+  it('migrates a database at version 161 to 162: a stored message is waiting in no queue', () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 161, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 161 - FIRST_VERSION).join(' ')}`);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, project, repoRoot) VALUES (1, 'adhoc', 'k', 't', '', 1, 0, 'p', '');
+      INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1);
+      INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'C:/r', 'idle', 1, 1, 0);
+      INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, delivery, opId) VALUES (1, 'm1', 's1', 1, 2, 'typed', 'Hi.', 'open', 'op1');`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(version(path)).toBe(SCHEMA_VERSION);
+    expect(store.conversations.openMessages()).toEqual([expect.objectContaining({ id: 'm1', delivery: 'open' })]);
+    expect(store.conversations.message('m1')).not.toHaveProperty('queued');
+    store.close();
+  });
+
   it('migrates a database at version 157 to 158: held messages and grants stay messages, held ids go on after the deleted highest, and a request is a message or a new work item', () => {
     const path = join(dir, 'volant.db');
 
@@ -1039,7 +1058,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 161. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 162. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -1055,8 +1074,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 161. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [162, 'The database is schema version 162, and this build needs version 161. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 162. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [163, 'The database is schema version 163, and this build needs version 162. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -1078,7 +1097,7 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 161\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 162\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);

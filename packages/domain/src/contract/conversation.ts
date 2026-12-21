@@ -317,6 +317,11 @@ export interface PermissionRequests {
   /** What keeps the session's messages back now: the oldest open request, or one this server answered whose effect has not settled; null for none. */
   blocker(session: Session): { requestId: string } | null;
   /**
+   * Whether the session's requests are known, as after a server restart once its harness's state is read again; true when left out. A message
+   * a stopped server left waiting goes only once they are.
+   */
+  ready?(session: Session): boolean;
+  /**
    * Answers one under the server's `answer` reservation, which `guard.check` says is still held before each write: checks it is still open,
    * answerable, not claimed by another answer, and the decision is offered; claims it, then gives the answer by the harness's own means, a
    * protocol reply or keys written to its terminal. A claimed request stays open, keeps its holds and refuses other answers; it becomes answered

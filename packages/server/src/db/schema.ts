@@ -581,6 +581,8 @@ export const MIGRATIONS: readonly string[] = [
     chapters TEXT NOT NULL,
     PRIMARY KEY (sessionId, turnId)
   );`,
+  // 162: a message waiting in its session's queue keeps what its send needs, so the next server puts it back in the queue.
+  'ALTER TABLE messages ADD COLUMN queued TEXT;',
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -870,7 +872,8 @@ export const SCHEMA = `
     launch TEXT,
     answers TEXT,
     fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL,
-    sender TEXT
+    sender TEXT,
+    queued TEXT
   );
   CREATE INDEX messagesBySession ON messages (sessionId, at);
   CREATE INDEX messagesByOrd ON messages (ord);

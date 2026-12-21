@@ -122,6 +122,18 @@ describe("Codex's conversation adapter", () => {
     expect(c.adapter.commands(thread())).toEqual([{ name: 'compact', description: 'Compact the conversation' }, { name: 'review', description: 'Review the change' }]);
   });
 
+  it('knows a thread\'s approvals once a poll followed it, and a starting, ended or unthreaded session\'s at once', async () => {
+    const c = setup();
+    const ready = c.adapter.permissions!.ready!;
+
+    expect(ready(thread())).toBe(false);
+    expect([ready(thread({ state: 'starting' })), ready(thread({ state: 'ended' })), ready(thread({ nativeSessionId: null }))]).toEqual([true, true, true]);
+    await c.adapter.poll([thread()]);
+    expect(ready(thread())).toBe(true);
+    // A new launch is another subscription, followed again.
+    expect(ready(thread({ launchId: 'launch-2' }))).toBe(false);
+  });
+
   it("imports a followed thread's history once through its sink, a commentary message as an aside, and skips a thread that is starting, ended, releasing or has none", async () => {
     const c = setup([thread(), thread({ id: 's2', nativeSessionId: null }), thread({ id: 's3', nativeSessionId: 'thread-3', state: 'starting' }), thread({ id: 's4', nativeSessionId: 'thread-4', state: 'ended' }), thread({ id: 's5', nativeSessionId: 'thread-5', releasing: true })]);
 

@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
-import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, MessageDelivery, MessageSender, TranscriptCheckpoint } from '@volant/domain/conversation/conversation';
+import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, MessageDelivery, MessageQueued, MessageSender, TranscriptCheckpoint } from '@volant/domain/conversation/conversation';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, writeRow } from './columns.js';
 import type { Columns, StoredRow } from './columns.js';
 import type { SessionQueries } from './sessions.js';
@@ -61,6 +61,10 @@ function isSender(value: unknown): value is MessageSender {
   return Object.keys(value).length === 1 && isRecord(peer) && ['environment', 'session', 'label'].every((key) => typeof peer[key] === 'string');
 }
 
+function isQueued(value: unknown): value is MessageQueued {
+  return isRecord(value) && typeof value['command'] === 'boolean' && (value['choice'] === undefined || value['choice'] === true) && (value['guard'] === undefined || value['guard'] === true);
+}
+
 function isBlocks(value: unknown): value is ReplyBlock[] {
   return Array.isArray(value) && value.every((one: unknown) => isRecord(one) && (one['uuid'] === null || typeof one['uuid'] === 'string') && typeof one['text'] === 'string');
 }
@@ -70,7 +74,7 @@ function isList(value: unknown): value is unknown[] {
 }
 
 /** A message as stored: with its answers null when it has none. */
-type StoredMessage = Omit<ConversationMessage, 'answers' | 'fromSession' | 'sender'> & { answers: MessageAnswer[] | null; fromSession: string | null; sender: MessageSender | null };
+type StoredMessage = Omit<ConversationMessage, 'answers' | 'fromSession' | 'sender' | 'queued'> & { answers: MessageAnswer[] | null; fromSession: string | null; sender: MessageSender | null; queued: MessageQueued | null };
 
 const MESSAGE: Columns<StoredMessage> = {
   ord: number,
@@ -91,14 +95,16 @@ const MESSAGE: Columns<StoredMessage> = {
   answers: optional(json(isAnswers, 'a JSON list of answers')),
   fromSession: optionalText,
   sender: optional(json(isSender, 'a JSON message sender')),
+  queued: optional(json(isQueued, 'a JSON queue entry')),
 };
 
 /** Reads a `messages` row; throws naming the column when the row does not hold a message. */
 export function decodeMessage(row: StoredRow): ConversationMessage {
-  const { answers, fromSession, sender, ...message } = readRow('messages', MESSAGE, row);
+  const { answers, fromSession, sender, queued, ...message } = readRow('messages', MESSAGE, row);
 
-  // Answers are left out for a message stored without them, which is read by its text; the sender for a message no session sent.
-  return { ...message, ...(answers === null ? {} : { answers }), ...(fromSession === null ? {} : { fromSession }), ...(sender === null ? {} : { sender }) };
+  // Answers are left out for a message stored without them, which is read by its text; the sender for a message no session sent; the queue
+  // entry for a message not waiting.
+  return { ...message, ...(answers === null ? {} : { answers }), ...(fromSession === null ? {} : { fromSession }), ...(sender === null ? {} : { sender }), ...(queued === null ? {} : { queued }) };
 }
 
 const REPLY: Columns<ConversationReply> = {
@@ -274,14 +280,14 @@ export class ConversationQueries implements ConversationStore {
 
     this.#statements.insert(
       'messages',
-      writeRow('messages', MESSAGE, { ord: this.#nextOrd(), id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt, launch: message.launch ?? null, answers: message.answers ?? null, fromSession: message.fromSession ?? null, sender: message.sender ?? null }),
+      writeRow('messages', MESSAGE, { ord: this.#nextOrd(), id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt, launch: message.launch ?? null, answers: message.answers ?? null, fromSession: message.fromSession ?? null, sender: message.sender ?? null, queued: message.queued ?? null }),
     );
     this.#changed(sessionId);
     this.#prune(sessionId);
     return true;
   }
 
-  updateMessage(id: string, patch: Partial<Pick<ConversationMessage, 'at' | 'transcriptUuid' | 'provisional' | 'withdrawn' | 'delivery' | 'error' | 'pastedAt' | 'launch'>>): void {
+  updateMessage(id: string, patch: Partial<Pick<ConversationMessage, 'at' | 'transcriptUuid' | 'provisional' | 'withdrawn' | 'delivery' | 'error' | 'pastedAt' | 'launch' | 'queued'>>): void {
     const params = writeRow('messages', MESSAGE, given(patch));
 
     if (Object.keys(params).length > 0) {

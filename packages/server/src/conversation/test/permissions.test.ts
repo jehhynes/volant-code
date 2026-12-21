@@ -15,6 +15,7 @@ import { OUTCOME_UNKNOWN } from '../../routes/repeats.js';
 import { OPERATION_REUSED } from '../../routes/operations.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import { busyWith } from '../../test/helpers.js';
+import { APPROVED_PROMPT } from '@volant/domain/transitions/approval';
 
 const session = { id: 's1', workItemId: 1, launchId: 'L', state: 'waiting' } as Session;
 const scope = { key: 'page-1', sessionId: 's1', workItemId: 1, recheck: () => null, follow: () => scope } as unknown as SessionScope;
@@ -427,22 +428,65 @@ describe('messages held while a permission request is open', () => {
   /** A send setup whose terminal adapter has permission requests, the open one named by `blocking`, which the test changes. */
   function holding() {
     const sent = setupSend();
-    const adapter = sent.service.adapter(sent.store.sessions.session('s2')!)!;
-    const state = { blocking: 'L:1' as string | null, blockerCalls: 0, openAt: null as number | null };
+    const state = { blocking: 'L:1' as string | null, blockerCalls: 0, openAt: null as number | null, ready: true };
+    /** Gives the service's terminal adapter the requests `state` describes, as each new server's adapter reads them. */
+    const block = (service: typeof sent.service): void => {
+      const adapter = service.adapter(sent.store.sessions.session('s2')!)!;
 
-    (adapter as { permissions?: PermissionRequests }).permissions = {
-      open: () => [],
-      blocker: () => {
-        state.blockerCalls++;
-        // From the given call on, as a prompt that opens while the attempt waits for the lane.
-        if (state.openAt !== null && state.blockerCalls >= state.openAt) return { requestId: 'L:2' };
-        return state.blocking === null ? null : { requestId: state.blocking };
-      },
-      answer: async () => {},
+      (adapter as { permissions?: PermissionRequests }).permissions = {
+        ready: () => state.ready,
+        open: () => [],
+        blocker: () => {
+          state.blockerCalls++;
+          // From the given call on, as a prompt that opens while the attempt waits for the lane.
+          if (state.openAt !== null && state.blockerCalls >= state.openAt) return { requestId: 'L:2' };
+          return state.blocking === null ? null : { requestId: state.blocking };
+        },
+        answer: async () => {},
+      };
     };
 
-    return { ...sent, state };
+    block(sent.service);
+
+    /** The next server after this one stops: its service, started, with the same requests. */
+    const restart = async () => {
+      sent.questions.stop();
+      await sent.service.stop();
+
+      const next = sent.make();
+
+      block(next.service);
+      next.service.start();
+      return next;
+    };
+
+    /** A page of `next` whose stream opens before it selects work item 2, as every page after a reload. */
+    const reload = (next: Awaited<ReturnType<typeof restart>>) => {
+      const key = sent.scopes.openPage();
+      const frames: Array<{ type: string; [field: string]: unknown }> = [];
+
+      next.pageEvents.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+      sent.scopes.select(key, 2);
+      next.service.scopesChanged([key]);
+      return frames;
+    };
+
+    return { ...sent, state, restart, reload };
   }
+
+  /** The messages' views as the page was last sent them, by ID. */
+  const shown = (frames: Array<{ type: string; [field: string]: unknown }>): Map<string, { id: string; hold?: unknown; delivery?: string; error?: string; giveBack?: boolean }> => {
+    const views = new Map<string, { id: string; hold?: unknown; delivery?: string; error?: string; giveBack?: boolean }>();
+
+    for (const frame of frames) {
+      const items = frame.type === 'hello' ? ((frame['items'] ?? []) as Array<{ type?: string; id: string }>) : frame.type === 'message' ? [{ ...(frame['message'] as { id: string }), giveBack: frame['giveBack'] }] : [];
+
+      for (const item of items) if (item.id.startsWith('m-')) views.set(item.id, item as never);
+    }
+
+    return views;
+  };
+  const left = { sessionId: 's2', workItemId: 2, at: 1, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: null, launch: 'launch-1' };
 
   it('holds each message unwritten, the first on the request and the next behind it, shows it to a page that opens later, and sends them in order after the end', async () => {
     const { service, held, open, body, store, activity, state } = holding();
@@ -465,6 +509,255 @@ describe('messages held while a permission request is open', () => {
     await settled(() => expect(store.conversations.message('m-2')?.delivery).toBe('sent'));
     expect(held.writes).toEqual(['\u001b[200~Fix the build\n\nAnd the tests\u001b[201~', '\r']);
     expect(frames.filter((frame) => frame.type === 'message').at(-1)).not.toHaveProperty('message.hold');
+  });
+
+  it('keeps messages held across a server restart, shows their holds to a page that selects the session after its stream opened, and sends them once after the end', async () => {
+    const { service, held, open, body, store, restart, reload, state, logs } = holding();
+    const { key } = open(2);
+
+    await sendVia(service, body(key));
+    await sendVia(service, body(key, { opId: 'op-2', text: 'And the tests' }));
+    await settled(() => expect(store.conversations.message('m-2')?.queued).toEqual({ command: false }));
+    expect(store.conversations.message('m-1')?.queued).toEqual({ command: false });
+
+    const next = await restart();
+    const frames = reload(next);
+
+    expect(logs).toContain('session s2: messages m-1, m-2 left waiting by a stopped server go back in its queue');
+    await settled(() => expect(shown(frames).get('m-2')).toMatchObject({ hold: { on: 'queue' } }));
+    expect(shown(frames).get('m-1')).toMatchObject({ hold: { on: 'permission', requestId: 'L:1' } });
+    expect(held.writes).toEqual([]);
+
+    state.blocking = null;
+    next.service.sessionsChanged();
+    await settled(() => expect(store.conversations.message('m-2')?.delivery).toBe('sent'));
+    expect(held.writes).toEqual(['\u001b[200~Fix the build\n\nAnd the tests\u001b[201~', '\r']);
+    expect(store.conversations.message('m-1')).not.toHaveProperty('queued');
+    next.service.stop();
+  });
+
+  it('stores a message its harness handed back as waiting again, with no paste time, so the next server puts it back in the queue', async () => {
+    const { service, open, body, store, state, restart, reload, held } = holding();
+    const { key, frames } = open(2);
+    const adapter = service.adapter(store.sessions.session('s2')!)!;
+    const blocker = adapter.permissions!.blocker;
+
+    // The queue lets it go; the check under the reservation finds a new request, after the harness stored a paste time, as Antigravity does
+    // before a paste its revision check refuses.
+    state.blocking = null;
+    state.openAt = 2;
+    adapter.permissions!.blocker = (session) => {
+      const found = blocker(session);
+
+      if (found !== null) store.conversations.updateMessage('m-1', { pastedAt: 5 });
+      return found;
+    };
+    await sendVia(service, body(key));
+    await settled(() => expect(frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-1', hold: { on: 'permission', requestId: 'L:2' } } }));
+    expect(store.conversations.message('m-1')).toMatchObject({ queued: { command: false }, pastedAt: null });
+
+    const next = await restart();
+
+    await settled(() => expect(shown(reload(next)).get('m-1')).toMatchObject({ hold: { on: 'permission', requestId: 'L:2' } }));
+    state.openAt = null;
+    next.service.sessionsChanged();
+    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
+    expect(held.writes).toEqual(['\u001b[200~Fix the build\u001b[201~', '\r']);
+    next.service.stop();
+  });
+
+  it('never puts an approved prompt back in the queue: it is settled not sent, so its work item offers Approve again', async () => {
+    const { store, held, restart, state, activity } = holding();
+
+    store.conversations.addMessage({ ...left, id: 'm-1', text: '/ship', opId: `${APPROVED_PROMPT}1`, queued: { command: true } });
+    state.blocking = null;
+
+    const next = await restart();
+
+    expect(store.conversations.message('m-1')).toBeNull();
+    await activity.settled();
+    expect(held.writes).toEqual([]);
+    next.service.stop();
+  });
+
+  it('puts the operator\'s restored messages before another session\'s, and sends a restored one once the transcript confirmed an earlier left-open message, with no page', async () => {
+    const { store, held, restart, state } = holding();
+
+    store.conversations.addMessage({ ...left, id: 'm-1', text: 'half typed', opId: 'op-1', pastedAt: 1 });
+    store.conversations.addMessage({ ...left, id: 'm-2', text: 'From Volant Code', opId: 'op-2', sender: { server: true }, queued: { command: false } });
+    store.conversations.addMessage({ ...left, id: 'm-3', text: 'And the tests', opId: 'op-3', queued: { command: false } });
+    state.blocking = null;
+
+    const next = await restart();
+
+    next.service.delivery('s2', ['m-1'], { kind: 'accepted' });
+    await settled(() => expect(store.conversations.message('m-2')?.delivery).toBe('sent'));
+    expect(held.writes.filter((write) => write !== '\r')).toEqual(['\u001b[200~And the tests\u001b[201~', '\u001b[200~From Volant Code\u001b[201~']);
+    next.service.stop();
+  });
+
+  it('gives back a restored message whose harness still does not know the session\'s requests a minute after the start, never sending it, and sends the next', async () => {
+    const { store, held, restart, reload, state, logs } = holding();
+
+    store.conversations.addMessage({ ...left, id: 'm-1', text: 'Fix the build', opId: 'op-1', queued: { command: false } });
+    state.blocking = null;
+    state.ready = false;
+
+    const next = await restart();
+    const frames = reload(next);
+
+    held.clock += 60_001;
+    next.service.sessionsChanged();
+    await settled(() => expect(store.conversations.message('m-1')).toBeNull());
+    expect(shown(frames).get('m-1')).toMatchObject({ delivery: 'not-sent', error: 'Volant Code could not reconnect to the session after the server restarted. Send the message again.', giveBack: true });
+    expect(held.writes).toEqual([]);
+    expect(logs.some((line) => line.includes('m-1 not-sent'))).toBe(true);
+    next.service.stop();
+  });
+
+  it('sends the operator\'s restored message before another session\'s stored before it', async () => {
+    const { store, held, restart, state } = holding();
+
+    store.conversations.addMessage({ ...left, id: 'm-1', text: 'From Volant Code', opId: 'op-1', sender: { server: true }, queued: { command: false } });
+    store.conversations.addMessage({ ...left, id: 'm-2', text: 'And the tests', opId: 'op-2', queued: { command: false } });
+    state.blocking = null;
+
+    const next = await restart();
+
+    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
+    expect(held.writes.filter((write) => write !== '\r')).toEqual(['\u001b[200~And the tests\u001b[201~', '\u001b[200~From Volant Code\u001b[201~']);
+    next.service.stop();
+  });
+
+  it('settles a left-open message a pause refused once the server resumes, then sends the restored one behind it', async () => {
+    const { store, held, restart, reload, state, activity } = holding();
+
+    store.conversations.addMessage({ ...left, id: 'm-1', text: 'half typed', opId: 'op-1', pastedAt: 1 });
+    store.conversations.addMessage({ ...left, id: 'm-2', text: 'And the tests', opId: 'op-2', queued: { command: false } });
+    held.box = 'half typed';
+    state.blocking = null;
+
+    const next = await restart();
+    const paused = activity.pause();
+
+    reload(next);
+    await activity.settled();
+    expect(held.writes).toEqual([]);
+    paused.resume();
+    await settled(() => expect(store.conversations.message('m-2')?.delivery).toBe('sent'));
+    expect(held.writes).toEqual(['\u0015', '\u001b[200~And the tests\u001b[201~', '\r']);
+    next.service.stop();
+  });
+
+  it('waits to send a restored message until its harness knows the session\'s requests again', async () => {
+    const { store, held, restart, reload, state } = holding();
+
+    store.conversations.addMessage({ ...left, id: 'm-1', text: 'Fix the build', opId: 'op-1', queued: { command: false } });
+    state.blocking = null;
+    state.ready = false;
+
+    const next = await restart();
+    const frames = reload(next);
+
+    await settled(() => expect(shown(frames).get('m-1')).toMatchObject({ hold: { on: 'session', reason: 'Volant Code is reconnecting to the session' } }));
+    expect(held.writes).toEqual([]);
+    state.ready = true;
+    next.service.sessionsChanged();
+    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
+    next.service.stop();
+  });
+
+  it('gives back a restored message with a choice once a window shows its session, never sends the usage-limit continue, and sends the next after them', async () => {
+    const { store, held, restart, reload, state, activity } = holding();
+
+    store.conversations.addMessage({ ...left, id: 'm-1', text: 'On Opus', opId: 'op-1', queued: { command: false, choice: true } });
+    store.conversations.addMessage({ ...left, id: 'm-2', text: 'continue', opId: 'limit-1', queued: { command: false, guard: true } });
+    store.conversations.addMessage({ ...left, id: 'm-3', text: 'And the tests', opId: 'op-3', queued: { command: false } });
+    state.blocking = null;
+
+    const next = await restart();
+
+    // The limit's text goes to no composer; the choice waits for a window, and the next message behind it.
+    expect(store.conversations.message('m-2')).toBeNull();
+    // A send that started would be a running operation, which this waits for.
+    await activity.settled();
+    expect(store.conversations.message('m-1')?.delivery).toBe('open');
+    expect(held.writes).toEqual([]);
+
+    const frames = reload(next);
+
+    await settled(() => expect(store.conversations.message('m-3')?.delivery).toBe('sent'));
+    expect(store.conversations.message('m-1')).toBeNull();
+    expect(shown(frames).get('m-1')).toMatchObject({ delivery: 'not-sent', error: 'The server restarted before sending the message; its choice may already apply. Send it again.', giveBack: true });
+    expect(shown(frames).get('m-2')).toBeUndefined();
+    expect(held.writes).toEqual(['\u001b[200~And the tests\u001b[201~', '\r']);
+    next.service.stop();
+  });
+
+  it('settles a message a stopped server may have typed before it sends a restored one, both once a page selects the session', async () => {
+    const { store, held, restart, reload, state, activity } = holding();
+
+    store.conversations.addMessage({ ...left, id: 'm-1', text: 'half typed', opId: 'op-1', pastedAt: 1 });
+    store.conversations.addMessage({ ...left, id: 'm-2', text: 'And the tests', opId: 'op-2', queued: { command: false } });
+    store.conversations.addMessage({ ...left, id: 'm-3', text: 'continue', opId: 'limit-1' });
+    held.box = 'half typed';
+    state.blocking = null;
+
+    const next = await restart();
+
+    // A send that started would be a running operation, which this waits for.
+    await activity.settled();
+    expect(held.writes).toEqual([]);
+
+    const frames = reload(next);
+
+    await settled(() => expect(store.conversations.message('m-2')?.delivery).toBe('sent'));
+    expect(held.writes).toEqual(['\u0015', '\u001b[200~And the tests\u001b[201~', '\r']);
+    expect(shown(frames).get('m-1')).toMatchObject({ delivery: 'not-sent', giveBack: true });
+    // Volant Code's own continue is settled, never given back.
+    expect(store.conversations.message('m-3')).toBeNull();
+    expect(shown(frames).get('m-3')).not.toHaveProperty('giveBack', true);
+    next.service.stop();
+  });
+
+  it('keeps a restored message its session can no longer take until a window shows the session, also across another restart, then gives it back', async () => {
+    const { store, held, restart, reload, state, activity } = holding();
+
+    store.conversations.addMessage({ ...left, id: 'm-1', text: 'Fix the build', opId: 'op-1', launch: 'launch-0', queued: { command: false } });
+    state.blocking = null;
+
+    const next = await restart();
+
+    await activity.settled();
+    // Refused, its row stays for a window, with no queue entry left.
+    expect(store.conversations.message('m-1')?.delivery).toBe('open');
+    expect(store.conversations.message('m-1')).not.toHaveProperty('queued');
+
+    const frames = reload(next);
+
+    expect(shown(frames).get('m-1')).toMatchObject({ delivery: 'not-sent', error: 'The session restarted while you typed. Send the message again.', giveBack: true });
+    expect(store.conversations.message('m-1')).toBeNull();
+    expect(held.writes).toEqual([]);
+
+    // Refused while no window showed the session, then another restart before one did: the next window still gets its text.
+    store.conversations.addMessage({ ...left, id: 'm-2', text: 'And the tests', opId: 'op-2', launch: 'launch-0', queued: { command: false } });
+    next.questions.stop();
+    await next.service.stop();
+
+    const third = await restart();
+
+    await activity.settled();
+    expect(store.conversations.message('m-2')?.delivery).toBe('open');
+    third.questions.stop();
+    await third.service.stop();
+
+    const fourth = await restart();
+    const last = reload(fourth);
+
+    await settled(() => expect(shown(last).get('m-2')).toMatchObject({ delivery: 'not-sent', giveBack: true }));
+    expect(store.conversations.message('m-2')).toBeNull();
+    expect(held.writes).toEqual([]);
+    fourth.service.stop();
   });
 
   it('keeps messages queued across a pause in the order they were sent, and sends them once it ends', async () => {

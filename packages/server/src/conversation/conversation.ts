@@ -1,6 +1,6 @@
 import { shownTitle } from '@volant/domain/model';
 import type { LogLevel } from '@volant/domain/contract/log';
-import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, MessageSender } from '@volant/domain/conversation/conversation';
+import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, MessageQueued, MessageSender } from '@volant/domain/conversation/conversation';
 import type { Harness, Session, WorkItem } from '@volant/domain/model';
 import { isSession } from '@volant/domain/sources/builtInSources';
 import type { HarnessSessionView, TerminalPrompt, TitleReader } from '@volant/domain/contract/harness';
@@ -40,7 +40,7 @@ import type { Artifact } from './artifacts.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { inTurn, switchTarget, TURN_LOCK } from '@volant/domain/harnesses/models';
 import type { HarnessModels, SessionChoice, SwitchFields } from '@volant/shared/models';
-import { ignorePaused } from '../activity.js';
+import { ignorePaused, Paused } from '../activity.js';
 import type { Activity } from '../activity.js';
 import { artifactMime } from '../files/artifactFiles.js';
 import { LOCAL_RAW_MAX_BYTES, localTarget } from '../files/localFiles.js';
@@ -84,7 +84,7 @@ export interface SessionView extends Omit<PageSessionView, 'harness'> {
 }
 
 /** A message names its work item, so a window that hears one was not sent puts it back in that conversation's draft only. */
-export type MessageView = { type: 'message' } & Omit<ConversationMessage, 'transcriptUuid' | 'opId' | 'pastedAt' | 'launch' | 'answers' | 'sender'> & { hold?: MessageHold; sender?: ShownSender };
+export type MessageView = { type: 'message' } & Omit<ConversationMessage, 'transcriptUuid' | 'opId' | 'pastedAt' | 'launch' | 'answers' | 'sender' | 'queued'> & { hold?: MessageHold; sender?: ShownSender };
 /**
  * `provisional`: not in the transcript yet, so placed by when it was first seen (`inTranscript`); `unread`: it counts as unread and the operator
  * has not seen it.
@@ -201,7 +201,7 @@ export function itemView(item: ({ type: 'message' } & ConversationMessage) | ({ 
   if (view.type === 'message') {
     // The page reads which questions a message answered from the questions view (`QuestionsView.answers`); a stored sender is not the page's,
     // which `#messageView` names.
-    const { opId: _opId, pastedAt: _pastedAt, launch: _launch, answers: _answers, sender: _sender, ...message } = view;
+    const { opId: _opId, pastedAt: _pastedAt, launch: _launch, answers: _answers, sender: _sender, queued: _queued, ...message } = view;
 
     return { ...message, provisional: !inTranscript(item) } as ItemView;
   }
@@ -287,6 +287,15 @@ export const NEWER_SESSION = 'Another session became the work item\'s session; t
 const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
 const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send it again.';
 const RESTARTED_UNTYPED_PROMPT = 'The server restarted before typing it.';
+const RESTARTED_CHOICE = 'The server restarted before sending the message; its choice may already apply. Send it again.';
+const UNCHECKED = 'Volant Code could not check this message after the server restarted.';
+/** The `opId` prefix of the usage-limit continue, Volant Code's own text, which never goes back to a composer. */
+const LIMIT_OP = 'limit-';
+/** Why a message a stopped server left waiting waits until its harness knows the session's requests again. */
+const RECONNECTING = 'Volant Code is reconnecting to the session';
+/** How long a restored message waits for its harness to know the session's requests before it is given back. */
+const RECONNECT_MS = 60_000;
+const RECONNECT_FAILED = 'Volant Code could not reconnect to the session after the server restarted. Send the message again.';
 
 /** A card's answer message, with the answers it gives and the dismissals it tells. */
 export interface AnswerText {
@@ -399,20 +408,41 @@ export class ConversationService {
       new ConversationLog(session.id, session.workItemId, { store: this.deps.conversations, now: () => this.deps.now(), newId: () => this.deps.newId(), log: (line, level) => this.deps.log(line, level), onChange: (change) => changed(session.id, change), child: session.kind === 'child' }));
     this.#adapters = deps.adapters?.(changed, log, log, (sessionId, ids, evidence) => this.delivery(sessionId, ids, evidence)) ?? new Map();
 
+    // A message waiting in its session's queue, nothing of it handed to its harness, goes back in the queue (`start`); any other open one may have
+    // been typed, so it is settled from the transcript and the screen. Each session's waiting messages wait for both, in the order they were sent.
     for (const message of deps.conversations.openMessages()) {
-      this.#leftOpen.set(message.sessionId, [...(this.#leftOpen.get(message.sessionId) ?? []), message]);
+      // An approved prompt is never put back: `start` settles it not sent, so its work item offers Approve again.
+      const waiting = message.delivery === 'open' && message.pastedAt === null && message.queued != null && message.opId?.startsWith(APPROVED_PROMPT) !== true;
+      const into = waiting ? this.#restoring : this.#leftOpen;
+
+      into.set(message.sessionId, [...(into.get(message.sessionId) ?? []), message]);
     }
 
     deps.pageEvents.register({ read: (key) => this.#readShown(key), hello: (key) => this.#hello(key), opened: (key, send) => this.#opened(key, send), closed: () => this.#followArtifacts() });
   }
 
   /**
-   * Typed messages a stopped server left being typed, by session, settled once a window showing the session opens its stream, so a message that
-   * was not sent reaches a composer.
+   * Typed messages a stopped server left being typed, by session, settled once a window shows the session, as when a page selects it, so a
+   * message that was not sent reaches a composer.
    */
   readonly #leftOpen = new Map<string, ConversationMessage[]>();
   /** Messages a stopped server left that were settled not sent while no window showed their session, by session, given back when one does. */
   readonly #toGiveBack = new Map<string, ConversationMessage[]>();
+  /** Messages a stopped server left waiting in their session's queue, by session, until `start` puts them back in it. */
+  readonly #restoring = new Map<string, ConversationMessage[]>();
+  /**
+   * Messages a stopped server left waiting with a choice, by session: only that server held the choice, so each is settled not sent once a window
+   * shows the session, which takes its text back; the session's later messages wait until then.
+   */
+  readonly #choicesLeft = new Map<string, ConversationMessage[]>();
+  /** The sessions' groups of left-open messages being settled, by session; the session's waiting messages go once none is. */
+  readonly #resolving = new Map<string, number>();
+  /** Messages a stopped server left waiting that this server put back in their queue: they go once their harness knows the session's requests. */
+  readonly #restored = new Set<string>();
+  /** Restored messages their session refused while no window showed it, by session, with why: settled not sent once a window does. */
+  readonly #refusedLeft = new Map<string, Array<{ id: string; error: string }>>();
+  /** When `start` put them back, from which they wait at most `RECONNECT_MS` for their harness. */
+  #restoredAt = 0;
 
   start(): void {
     // An approved prompt a stopped server never pasted is settled not sent now, not when a window opens its session, so its work item says so.
@@ -425,8 +455,43 @@ export class ConversationService {
       for (const message of unpasted) this.#delivered(message.id, { delivery: 'not-sent', error: RESTARTED_UNTYPED_PROMPT });
     }
 
+    // Each session's queue is whole before any of it goes, so the operator's messages still go before other sessions'.
+    this.#restoredAt = this.deps.now();
+    for (const messages of this.#restoring.values()) this.#restore(messages);
+    this.#restoring.clear();
+
+    // Messages sent before this start waited for the restored ones.
+    this.#pumpAll();
     this.#timer ??= setInterval(() => void this.poll(), CONVERSATION_POLL_MS);
     this.#timer.unref();
+  }
+
+  /**
+   * Puts a session's messages a stopped server left waiting back in its queue, as messages their harness held: each goes once nothing holds it, to
+   * the launch it was given to. One with a choice waits for a window (`#choicesLeft`); the usage-limit continue, whose check that server held, is
+   * not sent.
+   */
+  #restore(messages: ConversationMessage[]): void {
+    const sessionId = messages[0]!.sessionId;
+    const choices = messages.filter((message) => message.queued?.choice === true);
+
+    this.deps.log(`session ${sessionId}: message${messages.length === 1 ? '' : 's'} ${messages.map((one) => one.id).join(', ')} left waiting by a stopped server ${messages.length === 1 ? 'goes' : 'go'} back in its queue`);
+    if (choices.length > 0) this.#choicesLeft.set(sessionId, choices);
+
+    for (const message of messages) {
+      const session = this.deps.sessions.session(sessionId);
+
+      if (message.queued?.choice === true) continue;
+      if (message.queued?.guard === true) {
+        this.#delivered(message.id, { delivery: 'not-sent', error: RESTARTED_UNTYPED });
+      } else if (session === null) {
+        this.#restored.add(message.id);
+        this.#delivered(message.id, { delivery: 'not-sent', error: SESSION_ENDED });
+      } else {
+        this.#restored.add(message.id);
+        this.#dispatch(session, message, { command: message.queued?.command === true, restored: true });
+      }
+    }
   }
 
   /**
@@ -450,10 +515,25 @@ export class ConversationService {
     // The input box holds the message as it was typed, with its tags; messages typed as one, joined.
     const adapter = this.#adapter(session);
 
-    if (adapter === undefined) return;
+    if (adapter === undefined) {
+      giveBack({ delivery: 'uncertain', error: UNCHECKED });
+      return;
+    }
+
     const typed = adapter.joinMessages === undefined ? typedText(message) : adapter.joinMessages(messages);
-    // The settling can clear the input box, so a server restart waits for it until each message has its outcome; one the paused server refuses stays
-    // open for the next server.
+    const sessionId = message.sessionId;
+
+    // The session's waiting messages go once every group has its outcome.
+    this.#resolving.set(sessionId, (this.#resolving.get(sessionId) ?? 0) + 1);
+    const release = (): void => {
+      const left = (this.#resolving.get(sessionId) ?? 1) - 1;
+
+      if (left > 0) this.#resolving.set(sessionId, left);
+      else this.#resolving.delete(sessionId);
+    };
+
+    // The settling can clear the input box, so a server restart waits for it until each message has its outcome; one the paused server refuses is
+    // settled once it resumes, the session's waiting messages still behind it, or by the next server.
     void this.deps.activity
       .run('a message is being sent', () => {
         const outcomes = Promise.all(messages.map((one) => new Promise<void>((done) => this.#sending.set(one.id, done))));
@@ -465,7 +545,28 @@ export class ConversationService {
 
         return outcomes;
       })
-      .catch(ignorePaused);
+      .then(
+        () => {
+          release();
+          this.#pump(sessionId);
+        },
+        (error: unknown) => {
+          if (!(error instanceof Paused)) {
+            release();
+            this.deps.log(`session ${sessionId}: messages left open by a stopped server could not be settled: ${plainError(error)}`, 'warn');
+            this.#pump(sessionId);
+            return;
+          }
+
+          this.deps.activity.whenResumed(() => {
+            const current = messages.map((one) => this.deps.conversations.message(one.id)).filter((one): one is ConversationMessage => one !== null && (one.delivery === 'open' || one.delivery === 'uncertain'));
+
+            release();
+            if (current.length > 0 && !this.#closed) this.#settleLeftOpen(current);
+            else this.#pump(sessionId);
+          });
+        },
+      );
   }
 
   /** Stops polling and ends the running sends, resolving once no poll still runs, so the store can close after it. */
@@ -480,7 +581,7 @@ export class ConversationService {
     this.#retry = null;
     for (const timer of this.#chapterTimers.values()) clearTimeout(timer);
     this.#chapterTimers.clear();
-    // Messages still queued stay open in the store, which the next server settles as not sent with their text back.
+    // Messages still queued stay open in the store, marked `queued`, which the next server puts back in its queue.
     this.#waiting.clear();
     this.#starts.clear();
     this.#holds.clear();
@@ -943,6 +1044,9 @@ export class ConversationService {
       this.#changed(sessionId, { type: 'message', message });
       this.#promptUnsent(message);
     }
+
+    // A message a stopped server left open that this confirmed no longer holds the session's waiting messages back.
+    if (this.#leftOpen.has(sessionId)) this.#pump(sessionId);
   }
 
   /** Tells the flow when a message carrying an approved prompt did not surely reach its session, so its work item says so and offers Approve again. */
@@ -1236,6 +1340,24 @@ export class ConversationService {
     const showing = this.deps.pageScopes.scope(key)?.sessionId ?? null;
     const left = showing === null ? undefined : this.#leftOpen.get(showing);
     const owed = showing === null ? undefined : this.#toGiveBack.get(showing);
+    const choices = showing === null ? undefined : this.#choicesLeft.get(showing);
+    const refused = showing === null ? undefined : this.#refusedLeft.get(showing);
+
+    if (showing !== null && refused !== undefined) {
+      this.#refusedLeft.delete(showing);
+      for (const { id, error } of refused) this.#delivered(id, { delivery: 'not-sent', error }, true);
+    }
+
+    if (showing !== null && choices !== undefined) {
+      this.#choicesLeft.delete(showing);
+
+      // Settled with the window's composer to take the text back, before the session's later messages go.
+      for (const message of choices) {
+        if (this.deps.conversations.message(message.id)?.delivery === 'open') this.#delivered(message.id, { delivery: 'not-sent', error: RESTARTED_CHOICE }, true);
+      }
+
+      this.#pump(showing);
+    }
 
     if (showing !== null && owed !== undefined) {
       this.#toGiveBack.delete(showing);
@@ -1252,9 +1374,14 @@ export class ConversationService {
       const session = this.deps.sessions.session(showing);
       const joins = session !== null && this.#adapter(session)?.joinMessages !== undefined && runsIn(this.deps.harnessView(session), 'terminal');
 
-      for (const messages of joins ? pastedTogether(left) : left.map((message) => [message])) {
+      // Each as it is now: one the transcript confirmed meanwhile is settled no more.
+      const current = left.map((one) => this.deps.conversations.message(one.id)).filter((one): one is ConversationMessage => one !== null && (one.delivery === 'open' || one.delivery === 'uncertain'));
+
+      for (const messages of joins ? pastedTogether(current) : current.map((message) => [message])) {
         this.#settleLeftOpen(messages);
       }
+
+      this.#pump(showing);
     }
   }
 
@@ -1407,6 +1534,9 @@ export class ConversationService {
     for (const key of keys) {
       this.deps.pageEvents.notify(key, SCOPE, { scope: this.scopeView(this.deps.pageScopes.scope(key)) });
       this.deps.pageEvents.notify(key, HELLO, this.deps.pageEvents.hello(key));
+      // A page's stream opens before it selects its work item, as after every reload: what a stopped server left for the session it now shows is
+      // settled now.
+      if (this.deps.pageEvents.isOpen(key)) this.#opened(key, (event, payload) => this.deps.pageEvents.notify(key, event, payload as never));
     }
 
     if (keys.length > 0) {
@@ -1595,7 +1725,7 @@ export class ConversationService {
     }
 
     // `guard` is checked again just before the typing, as the session's queue may hold it until the limit no longer applies.
-    this.#type(session, null, session.launchId ?? null, text, { opId: `limit-${this.deps.newId()}`, command: false, guard });
+    this.#type(session, null, session.launchId ?? null, text, { opId: `${LIMIT_OP}${this.deps.newId()}`, command: false, guard });
 
     return null;
   }
@@ -1684,6 +1814,7 @@ export class ConversationService {
       pastedAt: null,
       launch,
       answers,
+      queued: queueEntry(options),
       ...(options.from === undefined ? {} : { fromSession: options.from }),
       ...(options.sender === undefined ? {} : { sender: options.sender }),
     };
@@ -1697,8 +1828,10 @@ export class ConversationService {
   }
 
   /** Queues the typing of a stored `open` message in its session's input (`#type`). */
-  #dispatch(session: Session, message: ConversationMessage, options: { command: boolean; guard?: () => string | null; choice?: PlannedChoice }): ConversationMessage {
+  #dispatch(session: Session, message: ConversationMessage, options: { command: boolean; guard?: () => string | null; choice?: PlannedChoice; restored?: true }): ConversationMessage {
     const sessionId = session.id;
+
+    this.#entries.set(message.id, queueEntry(options));
     const launch = message.launch ?? null;
     const another = fromAnotherSession(message);
     const typed = typedText(message);
@@ -1721,8 +1854,8 @@ export class ConversationService {
     });
 
     // The send runs until its outcome, so a server restart waits for it; one the paused server refuses is not sent. A message that waits in the
-    // session's queue is not in it: it starts once nothing holds it back.
-    let started = false;
+    // session's queue is not in it: it starts once nothing holds it back. One a stopped server left waiting goes again as one its harness held.
+    let started = options.restored === true;
     // Where the choice left the message: the launch it goes to, the switch its turn carries and whether the choice applied in place, which a
     // message its harness held keeps until its turn takes it.
     let chosen: { at: string | null; carry: ModelSwitch | null; inPlace: boolean } | null = null;
@@ -1735,6 +1868,8 @@ export class ConversationService {
       () =>
         new Promise<void>((done) => {
           this.#sending.set(message.id, done);
+          // From here its choice, a resume or its harness may act on it, so a restart no longer puts it back in the queue.
+          this.deps.conversations.updateMessage(message.id, { queued: null });
 
           const go = (current: Session, at: string | null = launch, carry: ModelSwitch | null = null, inPlace = false): void => {
             chosen = { at, carry, inPlace };
@@ -1849,6 +1984,23 @@ export class ConversationService {
     return blocker === null ? null : { on: 'permission', requestId: blocker.requestId };
   }
 
+  /** Forgets the session's left-open messages that are no longer open or uncertain, as one its transcript confirmed. */
+  #dropSettledLeftOpen(sessionId: string): void {
+    const left = this.#leftOpen.get(sessionId)?.filter((one) => ['open', 'uncertain'].includes(this.deps.conversations.message(one.id)?.delivery ?? ''));
+
+    if (left === undefined) return;
+    if (left.length === 0) this.#leftOpen.delete(sessionId);
+    else this.#leftOpen.set(sessionId, left);
+  }
+
+  /** While the session has a message a stopped server left waiting, its harness must know the session's requests again before any goes. */
+  #reconnecting(sessionId: string, ids: readonly string[]): MessageHold | null {
+    const session = this.deps.sessions.session(sessionId);
+
+    if (session === null || !ids.some((id) => this.#restored.has(id)) || this.#adapter(session)?.permissions?.ready?.(session) !== false) return null;
+    return { on: 'session', reason: RECONNECTING };
+  }
+
   /**
    * Starts the session's waiting messages, in the order they were sent, once nothing holds them back (design §7); until then the first shows its
    * hold and the others that they wait behind it. While the server is paused for a restart, they start once it resumes.
@@ -1888,7 +2040,28 @@ export class ConversationService {
       return;
     }
 
-    const blocked = this.#blocked(sessionId);
+    // Messages a stopped server left go first: those it may have typed are settled, and those it left waiting are back in the queue. One the
+    // transcript confirmed meanwhile holds nothing back.
+    this.#dropSettledLeftOpen(sessionId);
+    if (this.#leftOpen.has(sessionId) || this.#choicesLeft.has(sessionId) || this.#resolving.has(sessionId) || this.#restoring.has(sessionId)) {
+      this.#waiting.set(sessionId, ids);
+      ids.forEach((id) => this.#hold(id, { on: 'queue' }));
+      // A harness may confirm a left-open message by a path that pumps nothing.
+      this.#retryLater();
+      return;
+    }
+
+    const blocked = this.#blocked(sessionId) ?? this.#reconnecting(sessionId, ids);
+
+    // Still not known a minute after the start: each restored message leaves the queue and is given back rather than sent blind.
+    if (blocked?.on === 'session' && blocked.reason === RECONNECTING && this.deps.now() - this.#restoredAt > RECONNECT_MS) {
+      const expired = ids.filter((id) => this.#restored.has(id));
+
+      this.#waiting.set(sessionId, ids.filter((id) => !expired.includes(id)));
+      for (const id of expired) this.#delivered(id, { delivery: 'not-sent', error: RECONNECT_FAILED });
+      this.#pump(sessionId);
+      return;
+    }
 
     if (blocked !== null) {
       this.#waiting.set(sessionId, ids);
@@ -1940,6 +2113,8 @@ export class ConversationService {
   #forget(id: string): void {
     this.#starts.delete(id);
     this.#holds.delete(id);
+    this.#entries.delete(id);
+    this.#restored.delete(id);
     this.#settleOperation(id);
   }
 
@@ -2038,6 +2213,8 @@ export class ConversationService {
     // Its harness wrote nothing and gave it back: it waits in its session's queue again, before any message sent after it.
     if (outcome.delivery === 'held') {
       if (message !== null && message.delivery === 'open' && !message.withdrawn) {
+        // Nothing of it was written, whatever paste time its harness stored before it found it could not type.
+        this.deps.conversations.updateMessage(id, { queued: this.#entries.get(id) ?? { command: false }, pastedAt: null });
         this.#waiting.set(message.sessionId, [...(this.#waiting.get(message.sessionId) ?? []), id]);
         this.#hold(id, outcome.hold);
         this.#retryLater();
@@ -2050,6 +2227,11 @@ export class ConversationService {
 
     this.#hold(id, null);
     this.#starts.delete(id);
+    this.#entries.delete(id);
+    // No window sent a message a stopped server left waiting, so one not sent goes back to the windows showing its session.
+    const restored = this.#restored.delete(id);
+
+    giveBack ||= restored;
     this.#settleOperation(id);
     // A message with a choice may wait for this one to settle.
     if (message !== null && (this.#waiting.get(message.sessionId) ?? []).length > 0) this.#pump(message.sessionId);
@@ -2075,6 +2257,14 @@ export class ConversationService {
     // Nothing was typed, or Claude Code did not take it, so the message leaves the conversation; its last event tells the windows to drop it,
     // and the one that sent it puts its text back in the composer with why.
     if (outcome.delivery === 'not-sent') {
+      // While no window shows its session, a restored operator's message keeps its row, open, until one does, so its text outlives another
+      // restart too (`#refusedLeft`).
+      if (restored && !fromAnotherSession(message) && this.deps.pageScopes.showing(message.sessionId).every((key) => !this.deps.pageEvents.isOpen(key))) {
+        this.#refusedLeft.set(message.sessionId, [...(this.#refusedLeft.get(message.sessionId) ?? []), { id, error: outcome.error }]);
+        this.#waiting.set(message.sessionId, (this.#waiting.get(message.sessionId) ?? []).filter((one) => one !== id));
+        return;
+      }
+
       this.deps.conversations.deleteMessage(id);
       this.#promptUnsent(message, outcome.error);
 
@@ -2107,8 +2297,8 @@ export class ConversationService {
       // A refusal may come with the session's end, as when its process exited, so the windows see the ended session before the draft comes back.
       this.#sendSessions();
 
-      // Only the operator's message goes back to a composer; another session's or Volant Code's never does.
-      giveBack &&= !fromAnotherSession(message);
+      // Only the operator's message goes back to a composer; another session's or Volant Code's, as the usage-limit continue, never does.
+      giveBack &&= !fromAnotherSession(message) && message.opId?.startsWith(LIMIT_OP) !== true;
 
       // A window that closed while the message was settled gets it when a window shows the session again.
       if (giveBack && this.deps.pageScopes.showing(message.sessionId).every((key) => !this.deps.pageEvents.isOpen(key))) {
@@ -2128,6 +2318,8 @@ export class ConversationService {
 
   /** Ends the send of each typed message this server is sending, by message ID, once its outcome is in. */
   readonly #sending = new Map<string, () => void>();
+  /** What each message in a session's queue stores while it waits there (`ConversationMessage.queued`), by message ID. */
+  readonly #entries = new Map<string, MessageQueued>();
   /** Each unwritten message's send, by message ID, which starts again after its harness held it, until another outcome. */
   readonly #starts = new Map<string, () => void>();
   /** Each waiting or sending message that carries a choice, by ID, with its session (`#release`). */
@@ -2383,6 +2575,11 @@ export function pastedTogether(messages: readonly ConversationMessage[]): Conver
 }
 
 /** The text a message is sent as: its words, after the tags Volant Code puts before a dictated message. A harness's terminal escapes it itself. */
+/** What a message stores while it waits in its session's queue: what its send needs after a server restart. */
+function queueEntry(options: { command: boolean; guard?: unknown; choice?: unknown }): MessageQueued {
+  return { command: options.command, ...(options.choice === undefined ? {} : { choice: true as const }), ...(options.guard === undefined ? {} : { guard: true as const }) };
+}
+
 export function typedText(message: Pick<ConversationMessage, 'origin' | 'text'>): string {
   return `${messageTags(message.origin === 'voice')}${message.text}`;
 }

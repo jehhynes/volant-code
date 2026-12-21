@@ -26,6 +26,7 @@ const MESSAGE_ROW = {
   answers: '[{"replyId":"r1","slug":"port-choice","letters":["B"],"other":"","via":"card"}]',
   fromSession: null,
   sender: null,
+  queued: null,
 };
 
 const REPLY_ROW = {
@@ -61,12 +62,15 @@ const reply = (id: string, at: number, patch: Partial<ConversationReply> = {}): 
 
 describe('conversation row decoders', () => {
   it('reads a message with its flags, answers and sender, leaving out the answers of one stored without them and the sender of one no session sent', () => {
-    const { seq: _seq, fromSession: _fromSession, sender: _sender, ...stored } = MESSAGE_ROW;
+    const { seq: _seq, fromSession: _fromSession, sender: _sender, queued: _queued, ...stored } = MESSAGE_ROW;
 
     expect(decodeMessage(MESSAGE_ROW)).toEqual({ ...stored, provisional: true, withdrawn: false, answers: [{ replyId: 'r1', slug: 'port-choice', letters: ['B'], other: '', via: 'card' }] });
     expect(decodeMessage({ ...MESSAGE_ROW, answers: null })).not.toHaveProperty('answers');
     expect(decodeMessage({ ...MESSAGE_ROW, fromSession: 's9' })).toMatchObject({ fromSession: 's9' });
     expect(decodeMessage(MESSAGE_ROW)).not.toHaveProperty('sender');
+    expect(decodeMessage(MESSAGE_ROW)).not.toHaveProperty('queued');
+    expect(decodeMessage({ ...MESSAGE_ROW, queued: '{"command":true,"choice":true}' })).toMatchObject({ queued: { command: true, choice: true } });
+    expect(() => decodeMessage({ ...MESSAGE_ROW, queued: '{"command":"yes"}' })).toThrow("A messages row's queued is not a JSON queue entry.");
 
     const peer = { peer: { environment: 'env-laptop', session: 's-9', label: 'Codex session s-9 on laptop · Port the importer' } };
 

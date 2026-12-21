@@ -233,6 +233,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
     this.permissions = {
       open: (session) => this.#open(session),
       blocker: (session) => this.#blocker(session),
+      // Its approvals are known once its conversation poll followed the thread under its current subscription.
+      ready: (session) => !this.supports(session) || session.nativeSessionId === null || session.state === 'starting' || session.state === 'ended' || this.#followed.get(session.id) === this.#revision(session),
       answer: (session, id, answer, from, guard) => this.#answerApproval(session, id, answer, from, guard),
     };
   }

@@ -23,6 +23,7 @@ import type { ClaudeTranscripts, TranscriptCursor, TranscriptFile, TranscriptLin
 import { SessionConversation } from './conversation.js';
 import { isHeld, isStructured } from '../sessions/record.js';
 import type { StructuredSessions } from '../structured/live.js';
+import { CHECKING } from '../structured/live.js';
 import type { StructuredInput } from '../structured/input.js';
 import { answerLine, isQuestion, lastingKey, nativeRequest, permissionLine, permissionRequest, decisionKind } from '../structured/requests.js';
 import type { ToolRequest } from '../structured/stream.js';
@@ -327,6 +328,14 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
         const first = this.#structuredCards(session)[0];
 
         return first === undefined ? null : { requestId: first.id };
+      },
+      // A structured leg's requests are known once its launch is followed again and the reattach `initialize` said which are pending; a terminal
+      // launch's are read from its log.
+      ready: (session) => {
+        if (!isStructured(session) || this.deps.structured === undefined || session.state === 'starting' || session.state === 'ended') return true;
+        const live = this.deps.structured.sessions.live(session.id);
+
+        return live !== undefined && live.launch === session.launchId && live.replayed && live.uncertain !== CHECKING;
       },
       answer: (session, id, answer, from, guard) => {
         if (isStructured(session)) return this.deps.structured === undefined ? Promise.reject(new Error('This session has no permission prompts.')) : this.#answerStructured(session, id, answer, from, () => guard.check());

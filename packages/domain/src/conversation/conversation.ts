@@ -47,6 +47,21 @@ export interface ConversationMessage {
   fromSession?: string;
   /** Its sender when that is neither the operator nor a session of this environment; never with `fromSession`. */
   sender?: MessageSender;
+  /**
+   * Set while the message waits in its session's queue with nothing of it handed to its harness, with what its send needs, so a server restart
+   * puts it back in the queue; null or left out once its send started, and for a terminal message.
+   */
+  queued?: MessageQueued | null;
+}
+
+/**
+ * What a waiting message's send needs after a restart: `command`, typed as a slash command; `choice`, it carries a model or permission-mode
+ * choice, which only the server that took it holds; `guard`, it carries a check of that server's, as the usage-limit continue does.
+ */
+export interface MessageQueued {
+  command: boolean;
+  choice?: true;
+  guard?: true;
 }
 
 /**

@@ -8,7 +8,7 @@ import type { Ticket, WorkItem } from '@volant/domain/model';
 import { ClaudeConversationAdapter } from '../adapter.js';
 import { ClaudeTranscripts } from '../../transcript/file.js';
 import { PERMISSION_PROMPT } from '../../view.js';
-import { PROCESS_ENDED } from '../../structured/live.js';
+import { CHECKING, MISSED, PROCESS_ENDED } from '../../structured/live.js';
 import { MAY_COVER } from '../../structured/requests.js';
 import { WITHDRAWN } from '../../structured/stream.js';
 import { message, recordedUuid, setup, tick } from '../../structured/test/leg.js';
@@ -76,6 +76,19 @@ async function asking(answering?: (line: Record<string, unknown>, holder: Return
 }
 
 describe("a structured leg's permission requests as permission cards (design §6.1)", () => {
+  it("knows a structured leg's requests once its launch is followed and its reattach initialize settled them", async () => {
+    const { permissions, stored, live } = await asking();
+
+    expect(permissions.ready!(stored())).toBe(true);
+    live.uncertain = CHECKING;
+    expect(permissions.ready!(stored())).toBe(false);
+    // A failed initialize shows its requests as uncertain cards, which hold messages themselves.
+    live.uncertain = MISSED;
+    expect(permissions.ready!(stored())).toBe(true);
+    expect(permissions.ready!({ ...stored(), launchId: 'L2' })).toBe(false);
+    expect(permissions.ready!({ ...stored(), launchId: 'L2', state: 'ended' })).toBe(true);
+  });
+
   it("shows two subagents' requests at once, each with its asker, why, and its suggestions kept where Claude says", async () => {
     const { permissions, stored, responses } = await asking();
     const [a, b] = permissions.open(stored());
