@@ -1,0 +1,92 @@
+{
+  "commands": [
+    {
+      "type": "commandExecution",
+      "id": "exec-c1",
+      "command": "\"C:\\\\Users\\\\operator\\\\AppData\\\\Local\\\\Microsoft\\\\WindowsApps\\\\pwsh.exe\" -Command 'npm test -- upload'",
+      "cwd": "D:\\git\\widgets",
+      "processId": null,
+      "source": "agent",
+      "status": "completed",
+      "commandActions": [{ "type": "unknown", "command": "npm test -- upload" }],
+      "aggregatedOutput": "1 passed\n",
+      "exitCode": 0,
+      "durationMs": 2100,
+      "startedAtMs": 1797082614749,
+      "completedAtMs": 1797082616849
+    },
+    {
+      "type": "commandExecution",
+      "id": "exec-c2",
+      "command": "\"C:\\\\Users\\\\operator\\\\AppData\\\\Local\\\\Microsoft\\\\WindowsApps\\\\pwsh.exe\" -Command 'Get-Content upload.ts'",
+      "cwd": "D:\\git\\widgets",
+      "processId": null,
+      "source": "agent",
+      "status": "completed",
+      "commandActions": [{ "type": "read", "command": "Get-Content upload.ts", "name": "upload.ts", "path": "D:\\git\\widgets\\upload.ts" }],
+      "aggregatedOutput": "export async function upload() {}\n",
+      "exitCode": 0,
+      "durationMs": 40,
+      "startedAtMs": 1797082614760,
+      "completedAtMs": 1797082614800
+    }
+  ],
+  "fileChange": {
+    "type": "fileChange",
+    "id": "exec-38f2a6da-71cd-4f15-8b9f-e9d36dcd2bfa",
+    "changes": [{ "path": "D:\\git\\widgets\\c4.txt", "kind": { "type": "add" }, "diff": "hi\n" }],
+    "status": "completed",
+    "startedAtMs": 1797082680493,
+    "completedAtMs": 1797082680600
+  },
+  "mcp": {
+    "type": "mcpToolCall",
+    "id": "call-m1",
+    "server": "docs",
+    "tool": "search",
+    "status": "completed",
+    "arguments": { "query": "streaming upload" },
+    "appContext": null,
+    "mcpAppResourceUri": null,
+    "mcpAppUi": null,
+    "pluginId": null,
+    "environmentId": "local",
+    "readOnlyHint": true,
+    "result": { "content": [{ "type": "text", "text": "Stream the body." }], "structuredContent": null },
+    "error": null,
+    "durationMs": 300,
+    "startedAtMs": 1797082690000,
+    "completedAtMs": 1797082690300
+  },
+  "report": {
+    "type": "commandExecution",
+    "id": "exec-r1",
+    "command": "\"C:\\\\Users\\\\operator\\\\AppData\\\\Local\\\\Microsoft\\\\WindowsApps\\\\pwsh.exe\" -Command 'node \"C:/Users/operator/volant/server.js\" report stage \"1/2 reading the handler\"'",
+    "cwd": "D:\\git\\widgets",
+    "processId": null,
+    "source": "agent",
+    "status": "completed",
+    "commandActions": [{ "type": "unknown", "command": "node \"C:/Users/operator/volant/server.js\" report stage \"1/2 reading the handler\"" }],
+    "aggregatedOutput": "",
+    "exitCode": 0,
+    "durationMs": 400,
+    "startedAtMs": 1797082691000,
+    "completedAtMs": 1797082691400
+  },
+  "userShell": {
+    "type": "commandExecution",
+    "id": "exec-u1",
+    "command": "git status",
+    "cwd": "D:\\git\\widgets",
+    "processId": null,
+    "source": "userShell",
+    "status": "completed",
+    "commandActions": [{ "type": "unknown", "command": "git status" }],
+    "aggregatedOutput": "",
+    "exitCode": 0,
+    "durationMs": 30,
+    "startedAtMs": 1797082692000,
+    "completedAtMs": 1797082692030
+  },
+  "reasoning": { "type": "reasoning", "id": "rs-1", "summary": [], "content": [] }
+}

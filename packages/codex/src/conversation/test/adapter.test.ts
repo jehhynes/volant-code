@@ -9,6 +9,7 @@ import { AppServerError } from '../../app-server/appServer.js';
 import type { AppServer, Json } from '../../app-server/appServer.js';
 import type { AppServerRunner } from '../../app-server/appServerRunner.js';
 import { CodexConversationAdapter, codexContext, codexParts } from '../adapter.js';
+import { codexToolLabel } from '../tools.js';
 import { threadRecord } from '../../sessions/record.js';
 
 const recorded = JSON.parse(readFileSync(new URL('../../test/fixtures/app-server.json', import.meta.url), 'utf8')) as { user: Json; reply: Json; question: Json };
@@ -66,12 +67,6 @@ function setup(sessions: Session[] = [thread()]) {
     message: (nativeId, text, _at, clientId) => written.push(`${session.id} message ${nativeId} ${clientId ?? '-'} ${text}`),
     reply: (nativeId, text, _at, aside) => written.push(`${session.id} ${aside === true ? 'aside' : 'reply'} ${nativeId} ${text}`),
     note: (text, _line, key) => written.push(`${session.id} note ${text}${key === undefined ? '' : ` [${key}]`}`),
-    toolCall: () => {
-      throw new Error('The sink takes no tool calls.');
-    },
-    toolWalk: () => {
-      throw new Error('The sink takes no tool calls.');
-    },
   });
   const adapter = new CodexConversationAdapter({
     appServer: appServer as unknown as AppServer,
@@ -766,5 +761,80 @@ describe("a Codex thread's context", () => {
     expect(await c.adapter.interrupt(session, { check: () => null, reserve: async () => ({ refused: 'The session is being stopped.' }) })).toBe('The session is being stopped.');
     expect(await c.adapter.interrupt(session, { check: () => null, reserve: async () => ({ current: () => false, release: () => {} }) })).not.toBeNull();
     expect(c.appServer.request).not.toHaveBeenCalledWith('turn/interrupt', expect.anything(), expect.anything());
+  });
+});
+
+/** App-server tool items in the schema shape of Codex CLI 0.178.0 (`fixtures/README.md`). */
+const tools = JSON.parse(readFileSync(new URL('../../test/fixtures/tool-items.json', import.meta.url), 'utf8')) as { commands: [Json, Json]; fileChange: Json; mcp: Json; report: Json; userShell: Json; reasoning: Json };
+const [run, read] = tools.commands;
+const user = { ...userItem, id: 'u1' };
+const update = { ...replyItem, id: 'a1', phase: 'commentary', text: 'The handler reads the whole file.' };
+const final = { ...replyItem, id: 'a2', text: 'Done.' };
+/** One turn: two commands, an update, a file change, an MCP call, a `report stage` command, a command the operator ran, and the final reply. */
+const fullTurn = (status = 'completed'): Json => ({ id: 'turn-1', status, startedAt: 1_797_082_600, items: [user, tools.reasoning, run, read, update, tools.fileChange, tools.mcp, tools.report, tools.userShell, final] });
+const started = (item: Json): Json => ({ method: 'item/started', params: { threadId: 'thread-1', turnId: 'turn-1', item, startedAtMs: item['startedAtMs'] } });
+const completed = (item: Json): Json => ({ method: 'item/completed', params: { threadId: 'thread-1', turnId: 'turn-1', item, completedAtMs: item['completedAtMs'] } });
+const turnCompleted: Json = { method: 'turn/completed', params: { threadId: 'thread-1', turn: { id: 'turn-1', status: 'completed' } } };
+
+describe("Codex's tool calls", () => {
+  it('labels each tool item as the handoff names it, and leaves out reasoning, the operator’s shell command and Volant Code’s report command', () => {
+    expect([run, read, tools.fileChange, tools.mcp, tools.report, tools.userShell, tools.reasoning].map(codexToolLabel)).toEqual([
+      'Shell: npm test -- upload',
+      'Shell: Get-Content upload.ts',
+      'Patch: add D:\\git\\widgets\\c4.txt',
+      'docs.search: streaming upload',
+      null,
+      null,
+      null,
+    ]);
+    expect(codexToolLabel({ type: 'webSearch', id: 'w1', query: 'node stream upload' })).toBe('Web search: node stream upload');
+    expect(codexToolLabel({ type: 'imageView', id: 'i1', path: 'file:///C:/shot.png' })).toBe('View image: C:/shot.png');
+    expect(codexToolLabel({ type: 'subAgentActivity', id: 's1', kind: 'started', agentPath: 'reviewer', agentThreadId: 't2' })).toBe('Subagent: reviewer');
+    expect(codexToolLabel({ type: 'subAgentActivity', id: 's2', kind: 'completed', agentPath: 'reviewer', agentThreadId: 't2' })).toBeNull();
+  });
+
+  it('shows the running calls in the turn row until each completes, and none after the turn completes, the launch changes or the connection is lost', () => {
+    const c = setup();
+    const views = c.changed();
+
+    c.emit(started(user));
+    c.emit(started(run));
+    c.emit(started(read));
+    c.emit(started(tools.report));
+    expect(c.adapter.activity(thread())).toBe('Shell: Get-Content upload.ts and 1 more');
+    c.emit(completed(read));
+    expect(c.adapter.activity(thread())).toBe('Shell: npm test -- upload');
+    expect(c.adapter.activity(thread({ launchId: 'launch-2' }))).toBeNull();
+    c.emit(turnCompleted);
+    expect(c.adapter.activity(thread())).toBeNull();
+    expect(c.changed() - views).toBe(4);
+
+    c.emit(started(run));
+    c.reconnect('c2');
+    expect(c.adapter.activity(thread())).toBeNull();
+  });
+
+  it("reads the thread's calls from its history in item order, each after the entry before it, with the stage report's own command", async () => {
+    const c = setup();
+
+    c.turns([fullTurn()]);
+    expect((await c.adapter.toolCalls(thread()))?.map((call) => [call.after, call.label, call.stage === true])).toEqual([
+      ['u1', 'Shell: npm test -- upload', false],
+      ['u1', 'Shell: Get-Content upload.ts', false],
+      ['a1', 'Patch: add D:\\git\\widgets\\c4.txt', false],
+      ['a1', 'docs.search: streaming upload', false],
+      ['a1', '', true],
+    ]);
+    expect((await c.adapter.toolCalls(thread()))?.[0]?.at).toBe(run['startedAtMs']);
+  });
+
+  it('reads none once Codex no longer has the thread, and fails a read that failed otherwise', async () => {
+    const c = setup();
+
+    expect(await c.adapter.toolCalls(thread({ nativeSessionId: null }))).toBeNull();
+    c.runner.history.mockRejectedValueOnce(new AppServerError('thread not found: thread-1', true));
+    expect(await c.adapter.toolCalls(thread())).toBeNull();
+    c.runner.history.mockRejectedValueOnce(new AppServerError('Codex is not connected.', false, true));
+    await expect(c.adapter.toolCalls(thread())).rejects.toThrow('not connected');
   });
 });

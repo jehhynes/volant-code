@@ -5,7 +5,8 @@ import type { ConversationMessage } from '@volant/domain/conversation/conversati
 import { detectedVersion } from '@volant/core/shapes';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
-import type { AnswerGuard, ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitch, ModelSwitching, PermissionRequests, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import type { AnswerGuard, ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitch, ModelSwitching, PermissionRequests, RecordCall, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import { runningLabel } from '@volant/domain/conversation/tools';
 import { STANDARD_SPEED } from '@volant/shared/models';
 import type { MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
@@ -20,6 +21,7 @@ import type { AppServerRunner, TurnOverrides } from '../app-server/appServerRunn
 import { settingsDifferences, startSettings, threadSettings } from '../app-server/threadSettings.js';
 import type { ThreadSettings } from '../app-server/threadSettings.js';
 import { isThread, PERMISSION_PROMPT } from '../view.js';
+import { codexCalls, codexToolLabel } from './tools.js';
 
 /** A guardian warning that only reports an approval of Codex's automatic review, as `Automatic approval review approved (risk: low, …): …`. */
 const AUTO_APPROVED = /^Automatic approval review approved\b/i;
@@ -46,6 +48,11 @@ const LOST = "Volant Code's connection to Codex was lost.";
 const STOP_READ_MS = 5_000;
 /** The longest note a retry or warning makes. */
 const NOTE_CHARS = 300;
+
+/** Whether Codex refused to read a thread because it no longer has it, so its tool calls are gone. */
+function threadGone(error: unknown): boolean {
+  return error instanceof AppServerError && error.refused && /not found|no rollout|not materialized|does not exist/i.test(error.message);
+}
 
 /**
  * The decision an `availableDecisions` entry gives on a card, or null when Volant Code does not offer it (design §3.2): `decline` never, since
@@ -181,6 +188,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #settings = new Map<string, { model: string | null; noted: string }>();
   /** Interrupts waiting for their turn's `turn/completed`, by thread and turn ID. */
   #interrupts = new Map<string, () => void>();
+  /** Each session's tool calls running now, by item ID, oldest first, under the launch they started in, for the turn row (`activity`). */
+  #running = new Map<string, { launch: string | null; calls: Map<string, string> }>();
   readonly #unlisten: () => void;
   /** The requests no session shows that were logged, by method and thread, so each is logged once. */
   readonly #unshown = new Set<string>();
@@ -229,13 +238,32 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
   supports(session: Session): boolean { return isThread(session); }
   cannotSend(session: Session): string | null { return this.#errors.get(session.id) ?? null; }
-  close(): void { this.#closed = true; this.#unlisten(); this.#unlistenLost(); this.#logs.clear(); this.#requests.clear(); this.#approvals.clear(); }
+  close(): void { this.#closed = true; this.#unlisten(); this.#unlistenLost(); this.#logs.clear(); this.#requests.clear(); this.#approvals.clear(); this.#running.clear(); }
   commands(session: Session): SlashCommand[] { return this.#commands.get(session.id) ?? []; }
   context(session: Session): ContextView | null { return this.supports(session) ? (this.#contexts.get(session.id) ?? null) : null; }
   /** The context meter's details: the latest request's tokens. */
   details(session: Session): ContextDetails {
     return { harness: 'codex', parts: this.#parts.get(session.id) ?? null };
   }
+  /** The tool calls the session's launch runs now, as the turn row shows them; null for none. */
+  activity(session: Session): string | null {
+    const running = this.#running.get(session.id);
+
+    return running === undefined || running.launch !== (session.launchId ?? null) ? null : runningLabel([...running.calls.values()]);
+  }
+
+  /** The thread's tool calls, read from its history; null once Codex no longer has the thread. */
+  async toolCalls(session: Session): Promise<RecordCall[] | null> {
+    if (session.nativeSessionId === null) return null;
+
+    try {
+      return codexCalls(await this.deps.runner.history(session.nativeSessionId));
+    } catch (error) {
+      if (threadGone(error)) return null;
+      throw error;
+    }
+  }
+
   requests(session: Session): NativeRequest[] { return [...this.#requests.values()].filter(r => r.sessionId === session.id && r.connection === this.deps.appServer.connection).map(r => r.view); }
 
   /**
@@ -352,6 +380,23 @@ export class CodexConversationAdapter implements ConversationAdapter {
     return turns;
   }
 
+  /** Tracks a tool item's start and end for the turn row. */
+  #track(session: Session, method: string, item: Json): void {
+    if (typeof item['id'] !== 'string') return;
+    const launch = session.launchId ?? null;
+    let running = this.#running.get(session.id);
+
+    if (running?.launch !== launch) {
+      running = { launch, calls: new Map() };
+      this.#running.set(session.id, running);
+    }
+    const label = method === 'item/started' ? codexToolLabel(item) : null;
+
+    if (label !== null) running.calls.set(item['id'], label);
+    else if (!running.calls.delete(item['id'])) return;
+    this.deps.viewChanged();
+  }
+
   #item(session: Session, item: Json, at: number): void {
     if (typeof item['id'] !== 'string') return;
     const time = typeof item['completedAtMs'] === 'number' ? item['completedAtMs'] : at || this.deps.now();
@@ -410,6 +455,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       }
       return;
     }
+    if (event['method'] === 'item/started' || event['method'] === 'item/completed') this.#track(session, event['method'], object(params['item']));
     if (event['method'] === 'item/started' && object(params['item'])['type'] === 'fileChange') {
       const item = object(params['item']);
       this.#fileChanges.set(`${session.id}:${String(item['id'])}`, { sessionId: session.id, launch: session.launchId ?? null, connection: this.deps.appServer.connection, turnId: String(params['turnId']), item });
@@ -418,6 +464,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       const turnId = String(object(params['turn'])['id']);
 
       for (const [key, change] of this.#fileChanges) if (change.sessionId === session.id && change.turnId === turnId) this.#fileChanges.delete(key);
+      if (this.#running.delete(session.id)) this.deps.viewChanged();
       this.#uncertainChecks.delete(session.id);
       this.#interrupts.get(`${String(params['threadId'])} ${String(object(params['turn'])['id'])}`)?.();
       const stop = this.#stopping.get(session.id);
@@ -537,13 +584,19 @@ export class CodexConversationAdapter implements ConversationAdapter {
       else this.#end(approval, { how: 'gone', why: LOST });
     }
 
-    // The new connection starts each file change again with its approval.
+    // The new connection starts each file change again with its approval; a call running on the lost one is not heard to end.
     this.#fileChanges.clear();
+    this.#running.clear();
     if (!this.#closed) this.deps.viewChanged();
   }
 
   /** Ends the approvals of a launch that no longer runs: one whose session ended or runs another launch now. */
   #sweep(active: readonly Session[]): void {
+    for (const [sessionId, running] of this.#running) {
+      const session = active.find(one => one.id === sessionId) ?? this.deps.store.sessions.session(sessionId);
+
+      if (session === null || session.state === 'ended' || (session.launchId ?? null) !== running.launch) this.#running.delete(sessionId);
+    }
     for (const [key, change] of this.#fileChanges) {
       const session = active.find(one => one.id === change.sessionId) ?? this.deps.store.sessions.session(change.sessionId);
 
