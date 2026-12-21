@@ -6,8 +6,7 @@ import type { Session } from '@volant/domain/model';
 import { findTranscript } from '../sessions/transcript.js';
 import { CLAUDE_ALIASES } from '../settings.js';
 import { claudeModel, claudeModelIds } from './context.js';
-import { TranscriptFile } from './file.js';
-import type { TranscriptLine } from './file.js';
+import { TranscriptFile, TranscriptLine } from './file.js';
 import { parseLine } from './transcript.js';
 
 type Json = Record<string, unknown>;
@@ -36,17 +35,23 @@ function resultText(content: unknown): string {
         .join('\n');
 }
 
+/** A subagent transcript's line as a main-thread line: the same line with `isSidechain` false. */
+function asMainThread(line: TranscriptLine): TranscriptLine {
+  return line.json?.['isSidechain'] === true ? new TranscriptLine(JSON.stringify({ ...line.json, isSidechain: false })) : line;
+}
+
 /**
  * The entries of one transcript's lines, in order: each message Claude received from the operator, each reply, whose lines Claude Code
  * writes one per content block, joined per API message, and each tool call the model made, with the error of a result Claude Code marked as
  * one. Copies of messages sent while Claude was busy (`sent`) are left out: the line where Claude received each is kept.
  */
-export function transcriptMessages(lines: readonly TranscriptLine[]): CarriedEntry[] {
+export function transcriptMessages(lines: readonly TranscriptLine[], { sidechain = false }: { sidechain?: boolean } = {}): CarriedEntry[] {
   const entries: CarriedEntry[] = [];
   const calls = new Map<string, CarriedTool>();
   let reply: string | null = null;
 
-  for (const line of lines) {
+  // A subagent's own transcript marks every line `isSidechain`; read as its own thread, its lines are read as a main thread's.
+  for (const line of sidechain ? lines.map(asMainThread) : lines) {
     const { entry } = parseLine(line);
     const blocks = mainBlocks(line);
 
@@ -97,7 +102,7 @@ function saidText(line: TranscriptLine): boolean {
 }
 
 /** Every line of a transcript file, read in bounded batches that let other work run between them. */
-async function readLines(path: string): Promise<TranscriptLine[]> {
+export async function readLines(path: string): Promise<TranscriptLine[]> {
   const file = new TranscriptFile(path);
   const lines: TranscriptLine[] = [];
   const cursor = file.cursor({ at: 0 }, (batch) => lines.push(...batch));
