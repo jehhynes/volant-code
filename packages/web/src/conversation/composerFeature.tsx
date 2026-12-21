@@ -572,11 +572,16 @@ export function composerFeature(
         ? session.scope()?.earlier === true
           ? (EARLIER_NOTES[shownSession?.earlier ?? 'resumes'][1] ?? 'Message…')
           : 'Message…'
-        : // The ended note above says why a current session takes no message.
-          shownSession?.state === 'ended' && (session.scope()?.earlier !== true || shownSession.earlier === 'child')
-          ? ''
-          : (shownSession?.reason ??
-          (connection.connected() ? 'No session has started yet.' : connection.state() === 'offline' ? 'Messages cannot be sent while offline.' : connection.state() === 'signedOut' ? 'Signed out.' : 'Connecting to the server…'));
+        : (shownSession?.reason ??
+          (shownSession?.state === 'ended' && shownSession.conversation === 'none'
+            ? "Session ended; it can't be resumed."
+            : connection.connected()
+              ? 'No session has started yet.'
+              : connection.state() === 'offline'
+                ? 'Messages cannot be sent while offline.'
+                : connection.state() === 'signedOut'
+                  ? 'Signed out.'
+                  : 'Connecting to the server…'));
   };
   /** Whether dictation is on or its last words are still to come. */
   const dictationGoing = (): boolean => slice.get().dictation !== 'off' || slice.get().live !== '';
@@ -596,6 +601,9 @@ export function composerFeature(
     const empty = joinWords(typed, live).trim() === '' && shownFiles().length === 0;
     // A draft whose box takes no text now shows why in its place, its text kept, and dictation into it ends.
     const off = boxOff();
+    // A session that takes no message shows why in the placeholder, so the work item's draft, kept, does not cover it; a change waiting in the
+    // model chip, such as a handoff, sends the draft, so it shows then.
+    const shut = spec === null && ahead === null && (session.session()?.conversation ?? 'full') !== 'full';
 
     if (off !== null && slice.get().dictation !== 'off') {
       dictation.finish('no-messages');
@@ -622,7 +630,7 @@ export function composerFeature(
           menu: list.shown(),
           files: spec === null ? previewed(shownFiles(), selectedKey(connection.key(), session.scope())) : showsDraftFiles() ? shownDraftFiles().map(({ chip }) => chip) : [],
           filesReadOnly: spec !== null && kinds.frozen(),
-          text: off === null ? typed : '',
+          text: off === null && !shut ? typed : '',
           live,
           placeholder: off ?? placeholder(full),
           disabled: !full || off !== null,

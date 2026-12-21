@@ -85,7 +85,7 @@
   & .codicon { font-size: var(--vc-icon); color: var(--vc-warning); }
   &[hidden] { display: none; }
 }
-/* An ended session's note and the composer's "Sent" line, just above the composer. */
+/* A work item issue's or earlier session's note and the composer's "Sent" line, just above the composer. */
 /* Notes above the composer share its edges and corners: #note has #composer's width and side padding, and each note fills it. */
 #note { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--vc-pane-padding); }
 .session-note { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; margin: 0 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); background: var(--vc-input); }

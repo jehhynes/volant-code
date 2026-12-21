@@ -65,7 +65,7 @@ export function switchRefusal(session: Session): string | null {
     case 'starting':
       return 'The session is starting.';
     case 'ended':
-      return 'The session has ended; send a message or Resume to start it first.';
+      return 'The session has ended; send a message to start it first.';
     case 'running':
       // The page asks before a switch ends the running turn or the background work after it.
       return null;

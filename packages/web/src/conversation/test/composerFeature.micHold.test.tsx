@@ -465,10 +465,11 @@ describe("the composer's mic, tapped or held", () => {
     FakeRecognition.last!.end();
     show({ session: session({ conversation: 'none' }) });
     await flush();
-    expect([document.querySelector('button.mic'), box.value]).toEqual([null, 'first']);
+    expect([document.querySelector('button.mic'), box.value]).toEqual([null, '']);
 
     show({ session: session() });
     await flush();
+    expect(box.value).toBe('first');
     hold();
     FakeRecognition.last!.hear(['second', true]);
     pointer('pointerup');

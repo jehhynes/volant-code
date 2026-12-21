@@ -336,8 +336,8 @@ export class HeldSessions {
       return await holder.write(this.typedTerminal(session), data, key, ifRev);
     } catch (error) {
       // A refusal of input not tied to a screen can mean the process exited, as after `/exit` in the Console, so the roster is read before the
-      // refusal answers, for at most `ROSTER_WAIT_MS`: the session then ends at once, rather than at the next timed read, and the page offers
-      // Resume instead of a Send every resend is refused.
+      // refusal answers, for at most `ROSTER_WAIT_MS`: the session then ends at once, rather than at the next timed read, and a message
+      // resumes it instead of a Send every resend is refused.
       if (error instanceof HolderError && error.refused && ifRev === undefined) {
         const read = this.deps.readRoster().catch((failure: unknown) => this.deps.log(`session ${session}: reading the roster after the holder refused input failed: ${(failure as Error).message}`, 'warn'));
         let timer: NodeJS.Timeout | undefined;

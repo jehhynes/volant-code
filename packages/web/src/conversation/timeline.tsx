@@ -735,7 +735,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
 
   return (
     <>
-      {/* An ended session's reason shows above the composer instead. */}
+      {/* An ended session's reason shows in the composer's placeholder instead. */}
       {state.session.reason === null || state.session.state === 'ended' ? null : <p class="notice">{state.session.reason}</p>}
       {stillOpen.length === 0 ? null : <StillOpen keys={stillOpen} questions={links} data={state} canAnswer={canAnswer} />}
       {state.more ? (

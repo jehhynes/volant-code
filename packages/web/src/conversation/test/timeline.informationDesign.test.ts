@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { h } from 'preact';
 import { cardNote, Prompt, TimelineActionsContext } from '../timeline.js';
 import { NOTHING, timelineHandlers } from '../../test/pageFixtures.js';
-import { renderEndedNote } from '../composer.js';
+import { renderSessionNote } from '../composer.js';
 import { html } from '../../test/html.js';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
@@ -74,48 +74,35 @@ describe('the marks and buttons that compete', () => {
 });
 
 describe('the conversation status row and question card', () => {
-  it('says Session ended beside Resume for an ended session that takes messages, and its reason alone for one that does not', () => {
+  it('shows no note for an ended session, which a message resumes, and one calm note with its severity icon for a work item issue', () => {
+    const actions = { showCurrent: () => {}, stop: () => {} };
     const note = document.createElement('div');
 
-    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'full' }), false, { resume: () => {}, showCurrent: () => {}, stop: () => {} }));
-    expect(note.querySelector('.session-note-text')!.textContent).toBe('Session ended.');
-    expect(note.querySelector('[data-action="resume"]')!.textContent).toBe('Resume');
+    expect(renderSessionNote(session({ state: 'ended', conversation: 'full' }), actions)).toBeNull();
+    expect(renderSessionNote(session({ state: 'ended', conversation: 'none', reason: 'The session never started.' }), actions)).toBeNull();
 
-    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'none', reason: 'The session never started.' }), false, { resume: () => {}, showCurrent: () => {}, stop: () => {} }));
-    expect(note.querySelector('.session-note-text')!.textContent).toBe('The session never started.');
-    expect(note.querySelector('[data-action="resume"]')).toBeNull();
-  });
-
-  it('combines a work item issue with Resume into one calm note with its severity icon, and yields to an earlier session note', () => {
-    const actions = { resume: () => {}, showCurrent: () => {}, stop: () => {} };
-    const note = document.createElement('div');
-
-    // Attention issue on an ended resumable session: one .session-note with warning icon, full message and Resume.
-    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'full' }), false, actions, null, { tone: 'attention', text: 'The session reported done, but the ticket is still assigned to you.' }));
+    // Attention issue on an ended session: one .session-note with warning icon and full message, and no Resume.
+    note.innerHTML = html(renderSessionNote(session({ state: 'ended', conversation: 'full' }), actions, null, { tone: 'attention', text: 'The session reported done, but the ticket is still assigned to you.' }));
     expect(note.querySelectorAll('.session-note')).toHaveLength(1);
     expect(note.querySelector('.state-icon')!.className).toBe('codicon codicon-warning state-icon tone-attention');
     expect(note.querySelector('.session-note-text')!.textContent).toBe('The session reported done, but the ticket is still assigned to you.');
-    expect(note.querySelector('[data-action="resume"]')!.textContent).toBe('Resume');
+    expect(note.querySelector('button')).toBeNull();
 
-    // Routine stop on a live idle session: muted pause icon, full message and no Resume button.
-    note.innerHTML = html(renderEndedNote(session({ state: 'idle', conversation: 'full' }), false, actions, null, { tone: 'muted', text: 'Stopped by you.' }));
-    expect(note.querySelectorAll('.session-note')).toHaveLength(1);
+    // Routine stop on a live idle session: muted pause icon and full message.
+    note.innerHTML = html(renderSessionNote(session({ state: 'idle', conversation: 'full' }), actions, null, { tone: 'muted', text: 'Stopped by you.' }));
     expect(note.querySelector('.state-icon')!.className).toBe('codicon codicon-debug-pause state-icon tone-muted');
     expect(note.querySelector('.session-note-text')!.textContent).toBe('Stopped by you.');
-    expect(note.querySelector('[data-action="resume"]')).toBeNull();
 
     // A turn that ended without a done report leaves no issue, so its live idle session shows no note.
-    expect(renderEndedNote(session({ state: 'idle', conversation: 'full' }), false, actions, null, null)).toBeNull();
+    expect(renderSessionNote(session({ state: 'idle', conversation: 'full' }), actions, null, null)).toBeNull();
 
-    // Real failure with no session: error icon, full message and no Resume button.
-    note.innerHTML = html(renderEndedNote(null, false, actions, null, { tone: 'error', text: 'Setup ended without a worktree.' }));
-    expect(note.querySelectorAll('.session-note')).toHaveLength(1);
+    // Real failure with no session: error icon and full message.
+    note.innerHTML = html(renderSessionNote(null, actions, null, { tone: 'error', text: 'Setup ended without a worktree.' }));
     expect(note.querySelector('.state-icon')!.className).toBe('codicon codicon-error state-icon tone-error');
     expect(note.querySelector('.session-note-text')!.textContent).toBe('Setup ended without a worktree.');
-    expect(note.querySelector('[data-action="resume"]')).toBeNull();
 
     // An earlier read-only session still shows its own note rather than the work item's issue.
-    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'read-only' }), false, actions, 7, { tone: 'error', text: 'Setup ended without a worktree.' }));
+    note.innerHTML = html(renderSessionNote(session({ state: 'ended', conversation: 'read-only' }), actions, 7, { tone: 'error', text: 'Setup ended without a worktree.' }));
     expect(note.querySelector('.session-note-text')!.textContent).toBe('Earlier session.');
     expect(note.querySelector('[data-action="select"]')).not.toBeNull();
   });

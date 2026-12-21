@@ -11,7 +11,7 @@ import type { AgyRunner } from './runner.js';
 
 /** Why a restart whose outcome the terminal host did not confirm answers without finishing; the next roster read settles it. */
 const UNKNOWN = 'Volant Code could not tell how the restart went; it settles it once the terminal host answers.';
-const START_AGAIN = 'Send a message or Resume to start the session.';
+const START_AGAIN = 'Send a message to start the session.';
 
 export interface AgyRestartPorts {
   session(id: string): Session | null;
@@ -70,7 +70,7 @@ export class AgyRestart {
     const holder = found.holder;
     const live = await runsUnder(holder, session.id, action.launchId);
 
-    if (live !== true) return { error: live === null ? 'The terminal host did not answer.' : 'The session has ended; send a message or Resume to start it first.' };
+    if (live !== true) return { error: live === null ? 'The terminal host did not answer.' : 'The session has ended; send a message to start it first.' };
 
     const quiet = await this.#quiet(session, action, to === 'structured');
 

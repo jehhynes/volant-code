@@ -558,6 +558,29 @@ describe('the composer', () => {
     expect([box.value, line()]).toEqual(['', null]);
   });
 
+  it('shows the draft kept from a session that takes no message once a handoff waits, as Send hands it off', async () => {
+    const view = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false }, readOnly: null };
+    const lists = { claude: { providers: [], models: [{ harness: 'claude', id: 'opus', label: 'Opus 5.5', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] }, codex: { providers: [], models: [{ harness: 'codex', id: 'gpt-a', label: 'GPT A', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] } };
+    const harnesses = [{ id: 'claude', label: 'Claude', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'auto' } }, { id: 'codex', label: 'Codex', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'auto' } }];
+    const { host, page, box, type } = start(
+      { session: session({ state: 'idle', harness: 'claude', model: view }) },
+      { hold: /^handoff$/, answers: { harnesses: { value: { harnesses, lists, statuses: { claude: 'ready', codex: 'ready' }, defaults: { codex: { harness: 'codex', model: { id: 'gpt-a' } } } } }, 'handoff-preview': { value: { revision: 'r1', messages: 2, tokens: 10, targets: [{ id: 'codex gpt-a', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-a', modelLabel: 'GPT A', fits: true, text: 'fits' }], chosen: 'codex gpt-a' } } } },
+    );
+    const click = async (selector: string) => {
+      act(() => document.querySelector<HTMLElement>(selector)!.click());
+      await flush();
+    };
+
+    await flush();
+    type('Kept draft');
+    page.show({ session: session({ state: 'ended', harness: 'claude', model: view, conversation: 'none', reason: 'Open it in Claude to talk to it.' }) });
+    await flush();
+    expect([box.value, box.placeholder]).toEqual(['', 'Open it in Claude to talk to it.']);
+    await click('[data-action="model-picker"]');
+    await click('.mp-rail [data-harness="codex"]');
+    expect([host.querySelector('.composer-ahead') !== null, box.value]).toEqual([true, 'Kept draft']);
+  });
+
   it("never hands off to another model in place of a family its list no longer names, as after a permission pick on that harness", async () => {
     const view = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false }, readOnly: null };
     const lists = { claude: { providers: [], models: [{ harness: 'claude', id: 'opus', label: 'Opus 5.5', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] }, codex: { providers: [], models: [{ harness: 'codex', id: 'gpt-a', label: 'GPT A', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] } };
@@ -791,15 +814,17 @@ describe("how the composer's dictation ends", () => {
     close();
   });
 
-  it('stops with why when the session no longer takes messages, keeping the words still being heard', () => {
+  it('stops with why when the session no longer takes messages, keeping the words still being heard out of the box until it does', () => {
     (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
     const { box, mic, page, error, close } = start();
     const recognition = dictate(mic, 'kept words');
 
     page.show({ session: session({ conversation: 'read-only', reason: 'Ended.' }) });
     expect(recognition.aborted).toBe(true);
-    expect(box.value).toBe('kept words');
+    expect([box.value, box.placeholder]).toEqual(['', 'Ended.']);
     expect(error()).toBe(SESSION_STOP);
+    page.show({ session: session() });
+    expect(box.value).toBe('kept words');
     close();
   });
 

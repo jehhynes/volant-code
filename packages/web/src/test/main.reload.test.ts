@@ -855,7 +855,6 @@ describe('the page in use', () => {
     await hello(source, { scope: shown, sessions: [session({ id: 's1', title: 'Task session s1', state: 'ended', conversation: 'none', reason: "Session ended; it can't be resumed.", earlier: 'read-only' })], items: [reply('old', 1)] });
     expect(root.querySelector('.session-note-text')!.textContent).toBe('Earlier session.');
     expect(root.querySelector('.session-note .state-icon')!.classList.contains('tone-muted')).toBe(true);
-    expect(root.querySelector('[data-action="resume"]')).toBeNull();
     expect(root.querySelector<HTMLTextAreaElement>('#composer textarea, textarea')!.disabled).toBe(true);
     expect(root.querySelector<HTMLTextAreaElement>('#composer textarea, textarea')!.placeholder).toBe("Session ended; it can't be resumed.");
     // The button shows the work item's title over the earlier session's name, with its harness's mark, both in its tooltip.

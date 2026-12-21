@@ -251,7 +251,7 @@ describe("a switch of a Claude session's mode (§10)", () => {
     const ended = await setup({ harnessRecord: heldRecord(false, 'terminal') });
 
     ended.host.launch = null;
-    expect(await ended.run({ to: 'structured' })).toEqual({ error: 'The session has ended; send a message or Resume to start it first.' });
+    expect(await ended.run({ to: 'structured' })).toEqual({ error: 'The session has ended; send a message to start it first.' });
 
     const terminal = await setup({ harnessRecord: heldRecord(false, 'terminal') });
 
@@ -451,7 +451,7 @@ describe("a switch a stopped server left in the session's record (§10.2, G-S)",
   it('leaves the session ended in the new mode when no leg runs, or failed on leftovers, never relaunching', async () => {
     const none = await leftAt('starting', null);
 
-    expect(none.steps).toMatchObject([{ step: 'failed', ended: true, error: 'The switch did not start the terminal; send a message or Resume to start it.' }]);
+    expect(none.steps).toMatchObject([{ step: 'failed', ended: true, error: 'The switch did not start the terminal; send a message to start it.' }]);
     expect(heldOf(none.stored()!)).toEqual({ codeMode: false, mode: 'terminal' });
     expect(none.resumes).toEqual([]);
     expect((await leftAt('ending', null, { leftovers: [{ pid: 900, created: '7' }] })).steps).toMatchObject([{ step: 'failed', ended: true, error: 'Earlier processes of this session still run (pids 900).' }]);
@@ -626,17 +626,17 @@ describe('a switch that fails once the old leg ends (§10, G-S)', () => {
     const orphan = await setup();
 
     (orphan.switches as unknown as { ports: { launch: () => null } }).ports.launch = () => null;
-    expect(await orphan.run()).toEqual({ error: 'The switch to the terminal was canceled; send a message or Resume to start the session.' });
+    expect(await orphan.run()).toEqual({ error: 'The switch to the terminal was canceled; send a message to start the session.' });
 
     const failed = await setup();
 
     failed.runner.resumeHeld.mockResolvedValueOnce({ error: 'Spawning claude failed.' } as never);
-    expect(await failed.run()).toEqual({ error: 'The switch did not start the terminal: Spawning claude failed. Send a message or Resume to start it.' });
+    expect(await failed.run()).toEqual({ error: 'The switch did not start the terminal: Spawning claude failed. Send a message to start it.' });
 
     const unable = await setup();
 
     (unable.runner as { resumeHeld?: unknown }).resumeHeld = undefined;
-    expect(await unable.run()).toEqual({ error: 'The switch did not start the terminal: The runner cannot resume sessions. Send a message or Resume to start it.' });
+    expect(await unable.run()).toEqual({ error: 'The switch did not start the terminal: The runner cannot resume sessions. Send a message to start it.' });
   });
 
   it('starts a session that never had a message again with its contract', async () => {

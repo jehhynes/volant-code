@@ -13,16 +13,16 @@ import type { ConsoleFeature } from '../console/consoleFeature.js';
 import { ServerHead, ServerNav, ServerPane, ServerSideHead } from '../console/heldSessions.js';
 import type { WorktreeBrowser } from '../worktrees/worktreeBrowser.js';
 import type { CardLinks } from '../conversation/cardLinks.js';
-import { renderEndedNote, renderSubagentNote } from '../conversation/composer.js';
+import { renderSessionNote, renderSubagentNote } from '../conversation/composer.js';
 import type { Subagents } from '../conversation/subagents.js';
-import type { EndedNoteActions } from '../conversation/composer.js';
+import type { SessionNoteActions } from '../conversation/composer.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
 import { HeaderActionsContext, renderHeader, renderNewSessionHead, renderPoolHead } from '../conversation/header.js';
 import type { SubagentMenu } from '../conversation/header.js';
 import type { HeaderActions } from '../conversation/header.js';
 import { HOLD_WHY } from '../conversation/holdToTalk.js';
 import type { HoldToTalk } from '../conversation/holdToTalk.js';
-import type { Resume } from '../conversation/resume.js';
+import type { SessionStop } from '../conversation/sessionStop.js';
 import type { SeenMarks } from '../conversation/seenMarks.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { HeaderDialog } from '../list/headerDialog.js';
@@ -116,7 +116,7 @@ export interface PageTreeOwners {
   readonly tabs: Pick<TabCommands, 'pickNamed'>;
   readonly composer: Pick<ComposerFeature, 'Shows' | 'LeaveAsk' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'dictating' | 'hidden' | 'subscribe' | 'start'>;
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'boxed' | 'enabledOnTouch' | 'subscribe'>;
-  readonly resuming: Pick<Resume, 'resume' | 'resuming' | 'stop'>;
+  readonly stopping: SessionStop;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
   /** The draft in the conversation's place (newSession.ts): the list header's New session, or a pool ticket's start, by its row's key. */
   readonly cover: { shown(): boolean; pool(): string | null };
@@ -161,7 +161,7 @@ export interface PageTree {
 }
 
 export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTreeOwners, ports: PageTreePorts): PageTree {
-  const { store, link, listed, list, header, session, selecting, layout, choice, kinds, tabFit, tabs, composer, resuming, pool, layers, consoles, seen, cards, workTabs, browsing, connection, focus } = owners;
+  const { store, link, listed, list, header, session, selecting, layout, choice, kinds, tabFit, tabs, composer, stopping, pool, layers, consoles, seen, cards, workTabs, browsing, connection, focus } = owners;
   const { signal } = ports;
   const wide = (): boolean => layout.wide();
   /**
@@ -312,16 +312,15 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     return composer.drafts.drafting(shown === null ? null : composer.keyOf(shown), 'new-session');
   };
-  /** The ended session's note's Resume, and the earlier session's Show current session and Stop session. */
-  const endedActions: EndedNoteActions = { resume: () => void resuming.resume(), showCurrent: (workItemId) => openWorkItem(workItemId), stop: (sessionId) => void resuming.stop(sessionId) };
-  /** The note above the composer: New session in this work item…'s draft, or the work item's issue, ended or earlier session's note. */
+  /** The earlier session's note's Show current session and Stop session. */
+  const noteActions: SessionNoteActions = { showCurrent: (workItemId) => openWorkItem(workItemId), stop: (sessionId) => void stopping.stop(sessionId) };
+  /** The note above the composer: New session in this work item…'s draft, or the work item's issue or earlier session's note. */
   const noteTree = (): ComponentChild => {
     const scope = session.scope();
     const selected = scope !== null && owners.opening() === null && pool.row() === null ? listed.row() : null;
     const issue = selected !== null && selected.workItemId === scope!.workItemId ? (selected.issue ?? null) : null;
 
-    // An ended session's note sits just above the composer, with Resume, so it shows only where the composer does; the page resumes it in the
-    // terminal holder, or a Codex thread in its daemon, without a terminal.
+    // The note sits just above the composer, so it shows only where the composer does.
     const subagent = owners.subagents.shown();
 
     // A subagent shown takes no message: its note stands in the composer's place, with the way back to its session.
@@ -332,7 +331,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       );
     }
 
-    return createPortal(composer.draftNote() ?? renderEndedNote(session.session(), resuming.resuming(), endedActions, scope?.earlier === true ? (scope.workItemId ?? null) : null, issue), hosts.note);
+    return createPortal(composer.draftNote() ?? renderSessionNote(session.session(), noteActions, scope?.earlier === true ? (scope.workItemId ?? null) : null, issue), hosts.note);
   };
   /** Each pane host's occupant; each pane's Markdown output runs its links through the page and draws its diagrams (`MarkdownBody`). */
   const panesTree = (main: PaneShown | null, side: PaneShown | null): ComponentChild =>

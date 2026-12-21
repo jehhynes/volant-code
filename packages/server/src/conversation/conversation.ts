@@ -118,7 +118,7 @@ export function stateView(state: ConversationState, session: Session | null, lat
   };
 }
 
-/** Why the page offers no Resume for an ended session whose start never gave it an ID. */
+/** Why an ended session whose start never gave it an ID takes no message. */
 const NEVER_STARTED = 'The session never started.';
 /** Why a model switch asked under an earlier launch of the session is refused. */
 export const SWITCH_RELAUNCHED = 'The session was relaunched meanwhile; check its model and switch again.';

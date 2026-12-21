@@ -193,7 +193,7 @@ export function startMode(support: ModeSupport, values: HarnessValues, settings:
 
 /** Why a message cannot reach a session's process; `CANNOT_RESUME` where a resume cannot bring it back either. */
 export const SESSION_ENDED = 'Session ended.';
-/** Why an ended session takes no message and offers no Resume. */
+/** Why an ended session takes no message, which cannot resume it. */
 export const CANNOT_RESUME = "Session ended; it can't be resumed.";
 /** Why an ended session cannot resume: only its work item's latest session continues the work. */
 export const NOT_LATEST = 'A newer session of this work item started; this one cannot resume.';

@@ -1017,7 +1017,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     page.close();
   });
 
-  it('disables the composer for a session it cannot talk to, the note above saying why once', async () => {
+  it('disables the composer for a session it cannot talk to, its placeholder saying why, with no note above', async () => {
     const { page, source } = start();
 
     source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session({ conversation: 'none', state: 'ended', reason: 'The session never started.' })], items: [], more: false, state: null, artifacts: [] });
@@ -1026,8 +1026,28 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
 
     expect(input.disabled).toBe(true);
-    expect(root.querySelector('.session-note-text')!.textContent).toBe('The session never started.');
-    expect(input.placeholder).toBe('');
+    expect(root.querySelector('.session-note')).toBeNull();
+    expect(input.placeholder).toBe('The session never started.');
+    page.close();
+  });
+
+  it('keeps a draft out of the box while its session takes no message, so the placeholder says why, and shows it again when it does', async () => {
+    const { page, source } = start();
+
+    source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
+
+    const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
+
+    input.value = 'Kept words';
+    input.dispatchEvent(new Event('input'));
+    await rendered();
+    source.emit('session', { session: session({ conversation: 'none', state: 'ended', reason: 'The session never started.' }) });
+    await rendered();
+    expect([input.disabled, input.value, input.placeholder]).toEqual([true, '', 'The session never started.']);
+    source.emit('session', { session: session() });
+    await rendered();
+    expect([input.disabled, input.value]).toEqual([false, 'Kept words']);
     page.close();
   });
 });

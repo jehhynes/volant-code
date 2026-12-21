@@ -32,7 +32,7 @@ import { earlierItems } from '../conversation/earlierItems.js';
 import { holdToTalk, PORTRAIT_QUERY, TOUCH_QUERY } from '../conversation/holdToTalk.js';
 import { cardsSending, interactions } from '../conversation/interactions.js';
 import { replyFades } from '../conversation/replyFades.js';
-import { resume } from '../conversation/resume.js';
+import { sessionStop } from '../conversation/sessionStop.js';
 import { seenMarks } from '../conversation/seenMarks.js';
 import { sessionSlice } from '../conversation/sessionSlice.js';
 import { timelineView } from '../conversation/timelineView.js';
@@ -527,8 +527,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     historyKind,
   );
   const consoleKind: TabKind = consoles.kind;
-  // Resume of the ended session shown (resume.ts).
-  const resuming = resume(store, { callRoute, session, newOp, toast: toastBox });
+  // Stop session for an earlier session still running (sessionStop.ts).
+  const stopping = sessionStop({ callRoute, session, newOp, toast: toastBox });
 
   // The list's header: the source icons, search and More Actions.
   watchPictures(root, signal);
@@ -1094,7 +1094,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     layers,
     links,
     consoles,
-    resuming,
+    stopping,
     settings: settingsPane,
     header: {
       toggleProject: (key: string): void => showProjects(() => listed.toggle(key)),

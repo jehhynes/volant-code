@@ -28,7 +28,7 @@ type Harnesses = Pick<Registry<HarnessKind>, 'get' | 'all'>;
 
 /**
  * Resumes stored sessions through their harnesses, without a terminal: each answers why not, or null once resumed. A message's
- * resume finds an ended session when its harness has none; the page's Resume says why the harness cannot reach it, as the session's view does.
+ * resume finds an ended session when its harness has none; the page's resume route says why the harness cannot reach it, as the session's view does.
  * `harnessRefusal` says why the harness's status refuses a resume, which runs its program at once.
  */
 export function sessionResumes(

@@ -23,13 +23,9 @@ describe('the page', () => {
     vi.restoreAllMocks();
   });
 
-  /** What a resume's answer waits for, so a test reads the page while it is on its way. */
-  let resumed: Promise<void> = Promise.resolve();
   const start = () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
-
-      if (url.endsWith('/resume')) await resumed;
 
       return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
@@ -181,7 +177,7 @@ describe('the page', () => {
     page.close();
   });
 
-  it('keeps the composer\'s box across tabs, says Sent in the toast after a send that ends off the Agent tab, shows it for files dropped there, and shows an ended session\'s reason above the composer', async () => {
+  it('keeps the composer\'s box across tabs, says Sent in the toast after a send that ends off the Agent tab, shows it for files dropped there, and shows an ended session\'s reason in the box, with no note above the composer', async () => {
     // The route opens the History tab, which shows only on request.
     history.replaceState(null, '', '#w=1&t=history');
     const { page, source } = start();
@@ -217,41 +213,32 @@ describe('the page', () => {
     expect(root.querySelector('.tab.selected')?.getAttribute('data-tab')).toBe('conversation');
     expect(root.classList.contains('off-conversation')).toBe(false);
 
+    // An ended session that takes messages shows no note: a message resumes it.
     source.emit('session', { session: session({ state: 'ended', conversation: 'full' }) });
     await rendered();
-    expect(root.querySelector('#note .session-note-text')?.textContent).toBe('Session ended.');
+    expect(root.querySelector('#note .session-note')).toBeNull();
     expect(input.placeholder).toBe('Message…');
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
     await rendered();
     expect(root.querySelector('#panel .notice')).toBeNull();
 
-    // Resume runs the server's resume for the session shown; a refusal shows over the composer.
-    posts = [];
-    let answer = (): void => undefined;
-
-    resumed = new Promise((resolve) => (answer = resolve));
-    root.querySelector<HTMLElement>('#note [data-action="resume"]')!.click();
-    await rendered();
-    expect(root.querySelector<HTMLButtonElement>('#note [data-action="resume"]')!.disabled).toBe(true);
-    answer();
-    await flush();
-    expect(posts.find((post) => post.url.endsWith('/resume'))?.body).toMatchObject({ pageKey: 'pk', scopeGen: 3, sessionId: 's' });
-    expect(root.querySelector<HTMLButtonElement>('#note [data-action="resume"]')!.disabled).toBe(false);
-
-    // A held session the page cannot talk to has only its reason.
+    // A held session the page cannot talk to says why in the box.
     source.emit('session', { session: session({ state: 'ended', conversation: 'none', reason: 'Open it in Claude to talk to it.' }) });
     await rendered();
-    expect(root.querySelector('#note .session-note-text')?.textContent).toBe('Open it in Claude to talk to it.');
-    expect(root.querySelector('#note [data-action="resume"]')).toBeNull();
+    expect(root.querySelector('#note .session-note')).toBeNull();
+    expect(input.placeholder).toBe('Open it in Claude to talk to it.');
+    source.emit('session', { session: session({ state: 'ended', conversation: 'none' }) });
+    await rendered();
+    expect(input.placeholder).toBe("Session ended; it can't be resumed.");
 
-    // When the open work item has an active issue and its session has ended and is resumable, one calm note shows the issue and Resume together.
+    // The open work item's active issue still shows above the composer of an ended session, with no Resume.
     source.emit('list', { groups: [listGroup('blocked', [listRow(1, { issue: { tone: 'attention', text: 'The session reported done, but the ticket is still assigned to you.' } })])] });
-    source.emit('session', { session: session({ state: 'ended', conversation: 'read-only' }) });
+    source.emit('session', { session: session({ state: 'ended', conversation: 'full' }) });
     await rendered();
     expect(root.querySelectorAll('#note .session-note')).toHaveLength(1);
     expect(root.querySelector('#note .state-icon')?.className).toBe('codicon codicon-warning state-icon tone-attention');
     expect(root.querySelector('#note .session-note-text')?.textContent).toBe('The session reported done, but the ticket is still assigned to you.');
-    expect(root.querySelector('#note [data-action="resume"]')?.textContent).toBe('Resume');
+    expect(root.querySelector('#note button')).toBeNull();
     page.close();
   });
 

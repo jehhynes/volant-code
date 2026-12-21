@@ -104,7 +104,7 @@ export class ClaudeSwitch {
     }
 
     if (entry === undefined) {
-      return { error: 'The session has ended; send a message or Resume to start it first.' };
+      return { error: 'The session has ended; send a message to start it first.' };
     }
 
     const quiet = record.mode === 'structured' ? await this.#structuredQuiet(session, action) : await this.#terminalQuiet(session, action);
@@ -218,7 +218,7 @@ export class ClaudeSwitch {
     const launch = now === null ? null : this.ports.launch(now);
 
     if (launch === null || now === null || now.launchId !== from || !operation.current()) {
-      return fail(`The switch to ${WORDS[action.to]} was canceled; send a message or Resume to start the session.`);
+      return fail(`The switch to ${WORDS[action.to]} was canceled; send a message to start the session.`);
     }
 
     const target = { ...now, harnessRecord: heldRecord(record.codeMode, action.to) };
@@ -227,7 +227,7 @@ export class ClaudeSwitch {
       ({ error: 'The runner cannot resume sessions.' } as const);
 
     if ('error' in resumed) {
-      return fail(`The switch did not start ${WORDS[action.to]}: ${resumed.error} Send a message or Resume to start it.`);
+      return fail(`The switch did not start ${WORDS[action.to]}: ${resumed.error} Send a message to start it.`);
     }
 
     const found = await this.ports.holder(false);
@@ -236,7 +236,7 @@ export class ClaudeSwitch {
     // Stop, Delete or the lane's deadline took the switch while it spawned: the new leg is ended under its own launch.
     if (!operation.current()) {
       await holder?.kill(session.id, action.nextLaunchId).catch(() => undefined);
-      return fail(`The switch to ${WORDS[action.to]} was canceled; send a message or Resume to start the session.`);
+      return fail(`The switch to ${WORDS[action.to]} was canceled; send a message to start the session.`);
     }
 
     const running = holder === null ? null : await this.#runs(holder, session.id, action.nextLaunchId);
@@ -247,7 +247,7 @@ export class ClaudeSwitch {
     }
 
     if (!running) {
-      return fail(`The switch did not start ${WORDS[action.to]}. Send a message or Resume to start it.`);
+      return fail(`The switch did not start ${WORDS[action.to]}. Send a message to start it.`);
     }
 
     // A terminal leg is ready at its own launch's first marker; one that shows a prompt first, such as folder trust, waits on it, as a start does.
@@ -256,7 +256,7 @@ export class ClaudeSwitch {
     // Stop, Delete or the deadline may have taken the switch while the holder was read.
     if (!operation.current()) {
       await holder!.kill(session.id, action.nextLaunchId).catch(() => undefined);
-      return fail(`The switch to ${WORDS[action.to]} was canceled; send a message or Resume to start the session.`);
+      return fail(`The switch to ${WORDS[action.to]} was canceled; send a message to start the session.`);
     }
 
     if (start === 'unknown') {
@@ -264,7 +264,7 @@ export class ClaudeSwitch {
     }
 
     if (start === 'gone') {
-      return fail(`The switch did not start ${WORDS[action.to]}: it exited as it started. Send a message or Resume to start it.`);
+      return fail(`The switch did not start ${WORDS[action.to]}: it exited as it started. Send a message to start it.`);
     }
 
     const startPrompt = start === 'prompt';
@@ -499,7 +499,7 @@ export class ClaudeSwitch {
       const error =
         leftovers !== undefined && leftovers.length > 0
           ? `Earlier processes of this session still run (pids ${leftovers.map((one) => one.pid).join(', ')}).`
-          : `The switch did not start ${WORDS[switching.to]}; send a message or Resume to start it.`;
+          : `The switch did not start ${WORDS[switching.to]}; send a message to start it.`;
 
       step({ ...base, step: 'failed', error, ended: true, harnessRecord: heldRecord(record.codeMode, switching.to) });
     }

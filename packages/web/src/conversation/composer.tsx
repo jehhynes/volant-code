@@ -273,9 +273,8 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
   );
 }
 
-/** What the note above the composer offers: Resume, the current session from an earlier one, and Stop session for an earlier one still running. */
-export interface EndedNoteActions {
-  resume(): void;
+/** What the note above the composer offers: the current session from an earlier one, and Stop session for an earlier one still running. */
+export interface SessionNoteActions {
   showCurrent(workItemId: number): void;
   stop(sessionId: string): void;
 }
@@ -286,7 +285,7 @@ export const EARLIER_NOTES: Record<EarlierReply, [string, string?]> = {
   beside: ['Earlier session. The current one still runs in this folder.', "Reply to make it current beside the other…"],
   running: ['Earlier session, still running.', "Reply to make it current again…"],
   'read-only': ['Earlier session.'],
-  // A child takes replies as itself: the header's link goes back to its parent, and an ended one offers Resume as any session does.
+  // A child takes replies as itself: the header's link goes back to its parent, and a reply resumes an ended one as any session's does.
   child: ['Child session.', 'Message the child session…'],
 };
 
@@ -332,11 +331,11 @@ export function renderSubagentNote(owner: SessionView | null, parent: string, ac
 }
 
 /**
- * The note above the composer for an earlier session, an active work item error or warning, or an ended session, with Resume when resumable.
- * When a work item has an active error or warning and its session has ended, both combine into one calm note with Resume beside the message.
+ * The note above the composer for an earlier session or an active work item error or warning. An ended session has none: the header's icon shows
+ * it ended, and a message resumes it or the box's placeholder says why it can't be resumed.
  */
-export function renderEndedNote(session: SessionView | null, resuming: boolean, actions: EndedNoteActions, earlierOf: number | null = null, issue: PageRowIssue | null = null): VNode | null {
-  // An earlier session of work item `earlierOf` offers no Resume, ended or not: a reply resumes it. It warns what a reply does, offers a way back
+export function renderSessionNote(session: SessionView | null, actions: SessionNoteActions, earlierOf: number | null = null, issue: PageRowIssue | null = null): VNode | null {
+  // An earlier session of work item `earlierOf` warns what a reply does, offers a way back
   // to the current session, and Stop session while it still runs; why one takes no reply is the box's placeholder.
   if (earlierOf !== null && session !== null && session.earlier !== 'child') {
     const reply = session.earlier ?? 'read-only';
@@ -358,26 +357,7 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
     );
   }
 
-  const ended = session?.state === 'ended';
-
-  if (!ended && issue === null) {
-    return null;
-  }
-
-  const resumable = ended && session.conversation !== 'none';
-  const icon = issue !== null ? ISSUE_ICONS[issue.tone] : 'stop-circle';
-  const tone = issue !== null ? issue.tone : 'muted';
-  const text = issue !== null ? issue.text : resumable ? 'Session ended.' : (session!.reason ?? "Session ended; it can't be resumed.");
-
-  return (
-    <Note icon={icon} tone={tone} text={text}>
-      {resumable ? (
-        <button type="button" class="session-resume emphasis" data-action="resume" disabled={resuming} onClick={actions.resume}>
-          {resuming ? 'Resuming…' : 'Resume'}
-        </button>
-      ) : null}
-    </Note>
-  );
+  return issue === null ? null : <Note icon={ISSUE_ICONS[issue.tone]} tone={issue.tone} text={issue.text} />;
 }
 
 /**

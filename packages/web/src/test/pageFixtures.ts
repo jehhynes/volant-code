@@ -219,8 +219,6 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
       return { projects: Array.isArray(sent['projects']) ? sent['projects'] : [] };
     case 'answer':
       return { answered: true };
-    case 'resume':
-      return { resumed: true };
     case 'prompt':
       return { prompt: null };
     case 'prompt-key':

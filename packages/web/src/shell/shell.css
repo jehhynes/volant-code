@@ -89,7 +89,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    */
   &.listing > .main, &:not(.listing) > .side { display: none; }
   /* Where the tabs fold into the conversation's, as on a phone, the other tabs get the whole height while dictation is off: the composer and the
-     ended session's note above it show only on the Agent tab (#root.off-conversation, set by pageTree.tsx), hidden rather than removed so the
+     note above it show only on the Agent tab (#root.off-conversation, set by pageTree.tsx), hidden rather than removed so the
      draft, attachments and live words stay. While dictation is on pageTree.tsx leaves the class off, so the composer shows
      under every tab, which ends above it, as dictation's sign. A wide layout always shows the conversation here. */
   &.off-conversation #note, &.off-conversation #composer { display: none; }
