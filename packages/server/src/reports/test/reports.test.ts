@@ -44,7 +44,10 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
 - \`link --label <text> --target <url>\`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one.
 - \`playbook <name>\`, when you hand the work to another playbook's skill, such as dev:review-pr.
 
-Send reports before your final reply: a turn ends with your reply, never with a command.`);
+Send reports before your final reply: a turn ends with your reply, never with a command.
+
+## Questions
+When you need a decision, end your turn with the question in your reply; your reply goes to the session that started you, which answers it or asks the operator.`);
     expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', { gate: 'closed', approveInNewSession: false, titles: false })).toContain('\n- `done`, only after your `review` report, when every part of the work item is complete and this session has nothing left to do.\n');
     // A session that cannot report review keeps the usual line; the server refuses its done report.
     expect(sessionContract('s-1', command, ['done'], tools, 'task', { gate: 'closed', approveInNewSession: false, titles: false })).toContain('\n- `done`, when every part of the work item is complete and this session has nothing left to do.');

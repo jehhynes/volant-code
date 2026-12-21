@@ -5,6 +5,7 @@ import type { Registry } from '@volant/shared/registry';
 import type { FocusPage } from '../contract/source.js';
 import type { PlaybookChoice } from '../contract/harness.js';
 import type { SessionKind } from '../model.js';
+import { questionRules } from '../conversation/conversationRules.js';
 
 export type TemplateResult = { text: string } | { error: string };
 
@@ -82,7 +83,7 @@ export function triagePrompt(template: string, choices: readonly PlaybookChoice[
 /**
  * The report contract, which every process of the session gets in its system prompt, because a skill does not know its session ID or the
  * report commands: the command `report`, the session ID, then one line for each report the session may send; then, for a session that is not a
- * child, the session commands. Its headings are the text the operator's skills look for. `terms` are the session's review gate and what Approve
+ * child, the session commands; then how it asks the operator (`questionRules`), which a child does in its reply rather than on a card. Its headings are the text the operator's skills look for. `terms` are the session's review gate and what Approve
  * does with a review's prompt (`contractTerms`), read at each start and resume.
  */
 export function sessionContract(sessionId: string, report: string, reports: readonly string[], tools: Registry<ReportTool>, kind: SessionKind, terms?: ContractTerms): string {
@@ -104,7 +105,7 @@ Pass any text holding ", $, a backtick or a line break as a quoted "@<file>" nam
 
   return `Report to Volant Code with these commands:
 Run \`${report} <command> ${sessionId} <arguments>\`, where \`<command> <arguments>\` is one of:
-${contractLines(tools, reports, terms).join('\n')}\n\n${REPORT_ORDER}${finish}${commands}`;
+${contractLines(tools, reports, terms).join('\n')}\n\n${REPORT_ORDER}${finish}${commands}\n\n${questionRules(kind)}`;
 }
 
 /** Every session's rule for when it reports: a turn that ends on a tool call makes Claude Code ask for a reply again, which repeats the last one. */

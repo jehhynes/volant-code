@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reportTools } from '../../reports/reports.js';
+import { questionRules } from '../../conversation/conversationRules.js';
 import { REPORT_ORDER, TRIAGE_VARIABLES, render, renderTaskPrompt, sessionContract, sessionPrompt, templateError, triagePrompt } from '../template.js';
 
 describe('render', () => {
@@ -13,6 +14,25 @@ describe('render', () => {
 });
 
 const TOOLS = reportTools();
+/** The question card rules as every session but a child gets them, written out so a change to them shows here. */
+const CARD_RULES = [
+  "## Questions",
+  "Ask with a card only for a real decision between known alternatives that blocks or shapes your work. Ask for a description in a plain sentence, never ask while the operator is mid-thought, and when the choice is low-stakes and easy to undo, act on your recommendation and say what you chose. Ask only in a reply, never in a file: at its end, before any `[state]`, at most four questions, in this shape, which the view draws as a card answered one question at a time, often on a phone:",
+  "",
+  "  ```markdown",
+  "  1. **Source registration.** Register a source as soon as you save it, or only after its connection check passes? {#source-registered}",
+  "     Today Save registers it at once, so a source whose credentials are wrong can be picked and then finds nothing. I keep building the phone layout whichever you pick.",
+  "     - A) Register on save (recommended) — keeps today's behavior; wrong credentials show an error at the first poll.",
+  "     - B) Register after the connection check — a new source can't be picked until its check passes; Save takes about 2 s longer.",
+  "  ```",
+  "",
+  "- End each question's line with `{#slug}`, a lowercase hyphenated name of the decision, not its position; without it the view shows the question as plain text, not a card. Asking with the same slug again replaces the open question.",
+  "- Give each question the context it needs to be answered alone, and two to four options that each say what choosing it does, one marked `(recommended)`; no bare Yes or No, and no Other option, since the card has a Comment field.",
+  "- Add \"Select all that apply.\" when several options can go together.",
+  "- Withdraw an open question that no longer matters with a line `[withdraw: <slug>]`.",
+  "- Answers arrive as an `[answers]` message, one line per question by slug; a Comment there qualifies or replaces the option beside it.",
+].join('\n');
+
 
 describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
   it('fills the session ID in the template and in the report command of the contract, which is not part of the prompt', () => {
@@ -57,15 +77,17 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
   it('lists nothing for a report an earlier server offered a session, such as the task, claim and question reports', () => {
     const contract = sessionContract('s-4', 'R', ['stage', 'link', 'task', 'claim', 'question'], TOOLS, 'child');
 
-    expect(contract.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(2);
-    expect(contract).not.toMatch(/task|claim|question/);
+    const reports = contract.slice(0, contract.indexOf('\n\n## Questions'));
+
+    expect(reports.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(2);
+    expect(reports).not.toMatch(/task|claim|question/);
   });
 
   it('gives every session that is not a child the session commands, as the same program as its reports, and a child none', () => {
     const contract = sessionContract('s-5', 'node "C:/h/server.js" report', ['stage', 'done'], TOOLS, 'setup');
     const child = sessionContract('c-6', 'node "C:/h/server.js" report', ['stage', 'link'], TOOLS, 'child');
 
-    expect(contract.split('\n').slice(-10)).toEqual([
+    expect(contract.slice(0, contract.indexOf('\n\n## Questions')).split('\n').slice(-10)).toEqual([
       '',
       'Start and message other sessions with these commands:',
       'Run `node "C:/h/server.js" session <command> s-5 <arguments>`, where `<command> <arguments>` is one of:',
@@ -78,7 +100,24 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
       'Pass any text holding ", $, a backtick or a line break as a quoted "@<file>" naming a file that holds it.',
     ]);
     expect(child).not.toContain('session <command>');
-    expect(child.endsWith('\n\nWhen the work is finished, end your turn; your last reply goes to the session that started you.')).toBe(true);
+    expect(child).toContain('\n\nWhen the work is finished, end your turn; your last reply goes to the session that started you.\n\n## Questions');
+  });
+
+  it('ends with the question card rules for every session but a child, which asks in the reply its parent gets', () => {
+    const card = ['## Questions', 'Ask with a card only for a real decision', '{#slug}', '[withdraw: <slug>]', '[answers]', '{#source-registered}'];
+
+    for (const kind of ['task', 'setup'] as const) {
+      const contract = sessionContract('s-7', 'R', ['stage'], TOOLS, kind);
+
+      expect(contract.endsWith(`\n\n${CARD_RULES}`)).toBe(true);
+      expect(questionRules(kind)).toBe(CARD_RULES);
+      for (const part of card) expect(contract).toContain(part);
+    }
+
+    const child = sessionContract('c-8', 'R', ['stage', 'link'], TOOLS, 'child');
+
+    expect(child.endsWith('\n\n## Questions\nWhen you need a decision, end your turn with the question in your reply; your reply goes to the session that started you, which answers it or asks the operator.')).toBe(true);
+    for (const marker of ['card', '{#', '[withdraw', '[answers]', '(recommended)']) expect(child).not.toContain(marker);
   });
 });
 describe('templateError', () => {

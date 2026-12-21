@@ -25,6 +25,9 @@ import {
 } from '../codeMode.js';
 import type { CodeModeRunnerDeps } from '../codeMode.js';
 import { conversationRules } from '../conversationRules.js';
+import { questionRules } from '@volant/domain/conversation/conversationRules';
+import { sessionContract } from '@volant/domain/settings/template';
+import { reportTools } from '@volant/domain/reports/reports';
 import { heldRecord } from '../record.js';
 import { artifactsDir } from '@volant/core/folders/paths';
 
@@ -110,7 +113,7 @@ describe('Code Mode command', () => {
   });
 
   it('appends conversation rules that name only the tags the view reads and set no reply length or style', () => {
-    expect(RULES.match(/\[[a-z]+\]/g)?.filter((tag, index, all) => all.indexOf(tag) === index)).toEqual(['[details]', '[state]', '[answers]', '[voice]']);
+    expect(RULES.match(/\[[a-z]+\]/g)?.filter((tag, index, all) => all.indexOf(tag) === index)).toEqual(['[details]', '[state]', '[voice]']);
     expect(RULES).toContain('- `[details]`: before the part of a reply the operator can skip and still act correctly');
     expect(RULES).toContain('- `[state]`: at the end of a turn that changed where the work stands');
     // The view dims progress by its place, and text before a tool call reaches it, so no rule tags or explains either.
@@ -120,15 +123,26 @@ describe('Code Mode command', () => {
   });
 
   it('asks for a card only for a real decision, in a reply, in the shape the view draws, and leaves AskUserQuestion to the tool flag', () => {
-    expect(RULES).toContain('Ask with a card only for a real decision between known alternatives that blocks or shapes your work.');
-    expect(RULES).toContain('Ask only in a reply, never in a file: at its end, before any `[state]`, at most four questions');
+    const cards = questionRules('task');
+
+    expect(cards).toContain('Ask with a card only for a real decision between known alternatives that blocks or shapes your work.');
+    expect(cards).toContain('Ask only in a reply, never in a file: at its end, before any `[state]`, at most four questions');
     // The shape the parser reads (packages/shared/src/conversation/questions.ts).
-    expect(RULES).toContain('{#source-registered}');
-    expect(RULES).toContain("- A) Register on save (recommended) — keeps today's behavior");
-    expect(RULES).toContain('End each question\'s line with `{#slug}`');
-    expect(RULES).toContain('Add "Select all that apply." when several options can go together.');
-    expect(RULES).toContain('with a line `[withdraw: <slug>]`');
-    expect(RULES).not.toContain('AskUserQuestion');
+    expect(cards).toContain('{#source-registered}');
+    expect(cards).toContain("- A) Register on save (recommended) — keeps today's behavior");
+    expect(cards).toContain('End each question\'s line with `{#slug}`');
+    expect(cards).toContain('Add "Select all that apply." when several options can go together.');
+    expect(cards).toContain('with a line `[withdraw: <slug>]`');
+    expect(`${cards}\n${RULES}`).not.toContain('AskUserQuestion');
+  });
+
+  it('gives a child no card rules: its prompt says to ask in the reply its parent gets', () => {
+    const child = codeModePrompt(sessionContract('c1', 'R', ['stage', 'link'], reportTools(), 'child'), ARTIFACTS);
+    const task = codeModePrompt(sessionContract('s1', 'R', ['stage'], reportTools(), 'task'), ARTIFACTS);
+
+    expect(child).toContain('When you need a decision, end your turn with the question in your reply; your reply goes to the session that started you');
+    for (const marker of ['{#', '[withdraw', '[answers]', 'a card']) expect(child).not.toContain(marker);
+    expect(task).toContain(questionRules('task'));
   });
 
   it('adds the dictation section: what [voice] means and when not to act on it', () => {

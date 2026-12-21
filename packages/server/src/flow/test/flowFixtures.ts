@@ -1,12 +1,14 @@
 import { expect } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { REPORT } from './flowRig.js';
+import { questionRules } from '@volant/domain/conversation/conversationRules';
 
 
 /**
  * The report contract with the fixed lines `lines` names, in the contract's order, written out so a change to the contract shows here:
  * `done-after-review` is done's line while the review gate is closed, `review-in-new-session` review's where Approve runs the prompt in a new
- * session, and `finish` the closing line of a contract with neither done nor review.
+ * session, and `finish` the closing line of a contract with neither done nor review. The question card rules end it, as every contract but a
+ * child's.
  */
 export const CONTRACT = (id: string, lines: string[] = ['stage', 'worktree', 'done', 'review', 'link']) => {
   const fixed: Record<string, string[]> = {
@@ -51,6 +53,8 @@ export const CONTRACT = (id: string, lines: string[] = ['stage', 'worktree', 'do
     "- `stop <id>`: stop your child session; it sends you no result, and a later send resumes it.",
     "--worktree starts the session in a new worktree from your folder's last commit, without its uncommitted changes.",
     'Pass any text holding ", $, a backtick or a line break as a quoted "@<file>" naming a file that holds it.',
+    '',
+    questionRules('task'),
   ].join('\n');
 };
 /** dev:question's contract lines: Approve runs its review's prompt in a new session. */

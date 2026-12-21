@@ -209,6 +209,33 @@ describe('Codex app-server resume', () => {
     h.services.stop(); h.store.close();
   });
 
+  it("gives a Codex child no question card rules at its start or in the contract its reinjection reads, and its parent the card rules", async () => {
+    const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
+    const starts: Json[] = [];
+    vi.spyOn(appServer, 'request').mockImplementation(async (method, params = {}) => {
+      if (method === 'thread/start') {
+        starts.push(params);
+        return { thread: { id: `thread-${starts.length}` } };
+      }
+      return {};
+    });
+    const h = setup(config({ harness: 'codex' }), () => T0, { appServer, codexAppServer: undefined });
+    h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: home });
+    await h.activity.settled();
+    expect(h.services.flow.send({ type: 'child-start', sessionId: 's1', prompt: '[from parent Codex session s1]\nCheck it.', harness: 'codex', label: 'Codex' }).refused).toBeNull();
+    await h.activity.settled();
+
+    const [parent, child] = starts.map((one) => String(one['developerInstructions']));
+    const ask = 'When you need a decision, end your turn with the question in your reply; your reply goes to the session that started you';
+
+    expect(parent).toContain('Ask with a card only for a real decision');
+    expect(child).toContain(ask);
+    for (const text of [child!, h.services.reports.sessionContract(h.store.sessions.session('s2')!)]) {
+      for (const marker of ['{#', '[withdraw', '[answers]', 'a card']) expect(text).not.toContain(marker);
+    }
+    h.services.stop(); h.store.close();
+  });
+
   it("gives Codex's conversation adapter the Codex session of a thread when a later Claude session has the same native ID", async () => {
     const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
     const listen = vi.spyOn(appServer, 'listen');
@@ -250,11 +277,13 @@ describe('Codex app-server resume', () => {
     h.services.stop(); h.store.close();
   });
 
-  it('resumes an ended child thread for a message, though a newer session of its work item is current', async () => {
+  it('resumes an ended child thread for a message, though a newer session of its work item is current, giving it a child\'s instructions', async () => {
     const h = await stopped();
     const resumes: Json[] = [];
+    const injected: string[] = [];
     vi.spyOn(h.appServer, 'request').mockImplementation(async (method, params = {}) => {
       if (method === 'thread/resume') resumes.push(params);
+      if (method === 'thread/inject_items') injected.push(JSON.stringify(params));
       return {};
     });
     const { currentAt: _currentAt, currents: _currents, ...row } = h.started;
@@ -266,6 +295,10 @@ describe('Codex app-server resume', () => {
     expect(await resume(h, 's1')).toBeNull();
     expect(resumes).toEqual([expect.objectContaining({ threadId: h.started.nativeSessionId })]);
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', endedAt: null });
+    // Its thread had no instructions recorded, so the resume gives it the current ones: a child's, with no card rules.
+    expect(injected).toHaveLength(1);
+    expect(injected[0]).toContain('When you need a decision, end your turn with the question in your reply');
+    for (const marker of ['{#', '[withdraw', '[answers]', 'a card']) expect(injected[0]).not.toContain(marker);
     h.services.stop(); h.store.close();
   });
 

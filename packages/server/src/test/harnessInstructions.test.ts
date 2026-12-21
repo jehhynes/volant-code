@@ -13,12 +13,12 @@ const INSTRUCTIONS: Record<string, HarnessInstructions> = {
 };
 
 describe("the harnesses' instructions", () => {
-  it("add Codex's file mention line after the state rule, nothing for Claude or a harness not registered, and no way to ask but a card", () => {
+  it("add Codex's file mention line after the state rule, nothing for Claude or a harness not registered, and no harness's own way to ask", () => {
     const dir = 'D:/git/app/.wip/artifacts/w7';
     const shared = conversationRules(dir, undefined);
 
     expect(conversationRules(dir, INSTRUCTIONS['claude'])).toBe(shared);
-    expect(conversationRules(dir, INSTRUCTIONS['codex'])).toBe(shared.replace('`ready for review`.\n\n### Questions', `\`ready for review\`.\n${INSTRUCTIONS['codex']!.view}\n\n### Questions`));
+    expect(conversationRules(dir, INSTRUCTIONS['codex'])).toBe(shared.replace('`ready for review`.\n\n## Dictated messages', `\`ready for review\`.\n${INSTRUCTIONS['codex']!.view}\n\n## Dictated messages`));
     expect(INSTRUCTIONS['codex']!.view).toMatch(/^- In a message, `@path`/);
     expect(shared).not.toMatch(/request_user_input|question report|AskUserQuestion/);
   });
