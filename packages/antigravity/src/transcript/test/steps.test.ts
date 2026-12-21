@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { carried, parseStep, readSteps, STEP_IGNORED, STEP_READ, stepItem, userText } from '../steps.js';
+import { callLabel, carried, parseStep, readSteps, STEP_IGNORED, STEP_READ, stepCalls, stepItem, userText } from '../steps.js';
 import { exportAgy } from '../export.js';
 
 /** A recorded conversation: a command turn, a long reply, an interrupt (CANCELED), /compact (CHECKPOINT), a question, a resume and a subagent. */
@@ -71,6 +71,50 @@ describe('transcript steps', () => {
       { role: 'assistant', text: 'The working tree is clean (`git status --short` returned no output).' },
     ]);
     expect(entries.some((entry) => entry.role === 'tool' && entry.text.startsWith('invoke_subagent'))).toBe(true);
+  });
+
+  it('counts each call after the message or reply before it, timed by its result step', () => {
+    const read = readSteps(RECORDED);
+
+    if ('error' in read) throw new Error(read.error);
+
+    const conversation = 'c';
+
+    // A planner step with calls and no text is no entry, so its calls follow the message before it; a subagent's call counts once.
+    expect(stepCalls(conversation, read.steps)).toEqual([
+      { after: 'c:0', at: Date.parse('2026-12-15T02:04:49Z'), label: 'run_command: git status --short' },
+      { after: 'c:10', at: Date.parse('2026-12-15T02:06:22Z'), label: 'ask_question' },
+      { after: 'c:14', at: Date.parse('2026-12-15T02:07:00Z'), label: 'invoke_subagent: Reply with the single word: done' },
+    ]);
+  });
+
+  it('counts a reply’s own calls after it, marks a stage report’s own command, and times a call with no result yet by its step', () => {
+    const at = '2026-12-15T02:04:48Z';
+    const report = 'node "C:/Users/me/.volant/server.js" report stage --headline "1/2 reading" --token vsc_abc';
+    const lines = [
+      { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: at, content: '<USER_REQUEST>\nGo\n</USER_REQUEST>' },
+      { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: at, content: 'Reading first.', tool_calls: [{ name: 'run_command', args: { CommandLine: report } }, { name: 'read_file', args: { Path: 'C:\\work\\README.md' } }] },
+      { step_index: 2, source: 'MODEL', type: 'GENERIC', status: 'DONE', created_at: at, content: 'ok' },
+    ];
+    const read = readSteps(transcript(lines.map((line) => JSON.stringify(line)).join('\n') + '\n'));
+
+    if ('error' in read) throw new Error(read.error);
+
+    expect(stepCalls('c', read.steps)).toEqual([
+      { after: 'c:1', at: Date.parse(at), label: '', stage: true },
+      { after: 'c:1', at: Date.parse(at), label: 'read_file: C:\\work\\README.md' },
+    ]);
+  });
+
+  it('labels a call by its command, else its path by the path’s end, else its first text argument, redacted before the cut', () => {
+    const credential = `vsc_${'A'.repeat(43)}`;
+    const long = `C:\\${'deep\\'.repeat(30)}file.ts`;
+
+    expect(callLabel('run_command', { CommandLine: `curl -H "${credential}"\nsecond line`, toolSummary: 'Fetch' })).toBe('run_command: curl -H "vsc_[redacted]"');
+    expect(callLabel('read_file', { Path: long })).toMatch(/^read_file: ….*file\.ts$/);
+    expect(callLabel('read_file', { Path: long })).toHaveLength('read_file: '.length + 120);
+    expect(callLabel('list_dir', { Recursive: true, Glob: '*.ts' })).toBe('list_dir: *.ts');
+    expect(callLabel('ask_question', { questions: [] })).toBe('ask_question');
   });
 
   it('marks a failed command’s output as its error, each parallel call matched to its own result', () => {

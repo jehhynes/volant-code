@@ -7,7 +7,7 @@ import type { AgyScreen } from '../terminal/screen.js';
 import type { HolderAccess } from '@volant/holder';
 import { AgyAcp } from './acp.js';
 import { WAITS } from '../view.js';
-import { hookState, LaunchLog } from './events.js';
+import { hookState, LaunchLog, runningCalls } from './events.js';
 import type { HookEvent, LaunchHooks } from './events.js';
 
 /** How often a session whose hooks say it runs has its screen read, for a prompt or an interrupt that fires no hook. */
@@ -103,6 +103,7 @@ export class AgyObserver {
 
     if (base?.state === 'running' && observed?.state === 'idle' && hooks.last !== null && this.#interrupts.get(session.launchId)?.last !== hooks.last) {
       this.#interrupts.set(session.launchId, { last: hooks.last, at: this.ports.now() });
+      hooks.running.clear();
     }
 
     return { observed, hooks };
@@ -124,6 +125,11 @@ export class AgyObserver {
     if (interrupt?.last === hooks.last) return { at: interrupt.at, observed: { state: 'idle', detail: null } };
 
     return { at: hooks.last.at, observed: hookState(hooks) };
+  }
+
+  /** The labels of the launch's own running calls, oldest first; an interrupt the screen showed emptied them, since an Esc writes no hook. */
+  running(launchId: string): string[] {
+    return runningCalls(this.hooks(launchId));
   }
 
   /** The screen as last read under the hook `last`, read again once `SCREEN_MS` passed or another hook came; null when it could not be read. */

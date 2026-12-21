@@ -4,6 +4,7 @@ import type { PermissionRequest } from '@volant/domain/contract/permission';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
 import type { MarkerReading } from '@volant/domain/contract/harness';
 import { splitVariant } from '../models.js';
+import { callLabel, countsAsCall } from '../transcript/steps.js';
 import { WAITS } from '../view.js';
 
 function deferred<T>() {
@@ -33,6 +34,8 @@ export class AgyAcp {
   #calls = new Map<string, { resolve: (value: Json) => void; reject: (error: Error) => void }>();
   #open = new Map<string, Pending>();
   #turns = new Set<string>();
+  /** The tool calls running now, by `toolCallId`, oldest first, with their labels; emptied when the turn ends. */
+  #running = new Map<string, string>();
   #seq = 0;
   #error: string | null = null;
   #ended: number | null = null;
@@ -80,6 +83,7 @@ export class AgyAcp {
 
   close(reason = 'Antigravity disconnected.') {
     this.closed = true;
+    this.#running.clear();
     this.#tail?.close();
     for (const call of this.#calls.values()) call.reject(new Error(reason));
     this.#calls.clear();
@@ -171,6 +175,11 @@ export class AgyAcp {
     return this.#ended === null ? null : { at, observed: { state: 'idle', detail: null } };
   }
 
+  /** The labels of the tool calls running now, oldest first. */
+  running(): string[] {
+    return [...this.#running.values()];
+  }
+
   cards() {
     return [...this.#open.values()].flatMap((one) => (one.card ? [one.card] : []));
   }
@@ -214,6 +223,23 @@ export class AgyAcp {
     if (floor > 0) void this.holder.ack(this.session, this.launch, floor).catch(() => {});
   }
 
+  /**
+   * A `tool_call` or `tool_call_update` (agy 1.6.1: `toolCallId`, `name`, `rawInput`, `status` `in_progress`, `pending` while it asks permission,
+   * then `completed` or `failed`): a pending or running call is running, an ended one not. A loaded conversation's history replays its calls
+   * completed, so it adds nothing.
+   */
+  #tool(update: Json) {
+    const kind = update['sessionUpdate'];
+    const id = str(update['toolCallId']);
+    const status = str(update['status']);
+    if ((kind !== 'tool_call' && kind !== 'tool_call_update') || !id) return;
+    if (status === 'completed' || status === 'failed') this.#running.delete(id);
+    else if ((status === 'pending' || status === 'in_progress') && str(update['name']) && !this.#running.has(id)) {
+      const args = update['rawInput'] ?? update['args'];
+      if (countsAsCall(args)) this.#running.set(id, callLabel(str(update['name']), args));
+    }
+  }
+
   #line(seq: number, line: string) {
     this.#seq = seq;
     let message: Json;
@@ -237,6 +263,7 @@ export class AgyAcp {
           this.#ended = this.now();
           this.#error = error || null;
           this.#open.clear();
+          this.#running.clear();
           this.#ack();
         }
       }
@@ -253,6 +280,7 @@ export class AgyAcp {
         this.permissionMode = current(options, 'mode') || this.permissionMode;
         this.#modelUpdate?.(options);
       }
+      this.#tool(update);
       if (update['sessionUpdate'] === 'tool_call_update' && ['completed', 'failed'].includes(str(update['status']))) {
         for (const [key, one] of this.#open) {
           if (one.call && one.call === update['toolCallId']) {

@@ -1,4 +1,4 @@
-import { mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import { fromAnotherSession } from '@volant/domain/conversation/conversation';
@@ -12,7 +12,9 @@ import type {
   ResolveGuard,
   SendGuard,
   TerminalPrompts,
+  RecordCall,
 } from '@volant/domain/contract/conversation';
+import { runningLabel } from '@volant/domain/conversation/tools';
 import type { Session } from '@volant/domain/model';
 import type { HarnessModels } from '@volant/shared/models';
 import type { ContextDetails, ContextView } from '@volant/shared/routes/sessionRoutes';
@@ -28,7 +30,7 @@ import { AgyInput, interruptAgy, pasteText, UNCONFIRMED } from '../terminal/inpu
 import { runsVariant, switchVariant } from '../terminal/switch.js';
 import { promptKeys, readPrompt, screenPrompt } from '../terminal/prompt.js';
 import { AgyPermissions } from '../sessions/permissions.js';
-import { readSteps, STEP_IGNORED, STEP_READ, stepId, stepItem, userText } from '../transcript/steps.js';
+import { readSteps, STEP_IGNORED, STEP_READ, stepCalls, stepId, stepItem, userText } from '../transcript/steps.js';
 import type { Step, TranscriptSigns } from '../transcript/steps.js';
 import type { AgyObserver } from '../sessions/observer.js';
 import type { HookEvent } from '../sessions/events.js';
@@ -106,6 +108,8 @@ export class AgyConversationAdapter implements ConversationAdapter {
   readonly #switchedAt = new Map<string, HookEvent | null>();
   /** The last report of each session sent to `modelSwitched`, so one is sent once. */
   readonly #sent = new Map<string, string>();
+  /** Each session's running calls as last shown, so a change tells the page. */
+  readonly #shown = new Map<string, string | null>();
 
   /**
    * A structured session switches its model and effort with ACP; a terminal one by typing `/model <variant>` in its Console (`switchVariant`),
@@ -257,6 +261,13 @@ export class AgyConversationAdapter implements ConversationAdapter {
     for (const session of sessions) {
       this.#read(session);
 
+      const activity = session.state === 'running' ? this.activity(session) : null;
+
+      if ((this.#shown.get(session.id) ?? null) !== activity) {
+        this.#shown.set(session.id, activity);
+        this.ports.viewChanged();
+      }
+
       const hooks = structured(session) || session.launchId == null || agyOf(session, ANTIGRAVITY_ID)?.restarting !== undefined ? null : this.deps.observer.hooks(session.launchId);
 
       if (this.#switchedAt.has(session.id)) {
@@ -289,6 +300,29 @@ export class AgyConversationAdapter implements ConversationAdapter {
     const list = this.deps.models();
 
     return (list === null ? null : reverse(name, list.models)) ?? splitVariant(name);
+  }
+
+  /** The tool calls the session runs now: a structured session's from ACP, a terminal one's from its hooks. */
+  activity(session: Session): string | null {
+    if (session.launchId == null) return null;
+
+    return runningLabel(structured(session) ? (this.deps.observer.acp(session.launchId)?.running() ?? []) : this.deps.observer.running(session.launchId));
+  }
+
+  /** The session's tool calls, read from its transcript; null once the transcript is gone. */
+  async toolCalls(session: Session): Promise<RecordCall[] | null> {
+    const path = this.#path(session);
+
+    if (path === null || session.nativeSessionId === null || !existsSync(path)) return null;
+
+    const read = readSteps(path);
+
+    if ('error' in read) {
+      if (!existsSync(path)) return null;
+      throw new Error(read.error);
+    }
+
+    return stepCalls(session.nativeSessionId, read.steps);
   }
 
   /** The latest model call's size, from its reply step; unknown after a compaction until the next reply, as the summary replaces what came before. */
@@ -582,6 +616,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
 
   close(): void {
     this.#sent.clear();
+    this.#shown.clear();
     this.#reads.clear();
     this.#inputs.clear();
     this.#sinks.clear();

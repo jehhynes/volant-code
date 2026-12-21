@@ -201,6 +201,34 @@ describe('Antigravity ACP', () => {
     await expect(again).rejects.toThrow('requested conversation');
   });
 
+  it('runs a call from its tool_call until it completes or fails, adds nothing for replayed history or Volant Code’s commands, and empties at the turn’s end', async () => {
+    const t = peer();
+    // Shapes `agy` 1.6.1 sent for one turn: `tool_call` in_progress, `tool_call_update` pending while it asks, in_progress, then completed.
+    const call = (id: string, status: string, args: object, name = 'run_command', sessionUpdate = 'tool_call_update') =>
+      t.line({ method: 'session/update', params: { sessionId: 'conv', update: { sessionUpdate, toolCallId: id, name, args, status, kind: 'execute', title: 'title', rawInput: args } } });
+    const report = { CommandLine: 'node "C:/Users/me/.volant/server.js" report stage --headline "1/2 testing"' };
+
+    await t.pipe.follow();
+    call('old', 'completed', { CommandLine: 'git log' }, 'run_command', 'tool_call');
+    expect(t.pipe.running()).toEqual([]);
+
+    await t.pipe.prompt('Run them');
+    call('call_1', 'in_progress', { CommandLine: 'sleep 15; echo a' }, 'run_command', 'tool_call');
+    call('call_1', 'pending', { CommandLine: 'sleep 15; echo a' });
+    call('call_2', 'in_progress', { Path: 'C:\\work\\README.md' }, 'read_file', 'tool_call');
+    call('call_3', 'in_progress', report, 'run_command', 'tool_call');
+    t.line({ method: 'session/update', params: { sessionId: 'other', update: { sessionUpdate: 'tool_call', toolCallId: 'sub', name: 'run_command', status: 'in_progress', rawInput: { CommandLine: 'ls' } } } });
+    call('call_1', 'in_progress', { CommandLine: 'sleep 15; echo a' });
+    expect(t.pipe.running()).toEqual(['run_command: sleep 15; echo a', 'read_file: C:\\work\\README.md']);
+
+    call('call_1', 'completed', { CommandLine: 'sleep 15; echo a' });
+    call('call_9', 'failed', {});
+    expect(t.pipe.running()).toEqual(['read_file: C:\\work\\README.md']);
+
+    t.line({ id: t.writes.at(-1)!.id, result: { stopReason: 'cancelled' } });
+    expect(t.pipe.running()).toEqual([]);
+  });
+
   it('withdraws finished requests and surfaces turn errors', async () => {
     const t = peer();
     await t.pipe.follow();

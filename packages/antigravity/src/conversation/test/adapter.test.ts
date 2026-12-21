@@ -37,21 +37,23 @@ function adapter(stored = session(), hooks: LaunchHooks = emptyHooks()) {
   const replies: Array<{ nativeId: string; text: string; aside: boolean }> = [];
   const notes: string[] = [];
   const switched = vi.fn();
+  const viewChanged = vi.fn();
   const ports = {
-    sink: () => ({ message: (nativeId: string, text: string, _at: number, clientId: string | null) => messages.push({ nativeId, text, clientId }), reply: (nativeId: string, text: string, _at: number, aside = false) => replies.push({ nativeId, text, aside }), note: (text: string, _line?: null, key?: string) => notes.push(key === undefined ? text : `${text} [${key}]`), toolCall: () => { throw new Error('The sink takes no tool calls.'); }, toolWalk: () => { throw new Error('The sink takes no tool calls.'); } }),
+    sink: () => ({ message: (nativeId: string, text: string, _at: number, clientId: string | null) => messages.push({ nativeId, text, clientId }), reply: (nativeId: string, text: string, _at: number, aside = false) => replies.push({ nativeId, text, aside }), note: (text: string, _line?: null, key?: string) => notes.push(key === undefined ? text : `${text} [${key}]`) }),
     store: { sessions: { session: () => stored } },
     screen: async () => null,
     input: { write: async () => ({ rev: 1 }) },
     now: () => Date.parse('2026-12-15T02:04:40Z'),
     log: () => {},
     modelSwitched: switched,
+    viewChanged,
   } as unknown as ConversationPorts;
-  const observer = { hooks: () => hooks } as unknown as AgyObserver;
+  const observer = { hooks: () => hooks, running: () => [] as string[] } as unknown as AgyObserver;
   const observed = vi.fn(async () => {});
 
   const folder = join(home, '.volant', 'messages');
 
-  return { observer, subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed, messages: folder }), path, folder, messages, replies, notes, switched, observed };
+  return { observer, subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed, messages: folder }), path, folder, messages, replies, notes, switched, viewChanged, observed };
 }
 
 describe('AgyConversationAdapter', () => {
@@ -412,5 +414,40 @@ describe('AgyConversationAdapter', () => {
 
     ports['screen'] = async () => null;
     expect(await t.subject.prompts.read(waiting)).toBeNull();
+  });
+
+  describe('tool calls', () => {
+    it('reads the conversation’s calls from its transcript, each after the entry before it, and none once the transcript is gone', async () => {
+      const t = adapter();
+
+      expect((await t.subject.toolCalls(session()))?.map((call) => [call.after, call.label])).toEqual([
+        [`${CONVERSATION}:0`, 'run_command: git status --short'],
+        [`${CONVERSATION}:10`, 'ask_question'],
+        [`${CONVERSATION}:14`, 'invoke_subagent: Reply with the single word: done'],
+      ]);
+      rmSync(t.path);
+      expect(await t.subject.toolCalls(session())).toBeNull();
+    });
+
+    it('shows a structured session’s running calls from ACP and a terminal one’s from its hooks, telling the page when they change', async () => {
+      const t = adapter();
+      const live = session({ harnessRecord: agyRecord(undefined, true), state: 'running' });
+      const pipe = { running: vi.fn(() => ['run_command: sleep 15; echo a', 'run_command: sleep 25; echo b']) };
+      const terminal = vi.fn(() => ['read_file: README.md']);
+
+      t.observer.acp = vi.fn(() => pipe) as unknown as AgyObserver['acp'];
+      t.observer.running = terminal;
+
+      expect(t.subject.activity(live)).toBe('run_command: sleep 25; echo b and 1 more');
+      expect(t.subject.activity(session({ state: 'running' }))).toBe('read_file: README.md');
+      expect(t.subject.activity(session({ launchId: null }))).toBeNull();
+
+      await t.subject.poll([live]);
+      await t.subject.poll([live]);
+      expect(t.viewChanged).toHaveBeenCalledOnce();
+      pipe.running.mockReturnValue([]);
+      await t.subject.poll([live]);
+      expect(t.viewChanged).toHaveBeenCalledTimes(2);
+    });
   });
 });

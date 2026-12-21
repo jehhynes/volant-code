@@ -17,7 +17,8 @@ export function launchFiles(volantFolder: string, launchId: string): { events: s
  * operator's own included. It acts only for a launch this Volant Code folder recorded: the spawn's `VOLANT_FOLDER` names its own folder and
  * `activity/<launch>.agy.jsonl`, which the server creates before the spawn, exists; for any other `agy` it prints nothing and exits.
  *
- * For a recorded launch it appends one line per event to that log, a subagent's too, which the observer tells apart by `rootConversationId`.
+ * For a recorded launch it appends one line per event to that log, a subagent's too, which the observer tells apart by `rootConversationId`; a
+ * tool call's line carries its arguments when their JSON is at most 4,000 characters, which the server labels and redacts.
  * For the launch's own conversation it injects the instructions file as a system message, deciding from files alone before the model call: at
  * `SessionStart` (a fresh start), and at a `PreInvocation` when the launch has not injected yet (a resume, which fires no `SessionStart`) or the
  * transcript holds a `CHECKPOINT` newer than the one it covered (a compaction). It records each injection by an atomic rename, so a failed write
@@ -60,6 +61,9 @@ try {
     const cid = text(payload.conversationId);
     const root = text(payload.rootConversationId) ?? cid;
     const event = text(payload.hookEventName);
+    // A tool call's arguments, only whole: one whose JSON is longer than 4,000 characters is left out, never cut.
+    const args = payload.toolCall?.args;
+    const argsJson = args === undefined ? undefined : JSON.stringify(args);
 
     try {
       writeSync(fd, JSON.stringify({
@@ -72,6 +76,7 @@ try {
         tool: text(payload.toolCall?.name),
         step: typeof payload.stepIdx === 'number' ? payload.stepIdx : null,
         cmd: typeof payload.toolCall?.args?.CommandLine === 'string' ? payload.toolCall.args.CommandLine.slice(0, 4000) : null,
+        args: argsJson !== undefined && argsJson.length <= 4000 ? args : null,
         inv: typeof payload.invocationNum === 'number' ? payload.invocationNum : null,
         idle: typeof payload.fullyIdle === 'boolean' ? payload.fullyIdle : null,
         reason: text(payload.terminationReason),

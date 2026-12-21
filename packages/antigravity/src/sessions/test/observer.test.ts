@@ -2,14 +2,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { emptyHooks, hookState, LaunchLog, parseEvent, runningSubagents, withEvent } from '../events.js';
+import { emptyHooks, hookState, LaunchLog, parseEvent, runningCalls, runningSubagents, withEvent } from '../events.js';
 import type { HookEvent } from '../events.js';
 import { AgyObserver, reconcile } from '../observer.js';
 import type { AgyScreen } from '../../terminal/screen.js';
 
 const FIXTURES = join(import.meta.dirname, '..', '..', 'test', 'fixtures');
 const PARENT = 'p-1';
-const event = (e: string, patch: Partial<HookEvent> = {}): HookEvent => ({ e, at: 0, cid: PARENT, root: PARENT, model: null, transcript: null, tool: null, step: null, cmd: null, inv: null, idle: null, reason: null, error: null, ...patch });
+const event = (e: string, patch: Partial<HookEvent> = {}): HookEvent => ({ e, at: 0, cid: PARENT, root: PARENT, model: null, transcript: null, tool: null, step: null, cmd: null, args: null, inv: null, idle: null, reason: null, error: null, ...patch });
 const hooksOf = (events: HookEvent[]) => events.reduce(withEvent, emptyHooks());
 const screen = (patch: Partial<AgyScreen>): AgyScreen => ({ waits: null, turn: false, ready: false, box: true, draft: '', interrupted: false, ...patch });
 
@@ -87,6 +87,53 @@ describe('reconcile', () => {
 });
 
 describe('AgyObserver', () => {
+  it('keeps its own conversation’s running calls by step until their PostToolUse or its Stop, leaving out a subagent’s and Volant Code’s commands', () => {
+    const call = (e: string, step: number, patch: Partial<HookEvent> = {}) => event(e, { tool: 'run_command', step, cmd: `sleep ${step}`, args: { CommandLine: `sleep ${step}` }, ...patch });
+    const report = 'node "C:/Users/me/.volant/server.js" report stage --headline "1/2 testing"';
+    const hooks = hooksOf([
+      event('PreInvocation'),
+      call('PreToolUse', 2),
+      call('PreToolUse', 3),
+      call('PreToolUse', 9, { cid: 'sub' }),
+      call('PreToolUse', 4, { cmd: report, args: { CommandLine: report } }),
+      call('PostToolUse', 2),
+    ]);
+
+    expect(runningCalls(hooks)).toEqual(['run_command: sleep 3']);
+    // A call whose arguments were too long to log is labeled from its command line.
+    expect(runningCalls(hooksOf([call('PreToolUse', 5, { args: null })]))).toEqual(['run_command: sleep 5']);
+    expect(runningCalls(withEvent(hooks, event('Stop', { idle: false })))).toEqual([]);
+  });
+
+  it('empties the running calls at an Esc the screen showed, which fires no hook, and rebuilds them from the log after a restart', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'volant-agy-'));
+    const log = join(folder, 'activity', 'L1.agy.jsonl');
+    const line = (e: string, step: number | null = null) => `${JSON.stringify({ e, at: 1, cid: PARENT, root: PARENT, tool: 'run_command', step, inv: e === 'PreInvocation' ? 0 : null, args: { CommandLine: `sleep ${step}` } })}\n`;
+    let shown = 'running';
+    let clock = 0;
+    const ports = { volantFolder: folder, now: () => clock, screen: async () => ({ data: readFileSync(join(FIXTURES, `screen-${shown}.txt`), 'utf8').split('\n').join('\r\n'), cols: 120, rows: 40 }) };
+
+    dirs.push(folder);
+    mkdirSync(join(folder, 'activity'));
+    writeFileSync(log, line('PreInvocation') + line('PreToolUse', 2) + line('PreToolUse', 3) + line('PostToolUse', 2));
+
+    const observer = new AgyObserver(ports);
+
+    await observer.state({ id: 's1', launchId: 'L1', state: 'running' });
+    expect(observer.running('L1')).toEqual(['run_command: sleep 3']);
+    expect(new AgyObserver(ports).running('L1')).toEqual(['run_command: sleep 3']);
+
+    shown = 'interrupted';
+    clock = 2_000;
+    await observer.state({ id: 's1', launchId: 'L1', state: 'running' });
+    expect(observer.running('L1')).toEqual([]);
+
+    // The next turn starts with its own calls alone, read live or replayed after a restart.
+    writeFileSync(log, line('PreInvocation') + line('PreToolUse', 5), { flag: 'a' });
+    expect(observer.running('L1')).toEqual(['run_command: sleep 5']);
+    expect(new AgyObserver(ports).running('L1')).toEqual(['run_command: sleep 5']);
+  });
+
   it('reads a launch’s log as it grows, and reads the screen only while a turn runs', async () => {
     const folder = mkdtempSync(join(tmpdir(), 'volant-agy-'));
     let reads = 0;

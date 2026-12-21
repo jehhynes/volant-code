@@ -3,6 +3,7 @@ import type { TranscriptCursor } from '@volant/core/transcript/jsonlFile';
 import { backgroundDetail } from '@volant/domain/list/group';
 import type { LiveState } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
+import { callLabel, countsAsCall } from '../transcript/steps.js';
 
 /** One line the hook script appends to a launch's event log. */
 export interface HookEvent {
@@ -18,6 +19,8 @@ export interface HookEvent {
   step: number | null;
   /** A `run_command` call's command line, cut at 4,000 characters. */
   cmd: string | null;
+  /** A tool call's arguments, when their JSON is at most 4,000 characters. */
+  args: Record<string, unknown> | null;
   /** A PreInvocation's model call within its turn, 0 for the turn's first. */
   inv: number | null;
   idle: boolean | null;
@@ -41,6 +44,7 @@ export function parseEvent(json: Record<string, unknown> | null): HookEvent | nu
     tool: text('tool'),
     step: typeof json['step'] === 'number' ? json['step'] : null,
     cmd: text('cmd'),
+    args: typeof json['args'] === 'object' && json['args'] !== null && !Array.isArray(json['args']) ? (json['args'] as Record<string, unknown>) : null,
     inv: typeof json['inv'] === 'number' ? json['inv'] : null,
     idle: typeof json['idle'] === 'boolean' ? json['idle'] : null,
     reason: text('reason'),
@@ -58,6 +62,8 @@ export interface LaunchHooks {
   last: HookEvent | null;
   /** Each subagent seen, by conversation, with whether its last event was a `Stop` with nothing left running (AG26). */
   subagents: Map<string, { ended: boolean; at: number }>;
+  /** Its own conversation's tool calls running now, by step, oldest first: from `PreToolUse` to its `PostToolUse`, the turn's `Stop` or the next turn. */
+  running: Map<number, HookEvent>;
   /** The latest `PreToolUse` of any of its conversations, which a permission prompt on screen asks about. */
   asked: HookEvent | null;
   /** The transcript and model its own conversation's last event named. */
@@ -68,10 +74,13 @@ export interface LaunchHooks {
 }
 
 export function emptyHooks(): LaunchHooks {
-  return { conversation: null, started: false, last: null, asked: null, subagents: new Map(), transcript: null, model: null, unrecognized: 0 };
+  return { conversation: null, started: false, last: null, running: new Map(), asked: null, subagents: new Map(), transcript: null, model: null, unrecognized: 0 };
 }
 
-/** The launch's hooks with one more event. Its own conversation's events set its progress; a subagent's only its own entry. */
+/**
+ * The launch's hooks with one more event. Its own conversation's events set its progress and its running calls, apart from Volant Code's own
+ * commands; a subagent's only its own entry.
+ */
 export function withEvent(hooks: LaunchHooks, event: HookEvent): LaunchHooks {
   if (event.e === 'PreToolUse') hooks = { ...hooks, asked: event };
 
@@ -80,6 +89,11 @@ export function withEvent(hooks: LaunchHooks, event: HookEvent): LaunchHooks {
 
     return hooks;
   }
+
+  // A turn's first model call starts with nothing running: a call an Esc ended, which fires no hook, is gone.
+  if (event.e === 'Stop' || (event.e === 'PreInvocation' && event.inv === 0)) hooks.running.clear();
+  else if (event.step !== null && event.e === 'PostToolUse') hooks.running.delete(event.step);
+  else if (event.step !== null && event.e === 'PreToolUse' && countsAsCall(event.args ?? { CommandLine: event.cmd })) hooks.running.set(event.step, event);
 
   return {
     ...hooks,
@@ -113,6 +127,11 @@ export function hookState(hooks: LaunchHooks): { state: LiveState; detail: strin
   if (current.length > 0 && running === 0) return { state: 'idle', detail: null };
 
   return { state: 'running', detail: backgroundDetail({ agents: running, shells: 0, other: running === 0 ? 1 : 0 }) };
+}
+
+/** The labels of the launch's own running calls, oldest first, labeled from their arguments, else their command line. */
+export function runningCalls(hooks: LaunchHooks): string[] {
+  return [...hooks.running.values()].map((event) => callLabel(event.tool ?? 'tool', event.args ?? (event.cmd === null ? {} : { CommandLine: event.cmd })));
 }
 
 /** One launch's event log, read incrementally into its hooks. */

@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { toolError, toolLine, toolTarget } from '@volant/domain/conversation/handoff';
+import { isStageReport, isVolantCommand, toolLabel } from '@volant/domain/conversation/tools';
+import type { RecordCall } from '@volant/domain/contract/conversation';
 import type { CarriedEntry } from '@volant/domain/conversation/handoff';
 import type { Ignored } from '@volant/core/shapes';
 
@@ -106,6 +108,60 @@ export function callLine(call: { name: string; args: unknown }): string {
   const target = typeof args['CommandLine'] === 'string' ? args['CommandLine'] : toolTarget(args);
 
   return toolLine(call.name, target);
+}
+
+type Args = Record<string, unknown>;
+
+const argsOf = (args: unknown): Args => (typeof args === 'object' && args !== null && !Array.isArray(args) ? (args as Args) : {});
+
+/** The arguments that say what a call acts on, in the order they are looked for (`agy` 1.6.1 names them in PascalCase). */
+const TARGETS = ['CommandLine', 'AbsolutePath', 'Path', 'TargetFile', 'FilePath', 'DirectoryPath', 'SearchPath', 'Query', 'Url', 'Prompt'];
+const PATHS = new Set(['AbsolutePath', 'Path', 'TargetFile', 'FilePath', 'DirectoryPath', 'SearchPath']);
+
+/**
+ * A call's label on the page, the same from a transcript step, a hook's arguments and an ACP `tool_call`: its name and the first of `TARGETS`
+ * its arguments hold as text, else their first text field, such as `run_command: git status --short`.
+ */
+export function callLabel(name: string, args: unknown): string {
+  const fields = argsOf(args);
+  const key = TARGETS.find((one) => typeof fields[one] === 'string' && (fields[one] as string).trim() !== '');
+
+  return key === undefined ? toolLabel(name, toolTarget(fields)) : toolLabel(name, fields[key] as string, PATHS.has(key));
+}
+
+/** Whether a call counts as one of the turn's tool calls: any but Volant Code's own report and session commands. */
+export function countsAsCall(args: unknown): boolean {
+  const command = argsOf(args)['CommandLine'];
+
+  return !(typeof command === 'string' && isVolantCommand(command));
+}
+
+/**
+ * The conversation's tool calls in step order, each after the message or reply step before it, which a reply's own calls follow, timed by its
+ * result step (each call's result follows its step in the calls' order), else its call's; with `stage` reports. Calls before any message are
+ * left out, as they follow no entry.
+ */
+export function stepCalls(conversation: string, steps: readonly Step[]): RecordCall[] {
+  const byIndex = new Map(steps.map((step) => [step.index, step]));
+  const calls: RecordCall[] = [];
+  let after: string | null = null;
+
+  for (const step of steps) {
+    const item = stepItem(step);
+
+    if (item?.kind === 'message' || item?.kind === 'reply') after = stepId(conversation, step.index);
+    if (step.type !== 'PLANNER_RESPONSE' || after === null) continue;
+
+    for (const [nth, call] of step.calls.entries()) {
+      const at = byIndex.get(step.index + 1 + nth)?.at ?? step.at;
+      const command = argsOf(call.args)['CommandLine'];
+
+      if (typeof command === 'string' && isStageReport(command)) calls.push({ after, at, label: '', stage: true });
+      else if (countsAsCall(call.args)) calls.push({ after, at, label: callLabel(call.name, call.args) });
+    }
+  }
+
+  return calls;
 }
 
 /** The conversation's messages, replies and one line per tool call, oldest first, for a handoff; a failed command carries its output as the error. */

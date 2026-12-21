@@ -12,7 +12,7 @@ const FIXTURES = join(import.meta.dirname, '..', '..', 'test', 'fixtures');
 /** A screen recorded from a held `agy` 1.5.31 at 120 by 40, scrubbed, as the holder's snapshot would replay it. */
 const screen = (name: string) => readFileSync(join(FIXTURES, `screen-${name}.txt`), 'utf8').split('\n');
 const session = (patch: Partial<Session> = {}): Session => ({ id: 's1', harness: 'antigravity', state: 'waiting', launchId: 'L1', ...patch }) as Session;
-const asked = (patch: Partial<HookEvent> = {}): HookEvent => ({ e: 'PreToolUse', at: 500, cid: 'c1', root: 'c1', model: null, transcript: null, tool: 'run_command', step: 2, cmd: 'git status --short', inv: null, idle: null, reason: null, error: null, ...patch });
+const asked = (patch: Partial<HookEvent> = {}): HookEvent => ({ e: 'PreToolUse', at: 500, cid: 'c1', root: 'c1', model: null, transcript: null, tool: 'run_command', step: 2, cmd: 'git status --short', args: null, inv: null, idle: null, reason: null, error: null, ...patch });
 
 /** The tracker over a screen the test sets, a clock it moves, and the ends and writes it records. */
 function tracker(first: string[], firstHook: HookEvent | null = asked()) {
