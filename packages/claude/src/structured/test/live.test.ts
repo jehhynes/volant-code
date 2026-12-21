@@ -100,6 +100,21 @@ describe('a structured leg followed through the holder', () => {
     expect(heard.filter((one) => one[0] === 'dropped')).toEqual([]);
   });
 
+  it("settles an interrupt of a background agent's request after the main turn ended on its answer alone, with no result to wait for", async () => {
+    const { holder, sessions, input, send, stored } = setup('background-request');
+    const live = await sessions.follow('s1', 'L1', holder.access(), true);
+
+    void sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    await send(`m-${recordedUuid('background-request', 0)}`, 'Start a background agent');
+    await vi.waitFor(() => expect(live.reader.open()).toHaveLength(1));
+    expect(live.reader.inTurn).toBe(false);
+
+    expect(await input.interrupt(stored(), { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) })).toBeNull();
+    expect(live.reader.open()).toEqual([]);
+    expect(live.reader.interrupt).toBeNull();
+  });
+
   it('refuses Interrupt with no turn running', async () => {
     const { holder, sessions, input, stored } = setup('multiturn');
 

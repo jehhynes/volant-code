@@ -152,6 +152,39 @@ describe('StreamReader', () => {
     expect(again.settled()).toBe(true);
   });
 
+  it("starts no turn on a background agent's lines after the main turn's result: idle while it writes, waiting without a turn while it asks", () => {
+    const name = 'background-request';
+    const firstResult = seqOf(name, (e) => e['type'] === 'result');
+    const subagentLine = seqOf(name, (e) => e['type'] === 'assistant' && e['parent_tool_use_id'] != null);
+    const request = seqOf(name, (e) => e['type'] === 'control_request');
+
+    expect(subagentLine).toBeGreaterThan(firstResult);
+
+    const writing = read(name, new StreamReader(), subagentLine);
+
+    expect(writing.reader.state).toEqual({ state: 'idle', detail: null });
+    expect(writing.reader.inTurn).toBe(false);
+
+    const asking = read(name, new StreamReader(), request);
+
+    expect(asking.reader.state).toEqual({ state: 'waiting', detail: PERMISSION_PROMPT });
+    expect(asking.reader.inTurn).toBe(false);
+  });
+
+  it("reads a recovered requires_action as a turn only when the main agent's request is pending", () => {
+    const pending = (agent: string | null) => ({ type: 'control_request', request_id: 'r', request: { subtype: 'can_use_tool', tool_name: 'Write', input: {}, tool_use_id: 't', ...(agent === null ? {} : { agent_id: agent }) } });
+    const recover = (agent: string | null) => {
+      const reader = new StreamReader();
+
+      reader.initialized({ type: 'control_response', response: { subtype: 'success', request_id: 'i', response: { session_state: 'requires_action' }, pending_permission_requests: [pending(agent)] } });
+      return reader;
+    };
+
+    expect(recover('a1').inTurn).toBe(false);
+    expect(recover('a1').state).toEqual({ state: 'waiting', detail: PERMISSION_PROMPT });
+    expect(recover(null).inTurn).toBe(true);
+  });
+
   it("names a subagent's requests by the Agent call its task started from", () => {
     const reader = new StreamReader();
 
@@ -243,7 +276,7 @@ describe('StreamReader', () => {
 
     expect(after.reader.background).toEqual([]);
     // The task's end started a turn with no command, which ran and ended.
-    expect(after.states.filter((state) => state === 'running').length).toBeGreaterThan(0);
+    expect(after.states.slice(firstResult)).toContain('running');
     expect(after.reader.state).toEqual({ state: 'idle', detail: null });
   });
 

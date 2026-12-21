@@ -174,3 +174,12 @@ Linux, agy 1.5.32 and Chrome 158.0.8127.107. The isolated server used a scratch 
 - **Question to the parent: pass.** The child, told only the parent knew which port to use, ended its turn with the question; the parent received it as "Asker finished" and quoted it in its next reply.
 - **No card: pass.** The child's conversation showed no question card. A reply the operator asked it to write in card shape (`1. **Port.** Which port should app.env use? {#port}` with options A and B) showed as plain text with its `{#port}`, no card, and the work item stayed In progress with no needs-you dot.
 - **Not run:** Codex and Antigravity children, a structured Claude child, a child's harness question form, and a child that asked on a card before this build.
+
+## Stop while only a background subagent works or asks, 2026-12-21
+
+- **Setup:** Windows 11 Pro 10.0.26300, Claude Code 2.1.353 (Opus 5.5, medium), a structured Claude session in `acceptEdits`, headless Chrome 159 through the Playwright CLI at 1280 × 800 and 390 × 844. An isolated server built from branch `fix/interrupt-settle` with its own `--home` and `--config` under `.wip/`, a temporary copy of the Claude sign-in in a scratch `CLAUDE_CONFIG_DIR` (removed afterward), Codex and Antigravity off, and a scratch git repository. The session started one background subagent whose `node -e` file write asked, and ended its turn.
+- **While the subagent only worked: pass.** After the main turn's reply the session showed Idle with no Stop for the 5 s until the subagent's card opened.
+- **Permission prompts 10, Stop: pass.** The card read "Claude's general-purpose agent asks to use Bash"; Stop returned in 1.5 s with no "did not settle" error, the card ended "Withdrawn: Bash: … Claude withdrew it, as an interrupt does.", and the session left Blocked on you. Claude marked the background task `killed`. Deny with words reached the subagent's tool result verbatim.
+- **Permission prompts 12, restart, structured card: pass.** After `server.js restart` and a reload the card was there once; Stop then settled at once with one Withdrawn note. In a second round two quick Allow once clicks after a restart answered once, with one "You allowed Bash" note.
+- **Seen.** After a restart the card named "Claude's subagent" instead of "Claude's general-purpose agent". `server.js --stop` left the terminal host and the `claude -p` process running until `holder stop --all`.
+- **Not run:** terminal-session cases, Codex, and two subagents asking at once.

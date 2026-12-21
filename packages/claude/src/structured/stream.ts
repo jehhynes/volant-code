@@ -345,7 +345,7 @@ export class StreamReader {
         this.#streamEvent(line, changes);
         break;
       case 'assistant':
-        this.#begin();
+        if (line['parent_tool_use_id'] == null) this.#begin();
         this.#toolCalls(line, changes);
 
         if (text(line['error']) === 'rate_limit') {
@@ -425,7 +425,8 @@ export class StreamReader {
       this.state = session === 'running' ? { state: 'running', detail: null } : session === 'requires_action' || this.open().length > 0 ? this.#waiting() : session === 'idle' ? this.#ended() : this.state;
     }
 
-    this.#inTurn = session === 'running' || session === 'requires_action';
+    // Claude answers `requires_action` also when only a background agent's request is open, after the main turn ended.
+    this.#inTurn = session === 'running' || (session === 'requires_action' && answer.pending.some((one) => object(one['request'])['agent_id'] == null));
 
     // An idle answer with nothing pending is the turn end a `result` would give, which an idle session never writes.
     if (this.needsEvidence && session === 'idle' && answer.pending.length === 0 && answer.background === 0 && answer.crons === 0) {
@@ -578,7 +579,7 @@ export class StreamReader {
     }
 
     this.requests.set(requestId, { requestId, seq, toolName: text(request['tool_name']) ?? '', toolUseId: text(request['tool_use_id']), request, settled: false, answered: false });
-    this.#begin();
+    if (request['agent_id'] == null) this.#begin();
     this.state = this.#waiting();
     changes.push({ type: 'requests' });
   }
@@ -815,7 +816,10 @@ export class StreamReader {
     }
   }
 
-  /** A turn begins: on `started`, `status requesting`, the first `assistant`, or a request, since a task's end starts a turn with no command (D4). */
+  /**
+   * A turn begins: on `started`, `status requesting`, or the main agent's first `assistant` or request, since a task's end starts a turn with no
+   * command (D4). A subagent's lines start none: a background agent writes on after the main turn's `result`, and an interrupt then gets no `result`.
+   */
   #begin(): void {
     if (!this.#inTurn || this.state?.state !== 'running') {
       this.#inTurn = true;
