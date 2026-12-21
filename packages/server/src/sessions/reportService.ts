@@ -82,8 +82,7 @@ export class ReportService {
   /** The session's report contract, with its review gate and what Approve does as they stand now. */
   sessionContract(session: Session): string {
     const item = this.deps.work.workItem(session.workItemId);
-    const ticket = item === null ? null : this.deps.work.ticket(item.ticketId);
-    const terms = item === null || ticket === null ? undefined : contractTerms(session.kind, item, ticket, this.deps.playbooks(), this.deps.work.approval(item.id));
+    const terms = item === null ? undefined : contractTerms(session.kind, item, this.deps.playbooks(), this.deps.work.approval(item.id));
 
     return sessionContract(session.id, this.reportCommand(), session.reports, this.deps.reports, session.kind, terms);
   }

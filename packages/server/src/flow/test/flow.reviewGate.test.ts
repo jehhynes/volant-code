@@ -86,9 +86,9 @@ describe('the review gate', () => {
     const { session, start } = started(h, 'dev:gated');
 
     expect(start.contract).toContain(CLOSED);
-    // A playbook's work item is titled by its ticket, so its session is not asked to name itself.
-    expect(start.contract).not.toContain('`title <title>`');
-    expect(h.report(session, { kind: 'title', title: 'Renamed' }).refused).toBe("This session's report contract does not offer the title report.");
+    // Every task session names itself; a playbook's work item keeps its ticket's title.
+    expect(start.contract).toContain('`title <title>`');
+    expect(h.report(session, { kind: 'title', title: 'Renamed' }).refused).toBeNull();
     expect(h.report(session, { kind: 'done' }).refused).toBe(REVIEW_FIRST);
     unchanged(h, session, 'running');
 
@@ -195,7 +195,7 @@ describe('the review gate', () => {
     h.act({ type: 'reopen', workItemId: 1 });
     expect(h.status(1)).toBe('finished');
     expect(h.approval(1)).toBeNull();
-    expect(h.store.sessions.session(followUp)!.reports).toEqual(['stage', 'worktree', 'done', 'link', 'review']);
+    expect(h.store.sessions.session(followUp)!.reports).toEqual(['stage', 'title', 'worktree', 'done', 'link', 'review']);
 
     // The operator's reply resumes the follow-up, whose contract now offers review.
     h.act({ type: 'state-observed', sessionId: followUp, state: 'running', detail: null });

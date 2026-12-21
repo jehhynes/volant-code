@@ -1,12 +1,13 @@
 // The name Claude Code gives a session, read from its transcript through a cursor the session's
 // other reads also feed, so only what was appended since is read and a rename shows on the page's next poll.
 import type { Session } from '@volant/domain/model';
+import { isSessionName } from '@volant/domain/transitions/sessionStart';
 import type { ClaudeTranscripts, TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';
 
 /** How long a Claude session whose transcript was not found waits before it is looked for again. */
 export const TRANSCRIPT_RETRY_MS = 10_000;
 
-/** A Claude transcript's name so far: the latest `custom-title`, from /rename or a launch's --name; Claude Code's own `ai-title` is not read. */
+/** A Claude transcript's name so far: the latest `custom-title` from /rename; a launch's --name (`isSessionName`) and Claude Code's own `ai-title` are not read. */
 interface Names {
   file: TranscriptFile;
   cursor: TranscriptCursor;
@@ -79,6 +80,7 @@ function readNames(names: Names, lines: readonly TranscriptLine[], restarted: bo
     if (!line.text.includes('"custom-title"')) continue;
     const entry = line.json;
 
-    if (entry?.['type'] === 'custom-title') names.manual = text(entry['customTitle']) ?? names.manual;
+    const title = entry?.['type'] === 'custom-title' ? text(entry['customTitle']) : null;
+    if (title !== null && !isSessionName(title)) names.manual = title;
   }
 }

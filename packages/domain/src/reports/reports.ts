@@ -196,7 +196,7 @@ export function playbookOptions(tools: Registry<ReportTool>): { kind: string; la
 }
 
 /** The terms of a session that is not gated and whose review's prompt Approve sends to it. */
-const NO_TERMS: ContractTerms = { gate: 'off', approveInNewSession: false, titles: false };
+const NO_TERMS: ContractTerms = { gate: 'off', approveInNewSession: false };
 
 /**
  * The session's contract lines: those of the reports it offers, in registry order, with the closed gate's lines where it can report `review`,
@@ -205,7 +205,7 @@ const NO_TERMS: ContractTerms = { gate: 'off', approveInNewSession: false, title
 export function contractLines(tools: Registry<ReportTool>, reports: readonly string[], terms: ContractTerms = NO_TERMS): string[] {
   const closed = terms.gate === 'closed' && reports.includes('review');
 
-  return tools.all().flatMap(([kind, entry]) => (reports.includes(kind) && (entry.offer !== 'titles' || terms.titles) ? [(closed ? entry.closedContract : undefined) ?? (terms.approveInNewSession ? entry.newSessionContract : undefined) ?? entry.contract] : []));
+  return tools.all().flatMap(([kind, entry]) => (reports.includes(kind) ? [(closed ? entry.closedContract : undefined) ?? (terms.approveInNewSession ? entry.newSessionContract : undefined) ?? entry.contract] : []));
 }
 
 const stage = reportTool({
@@ -236,7 +236,7 @@ function cutTitle(title: string): string {
 
 const title = reportTool({
   args: [{ key: 'title', meta: 'title', type: 'trimmed', rest: true, kept: true }],
-  offer: 'titles',
+  offer: 'task',
   contract: '- `title <title>`, at the start of your first turn and again when the operator redirects the work entirely: names this session with the whole goal in at most 8 words, such as `title Agent-written conversation titles`.',
   // The session's name, which names its work item too while it is the work item's naming session and no name given in its harness outranks it.
   apply: ({ session }, input) => ({ changes: { sessionTitle: { sessionId: session.id, workItemId: session.workItemId, title: cutTitle(input.title.replace(/\s+/g, ' ').trim()) } } }),

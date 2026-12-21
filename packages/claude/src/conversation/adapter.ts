@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isSession } from '@volant/domain/sources/builtInSources';
 import { seconds } from '@volant/core/log';
-import { sessionName } from '@volant/domain/transitions/sessionStart';
+import { isSessionName } from '@volant/domain/transitions/sessionStart';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session, Ticket, WorkItem } from '@volant/domain/model';
@@ -580,8 +580,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       if (!line.text.includes('"custom-title"')) continue;
       const entry = line.json;
       const text = entry?.['customTitle'];
-      const named = this.#titled(session);
-      if (entry?.['type'] !== 'custom-title' || typeof text !== 'string' || text.trim() === '' || named === null || text === sessionName(session.kind, named.item, named.ticket)) continue;
+      if (entry?.['type'] !== 'custom-title' || typeof text !== 'string' || text.trim() === '' || this.#titled(session) === null || isSessionName(text.trim())) continue;
       title.manual = text.trim();
     }
   }

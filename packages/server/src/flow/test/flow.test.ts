@@ -406,7 +406,7 @@ describe('setup', () => {
 
     expect(release).toMatchObject({ type: 'stop-session', sessionId: setup, reason: 'release' });
 
-    expect(task).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets-wt/15619', prompt: '/plan-feature 15619', contract: CONTRACT(task.sessionId, FINISHING_REPORTS), name: 'volant · dev:develop · github 15619' });
+    expect(task).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets-wt/15619', prompt: '/plan-feature 15619', contract: CONTRACT(task.sessionId, ['stage', 'title', 'worktree', 'done', 'link']), name: 'volant · dev:develop · github 15619' });
     expect(h.status(1)).toBe('running');
   });
 
@@ -580,6 +580,6 @@ describe('setup', () => {
     const defect = only(h.triaged({ type: 'triage', triageId: 2, workItemId: 2, ticket: h.store.work.ticket(2)! } as FlowAction, 'support:defect'), 'start-session');
 
     expect(develop).toMatchObject({ kind: 'task', cwd: 'D:/wt/1' });
-    expect(defect).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets', prompt: 'Research 2 in https://github.com/acme/widgets/issues/2.', contract: CONTRACT(defect.sessionId, ['stage', 'done', 'link']) });
+    expect(defect).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets', prompt: 'Research 2 in https://github.com/acme/widgets/issues/2.', contract: CONTRACT(defect.sessionId, ['stage', 'title', 'done', 'link']) });
   });
 });

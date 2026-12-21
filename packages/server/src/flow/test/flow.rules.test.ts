@@ -539,7 +539,7 @@ describe('agents', () => {
 
     expect(start).toMatchObject({ harness: 'codex', permissionMode: 'auto', model: 'gpt-6', prompt: '/plan-feature 1' });
     // As a Claude session's: Codex asks in a card too, so it has no question report.
-    expect(start.contract).toBe(CONTRACT('s1', ['stage', 'link', 'finish']));
+    expect(start.contract).toBe(CONTRACT('s1', ['stage', 'title', 'link', 'finish']));
     expect(h.store.sessions.session('s1')).toMatchObject({ harness: 'codex' });
 
     h.started(start);

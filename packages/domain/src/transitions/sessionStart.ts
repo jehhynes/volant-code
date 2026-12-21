@@ -108,9 +108,9 @@ export function startFailed(session: Session, item: WorkItem | null, approval: P
 
 /**
  * The reports a session's prompt offers. A playbook's task session gets stage, link and the playbook's own; a setup or approved
- * session finishes with done, and an ad-hoc prompt has no playbook to narrow them. Only a session work item's task session (`titles`) names itself.
+ * session finishes with done, and an ad-hoc prompt has no playbook to narrow them. Every task session names itself.
  */
-export function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, approved: boolean, playbook: TaskPlaybook | null, titles: boolean): string[] {
+export function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, approved: boolean, playbook: TaskPlaybook | null): string[] {
   const offered = (report: string, offer: ReportTool['offer']): boolean => {
     switch (offer) {
       case 'always':
@@ -118,8 +118,8 @@ export function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, a
       case 'playbook':
         // An ad-hoc work item has no playbook to change.
         return kind !== 'task' || approved ? SETUP_REPORTS.has(report) : playbook === null ? report !== 'playbook' : playbook.reports.includes(report);
-      case 'titles':
-        return titles;
+      case 'task':
+        return kind === 'task';
     }
   };
 
@@ -181,7 +181,14 @@ export function templateValues(ticket: Ticket, repo: string, context: string, re
   };
 }
 
+const SESSION_NAME_PREFIX = 'volant · ';
+
 /** The name a session starts with, which a Code Mode session's holder label also carries. */
 export function sessionName(kind: SessionKind, item: Pick<WorkItem, 'playbook'>, ticket: Pick<Ticket, 'source' | 'sourceKey'>): string {
-  return `volant · ${kind === 'task' ? (item.playbook ?? 'ad-hoc') : kind} · ${ticket.source} ${ticket.sourceKey}`;
+  return `${SESSION_NAME_PREFIX}${kind === 'task' ? (item.playbook ?? 'ad-hoc') : kind} · ${ticket.source} ${ticket.sourceKey}`;
+}
+
+/** Whether a name a CLI recorded is one Volant Code gave the session (`sessionName`), under any playbook, or a fork's copy of it, not the operator's. */
+export function isSessionName(name: string): boolean {
+  return name.startsWith(SESSION_NAME_PREFIX);
 }

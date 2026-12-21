@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { NEW_SESSION_TITLE, conversationTitle, newSession, nextAdhocKey } from '../adhoc.js';
-import { contractTerms } from '../approval.js';
 import { HOLDER_STOPPED, namingSession } from '../observation.js';
 import type { Session } from '../../model.js';
 
@@ -56,15 +55,6 @@ describe('the session that names a session work item, and its contract terms', (
     expect(namingSession([session('c', 'child', 5)], none)).toBeUndefined();
   });
 
-  it('asks only a session work item task session to name itself', () => {
-    const adhoc = { source: 'adhoc' };
-
-    expect(contractTerms('task', { playbook: null }, adhoc, new Map(), null).titles).toBe(true);
-    expect(contractTerms('child', { playbook: null }, adhoc, new Map(), null).titles).toBe(false);
-    expect(contractTerms('setup', { playbook: null }, adhoc, new Map(), null).titles).toBe(false);
-    expect(contractTerms('task', { playbook: 'dev:fix' }, adhoc, new Map(), null).titles).toBe(false);
-    expect(contractTerms('task', { playbook: null }, { source: 'github' }, new Map(), null).titles).toBe(false);
-  });
 });
 
 describe("a session work item's title", () => {

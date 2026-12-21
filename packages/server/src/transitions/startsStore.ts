@@ -255,7 +255,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   // another takes the sessions' own.
   const native = harness === playbookHarness(settings, context.playbooks, item);
   const launchPlaybook = native ? playbook : null;
-  const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook, kind === 'task' && session);
+  const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook);
   const support = context.modes(harness);
   const declared = context.harnessSettings(harness);
   // A fresh choice wins, then Start's choice for a task session in its harness, then the work item's own while it has no playbook, then the
@@ -350,7 +350,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     cwd,
     ...(resolved.repo !== null && cwd === repoRoot ? { clone: resolved.repo } : {}),
     prompt: full,
-    contract: sessionContract(id, context.report, reports, context.reports, kind, contractTerms(kind, item, ticket, context.playbooks, approval)),
+    contract: sessionContract(id, context.report, reports, context.reports, kind, contractTerms(kind, item, context.playbooks, approval)),
     name: session ? '' : sessionName(kind, item, ticket),
     permissionMode,
     model: choice.launched,

@@ -33,11 +33,22 @@ describe('the name given a session in Claude Code', () => {
     const names = titles();
 
     expect(names.title(claude('s1', 'n1'))).toBeNull();
-    // A custom-title, as /rename or a launch's --name writes, names it; an ai-title before or after it does not.
+    // A custom-title, as /rename writes, names it; an ai-title before or after it does not.
     appendFileSync(path, lines({ type: 'custom-title', customTitle: 'Chosen' }, { type: 'ai-title', aiTitle: 'Third guess' }));
     expect(names.title(claude('s1', 'n1'))).toBe('Chosen');
     appendFileSync(path, lines({ type: 'custom-title', customTitle: 'Renamed' }));
     expect(names.title(claude('s1', 'n1'))).toBe('Renamed');
+  });
+
+  it("never uses the name Volant Code launched it with, under any playbook, nor a fork's copy of it", () => {
+    const path = transcript('n1', lines({ type: 'custom-title', customTitle: 'volant · dev:develop · github 1' }));
+    const names = titles();
+
+    expect(names.title(claude('s1', 'n1'))).toBeNull();
+    appendFileSync(path, lines({ type: 'custom-title', customTitle: 'Chosen' }, { type: 'custom-title', customTitle: 'volant · dev:fix · github 1' }));
+    expect(names.title(claude('s1', 'n1'))).toBe('Chosen');
+    transcript('n2', lines({ type: 'custom-title', customTitle: 'volant · dev:develop · github 1 (fork)' }));
+    expect(names.title({ ...claude('s1', 'n2'), retiredIds: ['n1'] })).toBe('Chosen');
   });
 
   it('reads a partial last transcript line once it is whole', () => {

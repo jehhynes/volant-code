@@ -29,9 +29,9 @@ export interface ReportArg<K extends string = string> {
 
 /**
  * Which sessions a report is offered to. `always`: every session. `playbook`: a task playbook lists it, and an ad-hoc prompt or a setup
- * session gets it as the flow decides. `titles`: only a session work item's task session, which names itself.
+ * session gets it as the flow decides. `task`: every task session, which names itself.
  */
-export type ReportOffer = 'always' | 'playbook' | 'titles';
+export type ReportOffer = 'always' | 'playbook' | 'task';
 
 /** What the CLI and the control routes read of a report tool: its arguments and to whom it is offered. */
 export interface ReportCommand {

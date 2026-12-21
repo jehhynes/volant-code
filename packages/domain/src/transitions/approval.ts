@@ -1,10 +1,9 @@
 import { statusChangePatch } from './domain.js';
 import type { NewWorkItem, Outcome } from './domain.js';
 import type { HistoryLine } from './historyLine.js';
-import type { Approval, ApprovalState, Session, SessionKind, Ticket, WorkItem } from '../model.js';
+import type { Approval, ApprovalState, Session, SessionKind, WorkItem } from '../model.js';
 import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
 import type { ConversationMessage } from '../conversation/conversation.js';
-import { isSession } from '../sources/builtInSources.js';
 
 /**
  * A work item's approval: what Approve does, and how a resumed run, a stop, Mark done and Reopen treat it.
@@ -205,18 +204,16 @@ export function reviewGate(kind: SessionKind, item: Pick<WorkItem, 'playbook'>, 
 }
 
 /**
- * What a session's contract says, read at each start and resume: its review gate, whether Approve runs a review's prompt in a new session, and
- * whether it names itself with the title report, as a session work item's task session does.
+ * What a session's contract says, read at each start and resume: its review gate, and whether Approve runs a review's prompt in a new session.
  */
 export interface ContractTerms {
   gate: ReviewGate;
   approveInNewSession: boolean;
-  titles: boolean;
 }
 
-/** The session's contract terms as its work item and ticket, the playbooks and the approval stand now. */
-export function contractTerms(kind: SessionKind, item: Pick<WorkItem, 'playbook'>, ticket: Pick<Ticket, 'source'>, playbooks: GatePlaybooks, approval: Pick<Approval, 'state'> | null): ContractTerms {
-  return { gate: reviewGate(kind, item, playbooks, approval), approveInNewSession: approvesInNewSession(item, playbooks), titles: kind === 'task' && isSession(item, ticket) };
+/** The session's contract terms as its work item, the playbooks and the approval stand now. */
+export function contractTerms(kind: SessionKind, item: Pick<WorkItem, 'playbook'>, playbooks: GatePlaybooks, approval: Pick<Approval, 'state'> | null): ContractTerms {
+  return { gate: reviewGate(kind, item, playbooks, approval), approveInNewSession: approvesInNewSession(item, playbooks) };
 }
 
 /**

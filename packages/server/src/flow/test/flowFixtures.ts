@@ -58,7 +58,7 @@ export const CONTRACT = (id: string, lines: string[] = ['stage', 'worktree', 'do
   ].join('\n');
 };
 /** dev:question's contract lines: Approve runs its review's prompt in a new session. */
-export const QUESTION_REPORTS = ['stage', 'review-in-new-session', 'link'];
+export const QUESTION_REPORTS = ['stage', 'title', 'review-in-new-session', 'link'];
 /** A playbook whose session may report done. */
 export const FINISH = { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish {{ticket.sourceKey}}.' } };
 /** A playbook whose session may report review and done. */

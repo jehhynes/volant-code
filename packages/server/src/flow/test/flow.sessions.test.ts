@@ -397,7 +397,7 @@ describe('sessions', () => {
     });
     const { item, session } = running(h, '1', 'dev:other');
 
-    expect(h.store.sessions.session(session)?.reports).toEqual(['stage', 'done', 'link', 'playbook']);
+    expect(h.store.sessions.session(session)?.reports).toEqual(['stage', 'title', 'done', 'link', 'playbook']);
     expect(h.item(item).taskPrompt).toBe('Route 1.');
 
     for (const name of ['dev:missing', 'support:defect', 'triage:github', 'dev:triage']) {
@@ -407,7 +407,7 @@ describe('sessions', () => {
     expect(h.item(item).playbook).toBe('dev:other');
     expect(h.report(session, { kind: 'playbook', playbook: 'dev:question' }).refused).toBeNull();
     expect(h.item(item)).toMatchObject({ playbook: 'dev:question', status: 'running' });
-    expect(h.store.sessions.session(session)?.reports).toEqual(['stage', 'done', 'link', 'playbook']);
+    expect(h.store.sessions.session(session)?.reports).toEqual(['stage', 'title', 'done', 'link', 'playbook']);
 
     // A session whose playbook does not list it, and an ad-hoc prompt, cannot change the playbook.
     const other = running(h, '2');
@@ -418,7 +418,7 @@ describe('sessions', () => {
     const h = new Rig();
     const a = running(h, '1');
 
-    expect(h.store.sessions.session(a.session)?.reports).toEqual(['stage', 'review', 'link']);
+    expect(h.store.sessions.session(a.session)?.reports).toEqual(['stage', 'title', 'review', 'link']);
     expect(h.report(a.session, { kind: 'done' })).toEqual({ actions: [], refused: "This session's report contract does not offer the done report." });
     expect(h.report(a.session, { kind: 'worktree', path: 'D:/wt/1', branch: null }).refused).toBe("This session's report contract does not offer the worktree report.");
     expect(h.item(a.item)).toMatchObject({ status: 'running', doneAt: null });
@@ -435,7 +435,7 @@ describe('sessions', () => {
     const g = read();
     const b = running(g, '2', 'dev:read');
 
-    expect(g.store.sessions.session(b.session)?.reports).toEqual(['stage', 'link']);
+    expect(g.store.sessions.session(b.session)?.reports).toEqual(['stage', 'title', 'link']);
     g.now += 1000;
     g.act({ type: 'state-observed', sessionId: b.session, state: 'idle', detail: null });
     expect(g.item(b.item)).toMatchObject({ status: 'finished', error: null, readyAt: g.now });

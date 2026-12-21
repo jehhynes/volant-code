@@ -57,11 +57,10 @@ describe('sessionReports', () => {
   const tools = reportTools();
   const playbook = { reports: ['done', 'review'] } as Parameters<typeof sessionReports>[3];
 
-  it("offers the title report only to a session work item's task session", () => {
-    expect(sessionReports(tools, 'task', false, null, true)).toEqual(['stage', 'title', 'worktree', 'done', 'review', 'link']);
-    expect(sessionReports(tools, 'task', false, null, false)).not.toContain('title');
-    expect(sessionReports(tools, 'task', false, playbook, false)).toEqual(['stage', 'done', 'review', 'link']);
-    expect(sessionReports(tools, 'setup', false, null, false)).not.toContain('title');
-    expect(sessionReports(tools, 'child', false, null, false)).not.toContain('title');
+  it('offers the title report to every task session, with or without a playbook, and no other session', () => {
+    expect(sessionReports(tools, 'task', false, null)).toEqual(['stage', 'title', 'worktree', 'done', 'review', 'link']);
+    expect(sessionReports(tools, 'task', false, playbook)).toEqual(['stage', 'title', 'done', 'review', 'link']);
+    expect(sessionReports(tools, 'setup', false, null)).not.toContain('title');
+    expect(sessionReports(tools, 'child', false, null)).not.toContain('title');
   });
 });

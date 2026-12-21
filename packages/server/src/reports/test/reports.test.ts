@@ -48,15 +48,15 @@ Send reports before your final reply: a turn ends with your reply, never with a 
 
 ## Questions
 When you need a decision, end your turn with the question in your reply, not with your harness's question tool; your reply goes to the session that started you, which answers it or asks the operator.`);
-    expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', { gate: 'closed', approveInNewSession: false, titles: false })).toContain('\n- `done`, only after your `review` report, when every part of the work item is complete and this session has nothing left to do.\n');
+    expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', { gate: 'closed', approveInNewSession: false })).toContain('\n- `done`, only after your `review` report, when every part of the work item is complete and this session has nothing left to do.\n');
     // A session that cannot report review keeps the usual line; the server refuses its done report.
-    expect(sessionContract('s-1', command, ['done'], tools, 'task', { gate: 'closed', approveInNewSession: false, titles: false })).toContain('\n- `done`, when every part of the work item is complete and this session has nothing left to do.');
-    expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', { gate: 'open', approveInNewSession: false, titles: false })).toContain('\n- `done`, when every part of the work item is complete and this session has nothing left to do.\n');
+    expect(sessionContract('s-1', command, ['done'], tools, 'task', { gate: 'closed', approveInNewSession: false })).toContain('\n- `done`, when every part of the work item is complete and this session has nothing left to do.');
+    expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', { gate: 'open', approveInNewSession: false })).toContain('\n- `done`, when every part of the work item is complete and this session has nothing left to do.\n');
     // A playbook with approveInNewSession: Approve runs the prompt in a new session, whatever the gate.
-    expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', { gate: 'closed', approveInNewSession: true, titles: false })).toContain(
+    expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', { gate: 'closed', approveInNewSession: true })).toContain(
       "\n  - Give --prompt only when posting or publishing the work needs the operator's approval: Approve runs it in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n",
     );
-    expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', { gate: 'closed', approveInNewSession: true, titles: false })).toContain('\n- `done`, only after your `review` report,');
+    expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', { gate: 'closed', approveInNewSession: true })).toContain('\n- `done`, only after your `review` report,');
     expect(sessionContract('s-1', command, ['stage', 'link'], tools, 'task')).toMatch(/\n- `link [^\n]*\n\nSend reports before your final reply[^\n]*\n\nWhen the work is finished, end your turn; the operator reviews it\.\n\nStart and message other sessions/);
   });
 
@@ -75,8 +75,7 @@ When you need a decision, end your turn with the question in your reply, not wit
     expect(long.length).toBeLessThanOrEqual(80);
     expect(long.endsWith('word')).toBe(true);
     expect(reportInput(tools.get('title')!, { title: '  ' })).toBeNull();
-    expect(contractLines(tools, ['stage', 'title'], { gate: 'off', approveInNewSession: false, titles: true })).toHaveLength(2);
-    expect(contractLines(tools, ['stage', 'title'], { gate: 'off', approveInNewSession: false, titles: false })).toHaveLength(1);
+    expect(contractLines(tools, ['stage', 'title'])).toHaveLength(2);
     expect(reportLine(tools.get('title'), { kind: 'title', title: 'Fix the plug icon' }, 7)).toMatchObject({ category: 'report', text: 'Named the session Fix the plug icon' });
     expect(reportLine(tools.get('title'), { kind: 'title', title: 'word '.repeat(30) }, 7).text).toBe(`Named the session ${long}`);
   });
