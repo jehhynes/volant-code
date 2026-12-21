@@ -53,6 +53,9 @@ jobs:
         with:
           node-version: 26
           cache: npm
+      # The Linux tray host's Python GTK, which desktops ship, and for its integration test a virtual display, a session bus and gdbus.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-gtk-3.0 xvfb dbus-daemon libglib2.0-bin
       - run: npm ci
       - run: ${{ matrix.command }}
         env:

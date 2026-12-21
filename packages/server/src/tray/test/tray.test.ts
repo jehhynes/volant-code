@@ -335,10 +335,10 @@ describe('runTrayCommand', () => {
     expect(await usage.done).toBe(1);
     expect(usage.err.join('')).toBe('Usage: server.js tray [on | off | status]\n');
 
-    const none = command([], home, { unsupported: 'the tray icon works on Windows, not yet on linux' });
+    const none = command([], home, { unsupported: 'the tray icon works on Windows and Linux, not yet on darwin' });
 
     expect(await none.done).toBe(1);
-    expect(none.err.join('')).toBe('No tray: the tray icon works on Windows, not yet on linux.\n');
+    expect(none.err.join('')).toBe('No tray: the tray icon works on Windows and Linux, not yet on darwin.\n');
     expect(none.deps.run).not.toHaveBeenCalled();
   });
 });
