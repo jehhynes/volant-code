@@ -141,7 +141,7 @@ export type TrayEnd = 'quit' | 'off' | 'new-build' | 'host';
  */
 export class Tray {
   #server: ServerState = { kind: 'starting' };
-  #holder: HolderState = { kind: 'not-running' };
+  #holder: HolderState = { kind: 'not-running', logged: false };
   #autostart = false;
   #autostartAt = -Infinity;
   #watch: StartWatch = { since: null };

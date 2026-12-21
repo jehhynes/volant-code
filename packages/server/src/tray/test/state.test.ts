@@ -66,7 +66,7 @@ describe('trayView', () => {
   });
 
   it('offers Start server and the server log under Not running, and leaves the log out of the foot', () => {
-    const shown = view({ kind: 'not-running' }, { kind: 'not-running' }, false);
+    const shown = view({ kind: 'not-running' }, { kind: 'not-running', logged: true }, false);
 
     expect(shown.icon).toBe('error');
     expect(shown.tip).toBe('Volant Code: server not running · terminal host not running');
@@ -86,6 +86,10 @@ describe('trayView', () => {
       '---',
       '[quit] Quit tray',
     ]);
+  });
+
+  it('leaves out the terminal host log until a terminal host has written one', () => {
+    expect(lines(view(RUNNING, { kind: 'not-running', logged: false }).menu).slice(9)).toEqual(foot(['[server-log] Open server log']));
   });
 
   it('shows why the server did not start, with Open settings.json only when the reason names it', () => {
@@ -131,7 +135,7 @@ describe('trayView', () => {
 
   it("keeps every tooltip within NotifyIcon's 63 characters", () => {
     const servers: ServerState[] = [RUNNING, { ...RUNNING, installed: 'x' }, { kind: 'starting' }, { kind: 'stopped', at: 0 }, { kind: 'not-running' }, { kind: 'did-not-start', reason: 'r', settings: false }, { kind: 'not-answering', pid: 1 }];
-    const holders: HolderState[] = [HOLDER, { ...HOLDER, older: true }, { kind: 'not-running' }, { kind: 'not-answering', pid: 1 }];
+    const holders: HolderState[] = [HOLDER, { ...HOLDER, older: true }, { kind: 'not-running', logged: true }, { kind: 'not-running', logged: false }, { kind: 'not-answering', pid: 1 }];
 
     for (const server of servers) {
       for (const holder of holders) {

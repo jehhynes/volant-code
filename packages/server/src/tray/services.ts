@@ -1,8 +1,9 @@
-import { closeSync, fstatSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
 import { lockAddress } from '@volant/core/folders/hookFolders';
 import { serverLogPath } from '@volant/core/folders/paths';
-import { holderLockAddress, parseHolderRecord, recordPath } from '@volant/holder';
+import { holderLockAddress, LOG_FILE, parseHolderRecord, recordPath } from '@volant/holder';
 import { buildOf } from '../install/bundle.js';
 import { currentHolderBuild } from '../install/holderInstall.js';
 import { findServer, readServerRecord, recordedServerPid } from '../lifecycle/discover.js';
@@ -152,7 +153,7 @@ export function recordedHolderPid(volantFolder: string): number | null {
  */
 export async function readHolder(volantFolder: string): Promise<HolderState> {
   if (!(await answers(holderLockAddress(volantFolder)))) {
-    return { kind: 'not-running' };
+    return { kind: 'not-running', logged: existsSync(join(volantFolder, LOG_FILE)) };
   }
 
   const holder = await connectHolder(volantFolder);

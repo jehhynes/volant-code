@@ -8,7 +8,10 @@ export type ServerState =
   | { kind: 'not-answering'; pid: number | null };
 
 /** The terminal host as the tray finds it. */
-export type HolderState = { kind: 'running'; build: string; older: boolean } | { kind: 'not-running' } | { kind: 'not-answering'; pid: number | null };
+export type HolderState =
+  | { kind: 'running'; build: string; older: boolean }
+  | { kind: 'not-running'; /** Whether a terminal host ever wrote its log here, so the menu offers it. */ logged: boolean }
+  | { kind: 'not-answering'; pid: number | null };
 
 export interface Services {
   server: ServerState;
@@ -145,7 +148,8 @@ export function trayView(services: Services): TrayView {
       { id: 'autostart', label: 'Start automatically', checked: services.autostart },
       { id: 'settings', label: 'Open settings' },
       ...(server.log ? [] : [{ id: 'server-log', label: 'Open server log' } as const]),
-      ...(holder.log ? [] : [{ id: 'holder-log', label: 'Open terminal host log' } as const]),
+      // Before the first session no terminal host has written a log to open.
+      ...(holder.log || (services.holder.kind === 'not-running' && !services.holder.logged) ? [] : [{ id: 'holder-log', label: 'Open terminal host log' } as const]),
       { id: 'folder', label: 'Open Volant Code folder' },
       SEPARATOR,
       { id: 'quit', label: 'Quit tray' },

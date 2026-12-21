@@ -9,7 +9,7 @@ import type { HostCommand } from '../hosts.js';
 import type { HolderState, ServerState, TrayIcon } from '../state.js';
 
 const RUNNING: ServerState = { kind: 'running', version: '0.9.0', build: 'aaaaaaa', installed: 'aaaaaaa' };
-const HOLDER: HolderState = { kind: 'not-running' };
+const HOLDER: HolderState = { kind: 'not-running', logged: true };
 /** A host's images, each naming its state, so a view showing another host's image fails. */
 const ICONS: Record<TrayIcon, string> = { running: 'host-running', starting: 'host-starting', update: 'host-update', stopped: 'host-stopped', error: 'host-error' };
 

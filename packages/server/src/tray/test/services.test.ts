@@ -120,11 +120,13 @@ describe('readServer', () => {
 });
 
 describe('readHolder', () => {
-  it('finds no terminal host while nothing holds its lock, and one that holds it without answering as not answering, with the pid holder.json names', async () => {
+  it('finds no terminal host while nothing holds its lock, saying whether one wrote its log, and one that holds it without answering as not answering, with the pid holder.json names', async () => {
     const home = testHome();
     const folder = volantFolderOf(home);
 
-    expect(await readHolder(folder)).toEqual({ kind: 'not-running' });
+    expect(await readHolder(folder)).toEqual({ kind: 'not-running', logged: false });
+    writeFileSync(join(folder, 'holder.log'), '');
+    expect(await readHolder(folder)).toEqual({ kind: 'not-running', logged: true });
 
     const lock = await new Promise<Server>((done) => {
       const server = createServer((socket) => socket.destroy());
