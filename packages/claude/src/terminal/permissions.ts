@@ -477,6 +477,20 @@ export class TerminalPermissions {
 
   constructor(private readonly ports: TerminalPermissionPorts) {}
 
+  /** The background subagents the launch's last `Stop` of its own conversation listed, by agent ID; none without a log. */
+  backgroundAgents(session: Session): ReadonlySet<string> {
+    if (session.launchId == null) return new Set();
+
+    try {
+      const tasks = parseLog(readFileSync(permissionLogPath(this.ports.volantFolder, session.launchId), 'utf8')).filter((line) => line['e'] === 'tasks' && line['sid'] === session.nativeSessionId);
+      const agents = tasks.at(-1)?.['agents'];
+
+      return new Set(Array.isArray(agents) ? agents.filter((one): one is string => typeof one === 'string') : []);
+    } catch {
+      return new Set();
+    }
+  }
+
   /** The session's launch's requests; null for a launch with no permission log, as a structured one or one started before the log existed. */
   view(session: Session): LaunchPermissions | null {
     if (session.launchId == null) {

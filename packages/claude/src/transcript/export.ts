@@ -102,7 +102,7 @@ function saidText(line: TranscriptLine): boolean {
 }
 
 /** Every line of a transcript file, read in bounded batches that let other work run between them. */
-export async function readLines(path: string): Promise<TranscriptLine[]> {
+async function readLines(path: string): Promise<TranscriptLine[]> {
   const file = new TranscriptFile(path);
   const lines: TranscriptLine[] = [];
   const cursor = file.cursor({ at: 0 }, (batch) => lines.push(...batch));

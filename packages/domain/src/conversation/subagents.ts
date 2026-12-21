@@ -1,5 +1,5 @@
 // A session's harness-native subagents, as its harness's own files record them: what each is, and its conversation, read on demand and
-// never stored. Pure: each harness reads its files into these shapes, the server bounds them, and the page shows them read-only.
+// never stored. Pure: each harness reads its files into these shapes, and the page shows them read-only.
 
 import { redactCredentials } from '../reports/credential.js';
 import type { CarriedEntry } from './handoff.js';
@@ -9,7 +9,7 @@ export type SubagentState = 'running' | 'finished' | 'unknown';
 
 /** A subagent a session's agent started with its harness's own tool. */
 export interface Subagent {
-  /** The harness's own ID, checked against `SUBAGENT_ID`. */
+  /** The harness's own ID, checked against `isSubagentId`. */
   id: string;
   /** Its harness's name for it, such as `Explore agent` or a Codex thread's nickname and role. */
   label: string;
@@ -21,15 +21,27 @@ export interface Subagent {
   state: SubagentState;
 }
 
-/** One subagent now, and its conversation unless it still matches the revision the caller has. */
+/**
+ * A subagent's whole conversation as its harness holds it in memory: its entries so far, and `identity`, which changes whenever the harness
+ * starts them over, as when its transcript was replaced or the harness dropped what it had read.
+ */
+export interface SubagentRead {
+  subagent: Subagent;
+  identity: string;
+  entries: readonly CarriedEntry[];
+}
+
+/**
+ * A subagent now and the part of its conversation the caller lacks: `entries` start at index `from` of the whole conversation, which replace
+ * the caller's from there on (the last entry the caller has may have grown); with `reset`, the caller's entries are dropped first.
+ * `cursor` is what the next read names as `after`.
+ */
 export interface SubagentConversation {
   subagent: Subagent;
-  /** Its conversation's content revision: its own files' sizes and modification times. */
-  revision: string;
-  /** Its messages, replies and tool calls, oldest first; absent when the caller's revision is current. */
-  entries?: CarriedEntry[];
-  /** How many earlier entries the bounds left out. */
-  omitted?: number;
+  cursor: string;
+  from: number;
+  reset: boolean;
+  entries: CarriedEntry[];
 }
 
 /** A subagent ID a harness may give: letters, digits, `.`, `_` and `-`, at most 128, and never `.` or `..`. */
@@ -41,11 +53,8 @@ export function isSubagentId(id: unknown): id is string {
 export const SUBAGENT_NAME_CHARS = 200;
 export const SUBAGENT_ENTRY_CHARS = 16_000;
 export const SUBAGENT_ERROR_CHARS = 500;
-/** The most subagents a list carries, and the most entries a conversation carries. */
-export const SUBAGENTS_MAX = 500;
-export const SUBAGENT_ENTRIES_MAX = 400;
-/** The most characters of entry text a conversation response carries, about 1 MB of JSON. */
-export const SUBAGENT_TEXT_BUDGET = 1_000_000;
+/** The most entries a first read carries; later reads carry what was added. */
+export const SUBAGENT_FIRST_ENTRIES = 200;
 
 const CLIPPED = ' … [clipped]';
 
@@ -61,30 +70,21 @@ export function boundSubagent(subagent: Subagent): Subagent {
   return { ...subagent, label: clip(subagent.label, SUBAGENT_NAME_CHARS), task: subagent.task === null ? null : clip(subagent.task, SUBAGENT_NAME_CHARS) };
 }
 
-/** A list bounded to `SUBAGENTS_MAX`, the newest kept, and how many were left out. */
-export function boundList(subagents: readonly Subagent[]): { subagents: Subagent[]; omitted: number } {
-  const kept = subagents.slice(-SUBAGENTS_MAX).map(boundSubagent);
+const boundEntry = (entry: CarriedEntry): CarriedEntry =>
+  entry.role === 'tool'
+    ? { role: 'tool', text: clip(entry.text, SUBAGENT_ENTRY_CHARS), ...(entry.error === undefined ? {} : { error: clip(entry.error, SUBAGENT_ERROR_CHARS) }) }
+    : { role: entry.role, text: clip(entry.text, SUBAGENT_ENTRY_CHARS) };
 
-  return { subagents: kept, omitted: subagents.length - kept.length };
-}
+/**
+ * The part of `read` a caller whose last cursor was `after` lacks: from its last entry on, which may have grown, while the identity holds;
+ * else the newest `SUBAGENT_FIRST_ENTRIES`, with `reset`. Each entry is clipped and redacted.
+ */
+export function entriesAfter(read: SubagentRead, after: string | null): SubagentConversation {
+  const total = read.entries.length;
+  const cut = after?.lastIndexOf(':') ?? -1;
+  const had = cut < 0 || after!.slice(0, cut) !== read.identity ? null : Number(after!.slice(cut + 1));
+  const continues = had !== null && Number.isInteger(had) && had >= 0 && had <= total;
+  const from = continues ? Math.max(0, had - 1) : Math.max(0, total - SUBAGENT_FIRST_ENTRIES);
 
-/** Entries bounded: each text clipped, the newest `SUBAGENT_ENTRIES_MAX` kept, then the oldest dropped until the text fits the budget. */
-export function boundEntries(entries: readonly CarriedEntry[]): { entries: CarriedEntry[]; omitted: number } {
-  const clipped = entries.slice(-SUBAGENT_ENTRIES_MAX).map((entry): CarriedEntry => (entry.role === 'tool' ? { role: 'tool', text: clip(entry.text, SUBAGENT_ENTRY_CHARS), ...(entry.error === undefined ? {} : { error: clip(entry.error, SUBAGENT_ERROR_CHARS) }) } : { role: entry.role, text: clip(entry.text, SUBAGENT_ENTRY_CHARS) }));
-  let size = clipped.reduce((sum, entry) => sum + entry.text.length + (entry.role === 'tool' ? (entry.error?.length ?? 0) : 0), 0);
-  let start = 0;
-
-  while (size > SUBAGENT_TEXT_BUDGET && start < clipped.length - 1) {
-    const dropped = clipped[start]!;
-
-    size -= dropped.text.length + (dropped.role === 'tool' ? (dropped.error?.length ?? 0) : 0);
-    start++;
-  }
-
-  return { entries: clipped.slice(start), omitted: entries.length - clipped.length + start };
-}
-
-/** A revision of files from their sizes and modification times; a missing file counts as `-`. */
-export function revisionOf(stats: ReadonlyArray<{ size: number; mtimeMs: number } | null>): string {
-  return stats.map((one) => (one === null ? '-' : `${one.size}:${Math.trunc(one.mtimeMs)}`)).join('|');
+  return { subagent: boundSubagent(read.subagent), cursor: `${read.identity}:${total}`, from, reset: !continues, entries: read.entries.slice(from).map(boundEntry) };
 }

@@ -166,11 +166,22 @@ describe('TerminalPermissions', () => {
       at: (time: number) => (now = time),
       read: async () => permissions.refresh('s1'),
       end: () => Object.assign(session, { state: 'ended' }),
+      session,
       statuses: () => permissions.view(session)!.requests.map((one) => one.status),
       left: () => readFileSync(permissionLogPath(folder, 'L'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>).filter((line) => line['e'] === 'left'),
     };
   }
 
+
+  it("names the background subagents its own conversation's last Stop listed, not another conversation's", () => {
+    const t = tracker([
+      { e: 'tasks', at: 1_000, sid: 'native-1', agents: ['a1', 'a2'] },
+      { e: 'tasks', at: 1_500, sid: 'native-1', agents: ['a2'] },
+      { e: 'tasks', at: 1_600, sid: 'native-0', agents: ['z9'] },
+    ]);
+
+    expect([...t.permissions.backgroundAgents(t.session)]).toEqual(['a2']);
+  });
 
   it('answers a request the screen showed once two reads a second apart no longer show it after a key in the terminal, then ends it on its batch', async () => {
     const t = tracker([subagentAsk]);

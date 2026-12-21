@@ -7,6 +7,8 @@ import type { LogLevel } from '@volant/domain/contract/log';
 import type { PermissionEnd } from '@volant/domain/contract/permission';
 import type { HolderAccess, HolderLookup, PipeTail } from '@volant/holder';
 import { auditShape } from '@volant/core/shapes';
+import { NOTHING_RUNNING } from '../transcript/subagents.js';
+import type { ClaudeRunning } from '../transcript/subagents.js';
 import { STREAM_IGNORED, STREAM_READ, StreamReader } from './stream.js';
 import type { StreamChange, ToolRequest } from './stream.js';
 import { heldOf } from '../sessions/record.js';
@@ -378,6 +380,13 @@ export class StructuredSessions {
     const live = this.#lives.get(sessionId);
 
     return live === undefined || live.launch !== launch || !live.replayed ? null : live.reader.activity();
+  }
+
+  /** The subagents the session's launch `launch` shows working; none while it is not followed. */
+  runningAgents(sessionId: string, launch: string | null): ClaudeRunning {
+    const live = this.#lives.get(sessionId);
+
+    return live === undefined || live.launch !== launch ? NOTHING_RUNNING : live.reader.runningAgents();
   }
 
   /** The session's open requests, why they cannot be answered, if so, its subagents' labels and the requests a saved rule may cover. */

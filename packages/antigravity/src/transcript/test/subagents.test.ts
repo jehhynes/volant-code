@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFile
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TranscriptFile } from '@volant/core/transcript/jsonlFile';
+import type { SubagentRead } from '@volant/domain/conversation/subagents';
 import { AgySubagents, INDEX_IDLE_MS, sentMessage, subagentEntries } from '../subagents.js';
 import { parseStep } from '../steps.js';
 
@@ -139,80 +139,53 @@ describe("an Antigravity session's subagents (AG37)", () => {
 
   it("reads a subagent's conversation: its parent's prompt first, not again from its own transcript, and the message it sent as its answer", async () => {
     const { reader } = brain({ [PARENT_ID]: PARENT, [CHILD_ID]: CHILD });
-    const read = await reader.conversation({ nativeSessionId: PARENT_ID }, CHILD_ID, null, NONE);
+    const read = await reader.conversation({ nativeSessionId: PARENT_ID }, CHILD_ID, NONE);
 
     expect(read).toMatchObject({
       subagent: { id: CHILD_ID, state: 'finished' },
-      revision: expect.any(String),
+      identity: expect.any(String),
     });
-    expect((read as { entries: unknown[] }).entries).toEqual([
+    expect((read as SubagentRead).entries).toEqual([
       { role: 'user', text: 'Reply with the single word: done' },
       { role: 'assistant', text: 'done' },
       { role: 'assistant', text: 'done' },
     ]);
   });
 
-  it('answers the current state without entries while its transcript still matches the revision the caller has, and entries again once it grows', async () => {
+  it('keeps its identity and adds what its transcript appended, read past what it read before', async () => {
     const { reader, path } = brain({ [PARENT_ID]: PARENT, [CHILD_ID]: CHILD });
-    const first = (await reader.conversation({ nativeSessionId: PARENT_ID }, CHILD_ID, null, NONE)) as { revision: string };
-    const again = await reader.conversation({ nativeSessionId: PARENT_ID }, CHILD_ID, first.revision, new Set([CHILD_ID]));
-
-    expect(again).toEqual({
-      subagent: expect.objectContaining({ state: 'running' }),
-      revision: first.revision,
-    });
+    const session = { nativeSessionId: PARENT_ID };
+    const first = (await reader.conversation(session, CHILD_ID, NONE)) as SubagentRead & { identity: string; entries: unknown[] };
 
     appendFileSync(path(CHILD_ID), `${reply(9, 'Also this.')}\n`);
-    expect(await reader.conversation({ nativeSessionId: PARENT_ID }, CHILD_ID, first.revision, NONE)).toMatchObject({
-      entries: expect.arrayContaining([{ role: 'assistant', text: 'Also this.' }]),
-    });
+
+    const next = (await reader.conversation(session, CHILD_ID, new Set([CHILD_ID]))) as SubagentRead;
+
+    expect(next.identity).toBe(first.identity);
+    expect(next.subagent.state).toBe('running');
+    expect(next.entries).toEqual([...first.entries, { role: 'assistant', text: 'Also this.' }]);
   });
 
-  it('gives the revision of what it read, so a step the child writes during the read comes with the next one', async () => {
-    const { reader, path } = brain({ [PARENT_ID]: PARENT, [CHILD_ID]: CHILD });
-    const first = (await reader.conversation({ nativeSessionId: PARENT_ID }, CHILD_ID, null, NONE)) as { revision: string };
-    const read = TranscriptFile.prototype.read;
-    let appended = false;
-
-    // The child writes its last reply just after this read of its transcript, before the answer is made.
-    vi.spyOn(TranscriptFile.prototype, 'read').mockImplementation(async function (this: TranscriptFile, ...args: Parameters<TranscriptFile['read']>) {
-      await read.apply(this, args);
-      if (!appended && this.path === path(CHILD_ID)) {
-        appended = true;
-        appendFileSync(path(CHILD_ID), `${reply(9, 'The late reply.')}\n`);
-      }
-    });
-
-    const during = (await reader.conversation({ nativeSessionId: PARENT_ID }, CHILD_ID, first.revision, NONE)) as { revision: string };
-
-    vi.restoreAllMocks();
-    expect(during).not.toHaveProperty('entries');
-    expect(during.revision).toBe(first.revision);
-    expect(await reader.conversation({ nativeSessionId: PARENT_ID }, CHILD_ID, during.revision, NONE)).toMatchObject({
-      entries: expect.arrayContaining([{ role: 'assistant', text: 'The late reply.' }]),
-    });
-  });
-
-  it('changes the revision when the transcript is replaced by one of the same length after its index was dropped', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-
+  it('starts over under a new identity once its transcript is replaced', async () => {
     const { reader, path } = brain({ [PARENT_ID]: PARENT, [CHILD_ID]: `${CHILD}${reply(9, 'Alpha.')}\n` });
-    const first = (await reader.conversation({ nativeSessionId: PARENT_ID }, CHILD_ID, null, NONE)) as { revision: string };
+    const session = { nativeSessionId: PARENT_ID };
+    const first = (await reader.conversation(session, CHILD_ID, NONE)) as SubagentRead & { identity: string };
 
-    vi.advanceTimersByTime(INDEX_IDLE_MS + 1);
+    rmSync(path(CHILD_ID));
     writeFileSync(path(CHILD_ID), `${CHILD}${reply(9, 'Omega.')}\n`);
 
-    const next = await reader.conversation({ nativeSessionId: PARENT_ID }, CHILD_ID, first.revision, NONE);
+    const next = (await reader.conversation(session, CHILD_ID, NONE)) as SubagentRead & { identity: string; entries: unknown[] };
 
-    expect(next).toMatchObject({ entries: expect.arrayContaining([{ role: 'assistant', text: 'Omega.' }]) });
-    expect((next as { revision: string }).revision).not.toBe(first.revision);
+    expect(next.identity).not.toBe(first.identity);
+    expect(next.entries).toContainEqual({ role: 'assistant', text: 'Omega.' });
+    expect(next.entries).not.toContainEqual({ role: 'assistant', text: 'Alpha.' });
   });
 
   it("refuses an ID that is not one of the session's subagents before it builds any path from it", async () => {
     const { reader } = brain({ [PARENT_ID]: PARENT, [CHILD_ID]: CHILD });
 
     for (const id of ['../x', '..', 'a/b', 'other']) {
-      expect(await reader.conversation({ nativeSessionId: PARENT_ID }, id, null, NONE)).toEqual({ error: expect.stringContaining('No subagent') });
+      expect(await reader.conversation({ nativeSessionId: PARENT_ID }, id, NONE)).toEqual({ error: expect.stringContaining('No subagent') });
     }
   });
 
@@ -282,7 +255,7 @@ describe('the transcript indexes', () => {
     try {
       const { reader, path } = brain({ [PARENT_ID]: PARENT, [CHILD_ID]: CHILD });
       const session = { nativeSessionId: PARENT_ID };
-      const [one, two] = await Promise.all([reader.subagents(session, NONE), reader.conversation(session, CHILD_ID, null, NONE)]);
+      const [one, two] = await Promise.all([reader.subagents(session, NONE), reader.conversation(session, CHILD_ID, NONE)]);
 
       expect(one).toEqual([expect.objectContaining({ id: CHILD_ID })]);
       expect(two).toMatchObject({ subagent: { id: CHILD_ID } });
@@ -313,7 +286,7 @@ describe('the transcript indexes', () => {
     const session = { nativeSessionId: PARENT_ID };
 
     expect(await reader.subagents(session, NONE)).toEqual([expect.objectContaining({ id: 'good', label: 'Good role' })]);
-    expect(await reader.conversation(session, 'good', null, NONE)).toMatchObject({
+    expect(await reader.conversation(session, 'good', NONE)).toMatchObject({
       entries: [
         { role: 'user', text: 'Right prompt' },
         { role: 'assistant', text: 'Done.' },

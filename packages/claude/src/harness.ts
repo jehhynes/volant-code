@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Exec, ModeSupport, HarnessEvent, HarnessDeclaration, HarnessValues, Reconciled, SessionLaunch, SessionOps, SessionRunner, StopTarget, HarnessContribution, HarnessPorts, HarnessRuntime } from '@volant/domain/contract/harness';
 import type { LogLevel } from '@volant/domain/contract/log';
+import { entriesAfter } from '@volant/domain/conversation/subagents';
 import type { Session } from '@volant/domain/model';
 import { HeldResume } from './sessions/heldResume.js';
 import type { HeldResumePorts } from './sessions/heldResume.js';
@@ -33,6 +34,8 @@ import { INTERRUPT_TAIL_BYTES, interruptedAt } from './transcript/transcript.js'
 import { ClaudeConversationAdapter, claudePaths } from './conversation/adapter.js';
 import type { ClaudeConversationDeps } from './conversation/adapter.js';
 import { claudeWindow, exportClaude } from './transcript/export.js';
+import { ClaudeSubagents, claudeSubagents, NOTHING_RUNNING } from './transcript/subagents.js';
+import type { ClaudeRunning } from './transcript/subagents.js';
 import { heldOf, heldRecord, isHeld, isStructured } from './sessions/record.js';
 import { randomUUID } from 'node:crypto';
 import { claudeMode } from './settings.js';
@@ -175,6 +178,17 @@ export function claudeHarness(deps: {
     log,
   });
   // The permission requests of terminal launches; a request leaving the screen reads the markers again.
+  /**
+   * What the session's current launch shows of its subagents working: a structured leg's stream, or a terminal leg's last `Stop` and, while its
+   * turn runs, transcript writes since the turn started; nothing for a session that is not live.
+   */
+  const subagentReads = new ClaudeSubagents(deps.conversation.projectsDir);
+  const claudeRunning = (session: Session): ClaudeRunning =>
+    session.state !== 'running' && session.state !== 'waiting' && session.state !== 'idle'
+      ? NOTHING_RUNNING
+      : isStructured(session)
+        ? streams.runningAgents(session.id, session.launchId ?? null)
+        : { tasks: permissions.backgroundAgents(session), agentCalls: new Set(), recent: session.state === 'idle' ? null : (session.turnAt ?? session.stateAt) };
   const permissions = new TerminalPermissions({ volantFolder: holder.volantFolder, session: deps.stops.session, screen: deps.signals.screen, now: holder.now, changed: () => signals.read() });
   // The end of each running session's transcript, read again only once it grew.
   const interrupts = new Map<string, { size: string; at: number | null }>();
@@ -222,6 +236,7 @@ export function claudeHarness(deps: {
       markers.close();
       permissions.close();
       streams.close();
+      subagentReads.close();
     },
     readMarkers: () => signals.read(),
     titles,
@@ -244,6 +259,12 @@ export function claudeHarness(deps: {
     removeHooks: () => removeHooks(holder.volantFolder, deps.settingsPath, hooksLog),
     instructions: CLAUDE_INSTRUCTIONS,
     exportConversation: (session) => exportClaude(deps.conversation.projectsDir, session),
+    subagents: (session) => claudeSubagents(deps.conversation.projectsDir, session, claudeRunning(session)),
+    subagentConversation: async (session, id, after) => {
+      const read = await subagentReads.conversation(session, id, claudeRunning(session));
+
+      return 'error' in read ? read : entriesAfter(read, after);
+    },
     contextWindow: async (model) => claudeWindow(model),
   };
 }

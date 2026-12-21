@@ -1,9 +1,10 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { projectSlug } from '../../sessions/transcript.js';
-import { NOTHING_RUNNING, claudeSubagentConversation, claudeSubagents } from '../subagents.js';
+import { TranscriptFile } from '../file.js';
+import { ClaudeSubagents, NOTHING_RUNNING, claudeSubagents } from '../subagents.js';
 
 const FIXTURES = join(import.meta.dirname, 'fixtures/subagents');
 const CWD = 'D:/git/widgets';
@@ -57,11 +58,39 @@ describe('claudeSubagents', () => {
 
     expect([quiet['a2back']!.state, quiet['a3nest']!.state, quiet['a4old']!.state]).toEqual(['unknown', 'unknown', 'unknown']);
 
-    const busy = byId(await claudeSubagents(projects, session, { tasks: new Set(['a2back']), agentCalls: new Set(['toolu_nest']) }));
+    const busy = byId(await claudeSubagents(projects, session, { tasks: new Set(['a2back']), agentCalls: new Set(['toolu_nest']), recent: null }));
 
     expect([busy['a2back']!.state, busy['a3nest']!.state, busy['a4old']!.state]).toEqual(['running', 'running', 'unknown']);
     // A finished record stays finished whatever the launch shows.
-    expect(byId(await claudeSubagents(projects, session, { tasks: new Set(['a1fore']), agentCalls: new Set() }))['a1fore']!.state).toBe('finished');
+    expect(byId(await claudeSubagents(projects, session, { tasks: new Set(['a1fore']), agentCalls: new Set(), recent: null }))['a1fore']!.state).toBe('finished');
+  });
+
+  it("counts a subagent of the current copy as working once its transcript changed in the last 30 s and since the running turn began, and no other", async () => {
+    const transcript = join(project, CURRENT, 'subagents', 'agent-a1fore.jsonl');
+    const meta = join(project, CURRENT, 'subagents', 'agent-a1fore.meta.json');
+    const retired = join(project, RETIRED, 'subagents', 'agent-r1old.jsonl');
+    const turn = Date.now() - 10_000;
+    const state = async (id: string, recent: number | null) => byId(await claudeSubagents(projects, session, { ...NOTHING_RUNNING, recent }))[id]!.state;
+
+    writeFileSync(meta, JSON.stringify({ agentType: 'Explore', description: 'Look', toolUseId: 'toolu_1', spawnDepth: 1 }));
+    writeFileSync(join(project, RETIRED, 'subagents', 'agent-r1old.meta.json'), JSON.stringify({ agentType: 'Explore', description: 'Old', spawnDepth: 1 }));
+    utimesSync(transcript, new Date(), new Date());
+    utimesSync(retired, new Date(), new Date());
+    expect(await state('a1fore', turn)).toBe('running');
+    // A copy a /clear or /resume retired is never this launch's work, nor is a write from before the turn, nor one while no turn runs.
+    expect(await state('r1old', turn)).toBe('unknown');
+    expect(await state('a1fore', Date.now() + 1_000)).toBe('unknown');
+    expect(await state('a1fore', null)).toBe('unknown');
+
+    const old = new Date(Date.now() - 60_000);
+
+    utimesSync(transcript, old, old);
+    expect(await state('a1fore', 0)).toBe('unknown');
+
+    // Before the current copy's transcript is written, the last retired copy is still not the current one.
+    rmSync(join(project, `${CURRENT}.jsonl`));
+    utimesSync(retired, new Date(), new Date());
+    expect(await state('r1old', turn)).toBe('unknown');
   });
 
   it('lists from records alone: a subagent whose transcript cannot be read still lists', async () => {
@@ -78,12 +107,31 @@ describe('claudeSubagents', () => {
   });
 });
 
-describe('claudeSubagentConversation', () => {
-  it("reads a subagent's prompt, replies and tool calls with the error of one that failed, though every line is a sidechain's", async () => {
-    const read = await claudeSubagentConversation(projects, session, 'a1fore', null, NOTHING_RUNNING);
+describe('ClaudeSubagents', () => {
+  let reads: ClaudeSubagents;
 
-    expect(read).toMatchObject({ subagent: { id: 'a1fore', state: 'finished' } });
-    expect('entries' in read && read.entries).toEqual([
+  beforeEach(() => {
+    reads = new ClaudeSubagents(projects);
+  });
+
+  afterEach(() => {
+    reads.close();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  const conversation = async (id: string) => {
+    const read = await reads.conversation(session, id, NOTHING_RUNNING);
+
+    if ('error' in read) throw new Error(read.error);
+    return read;
+  };
+
+  it("reads a subagent's prompt, replies and tool calls with the error of one that failed, though every line is a sidechain's", async () => {
+    const read = await conversation('a1fore');
+
+    expect(read.subagent).toMatchObject({ id: 'a1fore', state: 'finished' });
+    expect(read.entries).toEqual([
       { role: 'user', text: 'Map the upload code and say where a retry would go.' },
       { role: 'assistant', text: 'I will read the upload module.' },
       { role: 'tool', text: 'Read: D:\\git\\widgets\\upload.ts' },
@@ -92,33 +140,64 @@ describe('claudeSubagentConversation', () => {
     ]);
   });
 
-  it('answers the state alone while the transcript still matches `since`, and the entries again once it changes', async () => {
-    const first = await claudeSubagentConversation(projects, session, 'a1fore', null, NOTHING_RUNNING);
-
-    if ('error' in first) throw new Error(first.error);
-    const same = await claudeSubagentConversation(projects, session, 'a1fore', first.revision, NOTHING_RUNNING);
-
-    expect(same).toEqual({ subagent: first.subagent, revision: first.revision });
-
+  it('reads only what was appended since its last read, under the same identity', async () => {
     const transcript = join(project, CURRENT, 'subagents', 'agent-a1fore.jsonl');
+    const first = await conversation('a1fore');
     const before = statSync(transcript).size;
+    const read = TranscriptFile.prototype.read;
+    const offsets: number[] = [];
 
+    vi.spyOn(TranscriptFile.prototype, 'read').mockImplementation(function (this: TranscriptFile, scope) {
+      offsets.push((scope as { offset: number }).offset);
+      return read.call(this, scope);
+    });
     writeFileSync(transcript, '{"isSidechain":true,"type":"assistant","message":{"id":"msg_9","content":[{"type":"text","text":"One more thing."}]}}\n', { flag: 'a' });
-    expect(statSync(transcript).size).toBeGreaterThan(before);
 
-    const changed = await claudeSubagentConversation(projects, session, 'a1fore', first.revision, NOTHING_RUNNING);
+    const next = await conversation('a1fore');
 
-    expect('entries' in changed && changed.entries?.at(-1)).toEqual({ role: 'assistant', text: 'One more thing.' });
+    expect(offsets[0]).toBe(before);
+    expect(next.identity).toBe(first.identity);
+    expect(next.entries.at(-1)).toEqual({ role: 'assistant', text: 'One more thing.' });
+    expect(next.entries).toHaveLength(first.entries.length + 1);
+  });
+
+  it('starts over under a new identity when the transcript is replaced', async () => {
+    const transcript = join(project, CURRENT, 'subagents', 'agent-a1fore.jsonl');
+    const first = await conversation('a1fore');
+
+    writeFileSync(transcript, '{"isSidechain":true,"type":"user","message":{"role":"user","content":"Start again."}}\n');
+
+    const next = await conversation('a1fore');
+
+    expect(next.identity).not.toBe(first.identity);
+    expect(next.entries).toEqual([{ role: 'user', text: 'Start again.' }]);
+  });
+
+  it('drops a transcript it has not read for the idle time, and every one on close, leaving no timer', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    reads = new ClaudeSubagents(projects, 1_000);
+
+    const first = await conversation('a1fore');
+
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(1_000);
+    expect(vi.getTimerCount()).toBe(0);
+    expect((await conversation('a1fore')).identity).not.toBe(first.identity);
+
+    await conversation('r1old');
+    expect(vi.getTimerCount()).toBe(2);
+    reads.close();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("answers no entries for a listed subagent whose transcript is not written yet, and reads a retired copy's subagent", async () => {
-    expect(await claudeSubagentConversation(projects, session, 'a2back', null, NOTHING_RUNNING)).toMatchObject({ entries: [], revision: '-' });
-    expect(await claudeSubagentConversation(projects, session, 'r1old', null, NOTHING_RUNNING)).toMatchObject({ entries: [{ role: 'user', text: 'Read the change log.' }] });
+    expect((await conversation('a2back')).entries).toEqual([]);
+    expect((await conversation('r1old')).entries).toEqual([{ role: 'user', text: 'Read the change log.' }]);
   });
 
   it('takes only an ID the records list, before building any path from it', async () => {
     for (const id of ['../cur', '..', 'a1fore/../a1fore', 'bad id', 'agone', '']) {
-      expect(await claudeSubagentConversation(projects, session, id, null, NOTHING_RUNNING)).toEqual({ error: 'No such subagent.' });
+      expect(await reads.conversation(session, id, NOTHING_RUNNING)).toEqual({ error: 'No such subagent.' });
     }
   });
 });

@@ -2,13 +2,13 @@
 // `SubAgentActivity` items, and each child's rollout holds its own conversation after the parent history a fork copies in (M206).
 import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { TranscriptFile } from '@volant/core/transcript/jsonlFile';
 import type { TranscriptCursor, TranscriptLine } from '@volant/core/transcript/jsonlFile';
 import type { CarriedEntry } from '@volant/domain/conversation/handoff';
 import { isSubagentId } from '@volant/domain/conversation/subagents';
-import type { Subagent, SubagentConversation } from '@volant/domain/conversation/subagents';
+import type { Subagent, SubagentRead } from '@volant/domain/conversation/subagents';
 import type { Session } from '@volant/domain/model';
 import { rolloutMessage } from './export.js';
 
@@ -16,9 +16,6 @@ type Json = Record<string, unknown>;
 
 const object = (value: unknown): Json => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : {});
 const text = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
-
-/** A short digest of a conversation's entries, its content revision. */
-const digest = (entries: readonly CarriedEntry[]): string => createHash('sha256').update(JSON.stringify(entries)).digest('base64url').slice(0, 22);
 
 /** The folders under Codex's home that hold rollouts: live threads', then archived ones'. */
 const ROLLOUT_FOLDERS = ['sessions', 'archived_sessions'];
@@ -29,21 +26,8 @@ export const READER_IDLE_MS = 10 * 60_000;
 /** Why a forked child's conversation cannot be shown: its rollout has no line that starts its own part (M206). */
 export const NO_BOUNDARY = "Codex's record does not show where this subagent's own work starts.";
 
-/** A task whose message Codex encrypted, in the child's rollout and in its parent's call alike (M206). */
+/** A task's message, which Codex records encrypted in the child's rollout and in its parent's call alike (M206). */
 export const UNREADABLE_TASK = 'Task not readable: Codex recorded it encrypted.';
-
-/** A Fernet token, as Codex records a task's message. */
-const ENCRYPTED = /^gAAAAA[A-Za-z0-9_-]+=*$/;
-
-/** The calls that send a child a task, in the order they reach it: its start, then later work. */
-const TASK_CALLS = new Set(['spawn_agent', 'followup_task', 'send_input', 'send_message']);
-
-/** A task a child received, kept as the place of its entry and its readable header. */
-interface Task {
-  entry: number;
-  kind: string;
-  sender: string;
-}
 
 /** What one rollout says, from its lines in order; a forked child's lines count only from its own part's start. */
 class RolloutScan {
@@ -64,11 +48,8 @@ class RolloutScan {
   own = false;
   /** Each child by thread ID, in the order first started, with its path and its last activity. */
   readonly children = new Map<string, { path: string; last: string; at: number | null }>();
-  /** The calls that sent a task, in order: the target's path or name and the message. */
-  readonly calls: Array<{ target: string; message: string }> = [];
-  /** Its own messages, replies and tool calls; a task received is a user entry whose text is filled in when read. */
+  /** Its own messages, replies and tool calls, each task it received a user entry. */
   readonly entries: CarriedEntry[] = [];
-  readonly tasks: Task[] = [];
   /** Whether a turn of its own runs now, and how the last one ended. */
   turnOpen = false;
   lastTurn: 'complete' | 'aborted' | null = null;
@@ -99,9 +80,6 @@ class RolloutScan {
       case 'turn_aborted':
         this.turnOpen = false;
         this.lastTurn = payload['type'] === 'task_complete' ? 'complete' : 'aborted';
-        return;
-      case 'function_call':
-        this.#call(payload);
         return;
       case 'agent_message':
         this.#task(payload);
@@ -138,27 +116,6 @@ class RolloutScan {
     this.own = this.spawn === null;
   }
 
-  #call(payload: Json): void {
-    if (!TASK_CALLS.has(String(payload['name']))) return;
-
-    let args: Json;
-
-    try {
-      args = object(JSON.parse(String(payload['arguments'] ?? '')));
-    } catch {
-      return;
-    }
-
-    const target = text(payload['name'] === 'spawn_agent' ? args['task_name'] : args['target']) ?? text(args['target']);
-    const message = args['message'];
-
-    if (target !== null)
-      this.calls.push({
-        target,
-        message: typeof message === 'string' ? message : '',
-      });
-  }
-
   /** A task this thread received: a message to its own path from another agent. */
   #task(payload: Json): void {
     if (this.spawn === null || payload['recipient'] !== this.spawn.path || payload['author'] === this.spawn.path) return;
@@ -168,8 +125,9 @@ class RolloutScan {
     const kind = /Message Type: (\S+)/.exec(head)?.[1] ?? 'MESSAGE';
     const sender = /Sender: (\S+)/.exec(head)?.[1] ?? String(payload['author'] ?? 'its parent');
 
-    this.tasks.push({ entry: this.entries.length, kind, sender });
-    this.entries.push({ role: 'user', text: '' });
+    const what = kind === 'NEW_TASK' ? 'New task' : kind === 'MESSAGE' ? 'Message' : kind;
+
+    this.entries.push({ role: 'user', text: `${what} from ${sender}:\n\n${UNREADABLE_TASK}` });
   }
 
   #activity(item: Json, raw: Json): void {
@@ -188,22 +146,12 @@ class RolloutScan {
   }
 }
 
-/** Whether a call's target names the child at `path`: its whole path, or its last part, as `task_name` and `target` give it. */
-const names = (target: string, path: string): boolean => target === path || path.endsWith(`/${target}`);
-
-/** A received task's text: its kind and sender, then the parent's message when it is readable. */
-function taskText(task: Task, message: string | null): string {
-  const what = task.kind === 'NEW_TASK' ? 'New task' : task.kind === 'MESSAGE' ? 'Message' : task.kind;
-  const body = message !== null && message.trim() !== '' && !ENCRYPTED.test(message.trim()) ? message : UNREADABLE_TASK;
-
-  return `${what} from ${task.sender}:\n\n${body}`;
-}
-
 /** One rollout's reader: its file, a cursor from its start, what its lines say, its pending read and when it is dropped. */
 interface Reader {
   file: TranscriptFile;
   cursor: TranscriptCursor;
-  holder: { scan: RolloutScan };
+  /** What its lines say, and an ID made anew each time it starts over, which a caller's cursor names. */
+  holder: { scan: RolloutScan; identity: string };
   reading: Promise<void> | null;
   timer: ReturnType<typeof setTimeout> | null;
 }
@@ -230,8 +178,8 @@ export class CodexSubagents {
     return 'error' in found ? found : found.map((one) => one.subagent);
   }
 
-  /** One of the session's subagent threads now, with its own part's entries unless its rollout still matches `since`. */
-  async conversation(session: Pick<Session, 'nativeSessionId' | 'state'>, id: string, since: string | null): Promise<SubagentConversation | { error: string }> {
+  /** One of the session's subagent threads now, with its own part's entries as its reader holds them. */
+  async conversation(session: Pick<Session, 'nativeSessionId' | 'state'>, id: string): Promise<SubagentRead | { error: string }> {
     if (!isSubagentId(id)) return { error: 'No such subagent.' };
 
     const found = await this.#walk(session);
@@ -242,32 +190,10 @@ export class CodexSubagents {
 
     if (one === undefined) return { error: 'No such subagent.' };
 
-    // The nth task the child received from its parent came from the nth call its parent made to it; a sibling's message has no call here.
-    const path = one.scan.spawn!.path;
-    const from = path.split('/').slice(0, -1).join('/') || '/root';
-    const calls = one.parent.calls.filter((call) => names(call.target, path));
-    if (!one.scan.own) {
-      if (one.scan.spawn?.forked !== false) return { error: NO_BOUNDARY };
-      const revision = digest([]);
+    if (!one.scan.own && one.scan.spawn?.forked !== false) return { error: NO_BOUNDARY };
 
-      return since === revision ? { subagent: one.subagent, revision } : { subagent: one.subagent, revision, entries: [] };
-    }
-
-    const entries = one.scan.entries.map((entry) => ({ ...entry }));
-    let sent = 0;
-
-    for (const task of one.scan.tasks) {
-      entries[task.entry] = {
-        role: 'user',
-        text: taskText(task, task.sender === from ? (calls[sent++]?.message ?? null) : null),
-      };
-    }
-
-    // The digest of what the reader read, the parent's task text included, never a later look at the file: an append during the read shows on
-    // the next read, and a replaced rollout or a changed task changes it whatever the reader's own counts.
-    const revision = digest(entries);
-
-    return since === revision ? { subagent: one.subagent, revision } : { subagent: one.subagent, revision, entries };
+    // A copy: the reader goes on adding to its own.
+    return { subagent: one.subagent, identity: one.identity, entries: [...one.scan.entries] };
   }
 
   /** Drops every reader; a read under way drops its own when it ends. */
@@ -283,7 +209,7 @@ export class CodexSubagents {
         subagent: Subagent;
         path: string;
         scan: RolloutScan;
-        parent: RolloutScan;
+        identity: string;
       }>
     | { error: string }
   > {
@@ -298,12 +224,7 @@ export class CodexSubagents {
       };
 
     const live = session.state !== 'ended' && session.state !== 'failed';
-    const found: Array<{
-      subagent: Subagent;
-      path: string;
-      scan: RolloutScan;
-      parent: RolloutScan;
-    }> = [];
+    const found: Array<{ subagent: Subagent; path: string; scan: RolloutScan; identity: string }> = [];
     const seen = new Set<string>([session.nativeSessionId]);
     const queue: Array<{ scan: RolloutScan; parent: string | null }> = [{ scan: rootScan.scan, parent: null }];
 
@@ -316,7 +237,7 @@ export class CodexSubagents {
 
         if (located === null) continue;
 
-        const { path, scan } = located;
+        const { path, scan, identity } = located;
 
         // A thread another lister started, such as a sibling a fork copied in, is not this one's.
         if (scan.spawn === null || scan.spawn.parent !== next.scan.id) continue;
@@ -335,7 +256,7 @@ export class CodexSubagents {
           },
           path,
           scan,
-          parent: next.scan,
+          identity,
         });
         queue.push({ scan, parent: id });
       }
@@ -348,11 +269,11 @@ export class CodexSubagents {
    * Thread `id`'s rollout and its scan; a rollout gone from where it was found, as one Codex moved to `archived_sessions`, is dropped with what
    * was read of it and looked for again, once per walk. Null while there is none.
    */
-  async #found(id: string, listed: { done: boolean; again?: boolean }): Promise<{ path: string; scan: RolloutScan } | null> {
+  async #found(id: string, listed: { done: boolean; again?: boolean }): Promise<{ path: string; scan: RolloutScan; identity: string } | null> {
     const path = await this.#locate(id, listed);
-    const scan = path === null ? null : await this.#read(path);
+    const read = path === null ? null : await this.#read(path);
 
-    if (path === null || scan !== null) return path === null || scan === null ? null : { path, scan };
+    if (path === null || read !== null) return path === null || read === null ? null : { path, ...read };
 
     this.#paths.delete(id);
     if (listed.again === true) return null;
@@ -362,11 +283,11 @@ export class CodexSubagents {
     const moved = await this.#locate(id, listed);
     const again = moved === null ? null : await this.#read(moved);
 
-    return moved === null || again === null ? null : { path: moved, scan: again };
+    return moved === null || again === null ? null : { path: moved, ...again };
   }
 
-  /** A rollout's scan after reading its new lines, or null when the file is gone; one read at a time per rollout, which later callers share. */
-  async #read(path: string): Promise<RolloutScan | null> {
+  /** A rollout's scan after reading its new lines, with its reader's identity, or null when the file is gone; one read at a time per rollout, which later callers share. */
+  async #read(path: string): Promise<{ scan: RolloutScan; identity: string } | null> {
     // A file Codex moved or deleted would read as no new lines; its reader and what it read go with it.
     if (!existsSync(path)) {
       this.#drop(path);
@@ -377,10 +298,10 @@ export class CodexSubagents {
 
     if (reader === undefined) {
       const file = new TranscriptFile(path);
-      const holder = { scan: new RolloutScan() };
+      const holder = { scan: new RolloutScan(), identity: randomUUID() };
       const cursor = file.cursor({ at: 0 }, (lines, restarted, offset) => {
         // A replaced rollout says nothing of what was read before it.
-        if (restarted) holder.scan = new RolloutScan();
+        if (restarted) Object.assign(holder, { scan: new RolloutScan(), identity: randomUUID() });
         for (const line of lines) holder.scan.add(line);
         holder.scan.offset = offset;
       });
@@ -398,7 +319,7 @@ export class CodexSubagents {
     if (this.#closed) this.#drop(path);
     else this.#keep(path, current);
 
-    return current.holder.scan;
+    return { scan: current.holder.scan, identity: current.holder.identity };
   }
 
   /** Drops a reader `idleMs` after its last read. */

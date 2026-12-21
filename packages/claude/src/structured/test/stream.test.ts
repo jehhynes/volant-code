@@ -166,6 +166,18 @@ describe('StreamReader', () => {
     ]);
   });
 
+  it('shows its background subagents and its unanswered Agent calls working, and neither once they end', () => {
+    const reader = new StreamReader();
+
+    reader.line(1, JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'toolu_a', name: 'Agent', input: { prompt: 'Look' } }, { type: 'tool_use', id: 'toolu_r', name: 'Read', input: { file_path: 'a' } }] }, parent_tool_use_id: null }));
+    reader.line(2, JSON.stringify({ type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 'agent-b', task_type: 'local_agent' }, { task_id: 'shell', task_type: 'local_bash' }] }));
+    expect(reader.runningAgents()).toEqual({ tasks: new Set(['agent-b']), agentCalls: new Set(['toolu_a']), recent: null });
+
+    reader.line(3, JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_a' }] }, parent_tool_use_id: null }));
+    reader.line(4, JSON.stringify({ type: 'system', subtype: 'background_tasks_changed', tasks: [] }));
+    expect(reader.runningAgents()).toEqual({ tasks: new Set(), agentCalls: new Set(), recent: null });
+  });
+
   it('settles an interrupt during a prompt on its answer, the result and the command canceled; the cancel removes the request', () => {
     const name = 'interrupt-prompt';
     const reader = new StreamReader();

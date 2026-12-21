@@ -24,6 +24,8 @@ import { CodexConversationAdapter } from './conversation/adapter.js';
 import type { CodexConversationDeps } from './conversation/adapter.js';
 import { threadRecord } from './sessions/record.js';
 import { codexWindow, exportCodex } from './conversation/export.js';
+import { CodexSubagents } from './conversation/subagents.js';
+import { entriesAfter } from '@volant/domain/conversation/subagents';
 
 /** The path of resources/blossom-white.svg in the Codex VS Code extension (openai.chatgpt 26.51117.31558). */
 const ICON =
@@ -123,6 +125,7 @@ export function codexHarness(deps: { exec: Exec; appServer: Pick<AppServer, 'req
   const { thread, launch, nodePath, volantFolder, trust, log } = deps.runners;
   const threads = new ThreadResume(deps.threads);
   const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles, thread });
+  const subagents = new CodexSubagents(deps.codexHome);
 
   return {
     session: (session) => codexSession(session, threads, deps.consoles),
@@ -138,11 +141,20 @@ export function codexHarness(deps: { exec: Exec; appServer: Pick<AppServer, 'req
     start: (action) => thread.start(action),
     reconcile: (sessions) => codexReconcile(sessions, thread),
     // Leaves the daemon and its threads running.
-    close: () => deps.appServer.close(),
+    close: () => {
+      deps.appServer.close();
+      subagents.close();
+    },
     installHooks: () => installCodexHooks({ launch, nodePath, volantFolder, codexHome: deps.codexHome, env: deps.env, log, ...(trust === undefined ? {} : { trust }) }),
     removeHooks: () => removeCodexHooks(volantFolder, deps.codexHome, log),
     instructions: CODEX_INSTRUCTIONS,
     exportConversation: (session) => exportCodex(deps.codexHome, session),
+    subagents: (session) => subagents.subagents(session),
+    subagentConversation: async (session, id, after) => {
+      const read = await subagents.conversation(session, id);
+
+      return 'error' in read ? read : entriesAfter(read, after);
+    },
     contextWindow: (model) => codexWindow(deps.codexHome, model),
   };
 }

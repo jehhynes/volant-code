@@ -59,6 +59,7 @@ import { Repositories } from './git/repositories.js';
 import { WorktreeStatus } from './git/worktreeStatus.js';
 import { ConversationService } from './conversation/conversation.js';
 import { conversationRoutes } from './conversation/conversationRoutes.js';
+import { subagentRoutes } from './conversation/subagentRoutes.js';
 import { conversationTitles } from './conversation/conversationTitles.js';
 import { Questions, questionIndex, questionRoutes } from './conversation/questions.js';
 import { pageUploadRoute, UPLOADS } from './conversation/uploads.js';
@@ -1075,6 +1076,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       ...pageShows,
     }),
     ...conversationRoutes(conversation),
+    ...subagentRoutes({ sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId), harness: (id) => registered.get(id) }),
     ...backgroundRoutes(background),
     ...questionRoutes(questions),
     pageUploadRoute({ session: (id) => store.sessions.session(id), refusesMessages: (session) => conversation.refusesMessages(session), now }),

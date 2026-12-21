@@ -129,7 +129,7 @@ describe('CodexSubagents.subagents', () => {
     move(P);
     move(A);
     expect(await ids(readers)).toEqual(before);
-    expect(await readers.conversation(live, A, null)).toMatchObject({ entries: expect.any(Array) });
+    expect(await readers.conversation(live, A)).toMatchObject({ entries: expect.any(Array) });
 
     const cold = new CodexSubagents(home);
 
@@ -142,137 +142,69 @@ describe('CodexSubagents.subagents', () => {
 });
 
 describe('CodexSubagents.conversation', () => {
-  it("shows a forked child's own part only: each task from its parent with the parent's readable message, its replies and tool calls", async () => {
-    const read = await readers.conversation(live, A, null);
+  it("shows a forked child's own part only: each task it received by its header, its replies and tool calls", async () => {
+    const read = await readers.conversation(live, A);
 
     expect(read).toEqual({
       subagent: expect.objectContaining({ id: A, label: 'Kepler · worker' }),
-      revision: expect.any(String),
+      identity: expect.any(String),
       entries: [
-        {
-          role: 'user',
-          text: 'New task from /root:\n\nReview the diff in upload.ts.',
-        },
+        { role: 'user', text: `New task from /root:\n\n${UNREADABLE_TASK}` },
         { role: 'assistant', text: 'I will read the diff.' },
         { role: 'tool', text: 'Subagent: /root/review/check' },
         { role: 'tool', text: 'Shell: git diff upload.ts' },
         { role: 'assistant', text: 'The diff looks right.' },
-        { role: 'user', text: 'Message from /root:\n\nAlso check the tests.' },
-        // A sibling's message has no call in the parent: it takes none of the parent's messages.
-        {
-          role: 'user',
-          text: `Message from /root/lint:\n\n${UNREADABLE_TASK}`,
-        },
+        { role: 'user', text: `Message from /root:\n\n${UNREADABLE_TASK}` },
+        { role: 'user', text: `Message from /root/lint:\n\n${UNREADABLE_TASK}` },
         { role: 'assistant', text: 'The tests pass.' },
       ],
     });
     expect(JSON.stringify(read)).not.toContain('Inherited');
-  });
-
-  it("gives each thread only its own parent's calls, and says a task is not readable when Codex encrypted it", async () => {
-    expect(await readers.conversation(live, B, null)).toMatchObject({
+    expect(await readers.conversation(live, N)).toMatchObject({
       entries: [
-        { role: 'user', text: `New task from /root:\n\n${UNREADABLE_TASK}` },
-        { role: 'assistant', text: 'Linting upload.ts.' },
-        { role: 'user', text: `Message from /root:\n\n${UNREADABLE_TASK}` },
-      ],
-    });
-    expect(await readers.conversation(live, N, null)).toMatchObject({
-      entries: [
-        {
-          role: 'user',
-          text: `New task from /root/review:\n\n${UNREADABLE_TASK}`,
-        },
+        { role: 'user', text: `New task from /root/review:\n\n${UNREADABLE_TASK}` },
         { role: 'assistant', text: 'Checked the tests.' },
       ],
     });
   });
 
-  it('answers the current state and no entries while the rollout still matches the revision, and entries again once it changes', async () => {
-    const first = await readers.conversation(live, B, null);
-    const revision = 'revision' in first ? first.revision : '';
+  it('adds what a child appends under the same identity, reading only past what it read, and its state with it', async () => {
+    const first = await readers.conversation(live, B);
+    const cursors = vi.spyOn(TranscriptFile.prototype, 'cursor');
 
-    expect(await readers.conversation(live, B, revision)).toEqual({
-      subagent: expect.objectContaining({ id: B, state: 'running' }),
-      revision,
-    });
-
-    // A turn's end changes its state alone: the same entries, so no entries again.
-    appendFileSync(pathOf(B), line('event_msg', { type: 'task_complete', turn_id: 'turn' }));
-    expect(await readers.conversation(live, B, revision)).toEqual({ subagent: expect.objectContaining({ id: B, state: 'unknown' }), revision });
-
+    expect(first).toMatchObject({ subagent: expect.objectContaining({ id: B, state: 'running' }) });
+    expect('entries' in first && first.entries).toHaveLength(3);
     appendFileSync(pathOf(B), line('event_msg', { type: 'item_completed', thread_id: B, item: { type: 'AgentMessage', id: 'more', content: [{ type: 'Text', text: 'More.' }] } }));
-    const next = await readers.conversation(live, B, revision);
+    appendFileSync(pathOf(B), line('event_msg', { type: 'task_complete', turn_id: 'turn' }));
 
-    expect(next).toMatchObject({ entries: expect.any(Array) });
-    expect('revision' in next && next.revision).not.toBe(revision);
-  });
+    const next = await readers.conversation(live, B);
 
-  it('gives the revision of the lines it read, so lines a child writes during the read come with the next one', async () => {
-    const first = await readers.conversation(live, B, null);
-    const revision = 'revision' in first ? first.revision : '';
-    const read = TranscriptFile.prototype.read;
-    let appended = false;
-
-    // The child writes its last reply just after this read of its rollout, before the answer is made.
-    vi.spyOn(TranscriptFile.prototype, 'read').mockImplementation(async function (this: TranscriptFile, ...args: Parameters<TranscriptFile['read']>) {
-      await read.apply(this, args);
-      if (!appended && this.path === pathOf(B)) {
-        appended = true;
-        appendFileSync(
-          pathOf(B),
-          line('event_msg', { type: 'item_completed', thread_id: B, item: { type: 'AgentMessage', id: 'late', content: [{ type: 'Text', text: 'The late reply.' }] } }),
-        );
-      }
+    // The reader it made at first goes on from where it stopped: no new reader starts the rollout over.
+    expect(cursors).not.toHaveBeenCalled();
+    expect(next).toMatchObject({
+      subagent: expect.objectContaining({ id: B, state: 'unknown' }),
+      identity: 'identity' in first ? first.identity : '',
+      entries: [...('entries' in first ? first.entries : []), { role: 'assistant', text: 'More.' }],
     });
-
-    const during = await readers.conversation(live, B, revision);
-    const duringRevision = 'revision' in during ? during.revision : '';
-
-    vi.restoreAllMocks();
-
-    const after = await readers.conversation(live, B, duringRevision);
-
-    // The reply came after the read, so this answer's revision is the one of what it read, and the next read brings the reply.
-    expect(duringRevision).toBe(revision);
-    expect(after).toMatchObject({ entries: expect.any(Array) });
-    expect('entries' in after && after.entries!.some((entry) => entry.text === 'The late reply.')).toBe(true);
   });
 
-  it("changes the revision when a rollout is replaced by one of the same length after its reader was dropped, or the parent's task text changes", async () => {
-    readers.close();
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    readers = new CodexSubagents(home, 1_000);
+  it('gives a replaced rollout a new identity, with what the new one says', async () => {
+    const first = await readers.conversation(live, A);
 
-    const first = await readers.conversation(live, A, null);
-    const revision = 'revision' in first ? first.revision : '';
+    // A new rollout under the same name: its first line differs, as Codex writes a new thread's.
+    writeFileSync(pathOf(A), readFileSync(pathOf(A), 'utf8').replace('2026-12-17T16:', '2026-12-17T17:').replace('I will read the diff.', 'I will read the code now, then the tests.'));
 
-    // The same length, other words: the reader that read the old one is gone by then.
-    vi.advanceTimersByTime(2_000);
-    writeFileSync(pathOf(A), readFileSync(pathOf(A), 'utf8').replace('I will read the diff.', 'I will read the code.'));
+    const replaced = await readers.conversation(live, A);
 
-    const replaced = await readers.conversation(live, A, revision);
-
-    expect(replaced).toMatchObject({ entries: expect.arrayContaining([{ role: 'assistant', text: 'I will read the code.' }]) });
-    expect('revision' in replaced && replaced.revision).not.toBe(revision);
-
-    // The parent's task to the child says something else, its call count unchanged.
-    const now = 'revision' in replaced ? replaced.revision : '';
-
-    vi.advanceTimersByTime(2_000);
-    writeFileSync(pathOf(P), readFileSync(pathOf(P), 'utf8').replace('Review the diff in upload.ts.', 'Review the code in upload.ts.'));
-
-    const retasked = await readers.conversation(live, A, now);
-
-    expect(retasked).toMatchObject({ entries: expect.arrayContaining([{ role: 'user', text: 'New task from /root:\n\nReview the code in upload.ts.' }]) });
-    expect('revision' in retasked && retasked.revision).not.toBe(now);
+    expect(replaced).toMatchObject({ entries: expect.arrayContaining([{ role: 'assistant', text: 'I will read the code now, then the tests.' }]) });
+    expect('identity' in replaced && replaced.identity).not.toBe('identity' in first ? first.identity : '');
   });
 
   it("refuses an ID that is not one of the session's subagents or not an ID at all", async () => {
-    expect(await readers.conversation(live, X, null)).toEqual({
+    expect(await readers.conversation(live, X)).toEqual({
       error: 'No such subagent.',
     });
-    expect(await readers.conversation(live, '../parent', null)).toEqual({
+    expect(await readers.conversation(live, '../parent')).toEqual({
       error: 'No such subagent.',
     });
   });
@@ -290,7 +222,7 @@ describe('CodexSubagents.conversation', () => {
         .join('\n')}\n`,
     );
 
-    expect(await readers.conversation(live, A, null)).toEqual({
+    expect(await readers.conversation(live, A)).toEqual({
       error: NO_BOUNDARY,
     });
     // Its inherited history starts nothing of its own: the nested thread is not listed under it.

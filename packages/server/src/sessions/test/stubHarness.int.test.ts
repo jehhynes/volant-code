@@ -76,6 +76,8 @@ function acmeRuntime(ports: HarnessPorts<HolderLookup>, script: AcmeScript): Har
     installHooks: async () => null,
     instructions: { view: null },
     exportConversation: async () => [],
+    subagents: async () => [],
+    subagentConversation: async () => ({ error: 'No such subagent.' }),
     contextWindow: async () => null,
     titles: { title: () => null },
     conversation: (conversation) => {

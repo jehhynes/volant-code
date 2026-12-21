@@ -8,6 +8,7 @@ import type { TerminalColorMap } from '@volant/shared/routes/sessionInputRoutes'
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { FocusPage } from './source.js';
 import type { CarriedEntry } from '../conversation/handoff.js';
+import type { Subagent, SubagentConversation } from '../conversation/subagents.js';
 
 /**
  * What a harness chooses for a new session before it starts: stored with the session and sent with its start, so a server restarted during the
@@ -288,6 +289,16 @@ export interface HarnessKind extends HarnessDeclaration {
    * a handoff to another harness; none for a session that never started; why not when the transcript cannot be read.
    */
   exportConversation(session: Session): Promise<CarriedEntry[] | { error: string }>;
+  /**
+   * The subagents the session's agent started with its CLI's own tool, oldest first, read from its CLI's records and what the launch shows of
+   * them working; none for a session that never started; why not when the records cannot be read.
+   */
+  subagents(session: Session): Promise<Subagent[] | { error: string }>;
+  /**
+   * One of those subagents now, with the part of its conversation a caller whose last cursor was `after` lacks (`entriesAfter`), read only
+   * past what the harness already read; the ID is taken only as one the session's records list.
+   */
+  subagentConversation(session: Session, id: string, after: string | null): Promise<SubagentConversation | { error: string }>;
   /** The context window of its model `model`, in tokens, as its CLI gives it; null when it gives none. */
   contextWindow(model: string): Promise<number | null>;
 }

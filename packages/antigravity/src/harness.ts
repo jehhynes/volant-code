@@ -19,6 +19,9 @@ import { AgyRestart } from './sessions/restart.js';
 import { AgyRunner } from './sessions/runner.js';
 import { agySettings, agyOwnsModel } from './settings.js';
 import { exportAgy } from './transcript/export.js';
+import { entriesAfter } from '@volant/domain/conversation/subagents';
+import { AgySubagents } from './transcript/subagents.js';
+import { runningSubagents } from './sessions/events.js';
 import { AgyUsage, turnLimit } from './usage.js';
 import { agyOf, agyRecord, agyView } from './view.js';
 
@@ -92,6 +95,8 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
   let list: HarnessModels | null = null;
   const variants = () => (list === null ? null : new Set(list.models.flatMap((model) => (model.efforts.length === 0 ? [model.id] : model.efforts.map((effort) => variantOf(model.id, effort))))));
   const observer = new AgyObserver({ volantFolder: ports.volantFolder, screen: (sessionId) => ports.terminals.screen(sessionId), now: ports.now });
+  const subagents = new AgySubagents((conversation) => transcriptPath(ports.osHome, conversation));
+  const agyRunning = (session: Session): ReadonlySet<string> => runningSubagents(session, (launchId) => observer.hooks(launchId));
   const runner = new AgyRunner({
     launch: ports.launch,
     volantFolder: ports.volantFolder,
@@ -236,7 +241,10 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
       return { ...(await observeRunners([{ name: 'Antigravity', runner, sessions: own }], ports.repeated)), typedAt };
     },
     switchMode: (action, settle, operation) => restart.switchMode(action, settle, operation),
-    close: () => observer.close(),
+    close: () => {
+      observer.close();
+      subagents.close();
+    },
     models: async () => {
       list = await antigravityModels(ports.exec, ports.launch(), ports.now());
       return list;
@@ -254,6 +262,12 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
     removeHooks: () => removeAgyHooks(ports.volantFolder, ports.osHome, ports.log),
     instructions: AGY_INSTRUCTIONS,
     exportConversation: async (session) => exportAgy(session, (conversation) => transcriptPath(ports.osHome, conversation)),
+    subagents: (session) => subagents.subagents(session, agyRunning(session)),
+    subagentConversation: async (session, id, after) => {
+      const read = await subagents.conversation(session, id, agyRunning(session));
+
+      return 'error' in read ? read : entriesAfter(read, after);
+    },
     contextWindow: async (model) => agyWindow(model),
     conversation: (conversationPorts) =>
       new AgyConversationAdapter(conversationPorts, { observer, home: ports.osHome, models: () => list, observed, messages: join(ports.volantFolder, 'messages') }),

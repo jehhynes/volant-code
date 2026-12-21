@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { emptyHooks, hookState, LaunchLog, parseEvent, withEvent } from '../events.js';
+import { emptyHooks, hookState, LaunchLog, parseEvent, runningSubagents, withEvent } from '../events.js';
 import type { HookEvent } from '../events.js';
 import { AgyObserver, reconcile } from '../observer.js';
 import type { AgyScreen } from '../../terminal/screen.js';
@@ -45,6 +45,19 @@ describe('hook state', () => {
     expect(hooksOf(spawning).last?.e).toBe('Stop');
     expect(hookState(hooksOf([...spawning, sub('Stop', { idle: true }), event('Stop', { idle: false })]))).toEqual({ state: 'idle', detail: null });
     expect(hookState(hooksOf([...spawning, sub('Stop', { idle: true }), event('Stop', { idle: false }), event('PreInvocation')]))?.state).toBe('running');
+  });
+
+  it("shows a subagent working only from the current launch's hooks while the session runs or waits (AG26)", () => {
+    const sub = (cid: string, e: string, patch: Partial<HookEvent> = {}) => event(e, { cid, root: PARENT, ...patch });
+    const hooks = hooksOf([sub('s-1', 'SessionStart'), sub('s-2', 'SessionStart'), sub('s-2', 'Stop', { idle: true })]);
+    const launches = vi.fn((launchId: string) => (launchId === 'L2' ? hooks : emptyHooks()));
+
+    expect([...runningSubagents({ state: 'running', launchId: 'L2' }, launches)]).toEqual(['s-1']);
+    expect([...runningSubagents({ state: 'waiting', launchId: 'L2' }, launches)]).toEqual(['s-1']);
+    expect([...runningSubagents({ state: 'running', launchId: 'L1' }, launches)]).toEqual([]);
+
+    for (const state of ['idle', 'ended', 'starting'] as const) expect([...runningSubagents({ state, launchId: 'L2' }, launches)]).toEqual([]);
+    expect([...runningSubagents({ state: 'running', launchId: null }, launches)]).toEqual([]);
   });
 
   it('skips a line that is not an event', () => {

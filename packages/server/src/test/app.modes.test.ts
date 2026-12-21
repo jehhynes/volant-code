@@ -100,6 +100,8 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
     installHooks: async () => null,
     instructions: { view: null },
     exportConversation: async () => [],
+    subagents: async () => [],
+    subagentConversation: async () => ({ error: 'No such subagent.' }),
     contextWindow: async () => null,
     titles: { title: () => null },
     ...(modes.run === 'switch' || calls.restarts === true

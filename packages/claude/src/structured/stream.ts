@@ -2,6 +2,7 @@ import type { Ignored } from '@volant/core/shapes';
 import type { LiveState } from '@volant/domain/contract/harness';
 import type { PermissionEnd } from '@volant/domain/contract/permission';
 import { redactCredentials } from '@volant/domain/reports/credential';
+import type { ClaudeRunning } from '../transcript/subagents.js';
 import { RATE_LIMITED } from '../usage/limit.js';
 import { PERMISSION_PROMPT } from '../view.js';
 
@@ -231,6 +232,8 @@ export class StreamReader {
   state: { state: LiveState; detail: string | null } | null = null;
   /** The kinds of the background tasks the last `background_tasks_changed` listed. */
   background: string[] = [];
+  /** The task IDs of the background subagents the last `background_tasks_changed` listed. */
+  #backgroundAgents = new Set<string>();
   /** `session_crons` from the latest `initialize` answer. */
   crons = 0;
   pid: number | null = null;
@@ -658,6 +661,7 @@ export class StreamReader {
       case 'background_tasks_changed':
         // A level signal: the set is replaced on each event (D4).
         this.background = Array.isArray(line['tasks']) ? line['tasks'].map((task) => taskKind(object(task)['task_type'])) : [];
+        this.#backgroundAgents = new Set((Array.isArray(line['tasks']) ? line['tasks'] : []).map(object).flatMap((task) => (taskKind(task['task_type']) === 'subagent' && typeof task['task_id'] === 'string' ? [task['task_id']] : [])));
         break;
     }
   }
@@ -844,6 +848,11 @@ export class StreamReader {
 
     request.ended = true;
     changes.push({ type: 'ended', requestId: request.requestId, end });
+  }
+
+  /** The subagents the leg shows working: its background subagents, and its Agent calls not yet answered. */
+  runningAgents(): ClaudeRunning {
+    return { tasks: this.#backgroundAgents, agentCalls: new Set([...this.#tools].flatMap(([id, tool]) => (tool.name === 'Agent' || tool.name === 'Task' ? [id] : []))), recent: null };
   }
 
   /** A subagent's task: its label from the Agent call that started it, by the call's `subagent_type`. */

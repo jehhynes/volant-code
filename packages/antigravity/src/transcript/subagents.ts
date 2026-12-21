@@ -1,13 +1,13 @@
 // A session's Antigravity subagents (AG37): listed from the `invoke_subagent` calls in its conversation's transcript, each paired with the
 // "Created the following subagent" step that names the subagent's own conversation, and read from that conversation's transcript.
-import { createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { TranscriptFile } from '@volant/core/transcript/jsonlFile';
 import type { TranscriptCursor } from '@volant/core/transcript/jsonlFile';
 import { toolError } from '@volant/domain/conversation/handoff';
 import type { CarriedEntry } from '@volant/domain/conversation/handoff';
 import { isSubagentId } from '@volant/domain/conversation/subagents';
-import type { Subagent, SubagentConversation } from '@volant/domain/conversation/subagents';
+import type { Subagent, SubagentRead } from '@volant/domain/conversation/subagents';
 import type { Session } from '@volant/domain/model';
 import { callLine, parseStep, stepItem } from './steps.js';
 import type { Step } from './steps.js';
@@ -44,6 +44,8 @@ class TranscriptIndex {
   /** The read in flight, which a read that comes meanwhile waits for before it reads what was appended since. */
   #reading: Promise<void> = Promise.resolve();
   #idle: ReturnType<typeof setTimeout> | null = null;
+  /** Made with the index and again when the file was replaced, so a reader of its entries knows to start over. */
+  identity = randomUUID();
 
   constructor(
     path: string,
@@ -52,7 +54,10 @@ class TranscriptIndex {
     this.#file = new TranscriptFile(path);
     this.#cursor = this.#file.cursor({ at: 0 }, (lines, restarted) => {
       // A replaced file starts the index again: what came from the old file is dropped.
-      if (restarted) this.#steps = new Map();
+      if (restarted) {
+        this.#steps = new Map();
+        this.identity = randomUUID();
+      }
 
       for (const line of lines) {
         const step = parseStep(line.json);
@@ -125,13 +130,6 @@ class TranscriptIndex {
   }
 }
 
-/** A subagent with what its conversation's reads need: its prompt and its own transcript's index. */
-interface Listed {
-  subagent: Subagent;
-  prompt: string;
-  own: TranscriptIndex | null;
-}
-
 /**
  * A session's subagents and their conversations, read from `agy`'s transcripts, which `path` finds by conversation. Each transcript is read
  * incrementally, a batch at a time, by an index dropped 10 minutes after its last read and on `close`.
@@ -171,8 +169,8 @@ export class AgySubagents {
    * The subagents of `conversation` and of each of them in turn, oldest first. A subagent is `running` while the launch's hooks show it working
    * (`running`), `finished` once its parent holds its message and its own turn ended, else `unknown`.
    */
-  async #list(conversation: string, running: ReadonlySet<string>): Promise<Listed[]> {
-    const listed: Listed[] = [];
+  async #list(conversation: string, running: ReadonlySet<string>): Promise<Array<{ subagent: Subagent; prompt: string }>> {
+    const listed: Array<{ subagent: Subagent; prompt: string }> = [];
     const seen = new Set<string>([conversation]);
     const visit = async (index: TranscriptIndex, parentId: string | null): Promise<void> => {
       const senders = index.senders();
@@ -185,7 +183,7 @@ export class AgySubagents {
         const own = await this.#index(made.id);
         const state = running.has(made.id) ? 'running' : senders.has(made.id) && own?.ended() === true ? 'finished' : 'unknown';
 
-        listed.push({ subagent: { id: made.id, label: made.role, task: made.typeName, parent: parentId, startedAt: made.at, state }, prompt: made.prompt, own });
+        listed.push({ subagent: { id: made.id, label: made.role, task: made.typeName, parent: parentId, startedAt: made.at, state }, prompt: made.prompt });
         if (own !== null) await visit(own, made.id);
       }
     };
@@ -207,11 +205,11 @@ export class AgySubagents {
     }
   }
 
-  /** One of the session's subagents now, with its conversation from its index's steps unless its transcript still matches `since`. */
-  async conversation(session: Pick<Session, 'nativeSessionId'>, id: string, since: string | null, running: ReadonlySet<string>): Promise<SubagentConversation | { error: string }> {
+  /** One of the session's subagents now, with its whole conversation from its index's steps, read only past what the index already read. */
+  async conversation(session: Pick<Session, 'nativeSessionId'>, id: string, running: ReadonlySet<string>): Promise<SubagentRead | { error: string }> {
     if (!isSubagentId(id) || session.nativeSessionId === null) return { error: `No subagent ${String(id).slice(0, 128)} in this session.` };
 
-    let listed: Listed | undefined;
+    let listed: { subagent: Subagent; prompt: string } | undefined;
 
     try {
       listed = (await this.#list(session.nativeSessionId, running)).find((one) => one.subagent.id === id);
@@ -221,12 +219,12 @@ export class AgySubagents {
 
     if (listed === undefined) return { error: `No subagent ${id} in this session.` };
 
-    const entries: CarriedEntry[] = listed.own === null ? (listed.prompt === '' ? [] : [{ role: 'user', text: listed.prompt }]) : subagentEntries(listed.own.steps, listed.prompt);
-    // The digest of what the index read, the parent's prompt included, never a later look at the file: a step written during the read shows on
-    // the next read, and a replaced transcript changes it whatever the index's own state.
-    const revision = createHash('sha256').update(JSON.stringify(entries)).digest('base64url').slice(0, 22);
+    // Null while its transcript is not written yet: its prompt alone, under an identity its first read replaces.
+    const own = await this.#index(id);
 
-    return since === revision ? { subagent: listed.subagent, revision } : { subagent: listed.subagent, revision, entries };
+    return own === null
+      ? { subagent: listed.subagent, identity: 'unwritten', entries: listed.prompt === '' ? [] : [{ role: 'user', text: listed.prompt }] }
+      : { subagent: listed.subagent, identity: own.identity, entries: subagentEntries(own.steps, listed.prompt) };
   }
 
   close(): void {

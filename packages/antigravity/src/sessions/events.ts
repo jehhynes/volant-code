@@ -2,6 +2,7 @@ import { TranscriptFile } from '@volant/core/transcript/jsonlFile';
 import type { TranscriptCursor } from '@volant/core/transcript/jsonlFile';
 import { backgroundDetail } from '@volant/domain/list/group';
 import type { LiveState } from '@volant/domain/contract/harness';
+import type { Session } from '@volant/domain/model';
 
 /** One line the hook script appends to a launch's event log. */
 export interface HookEvent {
@@ -149,4 +150,14 @@ export class LaunchLog {
   close(): void {
     this.#cursor.close();
   }
+}
+
+/**
+ * The subagents a session's current launch shows working: those its hooks saw start and not yet end with their final `Stop` (AG26). None while
+ * the session is not running or waiting, as an idle, failed or ended one, or has no launch.
+ */
+export function runningSubagents(session: Pick<Session, 'state' | 'launchId'>, hooksOf: (launchId: string) => LaunchHooks): ReadonlySet<string> {
+  if ((session.state !== 'running' && session.state !== 'waiting') || session.launchId == null) return new Set();
+
+  return new Set([...hooksOf(session.launchId).subagents].flatMap(([id, one]) => (one.ended ? [] : [id])));
 }
