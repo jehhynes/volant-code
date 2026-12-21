@@ -42,8 +42,11 @@ export function createPermissionLog(volantFolder: string, launch: string): void 
   writeFileSync(permissionLogPath(volantFolder, launch), `${JSON.stringify({ e: 'notes' })}\n`, { flag: 'a' });
 }
 
+/** The per-launch files a terminal launch's hooks append to: its permission log and its tools log (terminal/tools.ts). */
+const LAUNCH_LOGS = ['.permissions.jsonl', '.tools.jsonl'];
+
 /**
- * Deletes the permission logs of launches no active session runs, last written more than `PERMISSION_LOG_KEEP_MS` before `now`, so a log created
+ * Deletes the permission and tools logs of launches no active session runs, last written more than `PERMISSION_LOG_KEEP_MS` before `now`, so a log created
  * for a launch the store does not record yet is kept. Returns how many it deleted and how many it could not.
  */
 export function prunePermissionLogs(volantFolder: string, running: ReadonlySet<string>, now: number): { removed: number; failed: number } {
@@ -52,7 +55,7 @@ export function prunePermissionLogs(volantFolder: string, running: ReadonlySet<s
   let files: string[];
 
   try {
-    files = readdirSync(dir).filter((file) => file.endsWith('.permissions.jsonl'));
+    files = readdirSync(dir).filter((file) => LAUNCH_LOGS.some((suffix) => file.endsWith(suffix)));
   } catch {
     return result;
   }
@@ -61,7 +64,9 @@ export function prunePermissionLogs(volantFolder: string, running: ReadonlySet<s
     try {
       const stat = statSync(join(dir, file), { throwIfNoEntry: false });
 
-      if (stat === undefined || running.has(file.slice(0, -'.permissions.jsonl'.length)) || now - stat.mtimeMs <= PERMISSION_LOG_KEEP_MS) {
+      const launch = file.slice(0, -LAUNCH_LOGS.find((suffix) => file.endsWith(suffix))!.length);
+
+      if (stat === undefined || running.has(launch) || now - stat.mtimeMs <= PERMISSION_LOG_KEEP_MS) {
         continue;
       }
 

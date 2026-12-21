@@ -78,7 +78,7 @@ export class MarkerWatch {
     const logs = prunePermissionLogs(this.ports.volantFolder, this.ports.launches(), Date.now());
 
     if (logs.removed > 0 || logs.failed > 0) {
-      this.ports.log(`removed ${logs.removed} permission logs of launches that no longer run${logs.failed > 0 ? `; ${logs.failed} could not be removed` : ''}`);
+      this.ports.log(`removed ${logs.removed} permission and tools logs of launches that no longer run${logs.failed > 0 ? `; ${logs.failed} could not be removed` : ''}`);
     }
   }
 

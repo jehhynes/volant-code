@@ -6,8 +6,10 @@ import { isSessionName } from '@volant/domain/transitions/sessionStart';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session, Ticket, WorkItem } from '@volant/domain/model';
-import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, ModelSwitch, ModelSwitching, PermissionRequests, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, ModelSwitch, ModelSwitching, PermissionRequests, ReadHeldScreen, RecordCall, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { TerminalPermissions } from '../terminal/permissions.js';
+import type { TerminalTools } from '../terminal/tools.js';
+import { recordCalls } from '../transcript/tools.js';
 import type { ContextDetails, ContextView, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import { interruptTurn, joinMessages, SessionInput, stepsText, terminalText } from '../terminal/input.js';
 import type { InputSteps, InterruptIo } from '../terminal/input.js';
@@ -95,6 +97,8 @@ export interface ClaudeConversationDeps {
   structured?: { sessions: StructuredSessions; input: StructuredInput };
   /** Terminal launches' permission requests (design §5), whose ends it notes through `permissionEnded`. */
   terminalPermissions?: TerminalPermissions;
+  /** Terminal launches' running tool calls, from their tools logs. */
+  terminalTools?: Pick<TerminalTools, 'read' | 'activity' | 'forget'>;
   permissionEnded?: ConversationPorts['permissionEnded'];
   /** A switch of a session's model or effort that Claude took: the server records it. */
   modelSwitched?: ConversationPorts['modelSwitched'];
@@ -216,9 +220,19 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     if (superseded === null) this.deps.permissionEnded?.(session.id, card!, { how: 'answered', kind, from });
     this.deps.viewChanged?.();
   }
-  /** What a structured leg's running turn does now, from the stream of the session's current launch: the tool it runs. */
+  /**
+   * What the session's running turn does now: the tool calls it runs, from a structured leg's stream or a terminal launch's tools log, for its
+   * current launch.
+   */
   activity(session: Session): string | null {
-    return this.deps.structured === undefined || !isStructured(session) ? null : this.deps.structured.sessions.activity(session.id, session.launchId ?? null);
+    if (isStructured(session)) return this.deps.structured === undefined ? null : this.deps.structured.sessions.activity(session.id, session.launchId ?? null);
+    return isHeld(session) && session.launchId != null ? (this.deps.terminalTools?.activity(session.id, session.launchId) ?? null) : null;
+  }
+  /** The session's tool calls, read from the transcript of its current Claude session ID; null while it has none. */
+  async toolCalls(session: Session): Promise<RecordCall[] | null> {
+    const file = this.#transcript(session);
+
+    return file === null ? null : recordCalls(file.path);
   }
   async answer(session: Session, id: string, answer: unknown): Promise<void> {
     if (this.deps.structured === undefined || !isStructured(session)) throw new Error('Answer it in the terminal.');
@@ -656,6 +670,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     this.#commands.delete(id);
     this.#contexts.get(id)?.close();
     this.#contexts.delete(id);
+    this.deps.terminalTools?.forget(id);
   }
 
   async #read(session: Session): Promise<void> {
@@ -687,6 +702,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     await this.#readAll(reader, session);
     if (this.#closed || this.#readers.get(session.id) !== reader) return;
     reader.conversation.tick(busy);
+    if (!isStructured(session) && session.launchId != null && this.deps.terminalTools?.read(session.id, session.launchId) === true) this.deps.viewChanged?.();
   }
 
   #input(session: Session): SessionInput {

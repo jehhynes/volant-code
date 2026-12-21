@@ -1,5 +1,5 @@
 import { PIPELESS } from './pipeless.js';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,6 +30,9 @@ import { sessionContract } from '@volant/domain/settings/template';
 import { reportTools } from '@volant/domain/reports/reports';
 import { heldRecord } from '../record.js';
 import { artifactsDir } from '@volant/core/folders/paths';
+import { toolHookSettings } from '../../hooks/hooks.js';
+import { toolsLogPath } from '../../terminal/tools.js';
+import { structuredResumeArgs, structuredStartArgs } from '../../structured/args.js';
 
 const fixture = (name: string): { head: string; text: string } => JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'codemode', `${name}.json`), 'utf8')) as { head: string; text: string };
 const ON = fixture('on');
@@ -450,6 +453,32 @@ describe('CodeModeRunner.start', () => {
     expect(issued).toEqual([`vc-1 ${LAUNCH}→${LAUNCH}`]);
     expect(made).toEqual([join('D:/work', '.wip', 'artifacts', 'w1')]);
     expect(holder.killed).toEqual([]);
+  });
+
+  it('starts and resumes a terminal leg with its own tool hook entries in --settings, beside the global ones, and creates its tools log', async () => {
+    const hooks = toolHookSettings('C:/node/node.exe', `${volantFolder.replaceAll('\\', '/')}/hook.mjs`);
+    const settingsOf = (args: readonly string[]) => JSON.parse(args[args.indexOf('--settings') + 1]!) as Record<string, unknown>;
+
+    holder.screens.set('vc-1', ON);
+    marker(NATIVE, { event: 'UserPromptSubmit', launch: LAUNCH });
+    await runner({ nodePath: () => 'C:/node/node.exe' }).start(ACTION);
+    await runner({ nodePath: () => 'C:/node/node.exe' }).resumeHeld(session(), 'auto', 'label', 'l2', 'C');
+    await runner({ nodePath: () => 'C:/node/node.exe' }).resumeHeld(session({ harnessRecord: heldRecord(false) }), 'auto', 'label', 'l3', 'C');
+
+    expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs({ ...ACTION, artifacts: W1 }, NATIVE, true, hooks));
+    expect(holder.spawned[1]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', 'C', W1, true, null, null, hooks));
+    expect(holder.spawned.map((one) => settingsOf(one.args)['hooks'])).toEqual([hooks, hooks, hooks]);
+    expect(settingsOf(holder.spawned[0]!.args)).toMatchObject({ viewMode: 'focus', env: { CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' } });
+    expect(hooks['PreToolUse']).toEqual([{ matcher: '*', hooks: [{ type: 'command', command: 'C:/node/node.exe', args: [`${volantFolder.replaceAll('\\', '/')}/hook.mjs`, 'tools'], async: true, timeout: 5 }] }]);
+    expect(Object.keys(hooks)).toEqual(['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionDenied', 'PostToolBatch', 'UserPromptSubmit', 'Stop', 'StopFailure']);
+    expect([LAUNCH, 'l2', 'l3'].map((launch) => existsSync(toolsLogPath(volantFolder, launch)))).toEqual([true, true, true]);
+  });
+
+  it('gives a structured leg no tool hook entries, since its stream shows its calls', () => {
+    const settings = structuredStartArgs({ kind: 'task', permissionMode: 'auto', name: '', model: null, contract: 'C' }, NATIVE, true);
+
+    expect(JSON.parse(settings.at(-1)!)).not.toHaveProperty('hooks');
+    expect(JSON.parse(structuredResumeArgs('task', NATIVE, 'auto', 'C', null, true).at(-1)!)).not.toHaveProperty('hooks');
   });
 
   it('makes no artifact folder and sets no CLAUDE_ARTIFACTS_DIR while none is set', async () => {

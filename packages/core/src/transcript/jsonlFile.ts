@@ -194,19 +194,20 @@ export class TranscriptFile {
 
   /**
    * Reads the cursors of `scope` to the file's end, a batch at a time, letting other work run between batches. A cursor whose consumer throws
-   * reads no further in this read, so it holds up no other; the first error is thrown at the end.
+   * reads no further in this read, so it holds up no other; the first error is thrown at the end. A file that cannot be opened reads nothing;
+   * with `strict`, one that exists but cannot be opened for now, as when another process holds it, throws the open error.
    */
-  async read(scope?: CursorScope): Promise<void> {
+  async read(scope?: CursorScope, { strict = false }: { strict?: boolean } = {}): Promise<void> {
     const failed = new Map<Cursor, unknown>();
 
-    while (this.#batch(scope, failed)) {
+    while (this.#batch(scope, failed, strict)) {
       await new Promise<void>((resolve) => setImmediate(resolve));
     }
 
     throwFailed(scope, failed);
   }
 
-  #batch(scope: CursorScope, failed: Map<Cursor, unknown>): boolean {
+  #batch(scope: CursorScope, failed: Map<Cursor, unknown>, strict = false): boolean {
     const chosen = scope === undefined ? null : new Set<TranscriptCursor>(Array.isArray(scope) ? (scope as readonly TranscriptCursor[]) : [scope as TranscriptCursor]);
     const hand = (cursor: Cursor, lines: readonly TranscriptLine[], offset: number): void => {
       try {
@@ -221,7 +222,8 @@ export class TranscriptFile {
 
     try {
       fd = openSync(this.path, 'r');
-    } catch {
+    } catch (error) {
+      if (strict && (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       return false;
     }
 

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@volant/domain/model';
 import type { Marker } from '../../hooks/hooks.js';
 import { PERMISSION_PROMPT } from '../../view.js';
+import { createToolsLog, toolsLogPath } from '../tools.js';
 import { LEFT_MS, PERMISSION_LOG_KEEP_MS, TerminalPermissions, UNSEEN_MS, createPermissionLog, identifies, launchPermissions, permissionLogPath, permissionState, prunePermissionLogs, shows } from '../permissions.js';
 import type { TrackedRequest } from '../permissions.js';
 import { readDialog } from '../prompt.js';
@@ -350,17 +351,20 @@ describe('TerminalPermissions', () => {
 });
 
 describe('prunePermissionLogs', () => {
-  it('deletes the hour-old logs of launches no active session runs', () => {
+  it('deletes the hour-old permission and tools logs of launches no active session runs', () => {
     const folder = mkdtempSync(join(tmpdir(), 'volant-permissions-'));
     const old = (Date.now() - PERMISSION_LOG_KEEP_MS - 60_000) / 1000;
 
     folders.push(folder);
-    for (const launch of ['running', 'ended', 'fresh']) createPermissionLog(folder, launch);
-    utimesSync(permissionLogPath(folder, 'running'), old, old);
-    utimesSync(permissionLogPath(folder, 'ended'), old, old);
+    for (const launch of ['running', 'ended', 'fresh']) {
+      createPermissionLog(folder, launch);
+      createToolsLog(folder, launch);
+    }
+    for (const path of [permissionLogPath, toolsLogPath].flatMap((of) => ['running', 'ended'].map((launch) => of(folder, launch)))) utimesSync(path, old, old);
 
-    expect(prunePermissionLogs(folder, new Set(['running']), Date.now())).toEqual({ removed: 1, failed: 0 });
+    expect(prunePermissionLogs(folder, new Set(['running']), Date.now())).toEqual({ removed: 2, failed: 0 });
     expect(['running', 'ended', 'fresh'].map((launch) => existsSync(permissionLogPath(folder, launch)))).toEqual([true, false, true]);
+    expect(['running', 'ended', 'fresh'].map((launch) => existsSync(toolsLogPath(folder, launch)))).toEqual([true, false, true]);
   });
 });
 

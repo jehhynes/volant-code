@@ -125,7 +125,7 @@ describe("the watch over the hooks' activity markers", () => {
 
     expect(existsSync(join(dir, 'activity', 'L1.permissions.jsonl'))).toBe(false);
     expect(existsSync(join(dir, 'activity', 'L2.permissions.jsonl'))).toBe(true);
-    expect(ports.log).toHaveBeenCalledWith('removed 1 permission logs of launches that no longer run');
+    expect(ports.log).toHaveBeenCalledWith('removed 1 permission and tools logs of launches that no longer run');
   });
 
   it('logs markers it could not delete', () => {

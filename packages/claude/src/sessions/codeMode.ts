@@ -11,10 +11,11 @@ import { HolderError, processSystem } from '@volant/holder';
 import type { ProcessSystem } from '@volant/holder';
 import type { HolderAccess, HolderLookup, ProcessRow, SessionEntry, TerminalOwner } from '@volant/holder';
 import { heldActivity, stopHeld } from '@volant/core/sessions/heldHost';
-import { markerState } from '../hooks/hooks.js';
+import { markerState, toolHookSettings } from '../hooks/hooks.js';
 import type { Marker } from '../hooks/hooks.js';
-import { readMarkers } from '../hooks/install.js';
+import { readMarkers, scriptPaths } from '../hooks/install.js';
 import { createPermissionLog } from '../terminal/permissions.js';
+import { createToolsLog } from '../terminal/tools.js';
 import type { TerminalPermissions } from '../terminal/permissions.js';
 import { CLAUDE_NOT_FOUND, failureOf } from '../exec.js';
 import { conversationRules } from './conversationRules.js';
@@ -126,23 +127,27 @@ export const NO_ASK_TOOL = ['--disallowedTools', 'AskUserQuestion'];
  * while the page shows every message. A held session without Code Mode
  * keeps the operator's API settings, gateway and credentials included. Code Mode's variable goes in the env block too: `claude -p` turns Code
  * Mode on only from there, and a Code Mode session resumed without it leaves Code Mode for good (research M, Claude Code 2.1.345), so every leg
- * of either mode passes it.
+ * of either mode passes it. A terminal leg adds `hooks`, its own tool hook entries (`toolHookSettings`), which run beside the global ones.
  */
-export function codeModeSettings(codeMode = true, terminal = true): string {
-  const view = terminal ? { viewMode: 'focus', tui: 'default' } : {};
+export function codeModeSettings(codeMode = true, terminal = true, hooks: ToolHooks | null = null): string {
+  const view = { ...(terminal ? { viewMode: 'focus', tui: 'default' } : {}), ...(hooks === null ? {} : { hooks }) };
 
   return JSON.stringify(codeMode ? { env: { ANTHROPIC_BASE_URL: DIRECT_API, ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_CUSTOM_HEADERS: '', [CODE_MODE_VARIABLE]: '1' }, ...view } : view);
 }
 
+/** A terminal leg's own tool hook entries for its `--settings` (`toolHookSettings`). */
+export type ToolHooks = ReturnType<typeof toolHookSettings>;
+
 /**
  * An interactive `claude` with a known session ID; the prompt is one argument and runs as the first turn. An empty prompt is left
  * out, so the session waits for the operator's first message. `codeMode` false starts it without Code Mode, with the operator's
- * own API settings.
+ * own API settings. `hooks`: its tool hook entries.
  */
 export function codeModeStartArgs(
   action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract' | 'prompt'> & { effort?: string | null; artifacts?: string | null },
   nativeSessionId: string,
   codeMode = true,
+  hooks: ToolHooks | null = null,
 ): string[] {
   return [
     '--session-id',
@@ -156,7 +161,7 @@ export function codeModeStartArgs(
     codeModePrompt(action.contract, action.artifacts ?? null),
     ...NO_ASK_TOOL,
     '--settings',
-    codeModeSettings(codeMode),
+    codeModeSettings(codeMode, true, hooks),
     ...(action.prompt === '' ? [] : [action.prompt]),
   ];
 }
@@ -181,7 +186,7 @@ export function resumeModel(session: Pick<Session, 'launched'>): string | null {
  * (docs/research/claude-code.md M205). It passes the model and effort the session recorded
  * (`resumeModel`), which Claude takes from each process's flags. `codeMode` false resumes one that ran without Code Mode.
  */
-export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, contract: string, artifacts: string | null, codeMode = true, effort: string | null = null, model: string | null = null): string[] {
+export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, contract: string, artifacts: string | null, codeMode = true, effort: string | null = null, model: string | null = null, hooks: ToolHooks | null = null): string[] {
   return [
     '--resume',
     nativeSessionId,
@@ -193,7 +198,7 @@ export function codeModeResumeArgs(nativeSessionId: string, permissionMode: Perm
     codeModePrompt(contract, artifacts),
     ...NO_ASK_TOOL,
     '--settings',
-    codeModeSettings(codeMode),
+    codeModeSettings(codeMode, true, hooks),
   ];
 }
 
@@ -307,6 +312,8 @@ export interface CodeModeRunnerDeps {
   workItemKey?(workItemId: number): string | null;
   /** Issues each spawn's report credential. */
   credentials: Pick<CredentialPort, 'issue'>;
+  /** The Node.js the hooks run (`sessions.nodePath`), which a terminal leg's own tool hook entries name; with none, a terminal leg has none. */
+  nodePath?(): string;
 }
 
 /** Kills a session under `launch`, so a later launch is left running, returning what to add to a failure's message when that fails too, since Claude may still run. */
@@ -383,7 +390,7 @@ export class CodeModeRunner implements SessionRunner {
     const launchId = action.launchId ?? this.newId();
     const codeMode = heldOf(action)?.codeMode !== false;
     const artifacts = this.artifactsDir(action.cwd, action.workItemId);
-    const args = codeModeStartArgs({ ...action, artifacts }, nativeSessionId, codeMode);
+    const args = codeModeStartArgs({ ...action, artifacts }, nativeSessionId, codeMode, this.toolHooks());
     const owner = this.owner(action.sessionId, action.workItemId, nativeSessionId);
     const spawned = await this.spawn(owner, `${action.name} ${nativeSessionId}`, args, action.cwd, { launchId, expected: launchId }, artifacts, codeMode);
     // The process may run, so the start stays unconfirmed until the server's next check with the holder (reconcile).
@@ -424,8 +431,8 @@ export class CodeModeRunner implements SessionRunner {
     const again = fresh !== undefined && this.deps.transcriptExists?.(session.cwd, session.nativeSessionId) === false;
     const codeMode = heldOf(session)?.codeMode !== false;
     const args = again
-      ? codeModeStartArgs({ permissionMode, name: fresh.name, model: resumeModel(session), effort: session.effort ?? null, contract, prompt: '', artifacts }, session.nativeSessionId, codeMode)
-      : codeModeResumeArgs(session.nativeSessionId, permissionMode, contract, artifacts, codeMode, session.effort ?? null, resumeModel(session));
+      ? codeModeStartArgs({ permissionMode, name: fresh.name, model: resumeModel(session), effort: session.effort ?? null, contract, prompt: '', artifacts }, session.nativeSessionId, codeMode, this.toolHooks())
+      : codeModeResumeArgs(session.nativeSessionId, permissionMode, contract, artifacts, codeMode, session.effort ?? null, resumeModel(session), this.toolHooks());
     const spawned = await this.spawn(this.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, { launchId, expected: session.launchId ?? null }, artifacts, codeMode);
 
     if ('error' in spawned) {
@@ -433,6 +440,11 @@ export class CodeModeRunner implements SessionRunner {
     }
 
     return { launchId };
+  }
+
+  /** A terminal leg's own tool hook entries, which write its tools log; null without `nodePath`. */
+  toolHooks(): ToolHooks | null {
+    return this.deps.nodePath === undefined ? null : toolHookSettings(this.deps.nodePath(), scriptPaths(this.deps.volantFolder).hookPath);
   }
 
   /** A work item's artifact folder for a session in `cwd`; null with none set. */
@@ -473,13 +485,15 @@ export class CodeModeRunner implements SessionRunner {
       (this.deps.makeArtifactsDir ?? makeArtifactsDir)(artifacts);
     }
 
-    // A terminal launch's permission log exists before its first hook, which only appends to one that does; a launch without it keeps the
-    // marker's state rule.
+    // A terminal launch's permission and tools logs exist before its first hook, which only appends to one that does; a launch without a
+    // permission log keeps the marker's state rule, and one without a tools log shows no running calls.
     if (io === 'pty') {
-      try {
-        createPermissionLog(this.deps.volantFolder, launchId);
-      } catch {
-        // The launch runs without one.
+      for (const create of [createPermissionLog, createToolsLog]) {
+        try {
+          create(this.deps.volantFolder, launchId);
+        } catch {
+          // The launch runs without it.
+        }
       }
     }
 

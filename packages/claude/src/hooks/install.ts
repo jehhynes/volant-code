@@ -52,7 +52,7 @@ type Log = (line: string, level?: LogLevel) => void;
  * The paths of a Volant Code folder's hook scripts as its entries name them, with forward slashes: the activity writer, and the contract hook
  * whose entry earlier builds added, which an install removes.
  */
-function scriptPaths(volantFolder: string): { hookPath: string; contractPath: string } {
+export function scriptPaths(volantFolder: string): { hookPath: string; contractPath: string } {
   return { hookPath: join(volantFolder, 'hook.mjs').replaceAll('\\', '/'), contractPath: join(volantFolder, 'contract.mjs').replaceAll('\\', '/') };
 }
 

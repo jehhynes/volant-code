@@ -1,9 +1,24 @@
 import { appendFileSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TranscriptFile, TranscriptLine } from '../jsonlFile.js';
 import type { CursorStart, TranscriptCursor } from '../jsonlFile.js';
+
+/** A path whose opens fail as a file another process holds does on Windows. */
+const busy = vi.hoisted(() => ({ path: null as string | null }));
+
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>();
+
+  return {
+    ...fs,
+    openSync: (...args: Parameters<typeof fs.openSync>) => {
+      if (busy.path !== null && String(args[0]) === busy.path) throw Object.assign(new Error(`EBUSY: resource busy or locked, open '${busy.path}'`), { code: 'EBUSY' });
+      return fs.openSync(...args);
+    },
+  };
+});
 
 let dir: string;
 let path: string;
@@ -13,7 +28,10 @@ beforeEach(() => {
   path = join(dir, 't.jsonl');
 });
 
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => {
+  busy.path = null;
+  rmSync(dir, { recursive: true, force: true });
+});
 
 /** A cursor that keeps what it is handed: each batch's line texts, whether it restarted, and the offset it goes on from. */
 function follow(file: TranscriptFile, start: CursorStart) {
@@ -316,6 +334,22 @@ describe('TranscriptFile', () => {
     await file.read();
     expect(texts()).toEqual([]);
     expect([file.size(), file.end(), file.lines(0, 100), file.tail(100)]).toEqual([0, 0, [], []]);
+  });
+
+  it('reads nothing from a file it cannot open, and throws the open error instead when asked to be strict, though not for a missing file', async () => {
+    writeFileSync(path, 'one\n');
+    const file = new TranscriptFile(path);
+    const { cursor, texts } = follow(file, { at: 0 });
+
+    busy.path = path;
+    await file.read(cursor);
+    expect(texts()).toEqual([]);
+    await expect(file.read(cursor, { strict: true })).rejects.toThrow('EBUSY');
+
+    busy.path = null;
+    await file.read(cursor, { strict: true });
+    expect(texts()).toEqual(['one']);
+    await new TranscriptFile(join(dir, 'missing.jsonl')).read(undefined, { strict: true });
   });
 
   it('reads the whole lines of a range, leaving out a line the range cuts, and the whole lines of its tail', () => {

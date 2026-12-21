@@ -46,6 +46,7 @@ import { ClaudeRunner } from './structured/dispatch.js';
 import { ClaudeSwitch } from './structured/switch.js';
 import { readTranscriptLimit } from './usage/limit.js';
 import { TerminalPermissions } from './terminal/permissions.js';
+import { TerminalTools } from './terminal/tools.js';
 import type { SessionMode } from '@volant/domain/model';
 
 /** The path of resources/claude-logo.svg in the Claude Code VS Code extension (anthropic.claude-code 2.1.329). */
@@ -190,6 +191,8 @@ export function claudeHarness(deps: {
         ? streams.runningAgents(session.id, session.launchId ?? null)
         : { tasks: permissions.backgroundAgents(session), agentCalls: new Set(), recent: session.state === 'idle' ? null : (session.turnAt ?? session.stateAt) };
   const permissions = new TerminalPermissions({ volantFolder: holder.volantFolder, session: deps.stops.session, screen: deps.signals.screen, now: holder.now, changed: () => signals.read() });
+  // The running tool calls of terminal launches, from their tools logs.
+  const tools = new TerminalTools(holder.volantFolder);
   // The end of each running session's transcript, read again only once it grew.
   const interrupts = new Map<string, { size: string; at: number | null }>();
   const interrupted = (session: Session): number | null => {
@@ -207,7 +210,7 @@ export function claudeHarness(deps: {
     interrupts.set(session.id, { size, at });
     return at;
   };
-  const codeMode = new CodeModeRunner({ ...holder, transcriptExists, roster, structuredQuiet: (sessionId) => streams.quiet(sessionId), permissions, interruptedAt: interrupted, log: hooksLog });
+  const codeMode = new CodeModeRunner({ ...holder, nodePath, transcriptExists, roster, structuredQuiet: (sessionId) => streams.quiet(sessionId), permissions, interruptedAt: interrupted, log: hooksLog });
   const input = new StructuredInput({ sessions: streams, session: deps.stops.session, now: holder.now, log });
   const structuredRunner = new StructuredRunner({ held: codeMode, sessions: streams, holder: holder.holder, roster, transcriptExists, transcriptHas, newId: () => randomUUID(), log });
   const runner = new ClaudeRunner(heldRunner ?? codeMode, { runner: structuredRunner, sessions: streams, input }, deps.stops.session, (sessions) => switches.recover(sessions), (sessionId) => switches.running(sessionId), (cwd, nativeSessionId) => transcriptDetails(transcripts.file(cwd, nativeSessionId)));
@@ -244,7 +247,7 @@ export function claudeHarness(deps: {
     oneShot: (input) => oneShot({ ...input, launch: deps.runners.launch(), settingsPath: deps.settingsPath }, deps.exec),
     prepare: claudeLaunch,
     conversation: ({ changed, ...ports }) => {
-      return new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, structured: { sessions: streams, input }, terminalPermissions: permissions }, changed);
+      return new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, structured: { sessions: streams, input }, terminalPermissions: permissions, terminalTools: tools }, changed);
     },
     switchMode: (action, settle, operation) => switches.switchMode(action, settle, operation),
     start: (action) => runner.start(action),

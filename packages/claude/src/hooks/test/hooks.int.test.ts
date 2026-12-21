@@ -3,7 +3,8 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HOOK_SOURCE } from '../hooks.js';
+import { HOOK_SOURCE, TOOL_INPUT_LIMIT } from '../hooks.js';
+import { TerminalTools } from '../../terminal/tools.js';
 
 /** The test's environment without the variables the hook reads, so a run inside a Volant Code session's terminal, which sets VOLANT_LAUNCH, gives the same result. */
 const HOOK_ENV: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'VOLANT_LAUNCH'));
@@ -20,8 +21,8 @@ describe('hook writer', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  function run(payload: unknown, env: NodeJS.ProcessEnv = HOOK_ENV): { status: number | null; stdout: string } {
-    const result = spawnSync(process.execPath, [join(dir, 'hook.mjs')], { input: typeof payload === 'string' ? payload : JSON.stringify(payload), encoding: 'utf8', env });
+  function run(payload: unknown, env: NodeJS.ProcessEnv = HOOK_ENV, args: string[] = []): { status: number | null; stdout: string } {
+    const result = spawnSync(process.execPath, [join(dir, 'hook.mjs'), ...args], { input: typeof payload === 'string' ? payload : JSON.stringify(payload), encoding: 'utf8', env });
 
     return { status: result.status, stdout: result.stdout };
   }
@@ -220,5 +221,87 @@ describe('hook writer', () => {
     expect(run('not json')).toEqual({ status: 0, stdout: '' });
     expect(run({ session_id: '../escape', hook_event_name: 'Stop' })).toEqual({ status: 0, stdout: '' });
     expect(existsSync(join(dir, 'escape.json'))).toBe(false);
+  });
+
+  describe("run by a launch's own tool entries", () => {
+    const held = { ...HOOK_ENV, VOLANT_LAUNCH: 'launch-1' };
+    const toolsLog = () => join(dir, 'activity', 'launch-1.tools.jsonl');
+    const toolLines = () => readFileSync(toolsLog(), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>);
+    const tools = (payload: Record<string, unknown>) => run({ session_id: 'abc-123', ...payload }, held, ['tools']);
+
+    beforeEach(() => {
+      mkdirSync(join(dir, 'activity'), { recursive: true });
+      writeFileSync(toolsLog(), '');
+      writeFileSync(permissionLog(), '');
+    });
+
+    it("appends the main agent's call starts and ends and its turns' starts and ends, and nothing else", () => {
+      expect(tools({ hook_event_name: 'UserPromptSubmit', prompt: 'go' })).toEqual({ status: 0, stdout: '' });
+      tools({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: 'toolu_cc_a', tool_input: { command: 'sleep 8; echo alpha', description: 'Wait', timeout: 9000 } });
+      // Code Mode hands a script's result back inside the turn.
+      tools({ hook_event_name: 'UserPromptSubmit', source: 'poll_event' });
+      tools({ hook_event_name: 'PreToolUse', tool_name: 'AskUserQuestion', tool_use_id: 'q1', tool_input: { questions: [] } });
+      tools({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: 'sub', agent_id: 'agent-1', tool_input: { command: 'ls' } });
+      tools({ hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_use_id: 'toolu_cc_a' });
+      tools({ hook_event_name: 'PermissionDenied', tool_name: 'Bash', tool_use_id: 'd1', tool_input: { command: 'rm x' } });
+      tools({ hook_event_name: 'PostToolBatch', tool_calls: [{ tool_name: 'Bash', tool_input: { command: 'rm y' }, tool_use_id: 'x1' }, { tool_name: 'Read', tool_input: {} }] });
+      tools({ hook_event_name: 'PostToolBatch', agent_id: 'agent-1', tool_calls: [{ tool_name: 'Bash', tool_input: { command: 'ls' }, tool_use_id: 'sub' }] });
+      tools({ hook_event_name: 'Notification', notification_type: 'permission_prompt' });
+      tools({ hook_event_name: 'StopFailure', error: 'server_error' });
+
+      const lines = toolLines();
+
+      expect(lines.every((line) => typeof line['at'] === 'number')).toBe(true);
+      expect(lines.map(({ at: _at, ...line }) => line)).toEqual([
+        { e: 'turn' },
+        { e: 'start', id: 'toolu_cc_a', tool: 'Bash', input: { command: 'sleep 8; echo alpha', description: 'Wait' } },
+        { e: 'end', id: 'toolu_cc_a' },
+        { e: 'end', id: 'd1' },
+        { e: 'batch', ids: ['x1'] },
+        { e: 'stop' },
+      ]);
+      // It writes no marker and no permission line, which the global entries write.
+      expect(existsSync(markerPath())).toBe(false);
+      expect(readFileSync(permissionLog(), 'utf8')).toBe('');
+    });
+
+    it("leaves a permission wait's marker as it is when a parallel call starts or ends", () => {
+      run({ session_id: 'abc-123', hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command: 'rm -rf build' } }, held);
+      const marker = readFileSync(markerPath(), 'utf8');
+      const permissions = readFileSync(permissionLog(), 'utf8');
+
+      tools({ hook_event_name: 'PreToolUse', tool_name: 'Read', tool_use_id: 'r1', tool_input: { file_path: 'D:/repo/notes.txt' } });
+      tools({ hook_event_name: 'PostToolUse', tool_name: 'Read', tool_use_id: 'r1' });
+
+      expect(readFileSync(markerPath(), 'utf8')).toBe(marker);
+      expect(readFileSync(permissionLog(), 'utf8')).toBe(permissions);
+      expect(toolLines().map((line) => line['e'])).toEqual(['start', 'end']);
+    });
+
+    it('shows a call whose end the log took before its start as not running, and the calls still running', () => {
+      tools({ hook_event_name: 'UserPromptSubmit', prompt: 'go' });
+      tools({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_use_id: 'b1' });
+      tools({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: 'b1', tool_input: { command: 'echo beta' } });
+      tools({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: 'a1', tool_input: { command: 'sleep 8; echo alpha' } });
+      tools({ hook_event_name: 'PreToolUse', tool_name: 'Grep', tool_use_id: 'g1', tool_input: { pattern: 'TODO' } });
+
+      expect(new TerminalTools(dir).activity('s1', 'launch-1')).toBe('Grep: TODO and 1 more');
+    });
+
+    it('keeps no input longer than its limit, and redacts a report credential in the label it gives', () => {
+      const credential = `vsc_${'A'.repeat(43)}`;
+
+      tools({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: 'long', tool_input: { command: `echo ${'x'.repeat(TOOL_INPUT_LIMIT)}` } });
+      tools({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: 'secret', tool_input: { command: `curl -H "X-Token: ${credential}" https://example.test` } });
+
+      expect(toolLines().map((line) => line['input'])).toEqual([null, { command: `curl -H "X-Token: ${credential}" https://example.test` }]);
+      expect(new TerminalTools(dir).activity('s1', 'launch-1')).toBe('Bash: curl -H "X-Token: vsc_[redacted]" https://example.test and 1 more');
+    });
+
+    it("writes nothing without the launch's tools log, as for a structured launch, and never creates it", () => {
+      rmSync(toolsLog());
+      expect(tools({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: 'b1', tool_input: { command: 'ls' } })).toEqual({ status: 0, stdout: '' });
+      expect(existsSync(toolsLog())).toBe(false);
+    });
   });
 });
