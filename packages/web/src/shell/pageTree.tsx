@@ -17,7 +17,7 @@ import type { CardLinks } from '../conversation/cardLinks.js';
 import { renderEndedNote } from '../conversation/composer.js';
 import type { EndedNoteActions } from '../conversation/composer.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
-import { ApprovalNote, HeaderActionsContext, renderHeader, renderNewSessionHead, renderPoolHead } from '../conversation/header.js';
+import { HeaderActionsContext, renderHeader, renderNewSessionHead, renderPoolHead } from '../conversation/header.js';
 import type { HeaderActions } from '../conversation/header.js';
 import { HOLD_WHY } from '../conversation/holdToTalk.js';
 import type { HoldToTalk } from '../conversation/holdToTalk.js';
@@ -303,11 +303,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     // An ended session's note sits just above the composer, with Resume, so it shows only where the composer does; the page resumes it in the
     // terminal holder, or a Codex thread in its daemon, without a terminal.
-    const ended = renderEndedNote(session.session(), resuming.resuming(), endedActions, scope?.earlier === true ? (scope.workItemId ?? null) : null, issue);
-    // On a phone Approve leaves the header for a note of its own, over the session's note (header.css).
-    const approval = isPhone() && selected !== null && scope?.earlier !== true && selected.workItemId === scope!.workItemId ? headControls(h(ApprovalNote, { row: selected, dot: link.dot() })) : null;
-
-    return createPortal(composer.draftNote() ?? (approval === null ? ended : h(Fragment, null, approval, ended)), hosts.note);
+    return createPortal(composer.draftNote() ?? renderEndedNote(session.session(), resuming.resuming(), endedActions, scope?.earlier === true ? (scope.workItemId ?? null) : null, issue), hosts.note);
   };
   /** Each pane host's occupant; each pane's Markdown output runs its links through the page and draws its diagrams (`MarkdownBody`). */
   const panesTree = (main: PaneShown | null, side: PaneShown | null): ComponentChild =>

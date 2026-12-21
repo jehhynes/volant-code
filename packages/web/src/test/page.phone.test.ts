@@ -216,11 +216,10 @@ describe('the page on a phone', () => {
   });
 
   it("shows the header's main control as its icon alone in the phone's layout, and the Actions menu starts with it whatever it is", () => {
-    // A 28 px fill in a 44 px target centered in the header, its label kept for a screen reader but not drawn; Approve alone leaves the header
-    // for the approval note.
+    // A 28 px fill in a 44 px target centered in the header, its label kept for a screen reader but not drawn; Approve shows there too.
     expect(css).toMatch(/:where\(html\.phone\) \.header > button\.row-main \{[^}]*width: var\(--vc-target, 44px\); height: var\(--vc-target, 44px\);/);
     expect(css).toContain(':where(html.phone) .header > button.row-main > .row-main-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }');
-    expect(css).toContain(':where(html.phone) .header > button.row-main[data-id="approve"] { display: none; }');
+    expect(css).not.toContain('button.row-main[data-id="approve"]');
     expect(css).not.toMatch(/button\.row-main \{[^}]*display: none/);
 
     for (const label of ['Approve', 'Mark done', 'Resume', 'Open in Claude', 'Answer in terminal']) {

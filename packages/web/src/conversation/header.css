@@ -20,11 +20,10 @@
 :where(html.phone) .header { padding: 0 calc(var(--vc-space) * 1.5);
   /* On a phone the main control is its icon alone, its label its tooltip and accessible name, so the title keeps the rest of the header: a
      28 px fill inside a 44 px target, the transparent border taking the difference; hover and a press set only the fill's color, so they keep
-     its shape. Approve is not in the header, but in the approval note above the composer and in Actions. */
+     its shape. */
   & > button.row-main { position: relative; justify-content: center; box-sizing: border-box; width: var(--vc-target, 44px); height: var(--vc-target, 44px); min-width: 0; min-height: 0; padding: 0; border: 8px solid transparent; background-clip: padding-box;
     &:active:not(:disabled) { background-color: var(--vc-button-hover); }
     & > .row-main-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    &[data-id="approve"] { display: none; }
   }
 }
 .actions-anchor { flex: none; }

@@ -18,7 +18,6 @@ import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { handlersContext } from '../shell/handlersContext.js';
 import { WorkTile } from '../list/workIcon.js';
 import { ChildSessionMark } from '../shell/childSessionMark.js';
-import { Note } from './note.js';
 
 /** The most links the menu lists by themselves; more go in its Open link submenu. */
 const MENU_LINKS = 2;
@@ -216,41 +215,6 @@ function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | nu
         }
       </MenuButton>
     </>
-  );
-}
-
-/**
- * The review note above the composer on a phone, where the header leaves Approve out (header.css): while the work item waits for review (its
- * mark), the review's summary as line 3 shows it (else the mark's words), Open report when it has a draft, and Approve when the review has a
- * prompt, which Actions also holds; the buttons wait, as the menu's do, while a row action runs or the page is offline. Null otherwise.
- */
-export function ApprovalNote({ row, dot }: { row: PageRow; dot: DotView | null }): VNode | null {
-  const rowActions = RowMenuActionsContext.use();
-  const menuState = rowMenuState(useContext(ListShownContext).acting, dot);
-  const approve = row.actions.find((one) => one.group === 'main' && one.id === 'approve');
-
-  if (approve === undefined && row.mark?.kind !== 'review' && row.mark?.kind !== 'send') {
-    return null;
-  }
-
-  const key = rowKey(row);
-  const report = row.opens.find((one) => one.artifact !== undefined || one.file !== undefined);
-  // Line 3 ends with the review's summary and its age (readModel.ts), else the mark's words when it has none.
-  const summary = row.details.at(-1) ?? null;
-
-  return (
-    <Note class="approval-note" icon={approve === undefined ? 'eye' : 'check'} tone="attention" title={summary?.title ?? undefined} text={summary?.text ?? row.mark?.title ?? 'Ready for review.'}>
-      {report === undefined ? null : (
-        <button type="button" class="session-resume" data-action="row-report" disabled={waiting(menuState)} data-tip={offlineTitle(menuState)} onClick={() => rowActions.report(key, report.artifact !== undefined ? { artifact: report.artifact, ...(report.file === undefined ? {} : { file: report.file }) } : { file: report.file! })}>
-          {report.label}
-        </button>
-      )}
-      {approve === undefined ? null : (
-        <button type="button" class="approval-approve" data-action="row-action" data-row={key} data-id={approve.id} disabled={waiting(menuState)} data-tip={offlineTitle(menuState)} onClick={() => rowActions.act(key, approve.id)}>
-          {approve.label}
-        </button>
-      )}
-    </Note>
   );
 }
 

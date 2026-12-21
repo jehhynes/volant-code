@@ -181,7 +181,7 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 /* Button classes (docs/product.md, Design rules): none is the quiet default, a gray outline; primary is the blue fill; emphasis the blue
    outline; danger turns red on hover, focus or press; emphasis danger is red at rest; primary danger is the red fill. Each base rule reads
    the variables, so these set only variables, at no specificity. A filled button's border takes its fill's color. */
-:where(.primary, .qc-primary, .approval-approve, .row-main, .ended .console-reconnect) { --vc-button-border: var(--vc-button); }
+:where(.primary, .qc-primary, .row-main, .ended .console-reconnect) { --vc-button-border: var(--vc-button); }
 :where(button, label):where(:active:not(:disabled)) { --vc-button-secondary: var(--vc-selection); --vc-button-secondary-hover: var(--vc-selection); }
 :where(.emphasis) { --vc-button-border: var(--vc-button-emphasis-border); }
 :where(.danger):where(:focus-visible) { --vc-button-border: var(--vc-error); --vc-button-secondary-foreground: var(--vc-error); }
