@@ -1272,7 +1272,7 @@ describe('the page in use', () => {
 
     await hello(source, { groups: [listGroup('progress', [listRow(1, { actions })])] });
     await click('.header button.picker');
-    expect(root.querySelector('.conversation-menu')!.className).toBe('glass menu conversation-menu');
+    expect(root.querySelector('.conversation-menu')!.className).toBe('glass menu conversation-menu levels');
     expect(root.querySelector<HTMLElement>('.conversation-menu')!.style.maxWidth).toBe('360px');
     await click('.header button.actions');
     expect(root.querySelector('.actions-menu')!.className).toBe('glass menu actions-menu flip-x');

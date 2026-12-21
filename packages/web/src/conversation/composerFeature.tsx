@@ -150,6 +150,8 @@ export interface ComposerOwners {
    * and its kind while it shows, which the composer follows before the work item shown; null while none shows.
    */
   readonly cover?: { owner(): string | null; kind(): 'new-work-item' | 'pool-start' | null; subscribe(listener: () => void): () => void };
+  /** Whether the conversation shows something that takes no message in its session's place, as a subagent: the box takes no words, files or Send. */
+  readonly viewOnly?: { shown(): boolean; subscribe(listener: () => void): () => void };
 }
 
 function encodeFile(file: File): Promise<SessionFile> {
@@ -165,7 +167,7 @@ function encodeFile(file: File): Promise<SessionFile> {
 /** Adds the composer's slices to the store and draws it into its host. */
 export function composerFeature(
   { store, host, server, signal, voice = quietVoice(), taps }: ComposerPorts,
-  { session, connection, selection, layout, tabs, cards, parts, place, keyOf = String, harnesses, starting, cover }: ComposerOwners,
+  { session, connection, selection, layout, tabs, cards, parts, place, keyOf = String, harnesses, starting, cover, viewOnly }: ComposerOwners,
 ) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], sent: false, dictation: 'off', errors: new Map(), held: [], micHold: null });
   /** The choice of another work item or session waiting for the operator to discard the draft's message (`mayLeave`); null with none. */
@@ -363,7 +365,7 @@ export function composerFeature(
    * Whether the box takes words, whether or not the page is connected now: the session shown takes messages, or the draft of another kind shown
    * takes dictation.
    */
-  const takesWords = (): boolean => (other() !== null ? other()!.dictates && boxOff() === null : session.session()?.conversation === 'full');
+  const takesWords = (): boolean => viewOnly?.shown() !== true && (other() !== null ? other()!.dictates && boxOff() === null : session.session()?.conversation === 'full');
   /** Why the draft of another kind shown takes no text now, its text kept (`DraftKindSpec.off`); null while it takes text. */
   function boxOff(): string | null {
     return other()?.off?.(kinds.get()!) ?? null;
@@ -503,12 +505,13 @@ export function composerFeature(
   };
   /** Whether the draft shown shows its files: while it takes them, and while it holds some it cannot send, so they can be removed. */
   const showsDraftFiles = (): boolean => takesDraftFiles() || (other() !== null && other()!.off?.(kinds.get()!) == null && shownDraftFiles().length > 0);
-  const canAttach = (): boolean => connection.connected() && (takesDraftFiles()
+  const canAttach = (): boolean => viewOnly?.shown() !== true && connection.connected() && (takesDraftFiles()
     ? !kinds.frozen()
     : shown() !== null && connection.key() !== null && session.scope() !== null && session.session()?.conversation === 'full' && other() === null);
   // Dictated words that may still change go with the text, as they are when Send is pressed.
   // A handoff waiting in the model chip goes with an empty box too, from a session that takes no message, as an ended one handing off.
   const canSend = (): boolean =>
+    viewOnly?.shown() !== true &&
     connection.connected() &&
     !slice.get().sending &&
     (other() !== null || (!models.busy() && models.ahead()?.blocked !== true)) &&
@@ -1443,6 +1446,16 @@ export function composerFeature(
   // The selected row's changes decide whether the work item shown waits for Start.
   if (starting !== undefined) signal.addEventListener('abort', starting.subscribe(() => followShown()));
   if (cover !== undefined) signal.addEventListener('abort', cover.subscribe(() => followShown()));
+  // A subagent shown in the session's place takes no words: dictation into the hidden box ends, and the composer draws again.
+  if (viewOnly !== undefined) {
+    signal.addEventListener(
+      'abort',
+      viewOnly.subscribe(() => {
+        if (viewOnly.shown() && slice.get().dictation !== 'off') dictation.finish('no-messages');
+        draw();
+      }),
+    );
+  }
   // A change of the connection or of the selected row, which can move a start to another environment, reads what the draft then needs.
   connection.subscribe(() => start.follow());
   if (starting !== undefined) signal.addEventListener('abort', starting.subscribe(() => start.follow(true)));

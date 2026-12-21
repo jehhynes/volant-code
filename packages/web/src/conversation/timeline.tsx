@@ -64,6 +64,8 @@ export interface TimelineActions {
   answerServerRequest(requestId: number, decision: 'allow' | 'deny'): Promise<string | null>;
   /** Opens the session's Console tab; null while it has none. */
   openConsole: (() => void) | null;
+  /** Opens the session dropdown, where a session's subagents are; null where the environment has none to show. */
+  openSessions?: (() => void) | null;
   /** An artifact's card: opens its tab. */
   openArtifact(path: string): void;
   /** Shows a session of a work item: the shown work item's in place, another's by selecting it. */
@@ -653,7 +655,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   const links = pageQuestions(state);
   // After the newest item, so replies written mid-turn show above it.
   const shownPrompt = state.prompt !== null && state.prompt.sessionId === state.session.id ? state.prompt : null;
-  const spinner = turnRow(state.session, inTurn(state.session) || awaitingReply(state.items, state.session), state.asker, shownPrompt?.prompt != null) ?? backgroundRow(state.session);
+  const spinner = turnRow(state.session, inTurn(state.session) || awaitingReply(state.items, state.session), state.asker, shownPrompt?.prompt != null) ?? backgroundRow(state.session, actions.openSessions);
   let lastDay: number | null = null;
   // The newest reply, not an aside or a note, which Fold reply details leaves open until a newer one comes.
   const newest = [...entries].reverse().find((entry) => entry.type === 'reply' && entry.item.kind === 'reply');
@@ -816,17 +818,24 @@ export function turnRow(session: SessionView | null, awaiting: boolean, who: str
  * The row at the end of the timeline while the session's turn has ended and its background agents or shell commands run, such as "3 agents
  * running", with the spinner, until they finish. A turn row, as for a message sent meanwhile, comes first.
  */
-export function backgroundRow(session: SessionView | null): VNode | null {
+export function backgroundRow(session: SessionView | null, openSessions: (() => void) | null = null): VNode | null {
   const background = session?.background ?? null;
 
   if (background === null) {
     return null;
   }
 
+  // With subagents to show, its label opens the session dropdown, where they are.
   return (
     <li class="working background" role="status" key="turn">
       <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span>
-      <span class="working-label">{backgroundLabel(background)}</span>
+      {openSessions === null || background.agents === 0 ? (
+        <span class="working-label">{backgroundLabel(background)}</span>
+      ) : (
+        <button type="button" class="working-label working-link" data-action="show-subagents" data-tip="Show the subagents" onClick={openSessions}>
+          {backgroundLabel(background)}
+        </button>
+      )}
     </li>
   );
 }

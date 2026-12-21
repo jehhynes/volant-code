@@ -17,6 +17,7 @@ import type { EarlierItems } from './earlierItems.js';
 import type { Interactions } from './interactions.js';
 import type { CardActions } from './questionCard.js';
 import type { SessionSlice } from './sessionSlice.js';
+import type { Subagents } from './subagents.js';
 import { askerOf, renderTimeline } from './timeline.js';
 import type { ReplyPlace } from '../files/localLinks.js';
 import { keyText, selectedKey } from '../connection/environment.js';
@@ -53,12 +54,14 @@ export interface TimelineOwners {
   readonly dictation: Pick<CardDictation, 'view' | 'start' | 'stop'>;
   /** Shows a session of a work item, as a message from it names it. */
   readonly sessions: { open(workItemId: number, sessionId: string): void };
+  /** The subagent shown in its session's place, read-only (subagents.ts), and opening the session dropdown. */
+  readonly subagents?: Pick<Subagents, 'conversation' | 'capable'> & { openSessions(): void };
 }
 
 /** Adds the `folds` slice to the store and draws the timeline in the conversation's pane, which the page's draw gives it. */
 export function timelineView(
   { store, signal, now, panel }: TimelinePorts,
-  { session, connection, settings, list, asked, console: consoleTab, composer, cards, earlier, documents, dictation, sessions }: TimelineOwners,
+  { session, connection, settings, list, asked, console: consoleTab, composer, cards, earlier, documents, dictation, sessions, subagents }: TimelineOwners,
 ) {
   const folds = store.own<'folds', ReadonlySet<string>>('folds', new Set());
   /** While a fold the page already shows open or closed is written: it asks for no draw. */
@@ -130,6 +133,9 @@ export function timelineView(
     },
     openArtifact: (path) => documents.openArtifact(path),
     openSession: (workItemId, sessionId) => sessions.open(workItemId, sessionId),
+    get openSessions() {
+      return subagents?.capable() === true ? () => subagents.openSessions() : null;
+    },
     copyText: (text) => copyText(text),
   };
   let place: ReplyPlace | null = null;
@@ -193,8 +199,42 @@ export function timelineView(
     if (continuedMemo === null || continuedMemo.key !== key) continuedMemo = { key, value };
     return continuedMemo.value;
   };
-  /** What the timeline draws now. */
+  /** No card drafts or request values: a subagent shown answers nothing. */
+  const noCards: ReadonlyMap<string, CardDraft> = new Map();
+  const noValues: ReadonlyMap<string, string> = new Map();
+  /** What the timeline draws now: the session shown, or the subagent shown in its place, which answers nothing and takes no message. */
   const data = (): TimelineData => {
+    const sub = subagents?.conversation() ?? null;
+
+    if (sub !== null) {
+      const shown = session.get();
+      const { foldReplyDetails, messageTimes } = settings.get();
+
+      return {
+        scope: shown.scope,
+        session: sub.session,
+        items: sub.items,
+        more: false,
+        questions: null,
+        artifacts: [],
+        connected: connection.connected(),
+        foldReplyDetails,
+        messageTimes,
+        asker: askerOf(list.shownHeader(), sub.session),
+        continued: null,
+        drafting: false,
+        start: null,
+        prompt: null,
+        owner: null,
+        cards: noCards,
+        requestValues: noValues,
+        dictation: null,
+        open: folds.get(),
+        place: placeOf(shown.scope),
+        now: now(),
+      };
+    }
+
     const shown = session.get();
     const asking = asked.get();
     const owned = asked.shown();

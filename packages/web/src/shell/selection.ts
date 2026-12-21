@@ -152,6 +152,12 @@ export function selection(store: Store, deps: SelectionDeps) {
     latest: (choice: number): boolean => slice.get().choice === choice,
     /** The work item the page asks to show; null before any choice. */
     wanted: (): number | null => target()?.workItemId ?? null,
+    /** The work item and session the page asks to show, the session null for its current one; null before any choice. */
+    target: (): { workItemId: number; sessionId: string | null } | null => {
+      const asked = target();
+
+      return asked === null ? null : { workItemId: asked.workItemId, sessionId: asked.sessionId };
+    },
     /** The address of the environment whose work item the page asks to show: the shown environment; null for the page's own. */
     wantedEnvironment: (): string | null => environmentOf(target()),
     /** The work item opening under its own head, with why it could not be opened; null with none. */

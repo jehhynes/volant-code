@@ -836,7 +836,7 @@ describe('the page in use', () => {
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
       // The composer's own report may come between; the card's text goes before the select.
-      expect(posts.map((post) => post.url.split('/').at(-1)).filter((name) => name !== 'composer')).toEqual(['card-draft', 'select']);
+      expect(posts.map((post) => post.url.split('/').at(-1)).filter((name) => name !== 'composer' && name !== 'subagents')).toEqual(['card-draft', 'select']);
       expect(drafts()[0]).toMatchObject({ sessionId: 's', scopeGen: 3, card: 'reply:r1', draft: { picks: { 'port-choice': { other: 'third' } } } });
       await vi.advanceTimersByTimeAsync(COMMENT_SETTLE_MS);
       await rendered();
@@ -1337,7 +1337,7 @@ describe('the page in use', () => {
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
       // Nothing is asked until the text has gone to the session it was typed in.
-      expect(posts.map((post) => post.url.split('/').at(-1)).filter((name) => name !== 'composer')).toEqual(['card-draft']);
+      expect(posts.map((post) => post.url.split('/').at(-1)).filter((name) => name !== 'composer' && name !== 'subagents')).toEqual(['card-draft']);
       release();
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
@@ -1405,7 +1405,8 @@ describe('the page in use', () => {
         field.dispatchEvent(new Event('input', { bubbles: true }));
         await rendered();
       };
-      const names = () => posts.map((post) => post.url.split('/').at(-1)).filter((name) => name !== 'composer');
+      // The dropdown reads its subagents as it opens, which changes nothing.
+      const names = () => posts.map((post) => post.url.split('/').at(-1)).filter((name) => name !== 'composer' && name !== 'subagents');
       answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>(done => release = done) };
       // The pause has passed, so the draft is on its way and no comment waits.
       await type('sent');
@@ -1426,7 +1427,7 @@ describe('the page in use', () => {
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
       expect(names()).toEqual(['card-draft', 'select']);
-      expect((posts[0]!.body['draft'] as { picks: Record<string, { other: string }> }).picks['port-choice']!.other).toBe('typed meanwhile');
+      expect((posts.find((post) => post.url.endsWith('/card-draft'))!.body['draft'] as { picks: Record<string, { other: string }> }).picks['port-choice']!.other).toBe('typed meanwhile');
       expect(posts.at(-1)!.body).toMatchObject({ workItemId: 1, sessionId: 's1' });
     } finally {
       release();

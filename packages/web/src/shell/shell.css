@@ -309,3 +309,5 @@ html.page-background {
   & #root :is(.header, .list-header, .settings-head, .wt-list-head) { background: var(--vc-bar-background); }
   & #root.swiping > .main { background: var(--vc-chat-background); }
 }
+/* A subagent shown takes no message (subagents.ts): its note stands in the composer's place, hidden rather than removed so the draft stays. */
+#root.subagent-shown :is(#composer, #hold-talk) { display: none; }

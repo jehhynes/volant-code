@@ -172,6 +172,8 @@
 .working {
   &.waiting .codicon { color: var(--vc-warning); }
   &.waiting .working-label { font-weight: var(--vc-weight-medium); }
+  /* With subagents to show, the background row's words open the session dropdown. */
+  & button.working-link { padding: 0; border: none; background: none; color: inherit; font: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
   /* Background work after the turn ended: a quieter line than Thinking. */
   &.background { color: var(--vc-muted); font-weight: normal; }
 }

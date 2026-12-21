@@ -1,6 +1,6 @@
 /* The header's conversation dropdown. At rest the button is drawn as one control: a rounded fill a little lighter than the side bar,
    with no border, holding the state icon, the title, the harness's mark and the chevron; hover lifts it a little more. Its menu's rows are
-   menu rows (menu.css), the shown session checked. */
+   menu rows (menu.css) with no check gutter, the one shown on a selected background. */
 :root {
   --vc-picker-background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 6 / 14), transparent);
   --vc-picker-hover: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 11 / 14), transparent);
@@ -38,3 +38,47 @@ button.picker > .codicon-chevron-down { order: 2; }
 /* A child session's row keeps the menu's columns, so its check lines up with every row's; the child mark before its state codicon indents it,
    muted and at 14 px, smaller than the row's 16 px codicons. */
 .conversation-menu .menu-row > .child-tree { font-size: var(--vc-icon); width: var(--vc-icon); margin-right: var(--vc-gap-icon); color: var(--vc-muted); }
+
+/* The dropdown has no check gutter: the session or subagent shown takes the selected background, so each row keeps the gutter's width. */
+.conversation-menu .menu-row > .menu-gutter { display: none; }
+.conversation-menu .menu-row { padding-left: calc(var(--vc-space) * 2.5); }
+.conversation-menu .menu-row[aria-checked="true"] { background: var(--vc-selected-background); }
+/* With subagents to show, the dropdown keeps one width on every level, so a level's rows do not move it. */
+.menu.conversation-menu.levels { width: min(600px, calc(100vw - 16px)); }
+/* A subagent's row: its mark at a child session's one indent, its task muted after its name, and its age kept whole before the task shortens. */
+.conversation-menu .sub-row {
+  & > .title { display: flex; min-width: 0; }
+  & > .title > .title-text { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+  & .sub-task { min-width: 0; margin-left: calc(var(--vc-space) * 2); overflow: hidden; text-overflow: ellipsis; color: var(--vc-muted); }
+  &:focus .sub-task { color: inherit; opacity: 0.8; }
+  @media (hover: hover) { &:hover .sub-task { color: inherit; opacity: 0.8; } }
+  & > .menu-note { flex: none; }
+}
+.conversation-menu .menu-row > .child-mark.child-tree { font-size: var(--vc-icon); width: var(--vc-icon); margin-right: var(--vc-gap-icon); color: var(--vc-muted); }
+/* How many subagents a row has under it, outlined while any of them runs. */
+.conversation-menu .menu-row > .sub-count { margin-left: calc(var(--vc-space) * 3); white-space: nowrap; font-variant-numeric: tabular-nums;
+  &.sub-live { color: var(--vc-foreground); background: var(--vc-selected-background); box-shadow: inset 0 0 0 1px var(--vc-accent-line); }
+  & + .menu-note { margin-left: calc(var(--vc-space) * 3); }
+}
+/* The harness mark's column on a subagent's row: empty, so its age lines up with the sessions'. */
+.conversation-menu .menu-row > .sub-drill { flex: none; width: var(--vc-icon-large); }
+/* A row with subagents of its own: the row selects, and its chevron, in the harness mark's column, opens its level. Each half highlights alone. */
+.conversation-menu li.drill-item { display: flex; align-items: center;
+  & > .menu-row:first-child { flex: 1 1 auto; min-width: 0; padding-right: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
+}
+.conversation-menu .menu-row.drill-button { flex: none; width: auto; padding: 0 calc(var(--vc-space) * 4) 0 var(--vc-gap-inline); border-start-start-radius: 0; border-end-start-radius: 0; color: var(--vc-muted);
+  & > .codicon { width: var(--vc-icon-large); font-size: var(--vc-icon); }
+}
+/* The row that unfolds a level's earlier subagents, at the subagents' indent. */
+.conversation-menu .fold-row { color: var(--vc-muted);
+  & > .child-tree { flex: none; width: var(--vc-icon); margin-right: var(--vc-gap-icon); }
+  & > .codicon { font-size: var(--vc-icon); }
+}
+/* The way back from a level: where it is, the middle of a long path left out. */
+.conversation-menu .back-row { color: var(--vc-muted);
+  & > .crumbs { display: flex; align-items: center; gap: var(--vc-space); }
+  & .crumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .crumb:last-child { flex: none; max-width: 60%; color: var(--vc-foreground); }
+  & .crumb-sep { flex: none; font-size: var(--vc-icon-small); }
+}
+.conversation-menu .sub-failed { padding-left: calc(var(--vc-space) * 8); }

@@ -36,6 +36,7 @@ import { resume } from '../conversation/resume.js';
 import { seenMarks } from '../conversation/seenMarks.js';
 import { sessionSlice } from '../conversation/sessionSlice.js';
 import { timelineView } from '../conversation/timelineView.js';
+import { subagents } from '../conversation/subagents.js';
 import type { DiffModule } from '../diff/types.js';
 import { documents as documentsFeature } from '../documents/documents.js';
 import { pageFileIcons } from '../files/fileIcons.js';
@@ -384,7 +385,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // Opening a work item or a session of it (selectCommands.ts), for the parts built below that open one.
   const selecting = selectCommands(
     { history, toast: toastBox, routeId: (address) => environments.routeId(address) },
-    { selection, session, rowControl, tabs, layout: shownLayout, cover, parts: () => ({ list: listView, links, composer, interactions: asked, cardMic, cards, workTabs, held }) },
+    { selection, session, rowControl, tabs, layout: shownLayout, cover, parts: () => ({ list: listView, links, composer, interactions: asked, cardMic, cards, workTabs, held, subagents: subagentView }) },
   );
   /**
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
@@ -403,6 +404,21 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const voice = pageVoice({ callRoute: own.callRoute, connection: own.link, installed: standalone, now: () => deps.now(), browser: navigator, document, held: heldMic }, signal);
 
   pageErrors({ callRoute: own.callRoute, connection: own.link, installed: standalone, now: () => deps.now(), browser: navigator, window }, signal);
+  // The shown work item's subagents (subagents.ts): the session dropdown's lists, and the subagent shown read-only in its session's place.
+  const subagentView = subagents(
+    { store, server: { callRoute }, signal, now: () => deps.now(), openSession: (workItemId, sessionId, chosen) => void selecting.openSession(workItemId, sessionId, chosen), mayLeave: (go) => composer.mayLeave(go),
+      leave: () => {
+        cover.end();
+        composer.leave();
+      },
+      selection,
+      document,
+    },
+    session,
+    link,
+  );
+  /** Whether a subagent shows in its session's place, which takes no message. */
+  const subagentShown = (): boolean => subagentView.shown() !== null;
   const composer = composerFeature(
     { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp }, signal, voice },
     {
@@ -421,6 +437,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       keyOf: shown.keyOf,
       harnesses: () => listed.shownHeader()?.harnesses ?? [],
       cover,
+      viewOnly: { shown: subagentShown, subscribe: (listener) => subagentView.subscribe(() => listener()) },
       starting: {
         row: () => listed.row(),
         subscribe: listed.subscribe,
@@ -705,6 +722,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     shownLayout.chooseList(false);
     links.pool.end();
     held.close(false);
+    // A subagent shown gives its place to the draft, whose composer takes messages.
+    subagentView.navigated();
     worktreeView.close();
     listView.drawer.close();
     composer.start.show();
@@ -1006,7 +1025,9 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     { store, signal, now: () => deps.now(), panel },
     { session, connection: link, settings: settingsShown, list: listed, asked, console: { shows: consoles.available, open: consoles.open }, composer, cards, earlier, documents, dictation: cardMic,
       // A message's sender: a session of the shown work item shows in place, another work item's is selected.
-      sessions: { open: (workItemId, sessionId) => void (session.get().scope?.workItemId === workItemId ? selecting.openSession(workItemId, sessionId) : selecting.select(workItemId, sessionId)) } },
+      sessions: { open: (workItemId, sessionId) => void (session.get().scope?.workItemId === workItemId ? selecting.openSession(workItemId, sessionId) : selecting.select(workItemId, sessionId)) },
+      // The background row opens the session dropdown, where the subagents are.
+      subagents: { conversation: subagentView.conversation, capable: subagentView.capable, openSessions: () => root.querySelector<HTMLButtonElement>('.header button.picker[aria-expanded="false"]')?.click() } },
   );
   // The conversation's pane (conversationPane.tsx): the timeline, following its end and kept where the operator left it.
   // The reply fades (replyFades.ts), fitted to the replies the timeline draws.
@@ -1017,7 +1038,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const query = (text: string): MediaQueryList | null => (typeof window.matchMedia === 'function' ? window.matchMedia(text) : null);
   const holdTalk = holdToTalk(
     { store, Recognition: dictationRecognition(voice.microphone, window), touch: query(TOUCH_QUERY), portrait: query(PORTRAIT_QUERY), signal },
-    { settings: settingsShown, session, composer, layout: shownLayout, connection: link, conversation, away: () => away() || links.pool.row() !== null },
+    // A subagent shown takes no message, so the key starts no dictation for it.
+    { settings: settingsShown, session, composer, layout: shownLayout, connection: link, conversation, away: () => away() || links.pool.row() !== null || subagentShown() },
   );
 
   // A card sent brings the conversation to its end, after the draw, for the sent answer, the turn row and the reply.
@@ -1086,5 +1108,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     opening: openingShown,
     cover,
     plugins,
+    subagents: subagentView,
   };
 }

@@ -194,7 +194,7 @@ export function noteScope(data: unknown): void {
  * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (historyRoutes.ts), an empty
  * settings.json with no errors (settingsRoutes.ts), a file attached as text (sessionInputRoutes.ts), no held sessions, which stop
  * and restart (heldRoutes.ts), no repositories for the worktree browser (worktreeRoutes.ts), no signed-in devices beside a pairing link (deviceRoutes.ts), and the New session form's one harness and empty
- * folders (newSessionRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration
+ * folders (newSessionRoutes.ts), and no subagents (subagentRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration
  * refuses (setup.ts).
  */
 export const serverAnswer = (url: string, init?: unknown, other: Record<string, unknown> = {}): Record<string, unknown> => {
@@ -280,6 +280,11 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
       return typeof sent['path'] === 'string' ? { path: sent['path'], parent: null, folders: [], more: false } : { recent: [], repos: [], worktrees: [], computer: [] };
     case 'page-device-revoke':
       return { revoked: 1 };
+    // No subagent in any session; one read names the subagent asked for, as finished with nothing said.
+    case 'subagents':
+      return { subagents: [] };
+    case 'subagent-conversation':
+      return { subagent: { id: String(sent['id']), label: 'subagent', task: null, parent: null, startedAt: null, state: 'finished' }, cursor: 'r0:0', from: 0, reset: true, entries: [] };
     case 'stack':
       return { scopeGen: scope.scopeGen, repo: 'w', root: 'D:/w', branch: null, head: 'c'.repeat(40), commitIds: [], infos: [], more: false, incomplete: false, pending: false, notice: null, links: [], main: { ref: null, source: 'default', repository: null, behind: null, fetchedAt: null }, upstream: null, refs: { remote: [], local: [] } };
     default:

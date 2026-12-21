@@ -17,7 +17,9 @@ import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { handlersContext } from '../shell/handlersContext.js';
 import { WorkTile } from '../list/workIcon.js';
-import { ChildSessionMark } from '../shell/childSessionMark.js';
+import { ChildSessionMark, SubagentMark } from '../shell/childSessionMark.js';
+import type { SubagentView } from '@volant/shared/routes/subagentRoutes';
+import type { SubagentList } from './subagents.js';
 
 /** The most links the menu lists by themselves; more go in its Open link submenu. */
 const MENU_LINKS = 2;
@@ -46,6 +48,10 @@ export interface HeaderActions {
   openSession(workItemId: number, sessionId: string): void;
   /** New session in this work item…. */
   newSession(): void;
+  /** Reads the subagents of the work item's sessions, as the dropdown opens; absent where the environment has none to show. */
+  readSubagents?(): void;
+  /** Shows subagent `id` of session `sessionId` in the conversation's place. */
+  openSubagent?(sessionId: string, id: string): void;
 }
 
 export const HeaderActionsContext = handlersContext<HeaderActions>('A header control');
@@ -229,6 +235,14 @@ export interface HeaderShown {
   readonly header?: PageHeader | null;
   readonly row?: PageRow | null;
   readonly dot?: DotView | null;
+  /** The work item's subagents as the dropdown shows them; absent where the environment has none to show. */
+  readonly subagents?: SubagentMenu | null;
+}
+
+/** What the dropdown shows of the work item's subagents: each session's list, by session, and the subagent the conversation shows. */
+export interface SubagentMenu {
+  readonly lists: ReadonlyMap<string, SubagentList>;
+  readonly shown: { readonly sessionId: string; readonly id: string; readonly subagent: SubagentView | null } | null;
 }
 
 type Entry = NonNullable<ScopeView['workItem']>;
@@ -257,40 +271,50 @@ function ChildTile({ parent }: { parent: string }) {
  * An earlier session's row under its conversation's in the dropdown: its state codicon, CLI name, age and harness's mark, checked while the page
  * shows it; choosing it opens it, which changes nothing until a reply in it.
  */
-function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one: SessionRow; state: HeaderShown; now: number; close: () => void }) {
+function SessionRowButton({ entry, one, state, now, close, indent = one.parentId !== undefined, subShown = false, count = null, open = null }: { entry: Entry; one: SessionRow; state: HeaderShown; now: number; close: () => void; indent?: boolean; subShown?: boolean; count?: VNode | null; open?: (() => void) | null }) {
   const actions = HeaderActionsContext.use();
-  const shown = state.scope.earlier === true && state.scope.sessionId === one.sessionId;
+  const shown = !subShown && state.scope.earlier === true && state.scope.sessionId === one.sessionId;
   const icon = shown ? stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit) : stateIcon(one.state);
   const child = one.parentId !== undefined;
-
-  return (
-    <li role="none" key={one.sessionId}>
-      <MenuRow
-        class={`conversation-row session-row${child ? ' child-row' : ''}`}
-        check="radio"
-        checked={shown}
-        action="select-session"
-        data={{ 'data-work-item': String(entry.workItemId), 'data-session': one.sessionId }}
-        title={`${one.stage === undefined ? one.title : `${one.title} · ${one.stage}`}${child ? `, child of ${one.parentName ?? 'another session'}` : ''}`}
-        lead={
-          child ? (
-            <>
-              <ChildSessionMark class="child-tree" />
-              <Codicon {...icon} />
-            </>
-          ) : (
+  const row = (
+    <MenuRow
+      class={`conversation-row session-row${indent ? ' child-row' : ''}`}
+      check="radio"
+      checked={shown}
+      action="select-session"
+      data={{ 'data-work-item': String(entry.workItemId), 'data-session': one.sessionId }}
+      title={`${one.stage === undefined ? one.title : `${one.title} · ${one.stage}`}${child ? `, child of ${one.parentName ?? 'another session'}` : ''}`}
+      lead={
+        indent ? (
+          <>
+            <ChildSessionMark class="child-tree" />
             <Codicon {...icon} />
-          )
-        }
-        label={one.stage === undefined ? one.title : `${one.title} · ${one.stage}`}
-        note={ago(one.startedAt, now)}
-        onClick={() => {
-          close();
-          actions.openSession(entry.workItemId, one.sessionId);
-        }}
-      >
-        <SessionMark harness={one.harness} state={state} />
-      </MenuRow>
+          </>
+        ) : (
+          <Codicon {...icon} />
+        )
+      }
+      label={one.stage === undefined ? one.title : `${one.title} · ${one.stage}`}
+      note={ago(one.startedAt, now)}
+      onClick={() => {
+        close();
+        actions.openSession(entry.workItemId, one.sessionId);
+      }}
+    >
+      {count}
+      {open === null ? <SessionMark harness={one.harness} state={state} /> : null}
+    </MenuRow>
+  );
+
+  // A child session with subagents opens its own level from its chevron, in its harness mark's column.
+  return (
+    <li role="none" key={one.sessionId} class={open === null ? undefined : 'drill-item'}>
+      {row}
+      {open === null ? null : (
+        <button type="button" class="menu-row drill-button" data-action="open-subagents" data-tip={`Show the subagents of ${one.title}`} aria-label={`Show the subagents of ${one.title}`} onClick={open}>
+          <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
+        </button>
+      )}
     </li>
   );
 }
@@ -333,6 +357,338 @@ function PickerLabel({ icon, mark = <span class="harness" aria-hidden="true"></s
   );
 }
 
+/** How recently a finished subagent started to show before the fold on its level. */
+export const RECENT_SUBAGENT_MS = 15 * 60_000;
+
+/** A subagent's state codicon and its words. */
+const SUBAGENT_STATES: Record<SubagentView['state'], { icon: string; text: string; tone: IconTone }> = {
+  running: { icon: 'loading~spin', text: 'Working', tone: 'muted' },
+  finished: { icon: 'pass', text: 'Finished', tone: 'muted' },
+  unknown: { icon: 'question', text: 'Not known: its session stopped before it said it finished', tone: 'muted' },
+};
+
+/** The subagents of one session, by the subagent each started under, with what the rows need. */
+interface Tree {
+  /** Each session's or subagent's subagents, by `levelKey`, running first, then newest first. */
+  readonly children: ReadonlyMap<string, readonly SubagentView[]>;
+  /** Each subagent by `levelKey`, with its session. */
+  readonly byKey: ReadonlyMap<string, { readonly sessionId: string; readonly sub: SubagentView }>;
+}
+
+/** A level's key: a session's ID, or a session's subagent as `<session> <subagent>`. */
+const levelKey = (sessionId: string, id: string | null): string => (id === null ? sessionId : `${sessionId} ${id}`);
+
+function treeOf(lists: ReadonlyMap<string, SubagentList>): Tree {
+  const children = new Map<string, SubagentView[]>();
+  const byKey = new Map<string, { sessionId: string; sub: SubagentView }>();
+
+  for (const [sessionId, list] of lists) {
+    if (list.state !== 'ready') continue;
+
+    const ids = new Set(list.subagents.map((one) => one.id));
+
+    for (const sub of list.subagents) {
+      const parent = levelKey(sessionId, sub.parent !== null && ids.has(sub.parent) ? sub.parent : null);
+
+      byKey.set(levelKey(sessionId, sub.id), { sessionId, sub });
+      children.set(parent, [...(children.get(parent) ?? []), sub]);
+    }
+  }
+
+  for (const [key, subs] of children) children.set(key, [...subs].sort((a, b) => Number(b.state === 'running') - Number(a.state === 'running') || (b.startedAt ?? 0) - (a.startedAt ?? 0)));
+  return { children, byKey };
+}
+
+/** Every subagent under a level, at any depth. */
+function under(tree: Tree, sessionId: string, key: string): SubagentView[] {
+  return (tree.children.get(key) ?? []).flatMap((sub) => [sub, ...under(tree, sessionId, levelKey(sessionId, sub.id))]);
+}
+
+/** How many subagents a level has under it, as "running / total" while any runs; nothing with none. */
+function SubagentCount({ tree, sessionId, at }: { tree: Tree; sessionId: string; at: string }) {
+  const all = under(tree, sessionId, at);
+  const running = all.filter((one) => one.state === 'running').length;
+
+  if (all.length === 0) return null;
+
+  const tip = `${all.length} subagent${all.length === 1 ? '' : 's'}${running > 0 ? `, ${running} running` : ''}`;
+
+  return (
+    <span class={`count sub-count${running > 0 ? ' sub-live' : ''}`} data-tip={tip} aria-label={tip}>
+      {running > 0 ? `${running} / ${all.length}` : all.length}
+    </span>
+  );
+}
+
+/** The lineage of a level: its session's title, then each subagent above it, the level itself left out. */
+function lineage(tree: Tree, sessionTitle: (sessionId: string) => string, at: string): string[] {
+  const found = tree.byKey.get(at);
+
+  if (found === undefined) return [];
+
+  const parent = found.sub.parent === null || !tree.byKey.has(levelKey(found.sessionId, found.sub.parent)) ? null : levelKey(found.sessionId, found.sub.parent);
+
+  return parent === null ? [sessionTitle(found.sessionId)] : [...lineage(tree, sessionTitle, parent), tree.byKey.get(parent)!.sub.label];
+}
+
+/** A path for one line: its first and last names, with `…` between them once it has more than two. */
+export const shortPath = (names: readonly string[]): string[] => (names.length <= 2 ? [...names] : [names[0]!, '…', names.at(-1)!]);
+
+/** The level the dropdown opens on for the subagent shown: its own while it has subagents, else the subagent above it's; null for the top. */
+function homeLevel(tree: Tree, shown: SubagentMenu['shown'], childSession: (sessionId: string) => boolean): string | null {
+  if (shown === null) return null;
+
+  const key = levelKey(shown.sessionId, shown.id);
+
+  if ((tree.children.get(key)?.length ?? 0) > 0) return key;
+
+  const parent = tree.byKey.get(key)?.sub.parent ?? null;
+
+  return parent !== null && tree.byKey.has(levelKey(shown.sessionId, parent)) ? levelKey(shown.sessionId, parent) : childSession(shown.sessionId) ? shown.sessionId : null;
+}
+
+/** A subagent's row: selecting shows it; its chevron, for one with subagents of its own, opens its level without selecting it. */
+function SubagentRow({ sessionId, sub, tree, indent, drills, shown, now, select, open }: { sessionId: string; sub: SubagentView; tree: Tree; indent: boolean; drills: boolean; shown: boolean; now: number; select: () => void; open: () => void }) {
+  const state = SUBAGENT_STATES[sub.state];
+
+  return (
+    <li role="none" class={drills ? 'drill-item' : undefined}>
+      <button type="button" class={`menu-row conversation-row session-row sub-row${indent ? ' child-row' : ''}`} role="menuitemradio" aria-checked={shown} data-action="select-subagent" data-session={sessionId} data-subagent={sub.id} data-tip={sub.task === null ? sub.label : `${sub.label} · ${sub.task}`} onClick={select}>
+        <span class="menu-gutter" aria-hidden="true"></span>
+        {indent ? <SubagentMark class="child-tree" /> : null}
+        <Codicon {...state} />
+        <span class="title">
+          <span class="title-text">{sub.label}</span>
+          {sub.task === null ? null : <span class="sub-task">{sub.task}</span>}
+        </span>
+        <SubagentCount tree={tree} sessionId={sessionId} at={levelKey(sessionId, sub.id)} />
+        {sub.startedAt === null ? null : <span class="menu-note">{ago(sub.startedAt, now)}</span>}
+        {drills ? null : <span class="sub-drill" aria-hidden="true"></span>}
+      </button>
+      {drills ? (
+        <button type="button" class="menu-row drill-button" data-action="open-subagents" data-tip={`Show the subagents of ${sub.label}`} aria-label={`Show the subagents of ${sub.label}`} onClick={open}>
+          <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
+        </button>
+      ) : null}
+    </li>
+  );
+}
+
+/** A level's subagents: those that run or started in the last `RECENT_SUBAGENT_MS`, then one row that unfolds the others in place. */
+function SubagentRows({ sessionId, at, tree, menu, now, unfolded, unfold, select, open }: { sessionId: string; at: string; tree: Tree; menu: SubagentMenu; now: number; unfolded: boolean; unfold: () => void; select: (sessionId: string, id: string) => void; open: (key: string) => void }) {
+  const all = tree.children.get(at) ?? [];
+  const recent = (one: SubagentView): boolean => one.state === 'running' || (one.startedAt !== null && now - one.startedAt < RECENT_SUBAGENT_MS);
+  const first = all.filter(recent);
+  const earlier = all.filter((one) => !recent(one));
+  const row = (sub: SubagentView) => (
+    <SubagentRow
+      key={sub.id}
+      sessionId={sessionId}
+      sub={sub}
+      tree={tree}
+      indent
+      drills={(tree.children.get(levelKey(sessionId, sub.id))?.length ?? 0) > 0}
+      shown={menu.shown?.sessionId === sessionId && menu.shown.id === sub.id}
+      now={now}
+      select={() => select(sessionId, sub.id)}
+      open={() => open(levelKey(sessionId, sub.id))}
+    />
+  );
+
+  return (
+    <>
+      {first.map(row)}
+      {earlier.length === 0 ? null : (
+        <li role="none">
+          <button type="button" class="menu-row conversation-row child-row fold-row" role="menuitem" aria-expanded={unfolded} data-action="unfold-subagents" onClick={unfold}>
+            <span class="menu-gutter" aria-hidden="true"></span>
+            <span class="child-tree" aria-hidden="true"></span>
+            <span class={`codicon codicon-chevron-${unfolded ? 'down' : 'right'}`} aria-hidden="true"></span>
+            <span class="title">
+              <span class="title-text">{earlier.length} finished earlier</span>
+            </span>
+          </button>
+        </li>
+      )}
+      {unfolded ? earlier.map(row) : null}
+    </>
+  );
+}
+
+/** A failed list's line under its session. */
+function ListNote({ list }: { list: SubagentList | undefined }) {
+  return list?.state === 'failed' ? (
+    <li role="none" class="menu-message sub-failed">
+      {list.error}
+    </li>
+  ) : null;
+}
+
+/**
+ * The dropdown's sessions, one level at a time. The top level is the work item's sessions, each child session under its parent, and each other
+ * session's first subagents under it; a child session's or a subagent's level is a way back, its own row, then its subagents, so any depth takes
+ * one indent. It opens on the shown subagent's level, and reads the subagents again each time it opens.
+ */
+function SessionLevels({ selected, state, now, close, drafting }: { selected: Entry; state: HeaderShown; now: number; close: () => void; drafting: boolean }) {
+  const actions = HeaderActionsContext.use();
+  const menu: SubagentMenu = state.subagents ?? { lists: new Map(), shown: null };
+  const tree = treeOf(menu.lists);
+  const sessions = selected.sessions ?? [];
+  const childSession = (sessionId: string): boolean => sessions.some((one) => one.sessionId === sessionId && one.parentId !== undefined);
+  const sessionTitle = (sessionId: string): string => (sessionId === selected.sessionId ? (selected.sessionTitle ?? selected.title) : (sessions.find((one) => one.sessionId === sessionId)?.title ?? 'Session'));
+  const [level, setLevel] = useState<string | null>(() => homeLevel(tree, menu.shown, childSession));
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  const subShown = menu.shown !== null;
+
+  useLayoutEffect(() => void (state.subagents == null ? undefined : actions.readSubagents?.()), []);
+
+  const select = (sessionId: string, id: string): void => {
+    close();
+    actions.openSubagent?.(sessionId, id);
+  };
+  const levelRows = (sessionId: string, at: string) => (
+    <SubagentRows
+      sessionId={sessionId}
+      at={at}
+      tree={tree}
+      menu={menu}
+      now={now}
+      unfolded={unfolded.has(at)}
+      unfold={() => setUnfolded(new Set([...unfolded].filter((one) => one !== at).concat(unfolded.has(at) ? [] : [at])))}
+      select={select}
+      open={setLevel}
+    />
+  );
+  const counted = (sessionId: string) => <SubagentCount tree={tree} sessionId={sessionId} at={sessionId} />;
+  const currentRow = (
+    <li role="none">
+      {/* The conversation by its current session: its state codicon, its name as its CLI gives it (`sessionTitle`, the work item's title from a server that sends none) and its harness's mark. */}
+      <MenuRow
+        class="conversation-row"
+        check="radio"
+        checked={state.scope.earlier !== true && !drafting && !subShown}
+        action="select"
+        data={{ 'data-work-item': String(selected.workItemId) }}
+        lead={<Codicon {...conversationIcon(selected, state)} />}
+        label={selected.sessionTitle ?? selected.title}
+        onClick={() => {
+          close();
+          actions.open(selected.workItemId);
+        }}
+      >
+        {selected.sessionId == null ? null : counted(selected.sessionId)}
+        <SessionMark harness={conversationHarness(selected, state)} state={state} />
+      </MenuRow>
+    </li>
+  );
+  const sessionRow = (one: SessionRow, indent = one.parentId !== undefined) => (
+    <SessionRowButton
+      key={one.sessionId}
+      entry={selected}
+      one={one}
+      state={state}
+      now={now}
+      close={close}
+      indent={indent}
+      subShown={subShown}
+      count={counted(one.sessionId)}
+      open={one.parentId !== undefined && level !== one.sessionId && (tree.children.get(one.sessionId)?.length ?? 0) > 0 ? () => setLevel(one.sessionId) : null}
+    />
+  );
+
+  if (level !== null) {
+    const found = tree.byKey.get(level);
+    const sessionId = found?.sessionId ?? level;
+    const own = found === undefined ? sessions.find((one) => one.sessionId === level) : undefined;
+    const names = found === undefined ? [] : lineage(tree, sessionTitle, level);
+    const parentLevel = found === undefined ? null : found.sub.parent !== null && tree.byKey.has(levelKey(sessionId, found.sub.parent)) ? levelKey(sessionId, found.sub.parent) : childSession(sessionId) ? sessionId : null;
+
+    // A level whose subagent or child session is gone by the latest read shows the top level.
+    if (found === undefined && own === undefined) {
+      setLevel(null);
+      return null;
+    }
+
+    return (
+      <>
+        <li role="none">
+          <button type="button" class="menu-row back-row" role="menuitem" data-action="subagents-back" data-tip={names.length === 0 ? 'All sessions' : `Up to ${names.at(-1)}`} onClick={() => setLevel(parentLevel)}>
+            <span class="menu-gutter" aria-hidden="true"></span>
+            <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+            <span class="title crumbs">
+              {names.length === 0 ? (
+                <span class="crumb">All sessions</span>
+              ) : (
+                shortPath(names).map((name, index) => (
+                  <>
+                    {index === 0 ? null : <span class="codicon codicon-chevron-right crumb-sep" aria-hidden="true"></span>}
+                    <span class="crumb">{name}</span>
+                  </>
+                ))
+              )}
+            </span>
+          </button>
+        </li>
+        <Separator />
+        {found === undefined ? (
+          sessionRow(own!, false)
+        ) : (
+          <SubagentRow sessionId={sessionId} sub={found.sub} tree={tree} indent={false} drills={false} shown={menu.shown?.sessionId === sessionId && menu.shown.id === found.sub.id} now={now} select={() => select(sessionId, found.sub.id)} open={() => {}} />
+        )}
+        {levelRows(sessionId, level)}
+        {found === undefined ? <ListNote list={menu.lists.get(sessionId)} /> : null}
+      </>
+    );
+  }
+
+  // Each session other than a child, with its child sessions under it, then its first subagents.
+  const rows = nestedRows(selected.sessionId, sessions);
+  const out = [currentRow];
+  let group: string | null = selected.sessionId;
+  const closeGroup = (): void => {
+    if (group !== null) out.push(levelRows(group, group), <ListNote list={menu.lists.get(group)} />);
+  };
+
+  for (const one of rows) {
+    if (one.parentId === undefined) {
+      closeGroup();
+      group = one.sessionId;
+    }
+
+    out.push(sessionRow(one));
+    // A child session's subagents show on its own level; a list that could not be read says so under its row.
+    if (one.parentId !== undefined) out.push(<ListNote list={menu.lists.get(one.sessionId)} />);
+  }
+
+  closeGroup();
+  return <>{out}</>;
+}
+
+/** The subagent the conversation shows, with its state and the path to it from its session; null while it shows a session. */
+function subagentShown(state: HeaderShown, selected: Entry | null): { label: string; state: SubagentView['state']; path: string } | null {
+  const shown = state.subagents?.shown ?? null;
+
+  if (shown === null) return null;
+
+  const tree = treeOf(state.subagents!.lists);
+  const title = (sessionId: string): string => (sessionId === selected?.sessionId ? (selected.sessionTitle ?? selected.title) : (selected?.sessions?.find((one) => one.sessionId === sessionId)?.title ?? state.session?.title ?? 'its session'));
+  const names = tree.byKey.has(levelKey(shown.sessionId, shown.id)) ? lineage(tree, title, levelKey(shown.sessionId, shown.id)) : [title(shown.sessionId)];
+  const sub = tree.byKey.get(levelKey(shown.sessionId, shown.id))?.sub ?? shown.subagent;
+
+  return { label: sub?.label ?? 'Subagent', state: shown.subagent?.state ?? sub?.state ?? 'unknown', path: shortPath(names).join(' › ') };
+}
+
+/** A subagent's tile on the dropdown's button, in the work item tile's place: the subagent mark on gray, naming where it runs. */
+function SubagentTile({ path }: { path: string }) {
+  const tip = `Subagent of ${path}`;
+
+  return (
+    <span class="work-tile tile-gray header-tile child-tile" role="img" aria-label={tip} data-tip={tip}>
+      <SubagentMark />
+    </span>
+  );
+}
+
 /** The header: the selected work item's session dropdown, its button drawn as its rows are, and the row's actions. */
 export function renderHeader(state: HeaderShown, now = Date.now(), drafting = false): VNode {
   return <Header state={state} now={now} drafting={drafting} />;
@@ -353,37 +709,19 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
   const look = state.row?.tile;
   const tile = look?.icon == null && look?.letter == null ? null : <WorkTile icon={look.icon} letter={look.letter} color={look.color} class="header-tile" />;
   const tooltip = shownName === undefined || shownName === title ? named : `${shownName} · ${named}`;
+  // The subagent shown in the session's place: its name over the path to it.
+  const subagent = subagentShown(state, selected);
   // The dropdown and the actions menu close when another work item shows.
   const shown = String(scope.workItemId ?? '');
   const pickerMenu = (close: () => void) => (
-    <ul class="glass menu conversation-menu" role="menu" aria-label="Sessions">
-      {selected === null ? null : <>
-        <li role="none">
-          {/* The conversation by its current session: its state codicon, its name as its CLI gives it (`sessionTitle`, the work item's title from a server that sends none) and its harness's mark. */}
-          <MenuRow
-            class="conversation-row"
-            check="radio"
-            checked={scope.earlier !== true && !drafting}
-            action="select"
-            data={{ 'data-work-item': String(selected.workItemId) }}
-            lead={<Codicon {...conversationIcon(selected, state)} />}
-            label={selected.sessionTitle ?? selected.title}
-            onClick={() => {
-              close();
-              actions.open(selected.workItemId);
-            }}
-          >
-            <SessionMark harness={conversationHarness(selected, state)} state={state} />
-          </MenuRow>
-        </li>
-        {nestedRows(selected.sessionId, selected.sessions ?? []).map((one) => <SessionRowButton entry={selected} one={one} state={state} now={now} close={close} />)}
-      </>}
+    <ul class={`glass menu conversation-menu${state.subagents == null ? '' : ' levels'}`} role="menu" aria-label="Sessions">
+      {selected === null ? null : <SessionLevels selected={selected} state={state} now={now} close={close} drafting={drafting} />}
       <Separator />
       <li role="none">
         <MenuRow
           class="new-row"
           action="new-conversation"
-          icon="add"
+          lead={<span class="codicon codicon-add" aria-hidden="true"></span>}
           label="New session in this work item…"
           onClick={() => {
             close();
@@ -405,6 +743,8 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
           <button type="button" class="picker" data-action="picker" onClick={toggle} aria-haspopup="menu" aria-expanded={open} data-tip={drafting ? named : tooltip}>
             {drafting ? (
               <PickerLabel icon={<span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>} tile={tile} title={title} session="New session" />
+            ) : subagent !== null ? (
+              <PickerLabel icon={<Codicon {...SUBAGENT_STATES[subagent.state]} />} mark={<SessionMark harness={state.session?.harness} state={state} />} tile={<SubagentTile path={subagent.path} />} title={title} session={`${subagent.label} · from ${subagent.path}`} />
             ) : earlier !== null ? (
               <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} mark={<SessionMark harness={state.session?.harness ?? earlier.harness} state={state} />} tile={parentName === undefined ? tile : <ChildTile parent={parentName} />} title={title} session={parentName === undefined ? earlier.title : `${earlier.title} · from ${parentName}`} />
             ) : selected === null ? (

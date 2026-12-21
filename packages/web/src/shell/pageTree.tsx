@@ -13,10 +13,12 @@ import type { ConsoleFeature } from '../console/consoleFeature.js';
 import { ServerHead, ServerNav, ServerPane, ServerSideHead } from '../console/heldSessions.js';
 import type { WorktreeBrowser } from '../worktrees/worktreeBrowser.js';
 import type { CardLinks } from '../conversation/cardLinks.js';
-import { renderEndedNote } from '../conversation/composer.js';
+import { renderEndedNote, renderSubagentNote } from '../conversation/composer.js';
+import type { Subagents } from '../conversation/subagents.js';
 import type { EndedNoteActions } from '../conversation/composer.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
 import { HeaderActionsContext, renderHeader, renderNewSessionHead, renderPoolHead } from '../conversation/header.js';
+import type { SubagentMenu } from '../conversation/header.js';
 import type { HeaderActions } from '../conversation/header.js';
 import { HOLD_WHY } from '../conversation/holdToTalk.js';
 import type { HoldToTalk } from '../conversation/holdToTalk.js';
@@ -136,6 +138,8 @@ export interface PageTreeOwners {
   readonly markdownLinks: MarkdownLinks;
   /** The plugins' page modules: an app's view, and the gauge on the icon strip, Server's load line and its picker's notes. */
   readonly plugins: PluginPages;
+  /** The shown work item's subagents: the dropdown's lists and the subagent shown in its session's place. */
+  readonly subagents: Pick<Subagents, 'capable' | 'get' | 'shown' | 'readLists' | 'choose' | 'close' | 'back' | 'parentName' | 'retry' | 'navigated'>;
 }
 
 /** What the tree reads of the page's environment. */
@@ -276,8 +280,15 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     open: (workItemId) => openWorkItem(workItemId),
     // An earlier session of the shown work item.
     openSession: selecting.openSession,
-    // New session in this work item… opens on the Agent tab.
+    readSubagents: () => void owners.subagents.readLists(),
+    // A subagent shows on the Agent tab, in its session's place.
+    openSubagent: (sessionId, id) => {
+      choice.showHome();
+      owners.subagents.choose(sessionId, id);
+    },
+    // New session in this work item… opens on the Agent tab, in place of a subagent shown.
     newSession: () => {
+      owners.subagents.navigated();
       if (session.scope()?.workItemId != null) {
         choice.showHome();
       }
@@ -287,6 +298,14 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   };
   /** A head drawn with the header's controls and the open work item's row menu. */
   const headControls = (tree: ComponentChild): ComponentChild => h(HeaderActionsContext.Provider, { value: headerActions }, list.rowControls(tree));
+  /** What the dropdown shows of the work item's subagents; none where the shown environment has none to show. */
+  const subagentMenu = (): SubagentMenu | null => {
+    if (!owners.subagents.capable()) return null;
+
+    const { lists, shown } = owners.subagents.get();
+
+    return { lists: lists.bySession, shown: shown === null ? null : { sessionId: shown.key.sessionId, id: shown.key.id, subagent: shown.subagent } };
+  };
   /** Whether New session in this work item…'s draft shows in the shown work item, in place of its current session. */
   const drafting = (): boolean => {
     const shown = session.scope()?.workItemId ?? null;
@@ -303,6 +322,16 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     // An ended session's note sits just above the composer, with Resume, so it shows only where the composer does; the page resumes it in the
     // terminal holder, or a Codex thread in its daemon, without a terminal.
+    const subagent = owners.subagents.shown();
+
+    // A subagent shown takes no message: its note stands in the composer's place, with the way back to its session.
+    if (subagent !== null) {
+      return createPortal(
+        renderSubagentNote(session.session(), owners.subagents.parentName() ?? 'its session', { back: () => owners.subagents.back(), session: () => owners.subagents.close(), retry: () => owners.subagents.retry() }, subagent.error),
+        hosts.note,
+      );
+    }
+
     return createPortal(composer.draftNote() ?? renderEndedNote(session.session(), resuming.resuming(), endedActions, scope?.earlier === true ? (scope.workItemId ?? null) : null, issue), hosts.note);
   };
   /** Each pane host's occupant; each pane's Markdown output runs its links through the page and draws its diagrams (`MarkdownBody`). */
@@ -415,7 +444,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     return [
       ...tree(
-        [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.shownHeader(), row: listed.row(), dot }, ports.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)],
+        [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.shownHeader(), row: listed.row(), dot, subagents: subagentMenu() }, ports.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)],
         renderSideSwitch(choice.side().id, strip, renderMaximize(layout.maximized(), () => maximizePanel(!layout.maximized()))),
         kindShown(choice.main(), scope.workItemId),
         side ? kindShown(choice.side(), scope.workItemId) : null,
@@ -463,6 +492,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ['worktrees-open', view === 'worktrees'],
       ['app-open', appOf(view) !== null],
       ['off-conversation', view !== null || composer.hidden()],
+      ['subagent-shown', owners.subagents.shown() !== null],
       ['mobile-alerts', owners.holdTalk.enabledOnTouch()],
       ['hold-talk-box', owners.holdTalk.boxed()],
       ['work-item-open', view === null && layout.workItemOpen()],

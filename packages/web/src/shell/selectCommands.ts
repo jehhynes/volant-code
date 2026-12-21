@@ -32,6 +32,8 @@ export interface SelectingParts {
   workTabs: Pick<WorkItemTabs, 'remember'>;
   /** Server, closed when opening a work item. */
   held?: Pick<HeldSessions, 'close'>;
+  /** The subagent shown in its session's place, which goes once the page leaves for another work item or session. */
+  subagents?: { navigated(): void };
 }
 
 /** What the commands are given from outside the page's state: the browser's history, whose entries a phone's conversation adds, and the toast. */
@@ -103,6 +105,7 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
 
       const { list, links, composer } = parts();
 
+      parts().subagents?.navigated();
       links.selected(workItemId);
       // Whether the phone's list shows in the conversation's place, before this choice.
       const listing = layout.listing();
@@ -164,8 +167,8 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
      * Shows one session of the shown work item from its dropdown or the earlier session's note: an earlier one, or with null its current
      * one, through the same requests as `select`, keeping the tab, the artifact and the places shown.
      */
-    async openSession(workItemId: number, sessionId: string | null): Promise<void> {
-      if (!parts().composer.mayLeave(() => void commands.openSession(workItemId, sessionId))) {
+    async openSession(workItemId: number, sessionId: string | null, chosen?: () => void): Promise<void> {
+      if (!parts().composer.mayLeave(() => void commands.openSession(workItemId, sessionId, chosen))) {
         return;
       }
 
@@ -183,6 +186,9 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       cover?.end();
       composer.leave();
       toast.clear('danger');
+      parts().subagents?.navigated();
+      // A subagent chosen of this session shows once its scope comes (subagents.ts).
+      chosen?.();
       const environment = selection.wantedEnvironment();
 
       selection.chooseSession({ workItemId, sessionId, ...(environment === null ? {} : { environment }) });
