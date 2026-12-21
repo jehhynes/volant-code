@@ -70,7 +70,7 @@ export interface PageVoice {
   readonly microphone: HeldMicrophone | null;
   /** Logs a mic's dictation end, with the hold-to-talk press that ended it, if one did. */
   report(mic: MicName, end: DictationEnd, press?: PressEnd): void;
-  /** Logs a mic's problem that ended no recognition, as `stuck`, with the dictation's trace. */
+  /** Logs a mic's problem that ended no recognition, as `stuck`, with the dictation's trace, or a dead composer tap (composerTaps.ts). */
   problem(mic: MicName, problem: string, trace: string): void;
 }
 

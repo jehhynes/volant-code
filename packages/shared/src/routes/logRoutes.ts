@@ -184,7 +184,8 @@ export const DICTATION_END: Route<DictationEndLine, { logged: boolean }> = {
 /**
  * Something went wrong with a mic that ended no recognition, without words: `stuck` when the mic showed on with nothing running, `lost-release`
  * when a press came while one whose release never came was still held, `no-result` when the page said no words were heard yet; with the
- * dictation's trace.
+ * dictation's trace. Also a tap on the composer's Send or mic that did nothing (`send-dead`, `mic-dead`, composerTaps.ts), with mic `composer`
+ * and a trace of what the tap hit and why the button did not act.
  */
 export type DictationProblemLine = {
   mic: (typeof DICTATION_MICS)[number];
@@ -196,7 +197,7 @@ export type DictationProblemLine = {
   lateMs: number;
 };
 
-/** Writes one warning line to the server log for a mic's problem; `logged` false when the page sent too many lately. */
+/** Writes one warning line to the server log for a mic's problem or a dead composer tap; `logged` false when the page sent too many lately. */
 export const DICTATION_PROBLEM: Route<DictationProblemLine, { logged: boolean }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-dictation-problem`,

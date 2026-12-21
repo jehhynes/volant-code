@@ -56,6 +56,8 @@ import type { KeyCalls } from './pressHold.js';
 import type { PageVoice, PressEnd } from './pageVoice.js';
 import type { SessionSlice } from './sessionSlice.js';
 import { arrived, sentMessage } from './sentMessage.js';
+import { composerTaps } from './composerTaps.js';
+import type { ComposerTapsPorts, TapControl, TapState } from './composerTaps.js';
 import type { SentMessage } from './sentMessage.js';
 import { appendWords, joinWords } from './voiceControls.js';
 import type { MicHold, MicState } from './voiceControls.js';
@@ -114,6 +116,8 @@ export interface ComposerPorts {
   readonly signal: AbortSignal;
   /** The page's mics, one listening at a time, and the log of their ends; a group of its own with no log where left out. */
   readonly voice?: PageVoice;
+  /** Where the tap diagnostics read a control's box and the element at a point; the browser's own where left out. */
+  readonly taps?: Pick<ComposerTapsPorts, 'box' | 'hit'>;
 }
 
 /**
@@ -160,7 +164,7 @@ function encodeFile(file: File): Promise<SessionFile> {
 
 /** Adds the composer's slices to the store and draws it into its host. */
 export function composerFeature(
-  { store, host, server, signal, voice = quietVoice() }: ComposerPorts,
+  { store, host, server, signal, voice = quietVoice(), taps }: ComposerPorts,
   { session, connection, selection, layout, tabs, cards, parts, place, keyOf = String, harnesses, starting, cover }: ComposerOwners,
 ) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], sent: false, dictation: 'off', errors: new Map(), held: [], micHold: null });
@@ -174,6 +178,14 @@ export function composerFeature(
   let sentTimer: ReturnType<typeof setTimeout> | undefined;
   /** The work item of the message on its way from the box, null with none. */
   let sendingFrom: string | null = null;
+  /** For the tap diagnostics (composerTaps.ts): how often a button acted (a send dispatched, a refusal shown or an interrupt sent). */
+  let acted = 0;
+  /** Which send turned `sending` on, and when. */
+  let sendingSince: { path: 'reply' | 'choice'; at: number } | null = null;
+  /** When a draw first found the draft shown on its way or waiting for an answer. */
+  let frozenSince: number | null = null;
+  /** How many draws started and finished, which differ after one that threw. */
+  const draws = { started: 0, finished: 0 };
   const editing = composerInput();
   const withError = (workItemId: string, error: string | null): ReadonlyMap<string, string> => {
     const errors = new Map(slice.get().errors);
@@ -187,7 +199,14 @@ export function composerFeature(
     return errors;
   };
   /** Shows why something was refused or failed in the toast, or with null hides a refusal shown there. */
-  const showError = (error: string | null): void => (error === null ? clearToast('danger') : showToast(error));
+  const showError = (error: string | null): void => {
+    if (error === null) {
+      clearToast('danger');
+    } else {
+      acted++;
+      showToast(error);
+    }
+  };
 
   /** Says why a work item's message or file was refused: above its box now, or when it shows again. */
   const refuse = (workItemId: string | null, error: string): void => {
@@ -221,6 +240,7 @@ export function composerFeature(
     consent: Restart = {},
     opId?: string,
   ): Promise<SendOutcome> => {
+    acted++;
     const shown: ComposerSent = { ...sentMessage(session.items(), { sessionId: current.id, workItemId: session.scope()?.workItemId ?? null, text, origin: dictated ? 'voice' : 'typed', at: Date.now() }), from };
 
     set({ pending: [...slice.get().pending, shown] });
@@ -525,6 +545,7 @@ export function composerFeature(
     }
 
     interrupting = true;
+    acted++;
     draw();
 
     try {
@@ -583,6 +604,8 @@ export function composerFeature(
     }
 
     host.hidden = session.scope() === null && covered() === null;
+    frozenSince = spec !== null && kinds.frozen() ? (frozenSince ?? performance.now()) : null;
+    draws.started++;
     host.classList.toggle('sending', sending || (spec !== null && kinds.frozen()));
     // The message shows in the conversation from Send; the box keeps its text, hidden, for a send that fails.
     host.classList.toggle('message-out', sending && sendingFrom === workItemId);
@@ -621,6 +644,7 @@ export function composerFeature(
         actions={actions}
       />,
     );
+    draws.finished++;
   };
   /** Attaches files picked, pasted or dropped to the shown work item. */
   const attach = (picked: readonly File[]): void => {
@@ -802,6 +826,7 @@ export function composerFeature(
   const sendChoice = async (op: ChoiceSend): Promise<void> => {
     models.begin(op);
     sendingFrom = op.kind === 'message' ? op.from : null;
+    sendingSince = { path: 'choice', at: performance.now() };
     set({ sending: true });
 
     let outcome: ChoiceOutcome | { taken: string };
@@ -811,10 +836,12 @@ export function composerFeature(
 
       outcome = 'taken' in answer || 'refused' in answer ? answer : answer.lost ? { lost: answer.failed } : { refused: answer.failed };
     } else {
+      acted++;
       outcome = await models.perform(op);
     }
 
     sendingFrom = null;
+    sendingSince = null;
     set({ sending: false });
     models.settle(op, outcome);
 
@@ -877,6 +904,8 @@ export function composerFeature(
       if (spec.dictates) {
         finishForSend();
       }
+
+      acted++;
 
       // The box takes the work item's own draft once the draft went, while the composer still shows its work item and no other draft.
       if ((await kinds.send(text(), takesDraftFiles() ? shownDraftFiles().map(({ encoded }) => encoded!) : [])) && shown() === from && other() === null) {
@@ -952,11 +981,13 @@ export function composerFeature(
 
     // The conversation follows the composer's sends to its end.
     sendingFrom = from;
+    sendingSince = { path: 'reply', at: performance.now() };
     set({ sending: true });
 
     const answer = await sendShown(from, current, message, command, dictated);
 
     sendingFrom = null;
+    sendingSince = null;
     set({ sending: false });
 
     if ('taken' in answer) {
@@ -1104,6 +1135,7 @@ export function composerFeature(
       micPressed.phase = 'hold';
       holding = { ended: micHoldEnded };
       set({ micHold: away ? 'away' : micPressed.key ? 'key' : 'held' });
+      if (!key) tapWatch.settle('mic');
     }
   };
   const micUp = (away: boolean, end: PressEnd, key: boolean): void => {
@@ -1499,6 +1531,69 @@ export function composerFeature(
     draw();
     (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (run: () => void) => setTimeout(run, 0))(() => box.current?.focus());
   };
+  const controlOf = (which: TapControl): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>(which === 'send' ? '.composer-end .send' : '.composer-mic .mic');
+  /** Why a control may not act now, by the checks that draw it (`canSend`, `stops`, `startDictation`, `micDown`), for the tap diagnostics. */
+  const tapState = (which: TapControl): TapState => {
+    const why: string[] = [];
+    const spec = other();
+    const { sending, dictation: mic, micHold, live } = slice.get();
+    const at = performance.now();
+    const stopping = which === 'send' && stops();
+
+    if (sending) why.push(`sending:${sendingSince?.path ?? 'unknown'}`);
+    if (spec !== null && kinds.frozen()) why.push(`draft:${kinds.get()!.phase}`);
+    if (!connection.connected()) why.push(`offline:${connection.state()}`);
+
+    if (which === 'send') {
+      if (interrupting) why.push('interrupting');
+
+      if (spec === null && !stopping) {
+        const conversation = session.session()?.conversation ?? 'none';
+
+        if (models.busy()) why.push('busy');
+        if (models.ahead()?.blocked === true) why.push('blocked');
+        if (shownFiles().some((one) => one.path === null)) why.push('uploading');
+        if (models.ahead()?.performs !== true && conversation !== 'full') why.push(`conversation:${conversation}`);
+        if (models.ahead()?.performs !== true && text().trim() === '' && live.trim() === '' && shownFiles().length === 0) why.push('empty');
+      } else if (spec !== null && !kinds.frozen() && !canSend()) {
+        why.push('draft-not-ready');
+      }
+    } else if (!dictation.supported) {
+      why.push('no-recognition');
+    }
+
+    if (micHold !== null) why.push(`mic-hold:${micHold}`);
+    if (micPressed !== null) why.push(`mic-pressed:${micPressed.phase}:${micPressed.key ? 'key' : 'pointer'}`);
+    if (holding !== null) why.push('holding');
+
+    const ms = (since: number | null): string => (since === null ? '-' : String(Math.round(at - since)));
+
+    return {
+      mode: which === 'mic' ? `mic:${mic}` : stopping ? 'stop' : spec === null ? 'send' : `draft-${spec.kind}`,
+      disabled: controlOf(which)?.disabled === true,
+      why: why.map((one) => one.replace(/[^A-Za-z0-9:-]/g, '-')),
+      detail: `sendingMs=${ms(sendingSince?.at ?? null)} draftMs=${ms(frozenSince)} conn=${connection.state().replace(/[^A-Za-z0-9-]/g, '-')}`,
+    };
+  };
+
+  const tapWatch = composerTaps(
+    {
+      document,
+      window,
+      control: controlOf,
+      box: taps?.box ?? ((element) => element.getBoundingClientRect()),
+      hit: taps?.hit ?? ((x, y) => (typeof document.elementFromPoint === 'function' ? document.elementFromPoint(x, y) : null)),
+      state: tapState,
+      mark: (which) => (which === 'send' ? String(acted) : `${acted}/${slice.get().dictation}/${slice.get().micHold ?? '-'}`),
+      drawn: () => `${draws.started}/${draws.finished}`,
+      tail: (which) => (which === 'mic' ? dictation.trace() : ''),
+      report: (problem, trace) => voice.problem('composer', problem, trace),
+      now: () => performance.now(),
+      setTimeout: (run, ms) => setTimeout(run, ms),
+      clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+    },
+    signal,
+  );
 
   return {
     // ---- Selectors ----
