@@ -27,7 +27,7 @@ export const STEP_READ: ReadonlySet<string> = new Set(['USER_INPUT', 'PLANNER_RE
 
 /** The step types Volant Code does not read, each with why. */
 export const STEP_IGNORED: Ignored = {
-  SYSTEM_MESSAGE: 'Not shown yet: background task results and subagent notices.',
+  SYSTEM_MESSAGE: "Not shown in the conversation: background task results and subagent notices; a subagent's view reads its messages (subagents.ts, AG37).",
   CHECKPOINT: 'Not shown yet: a compaction.',
 };
 
@@ -101,7 +101,7 @@ export function stepItem(step: Step): { kind: 'message'; text: string } | { kind
 }
 
 /** A tool call as one handoff line: its name and what it acted on, such as a command line or a path. */
-function callLine(call: { name: string; args: unknown }): string {
+export function callLine(call: { name: string; args: unknown }): string {
   const args = (typeof call.args === 'object' && call.args !== null ? call.args : {}) as Record<string, unknown>;
   const target = typeof args['CommandLine'] === 'string' ? args['CommandLine'] : toolTarget(args);
 
