@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { browserEnd, Dictation, MIC_STOPPED, TRACE_CHARS, dictationError, dictationRecognition, HIDDEN_STOP, MAX_RESUMES, MicGroup, NO_RESULT, NO_RESULT_MS, onIos, PAUSE_MS, PAUSE_STOP, RELISTEN_FAILED, restartsFor, ROLLOVER_MS, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
-import type { DictationEnd, Restarts } from '../dictation.js';
+import type { DictationEnd, RecognitionClass, Restarts } from '../dictation.js';
 import { heldMicrophone } from '../heldMicrophone.js';
 import type { HeldStream, HeldTake } from '../heldMicrophone.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
@@ -58,12 +58,16 @@ describe('dictation with the browser speech recognition', () => {
     expect(onIos(undefined)).toBe(false);
   });
 
-  it('offers no recognition on iPhone and iPad where the page cannot hold the microphone open, whose recognition is deaf after the first dictation', () => {
+  it('offers no recognition on iPhone and iPad where the page cannot hold the microphone open, whose recognition is deaf after the first dictation, and leases on the shared one where it can', () => {
     class Prefixed {}
+    class Lease {}
     const iPhone = { webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)', maxTouchPoints: 5 } };
-    const microphone = { take: () => ({ held: 'reused' }) as const, done: () => {}, age: () => null, drop: () => {} };
+    const recognition = vi.fn(() => Lease as unknown as RecognitionClass);
+    const microphone = { take: () => ({ held: 'reused' }) as const, done: () => {}, age: () => null, drop: () => {}, recognition };
 
-    expect(dictationRecognition(microphone, iPhone)).toBe(Prefixed);
+    expect(dictationRecognition(microphone, iPhone)).toBe(Lease);
+    expect(recognition).toHaveBeenCalledWith(Prefixed);
+    expect(dictationRecognition(microphone, { navigator: iPhone.navigator })).toBeNull();
     expect(dictationRecognition(null, iPhone)).toBeNull();
     expect(dictationRecognition(null, { webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 15)', maxTouchPoints: 5 } })).toBe(Prefixed);
   });
@@ -893,7 +897,7 @@ describe('dictation with the browser speech recognition', () => {
 
   describe('with the microphone held open between dictations (iPhone and iPad)', () => {
     /** A held microphone that gives `taken`, whose stream is `age` old, and counts the dictations that gave it back. */
-    const held = (taken: HeldTake, age: () => number | null = () => 0) => ({ take: vi.fn(() => taken), done: vi.fn(), age, drop: vi.fn<(reason: string) => void>() });
+    const held = (taken: HeldTake, age: () => number | null = () => 0) => ({ take: vi.fn(() => taken), done: vi.fn(), age, drop: vi.fn<(reason: string) => void>(), recognition: (Class: RecognitionClass) => Class });
     /** A stream still opening, which the test opens or fails. */
     const opening = () => {
       let open!: () => void;

@@ -19,6 +19,8 @@ export interface Recognition {
   start(): void;
   stop(): void;
   abort(): void;
+  /** On iPhone and iPad (sharedRecognition.ts), how long the shared recognition had run when this one started: 0 for a new one. */
+  readonly ageMs?: number | null;
 }
 
 /** A `SpeechRecognitionEvent`: the results from `resultIndex` on are new or changed. */
@@ -31,8 +33,8 @@ export type RecognitionClass = new () => Recognition;
 
 /**
  * Whether the browser runs on iOS or iPadOS, where every browser is WebKit; iPadOS reports a Mac, told apart by its touch screen. WebKit's
- * recognition hears only the first dictation after the app opens unless a microphone stream stays open (WebKit bug 321436), so the page holds
- * one open there (heldMicrophone.ts).
+ * recognition hears only the first dictation after the app opens unless a microphone stream stays open, and often nothing when it starts soon
+ * after another ended (WebKit bug 321436), so the page holds a stream open there and keeps one recognition running (heldMicrophone.ts).
  */
 export function onIos(navigator: { userAgent?: string; maxTouchPoints?: number } | undefined): boolean {
   const agent = navigator?.userAgent ?? '';
@@ -42,10 +44,17 @@ export function onIos(navigator: { userAgent?: string; maxTouchPoints?: number }
 
 /**
  * The speech recognition the page's mics use: the browser's, or null where it has none, and on iOS where the page cannot hold the microphone
- * open (`microphone` null, as without `getUserMedia`), since its recognition is deaf after the first dictation then.
+ * open (`microphone` null, as without `getUserMedia`), since its recognition is deaf after the first dictation then. With a held microphone
+ * (iOS), leases on one recognition the mics share.
  */
 export function dictationRecognition(microphone: HeldMicrophone | null, scope: object = globalThis): RecognitionClass | null {
-  return microphone === null && onIos((scope as { navigator?: { userAgent?: string; maxTouchPoints?: number } }).navigator) ? null : speechRecognition(scope);
+  const found = speechRecognition(scope);
+
+  if (microphone === null) {
+    return onIos((scope as { navigator?: { userAgent?: string; maxTouchPoints?: number } }).navigator) ? null : found;
+  }
+
+  return found === null ? null : microphone.recognition(found);
 }
 
 /** The browser's speech recognition, or null where it has none. */

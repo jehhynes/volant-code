@@ -1,7 +1,10 @@
 // The microphone held open between dictations on iPhone and iPad. WebKit's recognition hears nothing in a dictation after the first while no
 // microphone stream is open (WebKit bug 321436); with one `getUserMedia({ audio: true })` stream held open, a new recognition each dictation
 // hears every time. The first mic tap opens the stream, and its dictation starts once the stream is live; the stream is released after
-// `HELD_IDLE_MS` without dictation or when the page is hidden, and the next tap opens it again.
+// `HELD_IDLE_MS` without dictation or when the page is hidden, and the next tap opens it again. A new recognition soon after one ended still often
+// hears nothing, so dictations share one recognition (sharedRecognition.ts) that runs as long as the stream is held.
+import type { RecognitionClass } from './dictation.js';
+import { type SharedRecognition, sharedRecognition } from './sharedRecognition.js';
 
 /** How long the stream stays open after a dictation ends without another starting. */
 export const HELD_IDLE_MS = 300_000;
@@ -21,6 +24,8 @@ export interface HeldMicrophone {
   age(): number | null;
   /** Releases the stream for `reason`, as when the recognition lost its sound, so the next dictation opens a new one. */
   drop(reason: string): void;
+  /** The class the page's mics make their recognition with, on the browser's `Class`: leases on one recognition that runs while the stream is held. */
+  recognition(Class: RecognitionClass): RecognitionClass;
 }
 
 /** The part of a `MediaStream` the page uses. */
@@ -31,7 +36,10 @@ export interface HeldStream {
 export interface HeldMicrophonePorts {
   getUserMedia(constraints: { audio: true }): Promise<HeldStream>;
   now(): number;
-  /** The stream was released for `reason` (`idle`, `hidden`, `pagehide`, `track-ended`) after `heldMs`, having served `dictations`. */
+  /**
+   * The stream was released for `reason` (`idle`, `hidden`, `pagehide`, `track-ended`, `audio-capture`, or `recognition-end` or
+   * `recognition-<error>` when the shared recognition ended by itself) after `heldMs`, having served `dictations`.
+   */
   released(reason: string, heldMs: number, dictations: number): void;
   readonly window: Pick<Window, 'addEventListener'>;
   readonly document: Pick<Document, 'addEventListener' | 'visibilityState'>;
@@ -48,6 +56,8 @@ export function heldMicrophone(ports: HeldMicrophonePorts, signal: AbortSignal, 
   /** The dictations the stream served since it was last released. */
   let dictations = 0;
   let idle: ReturnType<typeof setTimeout> | undefined;
+  /** The shared recognition, by the browser class it runs on. */
+  const shared = new Map<RecognitionClass, SharedRecognition>();
 
   const stop = (one: HeldStream): void => {
     for (const track of one.getTracks()) track.stop();
@@ -70,6 +80,8 @@ export function heldMicrophone(ports: HeldMicrophonePorts, signal: AbortSignal, 
     }
 
     dictations = 0;
+
+    for (const one of shared.values()) one.retire();
   };
   const wait = (): void => {
     rest();
@@ -131,5 +143,16 @@ export function heldMicrophone(ports: HeldMicrophonePorts, signal: AbortSignal, 
     },
     age: () => (stream === null ? null : ports.now() - openedAt),
     drop: (reason) => release(reason),
+    recognition(Class) {
+      let one = shared.get(Class);
+
+      if (one === undefined) {
+        // The recognition ended by itself: the next dictation opens a new stream and starts a new recognition.
+        one = sharedRecognition(Class, { now: ports.now, ended: (reason) => release(reason) });
+        shared.set(Class, one);
+      }
+
+      return one.Lease;
+    },
   };
 }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { heldMicrophone } from '../heldMicrophone.js';
 import type { HeldStream } from '../heldMicrophone.js';
+import { FakeRecognition } from '../../test/fakeRecognition.js';
 
 const IDLE_MS = 60_000;
 
@@ -215,5 +216,31 @@ describe('the microphone held open between dictations', () => {
     await open(held, first.stream);
     held.closing.abort();
     expect(first.track.stop).toHaveBeenCalledOnce();
+  });
+
+  it('gives every mic one recognition class, whose recognition a release ends and which releases the stream when it ends by itself', async () => {
+    vi.useFakeTimers();
+    FakeRecognition.made.length = 0;
+
+    const held = start();
+    const one = stream();
+    const Lease = held.microphone.recognition(FakeRecognition);
+
+    expect(held.microphone.recognition(FakeRecognition)).toBe(Lease);
+    await open(held, one.stream);
+    new Lease().start();
+    expect(FakeRecognition.made).toHaveLength(1);
+    held.hide();
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(held.released.map(([reason]) => reason)).toEqual(['hidden']);
+
+    const two = stream();
+
+    await open(held, two.stream);
+    new Lease().start();
+    expect(FakeRecognition.made).toHaveLength(2);
+    FakeRecognition.last!.end();
+    expect(two.track.stop).toHaveBeenCalledOnce();
+    expect(held.released.map(([reason]) => reason)).toEqual(['hidden', 'recognition-end']);
   });
 });

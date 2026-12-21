@@ -412,7 +412,7 @@ describe("the question card's mic", () => {
     };
     const ended = () => posts.filter((post) => post.url.endsWith('/page-dictation-end')).map((post) => post.body);
 
-    it('opens the microphone at the first tap and listens once it is live, reuses it for the next mic, and opens it again after the page was hidden', async () => {
+    it('opens the microphone at the first tap and listens once it is live, keeps the one recognition running for the next mic, and starts both again after the page was hidden', async () => {
       speech();
 
       const { getUserMedia, tracks } = iPhone();
@@ -426,18 +426,27 @@ describe("the question card's mic", () => {
       await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
       await rendered();
       expect(FakeRecognition.made).toHaveLength(1);
-      expect(FakeRecognition.last!.started).toBe(true);
-      await heard((recognition) => recognition.hear(['port two', true]));
-      await click('.question-card button.mic');
-      await heard((recognition) => recognition.end());
-      expect(field().value).toBe('port two');
 
-      // The composer's mic listens at once with the stream already open.
+      const shared = FakeRecognition.last!;
+
+      expect(shared.started).toBe(true);
+      await heard((recognition) => recognition.listen());
+      // The card's stop waits for its last phrase, which the composer's tap ends: the card keeps it, and the composer does not get it.
+      await heard((recognition) => recognition.hear(['port', false]));
+      await click('.question-card button.mic');
       await click('#composer button.mic');
-      expect(FakeRecognition.made).toHaveLength(2);
-      expect(FakeRecognition.last!.started).toBe(true);
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
+      await rendered();
+      expect(field().value).toBe('port');
+      expect(composerMic().getAttribute('aria-pressed')).toBe('true');
+
+      // The composer's mic listens on the same recognition, with no stop or abort between.
+      await heard((recognition) => recognition.hear(['port two', true], ['ship it', true]));
+      expect(FakeRecognition.made).toHaveLength(1);
+      expect(shared).toMatchObject({ stopped: false, aborted: false });
+      expect(root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value).toBe('ship it');
       await click('#composer button.mic');
-      await heard((recognition) => recognition.end());
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
       expect(getUserMedia).toHaveBeenCalledOnce();
       expect(tracks[0]!.stop).not.toHaveBeenCalled();
 
@@ -447,12 +456,22 @@ describe("the question card's mic", () => {
       hidden.mockRestore();
       await vi.advanceTimersByTimeAsync(0);
       expect(tracks[0]!.stop).toHaveBeenCalledOnce();
+      expect(shared.aborted).toBe(true);
       expect(posts.filter((post) => post.url.endsWith('/page-mic-released')).map((post) => post.body)).toEqual([expect.objectContaining({ pageKey: 'pk', reason: 'hidden', dictations: 2 })]);
 
       await click('#composer button.mic');
       expect(getUserMedia).toHaveBeenCalledTimes(2);
+      await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+      expect(FakeRecognition.made).toHaveLength(2);
+      expect(ended()).toEqual([expect.objectContaining({ mic: 'card', cause: 'other-mic', held: 'opened', heldAgeMs: 0 }), expect.objectContaining({ mic: 'composer', cause: 'stop', held: 'reused', heldAgeMs: 0 })]);
+
+      // The recognition ending by itself while no mic is on releases the stream, so the next tap starts both afresh.
+      await click('#composer button.mic');
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
+      await heard((recognition) => recognition.fail('no-speech'));
       await vi.advanceTimersByTimeAsync(0);
-      expect(ended()).toEqual([expect.objectContaining({ mic: 'card', cause: 'stop', held: 'opened', heldAgeMs: 0 }), expect.objectContaining({ mic: 'composer', cause: 'stop', held: 'reused', heldAgeMs: 0 })]);
+      expect(tracks[1]!.stop).toHaveBeenCalledOnce();
+      expect(posts.filter((post) => post.url.endsWith('/page-mic-released')).map((post) => post.body).at(-1)).toEqual(expect.objectContaining({ reason: 'recognition-no-speech' }));
     });
 
     it('says the microphone is needed when the browser refuses it', async () => {

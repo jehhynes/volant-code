@@ -14,6 +14,7 @@ import { MicGroup, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
 import { HOLD_BELOW, HOLD_BOX_NAME, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
 import { HOLD_CANCEL_PX, HOLD_LOST, HOLD_PRESS_MS, holdLost, KEY_CANCEL_HINT } from '../pressHold.js';
+import { sharedRecognition } from '../sharedRecognition.js';
 import { MIC_KEY_SEND } from '../voiceControls.js';
 import type { PressEnd } from '../pageVoice.js';
 import { pageKey } from '../../test/pageKeys.js';
@@ -49,15 +50,17 @@ interface Options {
   key?: string;
   /** The selected work item's row, whose Start makes the composer a start draft; none when left out. */
   row?: PageRow;
+  /** Whether the hold's recognition is a lease on one kept running between dictations, as on iPhone (sharedRecognition.ts). */
+  shared?: boolean;
 }
 
 /**
  * The hold-to-talk button over a real composer, which sends its words: the session and the connection in the test's slices, the button drawn
  * again on each change of them, of the setting and of the composer, as the page's tree draws it. Each send is recorded.
  */
-function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognition = true, send = null, composerShown = false, phone = true, key = 'Ctrl+Space', row }: Options = {}) {
+function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognition = true, send = null, composerShown = false, phone = true, key = 'Ctrl+Space', row, shared = false }: Options = {}) {
   if (recognition) {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition = shared ? sharedRecognition(FakeRecognition, { now: () => Date.now(), ended: () => {} }).Lease : FakeRecognition;
   }
 
   const composerHost = document.createElement('div');
@@ -892,6 +895,51 @@ describe('the hold-to-talk button', () => {
     expect(FakeRecognition.last!.aborted).toBe(true);
     delete (document as { visibilityState?: unknown }).visibilityState;
     pointer('pointerup');
+    FakeRecognition.last!.end();
+    await flush();
+    expect(sends).toEqual([]);
+    expect(box.value).toBe('send this');
+    expect(error()).toBe(holdLost(HOLD_LOST.hidden, true));
+    close();
+  });
+
+  it('sends each hold its own words on one recognition kept running between them, as on iPhone', async () => {
+    vi.useFakeTimers();
+    const { pointer, sends, close } = start({}, { shared: true });
+    // A lease ends in a later task.
+    const flush = () => vi.advanceTimersByTimeAsync(1);
+
+    pointer('pointerdown');
+    const shared = FakeRecognition.last!;
+
+    shared.listen();
+    shared.hear(['open the logs', false]);
+    pointer('pointerup');
+    shared.hear(['open the logs', true], ['and more', false]);
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['open the logs']);
+
+    // Words said between holds, final before the next press, go nowhere.
+    shared.heardFrom(1, ['open the logs', true], ['and more', true]);
+    pointer('pointerdown');
+    await flush();
+    shared.heardFrom(2, ['open the logs', true], ['and more', true], ['ship it', true]);
+    pointer('pointerup');
+    await flush();
+    expect(FakeRecognition.made).toEqual([shared]);
+    expect(shared).toMatchObject({ stopped: false, aborted: false });
+    expect(sends.map((one) => one['text'])).toEqual(['open the logs', 'ship it']);
+    close();
+  });
+
+  it('ends a hold still finishing after its release when the page is left, sending nothing', async () => {
+    const { pointer, sends, box, error, close } = start();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['send this', true]);
+    pointer('pointerup');
+    expect(FakeRecognition.last!.stopped).toBe(true);
+    window.dispatchEvent(new Event('pagehide'));
     FakeRecognition.last!.end();
     await flush();
     expect(sends).toEqual([]);

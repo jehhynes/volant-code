@@ -326,8 +326,9 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
   portrait?.addEventListener('change', () => set({ portrait: portrait.matches }), { signal });
   // Another mic started: a hold, held or finishing, ends at once with nothing sent.
   signal.addEventListener('abort', voice.mics.join(yieldMic));
-  // A hold ends with nothing sent when the page is hidden, as when you switch apps.
+  // A hold ends with nothing sent when the page is hidden, as when you switch apps, or left.
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && lose('hidden', (heard) => holdLost(HOLD_LOST.hidden, heard)), { signal });
+  window.addEventListener('pagehide', () => lose('hidden', (heard) => holdLost(HOLD_LOST.hidden, heard)), { signal });
   signal.addEventListener('abort', () => discard('closed'));
 
   /** Ends the hold with `end` as the press, which the log line of the dictation end it causes carries. */
