@@ -23,3 +23,4 @@ description: Implement or resume a planned Volant Code change in its task worktr
 1. Check every acceptance criterion against the current implementation. Repeat checks whose results predate changes to the behavior they cover. Report any remaining verification gap as a blocker.
 2. Unless the whole change is exempt, invoke `volant-review` on the complete committed branch when HEAD lacks a completed review and a branch review round remains.
 3. Complete [verification](../../../AGENTS.md#verification). Hand over the branch, commit, evidence for each criterion, review outcomes including second-round findings and fixes, limitations and applicable preview steps.
+4. When the session's Volant Code report commands include `review`, send `review --summary "ship to main" --prompt "/volant-ship" --caption ship`, so its Ship button ships the branch, then end the turn.
