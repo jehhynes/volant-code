@@ -116,10 +116,12 @@ export function markDone(store: StatusStore, context: StatusContext, id: number,
   }
 
   setStatus(store, context.now, id, { status: 'done', doneAt: context.now, doneReason: reason, warning, queuedAt: null, arrivedAt }, kept ? 'kept' : undefined);
-  // Done ends an approval's approval: a kept one waits for Approve again after Reopen, and one not kept runs no more.
+  // Done ends an approval's approval: a kept one whose prompt the session has not taken waits for Approve again after Reopen, and one not kept runs no more.
   store.work.setApproved(id, false);
-  // An approved prompt still being sent no longer holds Approve, which a Reopen offers again.
-  store.work.setSending(id, null);
+  // An approved prompt still being sent no longer holds Approve, which a Reopen offers again; one the session took stays held.
+  if (store.work.approval(id)?.taken !== true) {
+    store.work.setSending(id, null);
+  }
   endHeldSessions(store, context, id);
 }
 

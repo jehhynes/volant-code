@@ -248,7 +248,7 @@ type Viewed = Pick<Session, 'state'> & { view: Pick<HarnessSessionView, 'waitsOn
  * The work item's mark, or null for an Unstarted item that is not triaging, failed or queued, which shows its priority instead. A snoozed item has
  * its group's mark.
  */
-export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approvalSends: boolean; approval: Pick<Approval, 'prompt'> | null; sessions: Viewed[] }): Mark | null {
+export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approvalSends: boolean; approval: Pick<Approval, 'prompt' | 'taken'> | null; sessions: Viewed[] }): Mark | null {
   switch (groupOf(item)) {
     case 'blocked':
     case 'review':
@@ -275,8 +275,8 @@ export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approval
       }
 
       if (item.status === 'in-review') {
-        // Approve sends the work only for a review with a prompt.
-        return item.approvalSends && item.approval?.prompt != null ? 'send' : 'review';
+        // Approve sends the work only for a review with a prompt the session has not taken.
+        return item.approvalSends && item.approval?.prompt != null && !item.approval.taken ? 'send' : 'review';
       }
 
       // A run whose session waits for a usage limit to reset continues on its own.

@@ -862,7 +862,7 @@ describe('Services', () => {
     expect(await services.reports.report({ sessionId: 's9', kind: 'done' }, ...caller(store, 's9'))).toEqual({ refused: 'Unknown session s9.' });
     expect(await services.reports.report({ sessionId: 's1', kind: 'review', prompt: '/publish', summary: 'Ready.', report: 'D:/wt/review.md' }, ...caller(store, 's1'))).toEqual({ refused: null });
     expect(store.work.workItem(1)?.status).toBe('in-review');
-    expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: '/publish', caption: null, summary: 'Ready.', draft: '@1/review.md', state: 'none', approved: false, sessionId: 's1', sending: null });
+    expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: '/publish', caption: null, summary: 'Ready.', draft: '@1/review.md', state: 'none', approved: false, sessionId: 's1', sending: null, taken: false });
     source.result = { tickets: [] };
     expect(await services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'))).toEqual({ refused: null });
     expect(store.work.workItem(1)?.status).toBe('done');

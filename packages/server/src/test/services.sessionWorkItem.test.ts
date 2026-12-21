@@ -20,7 +20,7 @@ describe('a session work item', () => {
     expect(contract).toContain('\n- `review --summary <text> [--prompt <prompt>]');
     // The resume, and Codex's reinjection, which read this contract, ask its task session to name itself again.
     expect(contract).toContain('\n- `title <title>`, at the start of your first turn');
-    store.work.setApproval({ workItemId: session.workItemId, prompt: null, caption: null, summary: 'Fixed', draft: null, state: 'none', approved: false, sessionId: null, sending: null });
+    store.work.setApproval({ workItemId: session.workItemId, prompt: null, caption: null, summary: 'Fixed', draft: null, state: 'none', approved: false, sessionId: null, sending: null, taken: false });
     expect(services.reports.sessionContract(session)).toContain('\n- `done`, when');
   });
 
@@ -48,7 +48,7 @@ describe('a session work item', () => {
     expect(store.sessions.session('s1')?.state).toBe('ended');
     statuses['claude'] = 'not-found';
     expect(services.flow.send({ type: 'approve', workItemId: 1 }).refused).toBe('The session that reported this review takes no message now: Claude is not installed. Send the prompt in a reply, or Mark done.');
-    expect(store.work.approval(1)).toMatchObject({ sending: null });
+    expect(store.work.approval(1)).toMatchObject({ sending: null, taken: false });
     await activity.settled();
     expect(dispatched).toEqual([]);
 

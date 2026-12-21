@@ -208,8 +208,8 @@ describe('reviewOrder', () => {
 });
 
 describe('markOf', () => {
-  const marked = (status: WorkItemStatus, states: SessionState[] = [], patch: { approvalSends?: boolean; approval?: { prompt: string | null } | null; doneReason?: DoneReason | null; readyAt?: number | null } = {}) =>
-    markOf({ ...item(status, ...states), approvalSends: false, approval: { prompt: '/publish' }, doneReason: null, ...patch });
+  const marked = (status: WorkItemStatus, states: SessionState[] = [], patch: { approvalSends?: boolean; approval?: { prompt: string | null; taken: boolean } | null; doneReason?: DoneReason | null; readyAt?: number | null } = {}) =>
+    markOf({ ...item(status, ...states), approvalSends: false, approval: { prompt: '/publish', taken: false }, doneReason: null, ...patch });
 
   it('gives what the operator must do in Blocked on you, a question first', () => {
     expect(marked('in-review', ['waiting'], { approvalSends: true, readyAt: 1 })).toBe('question');
@@ -227,7 +227,9 @@ describe('markOf', () => {
     expect(marked('in-review', [], { readyAt: 1 })).toBe('review');
     expect(marked('in-review', [], { approvalSends: true, readyAt: 1 })).toBe('send');
     // Approve sends only a review with a prompt; one without waits for the operator's reply.
-    expect(marked('in-review', [], { approvalSends: true, approval: { prompt: null }, readyAt: 1 })).toBe('review');
+    expect(marked('in-review', [], { approvalSends: true, approval: { prompt: null, taken: false }, readyAt: 1 })).toBe('review');
+    // A prompt the session already took is not sent again.
+    expect(marked('in-review', [], { approvalSends: true, approval: { prompt: '/publish', taken: true }, readyAt: 1 })).toBe('review');
     expect(marked('finished', ['idle'], { readyAt: 1 })).toBe('finished');
     expect(marked('running', ['running'], { readyAt: 1 })).toBe('running');
     expect(marked('queued', [], { readyAt: 1 })).toBe('queued');

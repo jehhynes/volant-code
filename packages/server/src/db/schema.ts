@@ -571,6 +571,9 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE messageGrantsNext RENAME TO messageGrants;`,
   // 159: the one word a review report gives Approve's button, such as ship.
   'ALTER TABLE approvals ADD COLUMN caption TEXT;',
+  // 160: whether the session's turn took the approved prompt, which keeps Approve held until a new review. Approvals whose prompt an older build
+  // saw taken have no record of it and offer Approve once more.
+  'ALTER TABLE approvals ADD COLUMN taken INTEGER NOT NULL DEFAULT 0 CHECK (taken IN (0, 1) AND (taken = 0 OR sending IS NOT NULL));',
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -720,6 +723,7 @@ export const SCHEMA = `
     sessionId TEXT REFERENCES sessions(id) ON DELETE SET NULL,
     sending TEXT,
     caption TEXT,
+    taken INTEGER NOT NULL DEFAULT 0 CHECK (taken IN (0, 1) AND (taken = 0 OR sending IS NOT NULL)),
     CHECK (approved = 0 OR prompt IS NOT NULL)
   );
 

@@ -11,7 +11,7 @@ import type { StatusContext } from './statusStore.js';
 
 /** What Approve reads and writes: a reply's pick of the session that reported the review, and the message carrying the prompt. */
 type ApprovalStore = PickStore & {
-  work: Pick<WorkQueries, 'workItem' | 'approval' | 'updateWorkItem' | 'setApprovalState' | 'setApproved' | 'setSending'>;
+  work: Pick<WorkQueries, 'workItem' | 'approval' | 'updateWorkItem' | 'setApprovalState' | 'setApproved' | 'setSending' | 'setTaken'>;
   sessions: Pick<SessionQueries, 'session'>;
   conversations: Pick<ConversationQueries, 'addMessage'>;
 };
@@ -104,20 +104,23 @@ export function applyPromptUnsent(store: Pick<ApprovalStore, 'work'>, log: FactL
   log.recordFact(outcome.fact);
 }
 
-/** Ends the hold of the work item's approved prompt once its session's turn took it (`promptTaken`). */
+/**
+ * Records that the session's turn took the work item's approved prompt (`promptTaken`), which keeps Approve held until a new review; a failed
+ * delivery of that message still releases it by its ID.
+ */
 export function settleApprovedPrompt(store: Pick<ApprovalStore, 'work' | 'sessions'> & { conversations: Pick<ConversationQueries, 'message'> }, workItemId: number): void {
-  const sending = store.work.approval(workItemId)?.sending ?? null;
+  const approval = store.work.approval(workItemId);
 
-  if (sending === null) {
+  if (approval === null || approval.sending === null || approval.taken) {
     return;
   }
 
-  const message = store.conversations.message(sending);
+  const message = store.conversations.message(approval.sending);
 
-  if (message !== null && !promptTaken(message, store.sessions.session(message.sessionId), store.work.workItem(workItemId))) {
-    return;
+  if (message === null) {
+    // A message that is gone settled not sent, which `prompt-unsent` reports in the same step.
+    store.work.setSending(workItemId, null);
+  } else if (promptTaken(message, store.sessions.session(message.sessionId), store.work.workItem(workItemId))) {
+    store.work.setTaken(workItemId);
   }
-
-  // A message that is gone settled not sent, which `prompt-unsent` reports in the same step.
-  store.work.setSending(workItemId, null);
 }

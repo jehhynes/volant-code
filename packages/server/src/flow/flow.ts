@@ -454,7 +454,7 @@ function promoteCredentials(store: Store, event: FlowEvent): void {
   }
 }
 
-/** Ends the hold of an approved prompt whose session the event observed taking it (`settleApprovedPrompt`). */
+/** Records an approved prompt whose session the event observed taking it (`settleApprovedPrompt`), which keeps Approve held. */
 function settleApprovedPrompts(store: Store, event: FlowEvent): void {
   const sessionIds = event.type === 'roster' ? event.sessions.map((entry) => entry.sessionId) : 'sessionId' in event && typeof event.sessionId === 'string' ? [event.sessionId] : [];
 

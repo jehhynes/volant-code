@@ -301,6 +301,8 @@ describe('the main action', () => {
 
     expect(mainOf(item(1, { status: 'in-review', approval: approvalOf(1) }))).toBe('Approve');
     expect(mainOf(item(1, { status: 'in-review', approval: approvalOf(1, { prompt: null }) }))).toBeNull();
+    // A prompt the session took is not offered again.
+    expect(mainOf(item(1, { status: 'in-review', approval: approvalOf(1, { sending: 'm-1', taken: true }) }))).toBeNull();
     expect(mainOf(item(1, { status: 'in-review', approval: approvalOf(1, { caption: 'publish' }) }))).toBe('Publish');
     expect(mainOf(item(1, { status: 'failed' }))).toBe('Retry');
     expect(mainOf(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toBe('Retry');

@@ -750,11 +750,11 @@ describe('Store', () => {
     const store = Store.open(path);
     expect(version(path)).toBe(SCHEMA_VERSION);
     expect([store.work.approval(1), store.work.approval(2)]).toEqual([
-      { workItemId: 1, prompt: '/publish', caption: null, summary: 'Post the answer', draft: '@1/reply.md', state: 'pending', approved: false, sessionId: null, sending: null },
-      { workItemId: 2, prompt: '/send', caption: null, summary: null, draft: null, state: 'none', approved: true, sessionId: null, sending: null },
+      { workItemId: 1, prompt: '/publish', caption: null, summary: 'Post the answer', draft: '@1/reply.md', state: 'pending', approved: false, sessionId: null, sending: null, taken: false },
+      { workItemId: 2, prompt: '/send', caption: null, summary: null, draft: null, state: 'none', approved: true, sessionId: null, sending: null, taken: false },
     ]);
-    store.work.setApproval({ workItemId: 1, prompt: null, caption: null, summary: 'Ready to read', draft: null, state: 'none', approved: false, sessionId: null, sending: null });
-    expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: null, caption: null, summary: 'Ready to read', draft: null, state: 'none', approved: false, sessionId: null, sending: null });
+    store.work.setApproval({ workItemId: 1, prompt: null, caption: null, summary: 'Ready to read', draft: null, state: 'none', approved: false, sessionId: null, sending: null, taken: false });
+    expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: null, caption: null, summary: 'Ready to read', draft: null, state: 'none', approved: false, sessionId: null, sending: null, taken: false });
     expect(() => store.work.setApproved(1, true)).toThrow(/CHECK constraint failed/);
     expect(store.work.approval(1)?.approved).toBe(false);
     store.close();
@@ -790,7 +790,7 @@ describe('Store', () => {
     const store = Store.open(path);
     expect(version(path)).toBe(SCHEMA_VERSION);
     expect(items.filter(([id]) => store.work.approval(id) !== null).map(([id]) => id)).toEqual([1, 3, 4, 6, 7]);
-    expect(store.work.approval(6)).toEqual({ workItemId: 6, prompt: '/publish', caption: null, summary: 'S6', draft: null, state: 'none', approved: true, sessionId: null, sending: null });
+    expect(store.work.approval(6)).toEqual({ workItemId: 6, prompt: '/publish', caption: null, summary: 'S6', draft: null, state: 'none', approved: true, sessionId: null, sending: null, taken: false });
     store.close();
   });
 
@@ -1038,7 +1038,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 159. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 160. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -1054,8 +1054,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 159. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [160, 'The database is schema version 160, and this build needs version 159. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 160. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [161, 'The database is schema version 161, and this build needs version 160. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -1077,7 +1077,7 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 159\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 160\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);

@@ -337,7 +337,7 @@ const review = reportTool({
       changes: {
         ...(awaitsRecheck(latest, session, doneCheck) ? { doneCheckDropped: session.id } : {}),
         // Direct callers may omit the caption. Ignore it without a prompt.
-        approval: { workItemId: latest.id, prompt: input.prompt, caption: input.prompt === null ? null : (input.caption ?? null), summary: input.summary, draft: input.artifact ?? null, state: 'none', approved: false, sessionId: session.id, sending: null },
+        approval: { workItemId: latest.id, prompt: input.prompt, caption: input.prompt === null ? null : (input.caption ?? null), summary: input.summary, draft: input.artifact ?? null, state: 'none', approved: false, sessionId: session.id, sending: null, taken: false },
         workItem: { id: latest.id, patch: statusChangePatch(latest, { status: 'in-review', error: null }, now) },
       },
     };

@@ -65,7 +65,9 @@ export type ApproveChanges =
 
 export const REVIEW_SESSION_GONE = 'The session that reported this review is gone; send the prompt in a reply, or Mark done.';
 
-export const PROMPT_SENDING = 'The approved prompt is on its way to the session; Approve again once its turn has started or its delivery failed.';
+export const PROMPT_SENDING = 'The approved prompt is on its way to the session; Approve again only if its delivery fails.';
+
+export const PROMPT_TAKEN = 'The session already took the approved prompt; reply in the session, or Mark done.';
 
 /**
  * Approve sends the review's prompt as the operator's next message to the session that reported it, as a reply does: its turn holds the review,
@@ -90,9 +92,9 @@ export function approve({ item, approval, playbooks, session }: ApproveRecords, 
     return { refused: 'This review has no prompt to approve; reply in the session.' };
   }
 
-  // Its prompt goes once: until the session's turn takes it or its delivery fails.
+  // Its prompt goes once: again only if its delivery fails, or for a new review's prompt.
   if (approval.sending !== null) {
-    return { refused: PROMPT_SENDING };
+    return { refused: approval.taken ? PROMPT_TAKEN : PROMPT_SENDING };
   }
 
   if (approvesInNewSession(item, playbooks)) {
@@ -118,7 +120,7 @@ export function approvesInNewSession(item: Pick<WorkItem, 'playbook'>, playbooks
   return item.playbook !== null && playbooks.get(item.playbook)?.approveInNewSession === true;
 }
 
-/** Whether Approve is offered: the work item is in review with a prompt to approve that is not on its way to the session. */
+/** Whether Approve is offered: the work item is in review with a prompt to approve that is neither on its way to the session nor taken by it. */
 export function approvable(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'prompt' | 'sending'> | null): boolean {
   return item.status === 'in-review' && approval !== null && approval.prompt !== null && approval.sending === null;
 }
@@ -127,7 +129,7 @@ export function approvable(item: Pick<WorkItem, 'status'>, approval: Pick<Approv
 const IN_TURN: ReadonlySet<Session['state']> = new Set(['starting', 'running', 'waiting']);
 
 /**
- * Whether the session's turn took the approved prompt in `message`, so its hold on Approve ends: a turn started after it was sent and moved the
+ * Whether the session's turn took the approved prompt in `message`, which holds Approve until a new review: a turn started after it was sent and moved the
  * work item out of review, or the agent received it (`provisional` false) and its turn ended since. A turn first seen waiting on a prompt leaves
  * the work item in review, so it holds; a prompt queued behind a running turn stays held through that turn's end; a message that is gone settled
  * through `promptUnsent`.
@@ -149,17 +151,20 @@ export function promptTaken(
 }
 
 /**
- * What an approved prompt that did not surely reach its session changes: the hold it still has ends, and History and a work item that is not done
- * say why. One that fails after a turn ended its hold, as a sent prompt its transcript never showed, is still told, and ends no newer hold.
+ * What an approved prompt that did not surely reach its session changes: History says why; while it is still the approval's prompt, on its way
+ * or taken, as a sent prompt its transcript never showed, its hold ends and a work item that is not done says why too. An older prompt's failure
+ * changes no newer approval.
  */
 export function promptUnsent(item: Pick<WorkItem, 'status'> | null, approval: Pick<Approval, 'sending'> | null, event: PromptUnsentEvent): { release: boolean; error: string | null; fact: ApprovalFact } | null {
   if (item === null) {
     return null;
   }
 
+  const release = approval?.sending === event.messageId;
+
   return {
-    release: approval?.sending === event.messageId,
-    error: item.status === 'done' ? null : promptUnsentText(event.delivery, event.error),
+    release,
+    error: item.status === 'done' || !release ? null : promptUnsentText(event.delivery, event.error),
     fact: { type: 'prompt-unsent', delivery: event.delivery, error: event.error },
   };
 }
