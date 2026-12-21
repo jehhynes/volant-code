@@ -18,7 +18,7 @@ import { canonicalFolder } from '../../new-session/folders.js';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
-import { questionIndex } from '../questions.js';
+import { QUESTIONS_SETTLE_MS, questionIndex } from '../questions.js';
 import type { Questions } from '../questions.js';
 import { questionCardOpen } from '../../flow/flowRunner.js';
 import type { PageHeader } from '../../read-model/readModel.js';
@@ -44,6 +44,29 @@ describe('Questions', { timeout: 20_000 }, () => {
       return context;
     };
     const messageOf = (answer: { body: unknown }) => (answer.body as { message: { id: string; text: string } }).message;
+
+    it("draws no card from a child's reply, whose lettered questions go to its parent, sends no list for it, and counts a child's harness prompt as one waiting question", () => {
+      let lists = 0;
+      const { questions, store } = setupSend(new FakeHeld(), { listChanged: () => void lists++ });
+
+      store.sessions.updateSession('s2', { kind: 'child', parentId: 's1' });
+      ask(store);
+      vi.useFakeTimers();
+      try {
+        questions.itemChanged('s2', { type: 'reply', reply: store.conversations.reply('q1')! });
+        vi.advanceTimersByTime(QUESTIONS_SETTLE_MS * 10);
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(lists).toBe(0);
+
+      expect(questions.view('s2')).toMatchObject({ open: 0, cards: [] });
+      expect(questionCardOpen(store, 's2')).toBe(false);
+      expect(questions.currentQuestion('s2')).toBeNull();
+      expect(questions.waiting({ status: 'running', sessions: [{ id: 's2', state: 'idle' }, { id: 's1' }] })).toBe(0);
+      // A child's harness prompt, as AskUserQuestion in a structured child, still waits on the operator.
+      expect(questions.waiting({ status: 'running', sessions: [{ id: 's2', state: 'waiting' }, { id: 's1' }] })).toBe(1);
+    });
 
     it("counts a work item's waiting questions for its list row, as the chip does, and sends the pages their list again when the count changes", async () => {
       let counter: Questions | null = null;

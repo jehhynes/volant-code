@@ -322,27 +322,18 @@ describe('ChildResults', () => {
     expect(sent).toEqual([['c1', 's1', `${FINISHED}\nFinished anyway.`]]);
   });
 
-  it("keeps the result open while the child waits on a question card, and ends it with the reply after the operator's answer", () => {
+  it('ends the result with a reply that asks in lettered questions, since a child asks its parent, even on a question card stored before', () => {
     const { store, results, clock, reply, turn, settled, sent } = resulting();
+    const asks = 'Which port? {#port}\n   - A) 8765 (recommended) — the default.\n   - B) 9000 — free on CI.';
 
     results.opened('c1', 's1', null);
     turn('running');
-    reply('Which port? {#port}');
+    reply(asks);
     clock.now = 200;
     store.sessions.updateSession('c1', { state: 'idle', stateAt: clock.now, stateDetail: QUESTION_CARD });
     results.check();
     settled();
-    results.check();
-    expect(sent).toEqual([]);
-
-    // The operator answers; the child's next turn ends the result.
-    turn('running');
-    reply('Port 8765 it is.');
-    clock.now += 10;
-    store.sessions.updateSession('c1', { state: 'idle', stateAt: clock.now, stateDetail: null });
-    results.check();
-    settled();
-    expect(sent).toEqual([['c1', 's1', `${FINISHED}\nPort 8765 it is.`]]);
+    expect(sent).toEqual([['c1', 's1', `${FINISHED}\n${asks}`]]);
   });
 
   it("keeps the reply and artifacts of the span's turn though the operator starts another turn before the result freezes", () => {

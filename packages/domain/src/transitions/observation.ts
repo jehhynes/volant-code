@@ -191,11 +191,6 @@ export interface StateRecords {
  * as finished or blocked, or open for a session work item. An unassigned ticket, a pending approval and a report decide as before.
  */
 function asksInCard({ session, item, approval, questionCard }: StateRecords): boolean {
-  // A child's card waits on the operator whatever its work item's state, since nothing else answers it.
-  if (session.kind === 'child') {
-    return item !== null && questionCard();
-  }
-
   return session.kind === 'task' && session.outcome === null && item !== null && item.status === 'running' && item.unassignedAt === null && approval?.state !== 'pending' && questionCard();
 }
 
@@ -212,6 +207,10 @@ export function observeState(records: StateRecords, state: LiveState, given: str
     return NONE;
   }
 
+  // A child idle on a question card stored before children asked their parent: the same turn end, which still settles, so its time, which
+  // bounds its result, stays.
+  const stateAt = session.kind === 'child' && session.state === state && session.stateDetail === QUESTION_CARD ? session.stateAt : now;
+
   const reopened = session.outcome === 'opened' ? { outcome: null, outcomeDetail: null } : {};
   // Only the harness's limit reading says a turn stopped at a limit; the state's detail is display text.
   const reading = TURN_ENDED.includes(state) ? limit : undefined;
@@ -227,7 +226,8 @@ export function observeState(records: StateRecords, state: LiveState, given: str
     return { steps: [{ type: 'session', sessionId: session.id, patch: { state, stateAt: now, stateDetail: detail, endedAt: null } }], observations };
   }
   // stateAt must stay the `now` the work item steps below are applied at: limitFound tells a status this turn end wrote by statusAt === stateAt.
-  const steps: SessionStep[] = [{ type: 'session', sessionId: session.id, patch: { state, stateAt: now, stateDetail: detail, endedAt: null, ...(resumed ? { turnAt: now } : {}), ...reopened, ...limited } }];
+  // Only a child's stale card keeps its earlier time.
+  const steps: SessionStep[] = [{ type: 'session', sessionId: session.id, patch: { state, stateAt, stateDetail: detail, endedAt: null, ...(resumed ? { turnAt: now } : {}), ...reopened, ...limited } }];
   const current: Session = { ...session, state, stateDetail: detail, ...reopened, ...limited };
   const atLimit = waitsOnLimit(current);
 
@@ -255,7 +255,7 @@ export function observeState(records: StateRecords, state: LiveState, given: str
     return { steps, observations };
   }
 
-  if (item !== null && current.kind === 'child' && TURN_ENDED.includes(state) && detail !== QUESTION_CARD) {
+  if (item !== null && current.kind === 'child' && TURN_ENDED.includes(state)) {
     steps.push(...childrenSettled({ item, parent: records.parent ?? null, approval, deferred: records.deferred?.() !== false }));
 
     return { steps, observations };

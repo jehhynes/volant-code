@@ -18,7 +18,7 @@ export const TURN_IN_PROGRESS: readonly SessionState[] = ['starting', 'running',
 export type LiveSession = Pick<Session, 'id' | 'kind' | 'shortId' | 'state' | 'harness' | 'rateLimit'> & {
   item: Pick<WorkItem, 'id' | 'ticketId' | 'status' | 'playbook'> & {
     /** The work item's latest session. */
-    latest: Pick<Session, 'id' | 'state' | 'outcome' | 'stateDetail'>;
+    latest: Pick<Session, 'id' | 'kind' | 'state' | 'outcome' | 'stateDetail'>;
   };
   ticket: Pick<Ticket, 'snoozed' | 'source'>;
 };

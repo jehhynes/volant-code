@@ -73,6 +73,8 @@ describe('the timeline model', () => {
 
       expect(groups([message('m1', 1), ...updates(2), asks, ...updates(2, 3), reply('r1', 20)])).toEqual(['a1 a2', 'a3 a4']);
       expect(groups([message('m1', 1), ...updates(2), withdraws, ...updates(2, 3), reply('r1', 20)])).toEqual(['a1 a2', 'a3 a4']);
+      // A child has no cards, so its updates fold whatever they hold.
+      expect(updateGroups(timeline([message('m1', 1), ...updates(2), asks, withdraws, ...updates(2, 3), reply('r1', 20)], []), true).map((group) => group.ids.join(' '))).toEqual(['a1 a2 q1 w1 a3 a4']);
       // As the agent's latest message it keeps the updates before it folded whole.
       expect(groups([message('m1', 1), ...updates(2), asks])).toEqual(['a1 a2']);
     });

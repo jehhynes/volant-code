@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Session } from '../../model.js';
 import { adoptIdentity, idleRelease, limitFound, modelSwitched, observeState, sessionEnded } from '../observation.js';
 import { sessionLine } from '../sessionHistory.js';
+import { QUESTION_CARD } from '../../list/group.js';
 import type { SettledItem, StateRecords } from '../observation.js';
 
 // The transitions run on records built here: no store, no settings, no rig.
@@ -90,6 +91,20 @@ describe('turn ends and new turns of held sessions', () => {
     expect(observeState(records({ session: session({ state: 'idle', releasing: true }) }), 'running', null, null, NOW).steps).toEqual([
       { type: 'session', sessionId: 's1', patch: { state: 'running', stateAt: NOW, stateDetail: null, endedAt: null, turnAt: NOW } },
     ]);
+  });
+
+  it("keeps the turn end time of a child idle on a question card stored before children asked their parent, which bounds its result, and settles", () => {
+    const child = session({ kind: 'child', parentId: 's0', state: 'idle', stateAt: NOW - MINUTE, stateDetail: QUESTION_CARD });
+
+    const parent = session({ id: 's0', state: 'idle' });
+    const steps = observeState(records({ session: child, parent, deferred: () => false }), 'idle', null, null, NOW).steps;
+
+    expect(steps[0]).toEqual({ type: 'session', sessionId: 's1', patch: expect.objectContaining({ state: 'idle', stateAt: NOW - MINUTE, stateDetail: null }) });
+    // The turn end still settles the work item from its parent.
+    expect(steps.some((step) => step.type === 'work')).toBe(true);
+    expect(observeState(records({ session: child }), 'running', null, null, NOW).steps[0]).toMatchObject({ patch: { state: 'running', stateDetail: null } });
+    // A task session's card is no stale one.
+    expect(observeState(records({ session: session({ state: 'idle', stateDetail: QUESTION_CARD }) }), 'idle', null, null, NOW).steps.length).toBeGreaterThan(0);
   });
 
   it("applies the end rule at a held session's turn end, and runs neither it nor the work item at a limit the session continues after", () => {

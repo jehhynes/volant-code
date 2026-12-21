@@ -78,11 +78,11 @@ const GROUP_MIN = 2;
  * The groups of progress replies (operator decision 2026-12-19): each run of consecutive progress replies folds into one group, so a turn's
  * string of updates takes one line. A run is whatever progress replies follow one another in `entries`, wherever it starts: a message, a
  * message from another session, a reply, a note, an artifact, or a progress reply that asks or withdraws a question ends it and is never
- * hidden. While the run's newest is the agent's latest message, with no reply or progress reply after it, that one stays shown and the group
+ * hidden, except in a child's conversation (`child`), which has no cards. While the run's newest is the agent's latest message, with no reply or progress reply after it, that one stays shown and the group
  * holds the earlier ones; a later reply folds it in. A run that would hide fewer than two forms no group.
  */
-export function updateGroups(entries: readonly Entry[]): UpdateGroup[] {
-  const asks = (text: string): boolean => questionLines(text) !== null || withdrawals(text).length > 0;
+export function updateGroups(entries: readonly Entry[], child = false): UpdateGroup[] {
+  const asks = (text: string): boolean => !child && (questionLines(text) !== null || withdrawals(text).length > 0);
   const update = (entry: Entry | undefined): entry is Extract<Entry, { type: 'reply' }> => entry?.type === 'reply' && entry.item.kind === 'aside' && !asks(entry.item.opening);
   // The agent's latest message: its last reply or progress reply.
   let latest = entries.length - 1;

@@ -9,13 +9,13 @@ const view = (state: SessionState) => ({ waitsOn: state === 'waiting' ? ('questi
 const item = (status: WorkItemStatus, ...states: SessionState[]) => ({
   status,
   readyAt: null as number | null,
-  sessions: states.map((state) => ({ state, outcome: null as SessionOutcome | null, view: view(state) })),
+  sessions: states.map((state) => ({ kind: 'task' as const, state, outcome: null as SessionOutcome | null, view: view(state) })),
   triage: null as { error: string | null } | null,
 });
 /** A work item whose latest triage failed. */
 const triageFailed = (status: WorkItemStatus, readyAt: number | null = null) => ({ ...item(status), readyAt, triage: { error: 'Timed out.' } });
 /** A work item whose latest session Open in Claude stopped. */
-const opened = (status: WorkItemStatus) => ({ ...item(status), sessions: [{ state: 'ended' as SessionState, outcome: 'opened' as SessionOutcome | null, view: view('ended') }] });
+const opened = (status: WorkItemStatus) => ({ ...item(status), sessions: [{ kind: 'task' as const, state: 'ended' as SessionState, outcome: 'opened' as SessionOutcome | null, view: view('ended') }] });
 const ready = (status: WorkItemStatus, ...states: SessionState[]) => ({ ...item(status, ...states), readyAt: 1000 });
 
 describe('background work after a turn', () => {
@@ -104,12 +104,12 @@ describe('groupOf', () => {
 });
 
 describe('a question card waiting on its answer', () => {
-  const card = (status: WorkItemStatus, readyAt: number | null = null) => ({ ...item(status), readyAt, sessions: [{ state: 'idle' as SessionState, outcome: null, stateDetail: QUESTION_CARD, view: view('idle') }], doneReason: null, approvalSends: false, approval: null, ticket: { snoozed: false } });
+  const card = (status: WorkItemStatus, readyAt: number | null = null) => ({ ...item(status), readyAt, sessions: [{ kind: 'task' as const, state: 'idle' as SessionState, outcome: null, stateDetail: QUESTION_CARD, view: view('idle') }], doneReason: null, approvalSends: false, approval: null, ticket: { snoozed: false } });
 
   it('marks a running work item Answer a question, the operator\'s turn, in Blocked on you or Ready for review, holding no slot', () => {
-    expect(waitsOnCard({ state: 'idle', stateDetail: QUESTION_CARD })).toBe(true);
-    expect(waitsOnCard({ state: 'running', stateDetail: QUESTION_CARD })).toBe(false);
-    expect(waitsOnCard({ state: 'idle' })).toBe(false);
+    expect(waitsOnCard({ kind: 'task' as const, state: 'idle', stateDetail: QUESTION_CARD })).toBe(true);
+    expect(waitsOnCard({ kind: 'task' as const, state: 'running', stateDetail: QUESTION_CARD })).toBe(false);
+    expect(waitsOnCard({ kind: 'task' as const, state: 'idle' })).toBe(false);
     expect(groupOf(card('running'))).toBe('blocked');
     expect(groupOf(card('running', 1000))).toBe('review');
     expect(markOf(card('running'))).toBe('question');
@@ -133,7 +133,7 @@ describe('turnOf', () => {
   });
 
   it("gives a session work item whose turn ended on an unanswered question card to the operator, in Blocked on you", () => {
-    const conversation = { ...item('running'), session: true, sessions: [{ state: 'idle' as SessionState, stateDetail: QUESTION_CARD, outcome: null, view: view('idle') }], doneReason: null, approvalSends: false, approval: null, ticket: { snoozed: false } };
+    const conversation = { ...item('running'), session: true, sessions: [{ kind: 'task' as const, state: 'idle' as SessionState, stateDetail: QUESTION_CARD, outcome: null, view: view('idle') }], doneReason: null, approvalSends: false, approval: null, ticket: { snoozed: false } };
 
     expect([groupOf(conversation), markOf(conversation), turnOf(conversation), needsYou(conversation)]).toEqual(['blocked', 'question', 'operator', true]);
     expect(needsYou({ ...conversation, ticket: { snoozed: true } })).toBe(false);
@@ -141,16 +141,16 @@ describe('turnOf', () => {
 
   it('leaves an idle promptless standalone session without a turn until it runs a turn', () => {
     for (const state of ['idle', 'ended'] as const) {
-      const conversation = { ...item('running', state), sessions: [{ state, outcome: null, promptless: true, view: view(state) }], doneReason: null, approvalSends: false, approval: null, ticket: { snoozed: false } };
+      const conversation = { ...item('running', state), sessions: [{ kind: 'task' as const, state, outcome: null, promptless: true, view: view(state) }], doneReason: null, approvalSends: false, approval: null, ticket: { snoozed: false } };
       expect(groupOf(conversation)).toBe('progress');
       expect(markOf(conversation)).toBe('idle');
       expect(turnOf(conversation)).toBeNull();
-      expect(markOf({ ...conversation, sessions: [{ state: 'running', outcome: null, promptless: true, view: view('running') }] })).toBe('running');
-      expect(turnOf({ ...conversation, sessions: [{ state: 'running', outcome: null, promptless: true }] })).toBe('agent');
-      expect(markOf({ ...conversation, sessions: [{ state: 'waiting', outcome: null, promptless: true, view: view('waiting') }] })).toBe('question');
+      expect(markOf({ ...conversation, sessions: [{ kind: 'task' as const, state: 'running', outcome: null, promptless: true, view: view('running') }] })).toBe('running');
+      expect(turnOf({ ...conversation, sessions: [{ kind: 'task' as const, state: 'running', outcome: null, promptless: true }] })).toBe('agent');
+      expect(markOf({ ...conversation, sessions: [{ kind: 'task' as const, state: 'waiting', outcome: null, promptless: true, view: view('waiting') }] })).toBe('question');
       expect(markOf({ ...conversation, status: 'blocked' })).toBe('blocked');
       expect(markOf({ ...conversation, status: 'done' })).toBe('done-session');
-      expect(markOf({ ...conversation, sessions: [{ state, outcome: null, promptless: false, view: view(state) }] })).toBe('running');
+      expect(markOf({ ...conversation, sessions: [{ kind: 'task' as const, state, outcome: null, promptless: false, view: view(state) }] })).toBe('running');
     }
   });
   it("is the operator's in Blocked on you and on work awaiting review, else the agent's, and none outside the active groups", () => {
@@ -215,7 +215,7 @@ describe('markOf', () => {
     expect(marked('in-review', ['waiting'], { approvalSends: true, readyAt: 1 })).toBe('question');
     expect(marked('running', ['ended', 'waiting'])).toBe('question');
     // The harness's view says a waiting session waits on a permission prompt.
-    expect(markOf({ ...item('running'), sessions: [{ state: 'waiting', outcome: null, view: { waitsOn: 'permission' } }], approvalSends: false, approval: null, doneReason: null })).toBe('permission');
+    expect(markOf({ ...item('running'), sessions: [{ kind: 'task' as const, state: 'waiting', outcome: null, view: { waitsOn: 'permission' } }], approvalSends: false, approval: null, doneReason: null })).toBe('permission');
     expect(markOf({ ...opened('running'), approvalSends: false, approval: null, doneReason: null })).toBe('question');
     expect(markOf({ ...opened('failed'), approvalSends: false, approval: null, doneReason: null })).toBe('failed');
     expect(marked('blocked')).toBe('blocked');
@@ -251,7 +251,7 @@ describe('activeSession', () => {
   it('returns the latest session while it has not ended, or null, ignoring an earlier session left open', () => {
     const latest = { state: 'running' as const };
     expect(activeSession({ sessions: [{ state: 'idle' as const }, latest] })).toBe(latest);
-    expect(activeSession(item('running', 'ended', 'idle'))).toEqual({ state: 'idle', outcome: null, view: view('idle') });
+    expect(activeSession(item('running', 'ended', 'idle'))).toEqual({ kind: 'task' as const, state: 'idle', outcome: null, view: view('idle') });
     expect(activeSession(item('blocked', 'idle', 'ended'))).toBeNull();
     expect(activeSession(item('unstarted'))).toBeNull();
   });
@@ -292,7 +292,7 @@ describe('sessionIcon', () => {
 
 describe('a background session waiting on the operator', () => {
   // The earlier session waits on a prompt in its turn after a reply made another session the work item's.
-  const permission = { state: 'waiting' as SessionState, outcome: null as SessionOutcome | null, view: { waitsOn: 'permission' as const } };
+  const permission = { kind: 'task' as const, state: 'waiting' as SessionState, outcome: null as SessionOutcome | null, view: { waitsOn: 'permission' as const } };
 
   it('puts the work item in Blocked on you, ahead of Ready for review, on the operator\'s turn, with its prompt as the mark', () => {
     const running = { ...item('running', 'waiting', 'running'), sessions: [permission, ...item('running', 'running').sessions] };
@@ -327,19 +327,26 @@ describe('a background session waiting on the operator', () => {
 describe('a child session', () => {
   const child = (state: SessionState, stateDetail: string | null = null) => ({ kind: 'child' as const, state, stateDetail, outcome: null as SessionOutcome | null, view: { waitsOn: null } });
 
-  it("puts its work item in Blocked on you with a question card, as a background session's prompt does, while its parent is current", () => {
+  it("puts its work item in Blocked on you with a harness's prompt, as a background session's prompt does, while its parent is current", () => {
     const parent = item('running', 'idle').sessions[0]!;
-    const asking = { ...item('running', 'idle'), sessions: [child('idle', QUESTION_CARD), parent] };
+    const asking = { ...item('running', 'idle'), sessions: [{ ...child('waiting'), view: { waitsOn: 'question' as const } }, parent] };
 
     expect(waitingInBackground(asking)).toBe(asking.sessions[0]);
     expect([groupOf(asking), markOf({ ...asking, session: false, doneReason: null, approvalSends: false, approval: null })]).toEqual(['blocked', 'question']);
-    // An earlier session that is not a child keeps its card to itself.
-    expect(waitingInBackground({ ...asking, sessions: [{ ...child('idle', QUESTION_CARD), kind: 'task' as const }, parent] })).toBeNull();
   });
 
-  it('is active while starting, in a turn, waiting or asking in a card, and not once its turn ended', () => {
+  it('never waits on a question card, even with one stored before children asked their parent', () => {
+    const parent = item('running', 'idle').sessions[0]!;
+    const stale = { ...item('running', 'idle'), sessions: [child('idle', QUESTION_CARD), parent] };
+
+    expect(waitsOnCard(child('idle', QUESTION_CARD))).toBe(false);
+    expect(waitingInBackground(stale)).toBeNull();
+    expect(blocksOnYou(stale)).toBe(false);
+    expect(activeChild(stale.sessions)).toBeNull();
+  });
+
+  it('is active while starting, in a turn or waiting on a prompt, and not once its turn ended', () => {
     expect(['starting', 'running', 'waiting'].map((state) => activeChild([child(state as SessionState)]) !== null)).toEqual([true, true, true]);
-    expect(activeChild([child('idle', QUESTION_CARD)])).not.toBeNull();
     expect(activeChild([child('idle'), child('failed'), child('ended')])).toBeNull();
     expect(activeChild([{ ...child('running'), kind: 'task' as const }])).toBeNull();
   });

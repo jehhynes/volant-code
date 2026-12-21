@@ -57,16 +57,19 @@ export function backgroundLabel(counts: BackgroundCounts): string {
  */
 export const QUESTION_CARD = 'question-card';
 
-/** A session whose turn ended asking lettered questions in a reply or a status that no message has answered yet. */
-export function waitsOnCard(session: { state: Session['state']; stateDetail?: string | null } | null | undefined): boolean {
-  return session != null && session.state === 'idle' && session.stateDetail === QUESTION_CARD;
+/**
+ * A session whose turn ended asking lettered questions in a reply or a status that no message has answered yet. A child asks its parent in its
+ * reply and never on a card, so it never waits on one, even with this detail stored before children stopped asking on cards.
+ */
+export function waitsOnCard(session: { kind: Session['kind']; state: Session['state']; stateDetail?: string | null } | null | undefined): boolean {
+  return session != null && session.kind !== 'child' && session.state === 'idle' && session.stateDetail === QUESTION_CARD;
 }
 
 /**
  * `triage` is the work item's latest triage, or null when it has none. `asksApproval`: a session's first message to another environment waits for the
  * operator's Allow. `session`: it is a session work item (`isSession`).
  */
-type Grouped = Pick<WorkItem, 'status' | 'readyAt'> & { session?: boolean; sessions: (Pick<Session, 'state' | 'outcome' | 'promptless' | 'rateLimit'> & { stateDetail?: string | null })[]; triage: Pick<Triage, 'error'> | null; asksApproval?: boolean };
+type Grouped = Pick<WorkItem, 'status' | 'readyAt'> & { session?: boolean; sessions: (Pick<Session, 'kind' | 'state' | 'outcome' | 'promptless' | 'rateLimit'> & { stateDetail?: string | null })[]; triage: Pick<Triage, 'error'> | null; asksApproval?: boolean };
 
 /** Standalone sessions remain open while their session waits for another message; one whose question card waits on the operator is not idle. */
 function idleStandalone(item: Grouped): boolean {
@@ -105,7 +108,7 @@ export function awaitsRecheck(item: Pick<WorkItem, 'status'>, session: Pick<Sess
 }
 
 /** A work item's sessions as the question rules read them; without `stateDetail`, a question card's wait is not seen. */
-type Asking = Pick<WorkItem, 'status'> & { sessions: (Pick<Session, 'state' | 'outcome'> & { stateDetail?: string | null })[]; asksApproval?: boolean };
+type Asking = Pick<WorkItem, 'status'> & { sessions: (Pick<Session, 'kind' | 'state' | 'outcome'> & { stateDetail?: string | null })[]; asksApproval?: boolean };
 
 /** A session's first message to another environment waits for the operator's Allow, on a work item that is not done. */
 export function asksApproval(item: Pick<WorkItem, 'status'> & { asksApproval?: boolean }): boolean {
@@ -125,16 +128,16 @@ export function waitsOnQuestion(item: Asking): boolean {
 
 /**
  * A session other than the work item's current one waits on the operator: a permission or question prompt in its turn, which nothing else
- * answers, as when the operator replied in an earlier session while the one it replaced was still running, or a child session's question card.
- * Its first such session, or null.
+ * answers, as when the operator replied in an earlier session while the one it replaced was still running, or a child's permission or question
+ * prompt. Its first such session, or null.
  */
-export function waitingInBackground<S extends Pick<Session, 'state'> & { kind?: Session['kind']; stateDetail?: string | null }>(item: { status: WorkItem['status']; sessions: readonly S[] }): S | null {
-  return item.status === 'done' ? null : (item.sessions.slice(0, -1).find((one) => one.state === 'waiting' || (one.kind === 'child' && waitsOnCard(one))) ?? null);
+export function waitingInBackground<S extends Pick<Session, 'state'>>(item: { status: WorkItem['status']; sessions: readonly S[] }): S | null {
+  return item.status === 'done' ? null : (item.sessions.slice(0, -1).find((one) => one.state === 'waiting') ?? null);
 }
 
-/** A child session that keeps its work item from settling: one starting or in a turn, or one waiting on the operator's answer; else null. */
-export function activeChild<S extends Pick<Session, 'kind' | 'state'> & { stateDetail?: string | null }>(sessions: readonly S[]): S | null {
-  return sessions.find((one) => one.kind === 'child' && (one.state === 'starting' || one.state === 'running' || one.state === 'waiting' || waitsOnCard(one))) ?? null;
+/** A child session that keeps its work item from settling: one starting or in a turn, or one waiting on the operator's answer to a prompt; else null. */
+export function activeChild<S extends Pick<Session, 'kind' | 'state'>>(sessions: readonly S[]): S | null {
+  return sessions.find((one) => one.kind === 'child' && (one.state === 'starting' || one.state === 'running' || one.state === 'waiting')) ?? null;
 }
 
 /**

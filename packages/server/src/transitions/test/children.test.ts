@@ -1,4 +1,5 @@
 import { groupOf, QUESTION_CARD } from '@volant/domain/list/group';
+import { childRefusal } from '../../reports/reportsStore.js';
 import { describe, expect, it } from 'vitest';
 import type { Session } from '@volant/domain/model';
 import { CHILD_COMMANDS, CHILD_START_STATUS, NOT_CURRENT } from '@volant/domain/transitions/sessionCommands';
@@ -116,17 +117,25 @@ describe('a work item with a child session settles', () => {
     expect(h.status(1)).toBe('blocked');
   });
 
-  it("blocks on its parent's failure at once, and waits on a child's question card, which blocks it on the operator", () => {
+  it("blocks on its parent's failure at once, and never waits on a child's lettered questions, which go to its parent", () => {
     const { h, parent } = withChild();
 
+    // The child asks in its reply; even were its conversation read as a card, its turn end is no card's wait.
     h.questionCards.add('c1');
     h.act({ type: 'state-observed', sessionId: 'c1', state: 'idle', detail: null });
-    expect(h.store.sessions.session('c1')).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
-    expect(groupOf({ ...h.item(1), sessions: h.store.sessions.sessionsFor(1), triage: null })).toBe('blocked');
-    h.act({ type: 'state-observed', sessionId: parent, state: 'idle', detail: null });
-    expect(h.status(1)).toBe('running');
+    expect(h.store.sessions.session('c1')).toMatchObject({ state: 'idle', stateDetail: null });
+    expect(groupOf({ ...h.item(1), sessions: h.store.sessions.sessionsFor(1), triage: null })).toBe('progress');
     h.act({ type: 'state-observed', sessionId: parent, state: 'failed', detail: 'boom' });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'The turn failed: boom.' });
+  });
+
+  it("takes the parent's done and review past a question card a child stored before children asked their parent", () => {
+    const { h, parent } = withChild();
+
+    h.store.sessions.updateSession('c1', { state: 'idle', stateAt: h.now, stateDetail: QUESTION_CARD });
+    expect(groupOf({ ...h.item(1), sessions: h.store.sessions.sessionsFor(1), triage: null })).not.toBe('blocked');
+    expect(childRefusal(h.store.sessions, 'review', 1)).toBeNull();
+    expect(h.report(parent, { kind: 'done' }).refused).toBeNull();
   });
 
   it('in progress again when the operator gives a child a new turn after it settled, and settles again at its end; not after a failure', () => {

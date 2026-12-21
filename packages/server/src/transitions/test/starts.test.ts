@@ -22,7 +22,7 @@ function live(id: string, item: number, ticket: number, change: { state?: LiveSe
     state,
     harness: change.harness ?? 'acme',
     rateLimit: change.rateLimit ?? null,
-    item: { id: item, ticketId: ticket, status: change.status ?? 'running', playbook: change.session === true ? null : (change.playbook ?? 'dev:develop'), latest: { id: change.latest ?? id, state, outcome: change.outcome ?? null, stateDetail: null } },
+    item: { id: item, ticketId: ticket, status: change.status ?? 'running', playbook: change.session === true ? null : (change.playbook ?? 'dev:develop'), latest: { id: change.latest ?? id, kind: 'task', state, outcome: change.outcome ?? null, stateDetail: null } },
     ticket: { snoozed: change.snoozed ?? false, source: change.session === true ? 'adhoc' : 'github' },
   };
 }

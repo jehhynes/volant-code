@@ -377,7 +377,7 @@ export class ConversationService {
     this.#titles = new SessionTitles({ readers: deps.titles });
     const changed: ConversationChanged = (id, change) => this.#changed(id, change);
     const log = (this.#noteLog = (session: Session): ConversationLog =>
-      new ConversationLog(session.id, session.workItemId, { store: this.deps.conversations, now: () => this.deps.now(), newId: () => this.deps.newId(), log: (line, level) => this.deps.log(line, level), onChange: (change) => changed(session.id, change) }));
+      new ConversationLog(session.id, session.workItemId, { store: this.deps.conversations, now: () => this.deps.now(), newId: () => this.deps.newId(), log: (line, level) => this.deps.log(line, level), onChange: (change) => changed(session.id, change), child: session.kind === 'child' }));
     this.#adapters = deps.adapters?.(changed, log, log, (sessionId, ids, evidence) => this.delivery(sessionId, ids, evidence)) ?? new Map();
 
     for (const message of deps.conversations.openMessages()) {

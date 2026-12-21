@@ -32,13 +32,19 @@ function dismissedAt(store: Pick<ConversationQueries, 'dismissals'>, sessionId: 
 
 type IndexStore = {
   conversations: Pick<ConversationQueries, 'conversation' | 'dismissals' | 'message' | 'reply' | 'questionCarry' | 'setQuestionCarry' | 'conversationRevision' | 'beforePrune'>;
+  sessions: Pick<Store['sessions'], 'session'>;
 };
+
+/** A child asks its parent in its reply, never on a card, so its ledger is always empty. */
+const NO_QUESTIONS: QuestionLedger = questionLedger([], { dismissed: [], carried: [] });
+
+const isChild = (store: IndexStore, sessionId: string): boolean => store.sessions.session(sessionId)?.kind === 'child';
 
 /**
  * Each session's question ledger, built once per conversation revision, so the reads of one operation (a card draft's check and its
  * broadcast, a send, a turn's end) share one. It carries a session's unresolved questions past retention: just before the store
  * deletes a session's oldest items, it folds them into the session's carried questions (`carriedQuestions`), which the store keeps across
- * restarts. Questions retention deleted before the carry existed are not recovered.
+ * restarts. Questions retention deleted before the carry existed are not recovered. A child session has none (`NO_QUESTIONS`).
  */
 export class QuestionIndex {
   readonly #store: IndexStore;
@@ -51,6 +57,10 @@ export class QuestionIndex {
 
   /** A session's ledger as of now; callers read it and never change it. */
   ledger(sessionId: string): QuestionLedger {
+    if (isChild(this.#store, sessionId)) {
+      return NO_QUESTIONS;
+    }
+
     const revision = this.#store.conversations.conversationRevision(sessionId);
     const kept = this.#ledgers.get(sessionId);
 
@@ -79,6 +89,10 @@ export class QuestionIndex {
   }
 
   #carry(sessionId: string, items: LedgerItem[]): void {
+    if (isChild(this.#store, sessionId)) {
+      return;
+    }
+
     const ids = new Set(items.map((item) => item.id));
     // A dismissal whose answer message could still come back not sent, or that the transcript does not show, is untold, so a send can tell it again.
     const told = (messageId: string | null): boolean => {
@@ -320,9 +334,13 @@ export class Questions implements HelloPart, ConversationQuestions {
   /**
    * A message or reply of the session changed: one that asks or withdraws questions, and a message that answers them, send the questions at once,
    * so a card shows with its reply and settles with its answer. Any other item waits for the conversation to settle: an aside or a note asks
-   * nothing, but its insert can carry a question past retention.
+   * nothing, but its insert can carry a question past retention. A child's items change nothing, since a child has no questions.
    */
   itemChanged(sessionId: string, change: { type: 'message'; message: ConversationMessage } | { type: 'reply'; reply: ConversationReply }): void {
+    if (this.deps.sessions.session(sessionId)?.kind === 'child') {
+      return;
+    }
+
     if (change.type === 'message' ? (change.message.answers?.length ?? 0) > 0 : change.reply.kind === 'reply' && (questionLines(change.reply.opening) !== null || withdrawals(change.reply.opening).length > 0)) {
       this.changedNow(sessionId);
     } else {

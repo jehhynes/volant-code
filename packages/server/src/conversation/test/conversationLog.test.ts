@@ -195,6 +195,21 @@ describe('ConversationLog asides by position', () => {
   });
 });
 
+describe("a child's ConversationLog", () => {
+  it('keeps progress that asks or withdraws in card syntax an aside, since a child has no cards', () => {
+    const store = migrated.open();
+    storeOwners(store, [1], { c1: 1 });
+    let id = 0;
+    const log = new ConversationLog('c1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: () => {}, child: true });
+    const copy = { answers: null, transcriptUuid: null, at: 1 };
+    const card = '1. **Store.** Keep the cache on disk? {#cache-disk}\n   - A) On disk (recommended) — survives a restart.\n   - B) In memory — starts empty.';
+
+    expect(store.conversations.reply(log.publish({ ...copy, text: card, via: 'transcript', aside: true }))).toMatchObject({ kind: 'aside', opening: card });
+    expect(store.conversations.reply(log.publish({ ...copy, text: '[withdraw: cache-disk]', via: 'transcript', aside: true }))?.kind).toBe('aside');
+    store.close();
+  });
+});
+
 describe('ConversationLog stream copies', () => {
   function open() {
     const store = migrated.open();

@@ -15,6 +15,8 @@ export interface ConversationDeps {
   newId(): string;
   onChange(change: ConversationChange): void;
   log(line: string, level?: LogLevel): void;
+  /** The session is a child, which asks its parent in its reply and never on a card. */
+  child?: boolean;
 }
 
 /**
@@ -89,8 +91,9 @@ export class ConversationLog implements ConversationSink, SessionLog {
     // What the reply shows: the copy and the stream's text after it; its state and artifacts come from the copy alone.
     const shown = live === undefined || live === '' ? parsed : parseReply(`${text}\n\n${live}`);
     const existing = replaces === undefined ? null : this.deps.store.reply(replaces);
-    // Progress by its place is an aside, unless it asks or withdraws a question, which only a reply's card shows.
-    const placed = (aside === true || (via !== 'transcript' && existing?.kind === 'aside')) && questionLines(shown.opening) === null && withdrawals(shown.opening).length === 0;
+    // Progress by its place is an aside, unless it asks or withdraws a question, which only a reply's card shows; a child has no cards.
+    const asks = this.deps.child !== true && (questionLines(shown.opening) !== null || withdrawals(shown.opening).length > 0);
+    const placed = (aside === true || (via !== 'transcript' && existing?.kind === 'aside')) && !asks;
     const kind = placed ? 'aside' : shown.kind;
     const primaryResponse = placed ? null : shown.primaryResponse;
 

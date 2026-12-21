@@ -1,5 +1,4 @@
 import type { Session } from '../model.js';
-import { waitsOnCard } from '../list/group.js';
 import type { ConversationMessage } from './conversation.js';
 import { childLine } from './sender.js';
 import { turnFailed } from '../sentence.js';
@@ -76,7 +75,7 @@ type SpanMessage = Pick<ConversationMessage, 'delivery' | 'error' | 'pastedAt' |
 
 /**
  * The end of the span's turn the child shows now: idle or failed after the span's last message was written, so the idle state from before a
- * message never ends that message's result, and not waiting on the operator's answer to a question card; null otherwise.
+ * message never ends that message's result; null otherwise.
  */
 export function turnEnd(result: Pick<ChildResult, 'openedAt'>, child: ResultChild | null, span: readonly SpanMessage[]): TurnEnd | null {
   if (child === null || span.some((message) => message.delivery === 'open')) {
@@ -85,7 +84,7 @@ export function turnEnd(result: Pick<ChildResult, 'openedAt'>, child: ResultChil
 
   const since = Math.max(result.openedAt, ...span.map((message) => message.pastedAt ?? message.at));
 
-  if ((child.state !== 'idle' && child.state !== 'failed') || child.stateAt <= since || waitsOnCard(child)) {
+  if ((child.state !== 'idle' && child.state !== 'failed') || child.stateAt <= since) {
     return null;
   }
 
@@ -94,7 +93,7 @@ export function turnEnd(result: Pick<ChildResult, 'openedAt'>, child: ResultChil
 
 /**
  * Whether an open result freezes now, and how. It waits while a message of its span is not delivered yet, while the child is in a turn or runs
- * background work, whose state stays a turn's, and while it waits on a question card. The span's turn end (`seen`, the first one observed, else
+ * background work, whose state stays a turn's. The span's turn end (`seen`, the first one observed, else
  * the one the child shows now) ends it once it stood `RESULT_SETTLE_MS` at `now`, so a turn the operator starts meanwhile does not replace it. An
  * ended child ends the result: stopped when the operator stopped it, else failed with why. A message whose delivery is uncertain fails it.
  */

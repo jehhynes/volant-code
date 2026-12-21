@@ -14,8 +14,8 @@ const child = (state: 'starting' | 'running' | 'waiting' | 'idle' | 'failed' | '
 const sent = (at: number, pastedAt: number | null = at) => ({ delivery: 'sent' as const, error: null, at, pastedAt });
 
 describe('frozenNow', () => {
-  it('waits while the child asks on a question card, and freezes at the first turn end seen though a later turn runs', () => {
-    expect(frozenNow(10_000, result, child('idle', 200, { stateDetail: QUESTION_CARD }), [])).toBeNull();
+  it('freezes at a turn end a child stored as a question card, since a child asks its parent, and at the first turn end seen though a later turn runs', () => {
+    expect(frozenNow(10_000, result, child('idle', 200, { stateDetail: QUESTION_CARD }), [])).toEqual({ outcome: 'done', cause: null });
     expect(frozenNow(10_000, result, child('running', 300), [], { at: 200, failed: null })).toEqual({ outcome: 'done', cause: null });
     expect(frozenNow(200 + RESULT_SETTLE_MS - 1, result, child('running', 300), [], { at: 200, failed: null })).toBeNull();
     expect(frozenNow(10_000, result, child('running', 300), [], { at: 200, failed: 'boom' })).toEqual({ outcome: 'failed', cause: 'The turn failed: boom.' });

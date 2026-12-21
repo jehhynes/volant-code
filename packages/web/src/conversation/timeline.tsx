@@ -279,9 +279,10 @@ interface ReplyCard {
 
 /**
  * What a reply draws: open, the folds opened (read in full, and added to for the newest reply), with olds naming those of this
- * reply, so a fold opened or closed draws it again.
+ * reply, so a fold opened or closed draws it again. `child`: a child session's reply, which asks its parent and has no question markup, so its
+ * text draws as written.
  */
-type ReplyProps = ReplyCard & { item: ReplyView; open: ReadonlySet<string>; stamped: boolean; foldReplyDetails: boolean; latest: boolean; place: ReplyPlace | null };
+type ReplyProps = ReplyCard & { item: ReplyView; open: ReadonlySet<string>; stamped: boolean; foldReplyDetails: boolean; latest: boolean; place: ReplyPlace | null; child: boolean };
 
 /**
  * A reply's Markdown, its pictures thumbnails read as its links open files (`replyPicture`) for the reply `id`; with no place, before the page
@@ -291,7 +292,7 @@ function replyMarkdown(text: string, place: ReplyPlace | null, id: string) {
   return place === null ? renderReply(text) : renderReply(text, `${keyText(place.key)}\n${placeName(place)}\n${id}`, (src) => replyPicture(place, src, id));
 }
 
-function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, place, ...asked }: ReplyProps) {
+function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, place, child, ...asked }: ReplyProps) {
   const actions = TimelineActionsContext.use();
   const reply = useRef<HTMLLIElement>(null);
   // Show less pressed: once folded, the reply's top comes back into view if it was scrolled above it. The scroll event goes at once, as the
@@ -317,10 +318,11 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
   // click or a tap on it opens it; the keyboard opens it with Show more, which shows only while it holds the keyboard's focus. The newest reply shows whole until a newer one comes. The primary response
   // keeps its place when the whole reply shows.
   // A reply with no [details] line is all primary response, question markup included, which shows no more than the text does.
-  const passage = item.kind === 'reply' && item.primaryResponse !== null && item.primaryResponse.trim() !== '' ? withQuestionIds(item.primaryResponse) : null;
   // Withdraw lines and backticked slugs are for the session, not the operator; question ids stay until the text is drawn, since they mark its
-  // questions.
-  const opening = withQuestionIds(item.opening);
+  // questions. A child's text has none.
+  const ids = (text: string): string => (child ? text : withQuestionIds(text));
+  const passage = item.kind === 'reply' && item.primaryResponse !== null && item.primaryResponse.trim() !== '' ? ids(item.primaryResponse) : null;
+  const opening = ids(item.opening);
   // The questions that end a reply show in its card, so they alone leave nothing to fold.
   const unasked = (text: string): string => (card === null ? text : withoutEndingQuestions(text));
   // A reply that does not start with its primary response, as an older reply's [speak] passage can, shows whole and never folds, so no text
@@ -332,7 +334,7 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
   const expanded = !folded || !foldReplyDetails || latest || opened.has(`more:${item.id}`) || opened.has(`short:${item.id}`);
   // Only the text that ends the reply can end in the card's questions, which it leaves out; questions before the details fold into one line.
   const part = (skipped: boolean) => (text: string, last: boolean): ComponentChild => {
-    const markdown = (one: string): ComponentChild => trusted(replyMarkdown(withoutSlugs(one), place, item.id), skipped);
+    const markdown = (one: string): ComponentChild => trusted(replyMarkdown(child ? one : withoutSlugs(one), place, item.id), skipped);
 
     return card === null ? markdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, markdown, last, skipped);
   };
@@ -657,6 +659,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   const newest = [...entries].reverse().find((entry) => entry.type === 'reply' && entry.item.kind === 'reply');
   const latest = newest?.type === 'reply' ? newest.item.id : null;
   const foldReplyDetails = state.foldReplyDetails;
+  const child = state.session.parent !== undefined;
   const replyRow = (item: ReplyView, shown: boolean, isLatest: boolean): VNode => {
     if (item.kind === 'note') {
       return <KeptNote key={item.id} item={item} open={open.has(`note:${item.id}`)} />;
@@ -664,9 +667,9 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
 
     const card = item.kind === 'reply' ? replyCard(`reply:${item.id}`, links, state, canAnswer) : NO_CARD;
 
-    return <KeptReply key={item.id} item={item} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} foldReplyDetails={foldReplyDetails} latest={isLatest} place={place} />;
+    return <KeptReply key={item.id} item={item} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} foldReplyDetails={foldReplyDetails} latest={isLatest} place={place} child={child} />;
   };
-  const groups = updateGroups(entries);
+  const groups = updateGroups(entries, child);
   // A grouped progress reply's row, kept for its group's line, which is drawn at the group's last one.
   let grouped: VNode[] = [];
   const rows = entries.flatMap((entry, index) => {
