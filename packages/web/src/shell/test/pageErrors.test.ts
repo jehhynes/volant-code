@@ -133,6 +133,23 @@ describe("the page's errors in the server log", () => {
     ]);
   });
 
+  it("names an error event with no error by the browser's known message, never sending the message", async () => {
+    const { sent, throwError } = start();
+
+    throwError(null, { message: 'ResizeObserver loop completed with undelivered notifications.' } as never);
+    throwError(null, { message: 'Script error.' } as never);
+    throwError(null, { message: `Uncaught ${DRAFT}` } as never);
+    throwError(failure('TypeError'), { message: 'Script error.' } as never);
+
+    for (let i = 0; i < 4; i++) {
+      sent[i]!.answer(ok);
+      await flush();
+    }
+
+    expect(sent.map(({ line }) => line.name)).toEqual(['ResizeObserverLoop', 'ScriptError', 'null', 'TypeError']);
+    expect(JSON.stringify(sent.map(({ line }) => line))).not.toMatch(/ResizeObserver loop|Script error|Alex/);
+  });
+
   it('sends the same error once a minute, and another at once', async () => {
     const { sent, clock, throwError } = start();
     const answerAll = async () => {

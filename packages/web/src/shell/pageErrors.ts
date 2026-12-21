@@ -36,6 +36,16 @@ const nameOf = (error: unknown): string => {
   return error === null ? 'null' : typeof error;
 };
 
+/**
+ * The name of an error event that carries no error, by the browser's own message: Chromium's ResizeObserver loop notice and the masked error of
+ * a script from another origin; null for any other, whose message is never read further.
+ */
+export function browserErrorName(message: unknown): string | null {
+  if (typeof message !== 'string') return null;
+  if (/^ResizeObserver loop /.test(message)) return 'ResizeObserverLoop';
+  return /^(?:Uncaught )?Script error\.?$/.test(message) ? 'ScriptError' : null;
+}
+
 /** A frame's function name, `?` for none, kept to the characters the log takes. */
 const functionOf = (name: string): string => {
   const kept = name.replace(/[^\w$.<>?-]/g, '').slice(0, 80);
@@ -77,7 +87,7 @@ export function pageErrors(ports: PageErrorsPorts, signal: AbortSignal): void {
   /** When each error, by name and first frame, was last sent. */
   const sent = new Map<string, number>();
 
-  const report = (kind: PageErrorLine['kind'], error: unknown, where: { filename?: string; lineno?: number; colno?: number } = {}): void => {
+  const report = (kind: PageErrorLine['kind'], error: unknown, where: { filename?: string; lineno?: number; colno?: number; message?: string } = {}): void => {
     try {
       const stack = (error as { stack?: unknown } | null | undefined)?.stack;
       const message = (error as { message?: unknown } | null | undefined)?.message;
@@ -93,7 +103,7 @@ export function pageErrors(ports: PageErrorsPorts, signal: AbortSignal): void {
         frames = PAGE_FRAME.test(frame) ? [frame] : [];
       }
 
-      const name = nameOf(error);
+      const name = (error == null ? browserErrorName(where.message) : null) ?? nameOf(error);
       const key = `${kind} ${name} ${frames[0] ?? ''}`;
       const at = ports.now();
       const last = sent.get(key);
