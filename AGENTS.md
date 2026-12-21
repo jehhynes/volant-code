@@ -10,6 +10,7 @@ Use the repository's [Volant skills](.agents/skills/) for this workflow. If the 
 2. Invoke `volant-plan` for new work. It continues into `volant-build` for implementation requests. Invoke `volant-build` directly to resume planned work.
 3. Invoke `volant-ship` only on an explicit instruction to ship, merge or integrate the branch. For a request to discard unmerged work, invoke `volant-discard-worktree`.
 
+- Keep code simple: handle the cases that occur in normal use and let a rare case fail clearly, so the operator can retry, resume or fix configuration. Add no code, option or state for a case that practically never happens or whose consequence is negligible.
 - For a simplification or cleanup, remove the old code, option or text and report the net reduction in production lines. Only new features add code.
 - Before choosing a defect fix, search for the same defect and cause elsewhere, correct the cause once for all occurrences and report where else it occurred.
 
@@ -26,6 +27,7 @@ Edit `.agents/skills/volant-*/SKILL.md`, run `npm run skills:sync` and commit th
 - Choose a reviewer whose model comes from a different [model provider](docs/product.md#terms) than the model that produced the work. Use an independent reviewer from the same model provider only when no other model provider is available.
 - Record the reviewer's model provider and the reason for any fallback in the task evidence. If no independent reviewer is available, report the blocker and request one.
 - Count rounds separately for the plan, committed branch and any shipping conflict that changes accepted behavior. Resume each review from its recorded rounds in the task evidence.
+- Hold findings to a cost bar. A finding counts only when its trigger is likely in normal use, or when its consequence is lost or corrupted data, a security hole, cut-off work or a wrong result shown as correct. Decline a finding whose trigger is rare and whose consequence is a visible, recoverable failure or a cosmetic flaw, and decline a fix that adds more code, state or complexity than the harm it prevents; record the reason. Prefer the smallest fix, such as a clear error, to new handling.
 - Record each round, findings and dispositions. Resolve disagreements with evidence and explain declined findings. After first-round corrections, have the reviewer check the revised work once more. Stop when clean or after two rounds. Correct supported second-round findings and disclose changes made after review.
 
 ## Wording
