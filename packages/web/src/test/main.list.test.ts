@@ -64,28 +64,74 @@ describe('the page in use', () => {
     expect(document.title).toBe('Volant Code · This computer');
     page.close();
   });
-  it("names on the 127.0.0.1 page the environments its own pairs with, which it does not reach, linking its page at its tailnet name as its last hello says", async () => {
+  it("names on the 127.0.0.1 page the environments its own pairs with in the list's line and the bell, whose Open signs in at the tailnet name", async () => {
     const { page, source } = start();
-    const notice = () => root.querySelector('.environment-notice[data-environment="unreached"]');
+    const line = () => root.querySelector('.hidden-work');
+    const entry = () => root.querySelector<HTMLElement>('.notice-panel .notice[data-id="unreached"]');
+    const dismissible = { id: 'orphans:1', class: 'action', text: '1 open session without a work item.', at: 9_000, dismissible: true, action: { kind: 'held', label: 'Review' } };
 
-    await hello(source, { paired: [{ id: 'id-l', address: 'https://liberty.example.ts.net' }], address: 'https://pc.example.ts.net' });
-    expect(notice()?.textContent).toMatch(/^liberty is not reached from this page at http:\/\/.+, so its work items are not shown\. Open https:\/\/pc\.example\.ts\.net\/page\/\.$/);
-    // Open asks this computer's server for its one-time link to the tailnet page, in a tab opened on the press.
+    await hello(source, { paired: [{ id: 'id-l', address: 'https://liberty.example.ts.net' }], address: 'https://pc.example.ts.net', header: { ...GITHUB_HEADER, notices: [dismissible] } });
+    expect(line()?.textContent).toBe('Work items from liberty are not shown. Why?');
+    // Counted with the server's notice.
+    expect(root.querySelector('.notice-bell')?.getAttribute('aria-label')).toBe('Notices: 2');
+
+    // Why? opens the bell on it, and again while the bell is open, by a real press outside it.
+    await click('[data-action="hidden-work-why"]');
+    expect([entry()?.querySelector('.notice-text')?.textContent, document.activeElement === entry(), entry()?.querySelector('[data-action="list-notice-dismiss"]') ?? null]).toEqual([
+      expect.stringMatching(/^liberty is not reached from this page at http:\/\/.+, so its work items are not shown\. Open https:\/\/pc\.example\.ts\.net\/page\/ to see them\.$/),
+      true,
+      null,
+    ]);
+    const panel = root.querySelector('.notice-panel');
+
+    act(() => void root.querySelector('[data-action="hidden-work-why"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+    act(() => root.querySelector<HTMLElement>('[data-action="hidden-work-why"]')!.focus());
+    await rendered();
+    // Neither the press nor the focus on Why? closes it.
+    expect(panel?.isConnected).toBe(true);
+    await click('[data-action="hidden-work-why"]');
+    expect([root.querySelector('.notice-panel'), document.activeElement === entry()]).toEqual([panel, true]);
+    // With the focus on Why?, Escape closes it; so does the focus moving on to anything else.
+    act(() => root.querySelector<HTMLElement>('[data-action="hidden-work-why"]')!.focus());
+    act(() => void root.querySelector('[data-action="hidden-work-why"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await rendered();
+    expect(root.querySelector('.notice-panel')).toBeNull();
+    await click('[data-action="hidden-work-why"]');
+    act(() => root.querySelector<HTMLElement>('[data-action="hidden-work-why"]')!.focus());
+    act(() => root.querySelector<HTMLElement>('.search-toggle')!.focus());
+    await rendered();
+    expect(root.querySelector('.notice-panel')).toBeNull();
+    await click('[data-action="hidden-work-why"]');
+    // Escape gives the focus to the bell.
+    act(() => void entry()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await rendered();
+    expect([root.querySelector('.notice-panel'), document.activeElement === root.querySelector('.notice-bell')]).toEqual([null, true]);
+
+    // Dismiss all goes only to the server, and leaves the page's notice.
+    answers['/page-notice-dismiss'] = { status: 200, body: { done: true } };
+    await click('.notice-bell');
+    await click('[data-action="list-notice-dismiss-all"]');
+    await flush();
+    expect(posts.filter((post) => post.url.endsWith('/page-notice-dismiss')).map((post) => post.body)).toEqual([expect.objectContaining({ all: true })]);
+
+    // Its Open asks this computer's server for its one-time link to the tailnet page, in a tab opened on the press.
     const tab = { location: { href: '' }, close: () => {} };
     const opened = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
 
     answers['/page-tailnet-link'] = { status: 200, body: { url: 'https://pc.example.ts.net/page?t=abc' } };
-
-    await click('[data-action="environment-tailnet"]');
+    await click('.notice-bell');
+    await click('.notice[data-id="unreached"] [data-action="list-notice-action"]');
     await flush();
-    expect([opened.mock.calls.length, posts.some((post) => post.url.endsWith('/page-tailnet-link')), tab.location.href]).toEqual([1, true, 'https://pc.example.ts.net/page?t=abc']);
+    expect([opened.mock.calls.length, tab.location.href]).toEqual([1, 'https://pc.example.ts.net/page?t=abc']);
     opened.mockRestore();
 
-    // A later hello without the tailnet name drops Open, and one with no pairing the notice.
+    // A later hello without the tailnet name drops Open, and one with no pairing the notice and the line.
     await hello(source, { paired: [{ id: 'id-l', address: 'https://liberty.example.ts.net' }] });
-    expect(notice()?.querySelector('[data-action="environment-tailnet"]')).toBeNull();
+    await click('.notice-bell');
+    expect(entry()?.querySelector('[data-action="list-notice-action"]') ?? null).toBeNull();
+    await click('.notice-bell');
     await hello(source, { paired: [] });
-    expect(notice()).toBeNull();
+    expect([line(), root.querySelector('.notice-bell')?.getAttribute('aria-label')]).toEqual([null, 'Notices']);
     page.close();
   });
   it("runs the selected work item's row actions from the header: the main button, Stop session and Delete after their question, and Snooze with a choice", async () => {

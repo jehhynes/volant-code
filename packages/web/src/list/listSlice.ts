@@ -88,6 +88,14 @@ export interface ProjectNotice {
   readonly managedTwice: boolean;
   readonly managerLeftOut: readonly string[];
   readonly unmanaged: boolean;
+  /** The names of the managing environments its environments name, which they must agree on, while they disagree; else empty. */
+  readonly managers: readonly string[];
+  /** The names of the managing environments named and not reached, while none named is. */
+  readonly unreachedManagers: readonly string[];
+  /** Whether the page's own environment runs the project, so its Settings changes the manager it names. */
+  readonly ownDeclares: boolean;
+  /** Whether the page's own environment is among those that leave `managedBy` out. */
+  readonly ownLeftOut: boolean;
 }
 
 /**
@@ -585,9 +593,45 @@ export function listSlice(
         const managedTwice = new Set(running.map((one) => namedBy(one, key))).size > 1;
         const managerLeftOut = running.length < 2 ? [] : running.filter((one) => (definition(one, key)?.managedBy ?? null) === null).map((one) => environmentName(one.environment));
         const unmanaged = running.length > 0 && managingOf(key, all) === null;
+        const own = running.find((one) => one.environment.own);
+        // An environment by its ID: its name where the page has it, else the ID.
+        const nameById = (id: string): string => {
+          const found = environments.all().find((one) => (one.link.id() ?? one.environment.id) === id);
 
-        return managedTwice || managerLeftOut.length > 0 || unmanaged ? [{ key, name: nameOf(key, all) ?? key, managedTwice, managerLeftOut, unmanaged }] : [];
+          return found === undefined ? `environment ${id}` : environmentName(found.environment);
+        };
+        const named = [...new Set(running.map((one) => namedBy(one, key)).filter((id): id is string => id !== null))].map(nameById);
+        const ownLeftOut = own !== undefined && running.length >= 2 && (definition(own, key)?.managedBy ?? null) === null;
+
+        return managedTwice || managerLeftOut.length > 0 || unmanaged ? [{ key, name: nameOf(key, all) ?? key, managedTwice, managerLeftOut, unmanaged, managers: managedTwice ? named : [], unreachedManagers: unmanaged ? named : [], ownDeclares: own !== undefined, ownLeftOut }] : [];
       });
+    },
+
+    /**
+     * The addresses of the added environments whose rows the list leaves out, as `reached` does (no list yet, or commands cannot go to it), but
+     * one whose last list on this page ran no checked project.
+     */
+    hiddenEnvironments: (): readonly string[] => {
+      const all = reached();
+      // The projects the device checked, and those `checked` falls back to while they are not reached; none kept checks every one.
+      const saved = sent.get().saved;
+      const shownProjects = checked(all);
+      const shown = new Set(all.map((one) => one.environment.address));
+
+      return environments
+        .all()
+        .filter((one) => !one.environment.own && !shown.has(one.environment.address))
+        .filter((one) => {
+          const list = sent.get().lists.get(one.environment.address);
+
+          if (list === undefined) return true;
+
+          const project = projectOf(one.environment, list);
+          const runs = (list.projects ?? []).length > 0 ? list.projects!.map((entry) => entry.key) : project === null ? [] : [project.key];
+
+          return runs.length === 0 || saved === null || runs.some((key) => saved.includes(key) || shownProjects.includes(key));
+        })
+        .map((one) => one.environment.address);
     },
 
     // ---- Writes ----

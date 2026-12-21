@@ -7,7 +7,6 @@ import type { ConnectionScreen } from '../connection/connectionScreen.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { credentialsOf, environmentUrl } from '../connection/environment.js';
 import { EnvironmentPicker, EnvironmentsPicker } from '../connection/dialogEnvironment.js';
-import { ProjectBar } from '../list/projectBar.js';
 import type { ProjectsMenuProps } from '../list/projectsMenu.js';
 import type { DialogEnvironment } from '../connection/dialogEnvironment.js';
 import type { ConsoleFeature } from '../console/consoleFeature.js';
@@ -70,7 +69,8 @@ import type { WorkItemTabs } from './workItemTabs.js';
 import { createPortal, Fragment, h } from 'preact';
 import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
-import { EnvironmentNotices } from '../list/environmentsDialog.js';
+import { HiddenWork } from '../list/pageNotices.js';
+import type { PageNotices } from '../list/pageNotices.js';
 import type { EnvironmentsDialog } from '../list/environmentsDialog.js';
 import type { PageEnvironments } from '../connection/environments.js';
 
@@ -81,6 +81,7 @@ export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 
 export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held' | 'restart' | 'toast'> & {
   readonly dialogs: HeaderDialog;
   readonly environmentsDialog: EnvironmentsDialog;
+  readonly pageNotices: PageNotices;
   readonly environments: PageEnvironments;
   /** The commands of a project's managing environment, on its sources, schedules and auto-start. */
   postOf(project: string): Post;
@@ -249,11 +250,10 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         settings: header.settings,
         openInExtension: owners.links.hostLaunch() ?? undefined,
         openEnvironments: header.environmentsDialog.open,
+        local: { notices: header.pageNotices.notices, act: header.pageNotices.act, asked: header.pageNotices.asked, unreached: header.environmentsDialog.unreached },
       }),
-      // Each added environment that is not live, under the list header (environmentsDialog.tsx).
-      h(EnvironmentNotices, { environments: header.environments, open: header.environmentsDialog.open, dialog: header.environmentsDialog }),
-      // The checked projects' warnings (projectBar.tsx).
-      h(ProjectBar, { list: listed })),
+      // Whose work items the list leaves out, under the list header (pageNotices.tsx).
+      h(HiddenWork, { notices: header.pageNotices, unreached: header.environmentsDialog.unreached })),
       hosts.sideHead,
     ),
     createPortal(headerDialogs(), hosts.listDialog),

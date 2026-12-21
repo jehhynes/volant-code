@@ -237,7 +237,8 @@ describe('the list slice', () => {
       list.apply(OWN, { type: 'list', groups: [], header: project('acme'), projects: [{ ...catalog[0]!, managedBy: 'env-a' }] });
       list.apply(LAPTOP, { type: 'list', groups: [], header: project('acme'), projects: [catalog[0]!] });
       expect(list.managingOf('acme')).toBe(OWN.address);
-      expect(list.projectNotices()).toEqual([{ key: 'acme', name: 'ACME', managedTwice: true, managerLeftOut: ['laptop'], unmanaged: false }]);
+      expect(list.projectNotices()).toEqual([{ key: 'acme', name: 'ACME', managedTwice: true, managerLeftOut: ['laptop'], unmanaged: false, managers: ['This computer', 'laptop'], unreachedManagers: [], ownDeclares: true, ownLeftOut: false }]);
+      expect(list.hiddenEnvironments()).toEqual([]);
 
       list.apply(OWN, { type: 'list', projects: [{ ...catalog[0]!, managedBy: 'env-b' }] });
       list.apply(LAPTOP, { type: 'list', projects: [{ ...catalog[0]!, managedBy: 'env-b' }] });
@@ -245,7 +246,25 @@ describe('the list slice', () => {
       expect(list.projectNotices()).toEqual([]);
       laptop.on = false;
       changed();
-      expect(list.projectNotices()).toEqual([{ key: 'acme', name: 'ACME', managedTwice: false, managerLeftOut: [], unmanaged: true }]);
+      expect(list.projectNotices()).toEqual([{ key: 'acme', name: 'ACME', managedTwice: false, managerLeftOut: [], unmanaged: true, managers: [], unreachedManagers: ['laptop'], ownDeclares: true, ownLeftOut: false }]);
+      // Its rows are hidden, its last list having run a checked project; once that project is unchecked, it hides none.
+      expect(list.hiddenEnvironments()).toEqual([LAPTOP.address]);
+      // With only the laptop's project checked, the list falls back to this computer's while the laptop is not reached; the line still names it.
+      laptop.on = true;
+      changed();
+      list.apply(LAPTOP, { type: 'list', projects: [{ ...catalog[1]!, managedBy: 'env-b' }] });
+      list.toggle('acme');
+      laptop.on = false;
+      changed();
+      expect([list.checked(), list.hiddenEnvironments()]).toEqual([['acme'], [LAPTOP.address]]);
+      // Once its project is unchecked, it hides none.
+      laptop.on = true;
+      changed();
+      list.toggle('acme');
+      list.toggle('contoso');
+      laptop.on = false;
+      changed();
+      expect(list.hiddenEnvironments()).toEqual([]);
     });
 
     it("names the sources and schedules of an earlier build's header, which name no project, by that environment's one project", () => {

@@ -12,7 +12,6 @@ import type { EnvironmentStorage } from '../connection/deviceEnvironments.js';
 import { environmentName, otherEnvironment } from '../connection/environment.js';
 import type { EnvironmentClient, PageEnvironments } from '../connection/environments.js';
 import type { RequestDeps } from '../connection/request.js';
-import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
@@ -495,60 +494,3 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
   );
 }
 
-/**
- * The list's notice for each added environment that is not live: its address, that its work items are hidden, what is wrong and what fixes it;
- * none while all are. A listed environment being paired through the page's own environment shows none, nor one whose auto pairing is off, which
- * the dialog alone says; one whose pairing failed otherwise says why.
- */
-export function EnvironmentNotices({ environments, open, dialog }: { environments: Pick<PageEnvironments, 'all'>; open(): void; dialog?: Pick<EnvironmentsDialog, 'get' | 'listed' | 'unreached' | 'openTailnet'> }) {
-  const relays = dialog?.get().relays ?? {};
-  const unreached = useSlice(dialog?.unreached ?? { get: () => NONE_UNREACHED, subscribe: () => () => {} });
-  const failing = environments.all().filter(({ environment, link }) => {
-    const relay = relays[environment.address];
-
-    return !environment.own && !['live', 'connecting', 'reconnecting'].includes(link.view().state) && (relay === undefined || (!('asking' in relay) && !relay.off));
-  });
-
-  return failing.length === 0 && unreached.names.length === 0 ? null : (
-    <ul class="environment-notices" aria-label="Environments">
-      {unreached.names.length === 0 ? null : <UnreachedNotice unreached={unreached} open={() => void dialog?.openTailnet()} here={environments.all().find((one) => one.environment.own)?.environment.address ?? ''} />}
-      {failing.map((client) => {
-        const relay = relays[client.environment.address];
-
-        return (
-          <li class="environment-notice" data-environment={client.environment.address} key={client.environment.address}>
-            <button type="button" class="link" data-action="environment-notice" onClick={open}>
-              {client.environment.address}
-            </button>
-            : its work items are not shown. {relay !== undefined && 'error' in relay ? relay.error : environmentState(client.link.view(), dialog?.listed(client as EnvironmentClient) ?? false)}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/**
- * The `127.0.0.1` page's notice: the environments it does not reach, why their work items are missing, and Open, which takes this browser to
- * this computer's page at its tailnet name, signed in, in a new tab, since a page framed by the browser extension cannot show the pairing form.
- */
-function UnreachedNotice({ unreached: { names, page }, here, open }: { unreached: Unreached; here: string; open(): void }) {
-  const several = names.length > 1;
-  const named = several ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}` : names[0]!;
-
-  return (
-    <li class="environment-notice" data-environment="unreached">
-      {named} {several ? 'are' : 'is'} not reached from this page at {here}, so {several ? 'their' : 'its'} work items are not shown.{' '}
-      {page === null ? (
-        "This computer's page has no tailnet name now: check that Tailscale runs here and is on in Settings › Devices, then reload this page."
-      ) : (
-        <>
-          <button type="button" class="link" data-action="environment-tailnet" onClick={open}>
-            Open {page}
-          </button>
-          .
-        </>
-      )}
-    </li>
-  );
-}

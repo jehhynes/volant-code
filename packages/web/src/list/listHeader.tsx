@@ -1,6 +1,9 @@
 // The list's header: its title row of source icons, the auto-start switch, the bell, the filter, New session, More actions and the
 // pin, which never wraps (headerFit.ts), and the filter's row under it, with their menus (menu.tsx), each holding whether it is open; the search,
 // the dialogs and the sources are the server's and the slices'.
+import { useSlice } from '../shell/store.js';
+import type { EnvironmentsDialog } from './environmentsDialog.js';
+import type { PageNotices } from './pageNotices.js';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { SourceIcon, ThemeColor, NoticeAction, PageHeader, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
@@ -265,7 +268,12 @@ export interface ListHeaderProps {
   openInExtension?: (() => Promise<string | null>) | undefined;
   /** More actions' Environments…: the environments this page reaches. */
   openEnvironments(): void;
+  /** The page's own notices, which the bell lists first, and the list's Why?, which opens it. */
+  local?: (Pick<PageNotices, 'notices' | 'act' | 'asked'> & { unreached: Pick<EnvironmentsDialog['unreached'], 'get' | 'subscribe'> }) | undefined;
 }
+
+const NO_ASK: PageNotices['asked'] = { get: () => ({ asked: 0, focus: null }), subscribe: () => () => {} };
+const NO_UNREACHED: Pick<EnvironmentsDialog['unreached'], 'get' | 'subscribe'> = { get: () => ({ names: [], page: null }), subscribe: () => () => {} };
 
 /**
  * The header: one title row, the title taking what is left and ending in an ellipsis, then the source icons and the auto-start switch at the
@@ -273,7 +281,11 @@ export interface ListHeaderProps {
  * then the searched range and the Projects button. A row too narrow for the source icons moves them to More actions, as a phone's does (`useHeaderFit`). Each menu is a `Menu`, which
  * holds whether it is open and takes its keys.
  */
-export function ListHeader({ projectsMenu, list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, postOf, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments }: ListHeaderProps) {
+export function ListHeader({ projectsMenu, list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, postOf, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments, local }: ListHeaderProps) {
+  const opened = useSlice(local?.asked ?? NO_ASK);
+
+  // The `127.0.0.1` page's notice follows its own environment's last hello.
+  useSlice(local?.unreached ?? NO_UNREACHED);
   const toggleButton = useRef<HTMLButtonElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const [sourcesAsked, setSourcesAsked] = useState(false);
@@ -398,7 +410,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
           {/* Ends the header's left part: what follows keeps to the right (list.css). */}
           {autoStart === null ? null : <AutoStartSwitch state={autoStart.state} set={setAutoStart(autoStart.projects)} />}
           {sources.length === 0 ? null : <span class="header-separator" aria-hidden="true"></span>}
-          <NoticeBell notices={list.notices()} now={now} act={act} dismiss={dismiss} />
+          <NoticeBell notices={list.notices()} local={local?.notices()} actLocal={local?.act} opened={local === undefined ? undefined : opened} now={now} act={act} dismiss={dismiss} />
           {/* Pressed while its row is open (operator decision 2026-12-14); a dot as the bell's while a filter applies, so a filtered list never looks
               whole, amber while a hidden project has work waiting. */}
           <button

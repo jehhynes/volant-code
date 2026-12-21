@@ -10,7 +10,7 @@ import type { PageEnvironments } from '../../connection/environments.js';
 import { Store } from '../../shell/store.js';
 import { OWN } from '../../test/pageKeys.js';
 import { headerDialog } from '../headerDialog.js';
-import { EnvironmentNotices, environmentsDialog, EnvironmentsDialogView, environmentState, NOT_PAIRING } from '../environmentsDialog.js';
+import { environmentsDialog, EnvironmentsDialogView, environmentState, NOT_PAIRING } from '../environmentsDialog.js';
 import type { Camera } from '../qrScan.js';
 
 const view = (patch: Partial<ConnectionView>): ConnectionView => ({ state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: null, outdated: null, local: null, ...patch });
@@ -280,23 +280,6 @@ describe('the Environments dialog', () => {
     ]);
   });
 
-  it('shows a notice in the list for each added environment that is not live, and none for the page\'s own', () => {
-    const host = document.body.appendChild(document.createElement('div'));
-    const open = vi.fn();
-    const environments = { all: () => [
-      { environment: OWN, link: { view: () => view({ state: 'offline' }) } },
-      { environment: otherEnvironment('https://laptop.example.ts.net', 'id-1'), link: { view: () => view({ state: 'incompatible', outdated: 'environment' }) } },
-      { environment: otherEnvironment('https://desk.example.ts.net', 'id-2'), link: { view: () => view({}) } },
-    ] } as unknown as PageEnvironments;
-
-    render(<EnvironmentNotices environments={environments} open={open} />, host);
-    expect([...host.querySelectorAll('.environment-notice')].map((one) => one.textContent)).toEqual(['https://laptop.example.ts.net: its work items are not shown. Runs an older Volant Code: update Volant Code on that computer.']);
-    host.querySelector<HTMLElement>('[data-action="environment-notice"]')!.click();
-    expect(open).toHaveBeenCalled();
-    render(null, host);
-    host.remove();
-  });
-
   describe('the environments the page\'s own environment lists', () => {
     const DESKTOP = otherEnvironment('https://desktop.example.ts.net');
     const own = { ...DESKTOP, own: true };
@@ -344,36 +327,27 @@ describe('the Environments dialog', () => {
       expect(environments.add).not.toHaveBeenCalled();
     });
 
-    it("names them on the 127.0.0.1 page in one notice that links the page at its tailnet name, through opening the dialog, until the list drops them", () => {
+    it("keeps on the 127.0.0.1 page the environments it does not reach, and its page at its tailnet name, through opening the dialog, as the last hello says", () => {
       const environments = environmentsOf();
       const { dialog } = build({ status: 200, body: {} }, fakeCamera(false), environments);
-      const host = document.body.appendChild(document.createElement('div'));
-      const draw = () => act(() => render(<EnvironmentNotices environments={environments} open={() => {}} dialog={dialog} />, host));
-      const notice = () => host.querySelector('[data-environment="unreached"]');
 
-      draw();
-      expect(notice()).toBeNull();
-
-      act(() => dialog.paired([{ id: 'id-n', address: LAPTOP }], 'https://pc.example.ts.net'));
-      expect(notice()?.textContent).toBe(`laptop is not reached from this page at ${OWN.address}, so its work items are not shown. Open https://pc.example.ts.net/page/.`);
-      expect(notice()?.querySelector('[data-action="environment-tailnet"]')?.textContent).toBe('Open https://pc.example.ts.net/page/');
+      expect(dialog.unreached.get()).toEqual({ names: [], page: null });
+      dialog.paired([{ id: 'id-n', address: LAPTOP }], 'https://pc.example.ts.net');
+      expect(dialog.unreached.get()).toEqual({ names: ['laptop'], page: 'https://pc.example.ts.net/page/' });
       expect(environments.add).not.toHaveBeenCalled();
 
-      // Opening and closing the dialog keeps it.
-      act(() => dialog.open());
-      act(() => dialog.close());
-      expect(notice()).not.toBeNull();
+      // Opening and closing the dialog keeps them.
+      dialog.open();
+      dialog.close();
+      expect(dialog.unreached.get().names).toEqual(['laptop']);
 
-      // Two environments, and a hello without the tailnet name or with one that is not a page origin: no link.
-      act(() => dialog.paired([{ id: 'id-n', address: LAPTOP }, { id: 'id-d', address: 'https://desk.example.ts.net' }], null));
-      expect([notice()?.textContent, notice()?.querySelector('button')]).toEqual([`laptop and desk are not reached from this page at ${OWN.address}, so their work items are not shown. This computer's page has no tailnet name now: check that Tailscale runs here and is on in Settings › Devices, then reload this page.`, null]);
-      act(() => dialog.paired([{ id: 'id-n', address: LAPTOP }], 'javascript:alert(1)'));
-      expect(notice()?.querySelector('button')).toBeNull();
-
-      act(() => dialog.paired([], 'https://pc.example.ts.net'));
-      expect(host.querySelector('.environment-notices')).toBeNull();
-      render(null, host);
-      host.remove();
+      // A hello without the tailnet name, or with one that is not a page origin: no page.
+      dialog.paired([{ id: 'id-n', address: LAPTOP }, { id: 'id-d', address: 'https://desk.example.ts.net' }], null);
+      expect(dialog.unreached.get()).toEqual({ names: ['laptop', 'desk'], page: null });
+      dialog.paired([{ id: 'id-n', address: LAPTOP }], 'javascript:alert(1)');
+      expect(dialog.unreached.get().page).toBeNull();
+      dialog.paired([], 'https://pc.example.ts.net');
+      expect(dialog.unreached.get()).toEqual({ names: [], page: null });
     });
 
     it("opens the tailnet page in a tab opened on the press, through the one-time link the page's own environment gives", async () => {
@@ -416,15 +390,11 @@ describe('the Environments dialog', () => {
       expect([environments.own.callRoute.mock.calls.length, refused.mock.lastCall]).toEqual([0, ['Allow pop-ups for this page, or open https://pc.example.ts.net/page/.']]);
     });
 
-    it('draws no such notice on the page at a tailnet name, which reaches them', () => {
-      const { dialog, environments } = listing(() => ({ value: { code: 'C' } }));
-      const host = document.body.appendChild(document.createElement('div'));
+    it('keeps none on the page at a tailnet name, which reaches them', () => {
+      const { dialog } = listing(() => ({ value: { code: 'C' } }));
 
       dialog.paired([{ id: 'id-n', address: LAPTOP }], 'https://desktop.example.ts.net');
-      act(() => render(<EnvironmentNotices environments={environments} open={() => {}} dialog={dialog} />, host));
-      expect(host.querySelector('[data-environment="unreached"]')).toBeNull();
-      render(null, host);
-      host.remove();
+      expect(dialog.unreached.get().names).toEqual([]);
     });
 
     it("asks the page's own environment for a code once per signed-out state, in either order of the pings, and connects again", async () => {
@@ -471,24 +441,22 @@ describe('the Environments dialog', () => {
       expect(added.own.callRoute).not.toHaveBeenCalled();
     });
 
-    it('shows a refusal with Try again, and a list notice only for a refusal other than auto pairing off', async () => {
+    it('shows a refusal with Try again, and keeps whether it says auto pairing is off', async () => {
       let answer: unknown = { failed: { status: 409, body: { error: 'Auto pairing is off on laptop. Add it with a code, or turn it on in Settings › Devices on laptop.', code: 'auto-pair-off' } } };
       const { dialog, environments, laptop } = listing(() => answer);
       const host = document.body.appendChild(document.createElement('div'));
-      const draw = () => render(<><EnvironmentsDialogView dialog={dialog} environments={environments} /><EnvironmentNotices environments={environments} open={() => {}} dialog={dialog} /></>, host);
+      const draw = () => render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host);
 
       signedOut(laptop().link);
       environments.changed();
       await vi.waitFor(() => expect(dialog.get().relays[LAPTOP]).toMatchObject({ off: true }));
       draw();
       expect(host.querySelector(`[data-environment="${LAPTOP}"] .environment-state`)?.textContent).toBe('Auto pairing is off on laptop. Add it with a code, or turn it on in Settings › Devices on laptop. Try again');
-      expect(host.querySelector('.environment-notice')).toBeNull();
 
       answer = { failed: { status: 409, body: { error: 'laptop.example.ts.net could not be reached.' } } };
       host.querySelector<HTMLElement>('[data-action="environment-relay-retry"]')!.click();
       await vi.waitFor(() => expect(dialog.get().relays[LAPTOP]).toMatchObject({ off: false }));
-      draw();
-      expect(host.querySelector('.environment-notice')?.textContent).toBe(`${LAPTOP}: its work items are not shown. laptop.example.ts.net could not be reached.`);
+      expect(dialog.get().relays[LAPTOP]).toEqual({ error: 'laptop.example.ts.net could not be reached.', off: false });
       render(null, host);
       host.remove();
     });

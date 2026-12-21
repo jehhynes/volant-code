@@ -1,5 +1,5 @@
-// The list header's bell: the notices of every environment of a checked project, each with its time, its machine while two or more run the
-// project, its action and, where its server allows it, ×; then this device's alert switches.
+// The list header's bell: the page's own notices (pageNotices.ts), then the notices of every environment of a checked project, each with its
+// time, its machine while two or more run the project, its action and, where its server allows it, ×; then this device's alert switches.
 import type { NoticeAction, PageNotice } from '@volant/shared/routes/listHeaderRoutes';
 import { timeAgo, timeAt } from '@volant/shared/time';
 import { useState } from 'preact/hooks';
@@ -8,6 +8,7 @@ import { device } from '../shell/deviceStorage.js';
 import { fullTime } from '../shell/formatTime.js';
 import { MenuButton } from '../shell/menu.js';
 import type { BellNotice } from './listSlice.js';
+import type { Machine } from '../connection/machineIcon.js';
 import { allowNotifications, deviceAlerts, keepDeviceAlerts, notificationsRefused, notifying } from './alerts.js';
 import type { DeviceAlerts } from './alerts.js';
 
@@ -24,8 +25,30 @@ export function noticeTime(at: number, now: number): string {
   return now - at < 24 * 60 * 60_000 ? timeAgo(Math.min(at, now), now) : timeAt(at, now);
 }
 
+/** A page notice's button: the Environments dialog, this computer's page at its tailnet name, or a project's page in Settings. */
+export type LocalAction = { kind: 'environments'; label: string } | { kind: 'tailnet'; label: string } | { kind: 'project-settings'; label: string; project: string };
+
+/**
+ * A notice the page works out itself, about what it reaches: something for the operator to fix, so it always counts; it has no ×, since it
+ * clears once its cause does, and a button only where the page can take the operator to the fix.
+ */
+export interface LocalNotice {
+  readonly id: string;
+  readonly text: string;
+  /** When this page first saw it. */
+  readonly at: number;
+  readonly machine: Machine | null;
+  readonly action: LocalAction | null;
+}
+
 export interface NoticeBellProps {
   notices: readonly BellNotice[];
+  /** The page's own notices, listed first. */
+  local?: readonly LocalNotice[] | undefined;
+  /** A page notice's button. */
+  actLocal?: ((action: LocalAction) => void) | undefined;
+  /** Opens the bell each time it changes from a press outside it, as the list's Why?, with the focus on the notice of this ID. */
+  opened?: { readonly asked: number; readonly focus: string | null } | undefined;
   now: number;
   /** A notice's action, which this page offers, for the environment that sent it; the notices close first. */
   act(action: NoticeAction, address: string): void;
@@ -77,12 +100,12 @@ function DeviceAlertSwitches() {
  * The bell, with the unread dot while an action notice is there and their count in its name; it opens the notices, then Dismiss all, and this
  * device's alert switches, as a menu (menu.tsx) that holds no menu rows.
  */
-export function NoticeBell({ notices, now, act, dismiss }: NoticeBellProps) {
-  const count = notices.filter((one) => one.notice.class === 'action').length;
+export function NoticeBell({ notices, local = [], actLocal = () => {}, opened, now, act, dismiss }: NoticeBellProps) {
+  const count = local.length + notices.filter((one) => one.notice.class === 'action').length;
   const label = count === 0 ? 'Notices' : `Notices: ${count}`;
 
   return (
-    <MenuButton anchor="menu-anchor notice-anchor" attrs={{ 'data-key': 'notices' }} look="icon" class="notice-bell" action="list-notices" popup="dialog" title={label} name={label} icon="bell" after={count === 0 ? null : <span class="unread-dot" aria-hidden="true"></span>}>
+    <MenuButton anchor="menu-anchor notice-anchor" attrs={{ 'data-key': 'notices' }} {...(opened === undefined ? {} : { openOn: opened.asked, focusOnOpen: opened.focus === null ? '.notice' : `.notice[data-id="${opened.focus}"]`, openers: '[data-action="hidden-work-why"]' })} look="icon" class="notice-bell" action="list-notices" popup="dialog" title={label} name={label} icon="bell" after={count === 0 ? null : <span class="unread-dot" aria-hidden="true"></span>}>
       {(close) => (
         <div class="glass menu notice-panel" role="dialog" aria-label="Notices">
           <div class="notice-head">
@@ -99,8 +122,37 @@ export function NoticeBell({ notices, now, act, dismiss }: NoticeBellProps) {
               </button>
             ) : null}
           </div>
-          {notices.length === 0 ? <p class="notice-empty">No notices</p> : null}
+          {notices.length + local.length === 0 ? <p class="notice-empty">No notices</p> : null}
           <ul class="notice-list">
+            {local.map((notice) => (
+              <li key={`page ${notice.id}`} class="notice action" data-id={notice.id} tabIndex={-1}>
+                <span class="codicon codicon-warning notice-icon" aria-hidden="true"></span>
+                <div class="notice-body">
+                  <p class="notice-text">{notice.text}</p>
+                  <p class="notice-meta">
+                    {notice.machine === null ? null : (
+                      <span class="notice-machine">
+                        <MachineIcon icon={notice.machine.icon} />
+                        {notice.machine.name}
+                      </span>
+                    )}
+                    <time dateTime={new Date(notice.at).toISOString()} data-tip={fullTime(notice.at)}>
+                      {noticeTime(notice.at, now)}
+                    </time>
+                    {notice.action === null ? null : (
+                      <button type="button" class="notice-link" data-action="list-notice-action" data-id={notice.id} data-kind={notice.action.kind}
+                        onClick={() => {
+                          close();
+                          actLocal(notice.action!);
+                        }}
+                      >
+                        {notice.action.label}
+                      </button>
+                    )}
+                  </p>
+                </div>
+              </li>
+            ))}
             {notices.map((entry) => {
               const { notice } = entry;
               const action = noticeAction(notice, entry.local);

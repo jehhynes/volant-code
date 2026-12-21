@@ -95,18 +95,27 @@ export interface MenuProps {
   closeOn?: string | undefined;
   /** The rows Up and Down move between, where they are not menu items by role. */
   rows?: string | undefined;
+  /** Opens the menu each time it changes, from a press elsewhere, as the list's Why? opens the bell; it stays open if it was. */
+  openOn?: number | undefined;
+  /** What in the menu takes the focus as `openOn` opens it. */
+  focusOnOpen?: string | undefined;
+  /** Elsewhere in the page, what opens it through `openOn`: a press or the focus there leaves it open. Neither reaches a phone's sheet. */
+  openers?: string | undefined;
 }
 
 /** What takes the focus on a press. */
 const FOCUSABLE = 'button, input, textarea, select, a[href], [tabindex], [contenteditable="true"]';
 
-export function Menu({ as: Tag = 'div', class: classes, attrs, button, children, place = placeInView, closeOn = '', rows: rowSelector = ROWS }: MenuProps) {
+export function Menu({ as: Tag = 'div', class: classes, attrs, button, children, place = placeInView, closeOn = '', rows: rowSelector = ROWS, openOn, focusOnOpen, openers }: MenuProps) {
   // The `closeOn` it opened at, null while closed: once `closeOn` changes, it is closed in the same draw.
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   const open = openedAt === closeOn;
   const anchor = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const setOpen = (on: boolean): void => setOpenedAt(on ? closeOn : null);
+  const asked = useRef(openOn);
+  const opens = (node: Node): boolean => openers !== undefined && node instanceof Element && node.closest(openers) !== null;
+  const focusAsked = useRef<string | null>(null);
 
   if (openedAt !== null && !open) setOpenedAt(null);
 
@@ -138,7 +147,21 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
   };
 
   useLayoutEffect(() => {
+    if (openOn === undefined || openOn === asked.current) return;
+
+    asked.current = openOn;
+    // Its own button gets the focus back as it closes.
+    opener.current = anchor.current?.firstElementChild instanceof HTMLElement ? anchor.current.firstElementChild : null;
+    focusAsked.current = focusOnOpen ?? null;
+    setOpen(true);
+  }, [openOn]);
+  useLayoutEffect(() => {
     if (open && anchor.current !== null) place(anchor.current);
+
+    if (open && focusAsked.current !== null) {
+      anchor.current?.querySelector<HTMLElement>(focusAsked.current)?.focus({ preventScroll: true });
+      focusAsked.current = null;
+    }
 
     const { focus } = shut.current;
 
@@ -150,7 +173,7 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
     if (!open) return;
 
     const outside = (event: Event): void => {
-      if (!(event.target instanceof Node && anchor.current?.contains(event.target) === true)) setOpen(false);
+      if (!(event.target instanceof Node && (anchor.current?.contains(event.target) === true || opens(event.target)))) setOpen(false);
     };
     const blur = (): void => setOpen(false);
     // A scroll moves its button; the menu's own scroll does not.
@@ -158,8 +181,12 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
       if (anchor.current !== null && !(event.target instanceof Node && anchor.current.contains(event.target))) place(anchor.current);
     };
     // A key with the focus fallen to the page's body, as after a press on a button that takes no focus, goes to the open menu.
+    // So does one on what opens it from elsewhere (`openers`), whose focus leaving for anything else closes it.
     const fallen = (event: KeyboardEvent): void => {
-      if (event.target === document.body || event.target === document.documentElement) keyDown(event);
+      if (event.target === document.body || event.target === document.documentElement || (event.target instanceof Node && opens(event.target))) keyDown(event);
+    };
+    const moved = (event: FocusEvent): void => {
+      if (openers !== undefined && event.target instanceof Node && anchor.current?.contains(event.target) !== true && !opens(event.target)) setOpen(false);
     };
 
     // Rows its own state adds, as a question at its foot, place it again, so it grows to them before it scrolls.
@@ -168,6 +195,7 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
     if (anchor.current !== null) grown.observe(anchor.current, { childList: true, subtree: true, characterData: true });
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', fallen);
+    document.addEventListener('focusin', moved);
     document.addEventListener('scroll', replace, { capture: true });
     window.addEventListener('resize', replace);
     window.addEventListener('blur', blur);
@@ -176,6 +204,7 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
       grown.disconnect();
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', fallen);
+      document.removeEventListener('focusin', moved);
       document.removeEventListener('scroll', replace, { capture: true });
       window.removeEventListener('resize', replace);
       window.removeEventListener('blur', blur);
@@ -196,7 +225,7 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
         if (open && event.target instanceof Element && event.target.closest(FOCUSABLE) === null) event.preventDefault();
       }}
       onFocusOut={(event) => {
-        if (open && event.relatedTarget instanceof Node && anchor.current?.contains(event.relatedTarget) !== true) setOpen(false);
+        if (open && event.relatedTarget instanceof Node && anchor.current?.contains(event.relatedTarget) !== true && !opens(event.relatedTarget)) setOpen(false);
       }}
     >
       {button(open, toggle)}
@@ -216,7 +245,7 @@ const LOOKS = {
 /** A codicon by name, or the node given, as a menu button's or row's icon. */
 export const iconOf = (icon: string | VNode): VNode => (typeof icon === 'string' ? <span class={`codicon codicon-${icon}`} aria-hidden="true"></span> : icon);
 
-export interface MenuButtonProps extends Pick<MenuProps, 'as' | 'attrs' | 'place' | 'closeOn' | 'rows'> {
+export interface MenuButtonProps extends Pick<MenuProps, 'as' | 'attrs' | 'place' | 'closeOn' | 'rows' | 'openOn' | 'focusOnOpen' | 'openers'> {
   /** The bar dropdown, the quiet chip, an icon button or a form's select-like field; left out, the button has only its own `class`. */
   look?: keyof typeof LOOKS | undefined;
   /** The button's own classes. */
@@ -257,7 +286,7 @@ export interface MenuButtonProps extends Pick<MenuProps, 'as' | 'attrs' | 'place
 }
 
 /** A menu button's button, drawn by `MenuButton`, or alone by a feature that opens its own sheet, as History's and the server log's Filters on a phone. */
-export function PopupButton({ open, onClick, ...props }: Omit<MenuButtonProps, 'children' | 'as' | 'attrs' | 'place' | 'closeOn' | 'rows' | 'anchor' | 'menu' | 'menuName' | 'sheet' | 'onPress'> & { open: boolean; onClick: (event: Event) => void }): VNode {
+export function PopupButton({ open, onClick, ...props }: Omit<MenuButtonProps, 'children' | 'as' | 'attrs' | 'place' | 'closeOn' | 'rows' | 'openOn' | 'focusOnOpen' | 'openers' | 'anchor' | 'menu' | 'menuName' | 'sheet' | 'onPress'> & { open: boolean; onClick: (event: Event) => void }): VNode {
   const { look, class: own = '', name, title, icon, label, face, after, count = 0, action, data = {}, id, disabled, buttonRef, popup = 'menu' } = props;
   const [base, labelClass] = look === undefined ? ['', ''] : LOOKS[look];
   const chevron = props.chevron ?? (look !== undefined && look !== 'icon');
@@ -290,7 +319,7 @@ export function PopupButton({ open, onClick, ...props }: Omit<MenuButtonProps, '
 }
 
 /** A button and the menu it opens (`Menu`), or on a phone the sheet (`sheet`); the button draws its look, its open state and its chevron. */
-export function MenuButton({ as, attrs, place, closeOn, rows, anchor = 'menu-anchor', menu, menuName = '', sheet, children, onPress, ...button }: MenuButtonProps): VNode {
+export function MenuButton({ as, attrs, place, closeOn, rows, openOn, focusOnOpen, openers, anchor = 'menu-anchor', menu, menuName = '', sheet, children, onPress, ...button }: MenuButtonProps): VNode {
   const [sheetOpen, setSheetOpen] = useState(false);
 
   if (sheet !== undefined && isPhone()) {
@@ -313,7 +342,7 @@ export function MenuButton({ as, attrs, place, closeOn, rows, anchor = 'menu-anc
   }
 
   return (
-    <Menu as={as} class={anchor} attrs={attrs} place={place} closeOn={closeOn} rows={rows} button={(open, toggle) => <PopupButton {...button} open={open} onClick={(event) => (onPress?.(), toggle(event))} />}>
+    <Menu as={as} class={anchor} attrs={attrs} place={place} closeOn={closeOn} rows={rows} openOn={openOn} focusOnOpen={focusOnOpen} openers={openers} button={(open, toggle) => <PopupButton {...button} open={open} onClick={(event) => (onPress?.(), toggle(event))} />}>
       {(close) =>
         menu === undefined ? children(close, false) : (
           <div class={`menu glass ${menu}`.trim()} role="menu" aria-label={menuName || button.name}>

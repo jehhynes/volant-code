@@ -446,9 +446,6 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
   & > .work-icon-svg { width: 12px; height: 12px; }
 }
 
-/* The checked projects' warnings, under the list header. */
-.project-bar { display: flex; flex-direction: column; gap: var(--vc-space); padding: 0 calc(var(--vc-space) * 2) var(--vc-space) calc(var(--vc-space) * 3); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
-.project-notice { margin: 0; }
 /* A project's initials on a color hashed from its key (projectsMenu.tsx). */
 .project-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--vc-tile-foreground); font-weight: var(--vc-weight-strong); line-height: 1; letter-spacing: -0.02em; }
 .project-tile-menu { width: 20px; height: 20px; border-radius: calc(var(--vc-roundness) * 1.25); font-size: calc(var(--vc-font-size) * 9 / 13); }
@@ -461,8 +458,10 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 .project-row[aria-disabled="true"] { cursor: default; }
 /* A row's project, at the start of its second line while several projects are checked. */
 .project-tile-row { width: 14px; height: 14px; border-radius: var(--vc-roundness); font-size: calc(var(--vc-font-size) * 7 / 13); }
-/* An added environment that is not live, under the list header. */
-.environment-notices { margin: 0; padding: 0 var(--vc-space) var(--vc-space); list-style: none; font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+/* Whose work items the list leaves out, under the list header (pageNotices.tsx). */
+.hidden-work { margin: 0; padding: 0 calc(var(--vc-space) * 2) var(--vc-space) calc(var(--vc-space) * 3); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+.hidden-work button.link { min-height: var(--vc-target, auto); margin-block: calc((1lh - var(--vc-target, 1lh)) / 2); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; }
+@media (hover: hover) { .hidden-work button.link:hover { color: var(--vc-link-hover); text-decoration: underline; } }
 /* The picker of the environment a view of one environment shows (dialogEnvironment.tsx), and an environment's icon (machineIcon.tsx), a codicon
    or Lucide's shapes at a codicon's size. It gives way first in a narrow head, its name ending in an ellipsis. */
 .environment-picker { flex: 0 1 auto; min-width: 0; }

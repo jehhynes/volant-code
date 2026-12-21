@@ -531,7 +531,12 @@ describe('a page that reaches two environments', () => {
       const { page, own, laptop } = await start();
 
       await both(own, laptop, null);
-      expect(root.querySelector('.project-notice')?.textContent).toBe('ACME: set its Managing environment on its General page in Settings on This computer before starting work in another environment.');
+      // In the bell, with this computer's Settings, which changes this computer's definition; no line, since no work items are hidden.
+      await click('.notice-bell');
+      const notice = root.querySelector('.notice-panel .notice[data-id="project:acme:left-out"]');
+
+      expect([notice?.querySelector('.notice-text')?.textContent, notice?.querySelector('[data-action="list-notice-action"]')?.textContent, root.querySelector('.hidden-work')]).toEqual(['ACME: set its Managing environment on its General page in Settings on This computer before starting work in another environment.', 'Open project settings', null]);
+      await click('.notice-bell');
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');
       expect(root.querySelector<HTMLButtonElement>('.row-main')!.dataset['tip']).toBe('Start');
@@ -593,7 +598,7 @@ describe('a page that reaches two environments', () => {
     act(() => laptop.emit('list', { header: { ...header('acme'), notices: [orphans] } }));
     await rendered();
     await click('.notice-bell');
-    await click('.notice-panel [data-action="list-notice-action"]');
+    await click('.notice-panel .notice[data-id="orphans:1"] [data-action="list-notice-action"]');
     await vi.waitFor(() => expect(posted('/held-list')).toEqual([`${LAPTOP}/v1/conversation/held-list`]));
     expect(root.querySelector('[data-action="environments-switch"]')?.textContent).toBe('laptop');
     page.close();

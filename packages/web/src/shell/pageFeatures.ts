@@ -95,6 +95,7 @@ import type { Frame } from './shell.js';
 import type { Store } from './store.js';
 import { worktreeBrowser } from '../worktrees/worktreeBrowser.js';
 import { EVENTS } from './streamEvents.js';
+import { pageNotices } from '../list/pageNotices.js';
 import { toast } from './toast.js';
 import { holdViewport } from './viewportHold.js';
 import { showMessages } from './showMessage.js';
@@ -810,6 +811,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       }
     },
   });
+  // The page's own notices (pageNotices.tsx): the bell lists them first, and the list's line under its header names whose work items are not shown.
+  const ownNotices = pageNotices(store, { environments, dialog: environmentsView, list: listed, settings: { open: (page) => settingsPane.open(page) }, now: () => deps.now() });
   // The worktree browser (worktreeBrowser.tsx): its list in the page's store, its Changes and Files in a store of their own.
   const worktreeView = worktreeBrowser(store, browseStore, {
     requests: timers,
@@ -1073,7 +1076,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     settings: settingsPane,
     header: {
       toggleProject: (key: string): void => showProjects(() => listed.toggle(key)),
-      search, dialogs: headerDialogs, environmentsDialog: environmentsView, environments, newSession: sessionForm, held, restart: holderRestart, postOf, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView, apps },
+      search, dialogs: headerDialogs, environmentsDialog: environmentsView, pageNotices: ownNotices, environments, newSession: sessionForm, held, restart: holderRestart, postOf, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView, apps },
     documents,
     list: listView,
     interactions: asked,
