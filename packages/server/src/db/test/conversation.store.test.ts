@@ -404,6 +404,52 @@ describe('conversation store', () => {
     old.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
     old.close();
     // The refusal is the one Store.open gives (store.test.ts).
-    expect(() => Store.openReadOnly(path)).toThrow(/^The database is schema version 161, and this build needs version 160\. A newer build wrote it/);
+    expect(() => Store.openReadOnly(path)).toThrow(/^The database is schema version 162, and this build needs version 161\. A newer build wrote it/);
+  });
+});
+
+describe('tool call counts', () => {
+  /** A store with session s1 and its entries: a message and two updates, each with its native ID. */
+  function entries() {
+    const store = migrated.open();
+
+    storeOwners(store, [1], { s1: 1 });
+    store.conversations.addMessage({ id: 'm1', sessionId: 's1', workItemId: 1, at: 100, origin: 'terminal', text: 'Go', transcriptUuid: 'n-m1', provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null });
+    store.conversations.addReply(reply('u1', 110, { kind: 'aside', transcriptUuid: 'n-u1' }));
+    store.conversations.addReply(reply('u2', 300, { kind: 'aside', transcriptUuid: 'line-2' }), { id: 'api-u2', blocks: [{ uuid: 'line-1', text: 'a' }, { uuid: 'line-2', text: 'b' }] });
+    return store;
+  }
+
+  it("stores a turn's chapter counts once per turn, and its stage reports apart from the states replies wrote", () => {
+    const store = entries();
+
+    store.conversations.setTurnCalls('s1', 'm1', [{ id: 'chapter:u1', count: 2, lastAt: 120 }]);
+    store.conversations.setTurnCalls('s1', 'm1', [{ id: 'chapter:u1', count: 3, lastAt: 130 }]);
+    store.conversations.setTurnCalls('gone', 'm1', [{ id: 'chapter:u1', count: 1, lastAt: 1 }]);
+    expect(store.conversations.turnCalls('s1')).toEqual(new Map([['m1', [{ id: 'chapter:u1', count: 3, lastAt: 130 }]]]));
+    store.conversations.setState({ id: 'st1', sessionId: 's1', workItemId: 1, replyId: null, at: 150, headline: 'st1' });
+    store.conversations.setState({ id: 'st-u1', sessionId: 's1', workItemId: 1, replyId: 'u1', at: 170, headline: 'A state of a reply' });
+    expect(store.conversations.stageReports('s1')).toEqual([{ id: 'st1', at: 150, headline: 'st1' }]);
+    expect(store.conversations.nativeIds('s1')).toEqual(
+      new Map([
+        ['m1', ['n-m1']],
+        ['u1', ['n-u1']],
+        ['u2', ['line-2', 'api-u2', 'line-1']],
+      ]),
+    );
+  });
+
+  it("deletes a turn's counts once retention deletes its message, and keeps the rest", () => {
+    const store = entries();
+
+    store.conversations.addMessage({ id: 'm2', sessionId: 's1', workItemId: 1, at: 400, origin: 'terminal', text: 'Next', transcriptUuid: 'n-m2', provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null });
+    store.conversations.setTurnCalls('s1', 'm1', []);
+    store.conversations.setTurnCalls('s1', 'm2', []);
+
+    for (let index = 0; index < CONVERSATION_RETENTION - 3; index++) {
+      store.conversations.addReply(reply(`k${index}`, 500 + index, { transcriptUuid: `n-k${index}` }));
+    }
+
+    expect([...store.conversations.turnCalls('s1').keys()]).toEqual(['m2']);
   });
 });

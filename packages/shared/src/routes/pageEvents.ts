@@ -8,8 +8,8 @@ import type { Decoded, StreamEvent } from './event.js';
 import type { StreamRoute } from './route.js';
 import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
 import type { Result } from './schema.js';
-import { itemSchema, messageSchema, replySchema, stateSchema } from './conversationRoutes.js';
-import type { ItemView, MessageView, ReplyView, StateView } from './conversationRoutes.js';
+import { itemSchema, messageSchema, replySchema, stateSchema, turnSchema } from './conversationRoutes.js';
+import type { ItemView, MessageView, ReplyView, StateView, TurnView } from './conversationRoutes.js';
 import { artifactSchema } from './fileRoutes.js';
 import type { ArtifactView } from './fileRoutes.js';
 import { pageAppearanceSchema } from './themeRoutes.js';
@@ -97,6 +97,8 @@ export interface Hello {
   sessions?: SessionView[];
   items?: ItemView[];
   more?: boolean;
+  /** The chapters of each turn with an item in `items`; absent from an older server. */
+  chapters?: TurnView[];
   state?: StateView | null;
   unread?: number;
   /** The artifact folder an environment from before artifacts were announced lists its artifacts in, by `<owner>/<file>`; none from this build. */
@@ -126,6 +128,7 @@ export const HELLO: StreamEvent<'hello', Hello> = {
     sessions: absentOr(arrayOf(sessionSchema)),
     items: absentOr(arrayOf(itemSchema)),
     more: absentOr(booleanSchema),
+    chapters: absentOr(arrayOf(turnSchema)),
     state: absentOr(nullOr(stateSchema)),
     unread: absentOr(numberSchema),
     artifactsDir: absentOr(nullOr(stringSchema)),
@@ -154,6 +157,12 @@ export const SESSION: StreamEvent<'session', { session: SessionView }> = { name:
 export const MESSAGE: StreamEvent<'message', { message: MessageView; giveBack?: boolean }> = { name: 'message', payload: objectOf<{ message: MessageView; giveBack?: boolean }>({ message: messageSchema, giveBack: absentOr(booleanSchema) }) };
 
 export const REPLY: StreamEvent<'reply', { reply: ReplyView }> = { name: 'reply', payload: objectOf({ reply: replySchema }) };
+
+/** The turns of the page's session whose chapters changed, sent at most once per session every 250 ms. */
+export const TURN_CHAPTERS: StreamEvent<'turn-chapters', { sessionId: string; turns: TurnView[] }> = {
+  name: 'turn-chapters',
+  payload: objectOf<{ sessionId: string; turns: TurnView[] }>({ sessionId: stringSchema, turns: arrayOf(turnSchema) }),
+};
 
 /** The state History shows at its top, or null for none. */
 export const STATE: StreamEvent<'state', { state: StateView | null }> = { name: 'state', payload: objectOf({ state: nullOr(stateSchema) }) };
@@ -249,7 +258,7 @@ export const TABS: StreamEvent<'tabs', { workItemId: number; tabs: PageTabs; opI
 export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', payload: objectOf({}) };
 
 /** Every event of the page's stream. */
-export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, PLUGINS, PLUGIN_EVENT, DEVICE_PAIRED, ENVIRONMENT_PAIRED, VIEWED, INTENTS, WORKTREE_PICK, TABS, TICK] as const;
+export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, TURN_CHAPTERS, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, PLUGINS, PLUGIN_EVENT, DEVICE_PAIRED, ENVIRONMENT_PAIRED, VIEWED, INTENTS, WORKTREE_PICK, TABS, TICK] as const;
 
 /**
  * The page's own stream, which opens a page key for this sign-in and sends it in `hello`, then the events of `PAGE_EVENTS`. It names no page key:

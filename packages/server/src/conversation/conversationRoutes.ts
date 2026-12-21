@@ -1,7 +1,7 @@
 import { ARTIFACT } from '@volant/shared/routes/fileRoutes';
 import { SEEN } from '@volant/shared/routes/selectionRoutes';
 import { ANSWER } from '@volant/shared/routes/sessionInputRoutes';
-import { SEND, CONVERSATION_HISTORY } from '@volant/shared/routes/conversationRoutes';
+import { SEND, CONVERSATION_HISTORY, CONVERSATION_TOOL_CALLS } from '@volant/shared/routes/conversationRoutes';
 import { COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
 import { handleArtifact, handleSessionRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
@@ -9,13 +9,19 @@ import type { ConversationService } from './conversation.js';
 
 /**
  * The conversation service's page routes, each in the scope its declaration names: the replies its page saw
- * and the conversation's earlier items; a message or a card's answers sent, a native request answered, the context meter's details, the slash
+ * and the conversation's earlier items and a chapter's tool calls; a message or a card's answers sent, a native request answered, the context meter's details, the slash
  * commands and an artifact's file.
  */
 export function conversationRoutes(conversation: ConversationService): RouteHandler[] {
   return [
     handleWorkItemRoute(SEEN, async (input) => conversation.seen(input)),
     handleWorkItemRoute(CONVERSATION_HISTORY, async (input) => conversation.history(input)),
+    // Read from the session's harness record, so the page may have moved by the answer.
+    handleWorkItemRoute(CONVERSATION_TOOL_CALLS, async (input, scope) => {
+      const reply = await conversation.toolCalls(input);
+
+      return scope.recheck() ?? reply;
+    }),
     handleSessionRoute(SEND, async (input, scope) => conversation.send(scope, input), { earlier: true }),
     // A background session's request is answered in it, which does not make it the work item's session.
     handleSessionRoute(ANSWER, async (input, scope) => conversation.answer(scope, input), { earlier: true }),

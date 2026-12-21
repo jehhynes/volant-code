@@ -66,6 +66,12 @@ function setup(sessions: Session[] = [thread()]) {
     message: (nativeId, text, _at, clientId) => written.push(`${session.id} message ${nativeId} ${clientId ?? '-'} ${text}`),
     reply: (nativeId, text, _at, aside) => written.push(`${session.id} ${aside === true ? 'aside' : 'reply'} ${nativeId} ${text}`),
     note: (text, _line, key) => written.push(`${session.id} note ${text}${key === undefined ? '' : ` [${key}]`}`),
+    toolCall: () => {
+      throw new Error('The sink takes no tool calls.');
+    },
+    toolWalk: () => {
+      throw new Error('The sink takes no tool calls.');
+    },
   });
   const adapter = new CodexConversationAdapter({
     appServer: appServer as unknown as AppServer,

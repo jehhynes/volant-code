@@ -38,7 +38,7 @@ function adapter(stored = session(), hooks: LaunchHooks = emptyHooks()) {
   const notes: string[] = [];
   const switched = vi.fn();
   const ports = {
-    sink: () => ({ message: (nativeId: string, text: string, _at: number, clientId: string | null) => messages.push({ nativeId, text, clientId }), reply: (nativeId: string, text: string, _at: number, aside = false) => replies.push({ nativeId, text, aside }), note: (text: string, _line?: null, key?: string) => notes.push(key === undefined ? text : `${text} [${key}]`) }),
+    sink: () => ({ message: (nativeId: string, text: string, _at: number, clientId: string | null) => messages.push({ nativeId, text, clientId }), reply: (nativeId: string, text: string, _at: number, aside = false) => replies.push({ nativeId, text, aside }), note: (text: string, _line?: null, key?: string) => notes.push(key === undefined ? text : `${text} [${key}]`), toolCall: () => { throw new Error('The sink takes no tool calls.'); }, toolWalk: () => { throw new Error('The sink takes no tool calls.'); } }),
     store: { sessions: { session: () => stored } },
     screen: async () => null,
     input: { write: async () => ({ rev: 1 }) },

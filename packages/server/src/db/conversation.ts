@@ -5,6 +5,7 @@ import { flag, json, number, oneOf, optional, optionalNumber, optionalText, read
 import type { Columns, StoredRow } from './columns.js';
 import type { SessionQueries } from './sessions.js';
 import type { ConversationStore, ReplyBlock } from '@volant/domain/contract/conversation';
+import type { ChapterCount, StageReport } from '@volant/domain/conversation/chapters';
 
 /** A file a reply or report announced as an artifact of a work item: `path` is its real path, `at` when it was first announced. */
 export interface StoredArtifact {
@@ -178,6 +179,12 @@ const ARTIFACT: Columns<StoredArtifact> = {
   legacyName: optionalText,
 };
 
+/** A counted turn's chapter counts, as `turnCalls` stores them. */
+const CHAPTER_COUNTS = json(
+  (value): value is ChapterCount[] => Array.isArray(value) && value.every((one) => isRecord(one) && typeof one['id'] === 'string' && typeof one['count'] === 'number' && typeof one['lastAt'] === 'number'),
+  'a JSON list of chapter counts',
+);
+
 /** Reads an `artifacts` row; throws naming the column when the row does not hold an artifact. */
 export function decodeArtifact(row: StoredRow): StoredArtifact {
   return readRow('artifacts', ARTIFACT, row);
@@ -196,6 +203,13 @@ const MESSAGE_PLACE = '(provisional = 1 AND withdrawn = 0)';
 const REPLY_PLACE = "(source <> 'transcript' AND withdrawn = 0)";
 /** A reply that counts as unread (`countsUnread`) and was not seen. */
 const UNREAD_REPLY = "seenAt IS NULL AND withdrawn = 0 AND kind <> 'note' AND opening <> ''";
+
+/** The native IDs a stored item holds: its transcript entry, its API message and its lines' entries. */
+function nativeIdsOf(row: StoredRow): string[] {
+  const blocks = optional(BLOCKS).read(row['blocks'] ?? null, 'replies', 'blocks') ?? [];
+
+  return [...new Set([row['transcriptUuid'], row['apiMessageId'], ...blocks.map((block) => block.uuid)].filter((id): id is string => typeof id === 'string'))];
+}
 
 /** An item's place, as `MESSAGE_PLACE` and `REPLY_PLACE` compute it. */
 function placeOf(item: ConversationItem): number {
@@ -683,6 +697,30 @@ export class ConversationQueries implements ConversationStore {
     return true;
   }
 
+  /** The chapter counts of each of a session's counted turns, by turn ID; a turn counted with no calls has none. */
+  turnCalls(sessionId: string): Map<string, ChapterCount[]> {
+    return new Map(this.#all('SELECT turnId, chapters FROM turnCalls WHERE sessionId = ?', sessionId).map((row) => [text.read(row['turnId'], 'turnCalls', 'turnId'), CHAPTER_COUNTS.read(row['chapters'], 'turnCalls', 'chapters')]));
+  }
+
+  /** Stores a finished turn's chapter counts, read once from its harness's record; nothing for a session no longer stored. */
+  setTurnCalls(sessionId: string, turnId: string, chapters: readonly ChapterCount[]): void {
+    if (this.#sessionStored(sessionId)) {
+      this.#run('INSERT OR REPLACE INTO turnCalls (sessionId, turnId, chapters) VALUES (?, ?, ?)', sessionId, turnId, JSON.stringify(chapters));
+    }
+  }
+
+  /** A session's `stage` reports, the states no reply wrote, oldest first. */
+  stageReports(sessionId: string): StageReport[] {
+    return this.#states('SELECT * FROM states WHERE sessionId = ? AND replyId IS NULL ORDER BY seq', sessionId).map(({ id, at, headline }) => ({ id, at, headline }));
+  }
+
+  /** The native IDs of each of a session's items, by item ID: its transcript entry, its API message and its lines' entries. */
+  nativeIds(sessionId: string): Map<string, string[]> {
+    const rows = this.#all('SELECT id, transcriptUuid, NULL AS apiMessageId, NULL AS blocks FROM messages WHERE sessionId = :id UNION ALL SELECT id, transcriptUuid, apiMessageId, blocks FROM replies WHERE sessionId = :id', { id: sessionId });
+
+    return new Map(rows.map((row) => [text.read(row['id'], 'replies', 'id'), nativeIdsOf(row)]));
+  }
+
   /** Advances every session's revision after a deleted work item took its sessions' conversations with it. */
   forgetDeleted(): void {
     this.#revisionEpoch++;
@@ -726,5 +764,8 @@ export class ConversationQueries implements ConversationStore {
     for (const [table, place] of [['messages', MESSAGE_PLACE], ['replies', REPLY_PLACE]] as const) {
       this.#run(`DELETE FROM ${table} WHERE ${older(place)}`, bind);
     }
+
+    // A turn's counts go with its message.
+    this.#run('DELETE FROM turnCalls WHERE sessionId = ? AND turnId NOT IN (SELECT id FROM messages WHERE sessionId = ?)', sessionId, sessionId);
   }
 }

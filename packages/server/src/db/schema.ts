@@ -574,6 +574,13 @@ export const MIGRATIONS: readonly string[] = [
   // 160: whether the session's turn took the approved prompt, which keeps Approve held until a new review. Approvals whose prompt an older build
   // saw taken have no record of it and offer Approve once more.
   'ALTER TABLE approvals ADD COLUMN taken INTEGER NOT NULL DEFAULT 0 CHECK (taken IN (0, 1) AND (taken = 0 OR sending IS NOT NULL));',
+  // 161: each finished turn's tool call counts, read once from its harness's record (`turnCalls`); the calls themselves stay in the record.
+  `CREATE TABLE turnCalls (
+    sessionId TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    turnId TEXT NOT NULL,
+    chapters TEXT NOT NULL,
+    PRIMARY KEY (sessionId, turnId)
+  );`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -943,6 +950,13 @@ export const SCHEMA = `
     afterId TEXT,
     reportedIn TEXT,
     PRIMARY KEY (sessionId, replyId, slug)
+  );
+
+  CREATE TABLE turnCalls (
+    sessionId TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    turnId TEXT NOT NULL,
+    chapters TEXT NOT NULL,
+    PRIMARY KEY (sessionId, turnId)
   );
 
   CREATE TABLE pageTabs (

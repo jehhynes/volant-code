@@ -55,6 +55,17 @@ export type ConversationChange =
   /** A reply's transcript copy names files outside the artifact folder as artifacts; each tag sent once per reply. */
   | { type: 'artifacts'; replyId: string; artifacts: ArtifactTag[] };
 
+/**
+ * A tool call a harness read from its record, in source order: the native ID of the message or reply before it (`after`), when it ran and its
+ * label; `stage` for a `stage` report's own command, which heads the turn's next chapter and is not counted.
+ */
+export interface RecordCall {
+  after: string;
+  at: number;
+  label: string;
+  stage?: true;
+}
+
 /** Where a published copy came from: a terminal's screen, a structured leg's stream, or the transcript, which replaces either in place. */
 export type Via = ConversationReply['source'];
 
@@ -235,6 +246,11 @@ export interface ConversationAdapter {
   requests?(session: Session): NativeRequest[];
   /** What the session's running turn does now, such as the tool it runs, for a harness that reads it live; null when not known. Not stored. */
   activity?(session: Session): string | null;
+  /**
+   * Reads the session's tool calls from its record, oldest first, for a harness that counts them: once when a turn ends, and when the page opens
+   * a chapter's calls. Null once the record is gone; throws when it cannot be read now, as when another process holds it.
+   */
+  toolCalls?(session: Session): Promise<RecordCall[] | null>;
   /** The session's context size as last read, or null while it is not known. */
   context?(session: Session): ContextView | null;
   /** The context meter's details, read when the page asks. */

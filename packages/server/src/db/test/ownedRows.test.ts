@@ -18,6 +18,7 @@ const OWNED: Record<string, string[]> = {
   artifacts: ['workItems'],
   artifactFolderMoves: ['workItems'],
   checkpoints: ['sessions'],
+  turnCalls: ['sessions'],
   questionCarry: ['sessions'],
   questionDismissals: ['sessions'],
   doneChecks: ['sessions'],
@@ -32,6 +33,7 @@ const OWNED: Record<string, string[]> = {
 const KEYS: Record<string, (row: Record<string, unknown>) => string> = {
   approvals: (row) => `${row['workItemId']}`,
   checkpoints: (row) => `${row['sessionId']}`,
+  turnCalls: (row) => `${row['sessionId']}/${row['turnId']}`,
   questionCarry: (row) => `${row['sessionId']}`,
   questionDismissals: (row) => `${row['sessionId']}/${row['slug']}`,
   doneChecks: (row) => `${row['sessionId']}`,
@@ -67,6 +69,7 @@ const ROWS = `
   INSERT INTO artifacts (workItemId, path, at) VALUES (1, 'D:/notes/one.md', 1), (2, 'D:/notes/two.md', 1);
   INSERT INTO artifactFolderMoves (workItemId) VALUES (1), (2);
   INSERT INTO checkpoints (sessionId, transcript, offset) VALUES ('z1', 'D:/t/z1.jsonl', 10), ('s2', 'D:/t/s2.jsonl', 20);
+  INSERT INTO turnCalls (sessionId, turnId, chapters) VALUES ('z1', 'm1', '[]'), ('a1', 'm2', '[]'), ('s2', 'm3', '[]');
   INSERT INTO questionCarry (sessionId, records) VALUES ('z1', '[]'), ('s2', '[]');
   INSERT INTO questionDismissals (sessionId, replyId, slug, at) VALUES ('z1', 'r1', 'port', 7), ('z1', 'r1', 'color', 7), ('s2', 'r2', 'route', 7);
   INSERT INTO doneChecks (sessionId) VALUES ('a1'), ('s2');
@@ -190,6 +193,7 @@ describe('rows a work item owns', () => {
       sessionCredentials: ['z1'],
       sessions: ['a1', 'z1'],
       states: ['st1', 'stage-1'],
+      turnCalls: ['a1/m2', 'z1/m1'],
       triages: ['1'],
       viewedFiles: ['1/src/a.ts'],
       workItems: ['1'],

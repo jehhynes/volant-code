@@ -3,7 +3,7 @@
 import type { Route } from '@volant/shared/routes/route';
 import { SEEN } from '@volant/shared/routes/selectionRoutes';
 import { ANSWER, CONSOLE_INPUT, MESSAGE_APPROVAL_ANSWER, PERMISSION_ANSWER, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
-import { SEND, CONVERSATION_HISTORY } from '@volant/shared/routes/conversationRoutes';
+import { SEND, CONVERSATION_HISTORY, CONVERSATION_TOOL_CALLS } from '@volant/shared/routes/conversationRoutes';
 import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
 import { COMMANDS, CONTEXT_DETAILS, PROMPT } from '@volant/shared/routes/sessionRoutes';
 import type { PageScope, ScopeSource } from '../../access/pageScopes.js';
@@ -27,6 +27,7 @@ import { messageApprovalRoutes } from '../../sessions/sessionCommands.js';
 const ROUTES = {
   seen: SEEN,
   history: CONVERSATION_HISTORY,
+  toolCalls: CONVERSATION_TOOL_CALLS,
   send: SEND,
   answer: ANSWER,
   contextDetails: CONTEXT_DETAILS,
@@ -80,6 +81,7 @@ export const consoleInputVia = (console: PageConsole, body: Record<string, unkno
 /** A seen command, with an `opId` of its own unless the body names one, as the page sends. */
 export const seenVia = (one: ConversationService, body: Record<string, unknown>) => routed(conversationRoutes(one), SEEN, one, { opId: 'seen', ...body });
 export const historyVia = (one: ConversationService, body: Record<string, unknown>) => routed(conversationRoutes(one), CONVERSATION_HISTORY, one, body);
+export const toolCallsVia = (one: ConversationService, body: Record<string, unknown>) => routed(conversationRoutes(one), CONVERSATION_TOOL_CALLS, one, body);
 /** The permission-answer routes of each answers target, made once as the server makes them, so its repeats are one server's. */
 const PERMISSION_ROUTES = new WeakMap<object, RouteHandler[]>();
 export const permissionAnswerVia = (answers: Pick<PermissionAnswers, 'answer'>, ports: RepeatPorts, body: Record<string, unknown>) => {

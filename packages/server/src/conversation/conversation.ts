@@ -5,11 +5,11 @@ import type { Harness, Session, WorkItem } from '@volant/domain/model';
 import { isSession } from '@volant/domain/sources/builtInSources';
 import type { HarnessSessionView, TerminalPrompt, TitleReader } from '@volant/domain/contract/harness';
 import type { Store } from '../db/store.js';
-import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, ModelSwitch, ModelSwitching, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, ModelSwitch, ModelSwitching, RecordCall, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import { plainError, RepeatedLog } from '@volant/core/log';
 import { activeModes, CANNOT_RESUME, runsIn, SESSION_ENDED } from '@volant/domain/harnesses/harness';
-import { countsUnread, fromAnotherSession, inTranscript, stateStale } from '@volant/domain/conversation/conversation';
+import { CONVERSATION_RETENTION, countsUnread, fromAnotherSession, inTranscript, stateStale } from '@volant/domain/conversation/conversation';
 import { endNote, endNoteKey } from '@volant/domain/conversation/permissions';
 import { shownName, VOLANT_LINE } from '@volant/domain/conversation/sender';
 import type { PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
@@ -25,10 +25,13 @@ import { ARTIFACT_NAME, ARTIFACT_SEGMENT, AnnouncedArtifacts, artifactFile, arti
 import { ConversationLog, settleDelivery } from './conversationLog.js';
 import type { DeliveryEvidence } from '@volant/domain/conversation/delivery';
 import type { ConversationDeps } from './conversationLog.js';
-import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@volant/shared/routes/pageEvents';
+import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, TURN_CHAPTERS, UNREAD, WORK_ITEM } from '@volant/shared/routes/pageEvents';
 import type { ArtifactChange, Hello } from '@volant/shared/routes/pageEvents';
 import type { PageEvents, Send } from '../page/pageEvents.js';
-import type { ConversationHistoryRequest, MessageHold, MessageSender as ShownSender, Send as SendInput, CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
+import { TOOL_CALLS_FIRST, TOOL_CALLS_MORE } from '@volant/shared/routes/conversationRoutes';
+import type { ConversationHistoryRequest, MessageHold, MessageSender as ShownSender, Send as SendInput, ToolCallsRequest, TurnView, CONVERSATION_HISTORY, CONVERSATION_TOOL_CALLS, SEND } from '@volant/shared/routes/conversationRoutes';
+import { chapterCalls, turnChapters } from '@volant/domain/conversation/chapters';
+import type { TurnChapters } from '@volant/domain/conversation/chapters';
 import type { CurrentSpan, Seen, SEEN } from '@volant/shared/routes/selectionRoutes';
 import type { RequestAnswer, Restart, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { ReplyTo } from '../routes/routeHandler.js';
@@ -61,6 +64,8 @@ export const CONVERSATION_POLL_MS = 300;
 
 /** Items a window's `hello` and each `history` page carry. */
 export const PAGE_ITEMS = 100;
+/** The least time between two `turn-chapters` events of one session, so a burst of changes sends one. */
+export const TURN_CHAPTERS_MS = 250;
 /** Why an answer from a page of an older build to a prompt that is now a permission card is refused. */
 export const RELOAD_TO_ANSWER = 'Reload the page to answer.';
 /** How soon messages a harness held, as on a menu in the terminal, are tried again. */
@@ -206,6 +211,16 @@ export function itemView(item: ({ type: 'message' } & ConversationMessage) | ({ 
   return { ...reply, primaryResponse: primaryResponse ?? null, provisional: !inTranscript(item), unread: seenAt === null && countsUnread(reply) };
 }
 
+/** A turn as the page shows it: without the items and native IDs the server reads its calls by. */
+export function turnView({ itemIds: _, native: __, ...turn }: TurnChapters): TurnView {
+  return turn;
+}
+
+/** The slot a page's last sent chapters of a session's turn are kept in (`PageEvents.remember`). */
+function chapterSlot(sessionId: string, turnId: string): string {
+  return `chapters ${sessionId} ${turnId}`;
+}
+
 /**
  * When each session was its work item's session: each starts each time it became current (`currents`: its insert, then each reply that picked
  * it) and ends when another became current. So an artifact is shown in the timeline of the session that was current when it was written,
@@ -298,7 +313,7 @@ export interface ConversationServiceDeps {
   adapters?(changed: ConversationChanged, sink: (session: Session) => ConversationSink, sessionLog: (session: Session) => SessionLog, delivery: ConversationPorts['delivery']): ReadonlyMap<string, ConversationAdapter>;
   conversations: ConversationStore &
     ConversationDeps['store'] &
-    Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'artifacts' | 'announceArtifact'>;
+    Pick<Store['conversations'], 'openMessages' | 'firstMessageText' | 'conversation' | 'turnCalls' | 'setTurnCalls' | 'stageReports' | 'nativeIds' | 'unreadCount' | 'markSeen' | 'reply' | 'latestState' | 'workItemState' | 'messageByOpId' | 'addMessage' | 'message' | 'updateMessage' | 'deleteMessage' | 'artifacts' | 'announceArtifact'>;
   sessions: Pick<Store['sessions'], 'session' | 'sessionsFor' | 'activeSessions'>;
   work: Pick<Store['work'], 'workItem' | 'ticket'>;
   /** The server's running operations: each typed message runs under it from when it is stored until its outcome. */
@@ -372,6 +387,10 @@ export class ConversationService {
   /** `SessionTitles.version` as the page's dropdowns were last sent it. */
   #titlesSent = 0;
   #closed = false;
+  /** The sessions whose turns' chapters may have changed, each with the timer that sends them (`TURN_CHAPTERS_MS`). */
+  readonly #chapterTimers = new Map<string, NodeJS.Timeout>();
+  /** The sessions whose finished turns' counts are being read from their harnesses' records. */
+  readonly #counting = new Set<string>();
 
   constructor(private readonly deps: ConversationServiceDeps) {
     this.#titles = new SessionTitles({ readers: deps.titles });
@@ -459,6 +478,8 @@ export class ConversationService {
 
     clearTimeout(this.#retry ?? undefined);
     this.#retry = null;
+    for (const timer of this.#chapterTimers.values()) clearTimeout(timer);
+    this.#chapterTimers.clear();
     // Messages still queued stay open in the store, which the next server settles as not sent with their text back.
     this.#waiting.clear();
     this.#starts.clear();
@@ -944,6 +965,7 @@ export class ConversationService {
   /** Sends a change to the windows showing its session, and to `also`, a window that must hear it wherever its scope moved, with `extra` fields. */
   #changed(sessionId: string, change: ConversationChange, also?: string, extra: { giveBack?: true } = {}): void {
     if (this.#closed) return;
+    this.#chaptersChanged(sessionId);
     if (change.type === 'state') {
       // History pins the work item's state, so every page on the work item hears it, whichever of its sessions shows.
       this.#stateChanged(change.state.workItemId === null ? [] : this.deps.pageScopes.listing(change.state.workItemId));
@@ -1273,11 +1295,14 @@ export class ConversationService {
 
     this.deps.pageEvents.remember(key, 'context', session?.context ?? null);
 
+    const items = page.items.filter((item) => !item.withdrawn);
+
     return {
       scope: view,
       sessions: session === null ? [] : [session],
-      items: page.items.filter((item) => !item.withdrawn).map((item) => (item.type === 'message' ? this.#messageView(item) : itemView(item))),
+      items: items.map((item) => (item.type === 'message' ? this.#messageView(item) : itemView(item))),
       more: page.more,
+      chapters: scope.sessionId === null ? [] : this.#pageChapters(scope.sessionId, items, key),
       state,
       unread,
       artifacts: this.deps.pageScopes.isPage(key) ? (artifacts?.list() ?? []) : [],
@@ -1398,6 +1423,12 @@ export class ConversationService {
   sessionsChanged(): void {
     this.deps.results?.check();
     this.#sendSessions();
+    // A session's state ends its turn, and a stage report heads a chapter.
+    for (const key of this.deps.pageEvents.keys()) {
+      const id = this.deps.pageScopes.scope(key)?.sessionId;
+
+      if (id != null) this.#chaptersChanged(id);
+    }
     // A permission request that ended, or a view that changed, may let held messages go.
     this.#pumpAll();
 
@@ -2165,8 +2196,141 @@ export class ConversationService {
    */
   history({ sessionId, before, limit }: ConversationHistoryRequest): ReplyTo<typeof CONVERSATION_HISTORY> {
     const page = this.deps.conversations.conversation(sessionId, before, Math.min(limit ?? PAGE_ITEMS, PAGE_ITEMS), false);
+    const items = page.items.filter((item) => !item.withdrawn);
 
-    return { status: 200, body: { items: page.items.filter((item) => !item.withdrawn).map((item) => (item.type === 'message' ? this.#messageView(item) : itemView(item))), more: page.more } };
+    return { status: 200, body: { items: items.map((item) => (item.type === 'message' ? this.#messageView(item) : itemView(item))), more: page.more, chapters: this.#pageChapters(sessionId, items) } };
+  }
+
+  /**
+   * The display turns of a session's kept items, each with its chapters (`turnChapters`): from its messages and replies, its stage reports and
+   * the counts stored for its finished turns. A session running only background work is not in a
+   * turn (`inTurn`), as the page's turn row has it; a message not in the transcript yet, such as one held or queued, or one sent that no
+   * transcript line confirmed (`unconfirmed`, which may never have reached the harness), starts no turn (`pending`) until a line confirms it.
+   * Turns with no counts stored that a later turn followed or whose session is idle, as one that just ended or ended while the server was down,
+   * are counted now (`#count`); not one paused on background work, which may go on.
+   */
+  #turns(sessionId: string): TurnChapters[] {
+    const session = this.deps.sessions.session(sessionId);
+
+    if (session === null) return [];
+    const native = this.deps.conversations.nativeIds(sessionId);
+    const items = this.deps.conversations.conversation(sessionId, null, CONVERSATION_RETENTION, false).items.map((item) =>
+      item.type === 'message'
+        ? { id: item.id, type: item.type, at: item.at, native: native.get(item.id) ?? [], withdrawn: item.withdrawn, pending: !inTranscript(item) || item.delivery === 'unconfirmed' }
+        : { id: item.id, type: item.type, at: item.at, native: native.get(item.id) ?? [], withdrawn: item.withdrawn, kind: item.kind, opening: item.opening },
+    );
+    const counted = this.deps.conversations.turnCalls(sessionId);
+    const turns = turnChapters(items, this.deps.conversations.stageReports(sessionId), counted, inTurn(session.state, backgroundCounts(session) !== null), session.kind === 'child');
+
+    const uncounted = (inTurn(session.state, false) ? turns.slice(0, -1) : turns).filter((turn) => turn.messageId !== null && !counted.has(turn.messageId));
+
+    if (uncounted.length > 0) void this.#count(session, uncounted);
+
+    return turns;
+  }
+
+  /**
+   * Reads the session's calls from its harness's record once and stores the chapter counts of each of `turns` (`chapterCalls`); none for a
+   * record that is gone. A read that fails is logged and tried again the next time the turns are read.
+   */
+  async #count(session: Session, turns: readonly TurnChapters[]): Promise<void> {
+    const read = this.#adapters.get(session.harness)?.toolCalls;
+
+    if (read === undefined || this.#counting.has(session.id)) return;
+    this.#counting.add(session.id);
+
+    try {
+      const calls = await read.call(this.#adapters.get(session.harness), session);
+
+      if (this.#closed) return;
+
+      for (const turn of turns) {
+        const chapters = calls === null ? [] : [...chapterCalls(turn, calls)].map(([id, own]) => ({ id, count: own.length, lastAt: own.at(-1)!.at }));
+
+        this.deps.conversations.setTurnCalls(session.id, turn.messageId!, chapters);
+      }
+      this.#repeated.recovered(`tool calls ${session.id}`, `session ${session.id}: its tool calls were read`);
+      this.#chaptersChanged(session.id);
+    } catch (error) {
+      this.#repeated.warn(`tool calls ${session.id}`, `session ${session.id}: its tool calls could not be read: ${plainError(error)}`);
+    } finally {
+      this.#counting.delete(session.id);
+    }
+  }
+
+  /**
+   * The chapters of each turn with an item among `items`, a page of the session's items, recorded as sent to page `key` for a hello. An older
+   * page records none, since the page keeps the turns it holds and still needs the event for a turn that changed.
+   */
+  #pageChapters(sessionId: string, items: ReadonlyArray<{ id: string }>, key?: string): TurnView[] {
+    const shown = new Set(items.map((item) => item.id));
+    const turns = items.length === 0 ? [] : this.#turns(sessionId).filter((turn) => turn.itemIds.some((id) => shown.has(id))).map(turnView);
+
+    if (key !== undefined) {
+      for (const turn of turns) this.deps.pageEvents.remember(key, chapterSlot(sessionId, turn.id), turn);
+    }
+
+    return turns;
+  }
+
+  /** The session's turns may have changed: sends its pages the changed ones once `TURN_CHAPTERS_MS` passed, so a burst of writes sends one event. */
+  #chaptersChanged(sessionId: string): void {
+    if (this.#closed || this.#chapterTimers.has(sessionId)) return;
+    const timer = setTimeout(() => {
+      this.#chapterTimers.delete(sessionId);
+      this.#sendChapters(sessionId);
+    }, TURN_CHAPTERS_MS);
+
+    timer.unref();
+    this.#chapterTimers.set(sessionId, timer);
+  }
+
+  /** Sends each page showing the session the turns whose chapters differ from those it was last sent. */
+  #sendChapters(sessionId: string): void {
+    const keys = this.deps.pageScopes.showing(sessionId).filter((key) => this.deps.pageEvents.isOpen(key));
+
+    if (this.#closed || keys.length === 0) return;
+    const turns = this.#turns(sessionId).map(turnView);
+
+    for (const key of keys) {
+      const changed = turns.filter((turn) => this.deps.pageEvents.changed(key, chapterSlot(sessionId, turn.id), turn));
+
+      if (changed.length > 0) this.deps.pageEvents.notify(key, TURN_CHAPTERS, { sessionId, turns: changed });
+    }
+  }
+
+  /**
+   * `conversation-tool-calls` (`CONVERSATION_TOOL_CALLS`): a page of a chapter's call labels, read from the session's harness record through its
+   * adapter's `toolCalls` on each ask and assigned to chapters as its turn's counts were (`chapterCalls`): the newest `TOOL_CALLS_FIRST` with `before` null, else
+   * up to `TOOL_CALLS_MORE` before the call `before` counts from the oldest. `gone` for a chapter no longer kept, a harness that reads no calls,
+   * or a record that no longer holds them; 409 when the read failed.
+   */
+  async toolCalls({ sessionId, chapterId, before }: ToolCallsRequest): Promise<ReplyTo<typeof CONVERSATION_TOOL_CALLS>> {
+    const session = this.deps.sessions.session(sessionId);
+    const read = session === null ? undefined : this.#adapters.get(session.harness)?.toolCalls;
+
+    if (session === null || read === undefined) {
+      return { status: 200, body: { gone: true } };
+    }
+
+    let calls: RecordCall[] | null;
+
+    try {
+      calls = await read.call(this.#adapters.get(session.harness), session);
+    } catch (error) {
+      return { status: 409, body: { error: `The tool call list could not be read: ${plainError(error)}` } };
+    }
+
+    const turn = this.#turns(sessionId).find((one) => one.chapters.some((chapter) => chapter.id === chapterId && chapter.count > 0));
+    const labels = (calls === null || turn === undefined ? [] : (chapterCalls(turn, calls).get(chapterId) ?? [])).map((call) => call.label);
+
+    if (labels.length === 0) {
+      return { status: 200, body: { gone: true } };
+    }
+    const end = before === null ? labels.length : Math.min(before, labels.length);
+    const start = Math.max(0, end - (before === null ? TOOL_CALLS_FIRST : TOOL_CALLS_MORE));
+
+    return { status: 200, body: { calls: labels.slice(start, end), more: start } };
   }
 
   /**

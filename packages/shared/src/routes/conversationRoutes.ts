@@ -2,7 +2,7 @@
 // a message or a card's answers sent, and its earlier items read. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen`.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, viewOf } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema, viewOf } from './schema.js';
 import type { Schema } from './schema.js';
 import { cardAnswers } from './questionRoutes.js';
 import type { CardAnswer } from './questionRoutes.js';
@@ -101,6 +101,54 @@ export const itemSchema: Schema<ItemView> = {
 
 export const stateSchema = viewOf<StateView>({ id: stringSchema, at: numberSchema, headline: stringSchema });
 
+/** What heads a chapter of a turn's tool calls: the calls before its first update or stage report, an update, or a stage report. */
+export type ChapterMarker = { kind: 'start' } | { kind: 'update'; replyId: string } | { kind: 'stage'; stateId: string; headline: string };
+
+/** A chapter of a turn's tool calls: its marker, its calls' count and span; a marker with no calls counted is a row alone. */
+export interface ChapterView {
+  id: string;
+  marker: ChapterMarker;
+  count: number;
+  from: number;
+  to: number;
+}
+
+/**
+ * A display turn's chapters, from a message (`messageId`, null for items before the first message kept) to the next: its chapters in order, its
+ * totals (updates, stage chapters, calls and span), whether it finished and its final reply, which shows outside its fold.
+ */
+export interface TurnView {
+  id: string;
+  messageId: string | null;
+  chapters: ChapterView[];
+  totals: { updates: number; stages: number; calls: number; from: number; to: number };
+  finished: boolean;
+  finalReplyId: string | null;
+}
+
+const markerSchema: Schema<ChapterMarker> = {
+  parse: (value) => {
+    const kind = isObject(value) ? value['kind'] : undefined;
+
+    return kind === 'start'
+      ? objectOf<{ kind: 'start' }>({ kind: oneOf('start') }).parse(value)
+      : kind === 'update'
+        ? objectOf<{ kind: 'update'; replyId: string }>({ kind: oneOf('update'), replyId: stringSchema }).parse(value)
+        : objectOf<{ kind: 'stage'; stateId: string; headline: string }>({ kind: oneOf('stage'), stateId: stringSchema, headline: stringSchema }).parse(value);
+  },
+};
+
+export const chapterSchema = viewOf<ChapterView>({ id: stringSchema, marker: markerSchema, count: numberSchema, from: numberSchema, to: numberSchema });
+
+export const turnSchema = viewOf<TurnView>({
+  id: stringSchema,
+  messageId: nullOr(stringSchema),
+  chapters: arrayOf(chapterSchema),
+  totals: objectOf<TurnView['totals']>({ updates: numberSchema, stages: numberSchema, calls: numberSchema, from: numberSchema, to: numberSchema }),
+  finished: booleanSchema,
+  finalReplyId: nullOr(stringSchema),
+});
+
 /**
  * A message typed in the composer, or a card's answers, whose text the server writes; `command` for a slash command from the composer's list,
  * `dictated` for a draft the page dictated into. `launch` is the session's launch the page showed.
@@ -196,15 +244,60 @@ const earlier = expecting(
   }),
 );
 
+/** A page of a session's items, with the chapters of each turn that has an item on it; an older server sends no chapters. */
+export interface ConversationPage {
+  items: ItemView[];
+  more: boolean;
+  chapters?: TurnView[];
+}
+
 /**
  * Older items of the page's current session, or of the earlier session it shows. 403 outside the page's scope, 409 when its work item changed
  * since `scopeGen`.
  */
-export const CONVERSATION_HISTORY: Route<ConversationHistoryRequest, { items: ItemView[]; more: boolean }> = {
+export const CONVERSATION_HISTORY: Route<ConversationHistoryRequest, ConversationPage> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}history`,
   input: earlier,
-  response: objectOf<{ items: ItemView[]; more: boolean }>({ items: arrayOf(itemSchema), more: booleanSchema }),
+  response: objectOf<ConversationPage>({ items: arrayOf(itemSchema), more: booleanSchema, chapters: absentOr(arrayOf(turnSchema)) }),
+  access: { localOnly: false, scope: 'work-item' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** How many of a chapter's newest calls its first read gives, and how many earlier ones each later read gives. */
+export const TOOL_CALLS_FIRST = 20;
+export const TOOL_CALLS_MORE = 100;
+
+/**
+ * A chapter's calls, read from its harness's record: the newest `TOOL_CALLS_FIRST` with `before` null, else up to `TOOL_CALLS_MORE` before the
+ * call `before` counts from the oldest.
+ */
+export type ToolCallsRequest = { scopeGen: number; sessionId: string; chapterId: string; before: number | null };
+
+/** A page of a chapter's call labels, oldest first, with `more` earlier ones not given; `gone` once the record no longer holds them. */
+export type ToolCallsPage = { calls: string[]; more: number } | { gone: true };
+
+const cursor: Schema<number> = { parse: (value) => (Number.isInteger(value) && (value as number) >= 0 ? { value: value as number } : { error: 'Expected a whole number.' }) };
+
+const toolCallsPage: Schema<ToolCallsPage> = {
+  parse: (value) =>
+    isObject(value) && value['gone'] === true
+      ? objectOf<{ gone: true }>({ gone: trueSchema }).parse(value)
+      : objectOf<{ calls: string[]; more: number }>({ calls: arrayOf(stringSchema), more: numberSchema }).parse(value),
+};
+
+/**
+ * `conversation-tool-calls`: a page of a chapter's calls of the page's session, read from its harness's record when the page opens the chapter.
+ * 403 outside the page's scope, 409 when its work item changed since `scopeGen` or the record could not be read now.
+ */
+export const CONVERSATION_TOOL_CALLS: Route<ToolCallsRequest, ToolCallsPage> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}conversation-tool-calls`,
+  input: expecting(
+    'Expected {pageKey, scopeGen, opId, sessionId, chapterId, before}.',
+    objectOf<ToolCallsRequest>({ scopeGen: numberSchema, sessionId: stringSchema, chapterId: stringSchema, before: nullOr(cursor) }),
+  ),
+  response: toolCallsPage,
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };

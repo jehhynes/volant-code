@@ -175,6 +175,14 @@ export class RecordingLog implements SessionLog {
     readonly workItemId: number | null,
   ) {}
 
+  toolCall(): void {
+    throw new Error('RecordingLog takes no tool calls.');
+  }
+
+  toolWalk(): void {
+    throw new Error('RecordingLog takes no tool calls.');
+  }
+
   publish(copy: ReplyCopy): string {
     const existing = copy.replaces === undefined ? null : this.store.reply(copy.replaces);
     const transcript = copy.via === 'transcript';
