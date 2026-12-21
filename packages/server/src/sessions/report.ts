@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { argValue, canonicalReport } from '@volant/shared/reports/reportArgs';
+import { ARG_RULES, argValue, canonicalReport } from '@volant/shared/reports/reportArgs';
 import { reportTools } from '@volant/domain/reports/reports';
 import type { ArgType } from '@volant/shared/reports/reportArgs';
 import type { Registry } from '@volant/shared/registry';
@@ -64,6 +64,26 @@ export function reportBody(argv: readonly string[], root: string | null = null, 
   const body = cliBody(entry, argv, root);
 
   return body === null ? null : { ...body, kind };
+}
+
+/** What is wrong with the first flag of `report <kind> <sessionId> …` given a value its argument refuses, such as `--caption takes one word of at most 20 letters.`, or null. */
+export function reportProblem(argv: readonly string[], root: string | null = null, tools: Registry<ReportTool> = reportTools()): string | null {
+  const entry = argv[0] === undefined ? undefined : tools.get(canonicalReport(argv[0]));
+
+  for (const arg of entry?.args ?? []) {
+    if (arg.flag === undefined || !hasFlag(argv, arg.flag)) {
+      continue;
+    }
+
+    const raw = valueOf(argv, arg.flag);
+
+    // A flag given without a value is bad usage, unless the CLI takes it as left out.
+    if (raw === null ? arg.bare !== true : argValue(arg.type, cliValue(arg.type, raw, root)) === undefined) {
+      return `--${arg.flag} takes ${ARG_RULES[arg.type]}.`;
+    }
+  }
+
+  return null;
 }
 
 /** The value the CLI sends for an argument: a path resolved, a slash command Git Bash rewrote restored. */

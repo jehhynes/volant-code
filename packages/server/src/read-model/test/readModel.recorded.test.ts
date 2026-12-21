@@ -140,7 +140,7 @@ function seeded(): StoreType {
   const approval = item(release, { status: 'in-review', playbook: 'dev:release', statusAt: T0 - 40 * 60_000 });
 
   session(approval, 'eeee5555', { state: 'ended', endedAt: T0 - 40 * 60_000, released: true });
-  store.work.setApproval({ workItemId: approval.id, prompt: '/release-case 103', summary: 'post the reply', draft: 'D:/drafts/reply.md', state: 'pending', approved: false, sessionId: null, sending: null });
+  store.work.setApproval({ workItemId: approval.id, prompt: '/release-case 103', caption: null, summary: 'post the reply', draft: 'D:/drafts/reply.md', state: 'pending', approved: false, sessionId: null, sending: null });
 
   // Ready for review by when each became ready, oldest first, and a snoozed one.
   item(ticket(107, { title: 'Reviewed second' }), { status: 'finished', readyAt: T0 - 2 * HOUR, statusAt: T0 - 2 * HOUR });

@@ -299,10 +299,11 @@ const done = reportTool({
 
 /** The review report's contract lines, with what Approve does with the prompt. */
 function reviewContract(approve: string): string {
-  return `- \`review --summary <text> [--prompt <prompt>] [--report <absolute path>]\`, when the work is ready for the operator's review; then give your final reply and wait for the operator.
+  return `- \`review --summary <text> [--prompt <prompt>] [--caption <word>] [--report <absolute path>]\`, when the work is ready for the operator's review; then give your final reply and wait for the operator.
   - The summary says what is ready in at most 8 words, without counts.
   - Without --prompt, the operator replies in this session.
   - Give --prompt only when posting or publishing the work needs the operator's approval: ${approve}
+  - The caption names the Approve button in one word of at most 20 letters for what the prompt does, such as ship or publish; give it only with --prompt.
   - The report is the drafted text to review, written where you write artifacts; leave it out when nothing is drafted.`;
 }
 
@@ -310,6 +311,7 @@ const review = reportTool({
   args: [
     { key: 'summary', flag: 'summary', meta: 'text', type: 'string', optional: true, bare: true },
     { key: 'prompt', flag: 'prompt', meta: 'prompt', type: 'prompt', optional: true },
+    { key: 'caption', flag: 'caption', meta: 'word', type: 'word', optional: true, kept: true },
     { key: 'report', flag: 'report', meta: 'path', type: 'absolute', optional: true },
   ],
   offer: 'playbook',
@@ -333,7 +335,8 @@ const review = reportTool({
     return {
       changes: {
         ...(awaitsRecheck(latest, session, doneCheck) ? { doneCheckDropped: session.id } : {}),
-        approval: { workItemId: latest.id, prompt: input.prompt, summary: input.summary, draft: input.artifact ?? null, state: 'none', approved: false, sessionId: session.id, sending: null },
+        // Direct callers may omit the caption. Ignore it without a prompt.
+        approval: { workItemId: latest.id, prompt: input.prompt, caption: input.prompt === null ? null : (input.caption ?? null), summary: input.summary, draft: input.artifact ?? null, state: 'none', approved: false, sessionId: session.id, sending: null },
         workItem: { id: latest.id, patch: statusChangePatch(latest, { status: 'in-review', error: null }, now) },
       },
     };

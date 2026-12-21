@@ -204,6 +204,8 @@ export interface Approval {
   workItemId: number;
   /** The prompt Approve sends to the session that reported it, or starts a task session with; null for a review the operator answers in the session, which Approve does not take. */
   prompt: string | null;
+  /** The one word Approve's button shows instead of Approve, such as ship; null for Approve, and always without a prompt. */
+  caption: string | null;
   summary: string | null;
   /** The draft Approve publishes, which Open report opens: the name of the work item's artifact, or a file path stored before drafts were artifacts whose file was gone at the last start. */
   draft: string | null;

@@ -195,7 +195,7 @@ describe("Approve's prompt, which the flow stores as the operator's next message
     h.now = NOW + 10_000;
     store.sessions.updateSession('s2', { state: 'idle', stateAt: NOW, turnAt: NOW });
     store.work.updateWorkItem(2, { status: 'in-review', error: null });
-    store.work.setApproval({ workItemId: 2, prompt: '/publish', summary: 'Ready.', draft: null, state: 'none', approved: false, sessionId: 's2', sending: null });
+    store.work.setApproval({ workItemId: 2, prompt: '/publish', caption: null, summary: 'Ready.', draft: null, state: 'none', approved: false, sessionId: 's2', sending: null });
 
     const action = h.act({ type: 'approve', workItemId: 2 }).find((one) => one.type === 'send-prompt');
     const id = action!.messageId;

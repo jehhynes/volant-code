@@ -472,7 +472,7 @@ describe('createServerApp', () => {
 
     writer.work.linkWorktree({ ticketId, path: worktree, branch: '101', linkedBy: 'report', linkedAt: 0 });
     writer.work.updateWorkItem(1, { status: 'in-review' });
-    writer.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: report, state: 'none', approved: false, sessionId: null, sending: null });
+    writer.work.setApproval({ workItemId: 1, prompt: '/publish', caption: null, summary: null, draft: report, state: 'none', approved: false, sessionId: null, sending: null });
     writer.close();
     // Another work item builds a snapshot with the worktree and the report, at the setImmediate it asks for, so the page selects in the worktree.
     promptRow(app, 'Something else');
@@ -518,7 +518,7 @@ describe('createServerApp', () => {
     const store = Store.open(join(temp.home, '.volant', 'volant.db'));
 
     writeFileSync(keys, 'fake token');
-    store.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: keys, state: 'none', approved: false, sessionId: null, sending: null });
+    store.work.setApproval({ workItemId: 1, prompt: '/publish', caption: null, summary: null, draft: keys, state: 'none', approved: false, sessionId: null, sending: null });
     store.close();
     promptRow(app, 'A third');
     await app.activity.settled();
@@ -575,7 +575,7 @@ describe('createServerApp', () => {
     writer.conversations.announceArtifact(1, realpathSync.native(reply), null, null, Date.now());
     for (const [workItemId, draft] of [[1, '@1/reply.md'], [2, join(drafts, 'gone.md')]] as const) {
       writer.work.updateWorkItem(workItemId, { status: 'in-review' });
-      writer.work.setApproval({ workItemId, prompt: '/publish', summary: null, draft, state: 'none', approved: false, sessionId: null, sending: null });
+      writer.work.setApproval({ workItemId, prompt: '/publish', caption: null, summary: null, draft, state: 'none', approved: false, sessionId: null, sending: null });
     }
 
     writer.close();

@@ -51,8 +51,8 @@ describe('parseReport and reportBody', () => {
     expect(reportBody(['worktree', 's1', 'D:/wt/1'])).toEqual({ sessionId: 's1', kind: 'worktree', path: resolve('D:/wt/1') });
     expect(reportBody(['done', 's1'])).toEqual({ sessionId: 's1', kind: 'done' });
     expect(reportBody(['done', 's1', '--summary', 'All good'])).toEqual({ sessionId: 's1', kind: 'done' });
-    expect(reportBody(['review', 's1', '--prompt', '/review-pr pr:123 publish', '--summary', 'Ready', '--report', 'wt/review.md'])).toEqual({ sessionId: 's1', kind: 'review', prompt: '/review-pr pr:123 publish', summary: 'Ready', report: resolve('wt/review.md') });
-    expect(reportBody(['review', 's1', '--prompt=/publish'])).toEqual({ sessionId: 's1', kind: 'review', prompt: '/publish', summary: null, report: null });
+    expect(reportBody(['review', 's1', '--prompt', '/review-pr pr:123 publish', '--summary', 'Ready', '--report', 'wt/review.md'])).toEqual({ sessionId: 's1', kind: 'review', prompt: '/review-pr pr:123 publish', summary: 'Ready', caption: null, report: resolve('wt/review.md') });
+    expect(reportBody(['review', 's1', '--prompt=/publish'])).toEqual({ sessionId: 's1', kind: 'review', prompt: '/publish', summary: null, caption: null, report: null });
     expect(reportBody(['link', 's1', '--label', 'PR #12', '--target', 'https://github.com/o/r/pull/12'])).toEqual({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' });
     expect(reportBody(['playbook', 's1', 'dev:review-pr'])).toEqual({ sessionId: 's1', kind: 'playbook', playbook: 'dev:review-pr' });
   });
@@ -107,7 +107,7 @@ describe('parseReport and reportBody', () => {
     expect(parseReport({ sessionId: 's1', kind: 'playbook', playbook: '' }, reportTools())).toBeNull();
     expect(parseReport({ sessionId: 's1', kind: 'stage', stage: '' }, reportTools())).toBeNull();
     expect(parseReport({ sessionId: 's1', kind: 'done', summary: 'ignored' }, reportTools())).toEqual({ sessionId: 's1', kind: 'done' });
-    expect(parseReport({ sessionId: 's1', kind: 'review', prompt: '/publish' }, reportTools())).toEqual({ sessionId: 's1', kind: 'review', prompt: '/publish', summary: null, report: null });
+    expect(parseReport({ sessionId: 's1', kind: 'review', prompt: '/publish' }, reportTools())).toEqual({ sessionId: 's1', kind: 'review', prompt: '/publish', summary: null, caption: null, report: null });
     expect(parseReport({ sessionId: 's1', kind: 'review', prompt: '/publish', report: 'D:\\wt\\review.md' }, reportTools())).toMatchObject({ report: 'D:\\wt\\review.md' });
     expect(parseReport({ sessionId: 's1', kind: 'review', prompt: '/publish', summary: 2 }, reportTools())).toBeNull();
     expect(parseReport({ sessionId: 's1', kind: 'review', prompt: '/publish', report: 'wt/review.md' }, reportTools())).toBeNull();

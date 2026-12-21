@@ -4,9 +4,9 @@
 /**
  * What an argument's value must be. `text`: not empty. `trimmed`: not blank, and trimmed. `string`: any text. `prompt`: not empty; the CLI
  * restores a slash command Git Bash rewrote. `path`: not empty; the CLI resolves it. `absolute`: an absolute path; the CLI resolves it. `url`:
- * starts with http(s)://. `link`: an http(s) URL with no space.
+ * starts with http(s)://. `link`: an http(s) URL with no space. `word`: one word of at most 20 letters, trimmed.
  */
-export type ArgType = 'text' | 'trimmed' | 'string' | 'prompt' | 'path' | 'absolute' | 'url' | 'link';
+export type ArgType = 'text' | 'trimmed' | 'string' | 'prompt' | 'path' | 'absolute' | 'url' | 'link' | 'word';
 
 /** One argument of a report: positional, after the session ID, unless it has a flag. */
 export interface ReportArg<K extends string = string> {
@@ -42,6 +42,20 @@ export interface ReportCommand {
 const URL_START = /^https?:\/\//i;
 const LINK = /^https?:\/\/\S+$/i;
 const ABSOLUTE = /^([a-z]:)?[\\/]/i;
+const WORD = /^\p{L}{1,20}$/u;
+
+/** What an argument of each type must be, as a refusal names it. */
+export const ARG_RULES: Readonly<Record<ArgType, string>> = {
+  text: 'a value',
+  trimmed: 'text that is not blank',
+  string: 'text',
+  prompt: 'a value',
+  path: 'a path',
+  absolute: 'an absolute path',
+  url: 'an http(s) URL',
+  link: 'an http(s) URL with no space',
+  word: 'one word of at most 20 letters',
+};
 
 /** The value a report's argument takes, or undefined when it is not valid. */
 export function argValue(type: ArgType, value: unknown): unknown {
@@ -65,6 +79,8 @@ export function argValue(type: ArgType, value: unknown): unknown {
       return URL_START.test(value) ? value : undefined;
     case 'link':
       return LINK.test(value) ? value : undefined;
+    case 'word':
+      return WORD.test(value.trim()) ? value.trim() : undefined;
   }
 }
 

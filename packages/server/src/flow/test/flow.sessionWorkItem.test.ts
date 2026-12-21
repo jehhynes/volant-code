@@ -146,7 +146,7 @@ describe('a session work item', () => {
       const review = new Rig();
       const two = opened(review);
       replaced(review, two);
-      review.store.work.setApproval({ workItemId: 1, prompt: null, summary: 'Fixed', draft: null, state: 'pending', approved: false, sessionId: null, sending: null });
+      review.store.work.setApproval({ workItemId: 1, prompt: null, caption: null, summary: 'Fixed', draft: null, state: 'pending', approved: false, sessionId: null, sending: null });
       review.store.sessions.updateSession(two, { state: 'failed', stateDetail: 'overloaded', released: false });
       review.act({ type: 'pick-session', workItemId: 1, sessionId: two });
       expect(review.item(1)).toMatchObject({ status: 'in-review', error: 'The turn failed: overloaded.' });

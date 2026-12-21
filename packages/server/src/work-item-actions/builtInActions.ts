@@ -247,12 +247,16 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     input: (sent) => pickedWithoutMode(sent.model) ? { refused: CHOOSE_START_MODE } : (sent.choice === undefined || sent.text === undefined || sent.model === undefined || sent.mode === undefined ? { refused: 'Change start… runs from the composer. Reload the page to use it.' } : { value: { type: 'change-start', workItemId: -1, playbook: sent.choice, guidance: sent.text ?? null, choice: sent.model ?? null, mode: sent.mode ?? null } }),
     run: (event, row, ports) => ports.send({ ...event, workItemId: itemOf(row)!.id }),
   }),
+  // The review's caption, such as ship, names the button; the action is still Approve.
   flowAction(
     'approve',
     (row) => {
       const item = itemOf(row);
+      const caption = item?.approval?.caption ?? null;
 
-      return item !== null && approvable(item, item.approval) ? { label: 'Approve', icon: 'check', group: 'work' } : null;
+      return item !== null && approvable(item, item.approval)
+        ? { label: caption === null ? 'Approve' : caption.replace(/^\p{L}/u, (first) => first.toUpperCase()), icon: 'check', group: 'work' }
+        : null;
     },
     onItem('approve'),
   ),

@@ -301,6 +301,7 @@ describe('the main action', () => {
 
     expect(mainOf(item(1, { status: 'in-review', approval: approvalOf(1) }))).toBe('Approve');
     expect(mainOf(item(1, { status: 'in-review', approval: approvalOf(1, { prompt: null }) }))).toBeNull();
+    expect(mainOf(item(1, { status: 'in-review', approval: approvalOf(1, { caption: 'publish' }) }))).toBe('Publish');
     expect(mainOf(item(1, { status: 'failed' }))).toBe('Retry');
     expect(mainOf(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toBe('Retry');
     // A ready row keeps the control of what it waits on.

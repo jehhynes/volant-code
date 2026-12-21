@@ -16,8 +16,9 @@ describe('server entry point', () => {
     expect(await start('report', 'stage', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });
     expect(await start('report', 'question', 's1', '--text', 'Which?').exited).toMatchObject({ code: 1, stdout: '', stderr: `Volant Code takes no question report.\n${usage.all}` });
     expect(await start('report', 'claim', 's1', 'https://github.com/o/r/issues/7').exited).toMatchObject({ code: 1, stdout: '', stderr: `Volant Code takes no claim report.\n${usage.all}` });
-    // approval is review's earlier name, so a malformed one gets the usage alone.
-    expect(await start('report', 'approval', 's1', '--prompt').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });
+    // approval is review's earlier name, so a malformed one is not an unknown report: the CLI names the refused flag, then the usage.
+    expect(await start('report', 'approval', 's1', '--prompt').exited).toMatchObject({ code: 1, stdout: '', stderr: `--prompt takes a value.\n${usage.all}` });
+    expect(await start('report', 'review', 's1', '--prompt', '/publish', '--caption', 'ship it').exited).toMatchObject({ code: 1, stdout: '', stderr: `--caption takes one word of at most 20 letters.\n${usage.all}` });
   });
 
   it('waits longer than a second for a slow server to answer its status check', async () => {

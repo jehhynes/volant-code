@@ -175,7 +175,7 @@ describe('session reports', () => {
 
   it("sends a review report with its draft's artifact, in the artifact folder or elsewhere, and refuses one whose draft is no artifact", async () => {
     const r = reporting();
-    const approval = { sessionId: 's1', kind: 'review', prompt: '/publish', summary: 'post the reply' };
+    const approval = { sessionId: 's1', kind: 'review', prompt: '/publish', caption: null, summary: 'post the reply' };
 
     expect(await r.report({ ...approval, report: 'D:/git/widgets-5/.wip/artifacts/w1/review-pr/review.md' })).toEqual({ refused: null });
     expect(await r.report({ ...approval, report: 'D:/drafts/reply.md' })).toEqual({ refused: null });
@@ -248,7 +248,7 @@ describe('session reports', () => {
     expect(r.refused).toEqual([{ event: { type: 'report', sessionId: 's1', report: { kind: 'done' } }, message: "Report `review` first; `done` follows the operator's review." }]);
 
     // Once reviewed, as an approved follow-up is, the gate is open: the done line is the usual one and the source is read.
-    r.gate.approval = { workItemId: 1, prompt: '/publish', summary: null, draft: null, state: 'none', approved: true, sessionId: null, sending: null };
+    r.gate.approval = { workItemId: 1, prompt: '/publish', caption: null, summary: null, draft: null, state: 'none', approved: true, sessionId: null, sending: null };
     expect(done(r.service.sessionContract(r.session))).toBe('- `done`, when every part of the work item is complete and this session has nothing left to do.');
     expect(await r.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
     expect(r.sent).toEqual([{ type: 'report', sessionId: 's1', report: { kind: 'done', assigned: false } }]);

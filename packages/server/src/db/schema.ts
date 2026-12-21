@@ -569,6 +569,8 @@ export const MIGRATIONS: readonly string[] = [
   INSERT INTO messageGrantsNext (workItemId, environment, kind, at) SELECT workItemId, environment, 'message', at FROM messageGrants;
   DROP TABLE messageGrants;
   ALTER TABLE messageGrantsNext RENAME TO messageGrants;`,
+  // 159: the one word a review report gives Approve's button, such as ship.
+  'ALTER TABLE approvals ADD COLUMN caption TEXT;',
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -717,6 +719,7 @@ export const SCHEMA = `
     approved INTEGER NOT NULL DEFAULT 0 CHECK (approved IN (0, 1)),
     sessionId TEXT REFERENCES sessions(id) ON DELETE SET NULL,
     sending TEXT,
+    caption TEXT,
     CHECK (approved = 0 OR prompt IS NOT NULL)
   );
 

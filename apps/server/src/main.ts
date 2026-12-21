@@ -22,7 +22,7 @@ import { githubLinkKinds } from '@volant/github/links';
 import { execFile, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
+import { autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
 
 declare const __VOLANT_VERSION__: string | undefined;
 /** The build of the plugins included with this bundle (apps/server/carried.cjs); absent from the plain tsc build, which includes none. */
@@ -110,13 +110,15 @@ function flag(argv: readonly string[], name: string): string | null {
 
 /** Exit codes: 0 recorded, 1 usage, 2 no server, 3 refused. */
 async function report(home: string, argv: readonly string[], credential: string | null): Promise<number> {
-  const body = reportBody(argv, gitBashRoot(process.env), REPORT_TOOLS);
+  const root = gitBashRoot(process.env);
+  const body = reportBody(argv, root, REPORT_TOOLS);
 
   if (body === null) {
     // A session an earlier build started may run a report since removed, such as Codex's question report.
     const kind = argv[0];
+    const problem = reportProblem(argv, root, REPORT_TOOLS);
 
-    process.stderr.write(`${kind !== undefined && REPORT_TOOLS.get(canonicalReport(kind)) === undefined ? `Volant Code takes no ${kind} report.\n` : ''}${reportUsage(REPORT_TOOLS)}`);
+    process.stderr.write(`${kind !== undefined && REPORT_TOOLS.get(canonicalReport(kind)) === undefined ? `Volant Code takes no ${kind} report.\n` : ''}${problem === null ? '' : `${problem}\n`}${reportUsage(REPORT_TOOLS)}`);
     return 1;
   }
 

@@ -57,6 +57,13 @@ describe('pageActions', () => {
     expect(sendsOn(workItem, 'snooze', { until: 5 })).toEqual({ event: { type: 'snooze', ticketId: workItem.ticket.id, until: 5 } });
     expect(sendsOn(workItem, 'approve', { until: null })).toEqual(none);
     expect(sendsOn(workItem, 'reopen', { until: null })).toEqual(none);
+    // A review's caption names the button only: it is still Approve.
+    const shipped = item(2, { status: 'in-review', approval: approvalOf(2, { caption: 'ship' }) });
+
+    expect(rowOf(shipped).actions[0]).toEqual({ id: 'approve', label: 'Ship', icon: 'check', group: 'main', form: null });
+    expect(sendsOn(shipped, 'approve', { until: null })).toEqual({ event: { type: 'approve', workItemId: 2 } });
+    // A letter outside the Basic Multilingual Plane is capitalized whole.
+    expect(rowOf(item(3, { status: 'in-review', approval: approvalOf(3, { caption: '\u{10428}x' }) })).actions[0]?.label).toBe('\u{10400}x');
     expect(sendsOn(workItem, 'acme-archive', { until: null })).toEqual(none);
   });
 

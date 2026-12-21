@@ -20,7 +20,7 @@ describe('a session work item', () => {
     expect(contract).toContain('\n- `review --summary <text> [--prompt <prompt>]');
     // The resume, and Codex's reinjection, which read this contract, ask its task session to name itself again.
     expect(contract).toContain('\n- `title <title>`, at the start of your first turn');
-    store.work.setApproval({ workItemId: session.workItemId, prompt: null, summary: 'Fixed', draft: null, state: 'none', approved: false, sessionId: null, sending: null });
+    store.work.setApproval({ workItemId: session.workItemId, prompt: null, caption: null, summary: 'Fixed', draft: null, state: 'none', approved: false, sessionId: null, sending: null });
     expect(services.reports.sessionContract(session)).toContain('\n- `done`, when');
   });
 
@@ -35,7 +35,7 @@ describe('a session work item', () => {
     services.flow.send({ type: 'new-session', prompt: 'Fix the build', repoRoot: 'D:/git/widgets' });
     await activity.settled();
     services.flow.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
-    expect(services.flow.send({ type: 'report', sessionId: 's1', report: { kind: 'review', prompt: '/publish', summary: 'Ready', report: null } }).refused).toBeNull();
+    expect(services.flow.send({ type: 'report', sessionId: 's1', report: { kind: 'review', prompt: '/publish', caption: null, summary: 'Ready', report: null } }).refused).toBeNull();
     services.flow.send({ type: 'state-observed', sessionId: 's1', state: 'idle', detail: null });
 
     // The conversation's input cannot type now.

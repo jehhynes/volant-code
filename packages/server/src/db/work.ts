@@ -220,6 +220,7 @@ const APPROVAL: Columns<Approval> = {
   approved: flag,
   sessionId: optionalText,
   sending: optionalText,
+  caption: optionalText,
 };
 
 /** Reads an `approvals` row; throws naming the column when the row does not hold an approval. */
@@ -386,7 +387,7 @@ export class WorkQueries {
     this.#deleteWorkItem = db.prepare('DELETE FROM workItems WHERE id = ?');
     this.#approval = db.prepare('SELECT * FROM approvals WHERE workItemId = ?');
     this.#setApproval = db.prepare(
-      'INSERT OR REPLACE INTO approvals (workItemId, prompt, summary, draft, state, approved, sessionId, sending) VALUES (:workItemId, :prompt, :summary, :draft, :state, :approved, :sessionId, :sending)',
+      'INSERT OR REPLACE INTO approvals (workItemId, prompt, summary, draft, state, approved, sessionId, sending, caption) VALUES (:workItemId, :prompt, :summary, :draft, :state, :approved, :sessionId, :sending, :caption)',
     );
     this.#setApprovalState = db.prepare('UPDATE approvals SET state = ? WHERE workItemId = ?');
     this.#setApproved = db.prepare('UPDATE approvals SET approved = ? WHERE workItemId = ?');

@@ -36,10 +36,11 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
 - \`stage <headline>\`, when you start a new phase of the work: it sets your state's headline, written as the \`[state]\` rule says.
 - \`worktree <path>\`, when you create or move to a worktree.
 - \`done\`, when every part of the work item is complete and this session has nothing left to do.
-- \`review --summary <text> [--prompt <prompt>] [--report <absolute path>]\`, when the work is ready for the operator's review; then give your final reply and wait for the operator.
+- \`review --summary <text> [--prompt <prompt>] [--caption <word>] [--report <absolute path>]\`, when the work is ready for the operator's review; then give your final reply and wait for the operator.
   - The summary says what is ready in at most 8 words, without counts.
   - Without --prompt, the operator replies in this session.
   - Give --prompt only when posting or publishing the work needs the operator's approval: Approve sends it to this session as the operator's next message, such as /review-pr pr:123 publish.
+  - The caption names the Approve button in one word of at most 20 letters for what the prompt does, such as ship or publish; give it only with --prompt.
   - The report is the drafted text to review, written where you write artifacts; leave it out when nothing is drafted.
 - \`link --label <text> --target <url>\`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one.
 - \`playbook <name>\`, when you hand the work to another playbook's skill, such as dev:review-pr.
@@ -119,7 +120,7 @@ When you need a decision, end your turn with the question in your reply, not wit
   it("leave the session's approval for the operator, replacing an unconfirmed done report, and change nothing for a superseded or setup session", () => {
     const approval = transition('review');
     const input = { prompt: '/publish', summary: 'Post the reply', report: 'D:/case/reply.md', artifact: '@4/reply.md' };
-    const asked = { approval: { workItemId: 3, prompt: '/publish', summary: 'Post the reply', draft: '@4/reply.md', state: 'none', approved: false, sessionId: 's1', sending: null } };
+    const asked = { approval: { workItemId: 3, prompt: '/publish', caption: null, summary: 'Post the reply', draft: '@4/reply.md', state: 'none', approved: false, sessionId: 's1', sending: null } };
 
     expect(approval(RECORDS, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'in-review', error: null, statusAt: 1000, readyAt: 1000 } } } });
     // Ready for review keeps its first time; an approval while already awaiting one changes no status time.
@@ -131,6 +132,9 @@ When you need a decision, end your turn with the question in your reply, not wit
     expect(approval({ ...unconfirmed, session: RECORDS.session }, input, 1000)).not.toHaveProperty('changes.doneCheckDropped');
     expect(approval(SUPERSEDED, input, 1000)).toEqual({ changes: {} });
     expect(approval({ ...RECORDS, session: { ...RECORDS.session, kind: 'setup' } }, input, 1000)).toEqual({ changes: {} });
+    // The caption names Approve, so a review without a prompt drops it.
+    expect(approval(RECORDS, { ...input, caption: 'ship' }, 1000)).toMatchObject({ changes: { approval: { prompt: '/publish', caption: 'ship' } } });
+    expect(approval(RECORDS, { ...input, prompt: null, caption: 'ship' }, 1000)).toMatchObject({ changes: { approval: { prompt: null, caption: null } } });
   });
 
   it("word an earlier Codex session's question report as what it asked, and take no new one", () => {

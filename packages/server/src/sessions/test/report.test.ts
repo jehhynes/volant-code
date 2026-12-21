@@ -3,7 +3,7 @@ import type { ReportTool } from '@volant/domain/reports/reports';
 import { describe, expect, it } from 'vitest';
 import { parseReport, reportRoute } from '@volant/shared/routes/controlRoutes';
 import { historyView } from '../../read-model/history.js';
-import { reportBody } from '../report.js';
+import { reportBody, reportProblem } from '../report.js';
 import { useServicesHome, T0, issue, setup, caller } from '../../test/servicesFixtures.js';
 import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
@@ -32,13 +32,31 @@ describe('the built-in report tools', () => {
   it('take the report forms the server and the CLI took before the registry', () => {
     expect(parseReport({ sessionId: 's1', kind: 'review', prompt: ' ' }, reportTools())).toMatchObject({ prompt: ' ' });
     expect(parseReport({ sessionId: 's1', kind: 'worktree', path: 'wt/1' }, reportTools())).toEqual({ sessionId: 's1', kind: 'worktree', path: 'wt/1' });
-    expect(reportBody(['review', 's1', '--prompt', '/publish', '--summary'])).toEqual({ sessionId: 's1', kind: 'review', prompt: '/publish', summary: null, report: null });
+    expect(reportBody(['review', 's1', '--prompt', '/publish', '--summary'])).toEqual({ sessionId: 's1', kind: 'review', prompt: '/publish', summary: null, caption: null, report: null });
     expect(reportBody(['review', 's1', '--prompt', ' '])).toMatchObject({ prompt: ' ' });
     expect(parseReport({ sessionId: 's1', kind: 'link', label: 'PR', target: 'https://example.com/a b' }, reportTools())).toBeNull();
   });
 
+  it("take the review's caption as one word of at most 20 letters, trimmed, in the CLI and at /report", () => {
+    expect(reportBody(['review', 's1', '--prompt', '/volant-ship', '--caption', ' ship '])).toMatchObject({ prompt: '/volant-ship', caption: 'ship' });
+    expect(parseReport({ sessionId: 's1', kind: 'review', prompt: '/publish', caption: 'Veröffentlichen' }, reportTools())).toMatchObject({ caption: 'Veröffentlichen' });
+
+    for (const caption of ['ship it', 'ship!', '', ' ', 'a'.repeat(21), 'v2']) {
+      expect(reportBody(['review', 's1', '--prompt', '/volant-ship', '--caption', caption])).toBeNull();
+      expect(parseReport({ sessionId: 's1', kind: 'review', prompt: '/publish', caption }, reportTools())).toBeNull();
+    }
+
+    // The CLI names the refused argument and its rule.
+    expect(reportProblem(['review', 's1', '--prompt', '/volant-ship', '--caption', 'a'.repeat(21)])).toBe('--caption takes one word of at most 20 letters.');
+    expect(reportProblem(['link', 's1', '--label', 'PR', '--target', 'https://example.com/a b'])).toBe('--target takes an http(s) URL with no space.');
+    expect(reportProblem(['review', 's1', '--prompt', '/volant-ship', '--caption', 'ship'])).toBeNull();
+    expect(reportProblem(['review', 's1', '--prompt', '/publish', '--caption'])).toBe('--caption takes one word of at most 20 letters.');
+    // --summary given bare is taken as left out.
+    expect(reportProblem(['review', 's1', '--prompt', '/publish', '--summary'])).toBeNull();
+  });
+
   it('take the review report by its earlier name, approval, in the CLI and at /report, and send it as review', () => {
-    const review = { sessionId: 's1', kind: 'review', prompt: '/publish', summary: 'Ready', report: null };
+    const review = { sessionId: 's1', kind: 'review', prompt: '/publish', summary: 'Ready', caption: null, report: null };
 
     for (const kind of ['review', 'approval']) {
       expect(reportBody([kind, 's1', '--prompt', '/publish', '--summary', 'Ready'])).toEqual(review);
