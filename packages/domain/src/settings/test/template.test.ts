@@ -60,7 +60,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
     }
 
     expect(REPORT_ORDER).toBe('Send reports before your final reply: a turn ends with your reply, never with a command.');
-    expect(sessionContract('s-2', 'R', ['review'], TOOLS, 'task')).toContain("review; then give your final reply and wait for the operator.\n");
+    expect(sessionContract('s-2', 'R', ['review'], TOOLS, 'task')).toContain("was all that was asked; then give your final reply and wait for the operator.\n");
     expect(sessionContract('s-2', 'R', ['review'], TOOLS, 'task')).not.toContain('then end your turn');
   });
 

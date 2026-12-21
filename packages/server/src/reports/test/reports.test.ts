@@ -36,8 +36,9 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
 - \`stage <headline>\`, when you start a new phase of the work: it sets your state's headline, written as the \`[state]\` rule says.
 - \`worktree <path>\`, when you create or move to a worktree.
 - \`done\`, when every part of the work item is complete and this session has nothing left to do.
-- \`review --summary <text> [--prompt <prompt>] [--caption <word>] [--report <absolute path>]\`, when the work is ready for the operator's review; then give your final reply and wait for the operator.
+- \`review --summary <text> [--prompt <prompt>] [--caption <word>] [--report <absolute path>]\`, when all the work asked for is done and checked, leaving only the operator's acceptance or approval to publish, and not after a plan or other step unless that step was all that was asked; then give your final reply and wait for the operator.
   - The summary says what is ready in at most 8 words, without counts.
+  - To get the operator's decision before you go on, ask a question instead.
   - Without --prompt, the operator replies in this session.
   - Give --prompt only when posting or publishing the work needs the operator's approval: Approve sends it to this session as the operator's next message, such as /review-pr pr:123 publish.
   - The caption names the Approve button in one word of at most 20 letters for what the prompt does, such as ship or publish; give it only with --prompt.
