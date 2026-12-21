@@ -10,7 +10,10 @@ import { TRAY_PNGS } from '../icons.js';
  * ends it with code 1 and the error on stderr, which the tray logs, as does a watcher refusing it or none appearing in time.
  */
 export const LINUX_HOST = String.raw`
-import base64, json, os, shutil, sys, tempfile, traceback
+import base64, json, os, shutil, sys, tempfile, traceback, warnings
+
+# Older PyGObject, as on Ubuntu 24.04, calls register_object deprecated, and a script run with -c shows its warnings; it works.
+warnings.filterwarnings('ignore', message='Gio.DBusConnection.register_object is deprecated')
 
 def fail(text):
     sys.stderr.write(text + '\n')
