@@ -30,7 +30,7 @@ export function earlierItems(callRoute: CallRoute, connection: Pick<ConnectionSl
       if ('value' in answer && shown === `${keyText(connection.key())} ${session.scope()?.scopeGen} ${session.session()?.id}`) {
         const before = session.items().length;
 
-        session.earlier(answer.value.items, answer.value.more);
+        session.earlier(answer.value.items, answer.value.more, answer.value.chapters);
         return session.items().length > before;
       }
 

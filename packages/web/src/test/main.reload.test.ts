@@ -8,7 +8,7 @@ import { loadMermaid, startPage } from '../main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
 import { NAVIGATION_MS } from '../connection/request.js';
 import { rendered } from './rendered.js';
-import { message, reply, sendAnswer, session, scope, listRow, listGroup, artifact, extensionHost, resizeTo, FakeSource, HARNESSES, serverAnswer } from './pageFixtures.js';
+import { message, reply, sendAnswer, session, scope, listRow, listGroup, artifact, extensionHost, resizeTo, FakeSource, HARNESSES, serverAnswer, turnView, updateChapter } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 /** The composer's mic as drawn: its state's class, whether it is pressed and busy, and its glyph. */
@@ -172,7 +172,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('marks the unread progress replies of a closed group seen with its line, each once', async () => {
+  it("marks the unread updates of a closed turn fold seen with its line, each once", async () => {
     vi.useFakeTimers();
 
     let now = 10_000;
@@ -182,11 +182,14 @@ describe('the page in use', () => {
     });
     const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
 
-    await hello(FakeSource.last!, { items: [message('m1', 1), reply('a1', 2, { kind: 'aside', unread: true }), reply('a2', 3, { kind: 'aside' }), reply('a3', 4, { kind: 'aside', unread: true }), reply('r1', 5, { unread: true })] });
-    const group = root.querySelector<HTMLElement>('.timeline > li.updates')!;
+    await hello(FakeSource.last!, {
+      items: [message('m1', 1), reply('a1', 2, { kind: 'aside', unread: true }), reply('a2', 3, { kind: 'aside' }), reply('a3', 4, { kind: 'aside', unread: true }), reply('r1', 5, { unread: true })],
+      chapters: [turnView('m1', [updateChapter('a1', 1), updateChapter('a2', 1), updateChapter('a3', 1)], { finalReplyId: 'r1' })],
+    });
+    const group = root.querySelector<HTMLElement>('.timeline > li.turn')!;
 
-    // Closed, the line names the unread replies it holds; their own rows, not drawn, are not counted.
-    expect([group.dataset['unread'], group.querySelector('details')!.open, group.querySelector('summary')!.textContent!.trim()]).toEqual(['a1 a3', false, '3 updates']);
+    // Closed, the line names the unread updates it hides; their own rows, not drawn, are not counted.
+    expect([group.dataset['unread'], group.querySelector('details')!.open, group.querySelector('summary')!.textContent!.trim()]).toEqual(['a1 a3', false, 'Worked for 32m · 3 updates · 3 tool calls']);
     now += 1_100;
     await vi.advanceTimersByTimeAsync(300);
     await rendered();
@@ -194,7 +197,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("counts an opened group's unread progress replies by their own rows, as soon as the operator opens it and with no redraw", async () => {
+  it("counts an opened turn fold's unread updates by their own rows, as soon as the operator opens it and with no redraw", async () => {
     vi.useFakeTimers();
 
     let now = 10_000;
@@ -204,12 +207,15 @@ describe('the page in use', () => {
     });
     const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
 
-    await hello(FakeSource.last!, { items: [message('m1', 1), reply('a1', 2, { kind: 'aside', unread: true }), reply('a2', 3, { kind: 'aside', unread: true }), reply('r1', 5)] });
+    await hello(FakeSource.last!, {
+      items: [message('m1', 1), reply('a1', 2, { kind: 'aside', unread: true }), reply('a2', 3, { kind: 'aside', unread: true }), reply('r1', 5)],
+      chapters: [turnView('m1', [updateChapter('a1', 1), updateChapter('a2', 1)], { finalReplyId: 'r1' })],
+    });
     const panel = root.querySelector<HTMLElement>('#panel')!;
-    const fold = root.querySelector<HTMLDetailsElement>('.timeline > li.updates > details')!;
-    const row = (id: string) => root.querySelector<HTMLElement>(`.updates-items > li[data-id="${id}"]`)!;
+    const fold = root.querySelector<HTMLDetailsElement>('.timeline > li.turn > details')!;
+    const row = (id: string) => root.querySelector<HTMLElement>(`.turn-chapters > li[data-id="${id}"]`)!;
 
-    // The operator opens the group, as a click on its line does; the page draws nothing again. Only a1 is in view.
+    // The operator opens the fold, as a click on its line does; the page draws nothing again. Only a1 is in view.
     fold.open = true;
     fold.dispatchEvent(new Event('toggle'));
     vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500, height: 500 } as DOMRect);
@@ -221,7 +227,7 @@ describe('the page in use', () => {
     now += 1_100;
     await vi.advanceTimersByTimeAsync(300);
     await rendered();
-    // The group's line, which names both, no longer stands for them: a2, out of view, stays unread.
+    // The fold's line, which names both, no longer stands for them: a2, out of view, stays unread.
     expect(posts.filter((post) => post.url.endsWith('/seen')).map((post) => post.body['ids'])).toEqual([['a1']]);
     page.close();
   });

@@ -1,7 +1,7 @@
 // The session slice: what the page shows of the work item it selected, from its stream: the scope, its current
-// session, the messages and replies the page holds and whether earlier ones remain, the state History pins, the session's unread count and its
-// questions. Only this module writes it.
-import type { ItemView, StateView } from '@volant/shared/routes/conversationRoutes';
+// session, the messages and replies the page holds and whether earlier ones remain, their turns' chapters, the state History pins, the
+// session's unread count and its questions. Only this module writes it.
+import type { ItemView, StateView, TurnView } from '@volant/shared/routes/conversationRoutes';
 import type { QuestionsView } from '@volant/shared/routes/questionRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
@@ -14,6 +14,8 @@ export interface ShownSession {
   readonly session: SessionView | null;
   readonly items: readonly Readonly<ItemView>[];
   readonly more: boolean;
+  /** The chapters of each turn with an item the page holds, older turns first (`turnChapters`). */
+  readonly chapters: readonly TurnView[];
   /** The state History shows at its top. */
   readonly state: StateView | null;
   readonly unread: number;
@@ -21,7 +23,7 @@ export interface ShownSession {
   readonly questions: QuestionsView | null;
 }
 
-export const NO_SESSION: ShownSession = { scope: null, session: null, items: [], more: false, state: null, unread: 0, questions: null };
+export const NO_SESSION: ShownSession = { scope: null, session: null, items: [], more: false, chapters: [], state: null, unread: 0, questions: null };
 
 /** In the transcript first, in its line order; then what is not in it yet, in the order first seen. */
 function place(item: ItemView): [number, number] {
@@ -38,6 +40,27 @@ function upsert(items: readonly Readonly<ItemView>[], item: ItemView): readonly 
   });
 
   return at === -1 ? [...rest, item] : [...rest.slice(0, at), item, ...rest.slice(at)];
+}
+
+/** `turns` with each of `next` in place of the one with its ID, a new one after them. */
+function withTurns(turns: readonly TurnView[], next: readonly TurnView[]): readonly TurnView[] {
+  const byId = new Map(next.map((turn) => [turn.id, turn]));
+  const kept = turns.map((turn) => byId.get(turn.id) ?? turn);
+  const known = new Set(turns.map((turn) => turn.id));
+  const added = next.filter((turn) => !known.has(turn.id));
+
+  return added.length === 0 && kept.every((turn, at) => turn === turns[at]) ? turns : [...kept, ...added];
+}
+
+/**
+ * The turns of a `turn-chapters` event that are the page's: those it holds and those that started no earlier than its first item. The server
+ * also sends turns it never sent this page, such as ones before the page's first item, which an earlier page brings with their items.
+ */
+function pageTurns(shown: ShownSession, turns: readonly TurnView[]): readonly TurnView[] {
+  const held = new Set(shown.chapters.map((turn) => turn.id));
+  const first = shown.items[0];
+
+  return turns.filter((turn) => held.has(turn.id) || first === undefined || turn.totals.from >= first.at || shown.items.some((item) => item.id === turn.id));
 }
 
 const notSent = (item: ItemView): boolean => item.type === 'message' && item.delivery === 'not-sent';
@@ -65,6 +88,7 @@ function applied(shown: ShownSession, event: PageEvent): ShownSession {
         session: event.sessions?.find((one) => one.current) ?? null,
         items: (event.items ?? []).filter((item) => !notSent(item)),
         more: event.more === true,
+        chapters: event.chapters ?? [],
         state: event.state ?? null,
         unread: event.unread ?? 0,
         questions: event.questions ?? null,
@@ -79,6 +103,9 @@ function applied(shown: ShownSession, event: PageEvent): ShownSession {
       return { ...shown, items: notSent(event.message) ? shown.items.filter((item) => item.id !== event.message.id) : upsert(shown.items, event.message) };
     case 'reply':
       return { ...shown, items: upsert(shown.items, event.reply) };
+    case 'turn-chapters':
+      // Another session's, as one sent before the page moved on, changes nothing.
+      return event.sessionId === shown.scope?.sessionId ? { ...shown, chapters: withTurns(shown.chapters, pageTurns(shown, event.turns)) } : shown;
     case 'state':
       // The server sends each window the state of its own scope, and a new scope with a new `hello`.
       return { ...shown, state: event.state };
@@ -116,12 +143,16 @@ export function sessionSlice(store: Store) {
     apply: (event: PageEvent): void => slice.set(applied(slice.get(), event)),
     /** Shows nothing, as the page leaves one environment's work item for another's, until that environment's `scope` and `hello` come. */
     clear: (): void => slice.set(NO_SESSION),
-    /** Takes the older items a `history` page brought, before those shown, and whether more remain. */
-    earlier: (items: readonly Readonly<ItemView>[], more: boolean): void => {
+    /**
+     * Takes the older items a `history` page brought, before those shown, whether more remain, and the turns of its chapters the page does not
+     * hold: the stream keeps those it holds current, and a history page read before a turn ended must not undo its end.
+     */
+    earlier: (items: readonly Readonly<ItemView>[], more: boolean, chapters: readonly TurnView[] = []): void => {
       const shown = slice.get();
       const known = new Set(shown.items.map((item) => item.id));
+      const held = new Set(shown.chapters.map((turn) => turn.id));
 
-      slice.set({ ...shown, items: [...items.filter((item) => !known.has(item.id) && !notSent(item)), ...shown.items], more });
+      slice.set({ ...shown, items: [...items.filter((item) => !known.has(item.id) && !notSent(item)), ...shown.items], more, chapters: [...chapters.filter((turn) => !held.has(turn.id)), ...shown.chapters] });
     },
   };
 }

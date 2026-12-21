@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { timeline, awaitingReply, shownSpans, updateGroups } from '../timelineModel.js';
-import { message, reply, session, artifact } from '../../test/pageFixtures.js';
+import { timeline, awaitingReply, shownSpans, turnRows, workedFor } from '../timelineModel.js';
+import { message, reply, session, artifact, startChapter, stageChapter, turnView, updateChapter } from '../../test/pageFixtures.js';
 
 describe('the timeline model', () => {
 
@@ -26,73 +26,87 @@ describe('the timeline model', () => {
     expect(order([unannounced])).toEqual(['m1', 'r1', 'm2']);
   });
 
-  describe('groups of progress replies', () => {
+  describe("each turn's fold (turnRows)", () => {
     const update = (id: string, at: number, extra: Parameters<typeof reply>[2] = {}) => reply(id, at, { kind: 'aside', ...extra });
-    const updates = (count: number, from = 1) => Array.from({ length: count }, (_, index) => update(`a${from + index}`, 10 + from + index));
-    const groups = (items: Parameters<typeof timeline>[0], artifacts: Parameters<typeof timeline>[1] = []) => updateGroups(timeline(items, artifacts)).map((group) => `${group.ids.join(' ')}${group.earlier ? ' +latest' : ''}`);
+    /** The rows drawn, a fold as `[<turn ID>: <updates it holds>]`. */
+    const rows = (items: Parameters<typeof timeline>[0], turns: Parameters<typeof turnRows>[1], artifacts: Parameters<typeof timeline>[1] = []) =>
+      turnRows(timeline(items, artifacts), turns).map((row) => (row.type === 'turn' ? `[${row.fold.turn.id}:${[...row.fold.updates.keys()].join(' ')}]` : row.entry.type === 'artifact' ? row.entry.artifact.path : row.entry.item.id));
 
-    it('folds every update of a turn once a reply follows, where that hides at least two', () => {
-      expect(groups([message('m1', 1), reply('r1', 20)])).toEqual([]);
-      expect(groups([message('m1', 1), ...updates(1), reply('r1', 20)])).toEqual([]);
-      expect(groups([message('m1', 1), ...updates(2), reply('r1', 20)])).toEqual(['a1 a2']);
-      expect(groups([message('m1', 1), ...updates(3), reply('r1', 20)])).toEqual(['a1 a2 a3']);
+    it("places a finished turn's fold right after its message, holding its updates, with its final reply after it", () => {
+      const turn = turnView('m1', [startChapter('m1', 3), updateChapter('a1', 4), updateChapter('a2', 0)], { finalReplyId: 'r1' });
+
+      expect(rows([message('m1', 1), update('a1', 2), update('a2', 3), reply('r1', 4)], [turn])).toEqual(['m1', '[m1:a1 a2]', 'r1']);
+      // A fold of its Start calls alone holds no update.
+      expect(rows([message('m1', 1), reply('r1', 4)], [turnView('m1', [startChapter('m1', 7)], { finalReplyId: 'r1' })])).toEqual(['m1', '[m1:]', 'r1']);
     });
 
-    it("keeps the newest update shown while it is the agent's latest message, in a running turn or one that ended with no reply", () => {
-      expect(groups([message('m1', 1), ...updates(1)])).toEqual([]);
-      expect(groups([message('m1', 1), ...updates(2)])).toEqual([]);
-      expect(groups([message('m1', 1), ...updates(3)])).toEqual(['a1 a2 +latest']);
-      // Our later message is not the agent's: the newest update stays shown until the agent says more.
-      expect(groups([message('m1', 1), ...updates(3), message('m2', 30)])).toEqual(['a1 a2 +latest']);
-      expect(groups([message('m1', 1), ...updates(3), message('m2', 30), update('b1', 31)])).toEqual(['a1 a2 a3']);
-      // A note is not the agent's message either.
-      expect(groups([message('m1', 1), ...updates(3), reply('n1', 30, { kind: 'note' })])).toEqual(['a1 a2 +latest']);
+    it('keeps questions, notes, artifacts and full-weight replies mid-turn after the fold, in their order', () => {
+      const asks = update('q1', 3, { opening: 'One thing.\n\n1. **Scope.** Fix the callers now? {#other-callers}\n   - A) Yes (recommended) — one commit.\n   - B) No — later.' });
+      const items = [message('m1', 1), update('a1', 2), asks, reply('n1', 4, { kind: 'note' }), update('a2', 5), reply('mid', 6), update('a3', 7), reply('r1', 9)];
+      const written = { ...artifact('chat/a.md', 'markdown', 'md'), updatedAt: 1_004, announcedAt: 1_004 };
+      const turn = turnView('m1', [updateChapter('a1', 2), updateChapter('a2', 3), updateChapter('a3', 1)], { finalReplyId: 'r1' });
+
+      expect(rows(items, [turn], [written])).toEqual(['m1', '[m1:a1 a2 a3]', 'q1', 'n1', 'chat/a.md', 'mid', 'r1']);
     });
 
-    it('starts a run wherever updates follow one another: at the first entry loaded, or in a turn no message started', () => {
-      expect(groups([...updates(2), reply('r1', 20)])).toEqual(['a1 a2']);
-      expect(groups([reply('r0', 1), ...updates(2), reply('r1', 20)])).toEqual(['a1 a2']);
-      // An earlier page that ends inside a run makes the run longer, its first update another.
-      expect(groups([...updates(2, 1), ...updates(2, 3), reply('r1', 20)])).toEqual(['a1 a2 a3 a4']);
+    it("holds a running turn's chapters before its newest, whose update keeps its place, or shows under the fold before a newest stage report", () => {
+      const items = [message('m1', 1), update('a1', 2), update('a2', 3)];
+
+      expect(rows(items, [turnView('m1', [startChapter('m1', 3), updateChapter('a1', 2), updateChapter('a2', 0)], { finished: false })])).toEqual(['m1', '[m1:a1]', 'a2']);
+      // Before its first update, its fold is its Start calls; with no calls, it has none.
+      expect(rows([message('m1', 1)], [turnView('m1', [startChapter('m1', 12)], { finished: false })])).toEqual(['m1', '[m1:]']);
+      expect(rows([message('m1', 1), update('a1', 2)], [turnView('m1', [updateChapter('a1', 0)], { finished: false })])).toEqual(['m1', 'a1']);
+
+      // A newest stage report shows under the fold, after the update right before it, which leaves its place to show there.
+      const newest = (chapters: ReturnType<typeof updateChapter>[]) => {
+        const [, fold, ...rest] = turnRows(timeline([message('m1', 1), update('a0', 2), update('a1', 3)], []), [turnView('m1', chapters, { finished: false })]);
+
+        return fold?.type === 'turn' ? [fold.fold.chapters.map((chapter) => chapter.id), fold.fold.newest.map((chapter) => chapter.id), [...fold.fold.updates.keys()], rest.length] : null;
+      };
+
+      expect(newest([updateChapter('a0', 0), updateChapter('a1', 0), stageChapter('st1', '2/3 tests', 0)])).toEqual([['chapter:a0'], ['chapter:a1', 'chapter:st1'], ['a0', 'a1'], 0]);
+      expect(newest([updateChapter('a0', 0), stageChapter('st0', '1/3 plan', 0), updateChapter('a1', 0)])).toEqual([['chapter:a0', 'chapter:st0'], [], ['a0'], 1]);
     });
 
-    it('ends a run at a message from another session, a note, an artifact and a reply, and hides none of them', () => {
-      const from = message('s1', 13, { text: '[from child Codex session c1] finished:\nDone.', fromSession: 'c1' });
+    it('places the fold of a turn whose message is on an earlier page before its first entry here', () => {
+      const first = turnView('m0', [updateChapter('a1', 2), updateChapter('a2', 1)], { finalReplyId: 'r1' });
+      const second = turnView('m1', [startChapter('m1', 4)], { finalReplyId: 'r2' });
 
-      expect(groups([message('m1', 1), ...updates(2), from, ...updates(2, 3), reply('r1', 20)])).toEqual(['a1 a2', 'a3 a4']);
-      expect(groups([message('m1', 1), ...updates(2), reply('n1', 13, { kind: 'note' }), ...updates(2, 3), reply('r1', 20)])).toEqual(['a1 a2', 'a3 a4']);
-      expect(groups([message('m1', 1), ...updates(2), reply('r0', 13), ...updates(1, 3), reply('r1', 20)])).toEqual(['a1 a2']);
-      const written = updates(2)[1]!.at;
-
-      expect(groups([message('m1', 1), ...updates(2), ...updates(2, 3), reply('r1', 20)], [{ ...artifact('chat/a.md', 'markdown', 'md'), updatedAt: written, announcedAt: written }])).toEqual(['a1 a2', 'a3 a4']);
+      expect(rows([update('a2', 3), reply('r1', 4), message('m1', 5), reply('r2', 6)], [first, second])).toEqual(['[m0:a2]', 'r1', 'm1', '[m1:]', 'r2']);
+      // A first entry no turn names still takes the turn whose message is not here.
+      expect(rows([reply('n1', 2, { kind: 'note' }), update('a2', 3), reply('r1', 4)], [first])).toEqual(['[m0:a2]', 'n1', 'r1']);
     });
 
-    it('never hides an update that asks or withdraws a question, which ends the run as a reply does', () => {
-      const asks = update('q1', 13, { opening: 'One thing.\n\n1. **Scope.** Fix the callers now? {#other-callers}\n   - A) Yes (recommended) — one commit.\n   - B) No — later.' });
-      const withdraws = update('w1', 13, { opening: '[withdraw: other-callers]' });
+    it('takes the leading turn by the entries it names or its start, never an older turn the page holds after it', () => {
+      const first = turnView('m0', [updateChapter('a1', 2), updateChapter('a2', 1)], { finalReplyId: 'r1' });
+      const older = turnView('mx', [updateChapter('ax', 5)], { totals: { ...first.totals, from: 500 } });
 
-      expect(groups([message('m1', 1), ...updates(2), asks, ...updates(2, 3), reply('r1', 20)])).toEqual(['a1 a2', 'a3 a4']);
-      expect(groups([message('m1', 1), ...updates(2), withdraws, ...updates(2, 3), reply('r1', 20)])).toEqual(['a1 a2', 'a3 a4']);
-      // A child has no cards, so its updates fold whatever they hold.
-      expect(updateGroups(timeline([message('m1', 1), ...updates(2), asks, withdraws, ...updates(2, 3), reply('r1', 20)], []), true).map((group) => group.ids.join(' '))).toEqual(['a1 a2 q1 w1 a3 a4']);
-      // As the agent's latest message it keeps the updates before it folded whole.
-      expect(groups([message('m1', 1), ...updates(2), asks])).toEqual(['a1 a2']);
+      // The page starts on a note; a later entry names the turn.
+      expect(rows([reply('n1', 2, { kind: 'note' }), update('a2', 3), reply('r1', 4)], [first, older])).toEqual(['[m0:a2]', 'n1', 'r1']);
+      // No entry names it: the newest turn that started before the first entry.
+      expect(rows([reply('n1', 2, { kind: 'note' })], [first, older])).toEqual(['[m0:]', 'n1']);
     });
 
-    it('follows an update whose kind or place changes as it streams, and leaves out a withdrawn one', () => {
-      const streaming = [message('m1', 1), ...updates(2), reply('p1', 13, { provisional: true })];
-
-      // A provisional reply after the updates folds them; replaced by an update, the run is one and its newest shows.
-      expect(groups(streaming)).toEqual(['a1 a2']);
-      expect(groups([message('m1', 1), ...updates(2), update('p1', 13, { provisional: true })])).toEqual(['a1 a2 +latest']);
-      expect(groups([message('m1', 1), update('a1', 11), update('gone', 12, { withdrawn: true }), update('a2', 13), reply('r1', 20)])).toEqual(['a1 a2']);
+    it('folds nothing of a turn with no chapters, or one the server has not sent chapters for, such as a message just sent', () => {
+      expect(rows([message('m1', 1), reply('r1', 2)], [turnView('m1', [], { finalReplyId: 'r1' })])).toEqual(['m1', 'r1']);
+      expect(rows([message('m1', 1), update('a1', 2), reply('r1', 3), message('m2', 4), update('b1', 5)], [turnView('m1', [updateChapter('a1', 1)], { finalReplyId: 'r1' })])).toEqual(['m1', '[m1:a1]', 'r1', 'm2', 'b1']);
     });
 
-    it('leaves out an update with no text, which neither shows nor counts toward a group', () => {
+    it("keeps folding a turn's later updates past a message with no turn of its own, such as an unconfirmed one", () => {
+      const items = [message('m1', 1), update('a1', 2), message('m2', 3, { delivery: 'unconfirmed' }), update('a2', 4), update('a3', 5)];
+      const turn = turnView('m1', [updateChapter('a1', 1), updateChapter('a2', 1), updateChapter('a3', 0)], { finished: false });
+
+      expect(rows(items, [turn])).toEqual(['m1', '[m1:a1 a2]', 'm2', 'a3']);
+    });
+
+    it('says how long a turn worked in its largest units', () => {
+      expect([workedFor(400), workedFor(45_000), workedFor(12 * 60_000), workedFor(65 * 60_000)]).toEqual(['0s', '45s', '12m', '1h 5m']);
+    });
+
+    it('leaves out an update with no text, which shows nothing', () => {
       const items = [message('m1', 1), update('empty', 11, { opening: ' ' }), update('a1', 12), reply('r1', 20)];
 
       expect(timeline(items, []).map((entry) => (entry.type === 'artifact' ? entry.artifact.path : entry.item.id))).toEqual(['m1', 'a1', 'r1']);
-      expect(groups(items)).toEqual([]);
     });
 
     it('keeps an artifact that an empty first update announced', () => {

@@ -540,51 +540,93 @@ describe('the conversation column', () => {
     await page.context().close();
   });
 
-  it('folds a turn\'s progress replies into one group line that opens them under its label, and keeps the newest shown while it is the latest', async () => {
+  it("folds each turn into one line under its message that opens to its chapters, each calls line opening to one line per call", async () => {
     for (const fold of ['', '&fold=0']) {
       const page = await open(1280, 900, `?updates=1&tail=4&end=idle${fold}`);
       const [box] = await edges(page, '#composer .composer');
-      const lines = () => page.locator('.timeline > .updates .updates-count').allInnerTexts();
+      const lines = () => page.locator('.timeline > .turn > details > summary').allInnerTexts();
       const tops = () => page.evaluate(() => [...document.querySelectorAll('.timeline > li')].map((item) => Math.round(item.getBoundingClientRect().top + document.querySelector('.timeline')!.closest('.scroll')!.scrollTop)));
+      const first = page.locator('.turn-fold').first();
 
-      // The first turn's nine fold whole under its reply; the last four are the agent's latest, so the newest shows after the group.
-      expect(await lines(), fold).toEqual(['9 updates', '3 earlier updates']);
-      expect(await page.locator('.timeline > .updates').last().evaluate((group) => [group.nextElementSibling!.className, group.nextElementSibling!.nextElementSibling?.matches('.reply, .updates') ?? false]), fold).toEqual(['reply aside', false]);
-      expect(await page.locator('.updates-items > li').first().isVisible(), fold).toBe(false);
+      // Each finished turn is one line right after its message, its final reply after it; Focus mode closes it, off opens it.
+      expect(await lines(), fold).toEqual(['Worked for 10m · 9 updates · 1 stage · 61 tool calls', 'Worked for 4m · 4 updates · 22 tool calls']);
+      expect(await page.locator('.timeline > .turn').first().evaluate((turn) => [turn.previousElementSibling!.className, turn.nextElementSibling!.matches('.reply:not(.aside)')]), fold).toEqual(['message', true]);
+      expect(await first.evaluate((details: HTMLDetailsElement) => details.open), fold).toBe(fold !== '');
       // The line is a fold as the others: its chevron at the column's left edge, then its label.
-      const [mark] = await edges(page, '.updates-fold > summary > .fold-chevron');
-      const [label] = await edges(page, '.updates-fold > summary > .updates-count', true);
+      const [mark] = await edges(page, '.turn-fold > summary > .fold-chevron');
+      const [label] = await edges(page, '.turn-fold > summary > .turn-label', true);
 
       expect(mark!.left, fold).toBe(box!.left);
       expect(label!.left, fold).toBeGreaterThanOrEqual(mark!.right);
-      // Hovering the line moves nothing; opening it lists the replies in order under the label, and they end at the column's right edge.
+      // Hovering the line moves nothing; opened, it lists its chapters under its label, ending at the column's right edge, every calls line closed.
       const before = await tops();
 
-      await page.locator('.updates-fold > summary').first().hover();
+      await page.locator('.turn-fold > summary').first().hover();
       expect(await tops(), fold).toEqual(before);
-      await page.locator('.updates-fold > summary').first().click();
-      await expect.poll(() => page.locator('.updates-fold').first().evaluate((details: HTMLDetailsElement) => [details.open, getComputedStyle(details.querySelector('.fold-chevron')!).transform])).toEqual([true, 'matrix(0, 1, -1, 0, 0, 0)']);
-      const inside = await edges(page, '.updates-fold[open] .updates-items > li > .body', true);
+      if (fold === '') await page.locator('.turn-fold > summary').first().click();
+      await expect.poll(() => first.evaluate((details: HTMLDetailsElement) => [details.open, getComputedStyle(details.querySelector('.fold-chevron')!).transform])).toEqual([true, 'matrix(0, 1, -1, 0, 0, 0)']);
+      expect(await first.locator('.calls-fold[open]').count(), fold).toBe(0);
+      const inside = await edges(page, '.turn-fold[data-fold="turn:m1"] .turn-chapters > li.aside > .body', true);
 
       expect(inside, fold).toHaveLength(9);
       expect(new Set(inside.map((one) => one.left)), fold).toEqual(new Set([label!.left]));
-      expect(new Set((await edges(page, '.updates-fold[open] .updates-items > li')).map((one) => one.right)), fold).toEqual(new Set([box!.right]));
-      // Two replies in a group sit 2 px apart, and the group's line 2 px from a progress reply beside it.
-      expect(await page.evaluate(() => {
-        const [first, second] = [...document.querySelectorAll('.updates-fold[open] .updates-items > li')];
-        const last = [...document.querySelectorAll('.timeline > .updates')].at(-1)!;
+      expect(new Set((await edges(page, '.turn-fold[data-fold="turn:m1"] .turn-chapters > li')).map((one) => one.right)), fold).toEqual(new Set([box!.right]));
+      expect(await first.locator('.turn-chapters > li').evaluateAll((rows) => rows.slice(0, 6).map((row) => (row.classList.contains('chapter-calls') ? row.querySelector('summary')!.textContent : row.className))), fold).toEqual(['Start · 4 tool calls · 2m', 'reply aside', '3 tool calls · 2m', 'reply aside', '4 tool calls · 2m', 'stage-line']);
+      // A calls line opens to its newest 20 calls, one line each, a long one cut with an ellipsis, then Show 5 earlier reads the rest.
+      await first.locator('.calls-fold > summary').first().click();
+      await expect.poll(() => first.locator('.call').count()).toBe(20);
+      const calls = await first.locator('.call').evaluateAll((all) => all.map((call) => [Math.round(call.getBoundingClientRect().height), call.scrollWidth > call.clientWidth]));
 
-        return [Math.round(second!.getBoundingClientRect().top - first!.getBoundingClientRect().bottom) + parseFloat(getComputedStyle(second!).paddingTop), parseFloat(getComputedStyle(last.nextElementSibling!).paddingTop)];
-      }), fold).toEqual([2, 2]);
+      expect(new Set(calls.map(([height]) => height)).size, fold).toBe(1);
+      expect(calls.at(-1)![1], fold).toBe(true);
+      await first.locator('.calls-earlier').click();
+      await expect.poll(() => first.locator('.call').count()).toBe(25);
       await page.context().close();
     }
+  });
+
+  it("draws an update in an open turn as close above its calls line as a stage line, its Copy and time at that line's end while hovered", async () => {
+    const page = await open(1280, 900, '?updates=1&end=idle&fold=0');
+    // From the bottom of a chapter row's text to the top of its calls line, for each update and stage line that heads calls.
+    const gaps = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('.turn-fold[data-fold="turn:m1"] .turn-chapters > li:is(.aside, .stage-line):has(+ .chapter-calls)')].map((row) => {
+          const text = row.matches('.aside') ? row.querySelector('.body')! : row;
+          const calls = row.nextElementSibling!.querySelector('summary')!;
+
+          return `${row.className}: ${Math.round(calls.getBoundingClientRect().top - text.getBoundingClientRect().bottom)}`;
+        }),
+      );
+    // Each chapter row's top from its turn's line, which hovering scrolls into view.
+    const tops = () => page.evaluate(() => [...document.querySelectorAll('.turn-chapters > li')].map((row) => Math.round(row.getBoundingClientRect().top - row.closest('.turn')!.getBoundingClientRect().top)));
+    const found = await gaps();
+    const [stage] = found.filter((one) => one.startsWith('stage-line'));
+
+    expect(found.filter((one) => one.startsWith('reply aside')).length).toBeGreaterThan(2);
+    expect(new Set(found.map((one) => one.split(': ')[1])), found.join('; ')).toEqual(new Set([stage!.split(': ')[1]]));
+    // Hovered, the update shows its Copy and time on its calls line's row, ending at the column's right edge, and nothing moves.
+    const [box] = await edges(page, '#composer .composer');
+    const update = page.locator('.turn-fold[data-fold="turn:m1"] .turn-chapters > li.aside:has(+ .chapter-calls)').first();
+    const before = await tops();
+
+    await update.locator('.body').hover();
+    expect(await tops()).toEqual(before);
+    const placed = await update.evaluate((row) => {
+      const meta = row.querySelector('.meta')!.getBoundingClientRect();
+      const calls = row.nextElementSibling!.querySelector('summary')!.getBoundingClientRect();
+
+      return { inCallsRow: meta.top >= calls.top - 1 && meta.bottom <= calls.bottom + 1, right: Math.round(meta.right), copy: getComputedStyle(row.querySelector('.meta-marks')!).opacity };
+    });
+
+    expect(placed).toEqual({ inCallsRow: true, right: box!.right, copy: '1' });
+    await page.context().close();
   });
 
   it('spaces items 12 px apart, 24 px before the operator\'s message and a divider, 8 px between our messages and 2 px within a run', async () => {
     const page = await open(1280, 900, '?updates=1&tail=2');
     // The gap between two items as drawn: from the end of what the one above draws to the start of what this one draws.
     const gaps = await page.evaluate(() => {
-      const kind = (item: Element | null): string => (item === null ? 'start' : (['day', 'continued', 'message', 'from-session', 'aside', 'updates', 'note', 'artifact', 'working'].find((name) => item.classList.contains(name)) ?? 'reply'));
+      const kind = (item: Element | null): string => (item === null ? 'start' : (['day', 'continued', 'message', 'from-session', 'aside', 'turn', 'note', 'artifact', 'working'].find((name) => item.classList.contains(name)) ?? 'reply'));
       const drawn = (item: Element): { top: number; bottom: number } => {
         const boxes = [...item.querySelectorAll('*')].filter((one) => one.checkVisibility()).map((one) => one.getBoundingClientRect()).filter((box) => box.height > 0);
         const own = item.getBoundingClientRect();
@@ -596,7 +638,7 @@ describe('the conversation column', () => {
       return [...new Set([...document.querySelectorAll('.timeline > li')].map((item) => `${kind(item.previousElementSibling)} > ${kind(item)}: ${item.previousElementSibling === null ? Math.round(parseFloat(getComputedStyle(item).paddingTop)) : Math.round(drawn(item).top - drawn(item.previousElementSibling).bottom)}`))].sort();
     });
     const wide = (pair: string) => /> (day|continued|message): /.test(pair);
-    const tight = (pair: string) => /^(aside|from-session|updates) > (aside|from-session|updates): /.test(pair);
+    const tight = (pair: string) => /^(aside|from-session|turn) > (aside|from-session|turn): /.test(pair);
     // A box's edge may fall on half a pixel, so a gap reads within 1 px of its rule.
     const within = (pair: string, rule: number): boolean => Math.abs(Number(pair.split(': ')[1]) - rule) <= 1;
 
@@ -613,10 +655,13 @@ describe('the conversation column', () => {
     const page = await open(390, 844, '?updates=1&end=question&typed=1&long=1', true);
 
     await page.locator('.from-fold > summary .from-gist').first().click();
+    await page.locator('.turn-fold > summary').first().click();
+    await page.locator('.calls-fold > summary').first().click();
+    await page.locator('.calls-earlier').waitFor();
     await page.locator('.reply.folded .reply-fade').first().click({ position: { x: 5, y: 5 } });
     await page.locator('.reply-toggle[aria-expanded="true"]').first().waitFor();
     const measured = await page.evaluate(() => {
-      const controls = ['.earlier-items', '.note-fold > summary', '.from-fold > summary', '.from-fold > summary button.from-name', '.updates-fold > summary', '.questions-fold > summary', '.reply-toggle[aria-expanded="true"]', '.continued-from', '.answer-ref', '.qc-cross-link', '.from-open', '.from-actions .copy', '.meta .resend', '.artifact-open', '.request .qc-primary', '.request .question-other', '.question-waiting'];
+      const controls = ['.earlier-items', '.note-fold > summary', '.from-fold > summary', '.from-fold > summary button.from-name', '.turn-fold > summary', '.calls-fold > summary', '.calls-earlier', '.questions-fold > summary', '.reply-toggle[aria-expanded="true"]', '.continued-from', '.answer-ref', '.qc-cross-link', '.from-open', '.from-actions .copy', '.meta .resend', '.artifact-open', '.request .qc-primary', '.request .question-other', '.question-waiting'];
       const heights = (selector: string): number[] => [...document.querySelectorAll(selector)].filter((control) => control.checkVisibility()).map((control) => Math.round(control.getBoundingClientRect().height));
       const scroller = document.querySelector('.timeline')!.closest('.scroll')!;
 

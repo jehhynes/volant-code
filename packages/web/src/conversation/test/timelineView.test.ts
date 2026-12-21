@@ -32,6 +32,7 @@ describe('the timeline view (timelineView.ts)', () => {
         composer: { giveBack: vi.fn(), keyOf: String, pending: () => [], drafts: { drafting: () => false }, modelLabel: (harness, id) => `${harness} ${id}` },
         cards: { goto: vi.fn(), gotoMessage: vi.fn() },
         earlier: { read: vi.fn(async () => false) },
+        calls: { read: vi.fn(async () => null) },
         documents: { openArtifact: vi.fn(), artifacts: () => [] },
         dictation: { view: () => null, start: vi.fn(), stop: vi.fn() },
         sessions: { open: vi.fn() },

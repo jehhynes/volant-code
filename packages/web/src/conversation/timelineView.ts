@@ -14,6 +14,7 @@ import type { SentMessage } from './sentMessage.js';
 import type { CardDictation } from './cardDictation.js';
 import type { CardLinks } from './cardLinks.js';
 import type { EarlierItems } from './earlierItems.js';
+import type { ToolCalls } from './toolCalls.js';
 import type { Interactions } from './interactions.js';
 import type { CardActions } from './questionCard.js';
 import type { SessionSlice } from './sessionSlice.js';
@@ -37,7 +38,7 @@ export interface TimelinePorts {
 /**
  * The owners the timeline reads: the session shown, the connection, the web settings, the list's header (who asks in a terminal), the
  * interactions, the composer's New session in this work item… draft, the documents' artifacts and the cards' mic; its controls act through
- * the interactions, the card links, the earlier items' reader, the composer, the documents, the cards' mic and the page's selection (`sessions`).
+ * the interactions, the card links, the earlier items' and tool calls' readers, the composer, the documents, the cards' mic and the page's selection (`sessions`).
  */
 export interface TimelineOwners {
   readonly session: Pick<SessionSlice, 'get'>;
@@ -50,6 +51,8 @@ export interface TimelineOwners {
   readonly composer: Pick<ComposerFeature, 'giveBack' | 'keyOf' | 'pending'> & Partial<Pick<ComposerFeature, 'modelLabel'>> & { readonly drafts: Pick<ComposerFeature['drafts'], 'drafting'>; readonly start?: Pick<ComposerFeature['start'], 'summary'> };
   readonly cards: Pick<CardLinks, 'goto' | 'gotoMessage'>;
   readonly earlier: Pick<EarlierItems, 'read'>;
+  /** Reads a chapter's tool calls as its calls line opens. */
+  readonly calls: Pick<ToolCalls, 'read'>;
   readonly documents: Pick<Documents, 'openArtifact' | 'artifacts'>;
   readonly dictation: Pick<CardDictation, 'view' | 'start' | 'stop'>;
   /** Shows a session of a work item, as a message from it names it. */
@@ -61,7 +64,7 @@ export interface TimelineOwners {
 /** Adds the `folds` slice to the store and draws the timeline in the conversation's pane, which the page's draw gives it. */
 export function timelineView(
   { store, signal, now, panel }: TimelinePorts,
-  { session, connection, settings, list, asked, console: consoleTab, composer, cards, earlier, documents, dictation, sessions, subagents }: TimelineOwners,
+  { session, connection, settings, list, asked, console: consoleTab, composer, cards, earlier, calls, documents, dictation, sessions, subagents }: TimelineOwners,
 ) {
   const folds = store.own<'folds', ReadonlySet<string>>('folds', new Set());
   /** While a fold the page already shows open or closed is written: it asks for no draw. */
@@ -86,14 +89,21 @@ export function timelineView(
     }
   };
 
-  // A fold opened or closed in the conversation, which the details element already shows.
+  // A fold opened or closed in the conversation, which the details element already shows. A turn's fold, which Focus mode opens or closes
+  // until the operator does (`data-open`, as last drawn), keeps the operator's choice either way: `turn:<ID>` opened, `closed:turn:<ID>` closed.
   panel.addEventListener(
     'toggle',
     (event) => {
       const fold = event.target as HTMLDetailsElement;
       const name = fold.dataset?.['fold'];
 
-      if (name !== undefined && folds.get().has(name) !== fold.open) {
+      if (name?.startsWith('turn:') === true) {
+        if (fold.open !== (fold.dataset['open'] === 'true')) {
+          fold.dataset['open'] = String(fold.open);
+          setFold([name], fold.open, true);
+          setFold([`closed:${name}`], !fold.open, true);
+        }
+      } else if (name !== undefined && folds.get().has(name) !== fold.open) {
         setFold([name], fold.open, true);
       }
     },
@@ -123,6 +133,7 @@ export function timelineView(
     openReply,
     closeReply,
     earlier: () => void earlier.read(),
+    toolCalls: (chapterId, before) => calls.read(chapterId, before),
     promptKey: (key) => asked.pressPromptKey(key),
     requestValue: (field, value, redraw) => asked.requestValue(field, value, redraw),
     answerRequest: (requestId, decision) => asked.answerRequest(requestId, decision),
@@ -246,6 +257,7 @@ export function timelineView(
       session: shown.session,
       items,
       more: shown.more,
+      chapters: shown.chapters,
       questions,
       artifacts: documents.artifacts(),
       connected: connection.connected(),

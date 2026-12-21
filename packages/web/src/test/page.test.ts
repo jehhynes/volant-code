@@ -837,45 +837,9 @@ describe('drawing', () => {
     const markup = html(timelineOf({ ...NOTHING, connected: true, scope, session: session({ state: 'running' }), items }, timelineUi()));
 
     expect(order(markup)).toEqual(['day', 'm1', 'a1', 'a2', 'working']);
-    // A reply after them folds the two progress replies into one group, which holds them in order.
-    expect(order(html(timelineOf({ ...NOTHING, connected: true, scope, session: session({ state: 'running', background: null }), items: [...items, reply('r1', 4)] }, timelineUi())))).toEqual(['day', 'm1', 'updates:a1', 'a1', 'a2', 'r1', 'working']);
+    // A reply written mid-turn shows above it too.
+    expect(order(html(timelineOf({ ...NOTHING, connected: true, scope, session: session({ state: 'running', background: null }), items: [...items, reply('r1', 4)] }, timelineUi())))).toEqual(['day', 'm1', 'a1', 'a2', 'r1', 'working']);
     expect(html(timelineOf({ ...NOTHING, connected: true, scope, session: session({ state: 'idle' }), items }, timelineUi()))).not.toContain('class="working"');
-  });
-
-  it("folds a turn's progress replies into one group: all of them once a reply follows, the earlier ones while the newest is the agent's latest message", () => {
-    const host = document.createElement('div');
-    const update = (id: string, at: number, extra: Parameters<typeof reply>[2] = {}) => reply(id, at, { kind: 'aside', ...extra });
-    const top = () => [...host.querySelectorAll('.timeline > li')].map((item) => (item.classList.contains('updates') ? `[${item.querySelector('.updates-count')!.textContent!.replace(/\s+/g, ' ')}: ${[...item.querySelectorAll(':scope > details > .updates-items > li')].map((one) => one.getAttribute('data-id')).join(' ')}]` : (item.getAttribute('data-id') ?? item.className)));
-    const draw = (items: Parameters<typeof pageState>[0], view = timelineUi()) => { host.innerHTML = html(timelineOf(pageState(items), view)); };
-    const turn = [message('m1', 1), update('a1', 2), update('a2', 3), update('a3', 4)];
-
-    // The turn runs, or ended with no reply: the newest update shows under the group of the earlier ones.
-    draw(turn);
-    expect(top()).toEqual(['day', 'm1', '[2 earlier updates: a1 a2]', 'a3']);
-    // The reply folds the newest in. The group is a closed fold with its chevron first, its replies drawn inside it as progress replies are.
-    draw([...turn, reply('r1', 5)]);
-    expect(top()).toEqual(['day', 'm1', '[3 updates: a1 a2 a3]', 'r1']);
-    const fold = host.querySelector<HTMLDetailsElement>('li.updates > details.fold')!;
-
-    expect([fold.open, fold.dataset['fold'], fold.querySelector('summary')!.firstElementChild!.className, host.querySelector('li.updates')!.getAttribute('data-id')]).toEqual([false, 'updates:a1', 'codicon codicon-chevron-right fold-chevron', 'updates:a1']);
-    expect([...fold.querySelectorAll('.updates-items > li')].map((one) => one.className)).toEqual(['reply aside', 'reply aside', 'reply aside']);
-    // Fewer than two to hide form no group.
-    draw([message('m1', 1), update('a1', 2), reply('r1', 5)]);
-    expect(top()).toEqual(['day', 'm1', 'a1', 'r1']);
-    draw([message('m1', 1), update('a1', 2), update('a2', 3)]);
-    expect(top()).toEqual(['day', 'm1', 'a1', 'a2']);
-    // A group stays open by any of its replies' names, so it stays open when an earlier page or a newer update changes its first or last.
-    const view = timelineUi();
-
-    view.open.add('updates:a2');
-    draw([...turn, reply('r1', 5)], view);
-    expect([host.querySelector<HTMLDetailsElement>('li.updates > details')!.open, host.querySelector<HTMLElement>('li.updates > details')!.dataset['fold']]).toEqual([true, 'updates:a2']);
-    draw([update('a0', 1), ...turn.slice(1), update('a4', 5), reply('r1', 6)], view);
-    expect(top()).toEqual(['day', '[5 updates: a0 a1 a2 a3 a4]', 'r1']);
-    expect(host.querySelector<HTMLDetailsElement>('li.updates > details')!.open).toBe(true);
-    // An update that asks a question is never hidden: it ends the run and shows as it did.
-    draw([message('m1', 1), update('a1', 2), update('a2', 3), update('q1', 4, { opening: 'One thing.\n\n1. **Scope.** Fix the callers now? {#other-callers}\n   - A) Yes (recommended) — one commit.\n   - B) No — later.' }), update('a3', 5), reply('r1', 6)]);
-    expect(top()).toEqual(['day', 'm1', '[2 updates: a1 a2]', 'q1', 'a3', 'r1']);
   });
 
   it('gives a time a tooltip of its date, 24-hour time and zone', () => {

@@ -1,6 +1,7 @@
 // The page for timelineLayout.int.test.ts, bundled for a real browser: the whole page, started as entry.ts starts it, over a fake server that
 // opens one work item whose conversation holds one of every kind of item. `?end=` chooses what ends it (working, activity, permission, question,
-// native-permission, prompt, server, background, idle), `?updates=1` gives its first turn nine progress replies, `?tail=N` ends it with N more, `?times=1` shows message times,
+// native-permission, prompt, server, background, idle), `?updates=1` gives its first turn nine progress replies, `?tail=N` ends it with N more, each turn
+// with its tool call chapters, whose calls lines read 25 calls, `?times=1` shows message times,
 // `?typed=1` types the answer to the first card as a message, `?long=1` makes a sender's name, a work item's title, a slash command and a held
 // message's reason long and adds a long note, an unbroken one and one of two lines, and `?fold=0` turns Focus mode off.
 import { startPage } from '../../../main.js';
@@ -22,7 +23,7 @@ const qText = '\n\n1. **Scope.** Fix the three other callers now, or leave them?
 
 const items: unknown[] = [];
 items.push(msg(HANDOFF));
-items.push(msg('The CSV export shows every date a day early for customers west of UTC. Can you find out why and fix it?'));
+const asked = msg('The CSV export shows every date a day early for customers west of UTC. Can you find out why and fix it?') as { id: string; at: number }; items.push(asked);
 const UPDATES = [
   'I am reading the export module and its tests first, so I can see where the date column is built before I change anything.',
   'The CSV writer takes each row from `buildRows` in `src/export/rows.ts`. The date reaches it already formatted, so the shift happens earlier, in the helper that parses the stored value.',
@@ -34,12 +35,9 @@ const UPDATES = [
   'The export tests pass. Two snapshot tests in the weekly summary fail because their expected dates were a day early; I am updating those snapshots and reading each change.',
   'All 42 tests pass. I am reading the diff once more and writing up what I checked.',
 ];
-if (params.get('updates') === '1') for (const text of UPDATES) items.push(reply(text, { kind: 'aside' }));
-else {
-  items.push(reply('Looking at the export module first.', { kind: 'aside' }));
-  items.push(reply('Found the date parsing helper; checking its callers.', { kind: 'aside' }));
-}
-const r1 = reply(primary1 + details1, { primaryResponse: primary1 }); items.push(r1);
+const firstUpdates = (params.get('updates') === '1' ? UPDATES : ['Looking at the export module first.', 'Found the date parsing helper; checking its callers.']).map((text) => reply(text, { kind: 'aside' }) as { id: string; at: number });
+items.push(...firstUpdates);
+const r1 = reply(primary1 + details1, { primaryResponse: primary1 }) as { id: string; at: number }; items.push(r1);
 const long = params.get('long') === '1';
 items.push(msg(long ? '/review-and-summarize-every-changed-file-in-the-export-and-import-packages:with-a-very-long-skill-name --base origin/main --head fix/export-dates' : '/compact', {}));
 items.push(msg('great, also please check the importer for the same thing', { origin: 'voice' }));
@@ -64,7 +62,27 @@ const r3 = items.at(-1) as { id: string };
 items.push(msg('Hold off on pushing; first run the full suite again.', { at: now - 3_500_000, delivery: 'open', hold: long ? { on: 'session', reason: 'the session is compacting its context and will take the message once the compaction of the whole conversation has finished' } : { on: 'permission', requestId: 'p1' } }));
 items.push(msg('And squash the two commits.', { at: now - 3_400_000, delivery: 'unconfirmed', error: 'No answer from the session.' }));
 // `?tail=N` ends the conversation with N progress replies, the agent's latest messages.
-for (const text of UPDATES.slice(0, Number(params.get('tail') ?? 0))) items.push(reply(text, { kind: 'aside' }));
+const lastMessage = items.at(-1) as { id: string; at: number };
+const tail = UPDATES.slice(0, Number(params.get('tail') ?? 0)).map((text, at) => reply(text, { kind: 'aside', at: lastMessage.at + (at + 1) * 60_000 }) as { id: string; at: number });
+items.push(...tail);
+
+// Each turn's chapters: Start's calls, then each update heading the calls after it, the first turn's last with none and a stage report
+// after its second; a calls line reads 25 calls.
+const chapter = (id: string, marker: unknown, count: number, from: number) => ({ id, marker, count, from, to: from + 90_000, ...(count === 0 ? { plain: true } : {}) });
+const chaptersOf = (message: { id: string; at: number }, updates: Array<{ id: string; at: number }>, stage: boolean) => [
+  chapter(`chapter:${message.id}:start`, { kind: 'start' }, 4, message.at),
+  ...updates.flatMap((one, at) => [
+    chapter(`chapter:${one.id}`, { kind: 'update', replyId: one.id }, stage && at === updates.length - 1 ? 0 : 3 + at, one.at),
+    ...(stage && at === 1 ? [chapter('chapter:st1', { kind: 'stage', stateId: 'st1', headline: '2/3 fixing the parser' }, 5, one.at + 30_000)] : []),
+  ]),
+];
+const turnOf = (message: { id: string; at: number }, updates: Array<{ id: string; at: number }>, final: { id: string; at: number } | null, stage: boolean) => {
+  const chapters = chaptersOf(message, updates, stage);
+
+  return { id: message.id, messageId: message.id, chapters, totals: { updates: updates.length, stages: stage ? 1 : 0, calls: chapters.reduce((sum, one) => sum + one.count, 0), from: message.at, to: (final ?? updates.at(-1) ?? message).at }, finished: final !== null || end === 'idle', finalReplyId: final?.id ?? null };
+};
+const turns = [turnOf(asked, firstUpdates, r1, true), ...(tail.length === 0 ? [] : [turnOf(lastMessage, tail, null, false)])];
+const CALLS = Array.from({ length: 25 }, (_, at) => (at === 24 ? `Bash: npx vitest run ${'packages/export/src/dates/test/'.repeat(4)}dates.test.ts --reporter verbose` : `Read: src/export/file${at}.ts`));
 
 const opt = (letter: string, label: string, description: string, recommended = false) => ({ letter, label, description, recommended });
 const q = (replyId: string, slug: string, topic: string, text: string, context: string, options: unknown[], state: string, answer: unknown = null) => ({ key: `reply:${replyId}#${slug}`, card: `reply:${replyId}`, replyId, question: { number: 1, slug, topic, text, context, multi: false, options }, state, answer, reason: null, replacedBy: null });
@@ -96,7 +114,7 @@ const hello = {
   key: 'pk',
   groups: [{ key: 'progress', title: 'progress', glyph: '\u{ea70}', empty: null, rows: [row] }],
   header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [{ id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' }, { id: 'codex', label: 'Codex', icon: 'M1 1h22v22H1z' }] },
-  scope, sessions: [session], items, more: true, state: null, questions,
+  scope, sessions: [session], items, chapters: turns, more: true, state: null, questions,
   artifacts: [{ path: 'chat/plan.md', owner: 'chat', kind: 'note', title: 'Export date fix plan', ext: 'md', type: 'markdown', updatedAt: now - 2 * 3_600_000 + 1000, announcedAt: now - 2 * 3_600_000 + 1000 }],
   settings: { focusMode: params.get('fold') !== '0', messageTimes: params.get('times') === '1' },
 };
@@ -109,12 +127,13 @@ class Source {
   addEventListener(type: string, listener: (event: { data: string }) => void): void { this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]); }
   close(): void {}
 }
-const answer = (url: string): unknown => {
+const answer = (url: string, body: { before?: number | null }): unknown => {
   switch (url.split('?')[0]!.split('/').at(-1)) {
     case 'ping': return { build: '', signedIn: true };
     case 'select': return { scopeGen: 4 };
     case 'seen': return { unread: 0 };
     case 'commands': return { commands: [] };
+    case 'conversation-tool-calls': return body.before == null ? { calls: CALLS.slice(5), more: 5 } : { calls: CALLS.slice(0, 5), more: 0 };
     case 'prompt': return end === 'prompt' ? { prompt: { id: 'p', lines: ['Do you want to proceed?', '', '  1. Yes', '  2. Yes, and do not ask again for npm test', '  3. No, and tell Claude what to do differently'], options: [{ key: '1', label: 'Yes', selected: true }, { key: '2', label: 'Yes, and do not ask again for npm test', selected: false }, { key: '3', label: 'No, and tell Claude what to do differently', selected: false }], next: false } } : { prompt: null };
     default: return {};
   }
@@ -122,6 +141,6 @@ const answer = (url: string): unknown => {
 const w = window as { SpeechRecognition?: unknown };
 w.SpeechRecognition ??= class { start(): void {} stop(): void {} abort(): void {} };
 startPage(document.getElementById('root')!, {
-  fetch: (async (url: string) => new Response(JSON.stringify(answer(url)), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch,
+  fetch: (async (url: string, init?: RequestInit) => new Response(JSON.stringify(answer(url, typeof init?.body === 'string' ? JSON.parse(init.body) : {})), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch,
   linkKinds: LINK_KINDS, EventSource: Source as unknown as typeof EventSource, now: Date.now, reload: () => {},
 });

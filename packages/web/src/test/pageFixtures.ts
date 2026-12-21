@@ -24,7 +24,7 @@ import type { CardActions } from '../conversation/questionCard.js';
 import { HARNESS_SETTINGS } from '../settings/test/harnessSettings.js';
 import { questionLedger, questionsProjection } from '@volant/shared/conversation/questions';
 import type { CarriedQuestion, LedgerItem } from '@volant/shared/conversation/questions';
-import type { ItemView, MessageView, ReplyView, StateView } from '@volant/shared/routes/conversationRoutes';
+import type { ChapterView, ItemView, MessageView, ReplyView, StateView, TurnView } from '@volant/shared/routes/conversationRoutes';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { CardDraft, QuestionsView, StoredAnswer } from '@volant/shared/routes/questionRoutes';
 import type { FormField, PageAction, PageForm } from '@volant/shared/routes/workItemActionRoutes';
@@ -79,6 +79,30 @@ export const message = (id: string, ord: number, { answers, ...patch }: Partial<
 /** The server's answer to `send`: the message it stored, open until its typing settles. */
 export const sendAnswer = (id: string, patch: Partial<MessageView> = {}): { message: MessageView } => ({ message: message(id, 100, { provisional: true, delivery: 'open', ...patch }) });
 export const reply = (id: string, ord: number, patch: Partial<ReplyView> = {}): ReplyView => ({ type: 'reply', id, sessionId: 's', at: 1_000 + ord, ord, provisional: false, kind: 'reply', answers: null, opening: `reply ${id}`, withdrawn: false, unread: false, primaryResponse: null, ...patch });
+/** A turn's chapter as the server sends it (`turnChapters`): its marker's, with `count` calls over a minute from `from`; an update with none is plain. */
+const chapterOf = (id: string, marker: ChapterView['marker'], count: number, from: number): ChapterView => ({ id, marker, count, from, to: from + 60_000, ...(count === 0 ? { plain: true as const } : {}) });
+/** A turn's Start chapter: its calls before its first update or stage report. */
+export const startChapter = (turnId: string, count: number, from = 1_000): ChapterView => chapterOf(`chapter:${turnId}:start`, { kind: 'start' }, count, from);
+/** An update's chapter: the reply `replyId` and the calls after it. */
+export const updateChapter = (replyId: string, count: number, from = 1_000): ChapterView => chapterOf(`chapter:${replyId}`, { kind: 'update', replyId }, count, from);
+/** A stage report's chapter: its headline and the calls after it. */
+export const stageChapter = (stateId: string, headline: string, count: number, from = 1_000): ChapterView => chapterOf(`chapter:${stateId}`, { kind: 'stage', stateId, headline }, count, from);
+/** A display turn of the message `messageId` with its chapters, finished unless `patch` says otherwise; its totals follow its chapters. */
+export const turnView = (messageId: string, chapters: ChapterView[], patch: Partial<TurnView> = {}): TurnView => ({
+  id: messageId,
+  messageId,
+  chapters,
+  totals: {
+    updates: chapters.filter((chapter) => chapter.marker.kind === 'update').length,
+    stages: chapters.filter((chapter) => chapter.marker.kind === 'stage').length,
+    calls: chapters.reduce((sum, chapter) => sum + chapter.count, 0),
+    from: 1_000,
+    to: 1_000 + 32 * 60_000,
+  },
+  finished: true,
+  finalReplyId: null,
+  ...patch,
+});
 /**
  * A session's questions as the server sends them for its items: the ledger over them, with the dismissed keys and the questions carried past
  * retention given, and the drafts given.
@@ -142,7 +166,7 @@ export const timelineUi = (): TimelineUi => ({ open: new Set(), owner: null, car
 export const timelineOf = (state: Shown, ui: TimelineUi, now = Date.now()) =>
   h(MarkdownLinksContext.Provider, { value: markdownHandlers() }, renderTimeline({ ...state, ...ui, asker: askerOf(state.header, state.session), drafting: false, now }, timelineHandlers(), cardHandlers()));
 /** Timeline handlers that do nothing. */
-export const timelineHandlers = (): TimelineActions => ({ resend: vi.fn(), copyReply: vi.fn(), openReply: vi.fn(), closeReply: vi.fn(), earlier: vi.fn(), promptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn(), answerPermission: vi.fn(async () => null), answerServerRequest: vi.fn(async () => null), openConsole: null, openArtifact: vi.fn(), openSession: vi.fn(), copyText: vi.fn() });
+export const timelineHandlers = (): TimelineActions => ({ resend: vi.fn(), copyReply: vi.fn(), openReply: vi.fn(), closeReply: vi.fn(), earlier: vi.fn(), toolCalls: vi.fn(async () => null), promptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn(), answerPermission: vi.fn(async () => null), answerServerRequest: vi.fn(async () => null), openConsole: null, openArtifact: vi.fn(), openSession: vi.fn(), copyText: vi.fn() });
 /** Markdown link handlers that open nothing, leaving web links to the browser. */
 export const markdownHandlers = (): MarkdownLinks => ({ openFile: vi.fn(), openWorktreeFile: vi.fn(), openArtifact: vi.fn(), openWebLink: vi.fn(() => false), openPicture: vi.fn() });
 /** Question card handlers that do nothing. */

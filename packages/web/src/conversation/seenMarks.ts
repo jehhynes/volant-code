@@ -53,9 +53,9 @@ export function seenMarks(session: Pick<SessionSlice, 'scope' | 'session'>, conn
         const box = pane.getBoundingClientRect();
 
         return [...pane.querySelectorAll<HTMLElement>('[data-unread]')].filter((element) => {
-          // A reply in a closed group is not drawn, though a browser may still give it a box; its group's line stands for it, and only while
-          // the group is closed. The fold's own state decides, since the operator opens and closes it without a redraw.
-          if (element.closest('details:not([open])') !== null || element.querySelector(':scope > details.updates-fold[open]') !== null) {
+          // An update in a closed turn fold is not drawn, though a browser may still give it a box; the turn's line stands for it, and only
+          // while the fold is closed. The fold's own state decides, since the operator opens and closes it without a redraw.
+          if (element.closest('details:not([open])') !== null || element.querySelector(':scope > details.turn-fold[open]') !== null) {
             return false;
           }
 
@@ -65,7 +65,7 @@ export function seenMarks(session: Pick<SessionSlice, 'scope' | 'session'>, conn
           return box.height === 0 || (inView > 0 && inView >= Math.min(rect.height, box.height) / 2);
         });
       })
-      // A closed group of progress replies names every unread reply it holds.
+      // A closed turn fold names every unread update it hides.
       .flatMap((element) => element.dataset['unread']!.split(' '))
       .filter((id, index, ids) => !reported.has(id) && ids.indexOf(id) === index);
     const now = ports.now();

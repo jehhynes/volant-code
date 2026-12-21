@@ -29,6 +29,7 @@ import { dictationRecognition, onIos } from '../conversation/dictation.js';
 import { pageVoice } from '../conversation/pageVoice.js';
 import { pageErrors } from './pageErrors.js';
 import { earlierItems } from '../conversation/earlierItems.js';
+import { toolCalls } from '../conversation/toolCalls.js';
 import { holdToTalk, PORTRAIT_QUERY, TOUCH_QUERY } from '../conversation/holdToTalk.js';
 import { cardsSending, interactions } from '../conversation/interactions.js';
 import { replyFades } from '../conversation/replyFades.js';
@@ -392,10 +393,11 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
    * address names and gives its part of the address, and shows and closes its tabs with close marks; given what each reads from the page.
    */
   const conversationKind: TabKind = newConversationKind(tabs, (props) => h(conversation.Pane, props));
-  // Show earlier messages (earlierItems.ts), the conversation's card links (cardLinks.ts) and the composer (composerFeature.tsx): the shown work
-  // item's draft, its files, dictation and Send; it follows the session shown and the connection itself and ends with the page. Before the
-  // Changes and Files tabs, whose Quote fills it.
+  // Show earlier messages (earlierItems.ts), a chapter's tool calls (toolCalls.ts), the conversation's card links (cardLinks.ts) and the
+  // composer (composerFeature.tsx): the shown work item's draft, its files, dictation and Send; it follows the session shown and the connection
+  // itself and ends with the page. Before the Changes and Files tabs, whose Quote fills it.
   const earlier = earlierItems(callRoute, link, session);
+  const calls = toolCalls(callRoute, link, session);
   const cards = cardLinks(store, panel, session, link, tabs, earlier);
   // The page's three mics (pageVoice.ts): one recognition at a time, on iPhone and iPad with the microphone held open between dictations, and
   // each end in the server log. The page's log lines, its errors' too (pageErrors.ts), go to its own environment, whichever is shown.
@@ -1023,7 +1025,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // What the Agent tab's timeline draws, and its folds (timelineView.ts).
   const timeline = timelineView(
     { store, signal, now: () => deps.now(), panel },
-    { session, connection: link, settings: settingsShown, list: listed, asked, console: { shows: consoles.available, open: consoles.open }, composer, cards, earlier, documents, dictation: cardMic,
+    { session, connection: link, settings: settingsShown, list: listed, asked, console: { shows: consoles.available, open: consoles.open }, composer, cards, earlier, calls, documents, dictation: cardMic,
       // A message's sender: a session of the shown work item shows in place, another work item's is selected.
       sessions: { open: (workItemId, sessionId) => void (session.get().scope?.workItemId === workItemId ? selecting.openSession(workItemId, sessionId) : selecting.select(workItemId, sessionId)) },
       // The background row opens the session dropdown, where the subagents are.

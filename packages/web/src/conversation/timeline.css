@@ -7,13 +7,13 @@
    the scroller's padding (--vc-text-pad) and cards reach across it. */
 .timeline, .still-open, .request, .earlier-items, .pane-box > p.notice { --vc-column: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad)); --vc-text-pad: max(0px, var(--vc-scroll-pad) - var(--vc-composer-pad)); box-sizing: border-box; width: var(--vc-column); max-width: none; margin-left: calc((100% - var(--vc-column)) / 2); margin-right: calc((100% - var(--vc-column)) / 2); }
 .timeline, .still-open, .pane-box > p.notice { padding: 0 var(--vc-text-pad); }
-/* The gap above an item (--vc-row-gap): 12 px, 24 px where a turn or a day starts, 2 px inside a run of progress replies or session
+/* The gap above an item (--vc-row-gap): 12 px, 24 px where a turn or a day starts, 2 px inside a run of progress replies, turn folds or session
    messages. */
 .timeline { list-style: none; margin-top: 0; margin-bottom: 0;
   & > li { --vc-row-gap: var(--vc-gap-section); position: relative; padding-top: var(--vc-row-gap); list-style: none;
     &:is(.message, .day, .continued) { --vc-row-gap: var(--vc-gap-turn); }
     &.message + .message { --vc-row-gap: var(--vc-gap-stack); }
-    &:is(.aside, .from-session, .updates) + :is(.aside, .from-session, .updates) { --vc-row-gap: var(--vc-gap-tight); }
+    &:is(.aside, .from-session, .turn, .stage-line) + :is(.aside, .from-session, .turn, .stage-line) { --vc-row-gap: var(--vc-gap-tight); }
     &:first-child { --vc-row-gap: 0px; }
   }
 }
@@ -156,11 +156,37 @@
 }
 .fold[open] > summary .fold-chevron { transform: rotate(90deg); }
 .questions-fold > summary { min-height: var(--vc-target, auto); }
-/* A group of progress replies (timeline.tsx UpdateGroupRow): its line, as tall as a session message's, then the replies under its label. */
-.updates-fold > summary { min-height: var(--vc-target, var(--vc-choice-height)); }
-.updates-items { margin: 0; padding: 0 0 0 calc(var(--vc-icon) + var(--vc-gap-icon)); list-style: none;
+/* A turn's fold (timeline.tsx TurnFoldRow): its line, as tall as a session message's and in the text's color, then its chapters under its
+   label: each update, or a stage report's line, then its calls line. A calls line opens to its calls, one muted line each in the code font,
+   cut with an ellipsis. */
+:is(.turn-fold, .calls-fold) > summary { min-height: var(--vc-target, var(--vc-choice-height)); }
+.turn > .fold > summary { color: var(--vc-foreground); }
+.turn-label, .calls-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turn-chapters { margin: 0; padding: 0 0 0 calc(var(--vc-icon) + var(--vc-gap-icon)); list-style: none;
   & > li { position: relative; padding-top: var(--vc-gap-tight); list-style: none; }
+  /* An update that heads calls sits as close above its calls line as a stage line does. Its meta line, while it shows only on hover and has
+     no Show less, keeps its room at the end of that calls line's row, as a session message's time sits on its folded line, so hovering moves
+     nothing; a click beside its Copy still opens the calls line. */
+  & > li.aside:has(+ .chapter-calls) {
+    & > .body > :first-child { margin-top: 0; }
+    & > .body > :last-child { margin-bottom: 0; }
+    & > .meta.hover-meta:not(:has(> .reply-toggle[aria-expanded="true"])) { position: absolute; top: calc(100% + var(--vc-gap-tight)); right: 0; min-height: var(--vc-target, var(--vc-choice-height)); pointer-events: none;
+      & .copy { pointer-events: auto; }
+    }
+  }
 }
+/* A stage report heading a chapter: a muted Stage badge, then its headline. */
+.stage-line { display: flex; align-items: center; gap: var(--vc-space); color: var(--vc-muted); font-size: var(--vc-em-detail); }
+.stage-mark { flex: none; padding: 0 var(--vc-space); border: 1px solid currentColor; border-radius: var(--vc-radius-control); font-size: var(--vc-text-badge); letter-spacing: 0.05em; text-transform: uppercase; }
+.calls-body { padding: 0 0 var(--vc-space) calc(var(--vc-icon) + var(--vc-gap-icon)); color: var(--vc-muted); font-size: var(--vc-em-meta); }
+.calls { margin: 0; padding: 0; list-style: none; }
+.call { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--vc-code-font); }
+.calls-note { margin: 0; }
+.calls-link { min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; text-align: left; cursor: pointer;
+  @media (hover: hover) { &:hover { text-decoration: underline; } }
+  &:focus-visible { outline: 1px solid var(--vc-focus); }
+}
+.calls-earlier { display: block; }
 /* Show earlier messages: a link at the column's left edge, its chevron pointing up to where they come. */
 .earlier-items { display: flex; align-items: center; gap: var(--vc-gap-icon); margin-top: 0; margin-bottom: var(--vc-gap-stack); border: none; background: transparent; color: var(--vc-link); padding: 0 var(--vc-text-pad); font: inherit; font-size: var(--vc-em-detail); text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
   & .codicon { flex: none; color: var(--vc-muted); font-size: var(--vc-icon); }

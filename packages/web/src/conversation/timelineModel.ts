@@ -1,8 +1,7 @@
-import type { ItemView, ReplyView } from '@volant/shared/routes/conversationRoutes';
+import type { ChapterView, ItemView, ReplyView, TurnView } from '@volant/shared/routes/conversationRoutes';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { CurrentSpan, ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
-import { questionLines, withdrawals } from '@volant/shared/conversation/questions';
 
 /**
  * When the shown session was its work item's session, which bounds the artifacts its timeline shows; null, for no bound, when the page shows no
@@ -20,6 +19,9 @@ export function shownSpans(state: { readonly scope: ScopeView | null }): readonl
 
   return spans ?? null;
 }
+
+/** Where an artifact shows: the later of its last write and its latest announcement. */
+const placedAt = (artifact: ArtifactView): number => Math.max(artifact.updatedAt, artifact.announcedAt ?? 0);
 
 /** A row of the timeline: a message, a reply, or an artifact where it was last written. */
 export type Entry = { type: 'message'; item: Extract<ItemView, { type: 'message' }> } | { type: 'reply'; item: ReplyView } | { type: 'artifact'; artifact: ArtifactView };
@@ -40,7 +42,6 @@ export function timeline(items: readonly ItemView[], artifacts: readonly Artifac
     }
   }
 
-  const placedAt = (artifact: ArtifactView): number => Math.max(artifact.updatedAt, artifact.announcedAt ?? 0);
   const atOf = (entry: Entry): number => (entry.type === 'artifact' ? placedAt(entry.artifact) : entry.item.at);
   // Taken before empty replies are left out, so an artifact that an empty first reply announced still shows.
   const first = items.find((item) => !item.withdrawn);
@@ -61,56 +62,130 @@ export function timeline(items: readonly ItemView[], artifacts: readonly Artifac
   return entries;
 }
 
-/** A run of progress replies the timeline folds into one group: the entries from `start` up to `end`, which it hides until opened. */
-export interface UpdateGroup {
-  readonly start: number;
-  readonly end: number;
-  /** The hidden replies' IDs, in order. */
-  readonly ids: readonly string[];
-  /** Whether the run's newest progress reply stays shown after the group, as the agent's latest message. */
-  readonly earlier: boolean;
-}
-
-/** A group forms only where it hides at least this many progress replies. */
-const GROUP_MIN = 2;
+/** Each final reply written as an aside, drawn as a reply; kept by item so a redraw passes the same one. */
+const promoted = new WeakMap<ReplyView, ReplyView>();
 
 /**
- * The groups of progress replies (operator decision 2026-12-19): each run of consecutive progress replies folds into one group, so a turn's
- * string of updates takes one line. A run is whatever progress replies follow one another in `entries`, wherever it starts: a message, a
- * message from another session, a reply, a note, an artifact, or a progress reply that asks or withdraws a question ends it and is never
- * hidden, except in a child's conversation (`child`), which has no cards. While the run's newest is the agent's latest message, with no reply or progress reply after it, that one stays shown and the group
- * holds the earlier ones; a later reply folds it in. A run that would hide fewer than two forms no group.
+ * `entries` with each turn's final reply at full weight, also one the session wrote as an aside, such as its last text before only reporting
+ * calls, so it draws as a reply and counts as the newest.
  */
-export function updateGroups(entries: readonly Entry[], child = false): UpdateGroup[] {
-  const asks = (text: string): boolean => !child && (questionLines(text) !== null || withdrawals(text).length > 0);
-  const update = (entry: Entry | undefined): entry is Extract<Entry, { type: 'reply' }> => entry?.type === 'reply' && entry.item.kind === 'aside' && !asks(entry.item.opening);
-  // The agent's latest message: its last reply or progress reply.
-  let latest = entries.length - 1;
+export function withFinalReplies(entries: readonly Entry[], turns: readonly TurnView[]): Entry[] {
+  const finals = new Set(turns.flatMap((turn) => (turn.finalReplyId === null ? [] : [turn.finalReplyId])));
 
-  while (latest >= 0 && !(entries[latest]!.type === 'reply' && (entries[latest] as Extract<Entry, { type: 'reply' }>).item.kind !== 'note')) latest--;
+  return entries.map((entry) => {
+    if (entry.type !== 'reply' || entry.item.kind !== 'aside' || !finals.has(entry.item.id)) return entry;
+    const item = promoted.get(entry.item) ?? { ...entry.item, kind: 'reply' as const };
 
-  const groups: UpdateGroup[] = [];
+    promoted.set(entry.item, item);
+    return { type: 'reply', item };
+  });
+}
 
-  for (let start = 0; start < entries.length; start++) {
-    if (!update(entries[start])) {
-      continue;
-    }
+/**
+ * A turn's fold (operator decisions 2026-12-20): a finished turn's chapters, or a running turn's before its newest; `calls` when its only
+ * chapter is Start, so its line is that chapter's calls line. `newest` holds a running turn's newest stage report, and the update right before
+ * it, which show under the fold; a newest update shows in its own place. `updates` holds the replies of the updates in the fold and in
+ * `newest` that the page holds, by ID.
+ */
+export interface TurnFold {
+  readonly turn: TurnView;
+  readonly kind: 'chapters' | 'calls';
+  readonly chapters: readonly ChapterView[];
+  readonly newest: readonly ChapterView[];
+  readonly updates: Map<string, ReplyView>;
+}
 
-    let after = start;
+/** A row of the timeline as drawn: an entry, or a turn's fold, which holds its turn's updates. */
+export type Row = { type: 'entry'; entry: Entry } | { type: 'turn'; fold: TurnFold };
 
-    while (update(entries[after])) after++;
+/** A turn's fold, or null for a turn with nothing to fold: no chapters, or a running turn whose one chapter is an update. */
+function foldOf(turn: TurnView): TurnFold | null {
+  const chapters = turn.chapters;
+  const onlyStart = chapters.length === 1 && chapters[0]!.marker.kind === 'start';
 
-    const earlier = after - 1 === latest;
-    const end = earlier ? after - 1 : after;
-
-    if (end - start >= GROUP_MIN) {
-      groups.push({ start, end, ids: entries.slice(start, end).map((entry) => (entry as Extract<Entry, { type: 'reply' }>).item.id), earlier });
-    }
-
-    start = after - 1;
+  if (chapters.length === 0) {
+    return null;
   }
 
-  return groups;
+  if (onlyStart || turn.finished) {
+    return { turn, kind: onlyStart ? 'calls' : 'chapters', chapters, newest: [], updates: new Map() };
+  }
+
+  const last = chapters.length - 1;
+  const from = chapters[last]!.marker.kind === 'stage' && chapters[last - 1]?.marker.kind === 'update' ? last - 1 : last;
+  const newest = chapters[last]!.marker.kind === 'stage' ? chapters.slice(from) : [];
+
+  // A running turn's newest update shows in its own place, so with no chapter before it there is nothing to fold or draw.
+  return from === 0 && newest.length === 0 ? null : { turn, kind: 'chapters', chapters: chapters.slice(0, from), newest, updates: new Map() };
+}
+
+/**
+ * The timeline's rows with each turn folded (`turnChapters`): a turn's fold right after its message, or, for a turn whose message is on an
+ * earlier page, before its first entry here; the updates in a fold leave the rows. A running turn's newest update keeps its place, and its
+ * other rows, such as its final reply, questions, notes and artifacts, follow the fold in their order. A turn the server sent no chapters
+ * for folds nothing, and a message it sent no turn for, as one just sent or unconfirmed, stays in the turn before it.
+ */
+export function turnRows(entries: readonly Entry[], turns: readonly TurnView[]): Row[] {
+  const messages = new Set(entries.flatMap((entry) => (entry.type === 'message' ? [entry.item.id] : [])));
+  const byMessage = new Map(turns.flatMap((turn) => (turn.messageId === null ? [] : [[turn.messageId, turn] as const])));
+  // The turn of the entries before the first message here: the one that names one of them, else the latest to start by the first of them
+  // whose message is not here, so a turn older than the page never takes their place.
+  const firstMessage = entries.findIndex((entry) => entry.type === 'message');
+  const before = firstMessage === -1 ? entries : entries.slice(0, firstMessage);
+  const claims = (turn: TurnView, id: string): boolean => turn.finalReplyId === id || turn.chapters.some((chapter) => chapter.marker.kind === 'update' && chapter.marker.replyId === id);
+  const named = before.flatMap((entry) => (entry.type === 'reply' ? turns.filter((turn) => claims(turn, entry.item.id)) : []))[0];
+  const firstAt = before[0] === undefined ? null : before[0].type === 'artifact' ? placedAt(before[0].artifact) : before[0].item.at;
+  const started = (turn: TurnView): boolean => (turn.messageId === null || !messages.has(turn.messageId)) && firstAt !== null && turn.totals.from <= firstAt;
+  const leading = named ?? turns.filter(started).reduce<TurnView | null>((latest, turn) => (latest === null || turn.totals.from >= latest.totals.from ? turn : latest), null);
+  const rows: Row[] = [];
+  // The fold of the turn the walk is in, the updates it hides, and whether it still has to be placed.
+  let shown: { fold: TurnFold | null; hidden: Set<string>; placed: boolean } = { fold: null, hidden: new Set(), placed: true };
+  const enter = (turn: TurnView | null): typeof shown => {
+    const fold = turn === null ? null : foldOf(turn);
+
+    return { fold, hidden: new Set([...(fold?.chapters ?? []), ...(fold?.newest ?? [])].flatMap((chapter) => (chapter.marker.kind === 'update' ? [chapter.marker.replyId] : []))), placed: fold === null };
+  };
+  const place = (): void => {
+    if (!shown.placed && shown.fold !== null) {
+      rows.push({ type: 'turn', fold: shown.fold });
+      shown.placed = true;
+    }
+  };
+
+  shown = enter(leading);
+
+  for (const entry of entries) {
+    if (entry.type === 'message') {
+      rows.push({ type: 'entry', entry });
+      // A message with no turn of its own, such as an unconfirmed one, is part of the turn it was sent in, as the server counts it.
+      const own = byMessage.get(entry.item.id);
+
+      if (own !== undefined) shown = enter(own);
+    }
+
+    place();
+
+    if (entry.type === 'reply' && shown.hidden.has(entry.item.id)) {
+      shown.fold?.updates.set(entry.item.id, entry.item);
+    } else if (entry.type !== 'message') {
+      rows.push({ type: 'entry', entry });
+    }
+  }
+
+  return rows;
+}
+
+/** How long a turn or chapter worked: "45s", "12m", "1h 5m". */
+export function workedFor(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  const minutes = Math.round(seconds / 60);
+
+  return seconds < 60 ? `${seconds}s` : minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+/** "1 tool call", "12 tool calls". */
+export function counted(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Store } from '../../shell/store.js';
 import { sessionSlice } from '../sessionSlice.js';
-import { message, questionsOf, reply, session, scope } from '../../test/pageFixtures.js';
+import { message, questionsOf, reply, session, scope, startChapter, turnView, updateChapter } from '../../test/pageFixtures.js';
 
 describe('the session slice', () => {
   it('orders items by transcript place, drops not-sent messages, and starts from empty at hello', () => {
@@ -25,6 +25,32 @@ describe('the session slice', () => {
     expect(shown.get().more).toBe(false);
     shown.apply({ type: 'hello', scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     expect(shown.get()).toMatchObject({ scope: null, items: [] });
+  });
+
+  it("takes a turn's chapters from hello, each turn-chapters event of the session shown, replacing a turn's by its ID, and each earlier page's older turns", () => {
+    const shown = sessionSlice(new Store());
+    const ids = () => shown.get().chapters.map((turn) => `${turn.id}:${turn.totals.calls}`);
+
+    shown.apply({ type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items: [message('m1', 1), reply('a1', 2, { kind: 'aside' })], chapters: [turnView('m1', [startChapter('m1', 2)], { finished: false })], more: true, state: null, artifacts: [] });
+    expect(ids()).toEqual(['m1:2']);
+    // The running turn grew and a new turn came; neither reaches the items.
+    const items = shown.items();
+
+    const m2 = turnView('m2', [startChapter('m2', 1)], { finished: false });
+    // A turn older than the page's first item, which the server sends as it never sent it to this page, is not the page's.
+    const older = turnView('m0', [startChapter('m0', 4)]);
+
+    shown.apply({ type: 'turn-chapters', sessionId: 's', turns: [older, turnView('m1', [startChapter('m1', 2), updateChapter('a1', 3)]), { ...m2, totals: { ...m2.totals, from: 1_003 } }] });
+    expect(ids()).toEqual(['m1:5', 'm2:1']);
+    expect(shown.items()).toBe(items);
+    // One sent for a session the page no longer shows changes nothing.
+    shown.apply({ type: 'turn-chapters', sessionId: 'other', turns: [turnView('m1', [])] });
+    expect(ids()).toEqual(['m1:5', 'm2:1']);
+    // An earlier page's turns come first; one the page holds stays as the stream sent it, as a page read before the turn ended may hold less.
+    shown.earlier([message('m0', -1), message('m1', 1)], false, [turnView('m0', [startChapter('m0', 4)]), turnView('m1', [], { finished: false })]);
+    expect(ids()).toEqual(['m0:4', 'm1:5', 'm2:1']);
+    shown.apply({ type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
+    expect(ids()).toEqual([]);
   });
 
   it("keeps a card and an answer's link the server no longer sends for items the page still shows, as retention deleted them on the server", () => {
