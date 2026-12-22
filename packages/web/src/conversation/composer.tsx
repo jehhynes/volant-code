@@ -10,6 +10,7 @@ import { ModelPicker } from '../models/modelPicker.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { SubagentMark } from '../shell/childSessionMark.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
+import { MenuButton, MenuRow } from '../shell/menu.js';
 import { AttachedFiles } from './attachments.js';
 import type { Attached } from './attachments.js';
 import { QuestionsChip } from './cardLinks.js';
@@ -51,7 +52,7 @@ export interface ComposerView {
   disabled: boolean;
   /** While a message is on its way, the box is read-only until the server answers. */
   readOnly: boolean;
-  /** Whether the + button takes files: a session the composer can talk to. */
+  /** Whether the attach button takes files: a session the composer can talk to. */
   attach: boolean;
   /** Whether Send, or Stop, takes a press. */
   send: boolean;
@@ -92,7 +93,9 @@ export interface ComposerActions {
   send(): void;
   /** Stop: interrupts the session's turn. */
   stop(): void;
-  /** The + button: opens the browser's file picker while the composer takes files. */
+  /** Attaches the images the clipboard holds. */
+  pasteImage(): void;
+  /** Opens the browser's file picker while the composer takes files. */
   pick(picker: HTMLInputElement): void;
   attach(files: readonly File[]): void;
   remove(id: number): void;
@@ -229,10 +232,15 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
         <Box view={view} />
         <div class="composer-footer">
           <div class="composer-controls">
-            {/* The + button opens the browser's file picker, which a phone offers its camera and photos in too. */}
-            <button class="composer-tool attach" type="button" data-tip="Attach files…" aria-label="Attach files" disabled={!view.attach} onClick={() => actions.pick(picker.current!)}>
-              <span class="codicon codicon-attach" aria-hidden="true"></span>
-            </button>
+            <MenuButton as="span" anchor="menu-anchor attach-anchor" class="composer-tool attach" name="Attach files" title="Attach files…" icon="attach" disabled={!view.attach} menu="">
+              {(close) => (
+                <>
+                  <MenuRow action="attach-paste" icon="clippy" label="Paste from clipboard" onClick={() => (close(true), actions.pasteImage())} />
+                  {/* The browser's file picker, which a phone offers its camera and photos in too. */}
+                  <MenuRow action="attach-pick" icon="folder-opened" label="Choose files…" onClick={() => (close(true), actions.pick(picker.current!))} />
+                </>
+              )}
+            </MenuButton>
             <input
               ref={picker}
               class="attach-input"

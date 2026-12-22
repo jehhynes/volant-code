@@ -1806,17 +1806,21 @@ describe('attaching files from the composer', () => {
     close();
   });
 
-  it('puts + left of /, sends picked files to the server as chips, and sends their paths as mentions after the text once all have arrived', async () => {
+  it('opens a menu whose Choose files… opens the file picker, sends picked files to the server as chips, and sends their paths as mentions after the text once all have arrived', async () => {
     const { fetch, waiting: uploads } = heldFetch();
     const { host: composer, box: input, send: button, sends, close } = start({}, { fetch, hold: null });
     const send = button();
 
-    expect([...composer.querySelectorAll('.composer-controls > button')].map((button) => button.getAttribute('aria-label'))).toEqual(['Attach files']);
+    expect([...composer.querySelectorAll('.composer-controls > .attach-anchor > button')].map((button) => button.getAttribute('aria-label'))).toEqual(['Attach files']);
 
     const opened = vi.spyOn(composer.querySelector<HTMLInputElement>('input.attach-input')!, 'click').mockImplementation(() => {});
 
-    composer.querySelector<HTMLButtonElement>('button.attach')!.click();
+    act(() => composer.querySelector<HTMLButtonElement>('button.attach')!.click());
+    expect([...composer.querySelectorAll('.attach-anchor [role="menuitem"]')].map((row) => row.textContent)).toEqual(['Paste from clipboard', 'Choose files…']);
+    expect(opened).not.toHaveBeenCalled();
+    act(() => composer.querySelector<HTMLElement>('[data-action="attach-pick"]')!.click());
     expect(opened).toHaveBeenCalledTimes(1);
+    expect(composer.querySelector('.attach-anchor [role="menu"]')).toBeNull();
 
     const notes = new File(['hello'], 'notes one.txt', { type: 'text/plain' });
     const picture = new File([new Uint8Array([0x89, 0x50])], 'shot.png', { type: 'image/png' });
@@ -1927,6 +1931,54 @@ describe('attaching files from the composer', () => {
     await flush();
     expect(chipNames(second.host)).toEqual([['shot.png', 'codicon codicon-file'], ['notes.txt', 'codicon codicon-file']]);
     second.close();
+  });
+
+  describe('Paste from clipboard', () => {
+    const holding = (read: () => Promise<unknown>) => {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { read } });
+      onTestFinished(() => void Reflect.deleteProperty(navigator, 'clipboard'));
+    };
+    const item = (...types: string[]) => ({ types, getType: async (type: string) => new Blob(['data'], { type }) });
+    const press = async (host: HTMLElement) => {
+      act(() => host.querySelector<HTMLButtonElement>('button.attach')!.click());
+      act(() => host.querySelector<HTMLElement>('[data-action="attach-paste"]')!.click());
+      await flush();
+    };
+
+    it('attaches the image, even beside text', async () => {
+      const { fetch, waiting: uploads } = heldFetch();
+      const { host, error } = start({}, { fetch });
+
+      holding(async () => [item('text/html', 'image/png')]);
+      await press(host);
+      expect(uploads.map((call) => [call.url, call.type])).toEqual([['/v1/conversation/upload?pageKey=pk&scopeGen=3&name=image.png', 'image/png']]);
+      expect(error()).toBeNull();
+    });
+
+    it.each([
+      ['holds only text', async () => [item('text/plain')], 'The clipboard holds no image.'],
+      ['is refused', () => Promise.reject(new DOMException('denied', 'NotAllowedError')), 'Not pasted: the browser did not allow the clipboard.'],
+    ])('says why when the clipboard %s', async (_case, read, said) => {
+      const { fetch, waiting: uploads } = heldFetch();
+      const { host, error } = start({}, { fetch });
+
+      holding(read);
+      await press(host);
+      expect([error(), uploads]).toEqual([said, []]);
+    });
+
+    it('attaches nothing once another work item shows', async () => {
+      const { fetch, waiting: uploads } = heldFetch();
+      const { host, page, error } = start({}, { fetch });
+      let give = (_items: unknown[]): void => {};
+
+      holding(() => new Promise((resolve) => (give = resolve)));
+      await press(host);
+      page.show({ scope: { ...scope, workItemId: 2 } });
+      give([item('image/png')]);
+      await flush();
+      expect([error(), uploads]).toEqual(['Not pasted: another message shows now.', []]);
+    });
   });
 
   it('attaches files pasted without text and dropped from the computer, and none for a session the page cannot talk to', async () => {

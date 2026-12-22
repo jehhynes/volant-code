@@ -207,6 +207,7 @@
 .attachment-remove { display: flex; flex: none; align-items: center; justify-content: center; width: var(--vc-target-small, calc(var(--vc-space) * 5.5)); height: var(--vc-target-small, calc(var(--vc-space) * 5.5)); padding: 0; border: none; border-radius: calc(var(--vc-roundness) * 0.75); background: transparent; color: inherit; cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
+.attach-anchor { flex: none; }
 .attach-input { display: none; }
 .composer-menu { position: absolute; z-index: var(--vc-z-bar-menu); left: -1px; right: -1px; bottom: 100%; margin-bottom: calc(var(--vc-space) * 2); max-height: min(300px, 50vh); padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover);
   &[hidden] { display: none; }

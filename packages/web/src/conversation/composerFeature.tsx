@@ -23,6 +23,7 @@ import { soon } from '../shell/soon.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
+import { clipboardImages } from '../shell/clipboard.js';
 import { clearToast, showToast } from '../shell/toast.js';
 import type { Pool } from '../tabs/linksFeature.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
@@ -716,6 +717,22 @@ export function composerFeature(
 
     draw();
   };
+  /** Attaches the clipboard's images, unless the composer shows another message by the time the browser gives them, as after its permission prompt. */
+  const pasteImage = async (): Promise<void> => {
+    const destination = (): string => JSON.stringify([connection.key(), shown(), kinds.get()?.target ?? null]);
+    const from = destination();
+    const images = await clipboardImages();
+
+    if (images === null) {
+      showError('Not pasted: the browser did not allow the clipboard.');
+    } else if (images.length === 0) {
+      showError('The clipboard holds no image.');
+    } else if (destination() !== from) {
+      showError('Not pasted: another message shows now.');
+    } else {
+      attach(images);
+    }
+  };
   /**
    * Whether no conversation shows, so neither does the composer: a pool ticket, or, while dictation is off, another tab where the tabs fold
    * into the conversation's, or the maximized column over the conversation; a work item being opened opens on the Agent tab there, so its
@@ -1363,6 +1380,7 @@ export function composerFeature(
     },
     send: () => void submit(true),
     stop: () => void stop(),
+    pasteImage: () => void pasteImage(),
     pick: (picker) => {
       if (canAttach()) {
         picker.click();
