@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
+import type { SessionEntry, WorkItemEntry } from '@volant/shared/routes/selectionRoutes';
 import type { SubagentView } from '@volant/shared/routes/subagentRoutes';
 import { HeaderActionsContext, renderHeader } from '../header.js';
 import { renderSubagentNote } from '../composer.js';
@@ -46,7 +47,7 @@ const workItem = {
   ],
 };
 
-function drawn(menu: SubagentMenu | null = { lists: LISTS, shown: null }) {
+function drawn(menu: SubagentMenu | null = { lists: LISTS, shown: null }, entry: Partial<WorkItemEntry> = workItem) {
   const host = document.createElement('div');
   const actions = {
     back: () => {},
@@ -56,16 +57,18 @@ function drawn(menu: SubagentMenu | null = { lists: LISTS, shown: null }) {
     readSubagents: vi.fn(),
     openSubagent: vi.fn(),
   } satisfies HeaderActions;
-  const state: HeaderShown = { header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES }, scope: { ...scope, workItem, sessionId: 's1' }, session: session({ id: 's1', harness: 'claude', state: 'running' }), ...(menu === null ? {} : { subagents: menu }) };
+  const state: HeaderShown = { header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES }, scope: { ...scope, workItem: { ...scope.workItem!, ...entry }, sessionId: 's1' }, session: session({ id: 's1', harness: 'claude', state: 'running' }), ...(menu === null ? {} : { subagents: menu }) };
 
   document.body.append(host);
   render(inertControls(h(HeaderActionsContext.Provider, { value: actions }, renderHeader(state, NOW))), host);
 
   const open = () => act(() => host.querySelector<HTMLElement>('button.picker')!.click());
   const rows = () => [...host.querySelectorAll<HTMLElement>('.conversation-menu li > .menu-row:first-child')].map((one) => one.querySelector('.title-text, .crumbs')?.textContent);
+  /** Each session's and subagent's mark by its accessible name, with its ring. */
+  const marks = () => [...host.querySelectorAll<HTMLElement>('.conversation-menu .session-ring')].map((one) => [one.getAttribute('aria-label'), one.className.split(' ')[1]]);
   const press = (selector: string) => act(() => host.querySelector<HTMLElement>(selector)!.click());
 
-  return { host, actions, open, rows, press, menu: () => host.querySelector('.conversation-menu') };
+  return { host, actions, open, rows, marks, press, menu: () => host.querySelector('.conversation-menu') };
 }
 
 describe("the session dropdown's subagents", () => {
@@ -75,18 +78,54 @@ describe("the session dropdown's subagents", () => {
     t.open();
     expect(t.actions.readSubagents).toHaveBeenCalledOnce();
     expect(t.menu()!.classList.contains('levels')).toBe(true);
-    expect(t.rows()).toEqual(['Plan it', 'Reviewer', 'a1 agent', '2 finished earlier', 'Earlier', 'New session in this work item…']);
+    expect(t.rows()).toEqual(['Plan it', 'Reviewer', 'a1 agent', 'Show 2 earlier subagents', 'Earlier', 'New session in this work item…']);
     expect(t.host.querySelector('.sub-failed')!.textContent).toBe('Codex has no rollout of thread t0.');
 
     // Counts: the session's six, two running; a1's three under it, one running; the child session's one.
     expect([...t.host.querySelectorAll('.sub-count')].map((one) => [one.textContent, one.classList.contains('sub-live')])).toEqual([
-      ['2 / 6', true],
-      ['1', false],
-      ['1 / 3', true],
+      ['2 of 6 running', true],
+      ['1 subagent', false],
+      ['1 of 3 running', true],
+    ]);
+    // A subagent's row says it is one, before its task; a session's does not.
+    expect([...t.host.querySelectorAll('.row-text > .row-note')].map((one) => one.textContent)).toEqual(['Current session', 'Idle', 'Subagent · task a1', 'Ended']);
+    // Each row's one mark says its harness and state, a subagent's its session's harness.
+    expect(t.marks()).toEqual([
+      ['Claude · Working', 'ring-working'],
+      ['Codex · Idle', 'ring-idle'],
+      ['Claude · Working', 'ring-working'],
+      ['Codex · Ended', 'ring-over'],
     ]);
 
     t.press('[data-action="unfold-subagents"]');
-    expect(t.rows()).toEqual(['Plan it', 'Reviewer', 'a1 agent', '2 finished earlier', 'o1 agent', 'o2 agent', 'Earlier', 'New session in this work item…']);
+    expect(t.rows()).toEqual(['Plan it', 'Reviewer', 'a1 agent', 'Hide 2 earlier subagents', 'o1 agent', 'o2 agent', 'Earlier', 'New session in this work item…']);
+  });
+
+  it('lists one earlier subagent, and the earlier ones of an opened level with no recent one, without a fold', () => {
+    const old = (id: string) => sub(id, { startedAt: NOW - 40 * 60_000 });
+    const t = drawn({ lists: new Map<string, SubagentList>([['s1', { state: 'ready', subagents: [old('o1')] }], ['c1', { state: 'ready', subagents: [old('k1'), old('k2')] }]]), shown: null });
+
+    t.open();
+    expect(t.rows()).toEqual(['Plan it', 'Reviewer', 'o1 agent', 'Earlier', 'New session in this work item…']);
+    t.press('[data-session="c1"] + .drill-button');
+    expect(t.rows()).toEqual(['All sessions', 'Reviewer', 'k1 agent', 'k2 agent', 'New session in this work item…']);
+  });
+
+  it('says a work item that never started has no session', () => {
+    const { sessionId: _sessionId, harness: _harness, ...unstarted } = workItem;
+    const t = drawn(null, { ...unstarted, sessionId: null, sessions: [] });
+
+    t.open();
+    expect([...t.host.querySelectorAll('.row-text > .row-note')].map((one) => one.textContent)).toEqual(['No session']);
+  });
+
+  it('says a session the page does not show waits on the operator, not on what, and shows a stage in place of the state', () => {
+    const child = (sessionId: string, patch: Partial<SessionEntry>): SessionEntry => ({ sessionId, title: sessionId, state: 'waiting', startedAt: 0, harness: 'codex', parentId: 's1', ...patch });
+    const t = drawn(null, { ...workItem, sessions: [child('c1', {}), child('c2', { state: 'running', stage: 'fixing tests' })] });
+
+    t.open();
+    expect(t.marks().slice(1)).toEqual([['Codex · Waiting on you', 'ring-attention'], ['Codex · Working', 'ring-working']]);
+    expect([...t.host.querySelectorAll('.row-text > .row-note')].map((one) => one.textContent)).toEqual(['Current session', 'Waiting on you', 'fixing tests']);
   });
 
   it('opens a level from a chevron without selecting, any depth at one indent, with a back row whose path leaves its middle out', () => {
@@ -102,7 +141,7 @@ describe("the session dropdown's subagents", () => {
     expect([...t.host.querySelectorAll('.back-row .crumb')].map((one) => one.textContent)).toEqual(['Plan it', '…', 'a2 agent']);
     expect(t.rows().slice(1)).toEqual(['a3 agent', 'a4 agent', 'New session in this work item…']);
     // The level's own row has no indent; each subagent under it one, whatever its depth.
-    expect([...t.host.querySelectorAll('.sub-row')].map((one) => one.querySelectorAll('.child-tree').length)).toEqual([0, 1]);
+    expect([...t.host.querySelectorAll('.sub-row')].map((one) => one.parentElement!.classList.contains('child'))).toEqual([false, true]);
 
     t.press('.back-row');
     expect(t.rows()[1]).toBe('a2 agent');

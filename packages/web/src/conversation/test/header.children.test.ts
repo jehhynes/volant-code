@@ -41,16 +41,16 @@ describe("a child session's header", () => {
   };
   /** The work item's row with its tile, as the list sends it. */
   const tiled = (tile: { icon: Array<[string, Record<string, string>]> | null; letter: string | null; color: 'teal' }) => ({ row: listRow(1, { tile }) });
-  /** The button's marks before its text: the classes of what stands between the state codicon and `.picker-text`. */
+  /** The button's tile: the classes of what stands between the session's mark and `.picker-text`. */
   const drafted = (tile: Parameters<typeof tiled>[0]): HTMLElement => drawn([], { ...shown, ...tiled(tile) }, true);
   const beforeText = (host: HTMLElement): string[] => {
     const button = host.querySelector('button.picker')!;
     const items = [...button.children];
 
-    return items.slice(1, items.indexOf(button.querySelector('.picker-text')!)).filter((one) => !one.classList.contains('harness')).map((one) => one.className);
+    return items.slice(1, items.indexOf(button.querySelector('.picker-text')!)).map((one) => one.className);
   };
 
-  it('shows the child mark on gray in the work item tile\'s place, naming its parent, and leaves the harness mark whole', () => {
+  it('shows the child mark on gray in the work item tile\'s place, naming its parent, after the session\'s own mark', () => {
     const host = drawn([]);
     const button = host.querySelector('button.picker')!;
     const tile = button.querySelector('.child-tile')!;
@@ -60,9 +60,8 @@ describe("a child session's header", () => {
     expect([tile.getAttribute('role'), tile.getAttribute('aria-label'), tile.getAttribute('data-tip')]).toEqual(['img', 'Child session, started by Claude s1', 'Child session, started by Claude s1']);
     expect(tile.querySelector('.child-mark svg')).not.toBeNull();
     expect(beforeText(host)).toEqual(['work-tile tile-gray header-tile child-tile']);
-    // The harness mark has no badge and keeps its own name.
-    expect(button.querySelector('.harness')!.getAttribute('aria-label')).toBe('Codex');
-    expect(button.querySelector('.harness .child-mark, .child-badge, .child-marked')).toBeNull();
+    expect(button.querySelector('.session-ring')!.getAttribute('aria-label')).toMatch(/^Codex · /);
+    expect(button.querySelector('.session-ring .child-mark')).toBeNull();
     expect(host.querySelector('[data-action="open-parent"]')).toBeNull();
     render(null, host);
   });
@@ -87,12 +86,12 @@ describe("a child session's header", () => {
     }
   });
 
-  it('leads every child row with the child tree mark, naming the parent in its title, and goes back to the parent from its row', () => {
+  it('hangs every child row from the connector line, naming the parent in its title, and goes back to the parent from its row', () => {
     const calls: string[] = [];
     const host = drawn(calls);
 
     act(() => host.querySelector<HTMLElement>('button.picker')!.click());
-    expect([...host.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [row.getAttribute('data-session'), row.querySelector('.child-tree.child-mark') !== null, row.querySelector('.child-tile') !== null])).toEqual([
+    expect([...host.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [row.getAttribute('data-session'), row.parentElement!.classList.contains('child'), row.querySelector('.child-mark') !== null])).toEqual([
       [null, false, false],
       ['c1', true, false],
       ['s0', false, false],

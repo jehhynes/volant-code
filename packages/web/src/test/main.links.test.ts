@@ -600,7 +600,7 @@ describe('the page in use', () => {
     await hello(source, { sessions: [session({ harness: 'claude' })] });
     await typed('The work item draft');
     await click('[data-action="picker"]');
-    expect([...root.querySelectorAll('.conversation-menu .menu-row')].map((row) => row.textContent)).toEqual(['Fix it', 'New session in this work item…']);
+    expect([...root.querySelectorAll('.conversation-menu .menu-row')].map((row) => row.textContent)).toEqual(['Fix itCurrent session', 'New session in this work item…']);
     await click('[data-action="new-conversation"]');
     await flush();
 

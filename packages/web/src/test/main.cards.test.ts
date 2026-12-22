@@ -1750,7 +1750,7 @@ describe('the page in use', () => {
     await click('.reply-fade');
     expect(shownText()).toContain('Whole reply.');
     await click('[data-action="picker"]');
-    expect([...root.querySelectorAll('.conversation-menu .menu-row')].map((row) => row.textContent)).toEqual(['Fix it', 'New session in this work item…']);
+    expect([...root.querySelectorAll('.conversation-menu .menu-row')].map((row) => row.textContent)).toEqual(['Fix itCurrent session', 'New session in this work item…']);
     await click('#list .row[data-work-item="2"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/select'))?.body['workItemId']).toBe(2);

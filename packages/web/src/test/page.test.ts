@@ -801,26 +801,26 @@ describe('drawing', () => {
     expect(root.querySelectorAll('ul.rows .row')).toHaveLength(2);
   });
 
-  it("puts the session's state codicon inside the dropdown's button, before the title, as each option has it", () => {
+  it("puts the session's one mark, its harness in its state's ring, before the title on the dropdown's button and every row", () => {
     const root = document.createElement('div');
 
     root.innerHTML = html(renderHeader({ scope, session: session({ state: 'running' }) }));
-    expect([...root.querySelector('button.picker')!.children].map((child) => child.className)).toEqual(['codicon codicon-loading codicon-modifier-spin state-icon tone-muted', 'harness', 'picker-text', 'codicon codicon-chevron-down']);
+    expect([...root.querySelector('button.picker')!.children].map((child) => child.className)).toEqual(['session-ring', 'picker-text', 'codicon codicon-chevron-down']);
+    // With no harness known, the state's codicon in the mark's place.
+    expect(root.querySelector('button.picker .session-ring > .codicon-loading')).not.toBeNull();
     expect(root.querySelector('.header > .codicon')).toBeNull();
-    // The harness's mark after the state codicon on the button and at the end of every row, after the check's gutter, the current session's and
-    // the earlier ones', each named as its CLI names it; the button shows the work item's title over the session's name, both in its tooltip.
+    // The current session's row and the earlier ones', each named as its CLI names it; the button shows the work item's title over the session's name, both in its tooltip.
     const workItem = { ...scope.workItem!, harness: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, harness: 'claude' }, { sessionId: 'e0', title: 'Worktree setup session', state: 'ended' as const, startedAt: 0 }] };
     root.innerHTML = html(renderHeader({ header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES }, scope: { ...scope, workItem }, session: session({ harness: 'codex' }) }), 'button.picker');
-    expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]), row.querySelector('.harness')!.getAttribute('aria-label'), row.querySelector('.title')!.textContent])).toEqual([
-      [['menu-gutter', 'codicon', 'title', 'harness'], 'Codex', 'Review PR 21576'],
-      [['menu-gutter', 'codicon', 'title', 'menu-note', 'harness'], 'Claude', 'Fix the badge'],
-      [['menu-gutter', 'codicon', 'title', 'menu-note', 'harness'], null, 'Worktree setup session'],
+    expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]), row.querySelector('.session-ring')!.getAttribute('aria-label'), row.querySelector('.title-text')!.textContent])).toEqual([
+      [['session-ring', 'row-text', 'row-end'], 'Codex · Idle', 'Review PR 21576'],
+      [['session-ring', 'row-text', 'row-end'], 'Claude · Ended', 'Fix the badge'],
+      [['session-ring', 'row-text', 'row-end'], null, 'Worktree setup session'],
     ]);
-    // A harness's mark is never on a background of its own, and an unknown harness's empty mark is hidden from a reader.
-    expect(root.querySelector('.session-row[data-session="e0"] .harness')!.getAttribute('aria-hidden')).toBe('true');
+    expect(root.querySelector('.session-row[data-session="e0"] .session-ring > .codicon')!.getAttribute('aria-label')).toBe('Ended');
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('Review PR 21576');
-    expect(root.querySelector('button.picker .harness')!.getAttribute('aria-label')).toBe('Codex');
+    expect(root.querySelector('button.picker .session-ring')!.getAttribute('aria-label')).toBe('Codex · Idle');
     expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Review PR 21576 · Fix it');
     // From a server that sends no session name, or a session named as its work item, the title alone, said once.
     root.innerHTML = html(renderHeader({ scope, session: session() }));

@@ -128,24 +128,19 @@ describe('the tab strips', () => {
     expect(css).toContain('.menu.conversation-menu { max-width: 720px; }');
   });
 
-  it('puts harness marks in one column without a background in the conversation dropdown', () => {
-    // At the end of the button and of every row, an unknown harness's empty mark as wide as a mark.
-    expect(css).toContain(':is(.conversation-row, button.picker) > .harness { width: 16px; justify-content: center; }');
-    expect(css).toContain('button.picker > .harness { order: 1; }');
-    expect(css).toContain('button.picker > .codicon-chevron-down { order: 2; }');
+  it('draws no background behind a harness mark', () => {
     // No rule gives the mark a background of its own.
     expect(css).not.toMatch(/\.harness(?![-\w])[^{,]*\{[^}]*background/);
   });
 
   it('centers conversation dropdown icons in boxes on whole pixels', () => {
     // Each icon in a 16 px box that centers its glyph, the codicons at their own 16 px grid; no baseline alignment or offset.
-    expect(css).toContain(':is(.conversation-menu .menu-row, button.picker) > :is(.codicon, .harness), .conversation-menu .menu-gutter > .codicon { display: flex; flex: none; align-items: center; justify-content: center; height: 16px; line-height: 1; }');
-    expect(css).toContain(':is(.conversation-menu .menu-row, button.picker) > .codicon { font-size: 16px; }');
-    expect(css).not.toMatch(/conversation-(?:menu|row)[^{]*\{[^}]*(?:vertical-align|margin-top|top:)/);
-    // The rows and the button center their items; no rule aligns them otherwise.
+    expect(css).toContain(':is(.conversation-menu .menu-row, button.picker) > .codicon { display: flex; flex: none; align-items: center; justify-content: center; height: 16px; font-size: 16px; line-height: 1; }');
+    expect(css).not.toMatch(/conversation-(?:menu|row)[^{]*\.codicon[^{]*\{[^}]*(?:vertical-align|margin-top|top:)/);
+    // The rows and the button center their items; only a session's two-line row sets its mark and its end level with its name.
     expect(css).toMatch(/\n\.menu-row \{[^}]*align-items: center;/);
     expect(css).toMatch(/\nbutton\.picker \{[^}]*align-items: center;/);
-    expect(css).not.toMatch(/(?:\.menu-row|\.conversation-row|\.conversation-menu|button\.picker)[^{,]*\{[^}]*align-(?:items|self): (?!center)/);
+    expect(css).not.toMatch(/(?:\.menu-row|button\.picker)[^{,]*\{[^}]*align-(?:items|self): (?!center)/);
     // The button is a whole number of pixels tall, so the menu under it, and its rows, start on a whole pixel.
     expect(css).toMatch(/\nbutton\.picker \{[^}]*min-height: var\(--vc-target, 32px\); box-sizing: border-box;/);
   });
