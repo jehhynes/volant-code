@@ -160,7 +160,7 @@ describe('the server log sheet', () => {
     await flush();
     expect(writeText).toHaveBeenCalledWith('2026-11-22T12:02:00Z ERROR <img src=x>\n');
     // The toast says it, and a refused copy says why.
-    expect(cards.current()).toMatchObject({ text: 'Copied.', tone: 'default' });
+    expect(cards.current()).toMatchObject({ text: 'Copied.', tone: 'default', icon: 'check' });
     writeText.mockRejectedValueOnce(new Error('denied'));
     await choose('Log options', 'Copy shown lines');
     await flush();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { needsMessage, needsReason, newlyNeeding } from '../needs.js';
+import { needsIcon, needsMessage, needsReason, newlyNeeding } from '../needs.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { HARNESS_LABELS, HARNESS_STATUSES, HARNESSES } from '../../test/helpers.js';
 import { approvalOf, session as shown } from '../../test/viewFixtures.js';
@@ -179,5 +179,23 @@ describe('needsMessage', () => {
     expect(needsMessage(item(4, 'running', { sessions: [session({ state: 'idle', stateDetail: 'question-card', harnessRecord: heldRecord(true) })] }))).toBe('Volant Code: Issue 4 — Answer a question');
     // A system notification shows the title and the reason apart.
     expect(needsReason(item(1, 'in-review', { sessions: [ended] }))).toBe('Ready for review');
+  });
+});
+
+describe('needsIcon', () => {
+  it("gives each state its list row's icon and its tone", () => {
+    const ended = session({ state: 'ended', endedAt: NOW, released: true });
+    const sends = { approvalSends: true, approval: approvalOf(1, { prompt: 'Send it' }) };
+
+    expect(needsIcon(item(1, 'running', { sessions: [session({ state: 'waiting' })] }))).toEqual({ icon: 'question', tone: 'attention' });
+    expect(needsIcon(item(1, 'running', { sessions: [session()], asksApproval: true }))).toEqual({ icon: 'shield', tone: 'attention' });
+    expect(needsIcon(item(1, 'in-review', { sessions: [ended], ...sends }))).toEqual({ icon: 'send', tone: 'attention' });
+    expect(needsIcon(item(1, 'in-review', { sessions: [ended] }))).toEqual({ icon: 'eye', tone: 'muted' });
+    expect(needsIcon(item(1, 'finished', { sessions: [ended] }))).toEqual({ icon: 'eye', tone: 'muted' });
+    // A routine stop is calm; an error or a warning takes the warning icon, as on the row.
+    expect(needsIcon(item(1, 'blocked', { sessions: [ended] }))).toEqual({ icon: 'debug-pause', tone: 'muted' });
+    expect(needsIcon(item(1, 'blocked', { sessions: [ended], error: 'The worktree is gone.' }))).toEqual({ icon: 'warning', tone: 'attention' });
+    expect(needsIcon(item(1, 'in-review', { sessions: [ended], warning: 'The branch moved.' }))).toEqual({ icon: 'warning', tone: 'attention' });
+    expect(needsIcon(item(1, 'failed', { sessions: [ended], error: 'Exit 1' }))).toEqual({ icon: 'error', tone: 'error' });
   });
 });

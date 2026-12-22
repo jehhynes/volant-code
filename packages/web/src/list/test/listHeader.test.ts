@@ -796,9 +796,10 @@ describe('the list header', () => {
     const { source } = start();
 
     await hello(source, { groups: [listGroup('blocked', [listRow(1), listRow(2)])] });
-    source.emit('needs', { items: [{ workItemId: 1, message: 'gh 1 is waiting for your answer.' }, { workItemId: 2, message: 'gh 2 asks for permission.' }] });
+    source.emit('needs', { items: [{ workItemId: 1, message: 'gh 1 is waiting for your answer.' }, { workItemId: 2, message: 'gh 2 asks for permission.', icon: 'shield', tone: 'attention' }] });
     await rendered();
     expect(root.querySelector('.toast.toast-default .toast-text')?.textContent).toBe('gh 2 asks for permission.');
+    expect(root.querySelector('.toast-icon')?.className).toBe('codicon codicon-shield toast-icon tone-attention');
     expect(root.querySelector('.toast')?.getAttribute('role')).toBe('status');
     // The pointer on it keeps it; off it, 10 s hide it.
     root.querySelector('.toast-text')!.dispatchEvent(new Event('pointerover', { bubbles: true }));
@@ -818,6 +819,8 @@ describe('the list header', () => {
     // Open opens its work item and clears it; Dismiss only clears.
     source.emit('needs', { items: [{ workItemId: 1, message: 'gh 1 is waiting for your answer.' }] });
     await rendered();
+    // An older environment sends no icon.
+    expect(root.querySelector('.toast-icon')?.className).toBe('codicon codicon-briefcase toast-icon');
     await click('[data-action="toast-action"]');
     expect(root.querySelector('.toast')).toBeNull();
     expect(location.hash).toBe('#w=1');
@@ -943,8 +946,9 @@ describe('the list header', () => {
     const { page, source } = start();
 
     await hello(source);
-    source.emit('notice', { notice: { id: 'holder-restarted:5', text: 'Open sessions restarted and 2 sessions resumed.', at: 5 } });
+    source.emit('notice', { notice: { id: 'holder-restarted:5', text: 'Open sessions restarted and 2 sessions resumed.', at: 5, icon: 'debug-restart' } });
     await rendered();
+    expect(root.querySelector('.toast-icon')?.className).toBe('codicon codicon-debug-restart toast-icon');
     expect(root.querySelector('.toast.toast-default .toast-text')?.textContent).toBe('Open sessions restarted and 2 sessions resumed.');
     expect(root.querySelector('.notice-bell .unread-dot')).toBeNull();
     page.close();

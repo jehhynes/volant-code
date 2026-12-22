@@ -307,7 +307,7 @@ export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'work
         : `Open sessions did not restart: ${restart.error}${restart.resumed === 0 ? '' : ` ${resumed} resumed.`}`;
 
     if (restart.error === null && restart.failed.length === 0) {
-      info.push({ id: `holder-restarted:${restart.at}`, text, at: restart.at });
+      info.push({ id: `holder-restarted:${restart.at}`, text, at: restart.at, icon: 'debug-restart' });
     } else {
       notices.push({ id: `holder-result:${restart.at}`, class: 'action', text: `${text}${failed}`, dismiss: 'memory' });
     }

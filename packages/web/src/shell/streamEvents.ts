@@ -2,7 +2,7 @@
 // announced as the `event` moment, once every slice it changes is written and a `hello`'s work item has its kept tabs and its route's tab back.
 import type { WebSettingsSlice } from '../settings/webSettings.js';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@volant/shared/routes/pageEvents';
-import type { PairedEnvironment } from '@volant/shared/routes/pageEvents';
+import type { NeedsItem, PairedEnvironment } from '@volant/shared/routes/pageEvents';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Environment } from '../connection/environment.js';
@@ -92,7 +92,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
    * and one of an earlier build, which runs one project, is heard only while that project is checked. A work item whose current session's
    * conversation is on screen gets nothing, on any device: its card arriving there is the alert.
    */
-  const announceNeeds = (environment: Environment, all: ReadonlyArray<{ workItemId: number; message: string }>): void => {
+  const announceNeeds = (environment: Environment, all: readonly NeedsItem[]): void => {
     const shows = list.projectOf(environment.address);
     const alerts = deviceAlerts(device);
     const notify = notifying(alerts);
@@ -110,7 +110,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     const tag = environment.own ? '' : `${link?.id() ?? environment.id ?? ''}/`;
 
     if (alerts.inApp && last !== undefined) {
-      toast.show(needsText(last.message), 'default', { action: { label: 'Open', run: () => open(last.workItemId) }, icon: WORK_ITEM_ICON });
+      toast.show(needsText(last.message), 'default', { action: { label: 'Open', run: () => open(last.workItemId) }, icon: last.icon ?? WORK_ITEM_ICON, iconTone: last.tone ?? 'muted' });
     }
 
     if (notify) {
@@ -186,7 +186,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
 
     // A one-time notice, such as a holder restart that went well: a toast, kept nowhere.
     if (data.type === 'notice') {
-      toast.show(data.notice.text, 'default');
+      toast.show(data.notice.text, 'default', { icon: data.notice.icon ?? 'info' });
     }
 
     // Another environment's stream changes nothing of the work item shown: its `hello` brings its page key, and a message

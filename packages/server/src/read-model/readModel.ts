@@ -378,7 +378,10 @@ function itemIssue(item: WorkItemView): PageRowIssue | null {
 }
 
 /** Line 3's mark with its severity icon, tone and full tooltip when the work item has an error or warning. */
-function itemMark(kind: Mark | null, issue: PageRowIssue | null): PageRow['mark'] {
+export function itemMark(item: WorkItemView): PageRow['mark'] {
+  const kind = markOf(item);
+  const issue = itemIssue(item);
+
   if (kind === null) {
     return null;
   }
@@ -432,7 +435,7 @@ function itemLines(item: WorkItemView, now: number, review: boolean, keys: RepoK
 
   return {
     time: rowTime(item, now),
-    mark: itemMark(kind, issue),
+    mark: itemMark(item),
     details,
     ...(issue === null ? {} : { issue }),
     dim: review && turn === 'agent',

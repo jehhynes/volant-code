@@ -747,7 +747,7 @@ export function composerFeature(
     // Where the composer hides, off the Agent tab where the tabs fold into the conversation's or under the maximized column, the toast says it.
     if (hidden()) {
       set({ sent: false });
-      showToast(SENT, 'default');
+      showToast(SENT, 'default', { icon: 'check' });
       return;
     }
 

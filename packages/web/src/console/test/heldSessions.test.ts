@@ -520,6 +520,7 @@ describe('heldSessions (Server)', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => (refuse ? Promise.reject(new Error('denied')) : void writes.push(text)) } });
     await click('.hs-row-menu [data-copy="Agent ID"]');
     await vi.waitFor(() => expect(root.querySelector('#toast .toast-default')?.textContent).toContain('Copied.'));
+    expect(root.querySelector('#toast .toast-icon')?.className).toBe('codicon codicon-check toast-icon');
     expect([writes, root.querySelector('.hs-row-menu')]).toEqual([['native-8'], null]);
     refuse = true;
     await click('.hs-row[data-session="exited"] [data-action="held-more"]');
@@ -549,6 +550,7 @@ describe('heldSessions (Server)', () => {
     await vi.waitFor(() => expect(root.querySelector('.task-manager')?.textContent).toContain('No open sessions.'));
     expect(posts.filter((post) => post.url.endsWith('/held-stop')).map((post) => post.body['id'])).toEqual(['owned', 'orphan']);
     await vi.waitFor(() => expect(root.querySelector('#toast')?.textContent).toContain('Stopped open session orphan.'));
+    expect(root.querySelector('#toast .toast:last-child .toast-icon')?.className).toBe('codicon codicon-debug-stop toast-icon');
     await click('[data-action="bottom-bar-work"]');
     expect(root.querySelector('.task-manager')).toBeNull();
     await review();

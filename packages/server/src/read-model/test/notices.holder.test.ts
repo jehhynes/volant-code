@@ -82,7 +82,7 @@ describe('readModel holder notice', () => {
     const done = { state: 'done' as const, at: NOW, resumed: 2, failed: [], error: null };
     const well = readModel(snapshot([], { holder: { ...older, older: false, restart: done } }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(well.info).toEqual([{ id: `holder-restarted:${NOW}`, text: 'Open sessions restarted and 2 sessions resumed.', at: NOW }]);
+    expect(well.info).toEqual([{ id: `holder-restarted:${NOW}`, text: 'Open sessions restarted and 2 sessions resumed.', at: NOW, icon: 'debug-restart' }]);
     expect(holderOf(well)).toBeUndefined();
     expect(readModel(snapshot([], { holder: { ...older, older: false, restart: { ...done, resumed: 0 } } }), NOW, W, LINK_KINDS, WORK_ACTIONS).info[0]?.text).toBe('Open sessions restarted.');
 

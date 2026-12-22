@@ -17,6 +17,7 @@ import type { PageAppearance } from './themeRoutes.js';
 import { SCHEME_CHOICES } from '../settings/backgroundScheme.js';
 import type { BackgroundScheme, SchemeChoice } from '../settings/backgroundScheme.js';
 import { pageGroupSchema, pageHeaderSchema, projectEntrySchema } from './listHeaderRoutes.js';
+import type { IconTone } from '../list/marks.js';
 import type { InfoNotice, PageGroup, PageHeader, ProjectEntry } from './listHeaderRoutes.js';
 import { questionsSchema } from './questionRoutes.js';
 import type { QuestionsView } from './questionRoutes.js';
@@ -191,16 +192,19 @@ export const SETTINGS: StreamEvent<'settings', { settings?: PageSettings }> = { 
 export interface NeedsItem {
   workItemId: number;
   message: string;
+  /** The codicon of its list row's mark, and its tone; absent from an older server. */
+  icon?: string;
+  tone?: IconTone;
 }
 
 /** The work items of the page's projects that started needing the operator, sent to every page. */
 export const NEEDS: StreamEvent<'needs', { items: NeedsItem[] }> = {
   name: 'needs',
-  payload: objectOf<{ items: NeedsItem[] }>({ items: arrayOf(objectOf<NeedsItem>({ workItemId: numberSchema, message: stringSchema })) }),
+  payload: objectOf<{ items: NeedsItem[] }>({ items: arrayOf(objectOf<NeedsItem>({ workItemId: numberSchema, message: stringSchema, icon: absentOr(stringSchema), tone: absentOr(oneOf<IconTone>('muted', 'attention', 'error')) })) }),
 };
 
 /** A one-time notice, which the page shows as a toast. */
-export const NOTICE: StreamEvent<'notice', { notice: InfoNotice }> = { name: 'notice', payload: objectOf({ notice: objectOf<InfoNotice>({ id: stringSchema, text: stringSchema, at: numberSchema }) }) };
+export const NOTICE: StreamEvent<'notice', { notice: InfoNotice }> = { name: 'notice', payload: objectOf({ notice: objectOf<InfoNotice>({ id: stringSchema, text: stringSchema, at: numberSchema, icon: absentOr(stringSchema) }) }) };
 
 /** A device paired through a pairing link or code, by its ID in the device list; sent to this environment's own pages; Devices lists it on this computer's. */
 export const DEVICE_PAIRED: StreamEvent<'device-paired', { id: string }> = { name: 'device-paired', payload: objectOf({ id: stringSchema }) };

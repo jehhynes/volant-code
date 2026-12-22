@@ -386,7 +386,7 @@ export function heldSessions(store: Store, environments: HeldEnvironments, signa
       const refused = answer === null ? `${stopping.environment.name} is not reached.` : 'failed' in answer ? `${on === '' ? '' : `${stopping.environment.name}: `}${String(answer.failed.body['error'] ?? 'The server did not answer.')}` : null;
 
       update({ busy: false, stopping: null, error: refused });
-      if (answer !== null && 'value' in answer) showToast(`Stopped open session ${stopping.session}${on}.`, 'default');
+      if (answer !== null && 'value' in answer) showToast(`Stopped open session ${stopping.session}${on}.`, 'default', { icon: 'debug-stop' });
       await refresh();
     },
   };
@@ -528,7 +528,8 @@ const factsOf = (row: HeldRow): Fact[] => [
 const copy = async (fact: Fact): Promise<void> => {
   const copied = await copyText(fact.value);
 
-  showToast(copied ? 'Copied.' : `${fact.label} could not be copied.`, copied ? 'default' : 'danger');
+  if (copied) showToast('Copied.', 'default', { icon: 'check' });
+  else showToast(`${fact.label} could not be copied.`);
 };
 
 /**

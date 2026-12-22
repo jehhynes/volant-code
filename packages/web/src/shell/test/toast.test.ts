@@ -38,7 +38,7 @@ describe("the page's toast (toast.tsx)", () => {
     box.show('Not sent.');
     box.show('Dictation resumed.', 'default');
     expect(texts()).toEqual(['Sent.', 'Not sent.', 'Dictation resumed.']);
-    expect(box.current()).toEqual({ text: 'Dictation resumed.', tone: 'default', action: null, icon: 'info', sticky: false });
+    expect(box.current()).toEqual({ text: 'Dictation resumed.', tone: 'default', action: null, icon: 'info', iconTone: 'muted', sticky: false });
     // Clearing the refusals leaves the rest; clearing all closes them.
     box.clear('danger');
     expect(texts()).toEqual(['Sent.', 'Dictation resumed.']);
@@ -114,8 +114,8 @@ describe("the page's toast (toast.tsx)", () => {
     expect(host.querySelector('.toast')).toBeNull();
 
     // A card with an action counts 10 s; its icon is the one it names, and its action a default button.
-    box.show('gh 7 asks for permission.', 'default', { action: { label: 'Open', run }, icon: 'briefcase' });
-    expect(card().querySelector('.codicon')!.className).toBe('codicon codicon-briefcase toast-icon');
+    box.show('gh 7 asks for permission.', 'default', { action: { label: 'Open', run }, icon: 'question', iconTone: 'attention' });
+    expect(card().querySelector('.codicon')!.className).toBe('codicon codicon-question toast-icon tone-attention');
     expect(card().querySelector('[data-action="toast-action"]')!.className).toBe('dialog-button toast-action');
     vi.advanceTimersByTime(TOAST_MS);
     expect(texts()).toEqual(['gh 7 asks for permission.']);

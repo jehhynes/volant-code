@@ -176,6 +176,8 @@ export interface InfoNotice {
   id: string;
   text: string;
   at: number;
+  /** The toast's codicon; `info` without one. */
+  icon?: string;
 }
 
 /** What the list's header shows besides the list (`PageHeader` in the server's `readModel.ts`). */

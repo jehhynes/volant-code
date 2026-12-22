@@ -1,6 +1,7 @@
 // The page's toast: up to three cards at the page's bottom right, newest at the bottom, or on mobile at the screen's top, newest at the top
 // (toast.css). A card's tone follows a button kind: `default`, `primary` or `danger`. It goes with its ×, Escape, a swipe or a mouse drag sideways,
 // or once its time is up; a sticky card has no time.
+import type { IconTone } from '@volant/shared/list/marks';
 import type { VNode } from 'preact';
 import { mount, unmount } from './island.js';
 
@@ -20,6 +21,8 @@ export interface ToastOptions {
   action?: ToastAction | null;
   /** The codicon in place of the tone's: `info`, or `warning` for `danger`. */
   icon?: string;
+  /** The icon's color, as a needs-you alert's state: muted unless told; a `danger` or `primary` card colors its own. */
+  iconTone?: IconTone;
   /** No time: the card stays until it is dismissed, and a newer card never drops it while another can go. */
   sticky?: boolean;
 }
@@ -29,6 +32,7 @@ export interface ToastMessage {
   tone: ToastTone;
   action: ToastAction | null;
   icon: string;
+  iconTone: IconTone;
   sticky: boolean;
 }
 
@@ -60,7 +64,7 @@ function ToastCard({ card, leave }: { card: Card; leave: (id: number) => void })
   return (
     // `toast-primary`, not `primary`, which would restyle the card's buttons (shell.css).
     <div class={`toast toast-${card.tone}${card.leaving ? ' leaving' : ''}`} role={card.tone === 'danger' ? 'alert' : 'status'} data-toast={card.id}>
-      <span class={`codicon codicon-${card.icon} toast-icon`} aria-hidden="true"></span>
+      <span class={`codicon codicon-${card.icon} toast-icon${card.iconTone === 'muted' ? '' : ` tone-${card.iconTone}`}`} aria-hidden="true"></span>
       <div class="toast-body">
         <span class="toast-text">{card.text}</span>
         {card.action === null ? null : (
@@ -102,8 +106,8 @@ let active: Toast | null = null;
  * Shows a message in the page's toast: a failure as `danger`, the default, any other as `default`. For modules that do not hold the page's
  * toast, such as its requests; does nothing before the page starts or after it closes.
  */
-export function showToast(text: string, tone: ToastTone = 'danger'): void {
-  active?.show(text, tone);
+export function showToast(text: string, tone: ToastTone = 'danger', options?: ToastOptions): void {
+  active?.show(text, tone, options);
 }
 
 /** Closes the page's toast's cards, or only those of `tone`. */
@@ -247,9 +251,9 @@ export function toast(host: HTMLElement): Toast {
   });
 
   const box: Toast = {
-    show: (text, tone = 'danger', { action = null, icon = tone === 'danger' ? 'warning' : 'info', sticky = false } = {}) => {
+    show: (text, tone = 'danger', { action = null, icon = tone === 'danger' ? 'warning' : 'info', iconTone = 'muted', sticky = false } = {}) => {
       const same = shownCards().find((card) => card.text === text);
-      const message = { text, tone, action, icon, sticky };
+      const message = { text, tone, action, icon, iconTone, sticky };
 
       if (same !== undefined) {
         // It moves to the bottom, as the newest.
@@ -273,7 +277,7 @@ export function toast(host: HTMLElement): Toast {
     current: () => {
       const card = shownCards().at(-1);
 
-      return card === undefined ? null : { text: card.text, tone: card.tone, action: card.action, icon: card.icon, sticky: card.sticky };
+      return card === undefined ? null : { text: card.text, tone: card.tone, action: card.action, icon: card.icon, iconTone: card.iconTone, sticky: card.sticky };
     },
     close: () => {
       if (timer !== null) clearInterval(timer);

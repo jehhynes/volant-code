@@ -23,7 +23,10 @@
 .toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2.5); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-popover); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-body); line-height: 1.45; box-shadow: var(--vc-shadow-notice); pointer-events: auto; touch-action: pan-y; transition: transform 0.2s ease-out, opacity 0.2s ease-out; animation: vc-toast-in 0.2s ease-out;
   &.dragging { transition: none; user-select: none; -webkit-user-select: none; }
   &.leaving { opacity: 0; pointer-events: none; }
-  & .codicon.toast-icon { flex: none; padding: var(--vc-space) 0; font-size: var(--vc-icon-bar); color: var(--vc-muted); }
+  & .codicon.toast-icon { flex: none; padding: var(--vc-space) 0; font-size: var(--vc-icon-bar); color: var(--vc-muted);
+    &.tone-attention { color: var(--vc-warning); }
+    &.tone-error { color: var(--vc-failed); }
+  }
   /* The edge takes 3 px of the left padding, so the icon lines up with a default card's. */
   &.toast-primary, &.toast-danger { border-left: 4px solid var(--toast-edge); padding-left: calc(var(--vc-space) * 2.25); }
   &.toast-primary { --toast-edge: var(--vc-button); & .codicon.toast-icon { color: var(--vc-focus); } }

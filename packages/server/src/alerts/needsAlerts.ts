@@ -2,7 +2,7 @@ import { NEEDS } from '@volant/shared/routes/pageEvents';
 import type { PageEvents } from '../page/pageEvents.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { listsWorkItem } from '../read-model/rowTarget.js';
-import { needsMessage, newlyNeeding } from './needs.js';
+import { needsIcon, needsMessage, newlyNeeding } from './needs.js';
 
 export interface NeedsAlertsDeps {
   /** The projects the page that holds `key` shows, whose work items alone it is told of (`PageScopes.projectsOf`); every project's without it. */
@@ -23,7 +23,7 @@ export class NeedsAlerts {
 
   /** Announces the work items that need the operator in `snapshot` and did not in the build before. */
   published(snapshot: Snapshot): void {
-    const found = newlyNeeding(this.announced, snapshot).flatMap((item) => (!listsWorkItem(snapshot, item.id) ? [] : [{ workItemId: item.id, project: item.ticket.project, message: needsMessage(item) }]));
+    const found = newlyNeeding(this.announced, snapshot).flatMap((item) => (!listsWorkItem(snapshot, item.id) ? [] : [{ workItemId: item.id, project: item.ticket.project, message: needsMessage(item), ...needsIcon(item) }]));
 
     this.announced = snapshot;
 
@@ -33,7 +33,7 @@ export class NeedsAlerts {
 
     for (const page of this.deps.pageEvents.pages()) {
       const shown = this.deps.projectsOf?.(page);
-      const items = found.filter((item) => shown === undefined || shown.includes(item.project)).map(({ workItemId, message }) => ({ workItemId, message }));
+      const items = found.filter((item) => shown === undefined || shown.includes(item.project)).map(({ project: _project, ...sent }) => sent);
 
       if (items.length > 0) {
         this.deps.pageEvents.notify(page, NEEDS, { items });

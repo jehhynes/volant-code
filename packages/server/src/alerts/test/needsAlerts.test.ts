@@ -31,7 +31,7 @@ describe('NeedsAlerts', () => {
     alerts.published(blocked);
     alerts.published(blocked);
 
-    const sent = { type: 'needs', items: [{ workItemId: 1, message: `Volant Code: ${blocked.workItems[0]!.ticket.title} — Blocked` }] };
+    const sent = { type: 'needs', items: [{ workItemId: 1, message: `Volant Code: ${blocked.workItems[0]!.ticket.title} — Blocked`, icon: 'debug-pause', tone: 'muted' }] };
 
     expect(needs(one)).toEqual([expect.objectContaining(sent)]);
     expect(needs(two)).toEqual([expect.objectContaining(sent)]);

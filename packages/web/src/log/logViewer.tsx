@@ -289,7 +289,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
   }, []);
 
   const copy = async (): Promise<void> => {
-    if (await copyText(shown.map((line) => `${line}\n`).join(''))) showToast('Copied.', 'default');
+    if (await copyText(shown.map((line) => `${line}\n`).join(''))) showToast('Copied.', 'default', { icon: 'check' });
     else showToast('Copy failed. Select the log text to copy it.');
   };
 
