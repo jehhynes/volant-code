@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -171,8 +171,9 @@ describe("an Antigravity session's subagents (AG37)", () => {
     const session = { nativeSessionId: PARENT_ID };
     const first = (await reader.conversation(session, CHILD_ID, NONE)) as SubagentRead & { identity: string };
 
-    rmSync(path(CHILD_ID));
-    writeFileSync(path(CHILD_ID), `${CHILD}${reply(9, 'Omega.')}\n`);
+    // Written beside it and renamed over it, as a writer replaces a file: a delete and rewrite can get the same inode back on Linux.
+    writeFileSync(`${path(CHILD_ID)}.new`, `${CHILD}${reply(9, 'Omega.')}\n`);
+    renameSync(`${path(CHILD_ID)}.new`, path(CHILD_ID));
 
     const next = (await reader.conversation(session, CHILD_ID, NONE)) as SubagentRead & { identity: string; entries: unknown[] };
 
