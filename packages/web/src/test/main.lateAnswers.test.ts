@@ -166,10 +166,9 @@ describe('the page against late answers', () => {
     await flush();
     expect(sends()).toHaveLength(1);
 
-    // The server has not answered: the card shows the question answered and sending, and the conversation the answer message, pending.
+    // The server has not answered: the card goes, and the conversation shows the answer message, pending.
     expect(pending).toHaveLength(1);
-    expect(card().querySelector('.qc-options')).toBeNull();
-    expect(card().querySelector('.qc-row.qc-answered .qc-state')!.getAttribute('data-tip')).toBe('Sending…');
+    expect(card()).toBeNull();
     expect(bubbles()).toHaveLength(1);
     expect(bubbles()[0]!.classList.contains('provisional')).toBe(true);
     expect(bubbles()[0]!.querySelector('.answers-bubble')!.textContent).toContain('Red');
@@ -191,10 +190,7 @@ describe('the page against late answers', () => {
     pending.shift()!.resolve({ status: 200, body: sendAnswer('m5') });
     await flush();
     await rendered();
-    // Its answer named the server's message: the card's Your answer link and the message's own reach it before its event comes.
     expect(bubbles().map((one) => [one.dataset['id'], one.classList.contains('provisional')])).toEqual([['m5', true]]);
-    expect(card().querySelector('.qc-cross-link')!.getAttribute('data-target')).toBe('m5');
-    expect(bubbles()[0]!.querySelector('.answers-link')!.getAttribute('data-target-card')).toBe('reply:r1');
 
     const sent = message('m5', 9, { workItemId: 1, provisional: true, delivery: 'open', text: '[answers]\n- pick-one: Pick one: → A) Red', answers: [{ replyId: 'r1', slug: 'pick-one', letters: ['A'], other: '', via: 'card' }] });
 
@@ -202,7 +198,7 @@ describe('the page against late answers', () => {
     source.emit('questions', { questions: questionsOf([asked, sent], { sessionId: 's1' }) });
     await rendered();
     expect(bubbles().map((one) => one.dataset['id'])).toEqual(['m5']);
-    expect(card().querySelector('.qc-row.qc-answered .qc-state')!.getAttribute('data-tip')).toBe('Sending…');
+    expect(card()).toBeNull();
     page.close();
   });
 

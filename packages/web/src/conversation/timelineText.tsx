@@ -30,9 +30,9 @@ function QuestionsFold({ fold, count, open, skipped, children }: { fold: string;
  * A reply's Markdown, its `{#slug}` ids kept (`withQuestionIds`), when its card draws its questions: questions that end it are left out;
  * questions with text after them stay in place, folded into one line that opens them (`QuestionsFold`). `ends` is false for text the details
  * follow, whose questions all fold. `markdown` draws a piece of the text and takes its ids off; `skipped` keeps the folds from the keyboard, as
- * in a folded reply's fade.
+ * in a folded reply's fade. `closed`: its card's one line opens to the questions, so all are left out.
  */
-export function withoutQuestions(source: string, key: string, open: ReadonlySet<string>, markdown: (text: string) => ComponentChild, ends = true, skipped = false): ComponentChild {
+export function withoutQuestions(source: string, key: string, open: ReadonlySet<string>, markdown: (text: string) => ComponentChild, ends = true, skipped = false, closed = false): ComponentChild {
   const segments = questionSegments(source);
 
   if (segments === null) {
@@ -48,7 +48,7 @@ export function withoutQuestions(source: string, key: string, open: ReadonlySet<
       return segment.text.trim() === '' ? null : markdown(segment.text);
     }
 
-    if (ending && index === last) {
+    if (closed || (ending && index === last)) {
       return null;
     }
 

@@ -19,7 +19,7 @@ import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { NativeRequest, SessionView, ScreenPrompt } from '@volant/shared/routes/sessionRoutes';
 import { CARD_MIC_OFF } from './cardDictation.js';
 import type { CardDictationState } from './cardDictation.js';
-import { CardActionsContext, QuestionCard } from './questionCard.js';
+import { allClosed, CardActionsContext, QuestionCard } from './questionCard.js';
 import type { CardActions } from './questionCard.js';
 import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble.js';
 import { ArtifactFileIcon } from '../files/artifactIcon.js';
@@ -87,7 +87,7 @@ export const TimelineActionsContext = handlersContext<TimelineActions>('A timeli
  */
 function Message({ item, stamped: shown, details, answered }: { item: MessageView; stamped: boolean; details: boolean; answered: LedgerQuestion[] }) {
   const actions = TimelineActionsContext.use();
-  // An answer message shows as the Answers bubble; any other message that answered questions, as one typed "slug B", quotes them above it.
+  // An answer message shows a line per question; any other message that answered questions, as one typed "slug B", quotes them above it.
   const bubble = isAnswerMessage(item.text);
   // An answer's questions are answered again on their card, not from the composer.
   const delivery = deliveryMark(item, bubble ? undefined : () => actions.resend(item), actions.openConsole);
@@ -525,7 +525,7 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, p
   const part = (skipped: boolean) => (text: string, last: boolean): ComponentChild => {
     const markdown = (one: string): ComponentChild => trusted(replyMarkdown(child ? one : withoutSlugs(one), place, item.id), skipped);
 
-    return card === null ? markdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, markdown, last, skipped);
+    return card === null ? markdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, markdown, last, skipped, asked.card !== null && allClosed(asked.card));
   };
   // With Focus mode on, details that follow the primary response draw in the fade's box, opened or not, so opening the reply, or
   // folding the newest once a newer reply comes, moves none of its lines; only the box's height and mask change.
@@ -654,7 +654,7 @@ export function stillOpenCards(state: Pick<TimelineData, 'items' | 'questions'>,
   return (state.questions?.carried ?? []).filter((key) => {
     const card = questions.cards.get(key);
 
-    return card !== undefined && !held.has(card.replyId);
+    return card !== undefined && !held.has(card.replyId) && !allClosed(card);
   });
 }
 

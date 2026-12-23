@@ -49,6 +49,9 @@ interface Wanted {
 const cardNamed = (key: string, selector = '.question-card'): HTMLElement | null =>
   [...document.querySelectorAll<HTMLElement>(selector)].find((card) => card.dataset['cardKey'] === key) ?? null;
 
+/** A card, or the reply that asked its questions where it is not drawn. */
+const cardPlace = (key: string): HTMLElement | null => cardNamed(key) ?? [...document.querySelectorAll<HTMLElement>('.timeline li.reply')].find((reply) => `reply:${reply.dataset['id']}` === key) ?? null;
+
 /** Whether enough of an element shows in its scrolling area to be seen: all of it, or 40 px of a taller one. */
 function inView(element: HTMLElement, area: HTMLElement): boolean {
   const box = element.getBoundingClientRect();
@@ -99,8 +102,8 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
     tabs.showHome();
     showing = { find, focus };
   };
-  /** Shows a card a link or the chip found, giving it the focus. */
-  const reach = (key: string): void => show(() => cardNamed(key), () => cardNamed(key, '.question-card.qc'));
+  /** Shows a card a link or the chip found, giving it the focus; a card whose questions are all answered is not drawn, so its reply shows. */
+  const reach = (key: string): void => show(() => cardPlace(key), () => cardNamed(key, '.question-card.qc'));
   /**
    * Shows the card wanted: the oldest open card of the work item whose row's waiting questions were pressed, once its current session's questions
    * have come, or the card a link goes to, reading earlier pages while the page does not hold its reply.
@@ -131,7 +134,7 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
       return;
     }
 
-    if (cardNamed(key) !== null) {
+    if (cardPlace(key) !== null) {
       wanted = null;
       reach(key);
       return;
@@ -182,7 +185,7 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
     const state = session.get();
     const workItemId = state.scope?.workItemId ?? null;
 
-    if (workItemId !== null && state.more && cardNamed(key) === null) {
+    if (workItemId !== null && state.more && cardPlace(key) === null) {
       wanted = { workItemId, card: key, until: Date.now() + CARD_WAIT_MS, pages: 0, reading: false, selected: true };
       showWanted();
       return;

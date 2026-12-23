@@ -1,6 +1,6 @@
 /**
- * A message that answered questions (design § 4): an answer message as the Answers bubble, and above any other message that answered questions
- * a quoted line per question; each goes to the card its questions are on.
+ * A message that answered questions (design § 4): an answer message as a line per question, and above any other message that answered
+ * questions a quoted line per question, which goes to its card, or to the reply that asked once every question is answered.
  */
 import { plain } from '@volant/shared/conversation/questions';
 import type { LedgerQuestion } from '@volant/shared/routes/questionRoutes';
@@ -13,12 +13,11 @@ export function isAnswerMessage(text: string): boolean {
 }
 
 /**
- * An answer message as the Answers bubble shows it: the tag hidden, a Questions link to the first card it answered at the right of its title,
- * and a line per question, "Short question: Choice", its short form dimmed and the chosen labels bold; the slugs stay in the message text only.
+ * An answer message as its bubble shows it: the tag hidden, and a line per question, "Short question: Choice", its short form dimmed; the
+ * slugs stay in the message text only.
  * `answered` are the questions the ledger says it answered; a line for any other question shows the message's own text.
  */
 export function AnswersBubble({ text, answered }: { text: string; answered: readonly LedgerQuestion[] }) {
-  const actions = CardActionsContext.use();
   const body = text.replace(/^\s*(?:\[(?:voice|partial)\][ \t]*)*\[answers\][ \t]*\n?/i, '');
   const lines = body
     .split('\n')
@@ -50,24 +49,11 @@ export function AnswersBubble({ text, answered }: { text: string; answered: read
         </div>
       );
     });
-  const card = answered[0]?.card;
 
-  return (
-    <div class="answers-bubble">
-      <div class="answers-head">
-        <span class="answers-title">Answers</span>
-        {card === undefined ? null : (
-          <button type="button" class="answers-link qc-cross-link" data-target-card={card} data-tip="Show the questions" onClick={() => actions.gotoCard(card)}>
-            Questions
-          </button>
-        )}
-      </div>
-      {lines}
-    </div>
-  );
+  return <div class="answers-bubble">{lines}</div>;
 }
 
-/** Above a message that answered questions: a quoted line per question, which goes to its card. */
+/** Above a message that answered questions: a quoted line per question, which goes to its card or the reply that asked. */
 export function AnswerReference({ card, lines: answered }: { card: string; lines: LedgerQuestion[] }) {
   const actions = CardActionsContext.use();
   const lines = answered.map((one) => ({ question: plain(questionBrief(one.question)), answer: one.answer === null ? '' : answerBrief(one.question, one.answer.letters, one.answer.other, one.state === 'dismissed') }));

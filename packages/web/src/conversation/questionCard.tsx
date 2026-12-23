@@ -1,7 +1,7 @@
 /**
  * The question card: one question at a time, with progress dots, the topic, question and
- * context, full-width options with their descriptions and no letters, a Comment field, Back and Next or Send; the questions already settled as
- * rows under it. Its controls call the card's actions (`CardActions`). It never scrolls or handles touch itself, so a pan over it scrolls the
+ * context, full-width options with their descriptions and no letters, a Comment field, Back and Next or Send; its closed
+ * questions as one line under it, or alone once none is open. Its controls call the card's actions (`CardActions`). It never scrolls or handles touch itself, so a pan over it scrolls the
  * conversation.
  */
 import type { ComponentChild } from 'preact';
@@ -13,7 +13,7 @@ import { menuPlace } from '../shell/menuPlace.js';
 import { commentFieldId } from './cardDictation.js';
 import type { CardDictationState } from './cardDictation.js';
 import { composerMax } from './composer.js';
-import { answerBrief, cardLater, draftAnswers, questionBrief, questionLeftOut, sendLabel, withoutMultiAsk } from './questionDisplay.js';
+import { cardLater, draftAnswers, sendLabel, withoutMultiAsk } from './questionDisplay.js';
 import { cardSteps, currentStep, picked, plain } from '@volant/shared/conversation/questions';
 import type { CardDraft, LedgerCard, LedgerQuestion } from '@volant/shared/routes/questionRoutes';
 import { renderCardText, renderInline } from '../markdown/markdown.js';
@@ -82,15 +82,6 @@ function placeCardMenu(anchor: HTMLElement): void {
   menu.classList.toggle('flip-y', menuPlace(inBox(anchor.getBoundingClientRect()), inBox(menu.getBoundingClientRect()), { width: box.width, height: bottom - top }).flipY);
 }
 
-/** A settled state's name, which its icon's tooltip and an assistive reader give, and its codicon. */
-const STATE: Record<LedgerQuestion['state'], [name: string, icon: string]> = {
-  open: ['Open', 'circle-large-outline'],
-  answered: ['Answered', 'check'],
-  withdrawn: ['Withdrawn', 'close'],
-  replaced: ['Replaced', 'arrow-swap'],
-  dismissed: ['Skipped', 'dash'],
-};
-
 /** A description as a sentence: its first letter in capitals, as the card shows it on a line of its own. */
 function sentenceCase(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -101,95 +92,120 @@ export function briefLead(brief: string): string {
   return /[?!:]$/.test(brief) ? brief : `${brief.replace(/\.$/, '')}:`;
 }
 
-/** What a settled question's row says: the chosen labels after its question on the same line, or its state's note under it. */
-function RowDetail({ one }: { one: LedgerQuestion }) {
+/** How a question closed, after its topic: "answered in your message", "replaced by a newer version", withdrawn with its reason, or "skipped". */
+function HowClosed({ one }: { one: LedgerQuestion }) {
   const actions = CardActionsContext.use();
+  const { answer } = one;
 
-  switch (one.state) {
-    case 'answered':
-      return <>{one.answer === null ? '' : answerBrief(one.question, one.answer.letters, one.answer.other) || '–'}</>;
-    case 'withdrawn':
-      return <>{one.reason === null ? 'Withdrawn by the session.' : `Withdrawn by the session: "${one.reason}"`}</>;
-    case 'replaced': {
-      const to = one.replacedBy?.split('#')[0];
-
-      return (
-        <>
-          {'Replaced by a newer version of this question. '}
-          {to === undefined ? null : (
-            <button type="button" class="qc-link" data-target-card={to} onClick={() => actions.gotoCard(to)}>
-              Go to it
-            </button>
-          )}
-        </>
-      );
-    }
-    case 'dismissed':
-      return <span data-tip={one.answer === null ? 'The session is told with your next answers.' : 'The session was told.'}>Skipped.</span>;
-    default:
-      return null;
-  }
-}
-
-/** Whether a card has only answered questions, none still being sent: its header then says it all, and it shows no rows. */
-function allAnswered(card: LedgerCard): boolean {
-  return card.questions.every((one) => one.state === 'answered' && one.answer?.sending !== true);
-}
-
-/**
- * The settled questions as rows, each with its state's icon: the question's short form (`questionBrief`), then the chosen labels on the same
- * line, or struck through when withdrawn or replaced with its state's note under it; the whole question in its tooltip when the brief leaves part of it out.
- */
-function SettledRows({ rows }: { rows: readonly LedgerQuestion[] }) {
-  if (rows.length === 0) {
-    return null;
+  if (one.state === 'withdrawn') {
+    return <>{one.reason === null ? 'withdrawn by the session' : `withdrawn by the session: "${one.reason}"`}</>;
   }
 
-  return (
-    <ul class="qc-settled">
-      {rows.map((one) => {
-        const [name, icon] = one.answer?.sending === true ? ['Sending…', 'sync'] : STATE[one.state];
-        const struck = one.state === 'withdrawn' || one.state === 'replaced';
-        const brief = questionBrief(one.question);
-        const answered = one.state === 'answered';
+  if (one.state === 'dismissed') {
+    return <span data-tip={answer === null ? 'The session is told with your next answers.' : 'The session was told.'}>skipped</span>;
+  }
 
-        return (
-          <li class={`qc-row qc-${one.state}`}>
-            <span class="qc-state" data-tip={name}>
-              <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-              <span class="qc-sr">{name}</span>
-            </span>
-            <span class="qc-row-main" data-tip={questionLeftOut(one.question) ?? undefined}>
-              <MarkdownBody tag="span" class={`qc-row-question${struck ? ' qc-struck' : ''}`} webLinks={false}>{trusted(renderInline(answered ? briefLead(brief) : brief))}</MarkdownBody>
-              {answered ? ' ' : null}
-              <span class="qc-row-detail">
-                <RowDetail one={one} />
-              </span>
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+  if (one.state === 'replaced') {
+    const to = one.replacedBy?.split('#')[0];
+
+    return (
+      <>
+        {'replaced by a '}
+        {to === undefined ? 'newer version' : (
+          <button type="button" class="qc-link" data-target-card={to} onClick={() => actions.gotoCard(to)}>
+            newer version
+          </button>
+        )}
+      </>
+    );
+  }
+
+  return answer === null || answer.sending ? (
+    <>answered</>
+  ) : (
+    <>
+      {'answered in '}
+      <button type="button" class="qc-link" data-target={answer.messageId} onClick={() => actions.gotoMessage(answer.messageId)}>
+        your message
+      </button>
+    </>
   );
 }
 
-/** The header's line once every question is settled: "All 3 questions answered", and the Your answer link at its right. */
-function DoneHead({ card }: { card: LedgerCard }) {
-  const actions = CardActionsContext.use();
-  const total = card.questions.length;
-  const answered = card.questions.filter((one) => one.state === 'answered');
-  const message = answered.at(-1)?.answer?.messageId ?? null;
-  const what = answered.length === total ? (total === 1 ? 'Question answered' : `All ${total} questions answered`) : total === 1 ? 'Question closed' : `All ${total} questions closed`;
+/** Whether no question of a card is open, so it shows as one line that opens to its questions (`ClosedQuestions`). */
+export function allClosed(card: LedgerCard): boolean {
+  return card.questions.every((one) => one.state !== 'open');
+}
+
+/** A card's text drawn as Markdown blocks. */
+const block = (text: string): ComponentChild => trusted(renderCardText(text));
+
+/** An option's text: its name, whether it is recommended, and what choosing it does. */
+function OptionText({ option }: { option: LedgerQuestion['question']['options'][number] }) {
+  return (
+    <span class="qc-option-body">
+      <MarkdownBody tag="span" class="qc-label" webLinks={false}>{trusted(renderInline(option.label))}</MarkdownBody>
+      {option.recommended ? <span class="qc-recommended">Recommended</span> : null}
+      {option.description === '' ? null : <MarkdownBody tag="span" class="qc-desc" webLinks={false}>{block(sentenceCase(option.description))}</MarkdownBody>}
+    </span>
+  );
+}
+
+/** One closed question in an opened fold: its topic and how it closed, the question whole, its options with the chosen ones marked, and the comment. */
+function ClosedQuestion({ one }: { one: LedgerQuestion }) {
+  const { question, answer } = one;
+  const text = withoutMultiAsk(question);
+  const chosen = one.state === 'answered' ? (answer?.letters ?? []) : [];
 
   return (
-    <div class="qc-head qc-done">
-      <span class="qc-progress">{what}</span>
-      {message === null ? null : (
-        <button type="button" class="qc-link qc-cross-link" data-target={message} data-tip="Show your answer" onClick={() => actions.gotoMessage(message)}>
-          Your answer
-        </button>
-      )}
-    </div>
+    <li class="closed-question">
+      <div class="closed-topic">
+        {question.topic === null ? null : <span>{question.topic} · </span>}
+        <HowClosed one={one} />
+      </div>
+      <MarkdownBody class="closed-text" webLinks={false}>{trusted(renderInline(text))}</MarkdownBody>
+      {question.context === '' ? null : <MarkdownBody class="closed-context" webLinks={false}>{block(question.context)}</MarkdownBody>}
+      <ul class="closed-options">
+        {question.options.map((option) => {
+          const on = chosen.includes(option.letter);
+
+          return (
+            <li class={on ? 'chosen' : undefined}>
+              <span class={`codicon codicon-${on ? 'check' : 'circle-small'}`} role={on ? 'img' : undefined} aria-label={on ? 'Chosen' : undefined} aria-hidden={on ? undefined : 'true'}></span>
+              <OptionText option={option} />
+            </li>
+          );
+        })}
+      </ul>
+      {one.state === 'answered' && answer !== null && answer.other !== '' ? <div class="closed-comment">Your comment: {answer.other}</div> : null}
+    </li>
+  );
+}
+
+/** Closed questions in words: "1 question answered", or "3 questions closed · 2 answered, 1 withdrawn" where they closed differently. */
+function closedLabel(questions: readonly LedgerQuestion[]): string {
+  const total = `${questions.length} question${questions.length === 1 ? '' : 's'}`;
+  const counts = ([['answered', 'answered'], ['replaced', 'replaced'], ['withdrawn', 'withdrawn'], ['dismissed', 'skipped']] as const)
+    .map(([state, word]) => ({ count: questions.filter((one) => one.state === state).length, word }))
+    .filter(({ count }) => count > 0);
+
+  return counts.length === 1 ? `${total} ${counts[0]!.word}` : `${total} closed · ${counts.map(({ count, word }) => `${count} ${word}`).join(', ')}`;
+}
+
+/** Closed questions, however each closed: one muted line, which opens to them; alone once a card has no question open, else under its open ones. */
+function ClosedQuestions({ questions }: { questions: readonly LedgerQuestion[] }) {
+  return (
+    <details class="fold closed-questions">
+      <summary>
+        <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
+        <span>{closedLabel(questions)}</span>
+      </summary>
+      <ul class="closed-list">
+        {questions.map((one) => (
+          <ClosedQuestion one={one} />
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -264,22 +280,17 @@ function CommentField({ card, slug, value, locked, mic }: { card: string; slug: 
   );
 }
 
-/** A question card: the open stepper over the settled rows, or the settled summary once nothing is open. */
+/** A question card: the open stepper over its closed questions, or one line that opens to the questions once none is open (`ClosedQuestions`). */
 export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft: CardDraft | undefined; render: CardRender }) {
   const actions = CardActionsContext.use();
   const key = card.key;
   const steps = cardSteps(card);
-  const settled = card.questions.filter((one) => one.state !== 'open');
+  const closed = card.questions.filter((one) => one.state !== 'open');
   const later = cardLater(card);
   const note = render.note == null ? null : <p class="qc-note">{render.note}</p>;
 
-  if (steps.length === 0) {
-    return (
-      <div class={`question-card qc qc-settled-card${allAnswered(card) ? ' qc-collapsed' : ''}`} data-card={key} data-card-key={key} role="group" aria-label="Questions, closed">
-        <DoneHead card={card} />
-        {allAnswered(card) ? null : <SettledRows rows={card.questions} />}
-      </div>
-    );
+  if (allClosed(card)) {
+    return <ClosedQuestions questions={card.questions} />;
   }
 
   const current = currentStep(card, draft)!;
@@ -322,7 +333,6 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
   ) : null;
   const shown = withoutMultiAsk(question);
   const hintId = `qc-hint-${key}-${slug}`;
-  const block = (text: string): ComponentChild => trusted(renderCardText(text));
   const role = question.multi ? 'checkbox' : 'radio';
   const commentId = commentFieldId(key, slug);
   // A comment's dictated words that may still change answer its question too: Send adds them as they are (`beforeSend`).
@@ -367,11 +377,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
           return (
             <button type="button" class={`qc-option${on ? ' qc-selected' : ''}`} role={role} aria-checked={on ? 'true' : 'false'} data-slug={slug} data-letter={option.letter} disabled={locked} onClick={() => actions.pick(key, slug, option.letter)}>
               <span class={`qc-mark qc-mark-${role}`} aria-hidden="true"></span>
-              <span class="qc-option-body">
-                <MarkdownBody tag="span" class="qc-label" webLinks={false}>{trusted(renderInline(option.label))}</MarkdownBody>
-                {option.recommended ? <span class="qc-recommended">Recommended</span> : null}
-                {option.description === '' ? null : <MarkdownBody tag="span" class="qc-desc" webLinks={false}>{block(sentenceCase(option.description))}</MarkdownBody>}
-              </span>
+              <OptionText option={option} />
             </button>
           );
         })}
@@ -409,7 +415,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
         </div>
       ) : null}
       {note}
-      <SettledRows rows={settled} />
+      {closed.length === 0 ? null : <ClosedQuestions questions={closed} />}
     </div>
   );
 }

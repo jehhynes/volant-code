@@ -79,7 +79,7 @@ describe('question cards in replies', () => {
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'Later.' })]), timelineUi()));
     expect(host.querySelector('.question-card .qc-option')).not.toBeNull();
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'port B' })]), timelineUi()));
-    expect(host.querySelector('.question-card.qc-collapsed .qc-progress')?.textContent).toBe('Question answered');
+    expect(host.querySelector('.question-card')).toBeNull();
   });
 
   it('labels a current state Now, dims one from an older session as the last state, and says when there is none', () => {
@@ -117,7 +117,7 @@ describe('question cards in replies', () => {
     host.innerHTML = html(timelineOf(pageState([reply('r1', 5, { opening: ending }), stale]), timelineUi()));
     expect(host.querySelector<HTMLButtonElement>('.qc-option')?.disabled).toBe(false);
     host.innerHTML = html(timelineOf(pageState([reply('r1', 5, { opening: ending }), message('m1', 6, { text: '1B', provisional: true, delivery: null })]), timelineUi()));
-    expect(host.querySelector('.question-card.qc-collapsed .qc-progress')?.textContent).toBe('Question answered');
+    expect(host.querySelector('.question-card')).toBeNull();
   });
 
   it('draws each option as a full-width button with a mark and no letter, its label and description, and a Comment field under them', () => {
@@ -387,7 +387,8 @@ describe('drawing', () => {
 
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: asked, primaryResponse: 'Fixed it.' }), reply('r2', 2, { opening: `${asked}\n\nMore after.`, primaryResponse: 'Fixed it.' }), reply('r3', 3)]), timelineUi()));
     expect(host.querySelector('li[data-id="r1"] .reply-fade')).toBeNull();
-    expect(host.querySelector('li[data-id="r1"] .question-card')).not.toBeNull();
+    // The next reply asks the same question, so this one's is closed.
+    expect(host.querySelector('li[data-id="r1"] > .closed-questions')).not.toBeNull();
     // Questions written mid-message stay in the text, folded, so the fade still has them and the text after them to show.
     expect(host.querySelector('li[data-id="r2"] .reply-fade')).not.toBeNull();
   });
@@ -848,11 +849,12 @@ describe('drawing', () => {
     expect(markup).toMatch(/<time class="stamp" datetime="2026-11-20T18:30:17\.000Z" data-tip="2026-11-20 \d{2}:30:17 [^"]+">/);
   });
 
-  it('draws a card under a reply that asks, answered by the next message', () => {
+  it('quotes the question the next message answered, and draws its card no more', () => {
     const items = [reply('r1', 1, { opening: 'Pick: {#pick}\n- A) x\n- B) y' }), message('m1', 2, { text: 'B' })];
     const state = { ...NOTHING, connected: true, scope, session: session(), items, questions: questionsOf(items) };
 
-    expect(html(timelineOf(state, timelineUi()))).toMatch(/question-card qc qc-settled-card qc-collapsed[\s\S]*Question answered[\s\S]*answer-ref-answer">→ y</);
+    expect(html(timelineOf(state, timelineUi()))).toMatch(/answer-ref-answer">→ y</);
+    expect(html(timelineOf(state, timelineUi()))).not.toContain('question-card');
   });
 });
 
@@ -1270,7 +1272,7 @@ describe('the highlight an answer link gives', () => {
   it('draws one ring on an answer message, on its bubble and never on its full-width row, and one on a card, focused or not, with motion and without', () => {
     const host = document.createElement('div');
 
-    host.innerHTML = '<ul class="timeline"><li class="message linked" data-id="m1"><div class="bubble"><div class="box answers"><div class="answers-bubble"><span class="answers-title">Answers</span><button type="button" class="answers-link">Questions</button></div></div></div></li><li class="reply"><div class="question-card qc linked" tabindex="-1"></div></li></ul>';
+    host.innerHTML = '<ul class="timeline"><li class="message linked" data-id="m1"><div class="bubble"><div class="box answers"><div class="answers-bubble"><div class="answers-line">Port: 1</div></div></div></div></li><li class="reply"><div class="question-card qc linked" tabindex="-1"></div></li></ul>';
     document.body.append(host);
 
     const row = host.querySelector('li.message')!;

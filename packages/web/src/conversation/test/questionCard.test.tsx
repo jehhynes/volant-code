@@ -159,60 +159,47 @@ describe('the question card (design § 6)', () => {
     expect(view.querySelector('.qc-dismiss')?.getAttribute('data-slug')).toBe('phone-layout');
   });
 
-  it('shows withdrawn and replaced questions as struck rows under the stepper, with the reason and a link to the new question', () => {
+  it('folds closed questions into one line under the open ones, which opens to how each closed, the newer version linked', () => {
     const again = '1. **Design first?** Only the list? {#design-first}\n   - A) Only the list\n   - B) Both';
     const changed = questionLedger([reply('r1', NEW), reply('r2', 'Ok.\n[withdraw: source-registered — your message settled it]'), reply('r3', again)]);
     const view = drawCard(changed.cards.get('reply:r1')!, undefined, { canAnswer: true });
 
     expect(view.querySelector('.qc-progress')?.textContent).toBe('Question 1 of 1');
-    expect([...view.querySelectorAll('.qc-row')].map((row) => [row.querySelector('.qc-state')?.getAttribute('data-tip'), row.querySelector('.qc-state .codicon')?.className, row.querySelector('.qc-struck')?.textContent, row.querySelector('.qc-row-detail')?.textContent])).toEqual([
-      ['Withdrawn', 'codicon codicon-close', 'Source registration', 'Withdrawn by the session: "your message settled it"'],
-      ['Replaced', 'codicon codicon-arrow-swap', 'Design first?', 'Replaced by a newer version of this question. Go to it'],
-    ]);
-    expect(view.querySelector('.qc-row-main')?.getAttribute('data-tip')).toBe('Register on save, or after its connection check?');
-    expect(view.querySelector('.qc-link')?.getAttribute('data-target-card')).toBe('reply:r3');
+    expect(view.querySelector('.qc > details.closed-questions:not([open]) > summary')?.textContent).toBe('2 questions closed · 1 replaced, 1 withdrawn');
+    expect([...view.querySelectorAll('.closed-topic')].map((topic) => topic.textContent)).toEqual(['Source registration · withdrawn by the session: "your message settled it"', expect.stringMatching(/replaced by a newer version$/)]);
+    expect([view.querySelector('.qc-link')?.textContent, view.querySelector('.qc-link')?.getAttribute('data-target-card')]).toEqual(['newer version', 'reply:r3']);
     expect(view.querySelector('.qc-send')?.textContent).toBe('Send answer');
   });
 
-  it('folds to its header once every question is answered, with the Your answer link and no rows', () => {
+  it('turns into one line once every question is answered, also while the answer is being sent, which links to no message yet', () => {
     const answered = questionLedger([
       reply('r1', NEW),
       { type: 'message', id: 'm1', text: '[answers]', withdrawn: false, delivery: 'sent', at: 20, answers: ['source-registered', 'phone-layout', 'design-first'].map((slug) => ({ replyId: 'r1', slug, letters: ['A'], other: '', via: 'card' as const })) },
     ]);
-    const view = drawCard(answered.cards.get('reply:r1')!, undefined, { canAnswer: true });
+    const card = answered.cards.get('reply:r1')!;
+    const sending = { ...card, questions: card.questions.map((one) => ({ ...one, answer: { ...one.answer!, sending: true } })) };
 
-    expect(view.querySelector('.qc-done .qc-progress')?.textContent).toBe('All 3 questions answered');
-    expect(view.querySelector('.qc-done .qc-cross-link')?.getAttribute('data-target')).toBe('m1');
-    expect(view.querySelector('.qc-done .qc-cross-link')?.textContent).toBe('Your answer');
-    const actions = noActions();
+    for (const [one, links] of [[card, 3], [sending, 0]] as const) {
+      const view = drawCard(one, undefined, { canAnswer: true });
 
-    drawCard(answered.cards.get('reply:r1')!, undefined, { canAnswer: true }, actions).querySelector<HTMLButtonElement>('.qc-cross-link')!.click();
-    expect(vi.mocked(actions.gotoMessage).mock.calls).toEqual([['m1']]);
-    expect(view.querySelector('.qc-collapsed')).not.toBeNull();
-    expect(view.querySelectorAll('.qc-row')).toHaveLength(0);
-    expect(view.querySelector('.qc-option')).toBeNull();
+      expect(view.querySelector('.question-card')).toBeNull();
+      expect(view.querySelector('summary')?.textContent).toBe('3 questions answered');
+      expect(view.querySelectorAll('.qc-link')).toHaveLength(links);
+    }
   });
 
-  it('keeps its rows with a state icon each when its questions differ in state, an answer as "Short question: Choice"', () => {
-    const ask = ['1. **Port.** Which port? {#port-choice}', '   - A) 8765; the default port (recommended): nothing changes', '   - B) 8799', '2. Keep the old route for now? {#keep-route}', '   - A) Keep it', '   - B) Remove it'].join('\n');
+  it('opens to each question whole, the chosen options marked, with the comment and a link to the message', () => {
+    const ask = ['1. **Port.** Which port? {#port-choice}', '   The default is taken.', '   - A) 8765 (recommended): nothing changes', '   - B) 8799', '2. Keep the old route for now? {#keep-route}', '   - A) Keep it', '   - B) Remove it'].join('\n');
     const mixed = questionLedger([reply('r1', ask), { type: 'message', id: 'm1', text: '[answers]', withdrawn: false, delivery: 'sent', at: 20, answers: [{ replyId: 'r1', slug: 'port-choice', letters: ['A'], other: 'and log it', via: 'card' }, { replyId: 'r1', slug: 'keep-route', letters: [], other: '', via: 'card', dismissed: true }] }]);
     const view = drawCard(mixed.cards.get('reply:r1')!, undefined, { canAnswer: true });
 
-    expect(view.querySelector('.qc-done .qc-progress')?.textContent).toBe('All 2 questions closed');
-    expect(view.querySelector('.qc-collapsed')).toBeNull();
-    expect([...view.querySelectorAll('.qc-row')].map((row) => [row.querySelector('.qc-state')?.getAttribute('data-tip'), row.querySelector('.qc-state .codicon')?.className, row.querySelector('.qc-row-main')?.textContent])).toEqual([
-      ['Answered', 'codicon codicon-check', 'Port: 8765; the default port; Comment: and log it'],
-      ['Skipped', 'codicon codicon-dash', 'Keep the old route for now?Skipped.'],
+    expect(view.querySelector('summary')?.textContent).toBe('2 questions closed · 1 answered, 1 skipped');
+    expect([...view.querySelectorAll('.closed-question')].map((one) => [one.querySelector('.closed-topic')!.textContent, one.querySelector('.closed-text')!.textContent!.trim(), [...one.querySelectorAll('.closed-options > li')].map((option) => `${option.classList.contains('chosen') ? '✓ ' : ''}${option.textContent!.trim()}`), one.querySelector('.closed-comment')?.textContent])).toEqual([
+      ['Port · answered in your message', 'Which port?', ['✓ 8765RecommendedNothing changes', '8799'], 'Your comment: and log it'],
+      ['skipped', 'Keep the old route for now?', ['Keep it', 'Remove it'], undefined],
     ]);
-    expect(view.textContent).not.toMatch(/port-choice|keep-route|A\)|recommended/);
-  });
-
-  it('shows a dismissed question as a row that says the session is told', () => {
-    const dismissed = questionLedger([reply('r1', NEW)], { dismissed: ['reply:r1#source-registered', 'reply:r1#phone-layout', 'reply:r1#design-first'] });
-    const view = drawCard(dismissed.cards.get('reply:r1')!, undefined, { canAnswer: true });
-
-    expect(view.querySelector('.qc-done')?.textContent).toBe('All 3 questions closed');
-    expect(view.querySelector('.qc-row-detail')?.textContent).toBe('Skipped.');
+    expect(view.querySelector('.closed-context')?.textContent?.trim()).toBe('The default is taken.');
+    expect(view.querySelector('.qc-link')?.getAttribute('data-target')).toBe('m1');
   });
 
   it('says how many more questions wait after the first four', () => {
@@ -358,15 +345,14 @@ describe('the card keys (design § 6)', () => {
   });
 });
 
-describe('the Answers bubble (design § 4)', () => {
-  it('hides the tag and the slugs, shows each line as "Short question: Choice", with the Questions link in its header', () => {
+describe('an answer message (design § 4)', () => {
+  it('hides the tag and the slugs, shows each line as "Short question: Choice", with no header', () => {
     const ledger = questionLedger([reply('r1', NEW), { type: 'message', id: 'm1', text: 'x', withdrawn: false, delivery: 'sent', at: 20, answers: [{ replyId: 'r1', slug: 'source-registered', letters: ['A'], other: '', via: 'card' }] }]);
     const text = '[voice] [answers]\n- source-registered: Register on save, or after its connection check? → A) Register on save\n- design-first: Mock it up first? → Comment: a → b\n- phone-layout: How should the list look? → No answer (dismissed)\n- old-one: Which? → B) Two; C) Three';
     const view = drawBubble(text, ledger.answers.get('m1')!);
 
     expect(isAnswerMessage(text)).toBe(true);
     expect(isAnswerMessage('source-registered A')).toBe(false);
-    expect(view.querySelector('.answers-head .answers-title')?.textContent).toBe('Answers');
     expect([...view.querySelectorAll('.answers-line')].map((line) => [line.querySelector('.answers-question')?.textContent, line.querySelector('.answers-answer, .answers-dismissed')?.textContent])).toEqual([
       ['Source registration:', 'Register on save'],
       ['Mock it up first?', 'Comment: a → b'],
@@ -380,11 +366,7 @@ describe('the Answers bubble (design § 4)', () => {
     expect(view.querySelector('.answers-line')?.getAttribute('data-tip')).toBe('Register on save, or after its connection check?');
     // A line that shows its whole question repeats it in no tooltip.
     expect([...view.querySelectorAll('.answers-line')].map((line) => line.getAttribute('data-tip'))).toEqual(['Register on save, or after its connection check?', null, null, null]);
-    expect(view.querySelector('.answers-head .answers-link')?.getAttribute('data-target-card')).toBe('reply:r1');
-    const actions = noActions();
-
-    drawBubble(text, ledger.answers.get('m1')!, actions).querySelector<HTMLButtonElement>('.answers-link')!.click();
-    expect(vi.mocked(actions.gotoCard).mock.calls).toEqual([['reply:r1']]);
+    expect(view.querySelectorAll('.answers-bubble > :not(.answers-line), button')).toHaveLength(0);
     expect(view.textContent).not.toMatch(/source-registered|design-first|phone-layout|old-one/);
     expect(view.textContent).not.toContain('[answers]');
   });

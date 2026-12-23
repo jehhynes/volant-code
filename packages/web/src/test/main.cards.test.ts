@@ -97,23 +97,19 @@ describe('the page in use', () => {
 
     expect(ref.textContent).toBe('↳Move this work to a Code Mode session?→ Not now, keep it here');
     await click('li[data-id="m1"] .answer-ref');
-    expect(scrolled).toEqual(['reply:r1']);
-    expect(root.querySelector('.question-card')!.classList.contains('linked')).toBe(true);
-    expect(root.querySelector('.question-card .qc-done .qc-progress')!.textContent).toBe('Question answered');
-    await click('.question-card .qc-cross-link');
-    expect(scrolled).toEqual(['reply:r1', 'm1']);
-    expect(root.querySelector('li[data-id="m1"]')!.classList.contains('linked')).toBe(true);
+    // The answered card is not drawn, so the line goes to the reply that asked.
+    expect(root.querySelector('.question-card')).toBeNull();
+    expect(scrolled).toEqual(['r1']);
+    expect(root.querySelector('li[data-id="r1"]')!.classList.contains('linked')).toBe(true);
 
     const questions = { sessionId: 's', open: 0, oldest: null, drafts: {} };
 
     await hello(source, { questions, items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Working on it.' }), message('m1', 4, { text: '[answers]\n- code-mode-session: Move this work to a Code Mode session? → B) Yes', answers: [{ replyId: 'r1', slug: 'move-work-code', letters: ['B'], other: '', via: 'card' }] })] });
-    expect(root.querySelector('li[data-id="m1"] .answers-title')!.textContent).toBe('Answers');
     expect(root.querySelector('li[data-id="m1"] .answers-answer')!.textContent).toBe('Yes');
     expect(root.querySelector('li[data-id="m1"] .box')!.textContent).not.toMatch(/\[answers\]|code-mode-session/);
-    expect(root.querySelector('.question-card.qc-collapsed .qc-progress')!.textContent).toBe('Question answered');
+    expect(root.querySelector('.question-card')).toBeNull();
     // An Answers message the transcript does not show leaves its question open on the card, to answer again there.
     await hello(source, { questions, items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Working on it.' }), message('m1', 4, { delivery: 'unconfirmed', text: '[answers]\n- code-mode-session: Move this work to a Code Mode session? → B) Yes', answers: [{ replyId: 'r1', slug: 'move-work-code', letters: ['B'], other: '', via: 'card' }] })] });
-    expect(root.querySelector('.question-card.qc-collapsed')).toBeNull();
     expect(root.querySelector('.question-card .qc-send')).not.toBeNull();
     delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
     page.close();
@@ -264,14 +260,14 @@ describe('the page in use', () => {
     }
   });
 
-  it("reads back to the card an answer's link goes to when the page does not hold its reply", async () => {
+  it("reads back to the reply a typed answer's reference goes to when the page does not hold its reply", async () => {
     const { page, source } = start();
     const scrolled: string[] = [];
     const asked = reply('r1', 2, { opening: '1. Port? {#port}\n   - A) 1\n   - B) 2' });
-    const answer = message('m1', 3, { text: '[answers]\n- port: Port? → B) 2', answers: [{ replyId: 'r1', slug: 'port', letters: ['B'], other: '', via: 'card' }] });
+    const answer = message('m1', 3, { text: '2', answers: [{ replyId: 'r1', slug: 'port', letters: ['B'], other: '', via: 'card' }] });
 
     HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
-      scrolled.push(this.dataset['cardKey'] ?? '');
+      scrolled.push(this.dataset['cardKey'] ?? this.dataset['id'] ?? '');
     };
 
     try {
@@ -283,7 +279,7 @@ describe('the page in use', () => {
       await flush();
       await flush();
       expect(posts.filter((post) => post.url.includes('/history'))).toHaveLength(1);
-      expect(scrolled).toEqual(['reply:r1']);
+      expect(scrolled).toEqual(['r1']);
     } finally {
       delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
       page.close();
@@ -416,12 +412,12 @@ describe('the page in use', () => {
       await rendered();
       expect(posts.find((post) => post.url.endsWith('/send'))?.body['answers']).toEqual([{ card: 'reply:gone', slug: 'port-choice', letters: ['B'], other: '' }]);
 
-      // Answered in part, the card stays with its open question and the answered one as a row; Dismiss is in its menu.
+      // Answered in part, the card stays with its open question and the answered one as a line; Dismiss is in its menu.
       const answered = { ...gone[0]!, state: 'answered' as const, answer: { messageId: 'm10', letters: ['B'], other: '', via: 'card' as const, sending: false } };
 
       await emitQuestions(source, questionsOf(items, { carried: [answered, gone[1]!] }));
       expect(step()).toBe('keep-route');
-      expect(section()!.querySelectorAll('.qc-row')).toHaveLength(1);
+      expect(section()!.querySelector('.question-card .closed-questions > summary')!.textContent).toBe('1 question answered');
       await click('.still-open .qc-menu-button');
       await click('.still-open .qc-dismiss');
       await vi.advanceTimersByTimeAsync(0);
@@ -451,7 +447,6 @@ describe('the page in use', () => {
       await hello(source, { items: typed, questions: questionsOf(typed, { carried: gone }) });
       expect(step()).toBe('keep-route');
       expect(root.querySelector('li[data-id="m11"] .answers-answer')!.textContent).toBe('1');
-      expect(root.querySelector('li[data-id="m11"] [data-target-card]')!.getAttribute('data-target-card')).toBe('reply:gone');
 
       // A session that cannot take answers shows the card locked, as under a reply.
       await hello(source, { items, questions, sessions: [session({ conversation: 'read-only' })] });

@@ -513,9 +513,9 @@ describe('the conversation column', () => {
     expect([...seen][0]).toMatch(/ 1px 8px 10px 14px$/);
   });
 
-  it('leaves as much room above a card\'s or a tint\'s first line as below its last, and gives a closed card the artifact row\'s height, with a mouse, a touch screen and on a phone', async () => {
+  it('leaves as much room above a card\'s or a tint\'s first line as below its last, with a mouse, a touch screen and on a phone', async () => {
     for (const [width, height, mobile, touch] of [[1280, 900, false, false], [1280, 900, false, true], [390, 844, true, true]] as const) {
-      // The permission card, then a terminal prompt with a typed answer's reference; both hold the open, Still open and closed question cards.
+      // The permission card, then a terminal prompt with a typed answer's reference; both hold the open and Still open question cards.
       for (const search of ['?end=permission', '?end=prompt&typed=1']) {
         const page = await open(width, height, search, mobile, touch);
         const surfaces = await page.evaluate(() => [...document.querySelectorAll('.question-card.qc, .artifact-open, .request, .message .box, .answer-ref')].filter((surface) => surface.checkVisibility()).map((surface) => {
@@ -543,18 +543,15 @@ describe('the conversation column', () => {
 
           return {
             name: surface.className,
-            height: box.height,
             above: Math.min(...sized.map((rect) => rect.top)) - box.top - parseFloat(style.borderTopWidth),
             below: box.bottom - parseFloat(style.borderBottomWidth) - Math.max(...sized.map((rect) => rect.bottom)),
           };
         }));
         const label = `${width}${touch ? ' touch' : ''} ${search}`;
-        const tall = (name: string) => surfaces.find((one) => one.name.split(' ').includes(name))!.height;
 
         expect(surfaces.length, label).toBeGreaterThan(8);
         // A line's text sits a pixel or two off its line box's middle, by the font's ascent and descent.
         for (const one of surfaces) expect(Math.abs(one.above - one.below), `${label} ${one.name}: ${one.above} above, ${one.below} below`).toBeLessThanOrEqual(2.5);
-        expect(tall('qc-collapsed'), label).toBeCloseTo(tall('artifact-open'), 1);
         await page.context().close();
       }
     }
@@ -721,7 +718,7 @@ describe('the conversation column', () => {
     await page.locator('.reply.folded .reply-fade').first().click({ position: { x: 5, y: 5 } });
     await page.locator('.reply-toggle[aria-expanded="true"]').first().waitFor();
     const measured = await page.evaluate(() => {
-      const controls = ['.earlier-items', '.note-fold > summary', '.from-fold > summary', '.turn-fold > summary', '.calls-fold > summary', '.calls-earlier', '.questions-fold > summary', '.reply-toggle[aria-expanded="true"]', '.continued-from', '.answer-ref', '.qc-cross-link', '.from-open', '.from-actions .copy', '.meta .resend', '.artifact-open', '.request .qc-primary', '.request .question-other', '.question-waiting'];
+      const controls = ['.earlier-items', '.note-fold > summary', '.from-fold > summary', '.turn-fold > summary', '.calls-fold > summary', '.calls-earlier', '.questions-fold > summary', '.reply-toggle[aria-expanded="true"]', '.continued-from', '.answer-ref', '.from-open', '.from-actions .copy', '.meta .resend', '.artifact-open', '.request .qc-primary', '.request .question-other', '.question-waiting'];
       const heights = (selector: string): number[] => [...document.querySelectorAll(selector)].filter((control) => control.checkVisibility()).map((control) => Math.round(control.getBoundingClientRect().height));
       const scroller = document.querySelector('.timeline')!.closest('.scroll')!;
 

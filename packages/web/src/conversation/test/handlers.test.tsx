@@ -2,7 +2,7 @@ import { render } from 'preact';
 import type { ComponentChild } from 'preact';
 import { describe, expect, it } from 'vitest';
 import { questionLedger } from '@volant/shared/conversation/questions';
-import { AnswersBubble } from '../answersBubble.js';
+import { AnswerReference } from '../answersBubble.js';
 import { QuestionCard } from '../questionCard.js';
 import { Prompt } from '../timeline.js';
 
@@ -17,9 +17,9 @@ const card = ledger.cards.get('reply:r1')!;
 const prompt = { id: 'p1', lines: ['Allow the edit?'], options: [{ key: '1', label: 'Yes', selected: true }] };
 
 describe('handlers a component needs', () => {
-  it('refuses to draw a question card, an Answers bubble or a terminal prompt outside the provider of its handlers', () => {
+  it('refuses to draw a question card, a typed answer reference or a terminal prompt outside the provider of its handlers', () => {
     expect(() => draw(<QuestionCard card={card} draft={undefined} render={{ canAnswer: true }} />)).toThrow('A question card drawn outside its provider');
-    expect(() => draw(<AnswersBubble text={'[Answers]\nport: A'} answered={[]} />)).toThrow('A question card drawn outside its provider');
+    expect(() => draw(<AnswerReference card={card.key} lines={[]} />)).toThrow('A question card drawn outside its provider');
     expect(() => draw(<Prompt prompt={prompt as never} title="Claude asks" waitingFor="permission" sending={false} />)).toThrow('A timeline piece drawn outside its provider');
   });
 });
