@@ -123,9 +123,9 @@ export function typedText(text: string): string {
  * `assistantAt` is set for every assistant line, which a screen copy's withdrawal needs. `received` is the text of any
  * user line or queued command, shown or not, so a sent message Claude received as something else is withdrawn. `popped` is the text of queued
  * messages taken back into the input box with Up (a `popAll` queue line, M198), which Claude never receives. `note` is what the conversation
- * notes of a line: an API error, a retry (`retry`), a warning or a compaction.
+ * notes of a line (`noteOf`).
  */
-export function parseLine(line: TranscriptLine): { entry: TranscriptEntry | null; assistantAt: number | null; uuid: string | null; parent: string | null; at: number | null; received: string | null; popped?: string; note?: { text: string; retry?: true } } {
+export function parseLine(line: TranscriptLine): { entry: TranscriptEntry | null; assistantAt: number | null; uuid: string | null; parent: string | null; at: number | null; received: string | null; popped?: string; note?: LineNote } {
   const raw = line.json;
   const none = { entry: null, assistantAt: null, uuid: null, parent: null, at: null, received: null };
 
@@ -245,15 +245,27 @@ export function interruptedAt(lines: readonly TranscriptLine[]): number | null {
   return null;
 }
 
+/** The note a transcript line makes in the conversation. */
+export interface LineNote {
+  text: string;
+  /** Claude Code's retry, of which a streak gets one note. */
+  retry?: true;
+  /** The `tool_use` ID of the call the note is about, whose label follows its text. */
+  call?: string;
+}
+
+/** How Claude Code answers a call auto mode could not check, whose line marks it only as refused by a rule. */
+const NOT_CHECKED = /^This code was NOT run\. Auto mode could not check it(?:, because ([^.]+))?/;
+
 /** The longest note a line's text makes. */
 const NOTE_CHARS = 300;
 
 /**
  * The note a main-thread line makes: Claude Code's retry after an API error (`system` `api_error`), an API error that ended a turn other than
- * a rate limit, which the session's limit shows (`isApiErrorMessage`), a warning (`system` `informational` at level `warning`), or a
- * compaction; null for any other line.
+ * a rate limit, which the session's limit shows (`isApiErrorMessage`), a warning (`system` `informational` at level `warning`), a
+ * compaction, or a call auto mode refused; null for any other line.
  */
-function noteOf(raw: Json, message: Json | null): { text: string; retry?: true } | null {
+function noteOf(raw: Json, message: Json | null): LineNote | null {
   if (raw['type'] === 'system' && raw['subtype'] === 'api_error') {
     const status = isObject(raw['error']) && typeof raw['error']['status'] === 'number' ? ` (${raw['error']['status']})` : '';
     const attempt = typeof raw['retryAttempt'] === 'number' && typeof raw['maxRetries'] === 'number' ? `: attempt ${raw['retryAttempt']} of ${raw['maxRetries']}` : '';
@@ -275,7 +287,27 @@ function noteOf(raw: Json, message: Json | null): { text: string; retry?: true }
     return { text: compactionNote(isObject(raw['compactMetadata']) ? raw['compactMetadata'] : {}) };
   }
 
-  return null;
+  return raw['type'] === 'user' ? refusalNote(raw['toolDenialKind'], message) : null;
+}
+
+/**
+ * The note of a call Claude Code's auto mode refused or could not check; null for any other tool result, one the operator, a hook or a rule
+ * refused included.
+ */
+function refusalNote(kind: unknown, message: Json | null): LineNote | null {
+  if (typeof kind !== 'string' || message === null || !Array.isArray(message['content'])) return null;
+
+  const result = message['content'].filter(isObject).find((block) => block['type'] === 'tool_result');
+  const said = typeof result?.['content'] === 'string' ? result['content'] : (contentText(result?.['content']) ?? '');
+  const call = typeof result?.['tool_use_id'] === 'string' ? { call: result['tool_use_id'] } : {};
+  const why = (reason: string | undefined): string => (reason === undefined ? '' : ` (${reason})`);
+  const notRun = (reason: string | undefined): LineNote => ({ text: `Claude's auto mode could not check a tool call, so it did not run${why(reason)}`, ...call });
+  const unchecked = NOT_CHECKED.exec(said);
+
+  if (kind === 'automode-blocked') return { text: `Claude's auto mode refused a tool call${why(/Reason: \[([^\]]+)\]/.exec(said)?.[1])}`, ...call };
+  if (kind === 'automode-unavailable') return notRun(/gave no verdict \(([^)]+)\)/.exec(said)?.[1]);
+
+  return unchecked === null ? null : notRun(unchecked[1]);
 }
 
 /** A compaction's note: what started it and the tokens before and after, each where the line has it. */

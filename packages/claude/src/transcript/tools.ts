@@ -22,6 +22,14 @@ export function claudeLabel(name: string, input: unknown): string {
   return toolLabel(name, key === undefined ? '' : (fields[key] as string), key !== undefined && PATHS.has(key));
 }
 
+/** The label of each call a main-thread transcript line makes, by its `tool_use` ID, a Code Mode wrapper's included. */
+export function callLabels(raw: Json | null): Array<[string, string]> {
+  const message = raw?.['type'] === 'assistant' && raw['isSidechain'] !== true && isObject(raw['message']) ? raw['message'] : null;
+  const blocks = Array.isArray(message?.['content']) ? message['content'].filter(isObject) : [];
+
+  return blocks.flatMap((block): Array<[string, string]> => (block['type'] === 'tool_use' && typeof block['id'] === 'string' && typeof block['name'] === 'string' ? [[block['id'], claudeLabel(block['name'], block['input'])]] : []));
+}
+
 /** Whether a call counts as one of the turn's tool calls: not a Code Mode wrapper, and not one of Volant Code's own report or session commands. */
 export function countsAsCall(name: string, input: unknown): boolean {
   const command = isObject(input) ? input['command'] : undefined;

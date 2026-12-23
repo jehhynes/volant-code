@@ -15,6 +15,7 @@ import { pasteText } from '../terminal/input.js';
 import type { ScreenRead } from '../terminal/screen.js';
 import { imageLines, imagePasted, parseLine } from '../transcript/transcript.js';
 import type { TranscriptEntry } from '../transcript/transcript.js';
+import { callLabels } from '../transcript/tools.js';
 import { TRANSCRIPT_IGNORED, TRANSCRIPT_READ, transcriptShape } from '../transcript/shapes.js';
 import type { TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';
 
@@ -223,7 +224,7 @@ export class SessionConversation {
 
       if (checkpoint.offset > 0) {
         for (const line of file.lines(checkpoint.offset - INDEX_TAIL_BYTES, checkpoint.offset)) {
-          this.#index(parseLine(line));
+          this.#index(parseLine(line), line);
         }
       }
     }
@@ -264,7 +265,7 @@ export class SessionConversation {
 
       if (line.json !== null) auditShape(this.deps.log, 'claude', transcriptShape(line.json), TRANSCRIPT_READ, TRANSCRIPT_IGNORED, typeof line.json['version'] === 'string' ? line.json['version'] : null);
 
-      this.#index(parsed);
+      this.#index(parsed, line);
 
       if (assistantAt !== null) {
         this.#lastAssistantAt = Math.max(this.#lastAssistantAt, assistantAt);
@@ -294,7 +295,9 @@ export class SessionConversation {
 
       // One note per streak of retries; a line's note is written once, also when the transcript is read again.
       if (parsed.note !== undefined && uuid !== null && !(parsed.note.retry === true && this.#retrying)) {
-        this.#log.note(parsed.note.text, null, `${this.sessionId}-${uuid}`);
+        const call = parsed.note.call === undefined ? undefined : this.#calls.get(parsed.note.call);
+
+        this.#log.note(call === undefined ? parsed.note.text : `${parsed.note.text}: ${call}`, null, `${this.sessionId}-${uuid}`);
       }
 
       if (parsed.note?.retry === true || (line.json?.['isSidechain'] !== true && (line.json?.['type'] === 'user' || line.json?.['type'] === 'assistant'))) {
@@ -367,7 +370,7 @@ export class SessionConversation {
 
     if (offset > 0) {
       for (const line of file.lines(offset - INDEX_TAIL_BYTES, offset)) {
-        this.#index(parseLine(line));
+        this.#index(parseLine(line), line);
       }
     }
 
@@ -621,7 +624,9 @@ export class SessionConversation {
   }
 
   /** Adds a line to the index `#answered` follows; a message line already stored names its message. A queue line names the typed messages it queued. */
-  #index({ entry, uuid, parent }: ReturnType<typeof parseLine>): void {
+  #index({ entry, uuid, parent }: ReturnType<typeof parseLine>, line: TranscriptLine): void {
+    for (const [id, label] of callLabels(line.json)) this.#calls.set(id, label);
+
     if (entry?.kind === 'sent') {
       for (const message of this.#typed(entry.text, entry.at)) {
         this.#queued.add(message.id);
@@ -647,6 +652,8 @@ export class SessionConversation {
     }
   }
 
+  /** The label of each of the main thread's tool calls read, by its ID, for a note about one. */
+  readonly #calls = new Map<string, string>();
   /** Each line's parent, and the operator's message lines, by line UUID, of the current transcript, for `#answered`. */
   readonly #parents = new Map<string, string | null>();
   /** Notes heard before the transcript line they follow was read: the note's ID by the line's UUID. */

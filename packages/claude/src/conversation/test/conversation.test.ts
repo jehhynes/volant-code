@@ -743,6 +743,25 @@ it('confirms messages typed as one by their shared line, each in order with its 
     expect(items()[1]).toMatchObject({ text: 'Never read', withdrawn: true });
   });
 
+  it("notes the calls auto mode refused or could not check, with the call, and none the operator or a hook refused", () => {
+    const { store, conversation, path, append, items } = setup();
+    const lines = readFileSync(join(fixtures, 'transcripts', 'auto-mode-refusals.jsonl'), 'utf8').trimEnd().split('\n');
+    const notes = () => items().flatMap((item) => (item.type === 'reply' && item.kind === 'note' ? [item.opening] : []));
+    const expected = [
+      "Claude's auto mode refused a tool call (Unauthorized Access): Bash: rm -rf ../shared-build",
+      "Claude's auto mode could not check a tool call, so it did not run (the response ended before its verdict arrived): PowerShell: Get-Process node",
+      "Claude's auto mode could not check a tool call, so it did not run (it contains a \\uXXXX escape): REPL: Count the escapes",
+    ];
+
+    // The server restarts between the first call and its result.
+    append(...lines.slice(0, 2));
+    conversation.readTranscript(fileOf(path));
+    append(...lines.slice(2));
+    files.clear();
+    reader(store, 's1', 7, { now: () => T0, newId: () => 'x', onChange: () => {}, log: () => {} }).conversation.readTranscript(fileOf(path));
+    expect(notes()).toEqual(expected);
+  });
+
   it('notes each compaction once, with what started it and the sizes its line has', () => {
     const { store, conversation, path, append, items } = setup();
     const boundary = (uuid: string, compactMetadata?: object, more = {}) => JSON.stringify({ type: 'system', subtype: 'compact_boundary', content: 'Conversation compacted', uuid, timestamp: iso(T0 + 5), compactMetadata, ...more });
