@@ -57,14 +57,15 @@ export type PluginCallInput = {
 };
 
 /**
- * `POST plugin-call`: runs a route of a plugin's instance with its page module's input, for the projects the page shows; its answer as `value`, or 409 with
- * the plugin's error, a timeout or an answer too large.
+ * `POST plugin-call`: runs a route of a plugin's instance with its page module's input; its answer as `value`, or 409 with
+ * the plugin's error, a timeout or an answer too large. A plugin is the machine's, so a page that shows none of its projects calls it too; the work items the plugin can read are the
+ * page's projects' alone (`PluginCall`).
  */
 export const PLUGIN_CALL: Route<PluginCallInput, { value: unknown }, 'POST'> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}plugin-call`,
   input: objectOf<PluginCallInput>({ plugin: textUpTo(100), route: textUpTo(100), input: anySchema }),
   response: objectOf<{ value: unknown }>({ value: anySchema }),
-  access: { localOnly: false, scope: 'page', project: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };

@@ -45,6 +45,16 @@ afterEach(() => {
 });
 
 describe('pluginPages', () => {
+  it('gives a module every environment the page is connected to, though the picker, by the checked projects, offers none', async () => {
+    let host!: PluginHost;
+    const { pages } = pagesOf(async () => ({ default: (given: PluginHost): PluginPage => ((host = given), {}) }), [slot('meter', 'aa')]);
+
+    pages.sync();
+    await settle();
+    expect(host.choices()).toEqual([]);
+    expect(host.environments()).toEqual([OWN, LAPTOP]);
+  });
+
   it("gives a module the events and hellos that came while it imported, then each as it comes, and tells it each environment's state", async () => {
     let finish!: (module: { default: unknown }) => void;
     const heard: unknown[] = [];

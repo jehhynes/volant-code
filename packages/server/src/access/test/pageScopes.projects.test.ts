@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OTHER_PROJECT } from '@volant/shared/routes/selectionRoutes';
+import { PLUGIN_CALL } from '@volant/shared/routes/pluginRoutes';
 import { NO_PROJECT_HERE, PageScopes } from '../pageScopes.js';
 
 /** Work items 1 and 2 of tickets in acme and contoso, a session of each, a source and a schedule of each, as one environment runs both. */
@@ -110,6 +111,8 @@ describe("a page's projects", () => {
     expect(scopes.projectRefusal(key, 'page', {})).toBeNull();
     scopes.bindProjects(key, ['home-lab']);
     expect(scopes.projectRefusal(key, 'page', {})).toEqual({ status: 403, body: { error: NO_PROJECT_HERE, code: 'out-of-scope' } });
+    // A plugin is the machine's: its speech server hears a page that shows only another machine's projects.
+    expect(scopes.projectRefusal(key, PLUGIN_CALL.access.project!, { plugin: 'speech-server', route: 'step' })).toBeNull();
   });
 
   it('checks the project a creating route names: one this environment runs and the page shows; left out, as a route of the page\'s project', () => {

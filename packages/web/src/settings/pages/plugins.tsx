@@ -305,6 +305,7 @@ function InstalledCard({ state, one, on }: { state: EditorState; one: PluginInfo
         </p>
       )}
       <div class="plugin-card-foot">
+        {one.guide === undefined ? null : <LinkIcon href={one.guide} icon="book" label="Setup guide" />}
         {release === undefined ? null : <LinkIcon href={release.repository} icon="github" label="Repository" />}
         {release === undefined ? null : <LinkIcon href={`${release.repository}/releases/tag/${encodeURIComponent(release.tag)}`} icon="link-external" label={`Release ${release.tag}`} />}
         <span class="plugin-card-end">

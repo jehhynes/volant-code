@@ -124,12 +124,12 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     reset();
     dictation.abort();
   };
-  /** Puts a hold's words below the draft of the work item it started in, with `error` above the box; with no words, only says `error`. */
-  const keepWords = (to: { workItemId: string } | null, heard: string, error: string): void => {
-    if (to !== null && heard !== '') {
-      composer.giveBack(to.workItemId, heard, error, true);
-    } else {
+  /** Puts a hold's words below the draft of the work item it started in, its start draft where it has no session, with `error`; with no words, only says `error`. */
+  const keepWords = (to: { workItemId: string; sessionId: string } | null, heard: string, error: string): void => {
+    if (to === null || heard === '' || (to.sessionId === '' && composer.start.words(to.workItemId, heard))) {
       showToast(error);
+    } else {
+      composer.giveBack(to.workItemId, heard, error, true);
     }
   };
   /**

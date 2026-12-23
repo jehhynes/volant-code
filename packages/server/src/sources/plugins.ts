@@ -225,7 +225,7 @@ export const includedRefusal = (id: string): string => `Volant Code includes a p
 export const MANIFEST = 'volant-plugin.json';
 
 /** The manifest's keys this Volant Code reads; a plugin written for a later one may hold others, which are warned of. */
-const MANIFEST_KEYS: readonly string[] = ['id', 'name', 'version', 'description', 'icon', 'server', 'page', 'fields', 'app', 'dictation', 'defaultOn'];
+const MANIFEST_KEYS: readonly string[] = ['id', 'name', 'version', 'description', 'guide', 'icon', 'server', 'page', 'fields', 'app', 'dictation', 'defaultOn'];
 
 /** The keys earlier Volant Codes read and this one ignores, which a plugin should drop rather than wait for an update. */
 const DROPPED_KEYS: readonly string[] = ['protocol', 'ui', 'routes'];
@@ -258,6 +258,10 @@ export function parseManifest(value: unknown, folder: string): Result<PluginMani
 
   if (manifest.description !== undefined && typeof manifest.description !== 'string') {
     return { error: `${MANIFEST}'s description must be text.` };
+  }
+
+  if (manifest.guide !== undefined && !(typeof manifest.guide === 'string' && manifest.guide.startsWith('https://') && URL.canParse(manifest.guide))) {
+    return { error: `${MANIFEST}'s guide must be an https address.` };
   }
 
   if (manifest.icon !== undefined && !isPluginIcon(manifest.icon)) {

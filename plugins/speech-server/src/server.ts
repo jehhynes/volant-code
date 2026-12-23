@@ -16,7 +16,7 @@ const plugin: PluginModule<{ url?: string }> = {
     return url === '' || (/^wss?:\/\//.test(url) && URL.canParse(url)) ? { value: { url }, issues: [] } : { value: null, issues: [{ path: 'url', text: 'must be a WebSocket address, such as ws://gpu-pc:6006.' }] };
   },
   create: ({ url = '' }, { log }) => {
-    const runs = speechRuns({ url, connect: (address) => new WebSocket(address), log: log.warn });
+    const runs = speechRuns({ url, connect: (address) => new WebSocket(address) });
 
     return {
       routes: {
@@ -25,9 +25,10 @@ const plugin: PluginModule<{ url?: string }> = {
           return runs.step(input);
         },
         cancel: async (input) => {
-          const run = (input as { run?: unknown } | null)?.run;
+          const { run, why } = (input ?? {}) as { run?: unknown; why?: unknown };
 
           if (typeof run === 'string') runs.cancel(run);
+          if (typeof why === 'string') log.warn(why.replace(/[^ -~›]/g, '-').slice(0, 500));
           return null;
         },
       },

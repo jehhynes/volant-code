@@ -1,4 +1,4 @@
-// The page module's calls to the server module, one at a time for each dictation (server.ts, page.ts).
+// The page module's calls to the server module, one at a time for each dictation (server.ts, page.ts): `step`, and `cancel` with `{run, why?}`.
 
 /** The rate of the audio, mono, 16-bit. */
 export const RATE = 16_000;
@@ -15,10 +15,14 @@ export interface Step {
   readonly end: boolean;
 }
 
-/** What a dictation heard: the words of every closed segment, which will not change, then the open one's, which may; or, with none kept, why not. */
-export type Answer = Heard | { readonly error: string };
+/**
+ * What a dictation heard, or why the server module knows none: it has no address (`unset`), no speech server answers there (`down`), or it does not hold the dictation, as after a
+ * restart (`lost`).
+ */
+export type Answer = Heard | { readonly error: string; readonly why: 'unset' | 'down' | 'lost' };
 
 export interface Heard {
+  /** Each phrase that will not change, then the words that may. */
   readonly closed: readonly string[];
   readonly open: string;
   /** The server gave its last words. */

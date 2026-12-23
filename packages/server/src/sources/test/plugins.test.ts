@@ -319,6 +319,11 @@ describe('parseManifest', () => {
     for (const change of [{ dictation: 'yes' }, { dictation: true, page: undefined, app: undefined }]) expect(error(change)).toMatch(/dictation must be true or false, and needs the page module/);
   });
 
+  it('takes an https setup guide, and no other address', () => {
+    expect(error({ guide: 'https://example.com/setup' })).toBeNull();
+    for (const guide of ['http://example.com', 'javascript:alert(1)', 'https://', 5]) expect(error({ guide })).toMatch(/guide must be an https address/);
+  });
+
   it('refuses a malformed id, a missing name and a field keyed path', () => {
     expect(error({ id: 'Week Log' })).toMatch(/needs an id/);
     expect(error({ name: ' ' })).toMatch(/needs a name and a version/);

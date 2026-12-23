@@ -2,12 +2,13 @@
   "id": "speech-server",
   "name": "Speech server",
   "version": "0.0.0",
-  "description": "Dictate through a sherpa-onnx streaming server on your network, such as one running NVIDIA's Nemotron model, so the audio stays on your computers.",
+  "description": "Dictate through a sherpa-onnx streaming server on your network, such as one running NVIDIA's Nemotron model, so the audio stays on your computers. You install and start that server yourself; the setup guide says how.",
+  "guide": "https://github.com/jehhynes/volant-code/blob/main/plugins/speech-server/README.md",
   "icon": { "codicon": "server" },
   "server": "server.mjs",
   "page": "page.mjs",
   "dictation": true,
   "fields": [
-    { "key": "url", "label": "Address", "type": "text", "hint": "ws://gpu-pc:6006", "help": "The sherpa-onnx streaming server's WebSocket address, as this environment's computer reaches it." }
+    { "key": "url", "label": "Address", "type": "text", "hint": "ws://gpu-pc:6006", "help": "The sherpa-onnx streaming server's WebSocket address, as this environment's computer reaches it. Where it is empty or nothing answers, another connected computer's is used." }
   ]
 }

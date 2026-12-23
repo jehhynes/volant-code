@@ -1068,7 +1068,7 @@ describe('the hold-to-talk button', () => {
 
   it("puts its words in a not-started work item's start draft under the maximized column, starting nothing", async () => {
     const row = listRow(1, { actions: [{ id: 'start', label: 'Start', icon: 'play', group: 'main', form: null }], main: 'start' });
-    const { pointer, type, box, sends, composer, button, maximize, close } = start({ session: null }, { composerShown: true, phone: false, row });
+    const { pointer, type, box, sends, composer, button, maximize, error, close } = start({ session: null }, { composerShown: true, phone: false, row });
 
     expect(composer.get().workItemId).toBe('1');
     type('Mind the cache.');
@@ -1082,6 +1082,14 @@ describe('the hold-to-talk button', () => {
     FakeDictation.last!.end();
     await flush();
     expect([sends, box.value]).toEqual([[], 'Mind the cache. open the logs']);
+
+    // A dictation that failed puts its words there too, with why.
+    pointer('pointerdown');
+    FakeDictation.last!.hear(['and the tests', true]);
+    pointer('pointerup');
+    FakeDictation.last!.fail('network');
+    await flush();
+    expect([sends, box.value, error()]).toEqual([[], 'Mind the cache. open the logs and the tests', expect.stringContaining('the speech service was lost')]);
     close();
   });
 

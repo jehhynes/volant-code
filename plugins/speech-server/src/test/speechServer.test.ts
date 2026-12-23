@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { IDLE_MS, LAST_WORDS_MS, LOST, NO_ADDRESS, OPEN_MS, speechRuns } from '../speechServer.js';
+import { IDLE_MS, LAST_WORDS_MS, LOST, NO_ADDRESS, OPEN_MS, PHRASE_MESSAGES, PHRASE_MS, speechRuns, STALLED_MS } from '../speechServer.js';
 import type { Socket } from '../speechServer.js';
 
 /** A connection whose server the test plays. */
@@ -23,9 +23,15 @@ class Server implements Socket {
     this.onopen!.call(this as never, new Event('open'));
   }
 
-  /** A message as sherpa-onnx's C++ server v2.0.4 sends it for its default endpointing, less the fields nothing reads. */
-  says(text: string, segment: number, final = false, eof = false): void {
-    this.message(JSON.stringify({ text, tokens: [], segment, start_time: 0, is_final: final, is_eof: eof }));
+  /** A message as sherpa-onnx's C++ server v2.0.4 sends it for each piece of audio, less the fields nothing reads. */
+  says(text: string, segment = 0): void {
+    this.message(JSON.stringify({ text, tokens: [], segment, start_time: 0, is_final: false, is_eof: false }));
+  }
+
+  /** Says the same words through a pause that settles them. */
+  pauses(text: string, segment = 0): void {
+    vi.advanceTimersByTime(PHRASE_MS);
+    for (let i = 0; i < PHRASE_MESSAGES; i++) this.says(text, segment);
   }
 
   message(data: string): void {
@@ -39,10 +45,9 @@ class Server implements Socket {
 
 const start = (url = 'ws://gpu:6006') => {
   const servers: Server[] = [];
-  const log = vi.fn();
-  const runs = speechRuns({ url, log, connect: () => (servers.push(new Server()), servers.at(-1)!) });
+  const runs = speechRuns({ url, connect: () => (servers.push(new Server()), servers.at(-1)!) });
 
-  return { runs, servers, log, step: (seq: number, audio = '', end = false, run = 'a') => runs.step({ run, seq, audio, end }) };
+  return { runs, servers, step: (seq: number, audio = '', end = false, run = 'a') => runs.step({ run, seq, audio, end }) };
 };
 /** 16-bit samples as a step carries them. */
 const pcm = (...samples: number[]): string => Buffer.from(Int16Array.from(samples).buffer).toString('base64');
@@ -61,28 +66,53 @@ describe('a dictation on the speech server', () => {
     return { ...all, server: all.servers[0]! };
   };
 
-  it('sends the audio as float samples and gives each closed segment, the open one, and the last words after Done', async () => {
+  it('sends the audio as float samples and gives the words heard, and the last ones after Done', async () => {
     const { step, server } = await opened();
 
-    server.says('After early', 0);
+    server.says('After early');
     expect(await step(1, pcm(16_384, -32_768))).toEqual({ closed: [], open: 'After early', done: false });
     // A hypothesis that changes replaces the open words.
-    server.says('After an early nightfall', 0);
-    server.says('After an early nightfall.', 0, true);
-    expect(await step(2)).toEqual({ closed: ['After an early nightfall.'], open: '', done: false });
-    server.says('', 1);
-    server.says('God as', 1);
-    expect(await step(3)).toEqual({ closed: ['After an early nightfall.'], open: 'God as', done: false });
+    server.says('After an early');
+    expect(await step(2)).toEqual({ closed: [], open: 'After an early', done: false });
 
-    const last = step(4, pcm(0), true);
+    const last = step(3, pcm(0), true);
 
     await vi.advanceTimersByTimeAsync(0);
     expect(server.sent).toEqual([[0.5, -1], [0], 'Done']);
-    server.says('God as a', 1);
-    server.says('God as a direct consequence', 1, true, true);
+    server.says('After an early nightfall');
     server.message('Done!');
-    expect(await last).toEqual({ closed: ['After an early nightfall.', 'God as a direct consequence'], open: '', done: true });
+    expect(await last).toEqual({ closed: ['After an early nightfall'], open: '', done: true });
     expect(server.closed).toBe(true);
+  });
+
+  it('settles the words a pause follows into a phrase that no longer changes, with one segment for the whole dictation or one for each pause', async () => {
+    const { step, server } = await opened();
+
+    server.says('open the');
+    server.pauses('open the logs');
+    // The pause counts from the last change, and one late message after a stall settles nothing, as a word may be half heard.
+    expect(await step(1)).toEqual({ closed: [], open: 'open the logs', done: false });
+    server.pauses('open the logs');
+    expect(await step(2)).toEqual({ closed: ['open the logs'], open: '', done: false });
+    // The model adds a full stop to words already settled.
+    server.says('open the logs. Then restart');
+    expect(await step(3)).toEqual({ closed: ['open the logs'], open: 'Then restart', done: false });
+    server.pauses('open the logs. Then restart');
+    server.says('', 1);
+    server.says('and check', 1);
+    expect(await step(4)).toEqual({ closed: ['open the logs', 'Then restart'], open: 'and check', done: false });
+  });
+
+  it('fails a server that says nothing while it gets audio, as after its computer went to sleep', async () => {
+    const { step, server } = await opened();
+
+    await step(1, pcm(1));
+    server.says('');
+    vi.advanceTimersByTime(STALLED_MS * 2);
+    // Nothing was sent meanwhile, as while a phone's audio was interrupted.
+    expect(await step(2, pcm(1))).not.toHaveProperty('error');
+    vi.advanceTimersByTime(STALLED_MS + 1);
+    expect(await step(3, pcm(1))).toMatchObject({ error: 'Dictation stopped: the speech server stopped answering.' });
   });
 
   it('answers a step sent again as it did, the last one included, without sending its audio twice', async () => {
@@ -97,13 +127,13 @@ describe('a dictation on the speech server', () => {
 
     await vi.advanceTimersByTimeAsync(0);
     server.message('Done!');
-    expect(await Promise.all(ends)).toEqual([{ closed: [], open: 'later', done: true }, { closed: [], open: 'later', done: true }]);
+    expect(await Promise.all(ends)).toEqual([{ closed: ['later'], open: '', done: true }, { closed: ['later'], open: '', done: true }]);
     // The answer that got lost is still there for a while after the connection closed.
     server.drop();
     expect(await step(2, '', true)).toMatchObject({ done: true });
     expect(server.sent.filter((one) => one === 'Done')).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(IDLE_MS);
-    expect(await step(2, '', true)).toEqual({ error: LOST });
+    expect(await step(2, '', true)).toEqual({ error: LOST, why: 'lost' });
   });
 
   it('keeps the dictations of two pages apart, and refuses one it does not know or a step out of order, as after a restart', async () => {
@@ -115,13 +145,13 @@ describe('a dictation on the speech server', () => {
     servers[0]!.says('from a', 0);
     servers[1]!.says('from b', 0);
     expect([await step(1), await step(1, '', false, 'b')]).toMatchObject([{ open: 'from a' }, { open: 'from b' }]);
-    expect(await step(3)).toEqual({ error: LOST });
-    expect(await step(5, '', false, 'c')).toEqual({ error: LOST });
+    expect(await step(3)).toEqual({ error: LOST, why: 'lost' });
+    expect(await step(5, '', false, 'c')).toEqual({ error: LOST, why: 'lost' });
     expect(servers).toHaveLength(2);
 
     runs.cancel('a');
     expect([servers[0]!.closed, servers[1]!.closed]).toEqual([true, false]);
-    expect(await step(2)).toEqual({ error: LOST });
+    expect(await step(2)).toEqual({ error: LOST, why: 'lost' });
     runs.stop();
     expect(servers[1]!.closed).toBe(true);
   });
@@ -131,8 +161,9 @@ describe('a dictation on the speech server', () => {
     const first = refused.step(0);
 
     refused.servers[0]!.drop();
-    expect(await first).toMatchObject({ error: 'Dictation stopped: no speech server answered at ws://gpu:6006.' });
-    expect(refused.log).toHaveBeenCalledOnce();
+    expect(await first).toEqual({ error: 'Dictation stopped: no speech server answered at ws://gpu:6006.', why: 'down' });
+    // The step sent again, as once other computers were asked, is told the same.
+    expect(await refused.step(0)).toMatchObject({ why: 'down' });
 
     const silent = start();
     const waiting = silent.step(0);
@@ -168,7 +199,7 @@ describe('a dictation on the speech server', () => {
   it('asks for an address where none is set', async () => {
     const { step, servers } = start('');
 
-    expect(await step(0)).toMatchObject({ error: NO_ADDRESS });
+    expect(await step(0)).toEqual({ error: NO_ADDRESS, why: 'unset' });
     expect(servers).toHaveLength(0);
   });
 });

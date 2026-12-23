@@ -2,7 +2,7 @@
 // audio worklet script (capture.ts), so it does nothing else as it loads.
 import type { PluginHost, PluginPage } from '../../../packages/web/src/plugins/pluginPages.js';
 import { canCapture, capture, registerCapture } from './capture.js';
-import type { Answer } from './protocol.js';
+import { placeOf } from './places.js';
 import { SpeechRun } from './speechRun.js';
 
 registerCapture();
@@ -15,11 +15,10 @@ export default function start(host: PluginHost): PluginPage {
       start(_options, events) {
         const run = new SpeechRun(
           {
-            step: (step) => host.call('step', step) as Promise<Answer>,
-            cancel: (id) => void host.call('cancel', { run: id }).catch(() => undefined),
+            ...placeOf(host),
             capture: (taken) => capture(import.meta.url, taken),
             now: () => performance.now(),
-            run: crypto.randomUUID(),
+            newId: () => crypto.randomUUID(),
           },
           events,
         );

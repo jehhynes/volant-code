@@ -34,6 +34,8 @@ export interface PluginHost {
   style(css: string): void;
   /** The environments Server's picker offers, in its order. */
   choices(): readonly EnvironmentChoice[];
+  /** The environments the page is connected to, its own first, whichever projects it shows. */
+  environments(): readonly Environment[];
   connected(address: string): boolean;
   state(address: string): PluginState;
   /** Each page event the plugin's server module sends, from every reached environment. */
@@ -170,6 +172,7 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
       document.head.append(sheet);
     },
     choices: deps.choices,
+    environments: () => deps.environments.all().flatMap(({ environment, link }) => (environment.own || link.connected() ? [environment] : [])),
     connected: (address) => deps.environments.of(address)?.link.connected() ?? false,
     state: (address) => stateOf(address, id),
     on: (handler) => void one.events.push(handler),

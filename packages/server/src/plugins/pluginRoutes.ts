@@ -97,11 +97,11 @@ function releaseInfo({ pin, installed, source, development, changed }: NonNullab
   };
 }
 
-/** A manifest's description and icon (its own, else its app's), which a plugin's card shows, and whether it dictates. */
-const cardOf = (manifest: PluginManifest | null): Pick<PluginInfo, 'description' | 'icon' | 'dictation'> => {
+/** A manifest's description, guide and icon (its own, else its app's), which a plugin's card shows, and whether it dictates. */
+const cardOf = (manifest: PluginManifest | null): Pick<PluginInfo, 'description' | 'guide' | 'icon' | 'dictation'> => {
   const icon = manifest?.icon ?? manifest?.app?.icon;
 
-  return { ...(manifest?.description === undefined ? {} : { description: manifest.description }), ...(icon === undefined ? {} : { icon }), ...(manifest?.dictation === true ? { dictation: true } : {}) };
+  return { ...(manifest?.description === undefined ? {} : { description: manifest.description }), ...(manifest?.guide === undefined ? {} : { guide: manifest.guide }), ...(icon === undefined ? {} : { icon }), ...(manifest?.dictation === true ? { dictation: true } : {}) };
 };
 
 /** A plugin as Settings › Plugins would list it from its manifest read as data, nothing imported, with `warnings` as its problem. */

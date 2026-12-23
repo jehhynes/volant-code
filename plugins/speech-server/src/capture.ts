@@ -129,6 +129,8 @@ export interface Capture {
 export interface CaptureEvents {
   /** The microphone gives sound. */
   started(): void;
+  /** The microphone or the page's audio stopped, and may come back. */
+  interrupted(): void;
   /** 20 ms of audio. */
   frame(samples: Int16Array): void;
   /** The capture ended by itself, as when the browser took the microphone, or never started. */
@@ -149,52 +151,104 @@ const refused = (error: unknown): [cause: string, said: string] => {
 };
 
 const STOPPED = 'Dictation stopped: the microphone stopped. Tap the mic to start again.';
+const SILENCED = "Dictation stopped: this device's audio did not come back, as during a call. Tap the mic to start again.";
+const MUTED = 'Dictation stopped: the microphone is muted.';
+
+/**
+ * How long the microphone may stay muted or the page's audio stopped, and how often the page asks it to go on. An iPhone interrupts a page's
+ * audio briefly as the route changes, such as when Bluetooth earbuds connect, and can refuse the first resume; a call keeps it longer.
+ */
+export const RECOVER_MS = 5_000;
+export const RESUME_RETRY_MS = 500;
 
 /** Whether this browser can capture the microphone here. */
 export const canCapture = (): boolean => typeof AudioContext === 'function' && typeof AudioWorkletNode === 'function' && typeof navigator.mediaDevices?.getUserMedia === 'function';
 
 /** Captures the microphone, called in the press itself, where a phone lets audio start; `worklet` is this module's address. */
 export function capture(worklet: string, events: CaptureEvents): Capture {
+  // Safari's; set before the microphone opens, so an iPhone does not change its audio route once more as it does.
+  const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+
+  if (session !== undefined) session.type = 'play-and-record';
+
   const context = new AudioContext({ latencyHint: 'interactive' });
   let stream: MediaStream | null = null;
+  let started = false;
   let over = false;
+  /** Since when the microphone gives nothing; null while it does. */
+  let silentSince: number | null = null;
+  let retry: ReturnType<typeof setTimeout> | undefined;
 
   const stop = (): void => {
     if (over) return;
     over = true;
+    clearTimeout(retry);
     for (const track of stream?.getTracks() ?? []) track.stop();
     context.onstatechange = null;
     void context.close().catch(() => undefined);
+    if (session !== undefined) session.type = 'auto';
   };
   const fail = (cause: string, said: string): void => {
     if (over) return;
     stop();
     events.failed(cause, said);
   };
-  const opened = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }).then((got) => {
-    stream = got;
+  /** Follows a change of the page's audio or the microphone, waiting out one that stopped for {@link RECOVER_MS}. */
+  const follow = (track: MediaStreamTrack): void => {
+    if (over) return;
+    clearTimeout(retry);
+
+    if (context.state === 'running' && !track.muted) {
+      silentSince = null;
+      if (!started) events.started();
+      started = true;
+      return;
+    }
+
+    if (silentSince === null) {
+      silentSince = performance.now();
+      if (started) events.interrupted();
+    } else if (performance.now() - silentSince >= RECOVER_MS) {
+      if (context.state === 'running') fail('error:muted', MUTED);
+      else fail(`error:audio-${context.state}`, SILENCED);
+      return;
+    }
+
+    if (context.state !== 'running') void context.resume().catch(() => undefined);
+    retry = setTimeout(() => follow(track), RESUME_RETRY_MS);
+  };
+  const open = async (): Promise<void> => {
+    const loaded = context.audioWorklet.addModule(worklet);
+
+    // Refused, it is asked again once the microphone is open.
+    void context.resume().catch(() => undefined);
+    loaded.catch(() => undefined);
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+
     // It opened after the dictation ended.
-    if (over) for (const track of got.getTracks()) track.stop();
-    return got;
-  });
+    if (over) {
+      for (const track of stream.getTracks()) track.stop();
+      return;
+    }
 
-  Promise.all([opened, context.audioWorklet.addModule(worklet), context.resume()]).then(
-    ([got]) => {
-      if (over) return;
+    await loaded;
 
-      const node = new AudioWorkletNode(context, PROCESSOR, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit' });
+    const track = stream.getAudioTracks()[0];
 
-      node.port.onmessage = (event: MessageEvent<Int16Array>) => void (over || events.frame(event.data));
-      context.createMediaStreamSource(got).connect(node);
-      // Its silent output keeps the audio graph pulling it.
-      node.connect(context.destination);
-      for (const track of got.getAudioTracks()) track.onended = () => fail('error:microphone-ended', STOPPED);
-      // A call or another app interrupts a phone's audio.
-      context.onstatechange = () => void (context.state !== 'running' && fail(`error:audio-${context.state}`, STOPPED));
-      events.started();
-    },
-    (error: unknown) => fail(...refused(error)),
-  );
+    if (over) return;
+    if (track === undefined || track.readyState === 'ended') throw new DOMException('no audio track', 'NotFoundError');
 
+    const node = new AudioWorkletNode(context, PROCESSOR, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit' });
+
+    node.port.onmessage = (event: MessageEvent<Int16Array>) => void (over || events.frame(event.data));
+    context.createMediaStreamSource(stream).connect(node);
+    // Its silent output keeps the audio graph pulling it.
+    node.connect(context.destination);
+    track.onended = () => fail('error:microphone-ended', STOPPED);
+    track.onmute = track.onunmute = context.onstatechange = () => follow(track);
+    follow(track);
+  };
+
+  open().catch((error: unknown) => fail(...refused(error)));
   return { stop };
 }

@@ -1,30 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaptureEvents } from '../capture.js';
 import type { Heard, Step } from '../protocol.js';
-import { GIVE_UP_MS, NO_ANSWER, NO_LAST_WORDS, RESEND_MS, SpeechRun, STEP_SAMPLES } from '../speechRun.js';
+import { CUT, GIVE_UP_MS, LAST_WORDS_MS, NO_ANSWER, NO_LAST_WORDS, QUIET, QUIET_MS, RESEND_MS, SpeechRun, STEP_MAX_SAMPLES, STEP_SAMPLES, TRY_MS } from '../speechRun.js';
 
 const NOTHING: Heard = { closed: [], open: '', done: false };
 
 /** A dictation whose microphone and server module the test plays; each step waits for the test's answer. */
 const start = () => {
-  const steps: Array<Step & { answer(heard: Partial<Heard>): Promise<void>; restart(): Promise<void>; lose(): Promise<void> }> = [];
-  const cancelled: string[] = [];
+  const steps: Array<Step & { answer(heard: Partial<Heard>): Promise<void>; refuse(why: 'unset' | 'lost'): Promise<void>; lose(): Promise<void> }> = [];
+  const cancelled: Array<[id: string, why?: string]> = [];
+  let ids = 0;
   const released = vi.fn();
   let microphone!: CaptureEvents;
   const settle = async (): Promise<void> => void (await vi.advanceTimersByTimeAsync(0));
-  const events = { listening: vi.fn(), interim: vi.fn(), final: vi.fn(), notice: vi.fn(), note: vi.fn(), ended: vi.fn() };
+  const events = { listening: vi.fn(), interim: vi.fn(), final: vi.fn(), notice: vi.fn(), ended: vi.fn() };
   const run = new SpeechRun(
     {
-      run: 'r1',
+      newId: () => `r${++ids}`,
       now: () => Date.now(),
-      cancel: (id) => void cancelled.push(id),
+      cancel: (id, why) => void cancelled.push(why === undefined ? [id] : [id, why]),
       capture: (given) => ((microphone = given), { stop: released }),
       step: (step) =>
         new Promise((resolve, reject) =>
           steps.push({
             ...step,
             answer: (heard) => (resolve({ ...NOTHING, ...heard }), settle()),
-            restart: () => (resolve({ error: 'Restarted.' }), settle()),
+            refuse: (why: 'unset' | 'lost') => (resolve({ error: `Refused: ${why}.`, why }), settle()),
             lose: () => (reject(new Error('The server did not answer.')), settle()),
           }),
         ),
@@ -79,11 +80,10 @@ describe('a dictation through the speech server', () => {
     run.stop();
     expect(released).toHaveBeenCalled();
     expect([said(steps[2]!), steps[2]!.end]).toEqual([[3], true]);
-    await steps[2]!.answer({ closed: ['Fix the login.', '', 'and the page.'], done: true });
+    await steps[2]!.answer({ closed: ['Fix the login.', 'and the page.'], done: true });
     expect(events.final.mock.calls).toEqual([['Fix the login.'], ['and the page.']]);
-    expect(events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'stopped', cause: 'stop' });
+    expect(events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'stopped' });
     expect(cancelled).toEqual([]);
-    expect(run.detail()).toMatch(/^steps=3 resent=0 slowest=\d+ms lastWords=\d+ms$/);
   });
 
   it('sends a step that got no answer again as it was, and the audio said meanwhile after it', async () => {
@@ -103,14 +103,59 @@ describe('a dictation through the speech server', () => {
     await vi.advanceTimersByTimeAsync(RESEND_MS);
     await steps[4]!.answer({ closed: ['all of it'], done: true });
     expect(events.final.mock.calls).toEqual([['all of it']]);
-    expect(events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'stopped', cause: 'stop' });
+    expect(events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'stopped' });
   });
 
-  it('fails, saying why, when no answer comes in time, the last words do not, the server has an error or the microphone stops', async () => {
+  it('waits out a connection that is down, or hangs, with the microphone on, then sends what was said meanwhile in steps that fit a request', async () => {
+    const { run, steps, speak, events } = start();
+
+    // No answer at all: the try is given up and the step sent again.
+    await vi.advanceTimersByTimeAsync(TRY_MS + RESEND_MS);
+    expect(steps.map((one) => one.seq)).toEqual([0, 0]);
+    for (let i = 0; i < (STEP_MAX_SAMPLES * 2.5) / (STEP_SAMPLES / 2); i++) speak(i);
+    await vi.advanceTimersByTimeAsync(20_000);
+    run.stop();
+    await steps.at(-1)!.answer({});
+
+    const sent = steps.filter((one) => one.seq > 0);
+
+    await sent[0]!.answer({});
+    await steps.at(-1)!.answer({});
+    const parts = steps.filter((one) => one.seq > 0);
+
+    expect(parts.map((one) => [one.seq, atob(one.audio).length / 2, one.end])).toEqual([
+      [1, STEP_MAX_SAMPLES, false],
+      [2, STEP_MAX_SAMPLES, false],
+      [3, STEP_MAX_SAMPLES / 2, true],
+    ]);
+    await parts[2]!.answer({ closed: ['all of it'], done: true });
+    expect(events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'stopped' });
+  });
+
+  it('goes on in a new run where the server module lost this one, as when Volant Code restarted, keeping the words and sending the same audio, and says at the end that a word may be missing', async () => {
+    const { run, steps, events, speak, cancelled } = start();
+
+    await steps[0]!.answer({ closed: ['Fix the login.'], open: 'and the' });
+    for (const value of [1, 2]) speak(value);
+    await steps[1]!.refuse('lost');
+    expect(events.final.mock.calls).toEqual([['Fix the login.'], ['and the']]);
+    expect(events.interim).toHaveBeenLastCalledWith('');
+    expect([steps[2]!.run, steps[2]!.seq, said(steps[2]!)]).toEqual(['r2', 0, [1, 2]]);
+    await steps[2]!.answer({ closed: ['page'] });
+    run.stop();
+    expect([steps[3]!.run, steps[3]!.seq, steps[3]!.end]).toEqual(['r2', 1, true]);
+    await steps[3]!.answer({ closed: ['page'], done: true });
+    expect(events.final.mock.calls.flat()).toEqual(['Fix the login.', 'and the', 'page']);
+    // Failed, so a Send or a hold's release that waited for the last words sends nothing.
+    expect(events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'failed', error: CUT });
+    expect(cancelled).toEqual([['r2', expect.stringContaining('restarted=1')]]);
+  });
+
+  it('fails, saying why in the server log too, when no answer comes in time, the last words do not, the server has an error or the microphone stops', async () => {
     const silent = start();
 
     await vi.advanceTimersByTimeAsync(GIVE_UP_MS);
-    expect(silent.events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'failed', cause: 'error:no-answer', error: NO_ANSWER });
+    expect(silent.events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'failed', error: NO_ANSWER });
     expect(silent.released).toHaveBeenCalled();
 
     const late = start();
@@ -118,36 +163,47 @@ describe('a dictation through the speech server', () => {
     await vi.advanceTimersByTimeAsync(4_000);
     late.run.stop();
     await late.steps[0]!.answer({});
-    await vi.advanceTimersByTimeAsync(GIVE_UP_MS);
-    expect(late.events.ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ reason: 'failed', error: NO_LAST_WORDS }));
+    await vi.advanceTimersByTimeAsync(LAST_WORDS_MS);
+    expect(late.events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'failed', error: NO_LAST_WORDS });
 
     const refused = start();
 
     await refused.steps[0]!.answer({ closed: ['kept'], open: 'words', error: 'No speech server.' });
     expect([refused.events.final.mock.calls, refused.events.interim.mock.calls]).toEqual([[['kept']], [['words']]]);
-    expect(refused.events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'failed', cause: 'error:speech-server', error: 'No speech server.' });
+    expect(refused.events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'failed', error: 'No speech server.' });
+    expect(refused.cancelled).toEqual([['r1', expect.stringMatching(/^Dictation ended: error:speech-server: No speech server\. steps=1 resent=0 restarted=0 interrupted=0 slowest=\d+ms$/)]]);
+    expect(refused.cancelled[0]![1]).not.toMatch(/kept|words/);
 
-    // A server that restarted knows none of the words, which stay shown.
-    const restarted = start();
+    const unset = start();
 
-    await restarted.steps[0]!.answer({ open: 'keep these words' });
-    for (const value of [1, 2]) restarted.speak(value);
-    await restarted.steps[1]!.restart();
-    expect(restarted.events.interim.mock.calls).toEqual([['keep these words']]);
-    expect(restarted.events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'failed', cause: 'error:speech-server', error: 'Restarted.' });
+    await unset.steps[0]!.refuse('unset');
+    expect(unset.events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'failed', error: 'Refused: unset.' });
 
     const taken = start();
 
     taken.microphone.failed('error:microphone-ended', 'The microphone stopped.');
-    expect(taken.events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'failed', cause: 'error:microphone-ended', error: 'The microphone stopped.' });
-    expect(taken.cancelled).toEqual(['r1']);
+    expect(taken.events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'failed', error: 'The microphone stopped.' });
+  });
+
+  it('turns a microphone nobody talks to off after a while, counted from the last words', async () => {
+    const { steps, events, speak, released } = start();
+
+    await steps[0]!.answer({});
+    await vi.advanceTimersByTimeAsync(QUIET_MS - 1_000);
+    for (const value of [1, 2]) speak(value);
+    await steps[1]!.answer({ open: 'still here' });
+    await vi.advanceTimersByTimeAsync(QUIET_MS - 1);
+    expect(events.ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'paused', error: QUIET });
+    expect(released).toHaveBeenCalled();
   });
 
   it('lets go of the microphone and the connection on a cancel, and says nothing after', async () => {
     const { run, steps, events, released, cancelled } = start();
 
     run.cancel();
-    expect([released.mock.calls.length > 0, cancelled]).toEqual([true, ['r1']]);
+    expect([released.mock.calls.length > 0, cancelled]).toEqual([true, [['r1']]]);
     await steps[0]!.answer({ closed: ['late'], done: true });
     await vi.advanceTimersByTimeAsync(GIVE_UP_MS);
     expect([events.final, events.interim, events.ended].map((one) => one.mock.calls.length)).toEqual([0, 0, 0]);

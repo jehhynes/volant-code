@@ -2376,6 +2376,12 @@ describe('Settings on the web page', () => {
       expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { nodePath: 'node' }, web: { dictation: 'off' } });
     });
 
+    it("links a plugin's setup guide from its card", async () => {
+      answers['page-settings-read'] = { status: 200, body: config({}, { plugins: [{ ...meter, guide: 'https://example.com/setup' }, { ...meter, id: 'other' }] }) };
+      await opened(true, 'plugins');
+      expect([...host.querySelectorAll<HTMLAnchorElement>('[data-plugin] a[aria-label="Setup guide"]')].map((one) => one.href)).toEqual(['https://example.com/setup']);
+    });
+
     it('keeps a dictation plugin chosen but off as missing', async () => {
       answers['page-settings-read'] = { status: 200, body: config({ web: { dictation: 'speech-server' } }, { plugins: [] }) };
       await opened(true, 'display');
