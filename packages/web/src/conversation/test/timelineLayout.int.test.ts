@@ -682,7 +682,7 @@ describe('the conversation column', () => {
     await page.context().close();
   });
 
-  it('spaces items 12 px apart, 24 px before the operator\'s message and a divider, 8 px between our messages and 2 px within a run', async () => {
+  it('spaces items 12 px apart, 6 px before a reply, 24 px before the operator\'s message and a divider, 8 px between our messages and 2 px within a run', async () => {
     const page = await open(1280, 900, '?updates=1&tail=2');
     // The gap between two items as drawn: from the end of what the one above draws to the start of what this one draws.
     const gaps = await page.evaluate(() => {
@@ -704,7 +704,7 @@ describe('the conversation column', () => {
 
     expect(gaps.length).toBeGreaterThan(8);
     for (const pair of gaps) {
-      expect(within(pair, pair.startsWith('start >') ? 0 : pair.startsWith('message > message') ? 8 : wide(pair) ? 24 : tight(pair) ? 2 : 12), pair).toBe(true);
+      expect(within(pair, pair.startsWith('start >') ? 0 : pair.startsWith('message > message') ? 8 : wide(pair) ? 24 : tight(pair) ? 2 : /> reply: /.test(pair) ? 6 : 12), pair).toBe(true);
     }
 
     expect(gaps.filter(tight).length).toBeGreaterThan(0);

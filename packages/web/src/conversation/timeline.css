@@ -7,10 +7,14 @@
    the scroller's padding (--vc-text-pad) and cards reach across it. */
 .timeline, .still-open, .request, .earlier-items, .pane-box > p.notice { --vc-column: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad)); --vc-text-pad: max(0px, var(--vc-scroll-pad) - var(--vc-composer-pad)); box-sizing: border-box; width: var(--vc-column); max-width: none; margin-left: calc((100% - var(--vc-column)) / 2); margin-right: calc((100% - var(--vc-column)) / 2); }
 .timeline, .still-open, .pane-box > p.notice { padding: 0 var(--vc-text-pad); }
-/* The gap above an item (--vc-row-gap): 12 px, 24 px where a turn or a day starts, 2 px inside a run of progress replies, turn folds or session
+/* The gap above an item (--vc-row-gap): 12 px, 6 px above a reply, whose room the meta line before it adds to (8 px on a touch screen, which keeps
+   none for that line; operator decision 2026-12-22), 24 px where a turn or a day starts, 2 px inside a run of progress replies, turn folds or session
    messages. */
 .timeline { list-style: none; margin-top: 0; margin-bottom: 0;
   & > li { --vc-row-gap: var(--vc-gap-section); position: relative; padding-top: var(--vc-row-gap); list-style: none;
+    &.reply { --vc-row-gap: calc(var(--vc-space) * 1.5);
+      @media (hover: none), (pointer: coarse) { --vc-row-gap: calc(var(--vc-space) * 2); }
+    }
     &:is(.message, .day, .continued) { --vc-row-gap: var(--vc-gap-turn); }
     &.message + .message { --vc-row-gap: var(--vc-gap-stack); }
     &:is(.aside, .from-session, .turn, .stage-line) + :is(.aside, .from-session, .turn, .stage-line) { --vc-row-gap: var(--vc-gap-tight); }
@@ -20,7 +24,7 @@
 .stamp { white-space: nowrap; cursor: default; }
 /* The one line under a message or a reply, in one order: Copy, marks and actions, Show less from the item's text edge, then the time at the
    column's right edge. Under a message's bubble the marks stand beside the time, at the right (operator decision 2026-12-22). */
-.meta { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); min-height: calc(var(--vc-font-size) * 16 / 13); margin-top: var(--vc-space); color: var(--vc-muted); font-size: var(--vc-em-meta); line-height: calc(var(--vc-font-size) * 16 / 13);
+.meta { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); min-height: calc(var(--vc-font-size) * 16 / 13); margin-top: var(--vc-hairline); color: var(--vc-muted); font-size: var(--vc-em-meta); line-height: calc(var(--vc-font-size) * 16 / 13);
   & > :is(.stamp, .hover-time) { flex: none; margin-left: auto; }
   & .codicon { font-size: var(--vc-icon-small); }
   & .voice-mark, & .delivery { display: inline-flex; flex: none; align-items: center; gap: var(--vc-gap-icon); white-space: nowrap; cursor: default; }
