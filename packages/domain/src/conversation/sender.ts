@@ -72,6 +72,42 @@ export function parseSender(text: string): { sender: Sender; body: string } | nu
   return other === null ? null : { sender: { kind: 'other', harness: other[1]!, id: other[2]!, title: other[4]!, ...(other[3] === undefined ? {} : { machine: other[3] }) }, body: rest };
 }
 
+/** What a session did with another, as the note in its conversation says it, with that session's work item where it is another, and the message. */
+export interface Activity {
+  kind: 'started' | 'messaged' | 'stopped';
+  harness: string;
+  id: string;
+  machine?: string;
+  title?: string;
+  body: string;
+}
+
+/** The note a session's `start`, `new` or `send` leaves: what it did, naming the other session, on the first line, then its message. */
+export function activityNote(did: string, text: string): string {
+  return `${did}:\n${text.trim()}`;
+}
+
+const ACTIVITY = /^(Started a|Sent a message to the|Stopped the) (.+?) session,? ([\w-]+)(?: on ([^\s:]+))?(?:,? in a new work item)?(\.?$|:| · )(.*)$/;
+const KINDS = { 'Started a': 'started', 'Sent a message to the': 'messaged', 'Stopped the': 'stopped' } as const;
+
+/**
+ * What a note says its session did with another (`activityNote`, and the note `stop` leaves); null for any other note. A note stored before the
+ * message had lines of its own has only its first line, after the work item's title where it names one, which nothing tells apart: both are its body.
+ */
+export function parseActivity(note: string): Activity | null {
+  const [first = '', ...rest] = note.split('\n');
+  const found = ACTIVITY.exec(first);
+
+  if (found === null) {
+    return null;
+  }
+
+  const [, did, harness, id, machine, mark, after] = found as unknown as [string, keyof typeof KINDS, string, string, string | undefined, string, string];
+  const titled = mark === ' · ' && rest.length > 0;
+
+  return { kind: KINDS[did], harness, id, ...(machine === undefined ? {} : { machine }), ...(titled ? { title: after.replace(/:$/, '') } : {}), body: (titled ? rest : [after, ...rest]).join('\n').trim() };
+}
+
 /** A session's name on the page: the name its parent gave a child, else its harness's label and short ID, such as `Codex c1`. */
 export function shownName(session: { name?: string | null; shortId: string | null; id: string }, harness: string): string {
   return session.name ?? `${harness} ${session.shortId ?? session.id}`;

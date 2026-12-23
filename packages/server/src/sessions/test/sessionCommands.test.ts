@@ -168,8 +168,8 @@ describe('SessionCommands.start', () => {
       { type: 'child-start', sessionId: 's1', prompt: '[from parent Claude session s1]\nReview it.', name: 'Finder (security)', harness: 'codex', label: 'Codex', model: 'gpt-5.5', effort: 'high', speed: 'fast', folder: 'D:/acme' },
     ]);
     expect(notes).toEqual([
-      ['s1', `Started a Claude session, c3: ${LONG}`],
-      ['s1', 'Started a Codex session, c3: Review it.'],
+      ['s1', `Started a Claude session, c3:\n${LONG}\nThen reply.`],
+      ['s1', `Started a Codex session, c3:\nReview it.`],
     ]);
     // Each start opens the child's result.
     expect(opened).toEqual([
@@ -201,7 +201,7 @@ describe('SessionCommands.newItem', () => {
       { type: 'session-messaged', sessionId: 's1', sent: true, other: 'Codex session c3', title: 'Fix the login bug' },
       { type: 'session-messaged', sessionId: 'c3', sent: false, other: 'Claude session s1', title: 'Fix the login bug' },
     ]);
-    expect(notes).toEqual([['s1', `Started a Codex session, c3, in a new work item · Fix the login bug: ${LONG}`]]);
+    expect(notes).toEqual([['s1', `Started a Codex session, c3, in a new work item · Fix the login bug:\n${LONG}\nvsc_[redacted]`]]);
     expect(opened).toEqual([]);
   });
 
@@ -266,8 +266,8 @@ describe('SessionCommands.send', () => {
       ['s1', 'c1', '[from parent Claude session s1]\nAnd the docs.'],
     ]);
     expect(notes).toEqual([
-      ['s1', `Sent a message to the Codex session c1: ${LONG}`],
-      ['s1', 'Sent a message to the Codex session c1: And the docs.'],
+      ['s1', `Sent a message to the Codex session c1:\n${LONG}\nNow check the tests.`],
+      ['s1', `Sent a message to the Codex session c1:\nAnd the docs.`],
     ]);
     // Each message opens or joins the child's result.
     expect(opened).toEqual([
@@ -285,7 +285,7 @@ describe('SessionCommands.send', () => {
       { type: 'session-messaged', sessionId: 's1', sent: true, other: 'Codex session s2', title: 'Review the plan' },
       { type: 'session-messaged', sessionId: 's2', sent: false, other: 'Claude session s1', title: 'Fix the login bug' },
     ]);
-    expect(notes).toEqual([['s1', `Sent a message to the Codex session s2 · Review the plan: ${LONG}`]]);
+    expect(notes).toEqual([['s1', `Sent a message to the Codex session s2 · Review the plan:\n${LONG}\nIs the plan final?`]]);
     expect(opened).toEqual([]);
   });
 
@@ -454,7 +454,7 @@ describe('SessionCommands on a paired environment', () => {
     expect(await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: `${LONG} Done; token vsc_${'A'.repeat(43)}.\nBye.` })).toEqual({ outcome: 'sent' });
     expect(peerCalls).toEqual([['message', 'env-laptop', { project: 'p', from: { session: 's1', harness: 'Claude', title: 'Fix the login bug' }, target: 's-50', text: `${LONG} Done; token vsc_[redacted].\nBye.` }, PEER_COMMAND_MS, 0]]);
     expect(sent).toEqual([{ type: 'session-messaged', sessionId: 's1', sent: true, other: 'Codex session s-50 on laptop', title: 'Port the importer' }]);
-    expect(notes).toEqual([['s1', `Sent a message to the Codex session s-50 on laptop · Port the importer: ${LONG} Done; token vsc_[redacted].`]]);
+    expect(notes).toEqual([['s1', `Sent a message to the Codex session s-50 on laptop · Port the importer:\n${LONG} Done; token vsc_[redacted].\nBye.`]]);
   });
 
   it("holds a first message to a session that has not messaged the caller for the operator's Allow, one per session, and holds one from a session that replaced the one it messaged", async () => {
@@ -708,7 +708,7 @@ describe('SessionCommands.newItem on a paired environment', () => {
     await Promise.all(background);
     expect(peerCalls).toEqual([['new', 'env-laptop', REQUEST, PEER_COMMAND_MS, 0]]);
     expect(sent).toEqual([{ type: 'session-messaged', sessionId: 's1', sent: true, other: 'Codex session s-60 on laptop', title: 'Run the Linux build' }]);
-    expect(notes).toEqual([['s1', 'Started a Codex session s-60 on laptop in a new work item · Run the Linux build: Run the Linux build.']]);
+    expect(notes).toEqual([['s1', `Started a Codex session s-60 on laptop in a new work item · Run the Linux build:\n${REQUEST.text}`]]);
     expect(messages).toEqual([[{ server: true }, 's1', '[from Volant Code]\nYour work item on laptop started; its session is laptop:s-60.']]);
     expect(store.conversations.mayReply('s1', 'env-laptop', 's-60')).toBe(true);
 

@@ -92,41 +92,48 @@
     & > .note-whole { display: inline; }
   }
 }
-/* A message from another session: one muted line, a fold as the others are, closed until opened (timeline.tsx SessionMessage): its chevron
-   at the column's left edge, its sender's icon, who sent it, its first line cut with an ellipsis, and its time at the right. */
+/* Work between agents, a message from another session or a note that this one started, messaged or stopped one (timeline.tsx AgentLine): one
+   line, its chevron at the column's left edge where it opens to text, its direction's icon, what happened in the text's color, then muted its
+   first line, cut with an ellipsis, and its time at the right. Only a failure has a color. */
+.from-line { display: flex; align-items: center; gap: var(--vc-gap-icon); min-height: var(--vc-target, var(--vc-choice-height)); color: var(--vc-muted); font-size: var(--vc-em-detail); white-space: nowrap;
+  & .codicon { flex: none; font-size: var(--vc-icon); }
+  & > :is(.stamp, .hover-time) { margin-left: auto; padding-left: var(--vc-space); }
+}
+/* With no text to open, the icon keeps the place it has after a chevron. */
+div.from-line { padding-left: calc(var(--vc-icon) + var(--vc-gap-icon)); }
+.from-fold > summary.from-line { margin: 0 calc(var(--vc-space) * -1); padding: 0 var(--vc-space); border-radius: var(--vc-radius-control);
+  &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
+}
+/* Opened, its time stands under its text. */
+.from-fold[open] > summary > :is(.stamp, .hover-time) { display: none; }
 .from-session {
   &.provisional { opacity: 0.7; }
-  & > .from-fold > summary { display: flex; align-items: center; gap: var(--vc-gap-icon); min-height: var(--vc-target, var(--vc-choice-height)); margin: 0 calc(var(--vc-space) * -1); padding: 0 var(--vc-space); border-radius: var(--vc-radius-control); list-style: none; white-space: nowrap;
-    &::-webkit-details-marker { display: none; }
-    &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
-    @media (hover: hover) { &:hover { background: var(--vc-hover); } }
-    & .codicon { flex: none; font-size: var(--vc-icon); }
-    & > :is(.stamp, .hover-time) { margin-left: auto; padding-left: var(--vc-space); }
-  }
-  & .from-icon.finished { color: var(--vc-success); }
-  & .from-icon.failed { color: var(--vc-error); }
-  /* Who sent it keeps its width until the first line has given all of its own; then it shortens too, so the time stays in the column. */
+  /* What happened keeps its width until the first line has given all of its own; then it shortens too, so the time stays in the column. */
   & .from-who { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; color: var(--vc-foreground); }
-  & .from-name { min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
-    @media (hover: hover) { &:is(button):hover { text-decoration: underline; } }
+  & .from-outcome { flex: none; color: var(--vc-foreground);
+    &.failed { color: var(--vc-error); }
   }
-  & span.from-name { color: inherit; cursor: inherit; }
-  & .from-gist { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  & .from-gist { flex: 0 1000000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   & .delivery { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--vc-gap-icon); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   & .delivery.held { color: var(--vc-muted); }
   & .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; }
-  /* Opened: the text after the sender's line, under the sender's icon, then Open <sender> and Copy. */
+  /* Opened: the whole text under the icon, then Copy, Open <session> and the time at the right. */
   & .from-body { margin: var(--vc-gap-tight) 0 var(--vc-space) calc(var(--vc-icon) + var(--vc-gap-icon)); color: var(--vc-foreground); }
-  & .from-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-  & .from-actions { display: flex; align-items: center; gap: calc(var(--vc-space) * 3); margin-top: var(--vc-space); color: var(--vc-muted); font-size: var(--vc-em-detail);
-    /* A long sender name wraps, so Copy stays in the column. */
+  & .from-text > :first-child { margin-top: 0; }
+  & .from-text > :last-child { margin-bottom: 0; }
+  & .from-actions { display: flex; align-items: center; gap: calc(var(--vc-space) * 3); margin-top: var(--vc-space); color: var(--vc-muted); font-size: var(--vc-em-meta);
+    & > :is(.stamp, .hover-time) { margin-left: auto; }
+    /* A long session name wraps, so the time stays in the column. */
     & .from-open { min-width: 0; min-height: var(--vc-target, auto); overflow-wrap: anywhere; text-align: left; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
       @media (hover: hover) { &:hover { text-decoration: underline; } }
     }
     /* Copy shows without hover here: it is the opened message's own action. */
-    & .copy { width: var(--vc-target, var(--vc-icon)); height: var(--vc-target, var(--vc-icon-large)); padding: 0; margin: 0; opacity: 1; }
+    & .copy { display: inline-flex; flex: none; align-items: center; width: var(--vc-target, var(--vc-icon)); height: var(--vc-target, var(--vc-icon-large)); padding: 0; margin: 0; opacity: 1; }
   }
 }
+/* In a turn's fold, under the calls line that holds them. */
+.agent-lines { margin: 0; padding: 0 0 0 calc(var(--vc-icon) + var(--vc-gap-icon)); list-style: none; }
 .working { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); font-size: var(--vc-em-detail); font-weight: var(--vc-weight-medium);
   & .codicon { color: var(--vc-progress); font-size: var(--vc-icon-large); }
 }

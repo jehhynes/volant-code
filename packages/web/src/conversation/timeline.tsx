@@ -23,7 +23,7 @@ import { CardActionsContext, QuestionCard } from './questionCard.js';
 import type { CardActions } from './questionCard.js';
 import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble.js';
 import { ArtifactFileIcon } from '../files/artifactIcon.js';
-import { awaitingReply, counted, inTurn, shownSpans, timeline, turnRows, withFinalReplies, workedFor, type TurnFold } from './timelineModel.js';
+import { awaitingReply, callsOnly, counted, fromSession, inTurn, shownSpans, timeline, turnRows, withFinalReplies, workedFor, type Entry, type TurnFold } from './timelineModel.js';
 import type { ToolCallsRead } from './toolCalls.js';
 import { renderReply } from '../markdown/markdown.js';
 import { placeName, replyPicture } from '../files/localLinks.js';
@@ -39,7 +39,7 @@ import { trusted } from '../markdown/trusted.js';
 import { kept } from '../shell/island.js';
 import { backgroundLabel } from '@volant/domain/list/group';
 import { keyText } from '../connection/environment.js';
-import { parseSender } from '@volant/domain/conversation/sender';
+import { parseActivity, parseSender, type Activity, type SenderOutcome } from '@volant/domain/conversation/sender';
 import { handoffNote } from '@volant/domain/conversation/handoff';
 import type { Sender } from '@volant/domain/conversation/sender';
 
@@ -111,68 +111,108 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
   );
 }
 
-/**
- * Whether a message is another session's, folded as one line: its first line names a sender, and one from a paired environment's session or from
- * Volant Code also has that sender stored, so an operator's message that starts with such a line stays the operator's.
- */
-function fromSession(item: MessageView): boolean {
-  const parsed = parseSender(item.text);
+/** What an agent line says: the other session's name with what happened, whether the message came or went, its text, and where the name opens. */
+interface AgentSaid {
+  readonly before: string;
+  readonly name: string;
+  /** How a child's result ended, after its name. */
+  readonly outcome: SenderOutcome | null;
+  readonly sent: boolean;
+  /** The other session's work item, where it is another. */
+  readonly title: string | null;
+  readonly body: string;
+  readonly session: { readonly workItemId: number; readonly sessionId: string } | null;
+}
 
-  return parsed !== null && (item.sender !== undefined || (parsed.sender.kind !== 'volant' && !(parsed.sender.kind === 'other' && parsed.sender.machine !== undefined)));
+/** What a message from another session says, by the line naming its sender (`parseSender`). */
+function received(item: MessageView): AgentSaid {
+  const { sender, body } = parseSender(item.text)!;
+  const name = item.sender?.name ?? (sender.kind === 'volant' ? 'Volant Code' : `${sender.harness} ${sender.id}${sender.kind === 'other' && sender.machine !== undefined ? ` on ${sender.machine}` : ''}`);
+  const workItemId = item.sender?.workItemId;
+  const child = sender.kind === 'child';
+
+  return {
+    before: child ? '' : sender.kind === 'parent' ? 'Message from parent ' : 'Message from ',
+    name,
+    outcome: child ? sender.outcome : null,
+    sent: false,
+    title: sender.kind === 'other' ? sender.title : null,
+    body,
+    session: workItemId === undefined || item.fromSession === undefined ? null : { workItemId, sessionId: item.fromSession },
+  };
+}
+
+const DID: Record<Activity['kind'], string> = { started: 'Started ', messaged: 'Messaged ', stopped: 'Stopped ' };
+
+/** What a note says its session did with another (`parseActivity`), named as the work item's sessions name it, else by its harness and ID. */
+function noted(did: Activity, scope: ScopeView | null): AgentSaid {
+  const entry = scope?.workItem ?? null;
+  const listed = did.machine === undefined ? entry?.sessions?.find((one) => one.sessionId === did.id) : undefined;
+
+  return {
+    before: DID[did.kind],
+    name: listed?.title ?? `${did.harness} ${did.id}${did.machine === undefined ? '' : ` on ${did.machine}`}`,
+    outcome: null,
+    sent: true,
+    title: did.title ?? null,
+    body: did.body,
+    session: listed === undefined || entry === null ? null : { workItemId: entry.workItemId, sessionId: did.id },
+  };
 }
 
 /**
- * A message from another session, whose text starts with the line naming its sender (`parseSender`): one muted line at the left, folded until
- * opened as a reply's folds are, with who sent it, its first line and its time. The sender opens its session while the server still has it.
- * Opened, it shows the text after the sender's line, Open <sender> and Copy. The operator's own messages stay the only bubbles.
+ * Work between agents (operator decision 2026-12-22), a message from another session or a note that this one started, messaged or stopped one: one
+ * line at the left with an arrow for its direction, what happened, then muted its work item and first line, cut to fit, and its time. With text, it
+ * is a fold as a reply's are, which opens to the whole text as Markdown, then Copy, Open <session> while the server still has it, and the time.
  */
-function SessionMessage({ item, open, stamped: shown }: { item: MessageView; open: boolean; stamped: boolean }) {
+function AgentLine({ item, scope, open, stamped: shown }: { item: MessageView | ReplyView; scope: ScopeView | null; open: boolean; stamped: boolean }) {
   const actions = TimelineActionsContext.use();
-  const { sender, body: after } = parseSender(item.text)!;
+  const said = item.type === 'message' ? received(item) : noted(parseActivity(item.opening)!, scope);
+  const { session } = said;
   // Blank lines around the text show nothing.
-  const body = after.replace(/^(?:[ \t]*\n)+/, '').trimEnd();
-  const name = item.sender?.name ?? (sender.kind === 'volant' ? 'Volant Code' : `${sender.harness} ${sender.id}${sender.kind === 'other' && sender.machine !== undefined ? ` on ${sender.machine}` : ''}`);
-  const workItemId = item.sender?.workItemId;
-  const sessionId = item.fromSession;
-  const openSender = workItemId === undefined || sessionId === undefined ? null : () => actions.openSession(workItemId, sessionId);
-  // A press on the sender in the line opens its session and leaves the line folded or open.
-  const who =
-    openSender === null ? (
-      <span class="from-name">{name}</span>
-    ) : (
-      <button type="button" class="from-name" data-action="open-sender" onClick={(event) => { event.preventDefault(); openSender(); }}>
-        {name}
-      </button>
-    );
-  const gist = body.split('\n').find((line) => line.trim() !== '')?.trim() ?? '';
+  const body = said.body.replace(/^(?:[ \t]*\n)+/, '').trimEnd();
+  const gist = [said.title ?? '', body.split('\n').find((line) => line.trim() !== '')?.trim() ?? ''].filter((one) => one !== '').join(' · ');
   // A held or unconfirmed delivery shows with its time, as a message's line does.
-  const delivery = deliveryMark(item, undefined, actions.openConsole);
+  const delivery = item.type === 'message' ? deliveryMark(item, undefined, actions.openConsole) : null;
+  const time = shown || delivery !== null ? <StampTime at={item.at} /> : <HoverTime at={item.at} />;
+  const line = (
+    <>
+      <span class={`codicon codicon-chat-${said.sent ? 'export' : 'import'} from-icon`} aria-hidden="true"></span>
+      <span class="from-who">
+        {said.before}
+        {said.name}
+      </span>
+      {said.outcome === null ? null : <span class={`from-outcome ${said.outcome}`}> {said.outcome}</span>}
+      {gist === '' ? null : <span class="from-gist">· {gist}</span>}
+      {delivery}
+      {time}
+    </>
+  );
 
   return (
     <li class={`from-session${item.provisional ? ' provisional' : ''}`} data-id={item.id}>
-      <details class="fold from-fold" data-fold={`from:${item.id}`} open={open}>
-        <summary>
-          <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
-          <span class={`codicon codicon-chat-import from-icon${sender.kind === 'child' ? ` ${sender.outcome}` : ''}`} aria-hidden="true"></span>
-          <span class="from-who">
-            {sender.kind === 'parent' ? <>From parent {who}</> : sender.kind === 'child' ? <>{who} {sender.outcome}</> : sender.kind === 'volant' ? <>From {who}</> : <>From {who} · {sender.title}</>}
-          </span>
-          {gist === '' ? null : <span class="from-gist">— {gist}</span>}
-          {delivery}
-          {shown || delivery !== null ? <StampTime at={item.at} /> : <HoverTime at={item.at} />}
-        </summary>
-        <div class="from-body">
-          <div class="from-text">{body}</div>
-          <div class="from-actions">
-            {openSender === null ? null : (
-              <button type="button" class="from-open" onClick={openSender}>
-                Open {name}
-              </button>
-            )}
-            <CopyButton class="copy" label="Copy" name="Copy message to clipboard" onCopy={() => actions.copyText(body)} />
+      {body === '' ? (
+        <div class="from-line">{line}</div>
+      ) : (
+        <details class="fold from-fold" data-fold={`from:${item.id}`} open={open}>
+          <summary class="from-line">
+            <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
+            {line}
+          </summary>
+          <div class="from-body">
+            <MarkdownBody class="body from-text">{trusted(replyMarkdown(body, null, item.id))}</MarkdownBody>
+            <div class="from-actions">
+              <CopyButton class="copy" label="Copy" name="Copy message to clipboard" onCopy={() => actions.copyText(body)} />
+              {session === null ? null : (
+                <button type="button" class="from-open" onClick={() => actions.openSession(session.workItemId, session.sessionId)}>
+                  Open {said.name}
+                </button>
+              )}
+              {time}
+            </div>
           </div>
-        </div>
-      </details>
+        </details>
+      )}
     </li>
   );
 }
@@ -318,10 +358,10 @@ function CallList({ chapter }: { chapter: ChapterView }) {
 }
 
 /**
- * A chapter's calls line, "9 tool calls · 2m", or a calls-only turn's line: a fold, closed until the operator opens it whatever Focus mode
- * says, whose calls are read as it opens (`CallList`).
+ * A chapter's calls line, "9 tool calls · 2 agent messages · 2m", or a calls-only turn's line: a fold, closed until the operator opens it whatever
+ * Focus mode says, which holds the chapter's work between agents (`children`), then its calls, read as it opens (`CallList`).
  */
-function CallsFold({ chapter, label, open }: { chapter: ChapterView; label: ComponentChildren; open: boolean }) {
+function CallsFold({ chapter, label, open, children }: { chapter: ChapterView; label: ComponentChildren; open: boolean; children: ComponentChildren }) {
   // Open as last toggled here: a toggle writes the fold without a redraw.
   const [opened, setOpened] = useState(open);
 
@@ -333,7 +373,8 @@ function CallsFold({ chapter, label, open }: { chapter: ChapterView; label: Comp
         <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
         <span class="calls-label">{label}</span>
       </summary>
-      {opened ? (
+      {opened ? children : null}
+      {opened && chapter.count > 0 ? (
         <div class="calls-body">
           <CallList chapter={chapter} />
         </div>
@@ -342,18 +383,22 @@ function CallsFold({ chapter, label, open }: { chapter: ChapterView; label: Comp
   );
 }
 
-/** A chapter's calls and how long they took: "9 tool calls · 2m". */
-const callsLabel = (chapter: ChapterView): string => `${counted(chapter.count, 'tool call', 'tool calls')} · ${workedFor(chapter.to - chapter.from)}`;
+const agentMessages = (count: number): string[] => (count === 0 ? [] : [counted(count, 'agent message', 'agent messages')]);
+
+/** A chapter's calls, its messages between agents and how long the calls took: "9 tool calls · 2 agent messages · 2m". */
+const callsLabel = (chapter: ChapterView, messages: number): string =>
+  [...(chapter.marker.kind === 'start' ? ['Start'] : []), ...(chapter.count === 0 ? agentMessages(messages) : [counted(chapter.count, 'tool call', 'tool calls'), ...agentMessages(messages), workedFor(chapter.to - chapter.from)])].join(' · ');
 
 /**
  * A turn's line: "Worked for 32m · 24 updates · 3 stages · 266 tool calls", its counts muted and parts of none left out. While part of the turn
  * still runs in place below it, it counts the chapters it holds.
  */
-function turnLabel({ turn, chapters }: TurnFold): VNode {
+function turnLabel({ turn, chapters, activity }: TurnFold): VNode {
   const kinds = (kind: 'update' | 'stage'): number => chapters.filter((chapter) => chapter.marker.kind === kind).length;
   const { updates, stages, calls, from, to } =
-    chapters.length === turn.chapters.length ? turn.totals : { updates: kinds('update'), stages: kinds('stage'), calls: chapters.reduce((sum, chapter) => sum + chapter.count, 0), from: turn.totals.from, to: chapters.at(-1)!.to };
-  const parts = ([[updates, 'update', 'updates'], [stages, 'stage', 'stages'], [calls, 'tool call', 'tool calls']] as const).filter(([count]) => count > 0);
+    turn.finished ? turn.totals : { updates: kinds('update'), stages: kinds('stage'), calls: chapters.reduce((sum, chapter) => sum + chapter.count, 0), from: turn.totals.from, to: chapters.at(-1)!.to };
+  const messages = [...activity.values()].reduce((sum, some) => sum + some.length, 0);
+  const parts = ([[updates, 'update', 'updates'], [stages, 'stage', 'stages'], [calls, 'tool call', 'tool calls'], [messages, 'agent message', 'agent messages']] as const).filter(([count]) => count > 0);
 
   return (
     <>
@@ -379,14 +424,16 @@ function StageLine({ chapter, stamped: shown }: { chapter: ChapterView; stamped:
  * off, until the operator opens or closes it (`turn:<ID>`, `closed:turn:<ID>`). A turn whose only chapter is Start has its calls line as its line. It carries the unread updates it hides,
  * so seeing its line while it is closed marks them seen (seenMarks.ts).
  */
-function TurnFoldRow({ fold, open, focusMode, children }: { fold: TurnFold; open: ReadonlySet<string>; focusMode: boolean; children: ComponentChildren }) {
+function TurnFoldRow({ fold, open, focusMode, between, children }: { fold: TurnFold; open: ReadonlySet<string>; focusMode: boolean; between: (chapter: ChapterView) => ComponentChildren; children: ComponentChildren }) {
   const { turn } = fold;
   const name = `turn:${turn.id}`;
 
-  if (fold.kind === 'calls') {
+  if (callsOnly(fold)) {
     return (
       <li class="turn" data-id={name}>
-        <CallsFold chapter={fold.chapters[0]!} label={turnLabel(fold)} open={open.has(fold.chapters[0]!.id)} />
+        <CallsFold chapter={fold.chapters[0]!} label={turnLabel(fold)} open={open.has(fold.chapters[0]!.id)}>
+          {between(fold.chapters[0]!)}
+        </CallsFold>
       </li>
     );
   }
@@ -545,7 +592,7 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, p
 
 const NO_CARD: ReplyCard = { card: null, draft: undefined, canAnswer: false, note: null, sending: false, error: null, mic: null };
 const KeptMessage = kept(Message);
-const KeptSessionMessage = kept(SessionMessage);
+const KeptAgentLine = kept(AgentLine);
 const KeptReply = kept(Reply);
 const KeptNote = kept(Note);
 const NONE: LedgerQuestion[] = [];
@@ -807,9 +854,12 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   const whole = new Set(entries.slice(newest).flatMap((entry) => (entry.type === 'reply' ? [entry.item.id] : [])));
   const focusMode = state.focusMode;
   const child = state.session.parent !== undefined;
+  // An update in a fold has its time as any reply's (`stamped`), as work between agents has.
+  const updateShown = stamped(true, state.messageTimes);
+  const agentLine = (item: MessageView | ReplyView): VNode => <KeptAgentLine key={item.id} item={item} scope={state.scope} open={open.has(`from:${item.id}`)} stamped={updateShown} />;
   const replyRow = (item: ReplyView, shown: boolean, muted: boolean): VNode => {
     if (item.kind === 'note') {
-      return <KeptNote key={item.id} item={item} open={open.has(`note:${item.id}`)} />;
+      return parseActivity(item.opening) !== null ? agentLine(item) : <KeptNote key={item.id} item={item} open={open.has(`note:${item.id}`)} />;
     }
 
     const card = item.kind === 'reply' ? replyCard(`reply:${item.id}`, links, state, canAnswer) : NO_CARD;
@@ -831,17 +881,20 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       </li>
     );
   };
-  // An update in a fold has its time as any reply's (`stamped`).
-  const updateShown = stamped(true, state.messageTimes);
+  const betweenAgents = (some: readonly Entry[] | undefined): VNode | null =>
+    some === undefined ? null : <ol class="agent-lines">{some.map((entry) => (entry.type === 'artifact' ? null : agentLine(entry.item)))}</ol>;
   // A turn's fold holds its chapters: each update's reply where the page holds it, or a stage report's line, then its calls line.
-  const chapterRows = (chapters: readonly ChapterView[], updates: TurnFold['updates']): VNode[] =>
+  const chapterRows = ({ chapters, updates, activity }: TurnFold): VNode[] =>
     chapters.flatMap((chapter) => {
+      const messages = activity.get(chapter.id);
       const calls =
-        chapter.count === 0
+        chapter.count === 0 && messages === undefined
           ? []
           : [
               <li class="chapter-calls" key={`calls:${chapter.id}`} data-id={`calls:${chapter.id}`}>
-                <CallsFold chapter={chapter} label={chapter.marker.kind === 'start' ? `Start · ${callsLabel(chapter)}` : callsLabel(chapter)} open={open.has(chapter.id)} />
+                <CallsFold chapter={chapter} label={callsLabel(chapter, messages?.length ?? 0)} open={open.has(chapter.id)}>
+                  {betweenAgents(messages)}
+                </CallsFold>
               </li>,
             ];
       const marker = chapter.marker;
@@ -852,16 +905,15 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   const rows = turnRows(entries, state.chapters ?? []).flatMap((row) => {
     if (row.type === 'turn') {
       const { fold } = row;
-      const first = fold.chapters[0];
-      const divider = dividerAt(fold.turn.totals.from, false);
-      const line =
-        first === undefined ? [] : [
-          <TurnFoldRow key={`turn:${fold.turn.id}`} fold={fold} open={open} focusMode={focusMode}>
-            {chapterRows(fold.chapters, fold.updates)}
-          </TurnFoldRow>,
-        ];
+      // A fold that holds its turn's message starts a day as the message would.
+      const divider = dividerAt(fold.turn.totals.from, !fold.headed);
+      const line = (
+        <TurnFoldRow key={`turn:${fold.turn.id}`} fold={fold} open={open} focusMode={focusMode} between={(chapter) => betweenAgents(fold.activity.get(chapter.id))}>
+          {chapterRows(fold)}
+        </TurnFoldRow>
+      );
 
-      return [...(divider === null ? [] : [divider]), ...line];
+      return divider === null ? [line] : [divider, line];
     }
 
     if (row.type === 'stage') {
@@ -883,7 +935,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       entry.type === 'message' && note !== null ? (
         <ContinuedRows key={entry.item.id} item={entry.item} note={note} continued={state.continued} stamped={shown} details={state.messageTimes} />
       ) : entry.type === 'message' && fromSession(entry.item) ? (
-        <KeptSessionMessage key={entry.item.id} item={entry.item} open={open.has(`from:${entry.item.id}`)} stamped={shown} />
+        agentLine(entry.item)
       ) : entry.type === 'message' ? (
         <KeptMessage key={entry.item.id} item={entry.item} stamped={shown} details={state.messageTimes} answered={links.answers.get(entry.item.id) ?? NONE} />
       ) : (

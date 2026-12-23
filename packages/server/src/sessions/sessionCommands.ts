@@ -3,7 +3,7 @@ import { shownTitle } from '@volant/domain/model';
 import { waitsOnCard } from '@volant/domain/list/group';
 import { callerRefusal, itemRefusal } from '@volant/domain/transitions/sessionCommands';
 import { redactCredentials } from '@volant/domain/reports/credential';
-import { otherLine, parentLine, VOLANT_LINE } from '@volant/domain/conversation/sender';
+import { VOLANT_LINE, activityNote, otherLine, parentLine } from '@volant/domain/conversation/sender';
 import type { SessionVerb } from '@volant/domain/transitions/sessionCommands';
 import { CHILD_START, NEW_ITEM_ELSEWHERE, NEW_ITEM_START, SESSION_LIST, SESSION_SEND, SESSION_STOP } from '@volant/shared/routes/controlRoutes';
 import type { AnswerBy, ChildStart, NewItemAnswer, NewItemStart, SendOutcome, SessionCaller, SessionList, SessionSend, SessionStop } from '@volant/shared/routes/controlRoutes';
@@ -83,11 +83,6 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
 
 /** What a paired environment's `session new` came to without a started session: made but blocked, surely not made, or maybe made. */
 type NewNotMade = { blocked: string } | { notSent: string } | { unknown: string };
-
-/** A message's whole first line, for a note; the page cuts the note to its column's width. */
-function firstLine(text: string): string {
-  return text.trim().split('\n')[0]!.trim();
-}
 
 /** The commands a session runs through `server.js session <verb>`, each as that session, checked by its credential. */
 export class SessionCommands {
@@ -199,7 +194,7 @@ export class SessionCommands {
     }
 
     this.deps.opened(id, caller.id, null);
-    this.deps.note(caller.id, `Started a ${label} session, ${id}: ${firstLine(text)}`);
+    this.deps.note(caller.id, activityNote(`Started a ${label} session, ${id}`, text));
 
     return { id };
   }
@@ -253,7 +248,7 @@ export class SessionCommands {
 
     this.deps.send({ type: 'session-messaged', sessionId: caller.id, sent: true, other: `${label} session ${id}`, title });
     this.deps.send({ type: 'session-messaged', sessionId: id, sent: false, other: `${this.deps.harnessLabel(caller.harness)} session ${caller.id}`, title: this.#title(caller) });
-    this.deps.note(caller.id, `Started a ${label} session, ${id}, in a new work item · ${title}: ${firstLine(text)}`);
+    this.deps.note(caller.id, activityNote(`Started a ${label} session, ${id}, in a new work item · ${title}`, text));
 
     return { id };
   }
@@ -312,11 +307,11 @@ export class SessionCommands {
 
     if (child) {
       this.deps.opened(target.id, caller.id, sent.id);
-      this.deps.note(caller.id, `Sent a message to the ${name(target)}: ${firstLine(text)}`);
+      this.deps.note(caller.id, activityNote(`Sent a message to the ${name(target)}`, text));
     } else {
       this.deps.send({ type: 'session-messaged', sessionId: caller.id, sent: true, other: name(target), title: this.#title(target) });
       this.deps.send({ type: 'session-messaged', sessionId: target.id, sent: false, other: name(caller), title: this.#title(caller) });
-      this.deps.note(caller.id, `Sent a message to the ${name(target)} · ${this.#title(target)}: ${firstLine(text)}`);
+      this.deps.note(caller.id, activityNote(`Sent a message to the ${name(target)} · ${this.#title(target)}`, text));
     }
 
     return { outcome: sent.queued ? 'queued' : 'sent' };
@@ -630,7 +625,7 @@ export class SessionCommands {
     const other = `${sent.harness} session ${sent.session} on ${peer.machine}`;
 
     this.deps.send({ type: 'session-messaged', sessionId: caller.id, sent: true, other, title: sent.title });
-    this.deps.note(caller.id, `Sent a message to the ${other} · ${sent.title}: ${firstLine(text)}`);
+    this.deps.note(caller.id, activityNote(`Sent a message to the ${other} · ${sent.title}`, text));
     return { outcome: sent.outcome };
   }
 
@@ -721,7 +716,7 @@ export class SessionCommands {
 
     this.deps.addReplyGrant(caller.id, peer.environment, made.session);
     this.deps.send({ type: 'session-messaged', sessionId: caller.id, sent: true, other, title: made.title });
-    this.deps.note(caller.id, `Started a ${other} in a new work item · ${made.title}: ${firstLine(text)}`);
+    this.deps.note(caller.id, activityNote(`Started a ${other} in a new work item · ${made.title}`, text));
     return { id: `${peer.machine}:${made.session}` };
   }
 

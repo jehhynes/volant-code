@@ -1,4 +1,5 @@
-import type { ChapterView, ItemView, ReplyView, TurnView } from '@volant/shared/routes/conversationRoutes';
+import { parseActivity, parseSender } from '@volant/domain/conversation/sender';
+import type { ChapterView, ItemView, MessageView, ReplyView, TurnView } from '@volant/shared/routes/conversationRoutes';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { CurrentSpan, ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
@@ -62,6 +63,31 @@ export function timeline(items: readonly ItemView[], artifacts: readonly Artifac
   return entries;
 }
 
+/**
+ * Whether a message is another session's, drawn as one line: its first line names a sender, and one from a paired environment's session or from
+ * Volant Code also has that sender stored, so an operator's message that starts with such a line stays the operator's.
+ */
+export function fromSession(item: MessageView): boolean {
+  const parsed = parseSender(item.text);
+
+  return parsed !== null && (item.sender !== undefined || (parsed.sender.kind !== 'volant' && !(parsed.sender.kind === 'other' && parsed.sender.machine !== undefined)));
+}
+
+/**
+ * Whether an entry is work between agents that a finished turn folds with its tool calls (operator decision 2026-12-22): a delivered message from
+ * another session, or a note that the session started, messaged or stopped one. A parent's message, which is a child's task, a child's failure,
+ * what Volant Code says and a message not yet delivered stay in view.
+ */
+export function foldsAway(entry: Entry): boolean {
+  if (entry.type === 'artifact') return false;
+  if (entry.type === 'reply') return entry.item.kind === 'note' && parseActivity(entry.item.opening) !== null;
+  if (!fromSession(entry.item) || entry.item.provisional || (entry.item.delivery !== null && entry.item.delivery !== 'sent')) return false;
+
+  const { sender } = parseSender(entry.item.text)!;
+
+  return sender.kind === 'other' || (sender.kind === 'child' && sender.outcome !== 'failed');
+}
+
 /** Each final reply written as an aside, drawn as a reply; kept by item so a redraw passes the same one. */
 const promoted = new WeakMap<ReplyView, ReplyView>();
 
@@ -83,15 +109,19 @@ export function withFinalReplies(entries: readonly Entry[], turns: readonly Turn
 
 /**
  * A turn's fold (operator decisions 2026-12-20 and 2026-12-22): its chapters but those that stay in place while the session's turn runs (`live`);
- * `calls` when its only chapter is Start, so its line is that chapter's calls line. `updates` holds the replies of its updates that the page
- * holds, by ID.
+ * `updates` holds the replies of its updates that the page holds, by ID, and `activity` a finished turn's work between agents (`foldsAway`), by
+ * the chapter it came in. `headed`: its message shows above it, not in it.
  */
 export interface TurnFold {
   readonly turn: TurnView;
-  readonly kind: 'chapters' | 'calls';
-  readonly chapters: readonly ChapterView[];
+  readonly chapters: ChapterView[];
   readonly updates: Map<string, ReplyView>;
+  readonly activity: Map<string, Entry[]>;
+  readonly headed: boolean;
 }
+
+/** Whether a fold's only chapter is Start, so its line is that chapter's calls line. */
+export const callsOnly = (fold: TurnFold): boolean => fold.chapters.length === 1 && fold.chapters[0]!.marker.kind === 'start';
 
 /** A row of the timeline as drawn: an entry, a stage report in place while its turn runs, or a turn's fold, which holds its turn's updates. */
 export type Row = { type: 'entry'; entry: Entry } | { type: 'stage'; chapter: ChapterView } | { type: 'turn'; fold: TurnFold };
@@ -99,16 +129,10 @@ export type Row = { type: 'entry'; entry: Entry } | { type: 'stage'; chapter: Ch
 /** Where a turn's chapters that stay in place begin; an older server names none, so all of a running turn's do. */
 const liveFrom = (turn: TurnView): number => turn.chapters.length - (turn.live ?? (turn.finished ? 0 : turn.chapters.length));
 
-/** A turn's fold, or null for a turn with nothing to fold. */
-function foldOf(turn: TurnView): TurnFold | null {
-  const chapters = turn.chapters.slice(0, liveFrom(turn));
-
-  return chapters.length === 0 ? null : { turn, kind: chapters.length === 1 && chapters[0]!.marker.kind === 'start' ? 'calls' : 'chapters', chapters, updates: new Map() };
-}
-
 /**
  * The timeline's rows with each turn folded (`turnChapters`): a turn's fold right after its message, or, for a turn whose message is on an
- * earlier page, before its first entry here; the updates in a fold leave the rows. Its other rows, such as its final reply, questions, notes and
+ * earlier page, before its first entry here; the updates in a fold leave the rows, as does a finished turn's work between agents (`foldsAway`),
+ * the message that started it included. Its other rows, such as its final reply, questions, notes and
  * artifacts, and what stays in place while it runs follow the fold in their order, a stage report before the first entry later than it; of a turn
  * begun on an earlier page, only the stage reports from its first entry here on. A turn the server sent no chapters
  * for folds nothing, and a message it sent no turn for, as one just sent or unconfirmed, stays in the turn before it.
@@ -116,59 +140,85 @@ function foldOf(turn: TurnView): TurnFold | null {
 export function turnRows(entries: readonly Entry[], turns: readonly TurnView[]): Row[] {
   const messages = new Set(entries.flatMap((entry) => (entry.type === 'message' ? [entry.item.id] : [])));
   const byMessage = new Map(turns.flatMap((turn) => (turn.messageId === null ? [] : [[turn.messageId, turn] as const])));
-  // The turn of the entries before the first message here: the one that names one of them, else the latest to start by the first of them
-  // whose message is not here, so a turn older than the page never takes their place.
-  const firstMessage = entries.findIndex((entry) => entry.type === 'message');
+  const atOf = (entry: Entry): number => (entry.type === 'artifact' ? placedAt(entry.artifact) : entry.item.at);
+  // The turn of the entries before the first message here that starts one: the turn that names one of them, else the latest to start by the first
+  // of them whose message is not here, so a turn older than the page never takes their place.
+  const firstMessage = entries.findIndex((entry) => entry.type === 'message' && byMessage.has(entry.item.id));
   const before = firstMessage === -1 ? entries : entries.slice(0, firstMessage);
   const claims = (turn: TurnView, id: string): boolean => turn.finalReplyId === id || turn.chapters.some((chapter) => chapter.marker.kind === 'update' && chapter.marker.replyId === id);
   const named = before.flatMap((entry) => (entry.type === 'reply' ? turns.filter((turn) => claims(turn, entry.item.id)) : []))[0];
-  const firstAt = before[0] === undefined ? null : before[0].type === 'artifact' ? placedAt(before[0].artifact) : before[0].item.at;
+  const firstAt = before[0] === undefined ? null : atOf(before[0]);
   const started = (turn: TurnView): boolean => (turn.messageId === null || !messages.has(turn.messageId)) && firstAt !== null && turn.totals.from <= firstAt;
   const leading = named ?? turns.filter(started).reduce<TurnView | null>((latest, turn) => (latest === null || turn.totals.from >= latest.totals.from ? turn : latest), null);
   const rows: Row[] = [];
-  // The fold of the turn the walk is in, the updates it hides, whether it still has to be placed, and its stage reports still to draw in place.
-  let shown: { fold: TurnFold | null; hidden: Set<string>; placed: boolean; stages: ChapterView[] } = { fold: null, hidden: new Set(), placed: true, stages: [] };
-  const enter = (turn: TurnView | null): typeof shown => {
-    const fold = turn === null ? null : foldOf(turn);
+  // The fold of the turn the walk is in, the chapter the walk is in (-1 before the first), the updates it hides, and its stage reports still to
+  // draw in place.
+  let shown: { fold: TurnFold | null; chapter: number; hidden: Set<string>; stages: ChapterView[] } = { fold: null, chapter: -1, hidden: new Set(), stages: [] };
+  const enter = (turn: TurnView, headed: boolean): void => {
+    const chapters = turn.chapters.slice(0, liveFrom(turn));
+    const fold: TurnFold = { turn, chapters, updates: new Map(), activity: new Map(), headed };
 
-    return { fold, hidden: new Set((fold?.chapters ?? []).flatMap((chapter) => (chapter.marker.kind === 'update' ? [chapter.marker.replyId] : []))), placed: fold === null, stages: turn === null ? [] : turn.chapters.slice(liveFrom(turn)).filter((chapter) => chapter.marker.kind === 'stage') };
+    rows.push({ type: 'turn', fold });
+    shown = {
+      fold,
+      chapter: chapters[0]?.marker.kind === 'start' ? 0 : -1,
+      hidden: new Set(chapters.flatMap((chapter) => (chapter.marker.kind === 'update' ? [chapter.marker.replyId] : []))),
+      stages: turn.chapters.slice(liveFrom(turn)).filter((chapter) => chapter.marker.kind === 'stage'),
+    };
   };
   const stagesBefore = (at: number): void => {
     while (shown.stages[0] !== undefined && shown.stages[0].from <= at) rows.push({ type: 'stage', chapter: shown.stages.shift()! });
   };
-  const place = (): void => {
-    if (!shown.placed && shown.fold !== null) {
-      rows.push({ type: 'turn', fold: shown.fold });
-      shown.placed = true;
+  /** Puts work between agents in the chapter it came in: the walk's, past the stage reports made by then, or a Start chapter with no calls. */
+  const keep = (fold: TurnFold, entry: Entry): void => {
+    for (let next = fold.chapters[shown.chapter + 1]; next?.marker.kind === 'stage' && next.from <= atOf(entry); next = fold.chapters[shown.chapter + 1]) shown.chapter++;
+
+    if (shown.chapter === -1) {
+      const { id, totals } = fold.turn;
+
+      fold.chapters.unshift({ id: `chapter:${id}:start`, marker: { kind: 'start' }, count: 0, from: totals.from, to: totals.from });
+      shown.chapter = 0;
     }
+
+    const { id } = fold.chapters[shown.chapter]!;
+
+    fold.activity.set(id, [...(fold.activity.get(id) ?? []), entry]);
   };
 
-  shown = enter(leading);
-  shown.stages = shown.stages.filter((chapter) => firstAt === null || chapter.from >= firstAt);
+  if (leading !== null && firstAt !== null) {
+    enter(leading, true);
+    shown.stages = shown.stages.filter((chapter) => chapter.from >= firstAt);
+    shown.chapter = Math.max(shown.chapter, shown.fold!.chapters.reduce((last, chapter, at) => (chapter.from <= firstAt ? at : last), -1));
+  }
 
   for (const entry of entries) {
     const own = entry.type === 'message' ? byMessage.get(entry.item.id) : undefined;
+    const folds = foldsAway(entry);
 
     // A message that starts a turn comes after all of the turn before it.
-    stagesBefore(own !== undefined ? Infinity : entry.type === 'artifact' ? placedAt(entry.artifact) : entry.item.at);
+    stagesBefore(own !== undefined ? Infinity : atOf(entry));
 
-    if (entry.type === 'message') {
-      rows.push({ type: 'entry', entry });
+    if (own !== undefined) {
+      const headed = !(folds && own.finished);
+
       // A message with no turn of its own, such as an unconfirmed one, is part of the turn it was sent in, as the server counts it.
-      if (own !== undefined) shown = enter(own);
+      if (headed) rows.push({ type: 'entry', entry });
+      enter(own, headed);
+      if (headed) continue;
     }
 
-    place();
-
     if (entry.type === 'reply' && shown.hidden.has(entry.item.id)) {
-      shown.fold?.updates.set(entry.item.id, entry.item);
-    } else if (entry.type !== 'message') {
+      shown.fold!.updates.set(entry.item.id, entry.item);
+      shown.chapter = shown.fold!.chapters.findIndex((chapter) => chapter.marker.kind === 'update' && chapter.marker.replyId === entry.item.id);
+    } else if (folds && shown.fold?.turn.finished === true) {
+      keep(shown.fold, entry);
+    } else {
       rows.push({ type: 'entry', entry });
     }
   }
 
   stagesBefore(Infinity);
-  return rows;
+  return rows.filter((row) => row.type !== 'turn' || row.fold.chapters.length > 0);
 }
 
 /** How long a turn or chapter worked: "45s", "12m", "1h 5m". */

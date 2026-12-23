@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resultMessage } from '../childResults.js';
-import { otherLine, parentLine, parseSender, VOLANT_LINE } from '../sender.js';
+import { activityNote, otherLine, parseActivity, parentLine, parseSender, VOLANT_LINE } from '../sender.js';
 
 describe('the line naming a message’s sender', () => {
   it('reads back the parent, the child with its outcome, and another work item’s session, with the text after the line', () => {
@@ -25,5 +25,25 @@ describe('the line naming a message’s sender', () => {
     expect(parseSender('[from parent Claude session s1] and more\nReview.')).toBeNull();
     expect(parseSender(' [from parent Claude session s1]\nReview.')).toBeNull();
     expect(parseSender('[from Claude session s1]\nReview.')).toBeNull();
+  });
+});
+
+describe('the note of what a session did with another', () => {
+  it('reads back each form with the whole message, and the work item it names', () => {
+    const text = 'Review the plan.\n\n- Only read.';
+    const read = (did: string) => parseActivity(activityNote(did, `${text}\n`));
+
+    expect(read('Started a Claude session, c3')).toEqual({ kind: 'started', harness: 'Claude', id: 'c3', body: text });
+    expect(read('Started a Codex session, s4, in a new work item · Fix: the login · bug')).toEqual({ kind: 'started', harness: 'Codex', id: 's4', title: 'Fix: the login · bug', body: text });
+    expect(read('Started a Codex session s-60 on laptop in a new work item · Run the Linux build')).toEqual({ kind: 'started', harness: 'Codex', id: 's-60', machine: 'laptop', title: 'Run the Linux build', body: text });
+    expect(read('Sent a message to the Codex session c1')).toEqual({ kind: 'messaged', harness: 'Codex', id: 'c1', body: text });
+    expect(read('Sent a message to the Codex session s-50 on laptop · Port the importer')).toEqual({ kind: 'messaged', harness: 'Codex', id: 's-50', machine: 'laptop', title: 'Port the importer', body: text });
+    expect(parseActivity('Stopped the Codex session c1.')).toEqual({ kind: 'stopped', harness: 'Codex', id: 'c1', body: '' });
+  });
+
+  it('reads a note stored on one line, its work item and message together, and no other note', () => {
+    expect(parseActivity('Started a Claude session, c3: Review it: all.')).toEqual({ kind: 'started', harness: 'Claude', id: 'c3', body: 'Review it: all.' });
+    expect(parseActivity('Sent a message to the Codex session s2 · Review the plan: Is it final?')).toEqual({ kind: 'messaged', harness: 'Codex', id: 's2', body: 'Review the plan: Is it final?' });
+    for (const note of ['Interrupted.', 'Allowed once from Android · Chrome.', 'Made the work item "Fix it" on laptop, but its session did not start: no harness.', 'The result of the Codex session c1 did not reach it.']) expect(parseActivity(note)).toBeNull();
   });
 });

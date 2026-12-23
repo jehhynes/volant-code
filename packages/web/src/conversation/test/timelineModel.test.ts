@@ -49,6 +49,29 @@ describe('the timeline model', () => {
       expect(rows(items, [turn], [written])).toEqual(['m1', '[m1:a1 a2 a3]', 'q1', 'n1', 'chat/a.md', 'mid', 'r1']);
     });
 
+    it("folds a finished turn's work between agents into the chapter it came in, and leaves in view what the operator has to see", () => {
+      const from = (id: string, ord: number, line: string, extra: Parameters<typeof message>[2] = {}) => message(id, ord, { text: `${line}\nText.`, fromSession: 'c1', sender: { name: 'Finder', workItemId: 1 }, ...extra });
+      const DONE = '[from child Codex session c1] finished:';
+      const did = (id: string, ord: number) => reply(id, ord, { kind: 'note', opening: 'Started a Codex session, c1:\nFind it.' });
+      const between = (items: Parameters<typeof timeline>[0], turns: Parameters<typeof turnRows>[1]) =>
+        turnRows(timeline(items, []), turns).map((row) => (row.type === 'turn' ? Object.fromEntries([...row.fold.activity].map(([id, some]) => [id.replace('chapter:', ''), some.map((entry) => (entry.type === 'artifact' ? '' : entry.item.id)).join(' ')])) : row.type === 'entry' && row.entry.type !== 'artifact' ? row.entry.item.id : row.type));
+      const chapters = () => [startChapter('m1', 3), updateChapter('a1', 4, 1_002), { ...stageChapter('st1', 'x', 0), from: 1_004, to: 1_004 }, updateChapter('a2', 0, 1_005)];
+      const items = [message('m1', 1), did('n1', 1.5), update('a1', 2), did('n2', 3), did('n3', 4), update('a2', 5), did('n4', 6), reply('i1', 7, { kind: 'note', opening: 'Interrupted.' }), reply('r1', 8)];
+
+      expect(between(items, [turnView('m1', chapters(), { finalReplyId: 'r1' })])).toEqual(['m1', { 'm1:start': 'n1', a1: 'n2', st1: 'n3', a2: 'n4' }, 'i1', 'r1']);
+      // The page starts in the turn: the chapter its first entry falls in.
+      expect(between(items.slice(3), [turnView('m1', chapters(), { finalReplyId: 'r1', totals: { ...turnView('m1', []).totals, from: 900 } })])).toEqual([{ a1: 'n2', st1: 'n3', a2: 'n4' }, 'i1', 'r1']);
+      // A result that started its turn is in its fold, with no calls too.
+      expect(between([from('m1', 1, DONE), reply('r1', 2)], [turnView('m1', [], { finalReplyId: 'r1' })])).toEqual([{ 'm1:start': 'm1' }, 'r1']);
+      // While its turn runs, and with no turns from the server, each is in its place.
+      expect(between([from('m1', 1, DONE), did('n1', 2)], [turnView('m1', [], { finished: false, live: 0 })])).toEqual(['m1', 'n1']);
+      expect(between([from('m1', 1, DONE), did('n1', 2)], [])).toEqual(['m1', 'n1']);
+      // A failure, a parent's message, Volant Code's and one not delivered stay in view.
+      for (const seen of [from('m1', 1, '[from child Codex session c1] failed: gone'), from('m1', 1, '[from parent Claude session s9]'), from('m1', 1, '[from Volant Code]'), from('m1', 1, DONE, { provisional: true }), from('m1', 1, DONE, { delivery: 'unconfirmed' })]) {
+        expect(between([seen, reply('r1', 2)], [turnView('m1', [], { finalReplyId: 'r1' })])).toEqual(['m1', 'r1']);
+      }
+    });
+
     it('leaves a running turn in place, its stage reports among its updates, and folds only what is settled', () => {
       const items = [message('m1', 1), update('a1', 2), update('a2', 4), reply('n1', 6, { kind: 'note' })];
       const at = (id: string, ord: number) => ({ ...stageChapter(id, '2/3 tests', 0), from: 1_000 + ord, to: 1_000 + ord });

@@ -621,7 +621,7 @@ describe('the conversation column', () => {
       const first = page.locator('.turn-fold').first();
 
       // Each finished turn is one line right after its message, its final reply after it; Focus mode closes it, off opens it.
-      expect(await lines(), fold).toEqual(['Worked for 10m · 9 updates · 1 stage · 61 tool calls', 'Worked for 4m · 4 updates · 22 tool calls']);
+      expect(await lines(), fold).toEqual(['Worked for 10m · 9 updates · 1 stage · 61 tool calls', 'Worked for 3s · 1 agent message', 'Worked for 4m · 4 updates · 22 tool calls']);
       expect(await page.locator('.timeline > .turn').first().evaluate((turn) => [turn.previousElementSibling!.className, turn.nextElementSibling!.matches('.reply:not(.aside)')]), fold).toEqual(['message', true]);
       expect(await first.evaluate((details: HTMLDetailsElement) => details.open), fold).toBe(fold !== '');
       // The line is a fold as the others: its chevron at the column's left edge, then its label.
@@ -721,7 +721,7 @@ describe('the conversation column', () => {
     await page.locator('.reply.folded .reply-fade').first().click({ position: { x: 5, y: 5 } });
     await page.locator('.reply-toggle[aria-expanded="true"]').first().waitFor();
     const measured = await page.evaluate(() => {
-      const controls = ['.earlier-items', '.note-fold > summary', '.from-fold > summary', '.from-fold > summary button.from-name', '.turn-fold > summary', '.calls-fold > summary', '.calls-earlier', '.questions-fold > summary', '.reply-toggle[aria-expanded="true"]', '.continued-from', '.answer-ref', '.qc-cross-link', '.from-open', '.from-actions .copy', '.meta .resend', '.artifact-open', '.request .qc-primary', '.request .question-other', '.question-waiting'];
+      const controls = ['.earlier-items', '.note-fold > summary', '.from-fold > summary', '.turn-fold > summary', '.calls-fold > summary', '.calls-earlier', '.questions-fold > summary', '.reply-toggle[aria-expanded="true"]', '.continued-from', '.answer-ref', '.qc-cross-link', '.from-open', '.from-actions .copy', '.meta .resend', '.artifact-open', '.request .qc-primary', '.request .question-other', '.question-waiting'];
       const heights = (selector: string): number[] => [...document.querySelectorAll(selector)].filter((control) => control.checkVisibility()).map((control) => Math.round(control.getBoundingClientRect().height));
       const scroller = document.querySelector('.timeline')!.closest('.scroll')!;
 
@@ -760,29 +760,25 @@ describe('the conversation column', () => {
           });
         });
       const press = (text: string) => (mobile ? page.locator('.note summary', { hasText: text }).tap() : page.locator('.note summary', { hasText: text }).click());
-      const [short, started, unbroken, twoLines] = await notes();
+      const [short, unbroken, twoLines] = await notes();
 
       // A short note is plain text; the long ones and the one of two lines are closed folds of one line.
       expect(short, `${width}`).toMatchObject({ text: 'Allowed once from Android · Chrome.', lines: 1, ellipsis: false, fold: false });
-      expect(started, `${width}`).toMatchObject({ lines: 1, ellipsis: true, fold: true, open: false });
       expect(unbroken, `${width}`).toMatchObject({ lines: 1, ellipsis: true, fold: true, open: false });
       expect(twoLines, `${width}`).toMatchObject({ text: 'Codex is retrying. …', lines: 1, fold: true, open: false });
 
-      await press('Started a Claude session');
       await press('unbroken-unbroken');
       await press('Codex is retrying');
-      const [, startedOpen, unbrokenOpen, twoLinesOpen] = await notes();
+      const [, unbrokenOpen, twoLinesOpen] = await notes();
 
-      expect(startedOpen!.text).toBe('Started a Claude session, b0f48c4c: Plan and build a Volant Code change in this worktree (D:/git/volant-code.worktrees/note-gist-cut, branch fix/note-gist-cut, from origin/main), then reply with the commits.');
-      expect([startedOpen!.open, startedOpen!.lines > 1, startedOpen!.ellipsis], `${width}`).toEqual([true, true, false]);
       expect([unbrokenOpen!.open, unbrokenOpen!.lines > 1, unbrokenOpen!.overflow], `${width}`).toEqual([true, true, 0]);
       expect(twoLinesOpen, `${width}`).toMatchObject({ text: 'Codex is retrying.\nAttempt 2 of 5.', lines: 2, open: true });
 
-      await press('Started a Claude session');
+      await press('unbroken-unbroken');
       expect((await notes())[1], `${width}`).toMatchObject({ lines: 1, ellipsis: true, open: false });
 
       // The keyboard opens a note too.
-      await page.locator('.note summary', { hasText: 'Started a Claude session' }).focus();
+      await page.locator('.note summary', { hasText: 'unbroken-unbroken' }).focus();
       await page.keyboard.press('Enter');
       expect((await notes())[1]!.open, `${width}`).toBe(true);
       await page.context().close();
@@ -818,7 +814,8 @@ describe('the conversation column', () => {
     for (const [width, height, mobile] of [[1280, 900, false], [1040, 900, false], [390, 844, true]] as const) {
       const page = await open(width, height, '?long=1&times=1', mobile);
 
-      // Opened, the message with the longest sender name shows Open <sender> and Copy.
+      // The folds that hold only work between agents, then the message with the longest sender name, which shows Copy and Open <sender>.
+      for (const fold of await page.locator('.timeline > .turn > .calls-fold > summary').all()) await fold.click();
       await page.locator('.from-session', { hasText: 'unbroken' }).locator('summary .fold-chevron').click();
       await page.locator('.from-fold[open] .from-actions .copy').waitFor();
       const out = await page.evaluate(() => {
@@ -826,15 +823,18 @@ describe('the conversation column', () => {
         const scroller = document.querySelector('.timeline')!.closest('.scroll')!;
         const beyond = [...document.querySelectorAll('.timeline > li, .from-fold > summary > *, .from-actions > *, .message .box, .message .meta > *, .meta .resend')].filter((one) => one.checkVisibility()).filter((one) => { const box = one.getBoundingClientRect(); return box.right > column.right + 0.5 || box.left < column.left - 4.5; }).map((one) => one.className);
 
-        return { beyond, overflow: scroller.scrollWidth - scroller.clientWidth, stamps: [...document.querySelectorAll('.from-fold > summary > .stamp')].filter((stamp) => stamp.getBoundingClientRect().width > 20).length, lines: document.querySelectorAll('.from-fold > summary').length, actions: [...document.querySelectorAll<HTMLElement>('.meta .resend, .from-actions > *')].filter((one) => one.checkVisibility()).map((one) => { const box = one.getBoundingClientRect(); const clip = one.closest('.meta-marks, .from-actions')!.getBoundingClientRect(); return `${one.textContent!.trim().slice(0, 12)}: ${box.width >= 14 && box.left >= clip.left - 0.5 && box.right <= clip.right + 0.5}`; }) };
+        return { beyond, overflow: scroller.scrollWidth - scroller.clientWidth, stamps: [...document.querySelectorAll('.from-fold > summary > .stamp')].filter((stamp) => stamp.getBoundingClientRect().width > 20).length, lines: document.querySelectorAll('.from-fold > summary').length, actions: [...document.querySelectorAll<HTMLElement>('.meta .resend, .from-actions > button')].filter((one) => one.checkVisibility()).map((one) => { const box = one.getBoundingClientRect(); const clip = one.closest('.meta-marks, .from-actions')!.getBoundingClientRect(); return `${one.textContent!.trim().slice(0, 12)}: ${box.width >= 14 && box.left >= clip.left - 0.5 && box.right <= clip.right + 0.5}`; }) };
       });
 
       expect(out.beyond, String(width)).toEqual([]);
+      // However long the name, a failure's word shows whole.
+      expect(await page.locator('.from-outcome.failed').evaluateAll((all) => all.map((one) => one.getBoundingClientRect().right <= one.closest('.timeline')!.getBoundingClientRect().right))).toEqual([true]);
       expect(out.overflow, String(width)).toBe(0);
-      expect(out.lines, String(width)).toBe(5);
-      expect(out.stamps, String(width)).toBe(out.lines);
-      // The opened message's Open <sender> and Copy, then Open console and Send again under our two messages: each drawn whole.
-      expect(out.actions, String(width)).toEqual(['Open Codex s: true', ': true', 'Open console: true', 'Send again: true']);
+      expect(out.lines, String(width)).toBe(6);
+      // The opened one's time stands under its text.
+      expect(out.stamps, String(width)).toBe(out.lines - 1);
+      // The opened message's Copy and Open <sender>, then Open console and Send again under our two messages: each drawn whole.
+      expect(out.actions, String(width)).toEqual([': true', 'Open Codex s: true', 'Open console: true', 'Send again: true']);
       await page.context().close();
     }
   });
