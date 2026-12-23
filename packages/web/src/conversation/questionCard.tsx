@@ -26,9 +26,7 @@ export interface CardActions {
   /** Moves to the step before or after, or to a question by its slug. */
   step(card: string, to: 'back' | 'next' | string): void;
   send(card: string): void;
-  /** Skips a question; the session is told with the next answers. */
-  dismiss(card: string, slug: string): void;
-  /** Skips every open question of a card, those after the first ones too. */
+  /** Dismisses every open question of a card at once, those after the first ones too; the session is told with the next answers. */
   dismissAll(card: string): void;
   /** The Comment field of a question was typed in. */
   comment(card: string, slug: string, text: string, field: HTMLTextAreaElement): void;
@@ -310,6 +308,8 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
   // A comment's dictated words that may still change answer its question too: Send adds them as they are (`beforeSend`).
   const heard = render.mic?.card === key && render.mic.live.trim() !== '' ? render.mic.slug : null;
   const count = draftAnswers(card, draft).length + (heard !== null && !picked(draft?.picks[heard]) ? 1 : 0);
+  // Send skips the questions left blank, and may skip them all; a lone question is answered or dismissed.
+  const empty = count === 0 && !tabbed;
   // The last question sends, and so does an earlier one gone back to once every question has its answer.
   const sends = at === steps.length - 1 || count === steps.length;
 
@@ -364,8 +364,8 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
       )}
       {render.canAnswer ? (
         <div class="qc-footer">
-          {tabbed ? (
-            <button type="button" class="qc-skip" data-tip="The session is told with your next answers" disabled={locked} onClick={() => actions.dismiss(key, slug)}>
+          {!sends && !picked(pick) && heard !== slug ? (
+            <button type="button" class="qc-skip" data-tip="You can come back to it until you send" disabled={locked} onClick={() => actions.step(key, 'next')}>
               Skip question
             </button>
           ) : null}
@@ -375,7 +375,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
             </span>
           )}
           {sends ? (
-            <button type="button" class="qc-primary qc-send" disabled={locked || count === 0} onClick={() => actions.send(key)}>
+            <button type="button" class="qc-primary qc-send" disabled={locked || empty} onClick={() => actions.send(key)}>
               {render.sending === true ? 'Sending…' : sendLabel(count, steps.length)}
             </button>
           ) : (

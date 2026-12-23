@@ -61,7 +61,8 @@ describe('a card\'s draft and stepper (design § 6)', () => {
     expect(draftAnswers(card, draft).map(({ one }) => one.question.slug)).toEqual(['source-registered', 'design-first']);
     expect(sendLabel(1, 1)).toBe('Send answer');
     expect(sendLabel(3, 3)).toBe('Send 3 answers');
-    expect(sendLabel(2, 3)).toBe('Send 2 of 3');
+    expect(sendLabel(2, 3)).toBe('Send 2, skip 1');
+    expect(sendLabel(0, 3)).toBe('Skip all 3');
   });
 
   it('steps through at most four questions at a time', () => {

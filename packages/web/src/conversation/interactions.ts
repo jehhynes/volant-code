@@ -338,7 +338,10 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     const card = cardNow(key);
     const current = session.session();
     const target = cardTarget();
-    const given = card === null ? [] : draftAnswers(card, cardDraftOf(key));
+    const steps = card === null ? [] : cardSteps(card);
+    const draft = cardDraftOf(key);
+    // Every question the card shows goes, a blank one as skipped; a lone question needs its answer.
+    const given = card === null || (steps.length === 1 && draftAnswers(card, draft).length === 0) ? [] : steps.map((one) => ({ one, pick: draft?.picks[one.question.slug] }));
     const shown = target === null ? NO_CARD : shownCard(slotOf(target.owner, key));
 
     // One Send at a time: a second press, or Enter, while the answers are on their way or not yet shown by the server sends nothing.
@@ -348,8 +351,8 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
 
     const slot = slotOf(target.owner, key);
     const op = newOp();
-    const answers = given.map(({ one, pick }) => ({ card: key, slug: one.question.slug, letters: pick.letters, other: pick.other ?? '' }));
-    const text = answerMessage(given.map(({ one, pick }) => ({ question: one.question, letters: pick.letters, other: pick.other ?? '' })));
+    const answers = given.map(({ one, pick }) => ({ card: key, slug: one.question.slug, letters: pick?.letters ?? [], other: pick?.other ?? '' }));
+    const text = answerMessage(given.map(({ one, pick }) => ({ question: one.question, letters: pick?.letters ?? [], other: pick?.other ?? '', dismissed: !picked(pick) })));
     const sent: SentAnswers = { ...sentMessage(session.get().items, { sessionId: current.id, workItemId: session.scope()?.workItemId ?? null, text, origin: 'typed', at: Date.now() }), card: key, answers };
 
     // In the press's own task: the card shows its answers sent and the conversation their message, and comes to its end, before the server answers.
@@ -406,7 +409,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       const answer = await callRetrying(CARD_DISMISS, () => ({ scopeGen: scopeGenOf(target), opId: op, sessionId: target.sessionId, card: key, slug }), SEND_RETRY_MS);
 
       if ('failed' in answer) {
-        setCard(slotOf(target.owner, key), { error: String(answer.failed.body['error'] ?? 'The question was not skipped.') });
+        setCard(slotOf(target.owner, key), { error: String(answer.failed.body['error'] ?? 'The question was not dismissed.') });
         return;
       }
     }
@@ -704,7 +707,6 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       pick: pickCard,
       step: stepCard,
       send: (key: string): void => void sendCard(key),
-      dismiss: (key: string, slug: string): void => void dismissQuestions(key, [slug]),
       dismissAll: (key: string): void => void dismissQuestions(key, cardNow(key)?.questions.filter((one) => one.state === 'open').map((one) => one.question.slug) ?? []),
       /** Typing in a card's Comment field: the server hears it once the typing pauses. */
       comment: (key: string, slug: string, text: string): void => commentCard(key, slug, text, false),

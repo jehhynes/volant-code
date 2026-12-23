@@ -433,8 +433,8 @@ export class Questions implements HelloPart, ConversationQuestions {
   }
 
   /**
-   * The answer message for a card's Send (design § 4): each given answer checked against the questions open now, with the session's dismissals
-   * no answer message has told it yet; why not when a question is no longer open or nothing is answered.
+   * The answer message for a card's Send (design § 4): each given answer checked against the questions open now, a blank one as skipped, with the session's dismissals
+   * no answer message has told it yet; why not when a question is no longer open.
    */
   answerText(sessionId: string, given: ReadonlyArray<{ card: string; slug: string; letters: string[]; other: string }>, via: MessageAnswer['via'] = 'card'): AnswerText | { refused: string } {
     const ledger = this.ledger(sessionId);
@@ -456,16 +456,14 @@ export class Questions implements HelloPart, ConversationQuestions {
       const kept = asked.question.multi ? letters : letters.slice(0, 1);
       const other = one.other.replace(/\s+/g, ' ').trim();
 
-      if (kept.length === 0 && other === '') {
-        continue;
+      if (one.letters.length > 0 && kept.length === 0) {
+        return { refused: 'That question does not offer the option picked.' };
       }
 
-      entries.push({ question: asked.question, letters: kept, other });
-      answers.push({ replyId: asked.replyId, slug: asked.question.slug, letters: kept, other, via });
-    }
+      const skipped = kept.length === 0 && other === '' ? { dismissed: true } : {};
 
-    if (entries.length === 0) {
-      return { refused: 'Pick an answer first.' };
+      entries.push({ question: asked.question, letters: kept, other, ...skipped });
+      answers.push({ replyId: asked.replyId, slug: asked.question.slug, letters: kept, other, via, ...skipped });
     }
 
     // A dismissal told in an answer the transcript does not show is told again.

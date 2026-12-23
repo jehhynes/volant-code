@@ -1,5 +1,6 @@
 // A message the page sent, shown in the conversation from the press until the server's own message shows, so a send never waits on the
 // server to show; and a card's answers on their way, shown on their card the same way.
+import { picked } from '@volant/shared/conversation/questions';
 import type { ItemView, MessageView } from '@volant/shared/routes/conversationRoutes';
 import type { LedgerQuestion, QuestionsView } from '@volant/shared/routes/questionRoutes';
 import { isAnswerMessage } from './answersBubble.js';
@@ -63,7 +64,7 @@ export function withSent(items: readonly Readonly<ItemView>[], sent: readonly Se
 
 /**
  * The server's questions with each card's answers on their way shown as the server shows them once it took them: each question they answer that
- * is still open answered and being sent, linked to their message. The same view with none.
+ * is still open answered, or skipped when it was left blank, and being sent, linked to their message. The same view with none.
  */
 export function withSentAnswers(questions: QuestionsView | null, sent: readonly SentAnswers[]): QuestionsView | null {
   if (questions === null || sent.length === 0) {
@@ -89,7 +90,7 @@ export function withSentAnswers(questions: QuestionsView | null, sent: readonly 
 
       changed = true;
       answers[id] = [...(answers[id] ?? []), one.key];
-      return { ...one, state: 'answered', answer: { messageId: id, letters: [...answer.letters], other: answer.other, via: 'card', sending: true } };
+      return { ...one, state: picked(answer) ? 'answered' : 'dismissed', answer: { messageId: id, letters: [...answer.letters], other: answer.other, via: 'card', sending: true } };
     });
 
     return { ...card, questions: questionsNow };

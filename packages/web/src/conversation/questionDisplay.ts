@@ -210,7 +210,7 @@ export function draftAnswers(card: LedgerCard, draft: CardDraft | undefined): Ar
   });
 }
 
-/** Send's label: "Send answer" for one question, "Send 3 answers" when all are answered, "Send 2 of 3" when some are left open. */
+/** Send's label: "Send answer" for one question, "Send 3 answers" when all are answered, "Send 2, skip 1" when some are left blank, "Skip all 3" when all are. */
 export function sendLabel(answered: number, total: number): string {
-  return total <= 1 ? 'Send answer' : answered >= total ? `Send ${total} answers` : `Send ${answered} of ${total}`;
+  return total <= 1 ? 'Send answer' : answered >= total ? `Send ${total} answers` : answered === 0 ? `Skip all ${total}` : `Send ${answered}, skip ${total - answered}`;
 }

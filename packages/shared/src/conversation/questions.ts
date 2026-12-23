@@ -770,7 +770,7 @@ export function questionsProjection(ledger: QuestionLedger, carried: readonly Ca
 }
 
 /** Whether a pick answers its question: a letter, a comment, or both. */
-export const picked = (pick: CardPick | undefined): boolean => pick !== undefined && (pick.letters.length > 0 || (pick.other ?? '').trim() !== '');
+export const picked = (pick: { readonly letters: readonly string[]; readonly other: string | null } | undefined): boolean => pick !== undefined && (pick.letters.length > 0 || (pick.other ?? '').trim() !== '');
 
 /** The questions a card's stepper shows: its open questions, the first `BATCH` of them. */
 export function cardSteps(card: LedgerCard): LedgerQuestion[] {

@@ -398,19 +398,13 @@ describe('the page in use', () => {
       await click('#composer .question-waiting');
       expect(scrolled).toEqual(['reply:gone']);
 
-      // One question at a time, with the draft on the server and a send of the answered one only.
+      // One question at a time, with the draft on the server.
       await click('.still-open .qc-option[data-letter="B"]');
       expect(posts.filter((post) => post.url.endsWith('/card-draft')).at(-1)?.body).toMatchObject({ sessionId: 's', card: 'reply:gone', draft: { step: 'keep-route', picks: { 'port-choice': { letters: ['B'], other: null } } } });
       expect(step()).toBe('keep-route');
       expect(section()!.querySelector('textarea.qc-comment')).not.toBeNull();
-      await click('.still-open .qc-send');
-      await vi.advanceTimersByTimeAsync(0);
-      await rendered();
-      await vi.advanceTimersByTimeAsync(0);
-      await rendered();
-      expect(posts.find((post) => post.url.endsWith('/send'))?.body['answers']).toEqual([{ card: 'reply:gone', slug: 'port-choice', letters: ['B'], other: '' }]);
 
-      // Answered in part, the card stays with its open question and the answered one as a line; the X dismisses what is open.
+      // Answered in part, as by a typed message, the card stays with its open question and the answered one as a line; the X dismisses what is open.
       const answered = { ...gone[0]!, state: 'answered' as const, answer: { messageId: 'm10', letters: ['B'], other: '', via: 'card' as const, sending: false } };
 
       await emitQuestions(source, questionsOf(items, { carried: [answered, gone[1]!] }));
@@ -448,6 +442,15 @@ describe('the page in use', () => {
       // A session that cannot take answers shows the card locked, as under a reply.
       await hello(source, { items, questions, sessions: [session({ conversation: 'read-only' })] });
       expect(section()!.querySelector<HTMLButtonElement>('.qc-option')!.disabled).toBe(true);
+
+      // Send posts both questions, the blank one to skip.
+      await hello(source, { items, questions });
+      await click('.still-open .qc-send');
+      await vi.advanceTimersByTimeAsync(0);
+      await rendered();
+      await vi.advanceTimersByTimeAsync(0);
+      await rendered();
+      expect(posts.find((post) => post.url.endsWith('/send'))?.body['answers']).toEqual([{ card: 'reply:gone', slug: 'port-choice', letters: ['B'], other: '' }, { card: 'reply:gone', slug: 'keep-route', letters: [], other: '' }]);
       page.close();
     } finally {
       delete (HTMLElement.prototype as Partial<HTMLElement>).getBoundingClientRect;
@@ -478,7 +481,7 @@ describe('the page in use', () => {
       expect(step()).toBe('keep-route');
       await click('.qc-option[data-letter="A"]');
       expect(posts.some((post) => post.url.endsWith('/send'))).toBe(false);
-      expect(root.querySelector('.qc-send')!.textContent).toBe('Send 1 of 2');
+      expect(root.querySelector('.qc-send')!.textContent).toBe('Send 1, skip 1');
       await click('.qc-tab[data-slug="port-choice"]');
       expect(step()).toBe('port-choice');
       expect(root.querySelector('[data-letter="B"]')!.getAttribute('aria-checked')).toBe('true');
@@ -514,32 +517,61 @@ describe('the page in use', () => {
       expect(root.querySelector('.qc-error')!.textContent).toBe('That question was withdrawn.');
       expect(root.querySelector<HTMLButtonElement>('.qc-send')!.disabled).toBe(false);
 
-      // Skip question dismisses the one shown; one whose answer was lost is tried again with the same opId.
+      // The X dismisses each open question; one whose answer was lost is tried again with the same opId.
       const dismissals = () => posts.filter((post) => post.url.endsWith('/card-dismiss')).map((post) => post.body);
 
       answers['/card-dismiss'] = { status: 503, body: { error: 'The server is restarting onto a new build; try again in a few seconds.' } };
-      await click('.qc-skip');
+      await click('.qc-dismiss');
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
-      expect(dismissals()).toEqual([expect.objectContaining({ sessionId: 's', card: 'reply:r1', slug: 'keep-route', scopeGen: 3, opId: expect.stringMatching(/./) })]);
+      expect(dismissals()).toEqual([expect.objectContaining({ sessionId: 's', card: 'reply:r1', slug: 'port-choice', scopeGen: 3, opId: expect.stringMatching(/./) })]);
       answers['/card-dismiss'] = { status: 200, body: { done: true } };
       await vi.advanceTimersByTimeAsync(5_000);
       await rendered();
-      expect(dismissals()).toHaveLength(2);
+      expect(dismissals().map((body) => body['slug'])).toEqual(['port-choice', 'port-choice', 'keep-route']);
       expect(dismissals()[1]!['opId']).toBe(dismissals()[0]!['opId']);
 
-      // A dismissal the server refuses shows its reason on the card; another dismissal is another operation.
+      // A dismissal the server refuses shows its reason on the card and ends there; another dismissal is another operation.
       answers['/card-dismiss'] = { status: 409, body: { error: 'That question was dismissed.' } };
-      await click('.qc-skip');
+      await click('.qc-dismiss');
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
       expect(root.querySelector('.qc-error')!.textContent).toBe('That question was dismissed.');
-      expect(dismissals()).toHaveLength(3);
-      expect(dismissals()[2]!['opId']).not.toBe(dismissals()[0]!['opId']);
+      expect(dismissals()).toHaveLength(4);
+      expect(dismissals()[3]!['opId']).not.toBe(dismissals()[0]!['opId']);
       page.close();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('skips a question by going on with it blank, to come back to until Send, which posts the blank ones as skipped', async () => {
+    const { page, source } = start();
+    const asked = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove\n3. Which color? {#color-choice}\n   - A) Red\n   - B) Blue';
+    const step = () => root.querySelector('.question-card')!.getAttribute('data-step');
+
+    await hello(source, { items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 3, oldest: 'reply:r1', drafts: {} } });
+    await click('.qc-skip');
+    expect(step()).toBe('keep-route');
+    await click('.qc-skip');
+    expect(step()).toBe('color-choice');
+    expect(root.querySelectorAll('.qc-tab')).toHaveLength(3);
+    expect(root.querySelector('.qc-send')!.textContent).toBe('Skip all 3');
+    // Back to the first one skipped, which takes its answer.
+    await click('.qc-tab[data-slug="port-choice"]');
+    await click('.qc-option[data-letter="B"]');
+    await click('.qc-tab[data-slug="color-choice"]');
+    expect(root.querySelector('.qc-send')!.textContent).toBe('Send 1, skip 2');
+    expect(posts.some((post) => /\/(card-dismiss|send)$/.test(post.url))).toBe(false);
+    await click('.qc-send');
+    expect(posts.find((post) => post.url.endsWith('/send'))?.body['answers']).toEqual([
+      { card: 'reply:r1', slug: 'port-choice', letters: ['B'], other: '' },
+      { card: 'reply:r1', slug: 'keep-route', letters: [], other: '' },
+      { card: 'reply:r1', slug: 'color-choice', letters: [], other: '' },
+    ]);
+    // The card closes at once, before the server answers, with the blank ones skipped.
+    expect(root.querySelector('.closed-questions summary')?.textContent).toBe('3 questions closed · 1 answered, 2 skipped');
+    page.close();
   });
 
   it('stays on a question that takes several options while they are picked', async () => {
@@ -590,7 +622,7 @@ describe('the page in use', () => {
       await click('.qc-next');
       expect(drafts().at(-1)).toEqual({ step: 'keep-route', picks: { 'port-choice': { letters: ['B'], other: 'unless it is taken' } } });
       // Send counts a comment typed alone at once.
-      expect(root.querySelector('.qc-send')!.textContent).toBe('Send 1 of 2');
+      expect(root.querySelector('.qc-send')!.textContent).toBe('Send 1, skip 1');
       await type('next week');
       expect(root.querySelector('.qc-send')!.textContent).toBe('Send 2 answers');
       await click('.qc-option[data-letter="B"]');

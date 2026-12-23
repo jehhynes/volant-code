@@ -110,7 +110,7 @@ const card = viewOf<LedgerCard>({ key: stringSchema, replyId: stringSchema, ques
 
 export const questionsSchema = viewOf<QuestionsView>({ sessionId: stringSchema, open: numberSchema, oldest: nullOr(stringSchema), cards: arrayOf(card), carried: arrayOf(stringSchema), answers: recordOf(arrayOf(stringSchema)) });
 
-/** One question's answer from a card: the letters picked and the comment. */
+/** One question's answer from a card: the letters picked and the comment; with neither, the question is skipped. */
 export type CardAnswer = { card: string; slug: string; letters: string[]; other: string };
 
 /** A card's key: `reply:` and the ID of the reply that asks its questions. */

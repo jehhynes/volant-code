@@ -350,7 +350,7 @@ describe("the question card's mic", () => {
     await click('.qc-option[data-letter="A"]');
     await click('.question-card button.mic');
     await heard((recognition) => recognition.listen());
-    expect(root.querySelector<HTMLButtonElement>('.qc-send')!.textContent).toBe('Send 1 of 2');
+    expect(root.querySelector<HTMLButtonElement>('.qc-send')!.textContent).toBe('Send 1, skip 1');
     await heard((recognition) => recognition.hear(['next week', false]));
     expect(root.querySelector<HTMLButtonElement>('.qc-send')!.disabled).toBe(false);
     expect(root.querySelector<HTMLButtonElement>('.qc-send')!.textContent).toBe('Send 2 answers');

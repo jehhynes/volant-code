@@ -27,7 +27,7 @@ const NEW = [
   '   - B) Build directly',
 ].join('\n');
 const reply = (id: string, opening: string): LedgerItem => ({ type: 'reply', id, kind: 'reply', opening, withdrawn: false, at: 10 });
-const noActions = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), dismissAll: vi.fn(), comment: vi.fn(), dictate: vi.fn(), stopDictation: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
+const noActions = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismissAll: vi.fn(), comment: vi.fn(), dictate: vi.fn(), stopDictation: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
 /** A card drawn into a host of its own, with the actions given. */
 const drawCard = (card: LedgerCard, draft: CardDraft | undefined, options: CardRender, actions: CardActions = noActions()): HTMLElement => {
   const div = document.createElement('div');
@@ -118,18 +118,32 @@ describe('the question card (design § 6)', () => {
     expect(view.querySelector('.qc-next')?.hasAttribute('disabled')).toBe(false);
   });
 
-  it('shows a comment beside a pick, and offers Send 2 of 3 on the last step when one question is left', () => {
+  it('shows a comment beside a pick, and offers Send 2, skip 1 on the last step when one question is left blank', () => {
     const view = drawCard(card, { step: 'design-first', picks: { 'source-registered': { letters: ['A'], other: null }, 'design-first': { letters: ['B'], other: 'only the list' } } }, { canAnswer: true });
 
     expect(view.querySelector<HTMLTextAreaElement>('textarea.qc-comment')?.value).toBe('only the list');
     expect(view.querySelector('.qc-option.qc-selected')?.getAttribute('data-letter')).toBe('B');
-    expect(view.querySelector('.qc-send')?.textContent).toBe('Send 2 of 3');
+    expect(view.querySelector('.qc-send')?.textContent).toBe('Send 2, skip 1');
     expect(view.querySelector('.qc-send')?.hasAttribute('disabled')).toBe(false);
     expect(view.querySelector('.qc-next')).toBeNull();
   });
 
-  it('disables Send on the last step with nothing picked, and everything while a Send is under way', () => {
-    expect(drawCard(card, { step: 'design-first', picks: {} }, { canAnswer: true }).querySelector('.qc-send')?.hasAttribute('disabled')).toBe(true);
+  it('offers Skip question on a blank question before the last, and Send to skip them all on the last', () => {
+    const skip = (step: string, picks: CardDraft['picks']) => drawCard(card, { step, picks }, { canAnswer: true }).querySelector('.qc-skip');
+
+    expect(skip('source-registered', {})).not.toBeNull();
+    expect(skip('source-registered', { 'source-registered': { letters: ['A'], other: null } })).toBeNull();
+    expect(skip('design-first', {})).toBeNull();
+
+    const send = drawCard(card, { step: 'design-first', picks: {} }, { canAnswer: true }).querySelector<HTMLButtonElement>('.qc-send')!;
+
+    expect([send.textContent, send.disabled]).toEqual(['Skip all 3', false]);
+  });
+
+  it('disables Send on a lone question with nothing picked, and everything while a Send is under way', () => {
+    const lone = questionLedger([reply('r1', '1. Which? {#lone-one}\n   - A) x\n   - B) y')]).cards.get('reply:r1')!;
+
+    expect(drawCard(lone, undefined, { canAnswer: true }).querySelector('.qc-send')?.hasAttribute('disabled')).toBe(true);
 
     const sending = drawCard(card, { step: 'design-first', picks: { 'design-first': { letters: ['A'], other: null } } }, { canAnswer: true, sending: true });
 
@@ -222,12 +236,13 @@ describe('the question card (design § 6)', () => {
     comment.value = 'both';
     comment.dispatchEvent(new Event('input', { bubbles: true }));
     view.querySelector('.qc-option')!.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
-    view.querySelector<HTMLButtonElement>('.qc-skip')!.click();
     view.querySelector<HTMLButtonElement>('.qc-dismiss')!.click();
 
     expect(vi.mocked(actions.pick).mock.calls).toEqual([['reply:r1', 'phone-layout', 'A']]);
     expect(vi.mocked(actions.step).mock.calls).toEqual([['reply:r1', 'next'], ['reply:r1', 'design-first']]);
-    expect(vi.mocked(actions.dismiss).mock.calls).toEqual([['reply:r1', 'phone-layout']]);
+
+    drawCard(card, { step: 'phone-layout', picks: {} }, { canAnswer: true }, actions).querySelector<HTMLButtonElement>('.qc-skip')!.click();
+    expect(vi.mocked(actions.step).mock.lastCall).toEqual(['reply:r1', 'next']);
     expect(vi.mocked(actions.dismissAll).mock.calls).toEqual([['reply:r1']]);
     expect(vi.mocked(actions.comment).mock.calls).toEqual([['reply:r1', 'phone-layout', 'both', comment]]);
     expect(vi.mocked(actions.key).mock.calls.map(([key, event]) => [key, event.key])).toEqual([['reply:r1', '2']]);

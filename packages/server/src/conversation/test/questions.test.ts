@@ -390,7 +390,26 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(questions.ledger('s2').open).toEqual([]);
     });
 
-    it('refuses answers to a question no longer open, a malformed answer, a command with answers, and a Send with nothing picked', async () => {
+    it('skips the questions a Send leaves blank, all of them too, and opens them again when the message is not sent', async () => {
+      const { service, questions, store, open, body } = setupCards();
+      const mine = open(2);
+      const sent = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card(), card({ slug: 'keep-route', letters: [], other: ' ' })] })));
+
+      expect(sent.text).toBe('[answers]\n- port-choice: Which port? → B) 8799\n- keep-route: Keep the old route? → No answer (dismissed)');
+      expect(store.conversations.message(sent.id)?.answers).toContainEqual({ replyId: 'q1', slug: 'keep-route', letters: [], other: '', via: 'card', dismissed: true });
+      expect(questions.ledger('s2').questions.get('reply:q1#keep-route')?.state).toBe('dismissed');
+      expect(questions.ledger('s2').open).toEqual([]);
+
+      store.conversations.updateMessage(sent.id, { delivery: 'not-sent' });
+      expect(questions.ledger('s2').open).toEqual(['reply:q1#port-choice', 'reply:q1#keep-route']);
+
+      const blank = messageOf(await sendVia(service, body(mine.key, { opId: 'op-2', text: undefined, answers: [card({ letters: [] }), card({ slug: 'keep-route', letters: [] })] })));
+
+      expect(blank.text).toBe('[answers]\n- port-choice: Which port? → No answer (dismissed)\n- keep-route: Keep the old route? → No answer (dismissed)');
+      expect(questions.ledger('s2').open).toEqual([]);
+    });
+
+    it('refuses answers to a question no longer open, a malformed answer, and a command with answers', async () => {
       const { service, questions, store, open, body, view } = setupCards();
       const mine = open(2);
 
@@ -399,7 +418,8 @@ describe('Questions', { timeout: 20_000 }, () => {
       // Two rows for one question are refused, whatever their picks.
       expect((await sendVia(service, body(mine.key, { text: undefined, answers: [card(), card({ letters: ['B'] })] }))).status).toBe(400);
       expect((await sendVia(service, body(mine.key, { text: undefined, answers: [card()], command: true }))).status).toBe(400);
-      expect(await sendVia(service, body(mine.key, { text: undefined, answers: [card({ letters: [], other: ' ' })] }))).toEqual({ status: 409, body: { error: 'Pick an answer first.' } });
+      // An option the question does not offer is refused, not taken as a skip.
+      expect(await sendVia(service, body(mine.key, { text: undefined, answers: [card({ letters: ['H'] })] }))).toEqual({ status: 409, body: { error: 'That question does not offer the option picked.' } });
       expect(await sendVia(service, body(mine.key, { text: undefined, answers: [card({ slug: 'no-such-question' })] }))).toEqual({ status: 409, body: { error: 'That question is no longer in the conversation.' } });
       expect((await sendVia(service, body(mine.key, { text: undefined, answers: [card()] }))).status).toBe(200);
       // A second Send of the same question, from another window or page.
