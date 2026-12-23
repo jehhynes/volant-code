@@ -273,3 +273,11 @@ Linux, agy 1.5.32 and Chrome 158.0.8127.107. The isolated server used a scratch 
 - **After the review corrections: pass.** The same check on the final build, terminal and structured, two held messages each: both holds back after the restart, one note per card, each message sent once in order.
 - **Legacy row: pass.** The message the earlier build left open, stored before `messages.queued`, was settled when the page selected its session and its text went back to the composer.
 - **Not run:** Codex and Antigravity held messages across a restart, a message held by a terminal menu, and a held message with a model or permission-mode change.
+
+## Tool call rows and stage lines during a turn, 2026-12-22
+
+- **Setup:** Linux, Node.js 26.15.0, Claude Code 2.1.355 (Haiku 5.5, medium effort, Auto), Codex CLI 0.178.0 (GPT-6.3-Astra), headless Chrome 159 at 1280 × 900. An isolated server, build `4657c2cbf250de93`, installed into its own home under `/tmp` with temporary copies of the Claude and Codex sign-ins, Antigravity off. Each session ran one turn: a sentence, `sleep 6; echo one`, `sleep 4; echo two`, a `stage` report, `sleep 6; echo three`, a sentence, `sleep 4; echo four`, "All done."
+- **Claude: pass.** Each "N tool calls" row appeared under its update or stage line within about a second of its call starting, and counted up while the turn row named the running command. The stage line stood between them and was no call. Finished: "Worked for 33s · 3 updates · 4 tool calls", opened to 2, 1 and 1 calls.
+- **Codex: pass.** The same rows, each call counted as it completed. Finished: "Worked for 46s · 3 updates · 4 tool calls", opened to 2, 1 and 1 calls.
+- **Seen, not part of this change:** `--config` is ignored once `server.js install` wrote the home's `config.json`; the scratch Codex daemon outlived `--stop` and was stopped by hand.
+- **Not run:** Antigravity, terminal sessions, and a server restart during a turn.
