@@ -18,10 +18,10 @@
   }
 }
 .stamp { white-space: nowrap; cursor: default; }
-/* The one line under a message or a reply, from the item's text edge in one order: Show less, time, Copy, marks, actions. Under a message's
-   bubble it ends at the right edge. */
+/* The one line under a message or a reply, in one order: Copy, marks and actions, Show less from the item's text edge, then the time at the
+   column's right edge. Under a message's bubble the marks stand beside the time, at the right (operator decision 2026-12-22). */
 .meta { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); min-height: calc(var(--vc-font-size) * 16 / 13); margin-top: var(--vc-space); color: var(--vc-muted); font-size: var(--vc-em-meta); line-height: calc(var(--vc-font-size) * 16 / 13);
-  & > .stamp { flex: none; }
+  & > :is(.stamp, .hover-time) { flex: none; margin-left: auto; }
   & .codicon { font-size: var(--vc-icon-small); }
   & .voice-mark, & .delivery { display: inline-flex; flex: none; align-items: center; gap: var(--vc-gap-icon); white-space: nowrap; cursor: default; }
   & .copy { flex: none; width: var(--vc-icon); height: var(--vc-icon-large); padding: 0; margin: 0;
@@ -29,14 +29,14 @@
   }
 }
 /* A meta line's time, Copy and marks show or hide together. A line not always shown (hover-meta) keeps its room, so hovering moves nothing, and
-   shows while its item is hovered or holds the keyboard's focus, not a click's; its Show less always shows. Its marks hide by opacity, so the
+   shows while its item is hovered or holds the keyboard's focus, not a click's; an opened reply's Show less always shows, and its Copy with it, so no gap stands before Show less. Its marks hide by opacity, so the
    keyboard still reaches Copy; its time (HoverTime), as a session message's on its folded line, by visibility, so screen readers skip it too. */
 .hover-time { flex: none; visibility: hidden; white-space: nowrap; cursor: default; }
 .meta .copy { opacity: 1; }
-.meta.hover-meta > :not(.reply-toggle, .hover-time) { opacity: 0; }
+.meta.hover-meta > :not(.reply-toggle, .hover-time, :has(+ .reply-toggle[aria-expanded="true"])) { opacity: 0; }
 @media (hover: hover) {
-  :is(.reply, .message, .from-session):is(:hover, :has(:focus-visible)) .meta.hover-meta > * { opacity: 1; }
-  :is(.reply, .message, .from-session):is(:hover, :has(:focus-visible)) .hover-time { visibility: visible; }
+  :is(.reply, .message, .from-session, .stage-line):is(:hover, :has(:focus-visible)) .meta.hover-meta > * { opacity: 1; }
+  :is(.reply, .message, .from-session, .stage-line):is(:hover, :has(:focus-visible)) .hover-time { visibility: visible; }
 }
 .meta-marks { display: flex; flex: 0 1 auto; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0; overflow: hidden; }
 .delivery.uncertain { color: var(--vc-warning); }
@@ -61,12 +61,14 @@
   & .bubble { position: relative; display: flex; flex-direction: column; align-items: flex-end; max-width: 85%;
     & > .meta { align-self: stretch; }
   }
-  & .meta { justify-content: flex-end; }
+  & .meta { justify-content: flex-end;
+    & > :is(.stamp, .hover-time) { margin-left: 0; }
+  }
   & .box { max-width: 100%; margin: 0; border-radius: var(--vc-radius-card); background: var(--vc-message-bubble); padding: var(--vc-tint-padding-y) var(--vc-tint-padding-x); white-space: pre-wrap; overflow-wrap: anywhere; }
   &.provisional .box { opacity: 0.7; }
 }
 .reply {
-  /* A progress reply has a reply's meta line, Copy then the hovered time from the left edge, close under its text. */
+  /* A progress reply has a reply's meta line, close under its text. */
   &.aside { color: var(--vc-muted);
     & > .body { font-size: var(--vc-em-detail); }
     & > .meta { margin-top: 0; }
@@ -132,7 +134,7 @@
    reply moves none of its lines. The box holds its details' margins and its first block has none, so the fade starts on text. The page measures
    the lines drawn (replyFade.ts) and sets where the first two end (--vc-fade-solid); 2lh holds until then. */
 .reply-more { display: flow-root; }
-/* Show less: a link, first on an opened reply's meta line. On a folded reply the same button is Show more, off screen until the keyboard
+/* Show less: a link, after Copy on an opened reply's meta line. On a folded reply the same button is Show more, off screen until the keyboard
    focuses it, since a click on the reply opens it. */
 .reply-toggle { flex: none; min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 2px; }
@@ -165,20 +167,13 @@
 .turn-label, .calls-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .turn-chapters { margin: 0; padding: 0 0 0 calc(var(--vc-icon) + var(--vc-gap-icon)); list-style: none;
   & > li { position: relative; padding-top: var(--vc-gap-tight); list-style: none; }
-  /* An update that heads calls sits as close above its calls line as a stage line does. Its meta line, while it shows only on hover and has
-     no Show less, keeps its room at the end of that calls line's row, as a session message's time sits on its folded line, so hovering moves
-     nothing; a click beside its Copy still opens the calls line. */
-  & > li.aside:has(+ .chapter-calls) {
-    & > .body > :first-child { margin-top: 0; }
-    & > .body > :last-child { margin-bottom: 0; }
-    & > .meta.hover-meta:not(:has(> .reply-toggle[aria-expanded="true"])) { position: absolute; top: calc(100% + var(--vc-gap-tight)); right: 0; min-height: var(--vc-target, var(--vc-choice-height)); pointer-events: none;
-      & .copy { pointer-events: auto; }
-    }
-  }
 }
 /* A stage report heading a chapter: its headline, which starts in lower case, as an update's text. */
-.stage-line { color: var(--vc-muted); font-size: var(--vc-em-detail); overflow-wrap: anywhere;
-  &::first-letter { text-transform: uppercase; }
+.stage-line { color: var(--vc-muted);
+  & > .stage-text { font-size: var(--vc-em-detail); overflow-wrap: anywhere;
+    &::first-letter { text-transform: uppercase; }
+  }
+  & > .meta { margin-top: 0; }
 }
 .calls-body { padding: 0 0 var(--vc-space) calc(var(--vc-icon) + var(--vc-gap-icon)); color: var(--vc-muted); font-size: var(--vc-em-meta); }
 .calls { margin: 0; padding: 0; list-style: none; }
@@ -266,8 +261,9 @@
 @media (hover: none), (pointer: coarse) {
   /* A reply's copy button on the metadata line is left out, since the reply's text is selected and copied as the system does. */
   .meta .copy { display: none; }
-  /* With no hover, a line that shows only while hovered shows nothing but its Show less. */
-  .meta.hover-meta > :not(.reply-toggle), .hover-time { display: none; }
+  .meta-marks:has(+ .reply-toggle) { display: none; }
+  /* With no hover, a line that shows only while hovered shows nothing but its Show less, and takes no room without one. */
+  .meta.hover-meta > :not(.reply-toggle), .hover-time, .meta.hover-meta:not(:has(> .reply-toggle)) { display: none; }
 }
 
 

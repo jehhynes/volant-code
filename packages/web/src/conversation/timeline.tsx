@@ -82,7 +82,7 @@ export interface TimelineActions {
 export const TimelineActionsContext = handlersContext<TimelineActions>('A timeline piece');
 
 /**
- * One of our messages: its bubble over its meta line, under the bubble at the right. With message details on, a dictated message's mark
+ * One of our messages: its bubble over its meta line, under the bubble, ending at its right edge. With message details on, a dictated message's mark
  * shows too. A held or unconfirmed delivery shows its whole line always, as message details do; otherwise the line shows while hovered.
  */
 function Message({ item, stamped: shown, details, answered }: { item: MessageView; stamped: boolean; details: boolean; answered: LedgerQuestion[] }) {
@@ -105,7 +105,7 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
           <div class="box">{item.text}</div>
         )}
         {/* Every message has its meta line, so its time, shown or shown while hovered, has room under the bubble at its right. */}
-        <MetaLine marks={marks} at={item.at} shown={shown || delivery !== null} hover="first" />
+        <MetaLine marks={marks} at={item.at} shown={shown || delivery !== null} hover />
       </div>
     </li>
   );
@@ -363,11 +363,12 @@ function turnLabel({ turn, chapters }: TurnFold): VNode {
   );
 }
 
-/** A stage report heading a chapter: its headline, drawn as an update's text. */
-function StageLine({ chapter }: { chapter: ChapterView }) {
+/** A stage report heading a chapter: its headline, drawn as an update's text, with its time under it as an update's. */
+function StageLine({ chapter, stamped: shown }: { chapter: ChapterView; stamped: boolean }) {
   return (
     <li class="stage-line" data-id={chapter.id}>
-      {chapter.marker.kind === 'stage' ? chapter.marker.headline : ''}
+      <div class="stage-text">{chapter.marker.kind === 'stage' ? chapter.marker.headline : ''}</div>
+      <MetaLine marks={[]} at={chapter.from} shown={shown} hover />
     </li>
   );
 }
@@ -498,7 +499,7 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, p
       actions.openReply(item.id);
     }
   };
-  // Show less, first on an opened reply's meta line, folds it again. A folded reply shows no Show more, since the fold hides what is above the
+  // Show less, after Copy on an opened reply's meta line, folds it again. A folded reply shows no Show more, since the fold hides what is above the
   // control and a click on the reply opens it (operator decision 2026-12-19); the same button, kept for the keyboard and assistive readers,
   // shows only while it holds the keyboard's focus, and keeps the focus as it turns.
   const toggle = !more || (expanded && !reopenable) ? null : (
@@ -532,11 +533,10 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, p
       </MarkdownBody>
       <MetaLine
         marks={item.provisional ? [] : [<CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />]}
-        lead={toggle}
+        toggle={toggle}
         at={item.at}
         shown={shown}
-        // A progress reply's line ends its own line of text, the time before Copy; a reply's Copy keeps the left edge, a hovered time after it.
-        hover={item.provisional ? false : 'last'}
+        hover={!item.provisional}
       />
       {card}
     </li>
@@ -847,7 +847,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       const marker = chapter.marker;
       const update = marker.kind === 'update' ? updates.get(marker.replyId) : undefined;
 
-      return marker.kind === 'stage' ? [<StageLine key={`stage:${chapter.id}`} chapter={chapter} />, ...calls] : update === undefined ? calls : [replyRow(update, updateShown, true), ...calls];
+      return marker.kind === 'stage' ? [<StageLine key={`stage:${chapter.id}`} chapter={chapter} stamped={updateShown} />, ...calls] : update === undefined ? calls : [replyRow(update, updateShown, true), ...calls];
     });
   const rows = turnRows(entries, state.chapters ?? []).flatMap((row) => {
     if (row.type === 'turn') {
@@ -865,7 +865,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
     }
 
     if (row.type === 'stage') {
-      return [<StageLine key={`stage:${row.chapter.id}`} chapter={row.chapter} />];
+      return [<StageLine key={`stage:${row.chapter.id}`} chapter={row.chapter} stamped={updateShown} />];
     }
 
     const entry = row.entry;

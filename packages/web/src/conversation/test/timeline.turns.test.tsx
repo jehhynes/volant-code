@@ -43,7 +43,7 @@ const chapters = (host: HTMLElement): string[] =>
   [...host.querySelectorAll<HTMLElement>('.turn-chapters > li')].map((row) => {
     const fold = row.querySelector<HTMLDetailsElement>(':scope > details');
 
-    return fold !== null ? `${fold.open ? 'v' : '>'} ${fold.querySelector('summary')!.textContent}` : row.classList.contains('stage-line') ? row.textContent! : row.dataset['id']!;
+    return fold !== null ? `${fold.open ? 'v' : '>'} ${fold.querySelector('summary')!.textContent}` : row.classList.contains('stage-line') ? row.querySelector('.stage-text')!.textContent! : row.dataset['id']!;
   });
 
 /** Lets the page's reads answer and Preact draw what they set. */

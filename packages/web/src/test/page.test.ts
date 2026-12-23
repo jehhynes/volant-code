@@ -219,11 +219,10 @@ describe('drawing', () => {
     const hover = (id: string): string => [...host.querySelectorAll(`li[data-id="${id}"] .hover-time`)].map((time) => `${time.parentElement!.className}:${time.textContent}`).join();
     expect(hover('m1')).toBe('meta hover-meta:9:00 AM');
     expect(hover('r1')).toBe('meta hover-meta:9:05 AM');
-    // A reply's Copy keeps the left edge: its hovered time follows it.
+    // The time ends each line, after a reply's Copy or a message's marks.
     expect(host.querySelector('li[data-id="r1"] .hover-time')!.previousElementSibling!.className).toBe('meta-marks');
-    // Every message keeps a meta line, its time first, before its marks or alone.
     expect(hover('m2')).toBe('');
-    expect(host.querySelector('li[data-id="m2"] .meta')!.firstElementChild!.className).toBe('stamp');
+    expect(host.querySelector('li[data-id="m2"] .meta')!.lastElementChild!.className).toBe('stamp');
     expect(hover('m3')).toBe('meta hover-meta:11:00 AM');
     expect(host.querySelector('li[data-id="m3"] .meta')!.firstElementChild!.className).toBe('hover-time');
     expect(host.querySelectorAll('.timeline [data-tip^="2026-"]:not(.stamp)')).toHaveLength(0);
@@ -235,15 +234,15 @@ describe('drawing', () => {
     expect(host.querySelector('.hover-time')).toBeNull();
   });
 
-  it("puts a message's and a reply's metadata on one line under it, the time first, then the copy button and the marks", () => {
+  it("puts a message's and a reply's metadata on one line under it, the copy button and the marks, then the time", () => {
     const host = document.createElement('div');
 
     host.innerHTML = html(timelineOf({ ...pageState([message('m1', 1, { delivery: 'uncertain', error: 'Check the terminal.' }), reply('r1', 120_000)]), messageTimes: true }, timelineUi()));
     expect([...host.querySelector('li[data-id="m1"] > .bubble')!.children].map((child) => child.className)).toEqual(['box', 'meta']);
-    expect([...host.querySelector('li[data-id="m1"] .meta')!.children].map((child) => child.className)).toEqual(['stamp', 'meta-marks']);
+    expect([...host.querySelector('li[data-id="m1"] .meta')!.children].map((child) => child.className)).toEqual(['meta-marks', 'stamp']);
     expect([...host.querySelector('li[data-id="r1"]')!.children].map((child) => child.className)).toEqual(['body', 'meta']);
     expect([...host.querySelector('li[data-id="r1"] .meta-marks')!.children].map((child) => child.className)).toEqual(['copy']);
-    expect([...host.querySelector('li[data-id="r1"] .meta')!.children].map((child) => child.className)).toEqual(['stamp', 'meta-marks']);
+    expect([...host.querySelector('li[data-id="r1"] .meta')!.children].map((child) => child.className)).toEqual(['meta-marks', 'stamp']);
   });
 
   it('draws the primary response once, then its details when the whole reply shows, and a reply that is all primary response as only that', () => {
@@ -274,11 +273,11 @@ describe('drawing', () => {
     const fade = li.querySelector('.body > .reply-fade')!;
 
     expect(li.classList.contains('folded')).toBe(true);
-    // The fade is no control: Show more, a button first on the meta line that only the keyboard's focus shows, opens the reply.
+    // The fade is no control: Show more, a button after Copy on the meta line that only the keyboard's focus shows, opens the reply.
     expect([fade.getAttribute('role'), fade.getAttribute('tabindex')]).toEqual([null, null]);
     expect(fade.textContent).not.toMatch(/Show (more|the rest)/);
     const toggle = li.querySelector<HTMLButtonElement>(':scope > .meta > button.reply-toggle')!;
-    expect([toggle.textContent, toggle.getAttribute('aria-expanded'), toggle.previousElementSibling?.className]).toEqual(['Show more', 'false', undefined]);
+    expect([toggle.textContent, toggle.getAttribute('aria-expanded'), toggle.previousElementSibling?.className]).toEqual(['Show more', 'false', 'meta-marks']);
     // The details show in order after the primary response, hidden from screen readers; a link in them takes a click but no keyboard focus.
     const glimpse = fade.querySelector('.reply-fade-text')!;
     expect(glimpse.getAttribute('aria-hidden')).toBe('true');

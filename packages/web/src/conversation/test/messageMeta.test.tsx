@@ -15,10 +15,9 @@ describe('the message meta line the web page draws', () => {
     expect([stamped(true, true), stamped(true, false), stamped(false, true)]).toEqual([true, false, false]);
   });
 
-  it('puts Show less first, then the time, then the marks, a hovered time where asked, a line shown while hovered marked so, and nothing with none', () => {
-    expect(html(<MetaLine marks={[<b>x</b>, null]} lead={<i>l</i>} at={at} shown />)).toMatch(/^<div class="meta"><i>l<\/i><time class="stamp" datetime="[^"]+" data-tip="2026-11-20 09:05:07 [^"]+">9:05 AM<\/time><span class="meta-marks"><b>x<\/b><\/span><\/div>$/);
-    expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} hover="first" />)).toMatch(/^<div class="meta hover-meta"><time class="hover-time"[^>]+>9:05 AM<\/time><span class="meta-marks"><b>x<\/b><\/span><\/div>$/);
-    expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} hover="last" />)).toMatch(/^<div class="meta hover-meta"><span class="meta-marks"><b>x<\/b><\/span><time class="hover-time"[^>]+>9:05 AM<\/time><\/div>$/);
+  it('puts the marks first, then Show less, then the time, a hovered time where asked, a line shown while hovered marked so, and nothing with none', () => {
+    expect(html(<MetaLine marks={[<b>x</b>, null]} toggle={<i>l</i>} at={at} shown />)).toMatch(/^<div class="meta"><span class="meta-marks"><b>x<\/b><\/span><i>l<\/i><time class="stamp" datetime="[^"]+" data-tip="2026-11-20 09:05:07 [^"]+">9:05 AM<\/time><\/div>$/);
+    expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} hover />)).toMatch(/^<div class="meta hover-meta"><span class="meta-marks"><b>x<\/b><\/span><time class="hover-time"[^>]+>9:05 AM<\/time><\/div>$/);
     expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} />)).toBe('<div class="meta hover-meta"><span class="meta-marks"><b>x</b></span></div>');
     expect(html(<MetaLine marks={[null]} at={at} shown={false} />)).toBe('');
   });

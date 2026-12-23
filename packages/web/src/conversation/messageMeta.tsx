@@ -1,7 +1,8 @@
 /**
- * The line under a message or a reply, drawn by the web page for every message and reply: its time, then its marks. Its time, Copy and marks
+ * The line under a message or a reply, drawn by the web page for every message and reply: its marks, then its time at the right. Its time, Copy and marks
  * show or hide together: with Show message details on, and for a message whose delivery is held or not confirmed, the line always shows;
- * otherwise it shows only while its item is hovered or holds the keyboard's focus, and never on a touch screen. A reply's Show less always shows.
+ * otherwise it shows only while its item is hovered or holds the keyboard's focus, and never on a touch screen. An opened reply's
+ * Show less always shows, with its Copy except on a touch screen.
  */
 import type { VNode } from 'preact';
 import { timeAt } from '@volant/shared/time';
@@ -32,19 +33,17 @@ export function stamped(timed: boolean, details: boolean): boolean {
 }
 
 /**
- * The line, in one order: a reply's Show less (`lead`), its time, its marks (Copy first), its actions. A line not `shown` shows all but its
- * lead only while the item is hovered or holds the keyboard's focus (`hover-meta`), and draws its time only with `hover`: `'first'` in the time's place,
- * where the line ends at the right edge, or `'last'` after the marks, so a reply's Copy keeps the left edge. Nothing with none.
+ * The line, in one order: its marks (Copy first) and actions, a reply's Show less (`toggle`), then its time at the right edge. A line not `shown`
+ * shows all but Show less and the Copy before it only while the item is hovered or holds the keyboard's focus (`hover-meta`), its time only with `hover`. Nothing with none.
  */
-export function MetaLine({ marks, lead = null, at, shown, hover = false }: { marks: readonly (VNode | null)[]; lead?: VNode | null; at: number; shown: boolean; hover?: 'first' | 'last' | false }) {
+export function MetaLine({ marks, toggle = null, at, shown, hover = false }: { marks: readonly (VNode | null)[]; toggle?: VNode | null; at: number; shown: boolean; hover?: boolean }) {
   const left = marks.filter((mark) => mark !== null);
 
-  return left.length === 0 && lead === null && !shown && hover === false ? null : (
+  return left.length === 0 && toggle === null && !shown && !hover ? null : (
     <div class={shown ? 'meta' : 'meta hover-meta'}>
-      {lead}
-      {shown ? <StampTime at={at} /> : hover === 'first' ? <HoverTime at={at} /> : null}
       {left.length === 0 ? null : <span class="meta-marks">{left}</span>}
-      {!shown && hover === 'last' ? <HoverTime at={at} /> : null}
+      {toggle}
+      {shown ? <StampTime at={at} /> : hover ? <HoverTime at={at} /> : null}
     </div>
   );
 }

@@ -138,7 +138,7 @@ describe('the conversation column', () => {
     await page.context().close();
   });
 
-  it('shows no Show more on a folded reply until the keyboard focuses it, opens the reply by a click, and shows Show less first on its meta line', async () => {
+  it('shows no Show more on a folded reply until the keyboard focuses it, opens the reply by a click, and shows Show less after Copy on its meta line', async () => {
     const page = await open(1280, 900);
     const [box] = await edges(page, '#composer .composer');
     const reply = page.locator('.reply.folded').first();
@@ -151,20 +151,20 @@ describe('the conversation column', () => {
     expect(await size()).toEqual([1, 1]);
     await reply.hover();
     expect(await size()).toEqual([1, 1]);
-    // The keyboard's focus shows it, as a link at the column's left edge.
+    // The keyboard's focus shows it, as a link after Copy, which stands at the column's left edge.
     await toggle.focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
     expect(await toggle.evaluate((element) => element === document.activeElement && element.matches(':focus-visible'))).toBe(true);
     expect((await size())[0]).toBeGreaterThan(40);
-    expect((await edges(page, `li[data-id="${id}"] > .meta > .reply-toggle`))[0]!.left).toBe(box!.left);
+    expect((await edges(page, `li[data-id="${id}"] > .meta .copy`))[0]!.left).toBe(box!.left);
     await page.locator('#composer textarea, #composer [contenteditable]').first().focus();
     expect(await size()).toEqual([1, 1]);
-    // A click on the folded reply opens it; Show less shows without hover, first on the meta line.
+    // A click on the folded reply opens it; Show less and the Copy before it show without hover.
     await page.locator(`li[data-id="${id}"] .reply-fade`).click({ position: { x: 5, y: 5 } });
     await page.mouse.move(0, 0);
-    expect(await toggle.evaluate((element) => [element.textContent, element.getAttribute('aria-expanded'), element.previousElementSibling === null, getComputedStyle(element).visibility])).toEqual(['Show less', 'true', true, 'visible']);
-    expect((await edges(page, `li[data-id="${id}"] > .meta > .reply-toggle`))[0]!.left).toBe(box!.left);
+    expect(await toggle.evaluate((element) => [element.textContent, element.getAttribute('aria-expanded'), element.previousElementSibling!.matches('.meta-marks:has(> .copy)'), getComputedStyle(element.previousElementSibling!).opacity])).toEqual(['Show less', 'true', true, '1']);
+    expect((await edges(page, `li[data-id="${id}"] > .meta .copy`))[0]!.left).toBe(box!.left);
     await page.context().close();
   });
 
@@ -314,11 +314,11 @@ describe('the conversation column', () => {
     expect(await line()).toBe(`${id}: time true, copy true`);
     await page.locator('#composer textarea, #composer [contenteditable]').first().focus();
     expect(await line()).toBe(`${id}: time false, copy false`);
-    // A click that opens the reply gives it the focus, which shows nothing once the pointer leaves.
+    // A click that opens the reply gives it the focus, which shows no time once the pointer leaves; Copy stays with Show less.
     await reply.locator('.reply-fade').click({ position: { x: 5, y: 5 } });
     await page.mouse.move(0, 0);
     expect(await page.evaluate((id) => document.activeElement?.getAttribute('data-id'), id)).toBe(id);
-    expect(await line()).toBe(`${id}: time false, copy false`);
+    expect(await line()).toBe(`${id}: time false, copy true`);
     // With message details on, every line shows, Dictated included.
     const detailed = await open(1280, 900, '?end=idle&times=1');
 
@@ -657,40 +657,28 @@ describe('the conversation column', () => {
     }
   });
 
-  it("draws an update in an open turn as close above its calls line as a stage line, its Copy and time at that line's end while hovered", async () => {
+  it("shows each item's time at the column's right edge right under it while hovered, its Copy at the left, in and out of an open turn, moving nothing", async () => {
     const page = await open(1280, 900, '?updates=1&end=idle&fold=0');
-    // From the bottom of a chapter row's text to the top of its calls line, for each update and stage line that heads calls.
-    const gaps = () =>
-      page.evaluate(() =>
-        [...document.querySelectorAll('.turn-fold[data-fold="turn:m1"] .turn-chapters > li:is(.aside, .stage-line):has(+ .chapter-calls)')].map((row) => {
-          const text = row.matches('.aside') ? row.querySelector('.body')! : row;
-          const calls = row.nextElementSibling!.querySelector('summary')!;
-
-          return `${row.className}: ${Math.round(calls.getBoundingClientRect().top - text.getBoundingClientRect().bottom)}`;
-        }),
-      );
-    // Each chapter row's top from its turn's line, which hovering scrolls into view.
-    const tops = () => page.evaluate(() => [...document.querySelectorAll('.turn-chapters > li')].map((row) => Math.round(row.getBoundingClientRect().top - row.closest('.turn')!.getBoundingClientRect().top)));
-    const found = await gaps();
-    const [stage] = found.filter((one) => one.startsWith('stage-line'));
-
-    expect(found.filter((one) => one.startsWith('reply aside')).length).toBeGreaterThan(2);
-    expect(new Set(found.map((one) => one.split(': ')[1])), found.join('; ')).toEqual(new Set([stage!.split(': ')[1]]));
-    // Hovered, the update shows its Copy and time on its calls line's row, ending at the column's right edge, and nothing moves.
     const [box] = await edges(page, '#composer .composer');
-    const update = page.locator('.turn-fold[data-fold="turn:m1"] .turn-chapters > li.aside:has(+ .chapter-calls)').first();
+    const tops = () => page.evaluate(() => [...document.querySelectorAll('.timeline > li, .turn-chapters > li')].map((row) => Math.round(row.getBoundingClientRect().top + document.querySelector('.scroll')!.scrollTop)));
     const before = await tops();
 
-    await update.locator('.body').hover();
-    expect(await tops()).toEqual(before);
-    const placed = await update.evaluate((row) => {
-      const meta = row.querySelector('.meta')!.getBoundingClientRect();
-      const calls = row.nextElementSibling!.querySelector('summary')!.getBoundingClientRect();
+    for (const [row, text] of [['.turn-chapters > li.aside', '.body'], ['.turn-chapters > li.stage-line', '.stage-text'], ['.timeline > .reply:not(.aside)', '.body'], ['.timeline > .message', '.box']] as const) {
+      const item = page.locator(row).first();
 
-      return { inCallsRow: meta.top >= calls.top - 1 && meta.bottom <= calls.bottom + 1, right: Math.round(meta.right), copy: getComputedStyle(row.querySelector('.meta-marks')!).opacity };
-    });
+      await item.locator(text).first().hover();
+      const placed = await item.evaluate((one, text) => {
+        const time = one.querySelector('.meta > time')!.getBoundingClientRect();
+        const copy = one.querySelector('.meta .copy')?.getBoundingClientRect();
+        const above = one.querySelector(text)!.getBoundingClientRect();
 
-    expect(placed).toEqual({ inCallsRow: true, right: box!.right, copy: '1' });
+        return { visible: one.querySelector('.meta > time')!.checkVisibility({ visibilityProperty: true, opacityProperty: true }), right: Math.round(time.right), under: time.top >= above.bottom - 1 && time.top - above.bottom <= 8, copyLeft: copy === undefined ? null : Math.round(copy.left - above.left) };
+      }, text);
+
+      expect(placed, row).toEqual({ visible: true, right: box!.right, under: true, copyLeft: row.endsWith('.message') || row.endsWith('.stage-line') ? null : 0 });
+      expect(await tops(), row).toEqual(before);
+    }
+
     await page.context().close();
   });
 
