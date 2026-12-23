@@ -23,6 +23,7 @@
     "plugins/browser-dictation",
     "plugins/cpa-quotas",
     "plugins/load-meter",
+    "plugins/speech-server",
     "plugins/zoho",
     "apps/server"
   ],

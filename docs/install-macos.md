@@ -92,7 +92,7 @@ macOS asks before a program reads Desktop, Documents, Downloads or a removable v
 
 ## Dictation
 
-Dictation uses the plugin chosen in Settings › Display. The default, Browser dictation, uses the browser's own speech recognition, so it needs no models or audio packages on this computer: use the web UI in Google Chrome or Microsoft Edge, whose recognition may send audio to the browser vendor's service. Firefox has no speech recognition, so its page has no mic button with this plugin.
+Dictation uses the plugin chosen in Settings › Display. The default, Browser dictation, uses the browser's own speech recognition, so it needs no models or audio packages on this computer: use the web UI in Google Chrome or Microsoft Edge, whose recognition may send audio to the browser vendor's service. Firefox has no speech recognition, so its page has no mic button with this plugin. To recognize speech on a computer of your own, see [Speech server](../plugins/speech-server/README.md).
 
 ## Verification and troubleshooting
 

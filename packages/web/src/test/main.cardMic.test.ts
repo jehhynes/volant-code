@@ -4,7 +4,7 @@ import type { MessageView, ReplyView } from '@volant/shared/routes/conversationR
 import { startPage } from '../main.js';
 import { LOST_WORDS } from '../conversation/cardDictation.js';
 import { GRACE_MS } from '../connection/connection.js';
-import { HIDDEN_STOP, SESSION_STOP } from '../conversation/dictation.js';
+import { HIDDEN_STOP, SEND_CHANGED, SESSION_STOP } from '../conversation/dictation.js';
 import { COMMENT_SETTLE_MS } from '../conversation/interactions.js';
 import { CARD_MIC_TIPS } from '../conversation/voiceControls.js';
 import { FakeDictation, importFakeDictation } from './fakeDictation.js';
@@ -383,5 +383,48 @@ describe("the question card's mic", () => {
     await heard((recognition) => recognition.fail('not-allowed'));
     expect(root.querySelector('.toast .toast-text')?.textContent).toBe('Dictation needs the microphone.');
     expect(cardMic()!.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it("sends a card once the last words of a comment that trail the speech are in it, once for two presses, and not when they do not come", async () => {
+    speech();
+    FakeDictation.trails = true;
+    onTestFinished(() => void (FakeDictation.trails = false));
+
+    const { source } = start();
+    const sent = () => posts.filter((post) => post.url.endsWith('/send')).map((post) => JSON.stringify(post.body['answers']));
+    const sendCard = (): Promise<void> => click('.qc-send');
+
+    await hello(source);
+    await click('.qc-option[data-letter="A"]');
+    await click('.question-card button.mic');
+    await heard((recognition) => recognition.hear(['port', true], ['eighty', false]));
+    await sendCard();
+    await heard((recognition) => recognition.fail('network'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent()).toEqual([]);
+    expect(field().value).toBe('port eighty');
+
+    // An edit after the press is not what was sent for.
+    await click('.question-card button.mic');
+    await sendCard();
+    await type(`${field().value} typed since`);
+    await heard((recognition) => recognition.end());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent()).toEqual([]);
+    expect(root.querySelector('.toast .toast-text')?.textContent).toBe(SEND_CHANGED);
+    await type('port eighty');
+
+    await click('.question-card button.mic');
+    await heard((recognition) => recognition.hear(['two', false]));
+    await sendCard();
+    await sendCard();
+    expect(sent()).toEqual([]);
+    await heard((recognition) => {
+      recognition.hear(['two thousand', true]);
+      recognition.end();
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toContain('port eighty two thousand');
   });
 });

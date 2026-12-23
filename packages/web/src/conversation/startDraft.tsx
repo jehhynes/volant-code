@@ -701,6 +701,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     // Change start… always has Cancel, waiting while its save is on its way; a start, only once it went with no answer, to drop it.
     cancel: (shown, controls) => (shown.target.kind === 'change-start' ? { disabled: shown.phase === 'sending', press: controls.cancel } : shown.phase === 'unknown' ? { disabled: false, press: controls.cancel } : null),
     dictates: true,
+    choices: (shown) => choicesOf(shown.target.item),
     // Files go with a start here, saved by an environment that says it saves them; Change start… and a pool ticket's start take none.
     attaches: (shown) => shown.target.kind === 'start' && elsewhere(shown.target.item, rowOf(shown.target.item)) === null && readFor(shown.target.item)?.files === true,
     ready: (shown, text) => problem(shown.target.item, text) === null,

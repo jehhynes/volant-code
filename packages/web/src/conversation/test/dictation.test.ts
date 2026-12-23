@@ -147,6 +147,36 @@ describe('a mic on any provider', () => {
     expect(ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: 'stop-failed', notable: true }));
   });
 
+  it('waits for the last words of a provider whose words trail the speech: true once it gave them, false for any other end', async () => {
+    for (const [end, complete] of [
+      [(_: Dictation, run: FakeDictation) => (run.hear(['page', true]), run.end()), true],
+      [(_: Dictation, run: FakeDictation) => run.fail('network'), false],
+      [(dictation: Dictation) => dictation.finish('work-item'), false],
+      [(dictation: Dictation) => dictation.start(), false],
+      [(dictation: Dictation) => dictation.abort('cancel'), false],
+    ] as const) {
+      const { dictation, state } = start({ ...fakeDictation, trails: true });
+
+      dictation.start();
+      const run = FakeDictation.last!;
+      const words = dictation.settle();
+
+      expect([run.stopped, state()]).toEqual([true, 'off']);
+      // Stopped already, it waits for the same end.
+      const again = dictation.settle();
+
+      end(dictation, run);
+      expect(await Promise.all([words, again])).toEqual([complete, complete]);
+    }
+
+    const { dictation } = start();
+
+    expect(dictation.settle()).toBeNull();
+    dictation.start();
+    expect(dictation.settle()).toBeNull();
+    expect(FakeDictation.last!.stopped).toBe(false);
+  });
+
   it('starts nothing with no provider, or one that cannot dictate here', () => {
     const none = start(null);
     const cannot = start({ ...fakeDictation, available: () => false });

@@ -149,8 +149,15 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
   };
   const stopListing = [layout, selection].map((one) => one.subscribe(followListing));
   const stopAsking = asked.subscribe(follow);
-  // The words heard so far go with the card's answers.
-  const stopSending = asked.beforeSend((card) => target?.card === card && finish('card-sent'));
+  // The words heard so far go with the card's answers, once the last ones came where they trail the speech.
+  const stopSending = asked.beforeSend((card) => {
+    if (target?.card !== card) return null;
+
+    const words = dictation.settle();
+
+    if (words === null) finish('card-sent');
+    return words;
+  });
   const stopSharing = composer.voice.mics.join(finishMine);
 
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.finish('hidden', HIDDEN_STOP), { signal });

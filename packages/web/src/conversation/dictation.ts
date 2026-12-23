@@ -14,6 +14,9 @@ export const SESSION_STOP = 'Dictation stopped: the session no longer takes mess
 /** Said when the page is hidden during dictation, as when you switch apps. */
 export const HIDDEN_STOP = 'Dictation stopped: the page went into the background.';
 
+/** Said when a Send waited for the last words, and what it was pressed for changed before they came. */
+export const SEND_CHANGED = 'Not sent: the message changed, or another opened, before the last words came. Send again.';
+
 /** How a dictation ended, for its mic and the server log, without its words. */
 export interface DictationEnd {
   /** As the provider's (`DictationStop`), `stopped` too for an end the page chose, and `failed` for a stuck mic or a start that failed. */
@@ -88,10 +91,15 @@ export interface DictationDeps {
   now?(): number;
 }
 
-/** A dictation under way: its provider's run, null while the provider starts it, and whether the operator stopped it. */
+/**
+ * A dictation under way: its provider's run, null while the provider starts it, whether the operator stopped it, whether its words trail the
+ * speech, and who waits for its last words (`settle`), told whether the provider gave them.
+ */
 interface Turn {
   run: DictationRun | null;
   stopped: boolean;
+  readonly trails: boolean;
+  readonly waiting: Array<(complete: boolean) => void>;
 }
 
 /** One dictation at a time, started and stopped by its button; events of one already ended change nothing. */
@@ -163,7 +171,7 @@ export class Dictation {
     // One still finishing after a stop ends now, its words that may still change added.
     this.finish('stop');
 
-    const turn: Turn = { run: null, stopped: false };
+    const turn: Turn = { run: null, stopped: false, trails: provider.trails === true, waiting: [] };
     const mine = (): boolean => this.#turn === turn;
 
     this.#turn = turn;
@@ -219,7 +227,7 @@ export class Dictation {
             this.note(code);
             this.#diagnose ||= diagnose;
           },
-          ended: ({ reason, cause, error }) => void (mine() && this.#end(true, reason, cause, error ?? null)),
+          ended: ({ reason, cause, error }) => void (mine() && this.#end(true, reason, cause, error ?? null, reason === 'stopped')),
         },
       );
     } catch (error) {
@@ -261,6 +269,23 @@ export class Dictation {
       this.#diagnose = true;
       this.finish('stop-failed');
     }
+  }
+
+  /**
+   * Before the words are sent: stops dictation whose words trail the speech and waits for its last ones. Resolves true once the provider gave
+   * them, false when it failed or anything else ended it first, as another mic or work item; null with nothing to wait for.
+   */
+  settle(): Promise<boolean> | null {
+    const turn = this.#turn;
+
+    if (turn === null || !turn.trails) {
+      return null;
+    }
+
+    const settled = new Promise<boolean>((resolve) => turn.waiting.push(resolve));
+
+    this.stop();
+    return settled;
   }
 
   /** A mic that shows on with nothing running, which no tap could turn off, ends as `stuck`, saying so in the log; true if it was stuck. */
@@ -323,8 +348,12 @@ export class Dictation {
     return this.deps.now?.() ?? Date.now();
   }
 
-  /** Ends the dictation; with `keep`, its words that may still change are added as they are, and with `error`, says why it stopped. */
-  #end(keep: boolean, reason: DictationEnd['reason'], cause: string, error: string | null): void {
+  /**
+   * Ends the dictation; with `keep`, its words that may still change are added as they are, and with `error`, says why it stopped; `complete`
+   * when its provider gave its last words.
+   */
+  #end(keep: boolean, reason: DictationEnd['reason'], cause: string, error: string | null, complete = false): void {
+    const waiting = this.#turn?.waiting ?? [];
     const words = this.#live;
     const now = this.#now();
     const end = { reason, cause, ms: now - this.#startedAt, sinceResultMs: this.#lastWordsAt === null ? null : now - this.#lastWordsAt, finals: this.#finals, detail: this.#turn?.run?.detail?.() ?? '' };
@@ -349,5 +378,6 @@ export class Dictation {
 
     this.note(`end:${cause}`);
     this.deps.ended?.({ ...end, notable, trace: notable ? this.trace() : '' });
+    for (const settled of waiting) settled(complete);
   }
 }

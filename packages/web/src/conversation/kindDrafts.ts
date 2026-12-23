@@ -75,6 +75,8 @@ export interface DraftKindSpec {
   ready(draft: ShownDraft, text: string, files: number): boolean;
   /** Sends the draft with its opId and the fields kept with it, so the server acts once however often the send arrives. */
   send(draft: ShownDraft, text: string, dictated: boolean, files: SessionFile[]): Promise<DraftOutcome>;
+  /** The operator's choices `send` reads besides the text and files, as plain data, which tell a Send that waited whether they changed. */
+  choices?(draft: ShownDraft): unknown;
   /** Whether the page choosing another work item or session drops the draft, as it does New session in this work item…'s. */
   readonly dropsOnLeave: boolean;
   /** Whether an empty box goes only from the button, not from Enter or a hold's release, as the list header's New session's. */

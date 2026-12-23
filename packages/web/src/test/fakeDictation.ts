@@ -17,6 +17,8 @@ export const FAKE_PAUSED = 'Dictation stopped: it stopped listening after a paus
 export class FakeDictation implements DictationRun {
   /** Whether the page's plugin can dictate, as in a browser that has it. */
   static on = false;
+  /** Whether its words trail the speech, so a Send waits for them. */
+  static trails = false;
   static made: FakeDictation[] = [];
   static get last(): FakeDictation | undefined {
     return FakeDictation.made.at(-1);
@@ -69,7 +71,13 @@ export class FakeDictation implements DictationRun {
   }
 }
 
-export const fakeDictation: DictationProvider = { available: () => FakeDictation.on, start: (options, events) => new FakeDictation(options, events) };
+export const fakeDictation: DictationProvider = {
+  get trails() {
+    return FakeDictation.trails;
+  },
+  available: () => FakeDictation.on,
+  start: (options, events) => new FakeDictation(options, events),
+};
 
 const SLOT: PluginSlots = { id: 'fake-dictation', name: 'Fake dictation', native: { hash: 'f1' } };
 

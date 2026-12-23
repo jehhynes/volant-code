@@ -23,6 +23,7 @@
     "@volant/plugin-browser-dictation": "*",
     "@volant/plugin-cpa-quotas": "*",
     "@volant/plugin-load-meter": "*",
+    "@volant/plugin-speech-server": "*",
     "@volant/plugin-zoho": "*",
     "@volant/server": "*",
     "@volant/shared": "*"

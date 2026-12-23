@@ -93,7 +93,7 @@ describe('checkPlan in this repository', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/core/src/index.ts']).touched);
 
-    expect([...plan.affected].sort()).toEqual(['@volant/antigravity', '@volant/chrome', '@volant/claude', '@volant/codex', '@volant/core', '@volant/domain', '@volant/firefox', '@volant/holder', '@volant/plugin-browser-dictation', '@volant/plugin-cpa-quotas', '@volant/plugin-load-meter', '@volant/plugin-zoho', '@volant/server', '@volant/server-app', '@volant/web']);
+    expect([...plan.affected].sort()).toEqual(['@volant/antigravity', '@volant/chrome', '@volant/claude', '@volant/codex', '@volant/core', '@volant/domain', '@volant/firefox', '@volant/holder', '@volant/plugin-browser-dictation', '@volant/plugin-cpa-quotas', '@volant/plugin-load-meter', '@volant/plugin-speech-server', '@volant/plugin-zoho', '@volant/server', '@volant/server-app', '@volant/web']);
   });
 
   it('leaves out workspaces that do not depend on the holder when a holder file is staged', () => {

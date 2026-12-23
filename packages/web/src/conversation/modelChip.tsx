@@ -613,6 +613,13 @@ export function modelChip(
         },
       };
     },
+    /** The choice Send would carry out and what it would end or hand over, as plain data; null while none waits. */
+    pending(): unknown {
+      const shown = session.session();
+      const waiting = shown === null ? null : differs(shown);
+
+      return shown === null || waiting === null ? null : [waiting, consentOf(shown), waiting.harness === shown.harness ? null : (currentPreview(shown)?.revision ?? null)];
+    },
     /** The composer's line while a choice waits for Send, or a Send with one got no answer. */
     ahead(): Ahead | null {
       const shown = session.session();

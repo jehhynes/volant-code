@@ -14,7 +14,7 @@ import { quietVoice } from '../pageVoice.js';
 import { FAKE_PAUSED, FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import { message, HARNESSES, scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature, SENT_NOTE_MS } from '../composerFeature.js';
-import { HIDDEN_STOP, SESSION_STOP } from '../dictation.js';
+import { HIDDEN_STOP, SEND_CHANGED, SESSION_STOP } from '../dictation.js';
 import { draftOf, keepKindDraft, keepOpenKind } from '../drafts.js';
 import type { DraftKindSpec, DraftOutcome } from '../kindDrafts.js';
 import { COMPOSER_MIC_TIPS, MIC_LISTENING_TIP, MIC_OFF_TIP } from '../voiceControls.js';
@@ -743,6 +743,45 @@ describe('the composer', () => {
 
     send().click();
     expect(pending.map((one) => one.body['text'])).toEqual(['see @"C:/Temp/shot.png"']);
+    close();
+  });
+
+  it('sends a pending choice with dictated words that trail the speech, and nothing once that choice changed while Send waited', async () => {
+    FakeDictation.on = true;
+    FakeDictation.trails = true;
+    onTestFinished(() => void (FakeDictation.trails = false));
+    const modes = { current: 'auto', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: true, refusal: null };
+    const { mic, send, sends, error, box, close } = start(
+      { session: session({ state: 'idle', harness: 'claude', model: { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null }, permissionMode: modes }) },
+      { hold: /^send$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
+    );
+    const choose = async (mode: string): Promise<void> => {
+      for (const selector of ['[data-action="model-picker"]', '[data-action="permission-menu"]', `[data-action="permission-mode"][data-mode="${mode}"]`]) {
+        if (selector !== '[data-action="model-picker"]' || document.querySelector('[data-action="permission-menu"]') === null) act(() => document.querySelector<HTMLElement>(selector)!.click());
+        await flush();
+      }
+    };
+    const dictate = async (words: string): Promise<void> => {
+      mic()!.click();
+      FakeDictation.last!.hear([words, false]);
+      act(() => send().click());
+      await flush();
+    };
+    const finish = async (words: string): Promise<void> => {
+      FakeDictation.last!.hear([words, true]);
+      FakeDictation.last!.end();
+      await flush();
+    };
+
+    await choose('acceptEdits');
+    await dictate('push');
+    await choose('bypassPermissions');
+    await finish('push it');
+    expect([sends(), box.value, error()]).toEqual([[], 'push it', SEND_CHANGED]);
+
+    await dictate('to');
+    await finish('to main');
+    expect(sends()).toEqual([expect.objectContaining({ text: 'push it to main', choice: { permissionMode: 'bypassPermissions' } })]);
     close();
   });
 
@@ -1632,6 +1671,32 @@ describe('New session in this work item…', () => {
     expect(calls.filter((one) => one.route === 'page-session').at(-1)?.body).toMatchObject({ text: 'fix the login' });
     pending.shift()!.answer({ workItemId: 1, sessionId: 's2' });
     await flush();
+    close();
+  });
+
+  it('posts nothing when its permission mode changed while Send waited for the last words', async () => {
+    FakeDictation.on = true;
+    FakeDictation.trails = true;
+    onTestFinished(() => void (FakeDictation.trails = false));
+    const offered = HARNESSES.map((one) => ({ ...one, permissions: { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'auto' } }));
+    const { box, mic, send, composer, calls, error, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { ...INHERITS, [LIST]: { value: { ...harnesses('claude').value, harnesses: offered } } } });
+
+    composer.newSession();
+    await flush();
+    mic()!.click();
+    FakeDictation.last!.hear(['fix the', false]);
+    send().click();
+    await flush();
+    act(() => document.querySelector<HTMLElement>('[data-action="model-picker"]')!.click());
+    await flush();
+    act(() => document.querySelector<HTMLElement>('[data-action="permission-menu"]')!.click());
+    await flush();
+    act(() => document.querySelector<HTMLElement>('[data-action="permission-mode"][data-mode="bypassPermissions"]')!.click());
+    await flush();
+    FakeDictation.last!.hear(['fix the login', true]);
+    FakeDictation.last!.end();
+    await flush();
+    expect([calls.filter((one) => one.route === 'page-session'), box.value, error()]).toEqual([[], 'fix the login', SEND_CHANGED]);
     close();
   });
 

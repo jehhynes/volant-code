@@ -4,6 +4,8 @@
 export interface DictationProvider {
   /** Whether this browser can dictate with it; the mics hide where it cannot. */
   available(): boolean;
+  /** Its words trail the speech, so Send, a hold's release and a question card's Send stop it and wait for its last words first. */
+  readonly trails?: boolean;
   /**
    * Starts a dictation, called in the press itself, so it may open the microphone. What it throws ends the dictation, saying that it did not
    * start.

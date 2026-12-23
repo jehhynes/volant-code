@@ -1,6 +1,7 @@
 // What a session asks the operator, answered on the page: the question cards of its replies, whose drafts
 // the server keeps for every page, the requests its harness asks through its own protocol, and the prompts it shows in its terminal, which the
 // page reads from its screen. Its `interactions` slice holds what the page draws of them; only this module writes it.
+import { SEND_CHANGED } from './dictation.js';
 import type { CardDraft as SharedDraft, LedgerCard, QuestionsView } from '@volant/shared/routes/questionRoutes';
 import type { ScreenPrompt } from '@volant/shared/routes/sessionRoutes';
 import { SEND } from '@volant/shared/routes/conversationRoutes';
@@ -315,10 +316,24 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
         return local === null ? undefined : setDraft(key, local, true, target);
       }),
     );
-  /** What runs before a card's answers are read for Send (`beforeSend`). */
-  const beforeSends = new Set<(key: string) => void>();
+  /** What runs before a card's answers are read for Send (`beforeSend`); one that answers a promise holds the Send, which false drops. */
+  const beforeSends = new Set<(key: string) => Promise<boolean> | null>();
+  /** The answers a card's Send that waits for dictation's last words was pressed for, those words since included. */
+  let pressed = '';
+  const picksNow = (key: string): string => JSON.stringify([key, cardDraftOf(key)?.picks]);
   const sendCard = async (key: string): Promise<void> => {
-    for (const before of beforeSends) before(key);
+    for (const before of beforeSends) {
+      const ready = before(key);
+
+      if (ready === null) continue;
+      pressed = picksNow(key);
+      if (!(await ready)) return;
+
+      if (picksNow(key) !== pressed) {
+        showToast(SEND_CHANGED);
+        return;
+      }
+    }
 
     const card = cardNow(key);
     const current = session.session();
@@ -694,7 +709,12 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       /** Typing in a card's Comment field: the server hears it once the typing pauses. */
       comment: (key: string, slug: string, text: string): void => commentCard(key, slug, text, false),
       /** Dictated words joined to a question's comment (cardDictation.ts): as typing, but the card stays on the step it shows. */
-      dictated: (key: string, slug: string, text: string): void => commentCard(key, slug, text, true),
+      dictated: (key: string, slug: string, text: string): void => {
+        const waits = pressed === picksNow(key);
+
+        commentCard(key, slug, text, true);
+        if (waits) pressed = picksNow(key);
+      },
       /** A key in a question card while it has the focus (design § 6): 1–8 pick by place, Down and Up move between options, Enter goes on or sends (Shift+Enter adds a line to the comment), Backspace goes back. */
       key: (key: string, event: KeyboardEvent): void => {
         const cardEl = event.currentTarget as HTMLElement;
@@ -747,7 +767,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     /** The text of a question's Comment field as the page shows it. */
     commentOf: (key: string, slug: string): string => cardDraftOf(key)?.picks[slug]?.other ?? '',
     /** Registers what runs before a card's answers are read for Send, as a card's mic finishing so its words go with them; gives its removal. */
-    beforeSend(listener: (key: string) => void): () => void {
+    beforeSend(listener: (key: string) => Promise<boolean> | null): () => void {
       beforeSends.add(listener);
       return () => void beforeSends.delete(listener);
     },

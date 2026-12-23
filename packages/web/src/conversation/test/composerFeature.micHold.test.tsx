@@ -6,7 +6,7 @@ import { toast } from '../../shell/toast.js';
 import { FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature, HOLD_OFFLINE } from '../composerFeature.js';
-import { MicGroup } from '../dictation.js';
+import { MicGroup, SEND_CHANGED } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
 import type { PressEnd } from '../pageVoice.js';
 import { HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
@@ -152,6 +152,7 @@ function start({ taps = false, hang = false }: { taps?: boolean; hang?: boolean 
 }
 
 afterEach(() => {
+  FakeDictation.trails = false;
   vi.useRealTimers();
   vi.restoreAllMocks();
   localStorage.clear();
@@ -571,4 +572,109 @@ describe('a composer tap that did nothing', () => {
       close();
     });
   }
+});
+
+describe('Send while dictated words trail the speech', () => {
+  const trailing = (options: Parameters<typeof start>[0] = {}) => {
+    const all = start(options);
+
+    FakeDictation.trails = true;
+    return all;
+  };
+
+  it("sends a released hold's words once the last ones come, though none had come before the release, and once for a second Send meanwhile", async () => {
+    const { hold, pointer, sends, box, mic, close } = trailing();
+
+    hold();
+    FakeDictation.last!.listen();
+    pointer('pointerup');
+    await flush();
+    expect([sends, FakeDictation.last!.stopped, mic().className]).toEqual([[], true, 'mic off']);
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    FakeDictation.last!.hear(['fix the login', true]);
+    FakeDictation.last!.end();
+    await flush();
+    expect(sends.map((one) => [one['text'], one['dictated']])).toEqual([['fix the login', true]]);
+    expect(box.value).toBe('');
+    close();
+  });
+
+  it('sends what was typed with the last words on Enter', async () => {
+    const { click, type, sends, box, close } = trailing();
+
+    type('Please');
+    click(0);
+    FakeDictation.last!.hear(['fix the', false]);
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    await flush();
+    expect(sends).toEqual([]);
+    FakeDictation.last!.hear(['fix the login', true]);
+    FakeDictation.last!.end();
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['Please fix the login']);
+    close();
+  });
+
+  it.each([
+    ['the session changes after the release', ({ show }: ReturnType<typeof start>) => show({ session: session({ id: 's2', launch: 'L2' }) }), SEND_CHANGED],
+    ['a draft takes the place of the reply', ({ cover }: ReturnType<typeof start>) => cover('new'), null],
+    ['the box is edited meanwhile', ({ type }: ReturnType<typeof start>) => type('typed since'), null],
+  ])('sends nothing when %s, and the words are kept', async (_name, change, said) => {
+    const all = trailing();
+    const { hold, pointer, sends, error, close } = all;
+
+    hold();
+    const run = FakeDictation.last!;
+
+    run.hear(['fix the', false]);
+    pointer('pointerup');
+    await flush();
+    change(all);
+    await flush();
+    run.hear(['fix the login', true]);
+    run.end();
+    await flush();
+    expect(sends).toEqual([]);
+    if (said !== null) expect([all.box.value, error()]).toEqual(['fix the login', said]);
+    close();
+  });
+
+  it('leaves a dictation started while a released hold waited on, and says the edited box was not sent', async () => {
+    const { hold, pointer, click, sends, box, mic, type, error, close } = trailing();
+
+    hold();
+    FakeDictation.last!.hear(['first', false]);
+    pointer('pointerup');
+    await flush();
+    click(0);
+    await flush();
+    expect(FakeDictation.made).toHaveLength(2);
+    expect([FakeDictation.last!.aborted, mic().className]).toEqual([false, 'mic starting']);
+    FakeDictation.last!.hear(['second', true]);
+    expect([sends, box.value]).toEqual([[], 'first second']);
+
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    type('first second, edited');
+    FakeDictation.last!.hear(['second', true], ['third', true]);
+    FakeDictation.last!.end();
+    await flush();
+    expect([sends, box.value, error()]).toEqual([[], 'first second, edited third', SEND_CHANGED]);
+    close();
+  });
+
+  it('sends nothing when dictation fails before the last words, keeping those heard with why, and the next Send sends them', async () => {
+    const { hold, pointer, sends, box, error, tapSend, close } = trailing();
+
+    hold();
+    FakeDictation.last!.hear(['fix the', false]);
+    pointer('pointerup');
+    await flush();
+    FakeDictation.last!.fail('network');
+    await flush();
+    expect([sends, box.value, error()]).toEqual([[], 'fix the', 'Dictation stopped: the speech service was lost.']);
+    tapSend();
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['fix the']);
+    close();
+  });
 });

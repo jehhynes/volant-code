@@ -41,7 +41,7 @@ import type { ComposerServer } from './composerServer.js';
 import { contextMenu } from './contextMenu.js';
 import { modelChip } from './modelChip.js';
 import type { ChoiceOutcome, ChoiceSend } from './modelChip.js';
-import { Dictation, HIDDEN_STOP, SESSION_STOP } from './dictation.js';
+import { Dictation, HIDDEN_STOP, SEND_CHANGED, SESSION_STOP } from './dictation.js';
 import type { DictationEnd } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft, keptDraft } from './drafts.js';
 import { kindDrafts } from './kindDrafts.js';
@@ -381,6 +381,15 @@ export function composerFeature(
   const models = modelChip(store, server, session, connection, selection, keyOf, harnesses, sends.opIdOf);
   /** The `@` picker and the `/` list follow the text before the caret. */
   const follow = (): Promise<void> => list.follow(text(), box.current?.selectionStart ?? text().length, other() !== null);
+  /** What a Send that waits for dictation's last words was pressed for (`boxNow`), those words since included; null while none waits. */
+  let pressed: string | null = null;
+  /** What Send would send, and to whom, as it stands. */
+  const boxNow = (): string => {
+    const spec = other();
+    const draft = spec === null ? [shownFiles().map((one) => one.id), models.pending()] : [shownDraftFiles().map((one) => one.chip.id), kinds.get()!.opId, spec.choices?.(kinds.get()!)];
+
+    return JSON.stringify([shown(), session.session()?.id, session.session()?.launch, text(), draft]);
+  };
   // Dictation into the box; while it is on, the composer shows on every tab, so you see that it is on.
   const dictation = new Dictation({
     provider: voice.provider,
@@ -397,9 +406,12 @@ export function composerFeature(
       // Heard words join the end of the box, and the caret and selection stay where they were; with no box drawn, or one off, the end of its text.
       const typed = element === null || boxOff() !== null ? joinWords(text(), words) : appendWords(element, words);
 
+      const waits = pressed !== null && pressed === boxNow();
+
       markDictated(true);
       // The box's text first, so drawing it keeps the words and the selection; an open list was for the text before the words.
       set({ text: typed });
+      if (waits) pressed = boxNow();
       editing.changed(typed);
       list.close();
       keep();
@@ -915,10 +927,35 @@ export function composerFeature(
     joinWords(text(), slice.get().live).trim() === '' &&
     (other() !== null ? other()!.emptyByButton === true && !(takesDraftFiles() && shownDraftFiles().length > 0) : models.ahead()?.performs === true && shownFiles().length === 0);
   /**
+   * Waits for dictation's last words before a Send (`Dictation.settle`): whether they came and the box is still what Send was pressed for. The
+   * words stay in the box unsent otherwise, as when dictation failed, which says why, or the operator edited the box or opened another. Another
+   * Send meanwhile takes the box as it stands then, and goes with the first.
+   */
+  const lastWords = async (words: Promise<boolean>): Promise<boolean> => {
+    const waits = pressed !== null;
+
+    pressed = boxNow();
+    if (waits) return false;
+    acted++;
+
+    const complete = await words;
+    const same = boxNow() === pressed;
+
+    pressed = null;
+    if (complete && !same) showError(SEND_CHANGED);
+    return complete && same;
+  };
+  /**
    * Sends the box, by Enter, the button or a hold's release alike: as a reply, or through the draft of another kind shown, whose empty box goes
    * only from the button (`button`) where its kind says so.
    */
   const submit = async (button = false): Promise<void> => {
+    const words = dictation.settle();
+
+    if (words !== null && !(await lastWords(words))) {
+      return;
+    }
+
     const spec = other();
 
     if (spec !== null) {
@@ -1036,6 +1073,12 @@ export function composerFeature(
   /** A hold was released: the whole box is sent as Send sends it, the live words as they are; with nothing to send, dictation stops. */
   const holdSend = async (): Promise<void> => {
     const hold = holding;
+    const words = dictation.settle();
+
+    // Nothing more to end: another dictation may be on by now.
+    if (words !== null && !(await lastWords(words))) {
+      return;
+    }
 
     if (canSend() && !buttonOnly()) {
       await submit();

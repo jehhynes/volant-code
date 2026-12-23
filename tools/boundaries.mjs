@@ -37,6 +37,7 @@ export const LAYERS = {
   'plugins/browser-dictation': 'plugin',
   'plugins/cpa-quotas': 'plugin',
   'plugins/load-meter': 'plugin',
+  'plugins/speech-server': 'plugin',
   'plugins/zoho': 'plugin',
 };
 
