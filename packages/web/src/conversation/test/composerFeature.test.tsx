@@ -2022,7 +2022,8 @@ describe('attaching files from the composer', () => {
 
     it.each([
       ['holds only text', async () => [item('text/plain')], 'The clipboard holds no image.'],
-      ['is refused', () => Promise.reject(new DOMException('denied', 'NotAllowedError')), 'Not pasted: the browser did not allow the clipboard.'],
+      ['is refused', () => Promise.reject(new DOMException('denied', 'NotAllowedError')), 'Not pasted: NotAllowedError: denied'],
+      ['changes before the image is read', async () => [{ types: ['image/png'], getType: () => Promise.reject(new DOMException('changed', 'InvalidStateError')) }], 'Not pasted: InvalidStateError: changed'],
     ])('says why when the clipboard %s', async (_case, read, said) => {
       const { fetch, waiting: uploads } = heldFetch();
       const { host, error } = start({}, { fetch });

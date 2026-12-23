@@ -19,21 +19,17 @@ export function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** The images the clipboard holds, as files; null when it is unavailable or the browser refused. Call it in a press, which Safari requires. */
-export async function clipboardImages(): Promise<File[] | null> {
-  try {
-    const images: File[] = [];
+/** The images the clipboard holds, as files; rejects with the browser's error. Call it in a press, which Safari requires. */
+export async function clipboardImages(): Promise<File[]> {
+  const images: File[] = [];
 
-    for (const item of await navigator.clipboard.read()) {
-      const type = item.types.find((one) => one.startsWith('image/'));
+  for (const item of await navigator.clipboard.read()) {
+    const type = item.types.find((one) => one.startsWith('image/'));
 
-      if (type !== undefined) {
-        images.push(new File([await item.getType(type)], `image.${type.slice('image/'.length).replace(/\+.*/, '')}`, { type }));
-      }
+    if (type !== undefined) {
+      images.push(new File([await item.getType(type)], `image.${type.slice('image/'.length).replace(/\+.*/, '')}`, { type }));
     }
-
-    return images;
-  } catch {
-    return null;
   }
+
+  return images;
 }

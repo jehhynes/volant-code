@@ -729,11 +729,16 @@ export function composerFeature(
   const pasteImage = async (): Promise<void> => {
     const destination = (): string => JSON.stringify([connection.key(), shown(), kinds.get()?.target ?? null]);
     const from = destination();
-    const images = await clipboardImages();
+    let images: File[];
 
-    if (images === null) {
-      showError('Not pasted: the browser did not allow the clipboard.');
-    } else if (images.length === 0) {
+    try {
+      images = await clipboardImages();
+    } catch (error) {
+      showError(`Not pasted: ${String(error)}`);
+      return;
+    }
+
+    if (images.length === 0) {
       showError('The clipboard holds no image.');
     } else if (destination() !== from) {
       showError('Not pasted: another message shows now.');
