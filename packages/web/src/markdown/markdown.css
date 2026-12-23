@@ -21,11 +21,11 @@
   }
   /* Code in a link takes the link's color, on a lighter ground so it keeps its contrast. */
   & a code { color: inherit; background: color-mix(in srgb, var(--vc-inline-code-background) 50%, transparent); }
-  & table { display: block; max-width: 100%; overflow-x: auto; touch-action: pan-x pan-y pinch-zoom; border-collapse: collapse; }
+  & table { display: block; max-width: 100%; overflow-x: auto; touch-action: pan-x pan-y pinch-zoom; margin: 1em 0; border-collapse: collapse; }
   /* A table's cells wrap only between words (break-word, not anywhere, which would let the table shrink a column to one character, splitting
      numbers and headings), so a short column keeps its longest word whole and a long-text column takes the wrapping; code and links in a cell may
      still break anywhere, so a long path does not widen the table. A table wider than its box scrolls. */
-  & th, & td { border: 1px solid var(--vc-input-border); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); overflow-wrap: break-word; }
+  & th, & td { border: 1px solid var(--vc-input-border); padding: var(--vc-space) calc(var(--vc-space) * 2); text-align: left; vertical-align: top; overflow-wrap: break-word; }
   & :is(th, td) :is(code, a) { overflow-wrap: anywhere; }
   & th { text-wrap: balance; }
   & blockquote { margin: 0 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 3); border-left: 3px solid var(--vc-border); background: var(--vc-quote); }
@@ -43,8 +43,8 @@
       & code { background: none; padding: 0; }
       &.mermaid { text-align: center; }
     }
-    & table { border-collapse: collapse; margin: 0 0 calc(var(--vc-space) * 3); font-size: calc(var(--vc-font-size) * 14 / 13); display: block; overflow-x: auto; }
-    & th, & td { border: 1px solid var(--vc-border); padding: var(--vc-space) calc(var(--vc-space) * 2); text-align: left; vertical-align: top; }
+    & table { font-size: calc(var(--vc-font-size) * 14 / 13); }
+    & th, & td { border-color: var(--vc-border); }
     & th { background: var(--vc-content); }
     & blockquote { margin: 0 0 calc(var(--vc-space) * 3); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 3.5); border-left: 3px solid var(--vc-border); background: none; color: var(--vc-muted); }
   }

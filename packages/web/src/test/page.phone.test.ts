@@ -162,7 +162,7 @@ describe('the page on a phone', () => {
     const subject = (selector: string): string => selector.split(/\s*[\s>+~]\s*/).pop()!;
 
     expect(rules.filter((rule) => reported.test(subject(rule.selector)) && /(^|[\s;])overflow(-[xy])?:/.test(rule.body)).map((rule) => rule.selector)).toEqual(['.menu', '.settings-nav', '.wt-scroll']);
-    expect(sideways).toEqual(expect.arrayContaining(['.body pre', '.body table', '.body.md-doc pre', '.body.md-doc table', '.settings-table-scroll']));
+    expect(sideways).toEqual(expect.arrayContaining(['.body pre', '.body table', '.body.md-doc pre', '.settings-table-scroll']));
     for (const selector of sideways) {
       expect([selector, overscroll(selector)]).toEqual([selector, []]);
     }
