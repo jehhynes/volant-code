@@ -46,6 +46,11 @@ button.picker { background: var(--vc-picker-background); border-radius: var(--vc
 .menu.conversation-menu.only { width: 100%; min-width: min(280px, calc(100vw - 16px)); }
 /* With subagents to show, the dropdown keeps one width on every level, so a level's rows do not move it. */
 .menu.conversation-menu.levels { width: min(600px, calc(100vw - 16px)); }
+/* On an upright phone the dropdown spans the screen under the header, which places it, past the width `placeMenus` gives it from its button. */
+@media (orientation: portrait) {
+  :where(html.phone) .header > .picker-anchor { position: static; }
+  :where(html.phone) .picker-anchor > .menu.conversation-menu { left: 8px; right: 8px; width: auto; max-width: none !important; }
+}
 /* A session's or subagent's row: its mark centered beside its name over a muted detail; its age over its subagents' count, on one right edge,
    small and muted but for a count with one running. */
 .conversation-menu .conversation-row { height: calc(var(--vc-space) * 11.5); gap: calc(var(--vc-space) * 2); line-height: calc(var(--vc-font-size) * 18 / 13);
