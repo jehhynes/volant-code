@@ -4,7 +4,7 @@
 import type { VNode } from 'preact';
 import { useReducer } from 'preact/hooks';
 import { RepositoryTree, ExplorerHandlersContext } from './repositoryTree.js';
-import { DiffButton, RepositoryFileHead } from './repositoryFileView.js';
+import { DiffButton, OpenTabButton, RepositoryFileHead } from './repositoryFileView.js';
 import { RepositoryPane } from './repositoryPane.js';
 import type { PanePorts } from './repositoryPane.js';
 import { newTabView, tabCommands } from './repositoryTab.js';
@@ -253,7 +253,12 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
             list={repository.list}
             rootPath={repository.reads.stack?.root ?? ''}
             quoteSelected={view.selection?.in === 'file'}
-            extra={diskDiff(repository, view.file.path) === null ? null : <DiffButton onDiff={files.openDiff} />}
+            extra={
+              <>
+                {diskDiff(repository, view.file.path) === null ? null : <DiffButton onDiff={files.openDiff} />}
+                {files.opensTabs ? <OpenTabButton onOpen={files.openInTab} /> : null}
+              </>
+            }
             menu={[
               ...(diskDiff(repository, view.file.path) === null ? [] : [{ action: 'file-diff', icon: 'diff', label: 'Show diff', phone: true, run: files.openDiff }]),
               ...(files.opensTabs ? [{ action: 'file-open-tab', icon: 'go-to-file', label: 'Open in tab', run: files.openInTab }] : []),

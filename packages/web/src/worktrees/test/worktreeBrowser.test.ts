@@ -277,6 +277,9 @@ describe('the worktree browser', () => {
     await rendered();
     await fixture.flush();
     expect(view().classList.contains('tree-open')).toBe(false);
+    // The browser has no file tabs to open it in.
+    expect(view().querySelector('[data-action="viewer-copy-path"]')).not.toBeNull();
+    expect(view().querySelector('[data-action="file-open-tab"]')).toBeNull();
 
     // Another worktree starts Files anew: no file, and the tree open over the empty view.
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktree-back"]')!.click());

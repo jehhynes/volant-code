@@ -364,8 +364,8 @@ describe('the Changes file view', () => {
     await openTab();
     await openLine('src/new.ts', 'new', 7);
 
-    // Open in tab is a row of File actions (⋯) at every width.
-    expect(bar()!.querySelector('.file-tools [data-action="file-open-tab"]')).toBeNull();
+    // Open in tab is an icon after Diff, and a row of File actions (⋯), which changes.css shows in place of the icons on a narrow bar.
+    expect([...bar()!.querySelectorAll<HTMLElement>('.file-tools > [data-action]')].map((one) => one.dataset['action'])).toEqual(['file-diff', 'file-open-tab', 'changes-wrap', 'viewer-copy-path']);
 
     const openTabButton = await fileAction('file-open-tab');
 
@@ -398,7 +398,7 @@ describe('the Changes file view', () => {
     await rendered();
     expect(root.querySelector('.local-tab.selected')).toBeNull();
 
-    (await fileAction('file-open-tab'))!.click();
+    bar()!.querySelector<HTMLElement>('.file-tools > [data-action="file-open-tab"]')!.click();
     await rendered();
     await flush();
     expect(root.querySelectorAll('.local-tab')).toHaveLength(1);

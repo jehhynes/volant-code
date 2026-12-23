@@ -42,6 +42,15 @@ export function DiffButton({ onDiff }: { onDiff: () => void }): VNode {
   );
 }
 
+/** Open in tab, in the Files tab's view of a file: opens it in a file tab of its own. */
+export function OpenTabButton({ onOpen }: { onOpen: () => void }): VNode {
+  return (
+    <button class="icon" type="button" data-action="file-open-tab" data-tip="Open in tab" aria-label="Open in tab" onClick={onOpen}>
+      <span class="codicon codicon-go-to-file" aria-hidden="true"></span>
+    </button>
+  );
+}
+
 /** Lines selected in a tab's file view or in one file's diff, which Quote puts in the message. */
 export type FileSelection = { readonly path: string; readonly range: LineRange; readonly in: 'file' | 'diff' } | null;
 
@@ -81,9 +90,10 @@ const underBar = (): void => undefined;
 
 /**
  * The bar's part for the file shown: the file viewer's head (`FileHead`), with its path and line and the revision after them, then Quote
- * while lines are selected, the tab's own control (`extra`: Diff | File for a side of a listed change row, Diff for a changed file on disk),
- * then File actions (⋯) with the tab's own rows (`menu`), a Markdown file's Source, Wrap, Copy path and Open in new window. On a phone the
- * name keeps the row, its path in its tooltip, and `extra` moves into ⋯ too (changes.css).
+ * while lines are selected, the tab's own controls (`extra`: Diff | File for a side of a listed change row; Diff for a changed file on disk and
+ * Open in tab), a Markdown file's Source, Wrap, Copy path and Open in new window. With under 560 px for all of it, those after Diff fold into
+ * File actions (⋯), which holds the tab's own rows (`menu`) too. On a phone they always do, with `extra`, and the name keeps the row, its path
+ * in its tooltip (changes.css).
  */
 export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra, menu = [], wrapped, place, handlers }: { file: FileOpen; list: ChangesList | null; rootPath: string; quoteSelected: boolean; extra: ComponentChildren; menu?: readonly FileMenuItem[]; wrapped: boolean; place: RawPlace; handlers: FileHeadHandlers }): VNode {
   const entry = file.entry;

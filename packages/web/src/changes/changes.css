@@ -12,7 +12,7 @@
     }
   }
   & > [data-menu] { display: contents; }
-  & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-large)); height: var(--vc-target, var(--vc-control-height-large)); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
+  & :is(button.icon, a.icon) { box-sizing: border-box; flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-large)); height: var(--vc-target, var(--vc-control-height-large)); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
     @media (hover: hover) { &:hover:not([aria-pressed="true"]) { background: var(--vc-toolbar-hover); } }
     &:disabled { cursor: default; opacity: 0.6; }
   }
@@ -337,12 +337,14 @@
   & > .media { flex: 1 1 auto; min-height: 0; object-fit: contain; }
   & > img.media { flex: none; max-height: calc(100% - var(--vc-space) * 8); margin: auto; }
 }
-/* The file shown, in the bar after the way back: the file viewer's head (files.css) on one row, its name, then Quote while lines are selected,
-   the tab's own control (Diff | File, or Files' Diff) and File actions (⋯) with the rest of its tools. */
-.changes-file-head { flex: 1 1 0; min-width: 0; display: inline-flex; flex-wrap: nowrap; align-items: center; gap: var(--vc-gap-inline); padding-left: var(--vc-space); color: var(--vc-foreground);
+/* The file shown, in the bar after the way back: the file viewer's head (files.css) on one row, its name, then its tools as icons. With
+   under 560 px for all of it, so the path keeps its room, only Quote, Diff | File and Files' Diff stay beside File actions (⋯), which holds the
+   rest (operator decision 2026-12-23). */
+.changes-file-head { container: file-head / inline-size; flex: 1 1 0; min-width: 0; display: inline-flex; flex-wrap: nowrap; align-items: center; gap: var(--vc-gap-inline); padding-left: var(--vc-space); color: var(--vc-foreground);
   & > .file-name { min-width: 0; }
-  & .file-tools > :not([data-action="diff-quote"], .file-toggle, [data-action="file-diff"]) { display: none; }
 }
+@container file-head (width < 560px) { .changes-file-head .file-tools > :not([data-action="diff-quote"], .file-toggle, [data-action="file-diff"]) { display: none; } }
+@container file-head (width >= 560px) { :where(html:not(.phone)) .changes-file-head > .file-more-anchor { display: none; } }
 .body a.path-link.denied, .artifact-doc a.path-link.denied { color: var(--vc-muted); text-decoration: none; cursor: not-allowed; }
 /* A touch screen's targets are 44 px, each control a target of its own. The tree's rows are the exception (operator decision 2026-11-26):
    32 px, so more of the tree shows, and a control in a row is 32 px each way, the box it shows being its whole target, but for a Viewed tick

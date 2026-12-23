@@ -1,13 +1,17 @@
 // The page for changesBar.int.test.ts, bundled for a real browser: the Changes tab's bar with the tree not pinned, drawn once per case, each
-// in a `.diff-view` as wide as the page. A case names the worktree chip's folder, the range the bar shows, and whether it is the only worktree.
+// in a `.diff-view` as wide as the page, then the bar of a file shown, once per file case. A case names the worktree chip's folder, the range the bar shows, and whether it is the only worktree.
 import { render } from 'preact';
 import type { ChangesList, CommitInfo } from '@volant/shared/routes/changeRoutes';
 import type { WorktreeRow } from '@volant/shared/routes/worktreeRoutes';
 import { ChangesBar, ChangesBarHandlersContext, newChanges } from '../../changes.js';
 import type { ChangesBarHandlers } from '../../changes.js';
+import { ownEnvironment } from '../../../connection/environment.js';
 import { ALL_CHANGES } from '../../../files/repositoryModel.js';
 import type { ChangeRange } from '../../../files/repositoryModel.js';
+import { DiffButton, FileToggle, OpenTabButton, RepositoryFileHead } from '../../../files/repositoryFileView.js';
+import type { FileOpen } from '../../../files/repositoryModel.js';
 import { WorktreeChip } from '../../../files/worktreeRow.js';
+import { FILE_RAW } from '@volant/shared/routes/changeRoutes';
 
 const BASE = '0123456789abcdef0123456789abcdef01234567';
 const HEAD = 'a6b290e18fedcba9876543210fedcba987654321';
@@ -74,4 +78,38 @@ render(
     })}
   </ChangesBarHandlersContext.Provider>,
   bars,
+);
+
+const file = (path: string, media: string | null): FileOpen =>
+  ({ id: 1, path, rowPath: path, side: 'disk', range: { from: HEAD, to: 'worktree' }, line: null, source: false, entry: { state: 'ok', version: '1', etag: null, data: { path, contents: media === null ? 'x' : null, media, binary: media !== null, tooLarge: false } } }) as unknown as FileOpen;
+const none = () => undefined;
+
+/** A file shown in Changes and in Files, and a picture, whose Open in new window is a link. */
+const FILES: Record<string, { file: FileOpen; files: boolean }> = {
+  changes: { file: file('packages/web/src/files/repositoryFileView.tsx', null), files: false },
+  files: { file: file('packages/web/src/files/repositoryFileView.tsx', null), files: true },
+  picture: { file: file('docs/images/list.png', 'image/png'), files: true },
+};
+
+render(
+  <>
+    {Object.entries(FILES).map(([name, one]) => (
+      <div key={name} class={`diff-view${one.files ? ' files-view' : ''}`} data-file-case={name} style={{ height: 'auto' }}>
+        <div class="changes-bar">
+          <RepositoryFileHead
+            file={one.file}
+            list={null}
+            rootPath="D:/w/app"
+            quoteSelected
+            extra={one.files ? <><DiffButton onDiff={none} /><OpenTabButton onOpen={none} /></> : <FileToggle onDiff={none} />}
+            menu={one.files ? [{ action: 'file-open-tab', icon: 'go-to-file', label: 'Open in tab', run: none }] : []}
+            wrapped
+            place={{ key: { environment: ownEnvironment(location), value: 'pk' }, wt: 'D:/w/app', route: FILE_RAW }}
+            handlers={{ quote: none, source: none, wrap: none }}
+          />
+        </div>
+      </div>
+    ))}
+  </>,
+  document.getElementById('files')!,
 );
