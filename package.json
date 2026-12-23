@@ -27,6 +27,7 @@
   ],
   "scripts": {
     "build": "node tools/build.mjs",
+    "package": "npm run build && node tools/pack.mjs",
     "skills:sync": "node tools/skills.mjs",
     "preview": "npm run build && node tools/preview.mjs",
     "watch": "node tools/watch.mjs",

@@ -25,8 +25,8 @@ function copyFiles(source, target, wanted) {
 }
 
 /**
- * Copies the files node-pty loads at run time for this platform: its package.json, its lib scripts without tests, and its binaries without
- * debug symbols, from the prebuilds or, where npm built it from source, build/Release.
+ * Copies the files node-pty loads at run time: its package.json, its lib scripts without tests, and its binaries without debug symbols: the
+ * prebuilds of every platform, so one release installs on each, and build/Release where npm built it from source here.
  */
 function copyNodePty(holderDir) {
   let source;
@@ -39,14 +39,16 @@ function copyNodePty(holderDir) {
     return;
   }
 
-  const prebuilds = `prebuilds/${process.platform}-${process.arch}`;
+  const files = filesUnder(source);
+  // node-pty's own install leaves conpty.dll in build/Release beside no module, a copy of the prebuild's.
+  const built = files.some((file) => file.startsWith('build/Release/') && file.endsWith('.node'));
   const wanted = (file) =>
     file === 'package.json' ||
     (file.startsWith('lib/') && file.endsWith('.js') && !file.endsWith('.test.js')) ||
-    ((file.startsWith(`${prebuilds}/`) || file.startsWith('build/Release/')) && !/\.(pdb|lib|exp|iobj|ipdb|obj|tlog|lastbuildstate|recipe)$/.test(file) && !file.includes('/obj/'));
+    ((file.startsWith('prebuilds/') || (built && file.startsWith('build/Release/'))) && !/\.(pdb|lib|exp|iobj|ipdb|obj|tlog|lastbuildstate|recipe)$/.test(file) && !file.includes('/obj/'));
 
-  if (!filesUnder(source).filter(wanted).some((file) => file.endsWith('.node'))) {
-    console.warn(`node-pty has no binary for ${process.platform}-${process.arch}, so the release cannot be installed.`);
+  if (!built && !files.some((file) => file.startsWith(`prebuilds/${process.platform}-${process.arch}/`) && file.endsWith('.node'))) {
+    console.warn(`node-pty has no binary for ${process.platform}-${process.arch}, so the release cannot be installed here.`);
   }
 
   copyFiles(source, path.join(holderDir, 'node_modules', 'node-pty'), wanted);
