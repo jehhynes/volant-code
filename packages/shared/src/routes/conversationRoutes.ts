@@ -115,7 +115,8 @@ export interface ChapterView {
 
 /**
  * A display turn's chapters, from a message (`messageId`, null for items before the first message kept) to the next: its chapters in order, its
- * totals (updates, stage chapters, calls and span), whether it finished and its final reply, which shows outside its fold.
+ * totals (updates, stage chapters, calls and span), whether it finished and its final reply, which shows outside its fold. `live`: how many of its
+ * last chapters stay in place, outside its fold, while the session's turn runs; absent from an older server.
  */
 export interface TurnView {
   id: string;
@@ -124,6 +125,7 @@ export interface TurnView {
   totals: { updates: number; stages: number; calls: number; from: number; to: number };
   finished: boolean;
   finalReplyId: string | null;
+  live?: number;
 }
 
 const markerSchema: Schema<ChapterMarker> = {
@@ -147,6 +149,7 @@ export const turnSchema = viewOf<TurnView>({
   totals: objectOf<TurnView['totals']>({ updates: numberSchema, stages: numberSchema, calls: numberSchema, from: numberSchema, to: numberSchema }),
   finished: booleanSchema,
   finalReplyId: nullOr(stringSchema),
+  live: absentOr(numberSchema),
 });
 
 /**

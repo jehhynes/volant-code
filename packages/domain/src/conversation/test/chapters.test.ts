@@ -45,6 +45,7 @@ describe('turnChapters', () => {
         chapters: [{ id: 'chapter:m1:start', marker: { kind: 'start' }, count: 3, from: 100, to: 160 }],
         totals: { updates: 0, stages: 0, calls: 3, from: 100, to: 160 },
         finished: true,
+        live: 0,
         finalReplyId: 'r1',
       },
     ]);
@@ -170,6 +171,26 @@ describe('turnChapters', () => {
       [true, 0],
       [false, 0],
     ]);
+  });
+
+  it("keeps a running turn's work live past a message that joins it, and settles what came before the turn or before a reply that ended one", () => {
+    const run = (items: readonly ChapterEntry[], turnAt: number | null, stages: readonly StageReport[] = [], inTurn = true) => turnChapters(items, stages, new Map(), inTurn, false, turnAt).map((turn) => [turn.id, turn.finished, turn.live, turn.finalReplyId]);
+    const joined = [message('m1', 100), update('u1', 110), message('m2', 120), update('u2', 130)];
+
+    // m2 came mid-turn: nothing folds until the turn ends, then each display turn does.
+    expect(run(joined, 101, [stage('st1', 115)])).toEqual([['m1', false, 2, null], ['m2', false, 1, null]]);
+    expect(run(joined, 101, [], false)).toEqual([['m1', true, 0, 'u1'], ['m2', true, 0, 'u2']]);
+    // The turn m1 started was interrupted, and m2 started another, before and after its line confirms it.
+    expect(run(joined, 119)).toEqual([['m1', true, 0, 'u1'], ['m2', false, 1, null]]);
+    expect(run([message('m1', 100), update('u1', 110), { ...message('m2', 120), pending: true }], 119)).toEqual([['m1', true, 0, 'u1']]);
+    // Background work went on with a turn, under its old start, after a reply that ended it.
+    const resumed = [message('m1', 100), update('u1', 110), reply('r1', 120)];
+
+    expect(run(resumed, 101)).toEqual([['m1', true, 0, 'r1']]);
+    expect(run([...resumed, update('u2', 130)], 101)).toEqual([['m1', false, 1, null]]);
+    // Text still being written and a question end nothing.
+    expect(run([message('m1', 100), update('u1', 110), { ...reply('r1', 120), provisional: true }], 101)).toEqual([['m1', false, 1, null]]);
+    expect(run([message('m1', 100), update('u1', 110), reply('q1', 120, 'reply', QUESTION)], 101)).toEqual([['m1', false, 1, null]]);
   });
 
   it('starts no turn at a message the harness has not received, so the running turn neither finishes nor takes a final reply', () => {

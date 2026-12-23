@@ -321,7 +321,7 @@ function CallList({ chapter }: { chapter: ChapterView }) {
  * A chapter's calls line, "9 tool calls · 2m", or a calls-only turn's line: a fold, closed until the operator opens it whatever Focus mode
  * says, whose calls are read as it opens (`CallList`).
  */
-function CallsFold({ chapter, label, open }: { chapter: ChapterView; label: string; open: boolean }) {
+function CallsFold({ chapter, label, open }: { chapter: ChapterView; label: ComponentChildren; open: boolean }) {
   // Open as last toggled here: a toggle writes the fold without a redraw.
   const [opened, setOpened] = useState(open);
 
@@ -345,31 +345,37 @@ function CallsFold({ chapter, label, open }: { chapter: ChapterView; label: stri
 /** A chapter's calls and how long they took: "9 tool calls · 2m". */
 const callsLabel = (chapter: ChapterView): string => `${counted(chapter.count, 'tool call', 'tool calls')} · ${workedFor(chapter.to - chapter.from)}`;
 
-/** A turn's line: "Worked for 32m · 24 updates · 3 stages · 266 tool calls" once finished, "Working · 3 chapters" while it runs, parts of none left out. */
-function turnLabel(fold: TurnFold): string {
-  const { updates, stages, calls, from, to } = fold.turn.totals;
-  const counts = (parts: ReadonlyArray<[number, string, string]>): string[] => parts.flatMap(([count, one, many]) => (count > 0 ? [counted(count, one, many)] : []));
+/**
+ * A turn's line: "Worked for 32m · 24 updates · 3 stages · 266 tool calls", its counts muted and parts of none left out. While part of the turn
+ * still runs in place below it, it counts the chapters it holds.
+ */
+function turnLabel({ turn, chapters }: TurnFold): VNode {
+  const kinds = (kind: 'update' | 'stage'): number => chapters.filter((chapter) => chapter.marker.kind === kind).length;
+  const { updates, stages, calls, from, to } =
+    chapters.length === turn.chapters.length ? turn.totals : { updates: kinds('update'), stages: kinds('stage'), calls: chapters.reduce((sum, chapter) => sum + chapter.count, 0), from: turn.totals.from, to: chapters.at(-1)!.to };
+  const parts = ([[updates, 'update', 'updates'], [stages, 'stage', 'stages'], [calls, 'tool call', 'tool calls']] as const).filter(([count]) => count > 0);
 
-  return fold.turn.finished
-    ? [`Worked for ${workedFor(to - from)}`, ...counts([[updates, 'update', 'updates'], [stages, 'stage', 'stages'], [calls, 'tool call', 'tool calls']])].join(' · ')
-    : ['Working', ...counts([[fold.kind === 'chapters' ? fold.chapters.length : 0, 'chapter', 'chapters']])].join(' · ');
+  return (
+    <>
+      Worked for {workedFor(to - from)}
+      <span class="turn-counts">{parts.map(([count, one, many]) => ` · ${counted(count, one, many)}`).join('')}</span>
+    </>
+  );
 }
 
-/** A stage report heading a chapter: a muted Stage badge and its headline. */
+/** A stage report heading a chapter: its headline, drawn as an update's text. */
 function StageLine({ chapter }: { chapter: ChapterView }) {
   return (
     <li class="stage-line" data-id={chapter.id}>
-      <span class="stage-mark">Stage</span>{' '}
-      <span>{chapter.marker.kind === 'stage' ? chapter.marker.headline : ''}</span>
+      {chapter.marker.kind === 'stage' ? chapter.marker.headline : ''}
     </li>
   );
 }
 
 /**
- * A turn's fold (`turnRows`): one line under its message. A finished turn's line opens to its chapters, each update drawn as it is (with Copy)
+ * A turn's fold (`turnRows`): one line under its message. It opens to its chapters, each update drawn as it is (with Copy)
  * or a stage report's line, each followed by its calls line (`CallsFold`), the Start chapter's first; Focus mode closes it, or opens it when
- * off, until the operator opens or closes it (`turn:<ID>`, `closed:turn:<ID>`). A running turn's line holds the chapters before its newest
- * and stays closed until opened. A turn whose only chapter is Start has its calls line as its line. It carries the unread updates it hides,
+ * off, until the operator opens or closes it (`turn:<ID>`, `closed:turn:<ID>`). A turn whose only chapter is Start has its calls line as its line. It carries the unread updates it hides,
  * so seeing its line while it is closed marks them seen (seenMarks.ts).
  */
 function TurnFoldRow({ fold, open, focusMode, children }: { fold: TurnFold; open: ReadonlySet<string>; focusMode: boolean; children: ComponentChildren }) {
@@ -384,7 +390,7 @@ function TurnFoldRow({ fold, open, focusMode, children }: { fold: TurnFold; open
     );
   }
 
-  const opened = open.has(name) || (turn.finished && !focusMode && !open.has(`closed:${name}`));
+  const opened = open.has(name) || (!focusMode && !open.has(`closed:${name}`));
   const unread = [...fold.updates.values()].flatMap((reply) => (reply.unread ? [reply.id] : []));
 
   return (
@@ -415,9 +421,9 @@ interface ReplyCard {
 /**
  * What a reply draws: open, the folds opened (read in full, and added to for the newest reply), with olds naming those of this
  * reply, so a fold opened or closed draws it again. `child`: a child session's reply, which asks its parent and has no question markup, so its
- * text draws as written.
+ * text draws as written. `muted`: an update in its turn's fold; one in place looks as a reply, so nothing changes while a turn runs.
  */
-type ReplyProps = ReplyCard & { item: ReplyView; open: ReadonlySet<string>; stamped: boolean; focusMode: boolean; latest: boolean; place: ReplyPlace | null; child: boolean };
+type ReplyProps = ReplyCard & { item: ReplyView; open: ReadonlySet<string>; stamped: boolean; focusMode: boolean; latest: boolean; muted: boolean; place: ReplyPlace | null; child: boolean };
 
 /**
  * A reply's Markdown, its pictures thumbnails read as its links open files (`replyPicture`) for the reply `id`; with no place, before the page
@@ -427,7 +433,7 @@ function replyMarkdown(text: string, place: ReplyPlace | null, id: string) {
   return place === null ? renderReply(text) : renderReply(text, `${keyText(place.key)}\n${placeName(place)}\n${id}`, (src) => replyPicture(place, src, id));
 }
 
-function Reply({ item, open: opened, stamped: shown, focusMode, latest, place, child, ...asked }: ReplyProps) {
+function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, place, child, ...asked }: ReplyProps) {
   const actions = TimelineActionsContext.use();
   const reply = useRef<HTMLLIElement>(null);
   // Show less pressed: once folded, the reply's top comes back into view if it was scrolled above it. The scroll event goes at once, as the
@@ -505,7 +511,7 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, place, c
   );
 
   return (
-    <li ref={reply} class={`reply${item.kind === 'reply' ? '' : ` ${item.kind}`}${item.unread ? ' unread' : ''}${expanded ? '' : ' folded'}`} data-unread={item.unread ? item.id : undefined} data-id={item.id} tabIndex={-1}>
+    <li ref={reply} class={`reply${muted ? ' aside' : ''}${item.unread ? ' unread' : ''}${expanded ? '' : ' folded'}`} data-unread={item.unread ? item.id : undefined} data-id={item.id} tabIndex={-1}>
       <MarkdownBody class="body" onClick={click}>
         {passage === null ? part(false)(opening, true) : <ReplyBody opening={opening} primary={passage} folded={!expanded || trailing} markdown={part(false)} />}
         {!more ? null : expanded ? (
@@ -793,18 +799,22 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   const spinner = turnRow(state.session, inTurn(state.session) || awaitingReply(state.items, state.session), state.asker, shownPrompt?.prompt != null) ?? backgroundRow(state.session, actions.openSessions);
   let lastDay: number | null = null;
   // The newest reply, not an aside or a note, which Focus mode leaves open until a newer one comes.
-  const newest = [...entries].reverse().find((entry) => entry.type === 'reply' && entry.item.kind === 'reply');
-  const latest = newest?.type === 'reply' ? newest.item.id : null;
+  // While a turn runs, text still being written and a question the turn asks fold nothing above them, and show whole after the newest reply.
+  const running = (state.chapters ?? []).find((turn) => !turn.finished)?.messageId;
+  const from = running == null ? entries.length : entries.findIndex((entry) => entry.type === 'message' && entry.item.id === running);
+  const passing = (item: ReplyView, at: number): boolean => item.provisional || (at > from && links.cards.has(`reply:${item.id}`));
+  const newest = entries.reduce((found, entry, at) => (entry.type === 'reply' && entry.item.kind === 'reply' && !passing(entry.item, at) ? at : found), 0);
+  const whole = new Set(entries.slice(newest).flatMap((entry) => (entry.type === 'reply' ? [entry.item.id] : [])));
   const focusMode = state.focusMode;
   const child = state.session.parent !== undefined;
-  const replyRow = (item: ReplyView, shown: boolean, isLatest: boolean): VNode => {
+  const replyRow = (item: ReplyView, shown: boolean, muted: boolean): VNode => {
     if (item.kind === 'note') {
       return <KeptNote key={item.id} item={item} open={open.has(`note:${item.id}`)} />;
     }
 
     const card = item.kind === 'reply' ? replyCard(`reply:${item.id}`, links, state, canAnswer) : NO_CARD;
 
-    return <KeptReply key={item.id} item={item} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} focusMode={focusMode} latest={isLatest} place={place} child={child} />;
+    return <KeptReply key={item.id} item={item} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} focusMode={focusMode} latest={whole.has(item.id)} muted={muted} place={place} child={child} />;
   };
   // A row's divider: the first row shown, and each turn that starts on a later day than the turns before it, has one. The order is the
   // transcript's, not the items' times, so an item dated before the ones above it, such as one still queued from days ago, starts no divider
@@ -837,7 +847,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       const marker = chapter.marker;
       const update = marker.kind === 'update' ? updates.get(marker.replyId) : undefined;
 
-      return marker.kind === 'stage' ? [<StageLine key={`stage:${chapter.id}`} chapter={chapter} />, ...calls] : update === undefined ? calls : [replyRow(update, updateShown, false), ...calls];
+      return marker.kind === 'stage' ? [<StageLine key={`stage:${chapter.id}`} chapter={chapter} />, ...calls] : update === undefined ? calls : [replyRow(update, updateShown, true), ...calls];
     });
   const rows = turnRows(entries, state.chapters ?? []).flatMap((row) => {
     if (row.type === 'turn') {
@@ -850,10 +860,12 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
             {chapterRows(fold.chapters, fold.updates)}
           </TurnFoldRow>,
         ];
-      // A running turn's newest stage report shows under its fold, after the update right before it.
-      const newest = chapterRows(fold.newest, fold.updates);
 
-      return [...(divider === null ? [] : [divider]), ...line, ...newest];
+      return [...(divider === null ? [] : [divider]), ...line];
+    }
+
+    if (row.type === 'stage') {
+      return [<StageLine key={`stage:${row.chapter.id}`} chapter={row.chapter} />];
     }
 
     const entry = row.entry;
@@ -875,7 +887,8 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       ) : entry.type === 'message' ? (
         <KeptMessage key={entry.item.id} item={entry.item} stamped={shown} details={state.messageTimes} answered={links.answers.get(entry.item.id) ?? NONE} />
       ) : (
-        replyRow(entry.item, shown, entry.item.id === latest)
+        // With no turns from the server, as in a subagent's view, an update has no fold to be muted in, so it is muted in place.
+        replyRow(entry.item, shown, entry.item.kind === 'aside' && (state.chapters ?? []).length === 0)
       );
 
     return divider === null ? [drawn] : [divider, drawn];

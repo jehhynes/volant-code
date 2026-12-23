@@ -138,6 +138,7 @@ describe("a session's turn chapters", () => {
         totals: { updates: 1, stages: 0, calls: 5, from: 1_000, to: 1_200 },
         finished: true,
         finalReplyId: 'r1',
+        live: 0,
       },
     ]);
     // The other page's session has no items, so no turns.
@@ -219,8 +220,9 @@ describe("a session's turn chapters", () => {
 
     p.frames.length = 0;
     p.store.sessions.updateSession('s1', { state: 'waiting', stateDetail: null });
+    p.reply('u1', 1_200, 'aside');
     p.open();
-    expect(p.frames[0]!['chapters']).toMatchObject([{ id: 'm1', finished: false, finalReplyId: null }]);
+    expect(p.frames[0]!['chapters']).toMatchObject([{ id: 'm1', finished: false, live: 1, finalReplyId: null }]);
   });
 
   it('keeps a turn waiting on a permission running past a message held until the harness receives it, which then starts the next turn', () => {

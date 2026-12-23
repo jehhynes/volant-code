@@ -2407,7 +2407,7 @@ export class ConversationService {
    * the counts stored for its finished turns. A session running only background work is not in a
    * turn (`inTurn`), as the page's turn row has it; a message not in the transcript yet, such as one held or queued, or one sent that no
    * transcript line confirmed (`unconfirmed`, which may never have reached the harness), starts no turn (`pending`) until a line confirms it.
-   * Turns with no counts stored that a later turn followed or whose session is idle, as one that just ended or ended while the server was down,
+   * Finished turns with no counts stored that a later turn followed or whose session is idle, as one that just ended or ended while the server was down,
    * are counted now (`#count`); not one paused on background work, which may go on.
    */
   #turns(sessionId: string): TurnChapters[] {
@@ -2418,12 +2418,12 @@ export class ConversationService {
     const items = this.deps.conversations.conversation(sessionId, null, CONVERSATION_RETENTION, false).items.map((item) =>
       item.type === 'message'
         ? { id: item.id, type: item.type, at: item.at, native: native.get(item.id) ?? [], withdrawn: item.withdrawn, pending: !inTranscript(item) || item.delivery === 'unconfirmed' }
-        : { id: item.id, type: item.type, at: item.at, native: native.get(item.id) ?? [], withdrawn: item.withdrawn, kind: item.kind, opening: item.opening },
+        : { id: item.id, type: item.type, at: item.at, native: native.get(item.id) ?? [], withdrawn: item.withdrawn, provisional: !inTranscript(item), kind: item.kind, opening: item.opening },
     );
     const counted = this.deps.conversations.turnCalls(sessionId);
-    const turns = turnChapters(items, this.deps.conversations.stageReports(sessionId), counted, inTurn(session.state, backgroundCounts(session) !== null), session.kind === 'child');
+    const turns = turnChapters(items, this.deps.conversations.stageReports(sessionId), counted, inTurn(session.state, backgroundCounts(session) !== null), session.kind === 'child', session.turnAt ?? null);
 
-    const uncounted = (inTurn(session.state, false) ? turns.slice(0, -1) : turns).filter((turn) => turn.messageId !== null && !counted.has(turn.messageId));
+    const uncounted = (inTurn(session.state, false) ? turns.slice(0, -1) : turns).filter((turn) => turn.finished && turn.messageId !== null && !counted.has(turn.messageId));
 
     if (uncounted.length > 0) void this.#count(session, uncounted);
 

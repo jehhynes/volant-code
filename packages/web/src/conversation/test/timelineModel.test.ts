@@ -30,7 +30,7 @@ describe('the timeline model', () => {
     const update = (id: string, at: number, extra: Parameters<typeof reply>[2] = {}) => reply(id, at, { kind: 'aside', ...extra });
     /** The rows drawn, a fold as `[<turn ID>: <updates it holds>]`. */
     const rows = (items: Parameters<typeof timeline>[0], turns: Parameters<typeof turnRows>[1], artifacts: Parameters<typeof timeline>[1] = []) =>
-      turnRows(timeline(items, artifacts), turns).map((row) => (row.type === 'turn' ? `[${row.fold.turn.id}:${[...row.fold.updates.keys()].join(' ')}]` : row.entry.type === 'artifact' ? row.entry.artifact.path : row.entry.item.id));
+      turnRows(timeline(items, artifacts), turns).map((row) => (row.type === 'turn' ? `[${row.fold.turn.id}:${[...row.fold.updates.keys()].join(' ')}]` : row.type === 'stage' ? `<${row.chapter.id}>` : row.entry.type === 'artifact' ? row.entry.artifact.path : row.entry.item.id));
 
     it("places a finished turn's fold right after its message, holding its updates, with its final reply after it", () => {
       const turn = turnView('m1', [startChapter('m1', 3), updateChapter('a1', 4), updateChapter('a2', 0)], { finalReplyId: 'r1' });
@@ -49,23 +49,21 @@ describe('the timeline model', () => {
       expect(rows(items, [turn], [written])).toEqual(['m1', '[m1:a1 a2 a3]', 'q1', 'n1', 'chat/a.md', 'mid', 'r1']);
     });
 
-    it("holds a running turn's chapters before its newest, whose update keeps its place, or shows under the fold before a newest stage report", () => {
-      const items = [message('m1', 1), update('a1', 2), update('a2', 3)];
+    it('leaves a running turn in place, its stage reports among its updates, and folds only what is settled', () => {
+      const items = [message('m1', 1), update('a1', 2), update('a2', 4), reply('n1', 6, { kind: 'note' })];
+      const at = (id: string, ord: number) => ({ ...stageChapter(id, '2/3 tests', 0), from: 1_000 + ord, to: 1_000 + ord });
+      const live = [updateChapter('a1', 0), at('st1', 3), updateChapter('a2', 0), at('st2', 5), at('st3', 7)];
+      const all = ['m1', 'a1', '<chapter:st1>', 'a2', '<chapter:st2>', 'n1', '<chapter:st3>'];
 
-      expect(rows(items, [turnView('m1', [startChapter('m1', 3), updateChapter('a1', 2), updateChapter('a2', 0)], { finished: false })])).toEqual(['m1', '[m1:a1]', 'a2']);
-      // Before its first update, its fold is its Start calls; with no calls, it has none.
-      expect(rows([message('m1', 1)], [turnView('m1', [startChapter('m1', 12)], { finished: false })])).toEqual(['m1', '[m1:]']);
-      expect(rows([message('m1', 1), update('a1', 2)], [turnView('m1', [updateChapter('a1', 0)], { finished: false })])).toEqual(['m1', 'a1']);
-
-      // A newest stage report shows under the fold, after the update right before it, which leaves its place to show there.
-      const newest = (chapters: ReturnType<typeof updateChapter>[]) => {
-        const [, fold, ...rest] = turnRows(timeline([message('m1', 1), update('a0', 2), update('a1', 3)], []), [turnView('m1', chapters, { finished: false })]);
-
-        return fold?.type === 'turn' ? [fold.fold.chapters.map((chapter) => chapter.id), fold.fold.newest.map((chapter) => chapter.id), [...fold.fold.updates.keys()], rest.length] : null;
-      };
-
-      expect(newest([updateChapter('a0', 0), updateChapter('a1', 0), stageChapter('st1', '2/3 tests', 0)])).toEqual([['chapter:a0'], ['chapter:a1', 'chapter:st1'], ['a0', 'a1'], 0]);
-      expect(newest([updateChapter('a0', 0), stageChapter('st0', '1/3 plan', 0), updateChapter('a1', 0)])).toEqual([['chapter:a0', 'chapter:st0'], [], ['a0'], 1]);
+      expect(rows(items, [turnView('m1', live, { finished: false, live: 5 })])).toEqual(all);
+      // An older server does not say how many stay: all do.
+      expect(rows(items, [turnView('m1', live, { finished: false })])).toEqual(all);
+      // Background work went on with a turn that had ended: what was settled stays folded.
+      expect(rows(items, [turnView('m1', live, { finished: false, live: 2 })])).toEqual(['m1', '[m1:a1 a2]', '<chapter:st2>', 'n1', '<chapter:st3>']);
+      // The operator's message mid-turn folds nothing, and comes after all of the turn before it.
+      expect(rows([...items, message('m2', 8), update('b1', 9)], [turnView('m1', live, { finished: false, live: 5 }), turnView('m2', [updateChapter('b1', 0)], { finished: false, live: 1 })])).toEqual([...all, 'm2', 'b1']);
+      // Of a turn begun on an earlier page, only the stage reports from its first entry here on.
+      expect(rows(items.slice(2), [turnView('m1', live, { finished: false, live: 5, totals: { ...turnView('m1', live).totals, from: 900 } })])).toEqual(['a2', '<chapter:st2>', 'n1', '<chapter:st3>']);
     });
 
     it('places the fold of a turn whose message is on an earlier page before its first entry here', () => {
@@ -93,10 +91,9 @@ describe('the timeline model', () => {
     });
 
     it("keeps folding a turn's later updates past a message with no turn of its own, such as an unconfirmed one", () => {
-      const items = [message('m1', 1), update('a1', 2), message('m2', 3, { delivery: 'unconfirmed' }), update('a2', 4), update('a3', 5)];
-      const turn = turnView('m1', [updateChapter('a1', 1), updateChapter('a2', 1), updateChapter('a3', 0)], { finished: false });
+      const items = [message('m1', 1), update('a1', 2), message('m2', 3, { delivery: 'unconfirmed' }), update('a2', 4), reply('r1', 5)];
 
-      expect(rows(items, [turn])).toEqual(['m1', '[m1:a1 a2]', 'm2', 'a3']);
+      expect(rows(items, [turnView('m1', [updateChapter('a1', 1), updateChapter('a2', 1)], { finalReplyId: 'r1' })])).toEqual(['m1', '[m1:a1 a2]', 'm2', 'r1']);
     });
 
     it('says how long a turn worked in its largest units', () => {

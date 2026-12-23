@@ -3,7 +3,8 @@
 // native-permission, prompt, server, background, idle), `?updates=1` gives its first turn nine progress replies, `?tail=N` ends it with N more, each turn
 // with its tool call chapters, whose calls lines read 25 calls, `?times=1` shows message times,
 // `?typed=1` types the answer to the first card as a message, `?long=1` makes a sender's name, a work item's title, a slash command and a held
-// message's reason long and adds a long note, an unbroken one and one of two lines, and `?fold=0` turns Focus mode off.
+// message's reason long and adds a long note, an unbroken one and one of two lines, `?calm=1` ends it before the held message,
+// and `?fold=0` turns Focus mode off.
 import { startPage } from '../../../main.js';
 import { LINK_KINDS } from '../../../test/linkKinds.js';
 
@@ -62,6 +63,8 @@ const r3 = items.at(-1) as { id: string };
 items.push(msg('Hold off on pushing; first run the full suite again.', { at: now - 3_500_000, delivery: 'open', hold: long ? { on: 'session', reason: 'the session is compacting its context and will take the message once the compaction of the whole conversation has finished' } : { on: 'permission', requestId: 'p1' } }));
 items.push(msg('And squash the two commits.', { at: now - 3_400_000, delivery: 'unconfirmed', error: 'No answer from the session.' }));
 // `?tail=N` ends the conversation with N progress replies, the agent's latest messages.
+// `?calm=1` leaves out the held and unconfirmed messages.
+if (params.get('calm') === '1') items.splice(-2);
 const lastMessage = items.at(-1) as { id: string; at: number };
 const tail = UPDATES.slice(0, Number(params.get('tail') ?? 0)).map((text, at) => reply(text, { kind: 'aside', at: lastMessage.at + (at + 1) * 60_000 }) as { id: string; at: number });
 items.push(...tail);
@@ -122,6 +125,8 @@ const hello = {
 class Source {
   readonly listeners = new Map<string, Array<(event: { data: string }) => void>>();
   constructor(readonly url: string) {
+    // The test sends the page an event of its stream.
+    (window as { emit?: unknown }).emit = (type: string, event: Record<string, unknown>) => { for (const listener of this.listeners.get(type) ?? []) listener({ data: JSON.stringify({ type, ...event }) }); };
     setTimeout(() => { for (const listener of this.listeners.get('hello') ?? []) listener({ data: JSON.stringify({ type: 'hello', ...hello }) }); }, 0);
   }
   addEventListener(type: string, listener: (event: { data: string }) => void): void { this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]); }

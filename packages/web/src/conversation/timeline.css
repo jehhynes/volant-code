@@ -161,6 +161,7 @@
    cut with an ellipsis. */
 :is(.turn-fold, .calls-fold) > summary { min-height: var(--vc-target, var(--vc-choice-height)); }
 .turn > .fold > summary { color: var(--vc-foreground); }
+.turn-counts { color: var(--vc-muted); }
 .turn-label, .calls-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .turn-chapters { margin: 0; padding: 0 0 0 calc(var(--vc-icon) + var(--vc-gap-icon)); list-style: none;
   & > li { position: relative; padding-top: var(--vc-gap-tight); list-style: none; }
@@ -175,9 +176,10 @@
     }
   }
 }
-/* A stage report heading a chapter: a muted Stage badge, then its headline. */
-.stage-line { display: flex; align-items: center; gap: var(--vc-space); color: var(--vc-muted); font-size: var(--vc-em-detail); }
-.stage-mark { flex: none; padding: 0 var(--vc-space); border: 1px solid currentColor; border-radius: var(--vc-radius-control); font-size: var(--vc-text-badge); letter-spacing: 0.05em; text-transform: uppercase; }
+/* A stage report heading a chapter: its headline, which starts in lower case, as an update's text. */
+.stage-line { color: var(--vc-muted); font-size: var(--vc-em-detail); overflow-wrap: anywhere;
+  &::first-letter { text-transform: uppercase; }
+}
 .calls-body { padding: 0 0 var(--vc-space) calc(var(--vc-icon) + var(--vc-gap-icon)); color: var(--vc-muted); font-size: var(--vc-em-meta); }
 .calls { margin: 0; padding: 0; list-style: none; }
 .call { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--vc-code-font); }

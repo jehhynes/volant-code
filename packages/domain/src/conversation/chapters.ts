@@ -13,6 +13,8 @@ export interface ChapterEntry {
   withdrawn: boolean;
   /** A message its harness has not received, or may not have, such as one queued behind the turn, held or sent unconfirmed: it starts no turn. */
   pending?: boolean;
+  /** A reply still being written, whose kind may change. */
+  provisional?: boolean;
   /** A reply's kind and shown text; absent for a message. */
   kind?: 'reply' | 'aside' | 'note';
   opening?: string;
@@ -70,28 +72,35 @@ interface Placed {
  * turn by turn ID, and whether it is in a turn.
  *
  * - A display turn runs from a message to the next its harness received; a message not received yet (`pending`) joins the turn before it.
- *   Items before the first message kept form one with no message. A finished turn (a later turn exists, or the session is not in a turn) has
- *   as its final reply its last visible reply when that asks no question, else none.
+ *   Items before the first message kept form one with no message. A finished turn has as its final reply its last visible reply when that asks
+ *   no question, else none.
+ * - While the session is in a turn (`inTurn`), its work stays in place on the page until settled: written before that turn began (`turnAt`), or
+ *   followed by a confirmed full reply that asks nothing, with which a harness ends a turn. The second holds where background work goes on with a
+ *   turn, which keeps its `turnAt`. So a message that joins the running turn starts a display turn and finishes none. A turn's last chapters not
+ *   settled are `live`; it is finished once its last visible reply is settled. With no `turnAt` kept, every turn but the last is settled.
  * - Each update (a visible aside before the final reply that asks no question) and stage report heads a chapter, with no count while none is
  *   stored; a Start chapter holds the calls before the first marker, shown only with a count. A native ID two items share is the later one's,
  *   so its calls count once.
  * - A child's replies ask no question (`child`), since a child asks its parent, so its question lines never keep a reply out of the fold.
  */
-export function turnChapters(items: readonly ChapterEntry[], stages: readonly StageReport[], counts: ReadonlyMap<string, readonly ChapterCount[]>, inTurn: boolean, child = false): TurnChapters[] {
+export function turnChapters(items: readonly ChapterEntry[], stages: readonly StageReport[], counts: ReadonlyMap<string, readonly ChapterCount[]>, inTurn: boolean, child = false, turnAt: number | null = null): TurnChapters[] {
   const asks = (opening: string): boolean => !child && asksQuestion(opening);
   const shown = items.filter((item) => !item.withdrawn);
   const owner = new Map(shown.flatMap((item, at) => item.native.map((id) => [id, at] as const)));
   // Turns by item index: each message its harness received starts one.
   const starts = shown.flatMap((item, at) => ((item.type === 'message' && item.pending !== true) || at === 0 ? [at] : []));
   const turnOf = (at: number): number => lastIndex(starts, (start) => start <= at);
+  const ended = lastIndex(shown, (item) => visibleReply(item) && item.kind === 'reply' && item.provisional !== true && !asks(item.opening ?? ''));
+  const settled = (place: number, at: number): boolean => !inTurn || place <= ended || (turnAt === null ? place < starts.at(-1)! : at < turnAt);
   const stagePlaces = stages.map((stage) => lastIndex(shown, (item) => item.at <= stage.at) + 0.5);
 
   return starts.map((start, turn) => {
     const end = starts[turn + 1] ?? shown.length;
     const turnItems = shown.slice(start, end);
     const message = turnItems[0]!.type === 'message' ? turnItems[0]! : null;
-    const finished = turn < starts.length - 1 || !inTurn;
-    const lastVisible = finished ? turnItems[lastIndex(turnItems, visibleReply)] : undefined;
+    const last = lastIndex(turnItems, visibleReply);
+    const finished = last === -1 ? turn < starts.length - 1 || !inTurn : settled(start + last, turnItems[last]!.at);
+    const lastVisible = finished ? turnItems[last] : undefined;
     const final = lastVisible !== undefined && !asks(lastVisible.opening ?? '') ? lastVisible : null;
     const finalAt = final === null ? end : start + turnItems.indexOf(final);
     const updates: Placed[] = turnItems.flatMap((item, offset) =>
@@ -109,17 +118,17 @@ export function turnChapters(items: readonly ChapterEntry[], stages: readonly St
     const stored = new Map((counts.get(id) ?? []).map((one) => [one.id, one]));
     const startId = `chapter:${id}:start`;
     const first = stored.get(startId);
+    const markers = [...updates, ...stageMarkers].sort((a, b) => a.place - b.place || a.order - b.order);
     const chapters: ChapterView[] = [
       ...(first === undefined ? [] : [{ id: startId, marker: { kind: 'start' as const }, count: first.count, from: turnItems[0]!.at, to: first.lastAt }]),
-      ...[...updates, ...stageMarkers]
-        .sort((a, b) => a.place - b.place || a.order - b.order)
-        .map(({ marker, at }) => {
-          const chapterId = `chapter:${marker.kind === 'update' ? marker.replyId : marker.stateId}`;
-          const own = stored.get(chapterId);
+      ...markers.map(({ marker, at }) => {
+        const chapterId = `chapter:${marker.kind === 'update' ? marker.replyId : marker.stateId}`;
+        const own = stored.get(chapterId);
 
-          return { id: chapterId, marker, count: own?.count ?? 0, from: at, to: own?.lastAt ?? at };
-        }),
+        return { id: chapterId, marker, count: own?.count ?? 0, from: at, to: own?.lastAt ?? at };
+      }),
     ];
+    const live = finished ? 0 : markers.length - 1 - lastIndex(markers, ({ place, at }) => settled(place, at));
     const from = turnItems[0]!.at;
     const lastWork = Math.max(...updates.map((update) => update.at), ...chapters.filter((chapter) => chapter.count > 0).map((chapter) => chapter.to));
     const to = final?.at ?? (Number.isFinite(lastWork) ? Math.max(from, lastWork) : from);
@@ -133,6 +142,7 @@ export function turnChapters(items: readonly ChapterEntry[], stages: readonly St
       chapters: chapters.map((chapter, at) => (chapter.count === 0 ? chapter : { ...chapter, to: Math.max(chapter.from, Math.min(chapters[at + 1]?.from ?? to, to)) })),
       totals: { updates: updates.length, stages: stageMarkers.length, calls: chapters.reduce((sum, chapter) => sum + chapter.count, 0), from, to },
       finished,
+      live,
       finalReplyId: final?.id ?? null,
     };
   });

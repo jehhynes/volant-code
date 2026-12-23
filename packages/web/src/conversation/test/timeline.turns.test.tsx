@@ -54,6 +54,8 @@ describe("a turn's fold", () => {
     const { host } = drawn({});
 
     expect(rows(host)).toEqual(['day', 'm1', '> Worked for 32m · 2 updates · 1 stage · 9 tool calls', 'r1']);
+    // Only what it did and for how long stands out.
+    expect(host.querySelector('.turn-counts')!.textContent).toBe(' · 2 updates · 1 stage · 9 tool calls');
     expect(host.querySelector('.timeline > li[data-id="r1"]')!.className).toBe('reply');
     // Its updates are in the fold, not the timeline.
     expect(host.querySelector('.timeline > li[data-id="a1"]')).toBeNull();
@@ -75,7 +77,7 @@ describe("a turn's fold", () => {
 
     expect(rows(host)[2]).toBe('v Worked for 32m · 2 updates · 1 stage · 9 tool calls');
     // Start first; an update with no calls after it is a plain row; the update draws as an aside with Copy.
-    expect(chapters(host)).toEqual(['> Start · 3 tool calls · 1m', 'a1', '> 4 tool calls · 1m', 'Stage 2/3 writing tests', '> 2 tool calls · 1m', 'a2']);
+    expect(chapters(host)).toEqual(['> Start · 3 tool calls · 1m', 'a1', '> 4 tool calls · 1m', '2/3 writing tests', '> 2 tool calls · 1m', 'a2']);
     expect(host.querySelector('.turn-chapters > li[data-id="a1"]')!.className).toBe('reply aside');
     expect(host.querySelector('.turn-chapters > li[data-id="a1"] .copy')).not.toBeNull();
   });
@@ -116,35 +118,46 @@ describe("a turn's fold", () => {
     expect(rows(drawn({ items: items.slice(5), chapters: [turn] }).host)).toEqual(['day', '> Worked for 32m · 2 updates · 3 tool calls', 'r1']);
   });
 
-  it('holds a running turn\'s chapters before its newest, closed with Focus mode on or off, then its newest update, then the turn row', () => {
+  it('leaves a running turn in place with every text as a reply, then folds its work once, muted, as it ends', () => {
     const running = session({ state: 'running', activity: 'Bash: npm test and 1 more' });
     const items = [message('m1', 1), update('a1', 2), update('a2', 3)];
-    const turn = turnView('m1', [updateChapter('a1', 0), updateChapter('a2', 0)], { finished: false });
+    const turn = turnView('m1', [updateChapter('a1', 0), updateChapter('a2', 0)], { finished: false, live: 2 });
+    const look = (host: HTMLElement, id: string) => host.querySelector(`li[data-id="${id}"]`)!.className;
 
     for (const focusMode of [true, false]) {
       const { host } = drawn({ focusMode, session: running, items, chapters: [turn] });
 
-      expect(rows(host)).toEqual(['day', 'm1', '> Working · 1 chapter', 'a2', 'working']);
+      expect(rows(host)).toEqual(['day', 'm1', 'a1', 'a2', 'working']);
+      expect([look(host, 'a1'), look(host, 'a2')]).toEqual(['reply', 'reply']);
       expect(host.querySelector('.working')!.textContent).toBe('Bash: npm test and 1 more');
     }
 
-    // A newest stage report shows under the fold, after the update right before it.
-    const staged = turnView('m1', [updateChapter('a1', 0), updateChapter('a2', 0), stageChapter('st1', '2/3 tests', 0)], { finished: false });
+    // Still being written, and confirmed as an update before the server says so, it looks the same.
+    expect(look(drawn({ session: running, items: [...items, reply('a3', 4, { provisional: true })], chapters: [turn] }).host, 'a3')).toBe('reply');
+    expect(look(drawn({ session: running, items: [...items, update('a3', 4)], chapters: [turn] }).host, 'a3')).toBe('reply');
 
-    expect(rows(drawn({ session: running, items, chapters: [staged] }).host)).toEqual(['day', 'm1', '> Working · 1 chapter', 'a2', 'chapter:st1', 'working']);
+    const ended = drawn({ items: [...items, reply('r1', 4)], chapters: [turnView('m1', [updateChapter('a1', 1), updateChapter('a2', 2)], { finalReplyId: 'r1', live: 0 })] });
+
+    expect(rows(ended.host)).toEqual(['day', 'm1', '> Worked for 32m · 2 updates · 3 tool calls', 'r1']);
+    expect([look(ended.host, 'a1'), look(ended.host, 'r1')]).toEqual(['reply aside', 'reply']);
   });
 
-  it('keeps a calls line opened while the turn ran open once it finishes', () => {
-    const host = document.body.appendChild(document.createElement('div'));
-    const open = new Set(['turn:m1', 'chapter:m1:start']);
-    const turn = (finished: boolean): TurnView => turnView('m1', [startChapter('m1', 3), updateChapter('a1', 2)], { finished, finalReplyId: finished ? 'r1' : null });
+  it('counts only what a line holds while its turn goes on below it', () => {
+    const turn = turnView('m1', [updateChapter('a1', 4), updateChapter('a2', 0)], { finished: false, live: 1 });
 
-    drawn({ session: session({ state: 'running' }), items: ITEMS.slice(0, 2), chapters: [turn(false)], open }, timelineHandlers(), host);
-    expect(chapters(host)).toEqual(['v Start · 3 tool calls · 1m']);
-    drawn({ items: [...ITEMS.slice(0, 2), reply('r1', 4)], chapters: [turn(true)], open }, timelineHandlers(), host);
-    expect(chapters(host)).toEqual(['v Start · 3 tool calls · 1m', 'a1', '> 2 tool calls · 1m']);
-    // A calls line has an anchor of its own, apart from its marker's row.
-    expect([...host.querySelectorAll<HTMLElement>('.turn-chapters > li')].map((row) => row.dataset['id'])).toEqual(['calls:chapter:m1:start', 'a1', 'calls:chapter:a1']);
+    expect(rows(drawn({ session: session({ state: 'running' }), items: [message('m1', 1), update('a1', 2), reply('r0', 3), update('a2', 4)], chapters: [turn] }).host)).toEqual(['day', 'm1', expect.stringMatching(/^> Worked for \d+[sm] · 1 update · 4 tool calls$/), 'r0', 'a2', 'working']);
+  });
+
+  it("keeps the newest reply's details open while text is written, an update comes or a question is asked in a running turn", () => {
+    const long = { opening: 'Fixed.\n\nA.\n\nB.\n\nC.\n\nD.\n\nE.', primaryResponse: 'Fixed.' };
+    const items = [message('m0', 1), reply('r0', 2, long), message('m1', 3)];
+    const chapters = [turnView('m0', [], { finalReplyId: 'r0' }), turnView('m1', [], { finished: false, live: 0 })];
+    const look = (more: typeof items, state: 'running' | 'idle') => drawn({ session: session({ state }), items: [...items, ...more], chapters }).host.querySelector('li[data-id="r0"]')!.className;
+
+    expect(look([], 'running')).toBe('reply');
+    expect(look([reply('x', 4, { provisional: true })], 'running')).toBe('reply');
+    expect(look([update('x', 4)], 'running')).toBe('reply');
+    expect(look([reply('x', 4)], 'idle')).toBe('reply folded');
   });
 });
 

@@ -82,47 +82,35 @@ export function withFinalReplies(entries: readonly Entry[], turns: readonly Turn
 }
 
 /**
- * A turn's fold (operator decisions 2026-12-20): a finished turn's chapters, or a running turn's before its newest; `calls` when its only
- * chapter is Start, so its line is that chapter's calls line. `newest` holds a running turn's newest stage report, and the update right before
- * it, which show under the fold; a newest update shows in its own place. `updates` holds the replies of the updates in the fold and in
- * `newest` that the page holds, by ID.
+ * A turn's fold (operator decisions 2026-12-20 and 2026-12-22): its chapters but those that stay in place while the session's turn runs (`live`);
+ * `calls` when its only chapter is Start, so its line is that chapter's calls line. `updates` holds the replies of its updates that the page
+ * holds, by ID.
  */
 export interface TurnFold {
   readonly turn: TurnView;
   readonly kind: 'chapters' | 'calls';
   readonly chapters: readonly ChapterView[];
-  readonly newest: readonly ChapterView[];
   readonly updates: Map<string, ReplyView>;
 }
 
-/** A row of the timeline as drawn: an entry, or a turn's fold, which holds its turn's updates. */
-export type Row = { type: 'entry'; entry: Entry } | { type: 'turn'; fold: TurnFold };
+/** A row of the timeline as drawn: an entry, a stage report in place while its turn runs, or a turn's fold, which holds its turn's updates. */
+export type Row = { type: 'entry'; entry: Entry } | { type: 'stage'; chapter: ChapterView } | { type: 'turn'; fold: TurnFold };
 
-/** A turn's fold, or null for a turn with nothing to fold: no chapters, or a running turn whose one chapter is an update. */
+/** Where a turn's chapters that stay in place begin; an older server names none, so all of a running turn's do. */
+const liveFrom = (turn: TurnView): number => turn.chapters.length - (turn.live ?? (turn.finished ? 0 : turn.chapters.length));
+
+/** A turn's fold, or null for a turn with nothing to fold. */
 function foldOf(turn: TurnView): TurnFold | null {
-  const chapters = turn.chapters;
-  const onlyStart = chapters.length === 1 && chapters[0]!.marker.kind === 'start';
+  const chapters = turn.chapters.slice(0, liveFrom(turn));
 
-  if (chapters.length === 0) {
-    return null;
-  }
-
-  if (onlyStart || turn.finished) {
-    return { turn, kind: onlyStart ? 'calls' : 'chapters', chapters, newest: [], updates: new Map() };
-  }
-
-  const last = chapters.length - 1;
-  const from = chapters[last]!.marker.kind === 'stage' && chapters[last - 1]?.marker.kind === 'update' ? last - 1 : last;
-  const newest = chapters[last]!.marker.kind === 'stage' ? chapters.slice(from) : [];
-
-  // A running turn's newest update shows in its own place, so with no chapter before it there is nothing to fold or draw.
-  return from === 0 && newest.length === 0 ? null : { turn, kind: 'chapters', chapters: chapters.slice(0, from), newest, updates: new Map() };
+  return chapters.length === 0 ? null : { turn, kind: chapters.length === 1 && chapters[0]!.marker.kind === 'start' ? 'calls' : 'chapters', chapters, updates: new Map() };
 }
 
 /**
  * The timeline's rows with each turn folded (`turnChapters`): a turn's fold right after its message, or, for a turn whose message is on an
- * earlier page, before its first entry here; the updates in a fold leave the rows. A running turn's newest update keeps its place, and its
- * other rows, such as its final reply, questions, notes and artifacts, follow the fold in their order. A turn the server sent no chapters
+ * earlier page, before its first entry here; the updates in a fold leave the rows. Its other rows, such as its final reply, questions, notes and
+ * artifacts, and what stays in place while it runs follow the fold in their order, a stage report before the first entry later than it; of a turn
+ * begun on an earlier page, only the stage reports from its first entry here on. A turn the server sent no chapters
  * for folds nothing, and a message it sent no turn for, as one just sent or unconfirmed, stays in the turn before it.
  */
 export function turnRows(entries: readonly Entry[], turns: readonly TurnView[]): Row[] {
@@ -138,12 +126,15 @@ export function turnRows(entries: readonly Entry[], turns: readonly TurnView[]):
   const started = (turn: TurnView): boolean => (turn.messageId === null || !messages.has(turn.messageId)) && firstAt !== null && turn.totals.from <= firstAt;
   const leading = named ?? turns.filter(started).reduce<TurnView | null>((latest, turn) => (latest === null || turn.totals.from >= latest.totals.from ? turn : latest), null);
   const rows: Row[] = [];
-  // The fold of the turn the walk is in, the updates it hides, and whether it still has to be placed.
-  let shown: { fold: TurnFold | null; hidden: Set<string>; placed: boolean } = { fold: null, hidden: new Set(), placed: true };
+  // The fold of the turn the walk is in, the updates it hides, whether it still has to be placed, and its stage reports still to draw in place.
+  let shown: { fold: TurnFold | null; hidden: Set<string>; placed: boolean; stages: ChapterView[] } = { fold: null, hidden: new Set(), placed: true, stages: [] };
   const enter = (turn: TurnView | null): typeof shown => {
     const fold = turn === null ? null : foldOf(turn);
 
-    return { fold, hidden: new Set([...(fold?.chapters ?? []), ...(fold?.newest ?? [])].flatMap((chapter) => (chapter.marker.kind === 'update' ? [chapter.marker.replyId] : []))), placed: fold === null };
+    return { fold, hidden: new Set((fold?.chapters ?? []).flatMap((chapter) => (chapter.marker.kind === 'update' ? [chapter.marker.replyId] : []))), placed: fold === null, stages: turn === null ? [] : turn.chapters.slice(liveFrom(turn)).filter((chapter) => chapter.marker.kind === 'stage') };
+  };
+  const stagesBefore = (at: number): void => {
+    while (shown.stages[0] !== undefined && shown.stages[0].from <= at) rows.push({ type: 'stage', chapter: shown.stages.shift()! });
   };
   const place = (): void => {
     if (!shown.placed && shown.fold !== null) {
@@ -153,13 +144,17 @@ export function turnRows(entries: readonly Entry[], turns: readonly TurnView[]):
   };
 
   shown = enter(leading);
+  shown.stages = shown.stages.filter((chapter) => firstAt === null || chapter.from >= firstAt);
 
   for (const entry of entries) {
+    const own = entry.type === 'message' ? byMessage.get(entry.item.id) : undefined;
+
+    // A message that starts a turn comes after all of the turn before it.
+    stagesBefore(own !== undefined ? Infinity : entry.type === 'artifact' ? placedAt(entry.artifact) : entry.item.at);
+
     if (entry.type === 'message') {
       rows.push({ type: 'entry', entry });
       // A message with no turn of its own, such as an unconfirmed one, is part of the turn it was sent in, as the server counts it.
-      const own = byMessage.get(entry.item.id);
-
       if (own !== undefined) shown = enter(own);
     }
 
@@ -172,6 +167,7 @@ export function turnRows(entries: readonly Entry[], turns: readonly TurnView[]):
     }
   }
 
+  stagesBefore(Infinity);
   return rows;
 }
 

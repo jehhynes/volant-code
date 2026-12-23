@@ -168,42 +168,114 @@ describe('the conversation column', () => {
     await page.context().close();
   });
 
-  it('draws each meta line from its item\'s edge, a progress reply\'s on its own line of text, and moves nothing when an item is hovered', async () => {
+  it("draws a reply's Copy at the column's left edge and a message's line to its right edge, moves nothing when an item is hovered, and shows an update's line to the keyboard", async () => {
     const page = await open(1280, 900, '?fold=0');
     const [box] = await edges(page, '#composer .composer');
     const tops = () => page.evaluate(() => [...document.querySelectorAll('.timeline > li')].map((item) => Math.round(item.getBoundingClientRect().top + document.querySelector('.scroll')!.scrollTop)));
     const before = await tops();
 
-    // A reply's line starts with Copy at the column's left edge; a message's ends at its right edge.
-    expect(new Set((await edges(page, '.reply:not(.aside) > .meta .copy')).map((one) => one.left))).toEqual(new Set([box!.left]));
+    expect(new Set((await edges(page, '.timeline > .reply > .meta .copy')).map((one) => one.left))).toEqual(new Set([box!.left]));
     expect(new Set((await edges(page, '.message .meta')).map((one) => one.right))).toEqual(new Set([box!.right]));
-    // A progress reply's line is a reply's: under its text, Copy at the column's left edge, hidden until hovered.
-    const asides = await page.evaluate(() => [...document.querySelectorAll('.timeline > .reply.aside')].map((item) => {
-      const body = item.querySelector(':scope > .body')!.getBoundingClientRect();
-      const copy = item.querySelector(':scope > .meta .copy')!;
 
-      return { under: copy.getBoundingClientRect().top >= body.bottom, left: Math.round(copy.getBoundingClientRect().left), right: Math.round(body.right), copy: getComputedStyle(copy.closest('.meta-marks')!).opacity };
-    }));
-
-    expect(asides.length).toBeGreaterThan(0);
-    expect(new Set(asides.map((one) => `${one.under} ${one.left} ${one.right} ${one.copy}`))).toEqual(new Set([`true ${box!.left} ${box!.right} 0`]));
-
-    for (const selector of ['.timeline > .reply.aside', '.reply:not(.aside)', '.message', '.from-session']) {
+    for (const selector of ['.turn-chapters > .reply.aside', '.timeline > .reply', '.message', '.from-session']) {
       await page.locator(selector).first().hover();
       expect(await tops(), selector).toEqual(before);
     }
 
-    // Its Copy shows as a reply's does: while the progress reply is hovered, and when the keyboard reaches it.
-    const copy = page.locator('.timeline > .reply.aside').first().locator('.copy');
+    // An update's Copy shows as a reply's does, also when the keyboard reaches it.
+    const copy = page.locator('.turn-chapters > .reply.aside').first().locator('.copy');
 
-    await page.locator('.timeline > .reply.aside').first().hover();
-    expect(await copy.evaluate((button) => getComputedStyle(button.closest('.meta-marks')!).opacity)).toBe('1');
     await page.mouse.move(0, 0);
+    expect(await copy.evaluate((button) => getComputedStyle(button.closest('.meta-marks')!).opacity)).toBe('0');
     await page.locator('#composer textarea, #composer [contenteditable]').first().focus();
     for (let presses = 0; presses < 200 && !(await copy.evaluate((button) => button === document.activeElement)); presses++) await page.keyboard.press('Shift+Tab');
     expect(await copy.evaluate((button) => [button === document.activeElement, getComputedStyle(button.closest('.meta-marks')!).opacity])).toEqual([true, '1']);
     await page.context().close();
   });
+
+  it('moves, resizes and recolors no text while a turn runs, then folds its work once as it ends, leaving the reader where they were', async () => {
+    for (const read of ['end', 'final', 'update'] as const) {
+      const page = await open(900, 700, '?end=working&calm=1');
+      const emit = (type: string, event: Record<string, unknown>) => page.evaluate(({ type, event }) => (window as unknown as { emit(type: string, event: unknown): void }).emit(type, event), { type, event });
+      const at = Date.now() + 1000;
+      const item = (id: string, ord: number, text: string, extra: Record<string, unknown> = {}) => ({ type: 'reply', id, sessionId: 's', at: at + ord, ord: 900 + ord, provisional: false, kind: 'reply', answers: null, opening: text, withdrawn: false, unread: false, primaryResponse: null, ...extra });
+      const said = (id: string, ord: number, text: string) => ({ type: 'message', id, sessionId: 's', workItemId: 1, at: at + ord, ord: 900 + ord, provisional: false, withdrawn: false, origin: 'typed', text, delivery: 'sent', error: null });
+      const heads = (id: string, ord: number, marker: unknown) => ({ id: `chapter:${id}`, marker, count: 0, from: at + ord, to: at + ord });
+      const turn = (id: string, ord: number, chapters: unknown[], finalReplyId: string | null, finished: boolean) => ({ id, messageId: id, chapters, totals: { updates: chapters.length, stages: 0, calls: 0, from: at + ord, to: at + ord + 1 }, finished, finalReplyId, live: finished ? 0 : chapters.length });
+      const text = 'Reading the export module and its tests, to see where the date column is built. '.repeat(6);
+      // Taller than the pane, so a reader at its top is not at the conversation's end.
+      const final = Array.from({ length: 12 }, () => text).join('\n\n');
+      // Each text's place in the conversation, size and color, by its item.
+      const seen = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('.timeline > li[data-id]')].map((row) => {
+        const part = row.querySelector<HTMLElement>('.body, .stage-text, .box') ?? row;
+        const style = getComputedStyle(part);
+
+        return [row.dataset['id']!, `${Math.round(part.getBoundingClientRect().top - document.querySelector('.timeline')!.getBoundingClientRect().top)} ${style.fontSize} ${style.color}`];
+      })));
+      const u = (id: string, ord: number) => heads(id, ord, { kind: 'update', replyId: id });
+      const steps: Array<[string, Record<string, unknown>]> = [
+        ['message', { message: said('n1', 0, 'Check the importer too.') }],
+        ['turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [], null, false)] }],
+        // Text arrives, grows, and its tool call shows it is an update; then the server says so.
+        ['reply', { reply: item('w1', 1, 'Reading the', { provisional: true }) }],
+        ['reply', { reply: item('w1', 1, text, { provisional: true }) }],
+        ['reply', { reply: item('w1', 1, text, { kind: 'aside' }) }],
+        ['turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1)], null, false)] }],
+        ['turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1), heads('sx', 2, { kind: 'stage', stateId: 'sx', headline: 'checking the importer' })], null, false)] }],
+        ['reply', { reply: item('w2', 3, text, { kind: 'aside' }) }],
+        // The operator writes mid-turn, which starts a display turn and ends none.
+        ['message', { message: said('n2', 4, 'And the audit log?') }],
+        ['turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1), heads('sx', 2, { kind: 'stage', stateId: 'sx', headline: 'checking the importer' }), u('w2', 3)], null, false), turn('n2', 4, [], null, false)] }],
+        ['reply', { reply: item('w3', 5, text, { kind: 'aside' }) }],
+        ['turn-chapters', { sessionId: 's', turns: [turn('n2', 4, [u('w3', 5)], null, false)] }],
+        ['reply', { reply: item('w4', 6, final, { provisional: true }) }],
+      ];
+      let before = await seen();
+
+      for (const [at, [type, event]] of steps.entries()) {
+        await emit(type, event);
+        await page.waitForTimeout(60);
+        const now = await seen();
+
+        for (const [id, one] of Object.entries(before)) expect(now[id], `step ${at} ${type}: ${id}`).toBe(one);
+        before = now;
+      }
+
+      expect(Object.keys(before).slice(-7)).toEqual(['n1', 'w1', 'chapter:sx', 'w2', 'n2', 'w3', 'w4']);
+
+      const row = page.locator(`.timeline li[data-id="${read === 'final' ? 'w4' : 'w3'}"]`);
+      const top = () => page.evaluate(() => Math.round(document.querySelector('.scroll')!.getBoundingClientRect().top));
+
+      if (read !== 'end') {
+        await row.evaluate((one) => {
+          const scroller = one.closest('.scroll')!;
+
+          scroller.scrollTop += one.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 40;
+        });
+        await page.waitForTimeout(150);
+      }
+
+      const from = await row.evaluate((one) => Math.round(one.getBoundingClientRect().top));
+
+      await emit('reply', { reply: item('w4', 6, final) });
+      await emit('turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1), heads('sx', 2, { kind: 'stage', stateId: 'sx', headline: 'checking the importer' })], 'w2', true), turn('n2', 4, [u('w3', 5)], 'w4', true)] });
+      await page.waitForTimeout(150);
+      expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.timeline > li[data-id]')].slice(-6).map((one) => one.dataset['id']))).toEqual(['n1', 'turn:n1', 'w2', 'n2', 'turn:n2', 'w4']);
+      if (read === 'end') {
+        expect(await page.evaluate(() => { const scroller = document.querySelector('.scroll')!; return Math.round(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight); })).toBeLessThanOrEqual(1);
+      } else if (read === 'final') {
+        expect(Math.abs(await row.evaluate((one) => Math.round(one.getBoundingClientRect().top)) - from), 'the reply read').toBeLessThanOrEqual(1);
+      } else {
+        // The update read folded away: its turn's line is in view.
+        const line = await page.locator('.timeline > li[data-id="turn:n2"]').evaluate((one) => Math.round(one.getBoundingClientRect().top));
+
+        expect(line).toBeGreaterThanOrEqual((await top()) - 1);
+        expect(line).toBeLessThan((await top()) + 700);
+      }
+
+      await page.context().close();
+    }
+  }, 60_000);
 
   it('shows a meta line\'s time, Copy and marks together: on hover or focus without message details, always with them or under a held or unconfirmed message', async () => {
     // Each item's meta line, the time on a session message's folded line, as what of them is seen: time, Copy, Dictated, delivery mark.
