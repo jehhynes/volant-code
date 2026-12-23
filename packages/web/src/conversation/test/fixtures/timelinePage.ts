@@ -151,6 +151,7 @@ const answer = (url: string, body: { before?: number | null }): unknown => {
     case 'ping': return { build: '', signedIn: true };
     case 'select': return { scopeGen: 4 };
     case 'seen': return { unread: 0 };
+    case 'card-draft': return { done: true };
     case 'commands': return { commands: [] };
     case 'conversation-tool-calls': return body.before == null ? { calls: CALLS.slice(5), more: 5 } : { calls: CALLS.slice(0, 5), more: 0 };
     case 'prompt': return end === 'prompt' ? { prompt: { id: 'p', lines: ['Do you want to proceed?', '', '  1. Yes', '  2. Yes, and do not ask again for npm test', '  3. No, and tell Claude what to do differently'], options: [{ key: '1', label: 'Yes', selected: true }, { key: '2', label: 'Yes, and do not ask again for npm test', selected: false }, { key: '3', label: 'No, and tell Claude what to do differently', selected: false }], next: false } } : { prompt: null };

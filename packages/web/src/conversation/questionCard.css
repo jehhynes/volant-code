@@ -152,12 +152,10 @@
 .qc-option.current { border-color: var(--qc-accent); }
 /* A question card on a phone (design § 6): the full width of the timeline at 14 px. */
 :where(html.phone) .question-card.qc { max-width: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
-/* Only the shown question's tab has room for its name; the others are their marks, each a touch target wide. */
-:where(html.phone) .qc-tabs { gap: 0; }
-:where(html.phone) .qc-tab:not([aria-current]) { flex: none; justify-content: center; min-width: var(--vc-target, calc(var(--vc-space) * 8));
-  & .qc-tab-name { display: none; }
-}
-:where(html.phone) .qc-tab[aria-current] { margin-right: calc(var(--vc-space) * 1.5); }
+/* The shown question's tab keeps its whole name; the others share the room left equally, each down to a touch target, and one whose name needs
+   less than its share leaves the rest to the others. */
+:where(html.phone) .qc-tabs { gap: calc(var(--vc-space) * 2); }
+:where(html.phone) .qc-tab:not([aria-current]) { flex: 1 1 0; min-width: var(--vc-target, calc(var(--vc-space) * 8)); max-width: max-content; }
 @media (hover: none), (pointer: coarse) {
   /* A card's options are 56 px rows on touch (design § 6, Phone), their mark and text centered in the row as one block: wrapping makes
      align-content apply, and the text's zero flex basis keeps it on the mark's line, its first line still beside the mark. */

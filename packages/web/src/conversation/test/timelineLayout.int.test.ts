@@ -908,7 +908,7 @@ describe('the conversation column', () => {
     await page.context().close();
   });
 
-  it('keeps a question card\'s tabs inside it whatever their names, one name on a phone, and scrolls the conversation from its Comment field', async () => {
+  it('keeps a question card\'s tabs inside it whatever their names, on a phone the shown one whole and the others cut equally, and scrolls the conversation from its Comment field', async () => {
     for (const [width, mobile] of [[1280, false], [1040, false], [390, true]] as const) {
       const page = await open(width, 800, '?end=questions', mobile);
       const card = page.locator('.question-card:has(.qc-tab)');
@@ -924,9 +924,25 @@ describe('the conversation column', () => {
         return { over: head.scrollWidth - head.clientWidth, names: names.length, tabs: element.querySelectorAll('.qc-tab').length, smallest: Math.min(...controls.flatMap((box) => [box.width, box.height])), apart: controls.every((box, index) => index === 0 || box.left >= controls[index - 1]!.right), rows: (comment.clientHeight - 8) / parseFloat(getComputedStyle(comment).fontSize) };
       });
 
-      expect(seen, `${width}`).toMatchObject({ over: 0, tabs: 4, names: mobile ? 1 : 4, apart: true });
-      if (mobile) expect(seen.smallest).toBeGreaterThanOrEqual(44);
-      else expect(seen.rows, `${width}`).toBeLessThan(2.4);
+      expect(seen, `${width}`).toMatchObject({ over: 0, tabs: 4, names: 4, apart: true });
+      if (mobile) {
+        expect(seen.smallest).toBeGreaterThanOrEqual(44);
+        await card.locator('.qc-tab', { hasText: 'Push' }).click();
+        await card.locator('.qc-tab[aria-current]', { hasText: 'Push' }).waitFor();
+
+        const tabs = await card.locator('.qc-tab').evaluateAll((all) => all.map((tab) => {
+          const name = tab.querySelector('.qc-tab-name')!;
+
+          return { width: Math.round(tab.getBoundingClientRect().width), cut: name.scrollWidth > name.clientWidth };
+        }));
+
+        expect(tabs.map((tab) => tab.cut)).toEqual([true, true, true, false]);
+        expect(Math.max(...tabs.slice(0, 3).map((tab) => tab.width)) - Math.min(...tabs.slice(0, 3).map((tab) => tab.width))).toBeLessThanOrEqual(1);
+        expect(await card.locator('.qc-head').evaluate((head) => head.scrollWidth - head.clientWidth)).toBe(0);
+        if (process.env['SHOTS']) await card.screenshot({ path: `${process.env['SHOTS']}/phone-tabs-push.png` });
+      } else {
+        expect(seen.rows, `${width}`).toBeLessThan(2.4);
+      }
 
       // From the field, a wheel or a finger scrolls the conversation.
       const scrolled = () => card.evaluate((element) => element.closest('.scroll')!.scrollTop);
