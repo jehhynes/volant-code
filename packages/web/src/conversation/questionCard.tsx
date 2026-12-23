@@ -1,7 +1,7 @@
 /**
  * The question card: one question at a time, with a tab for each where there are several, the question and its
  * context, options as plain rows with their descriptions and no letters, a Comment field, Skip question and Next or Send; its closed
- * questions as one line under it, or alone once none is open. Its controls call the card's actions (`CardActions`). It never scrolls or handles touch itself, so a pan over it scrolls the
+ * questions as one line under it, or alone once it asks none, with Answer to open its skipped ones again. Its controls call the card's actions (`CardActions`). It never scrolls or handles touch itself, so a pan over it scrolls the
  * conversation.
  */
 import type { ComponentChild } from 'preact';
@@ -11,8 +11,8 @@ import { handlersContext } from '../shell/handlersContext.js';
 import { commentFieldId } from './cardDictation.js';
 import type { CardDictationState } from './cardDictation.js';
 import { composerMax } from './composer.js';
-import { cardLater, draftAnswers, sendLabel, withoutMultiAsk } from './questionDisplay.js';
-import { cardSteps, currentStep, picked, plain } from '@volant/shared/conversation/questions';
+import { cardLater, draftAnswers, needsAnswer, sendLabel, withoutMultiAsk } from './questionDisplay.js';
+import { cardSteps, currentStep, picked, plain, skippedSteps } from '@volant/shared/conversation/questions';
 import type { CardDraft, LedgerCard, LedgerQuestion } from '@volant/shared/routes/questionRoutes';
 import { renderCardText, renderInline } from '../markdown/markdown.js';
 import { trusted } from '../markdown/trusted.js';
@@ -26,8 +26,12 @@ export interface CardActions {
   /** Moves to the step before or after, or to a question by its slug. */
   step(card: string, to: 'back' | 'next' | string): void;
   send(card: string): void;
-  /** Dismisses every open question of a card at once, those after the first ones too; the session is told with the next answers. */
+  /**
+   * Dismisses every open question of a card at once, those after the first ones too; the session is told with the next answers. Folds back
+   * skipped questions opened again. */
   dismissAll(card: string): void;
+  /** Opens a card's skipped questions again, to answer them. */
+  reopen(card: string): void;
   /** The Comment field of a question was typed in. */
   comment(card: string, slug: string, text: string, field: HTMLTextAreaElement): void;
   /** The Comment field's mic: starts dictation into the question's comment, or stops it (cardDictation.ts). */
@@ -107,9 +111,9 @@ function HowClosed({ one }: { one: LedgerQuestion }) {
   );
 }
 
-/** Whether no question of a card is open, so it shows as one line that opens to its questions (`ClosedQuestions`). */
-export function allClosed(card: LedgerCard): boolean {
-  return card.questions.every((one) => one.state !== 'open');
+/** Whether a card asks nothing now, so it shows as one line that opens to its questions (`ClosedQuestions`). */
+export function allClosed(card: LedgerCard, draft?: CardDraft): boolean {
+  return cardSteps(card, draft).length === 0;
 }
 
 /** A card's text drawn as Markdown blocks. */
@@ -167,9 +171,12 @@ function closedLabel(questions: readonly LedgerQuestion[]): string {
   return counts.length === 1 ? `${total} ${counts[0]!.word}` : `${total} closed · ${counts.map(({ count, word }) => `${count} ${word}`).join(', ')}`;
 }
 
-/** Closed questions, however each closed: one muted line, which opens to them; alone once a card has no question open, else under its open ones. */
-function ClosedQuestions({ questions }: { questions: readonly LedgerQuestion[] }) {
-  return (
+/**
+ * Closed questions, however each closed: one muted line, which opens to them; alone once a card asks nothing, else under the ones it asks.
+ * `reopen` opens the skipped ones again, from a button after the line.
+ */
+function ClosedQuestions({ questions, reopen }: { questions: readonly LedgerQuestion[]; reopen?: (() => void) | undefined }) {
+  const line = (
     <details class="fold closed-questions">
       <summary>
         <span>{closedLabel(questions)}</span>
@@ -182,6 +189,15 @@ function ClosedQuestions({ questions }: { questions: readonly LedgerQuestion[] }
       </ul>
     </details>
   );
+
+  return reopen === undefined ? line : (
+    <div class="closed-row">
+      {line}
+      <button type="button" class="qc-reopen" data-tip="Answer the skipped questions; nothing is sent until you press Send" onClick={reopen}>
+        Answer
+      </button>
+    </div>
+  );
 }
 
 /** What a multi-choice question's card says under it. */
@@ -189,7 +205,7 @@ const MULTI_HINT = 'Select all that apply';
 
 /** The words an assistive reader hears for a step: "Question 2 of 3: How should the source list look on a phone?" */
 export function stepAnnouncement(card: LedgerCard, draft: CardDraft | undefined): string {
-  const steps = cardSteps(card);
+  const steps = cardSteps(card, draft);
   const current = currentStep(card, draft);
 
   return current === null ? '' : `Question ${steps.indexOf(current) + 1} of ${steps.length}: ${withoutMultiAsk(current.question).replace(/[*_`]/g, '')}${current.question.multi ? ` ${MULTI_HINT}.` : ''}`;
@@ -260,13 +276,13 @@ function CommentField({ card, slug, value, locked, mic }: { card: string; slug: 
 export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft: CardDraft | undefined; render: CardRender }) {
   const actions = CardActionsContext.use();
   const key = card.key;
-  const steps = cardSteps(card);
-  const closed = card.questions.filter((one) => one.state !== 'open');
+  const steps = cardSteps(card, draft);
+  const closed = card.questions.filter((one) => one.state !== 'open' && !steps.includes(one));
   const later = cardLater(card);
   const note = render.note == null ? null : <p class="qc-note">{render.note}</p>;
 
-  if (allClosed(card)) {
-    return <ClosedQuestions questions={card.questions} />;
+  if (steps.length === 0) {
+    return <ClosedQuestions questions={card.questions} reopen={render.canAnswer && render.sending !== true && skippedSteps(card).length > 0 ? () => actions.reopen(key) : undefined} />;
   }
 
   const current = currentStep(card, draft)!;
@@ -297,8 +313,11 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
   });
   // A lone question needs no tab to name it, so its X stands on its own line.
   const tabbed = steps.length > 1;
+  // Skipped questions opened again: they stay skipped until Send, so the X only folds them back.
+  const reopened = current.state === 'dismissed';
+  const dismissTip = reopened ? 'Close; the questions stay skipped' : `Dismiss ${card.questions.length - closed.length === 1 ? 'this question' : 'all these questions'}; the session is told with your next answers`;
   const dismiss = render.canAnswer ? (
-    <button type="button" class="icon qc-dismiss" data-tip={`Dismiss ${card.questions.length - closed.length === 1 ? 'this question' : 'all these questions'}; the session is told with your next answers`} aria-label="Dismiss" disabled={locked} onClick={() => actions.dismissAll(key)}>
+    <button type="button" class="icon qc-dismiss" data-tip={dismissTip} aria-label={reopened ? 'Close' : 'Dismiss'} disabled={locked} onClick={() => actions.dismissAll(key)}>
       <span class="codicon codicon-close" aria-hidden="true"></span>
     </button>
   ) : null;
@@ -308,8 +327,8 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
   // A comment's dictated words that may still change answer its question too: Send adds them as they are (`beforeSend`).
   const heard = render.mic?.card === key && render.mic.live.trim() !== '' ? render.mic.slug : null;
   const count = draftAnswers(card, draft).length + (heard !== null && !picked(draft?.picks[heard]) ? 1 : 0);
-  // Send skips the questions left blank, and may skip them all; a lone question is answered or dismissed.
-  const empty = count === 0 && !tabbed;
+  // Send skips the questions left blank, and may skip them all where they are not skipped already.
+  const empty = count === 0 && needsAnswer(steps);
   // The last question sends, and so does an earlier one gone back to once every question has its answer.
   const sends = at === steps.length - 1 || count === steps.length;
 
@@ -376,7 +395,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
           )}
           {sends ? (
             <button type="button" class="qc-primary qc-send" disabled={locked || empty} onClick={() => actions.send(key)}>
-              {render.sending === true ? 'Sending…' : sendLabel(count, steps.length)}
+              {render.sending === true ? 'Sending…' : sendLabel(count, empty ? 1 : steps.length)}
             </button>
           ) : (
             <button type="button" class="qc-primary qc-next" disabled={locked || (!picked(pick) && heard !== slug)} onClick={() => actions.step(key, 'next')}>

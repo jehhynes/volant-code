@@ -2,7 +2,6 @@
 // on. Its words join the end of the field through the path typing takes (interactions.ts), so the card's drafts keep them; nothing is sent by
 // itself. Only this module writes the `cardDictation` slice. One dictation at a time on the page: the card's mic finishes the page's other
 // mics before it starts, and they finish the card's (`MicGroup`), its words kept.
-import { pageQuestions } from './pageQuestions.js';
 import type { ComposerFeature } from './composerFeature.js';
 import { Dictation, HIDDEN_STOP, SESSION_STOP } from './dictation.js';
 import type { Interactions } from './interactions.js';
@@ -46,7 +45,7 @@ export interface CardDictationOwners {
   readonly session: Pick<SessionSlice, 'get' | 'session' | 'subscribe'>;
   readonly layout: Pick<PageLayoutSlice, 'listing' | 'subscribe'>;
   readonly selection: Pick<SelectionSlice, 'subscribe'>;
-  readonly asked: Pick<Interactions, 'cards' | 'commentOf' | 'beforeSend' | 'subscribe'>;
+  readonly asked: Pick<Interactions, 'asks' | 'cards' | 'commentOf' | 'beforeSend' | 'subscribe'>;
   readonly composer: Pick<ComposerFeature, 'voice'>;
 }
 
@@ -58,8 +57,8 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
   let target: { sessionId: string; card: string; slug: string } | null = null;
   /** Final words that came after their question closed, which the end says, since no comment took them. */
   let lost = '';
-  /** Whether a question of the session shown is still open, so its comment can still take words. */
-  const open = (card: string, slug: string): boolean => pageQuestions(session.get()).cards.get(card)?.questions.some((one) => one.question.slug === slug && one.state === 'open') === true;
+  /** Whether a card of the session shown still asks a question, so its comment can still take words. */
+  const open = (card: string, slug: string): boolean => asked.asks(card, slug);
 
   const dictation = new Dictation({
     provider: composer.voice.provider,

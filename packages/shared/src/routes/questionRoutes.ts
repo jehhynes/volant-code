@@ -61,6 +61,8 @@ export interface LedgerQuestion {
   reason: string | null;
   /** The question that replaced it, by key. */
   replacedBy: string | null;
+  /** The session withdrew it or asked it again after the operator dismissed it, so it can no longer be answered. */
+  superseded?: true;
 }
 
 /** A card: the reply that asks it, by key `reply:<reply ID>`, and its questions in order. */
@@ -81,6 +83,8 @@ export interface CardPick {
 export interface CardDraft {
   step: string | null;
   picks: Record<string, CardPick>;
+  /** The operator opened the card's skipped questions again to answer them (`cardSteps`); false once they folded it back. */
+  reopened?: boolean;
 }
 
 /** A session's questions as the server sends them (`questions` event, `hello.questions`). */
@@ -121,9 +125,12 @@ const isSlug = (value: unknown): value is string => typeof value === 'string' &&
 /** The letters picked for one question: at most 8, each A to H. */
 const isLetters = (value: unknown): value is string[] => Array.isArray(value) && value.length <= 8 && value.every((letter) => typeof letter === 'string' && /^[A-H]$/.test(letter));
 
-/** The answers a card's Send posts: up to 8 rows, at most one per question, each comment at most {@link MAX_MESSAGE_CHARS} characters. */
+/** The most questions one Send answers. */
+export const SEND_ANSWERS = 8;
+
+/** The answers a card's Send posts: up to {@link SEND_ANSWERS} rows, at most one per question, each comment at most {@link MAX_MESSAGE_CHARS} characters. */
 export function cardAnswers(value: unknown): CardAnswer[] | null {
-  if (!Array.isArray(value) || value.length === 0 || value.length > 8) {
+  if (!Array.isArray(value) || value.length === 0 || value.length > SEND_ANSWERS) {
     return null;
   }
 
@@ -141,12 +148,12 @@ export function cardAnswers(value: unknown): CardAnswer[] | null {
   return parsed.every((one) => one !== null) && keys.size === parsed.length ? (parsed as CardAnswer[]) : null;
 }
 
-/** A card's draft: its current question by slug or null, and the picks of at most 40 questions by slug, each comment null or at most {@link MAX_MESSAGE_CHARS} characters. */
+/** A card's draft: its current question by slug or null, whether its skipped questions are open again, and the picks of at most 40 questions by slug, each comment null or at most {@link MAX_MESSAGE_CHARS} characters. */
 const draftSchema: Schema<CardDraft> = {
   parse: (value) => {
-    const { step, picks } = (isObject(value) ? value : {}) as Record<string, unknown>;
+    const { step, picks, reopened } = (isObject(value) ? value : {}) as Record<string, unknown>;
 
-    if (!(step === null || isSlug(step)) || !isObject(picks) || Object.keys(picks).length > 40) {
+    if (!(step === null || isSlug(step)) || !isObject(picks) || Object.keys(picks).length > 40 || !(reopened === undefined || typeof reopened === 'boolean')) {
       return { error: 'Expected a draft.' };
     }
 
@@ -162,7 +169,7 @@ const draftSchema: Schema<CardDraft> = {
       checked[slug] = { letters, other };
     }
 
-    return { value: { step, picks: checked } };
+    return { value: { step, picks: checked, ...(reopened === undefined ? {} : { reopened }) } };
   },
 };
 

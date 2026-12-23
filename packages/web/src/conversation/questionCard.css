@@ -95,8 +95,8 @@
 :is(.qc-secondary, .request-button) { padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-secondary-hover); } }
 }
-/* Skip question: quiet beside Next or Send. */
-.qc-skip { padding: var(--vc-button-padding-y) 0; border: none; background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
+/* Skip question, quiet beside Next or Send, and Answer, after a closed card's line. */
+:is(.qc-skip, .qc-reopen) { padding: var(--vc-button-padding-y) 0; border: none; background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover:not(:disabled) { color: var(--vc-foreground); } }
   &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: 1px; }
   &:disabled { opacity: 0.5; cursor: default; }
@@ -111,6 +111,10 @@
 .closed-questions { margin-top: var(--vc-space);
   & > summary { min-height: var(--vc-target, var(--vc-choice-height)); }
   .qc > & { margin-top: 0; padding-top: var(--vc-space); border-top: 1px solid var(--qc-border); }
+}
+.closed-row { display: flex; align-items: flex-start; gap: var(--vc-gap-stack);
+  & > .closed-questions { min-width: 0; }
+  & > .qc-reopen { flex: none; min-height: var(--vc-target, var(--vc-choice-height)); margin-top: var(--vc-space); padding-block: 0; color: var(--vc-link, var(--vc-selected)); font-size: var(--vc-em-detail); }
 }
 .closed-list { display: flex; flex-direction: column; gap: var(--vc-gap-stack); margin: 0; padding: 0 0 var(--vc-space) calc(var(--vc-icon) + var(--vc-gap-icon)); color: var(--vc-muted); font-size: var(--vc-em-detail); list-style: none; overflow-wrap: anywhere; }
 .closed-topic { font-size: var(--vc-em-meta); }
@@ -154,7 +158,10 @@
 :where(html.phone) .question-card.qc { max-width: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
 /* The shown question's tab keeps its whole name; the others share the room left equally, each down to a touch target, and one whose name needs
    less than its share leaves the rest to the others. */
-:where(html.phone) .qc-tabs { gap: calc(var(--vc-space) * 2); }
+:where(html.phone) .qc-tabs { gap: calc(var(--vc-space) * 2);
+  /* More than four, as skipped questions opened again can be, take another row where their targets do not fit. */
+  &:has(> :nth-child(5)) { flex-wrap: wrap; }
+}
 :where(html.phone) .qc-tab:not([aria-current]) { flex: 1 1 0; min-width: var(--vc-target, calc(var(--vc-space) * 8)); max-width: max-content; }
 @media (hover: none), (pointer: coarse) {
   /* A card's options are 56 px rows on touch (design § 6, Phone), their mark and text centered in the row as one block: wrapping makes

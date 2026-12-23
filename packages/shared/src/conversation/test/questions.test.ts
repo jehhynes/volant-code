@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answerMessage, cardSteps, carriedQuestions, currentStep, parseQuestions, picked, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '../questions.js';
+import { answerMessage, cardSteps, carriedQuestions, currentStep, parseQuestions, picked, questionLedger, questionLines, questionsProjection, resolveAnswers, skippedSteps, withdrawals } from '../questions.js';
 import type { LedgerItem, QuestionLedger } from '../questions.js';
-import type { StoredAnswer } from '../../routes/questionRoutes.js';
+import type { CardDraft, StoredAnswer } from '../../routes/questionRoutes.js';
 
 /** A reply's questions as a session wrote them, from test/fixtures/questions. */
 const fixture = (name: string): string => readFileSync(join(__dirname, 'fixtures', 'questions', name), 'utf8');
@@ -625,4 +625,47 @@ describe('several options (rules.ts, "Select all that apply.")', () => {
     expect(asked!.text).toBe('Which pages need the header? Select all that apply.');
   });
 
+});
+
+describe("answering a card's skipped questions later", () => {
+  const asked = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove';
+  const ask = (id: string, opening: string, at: number): LedgerItem => ({ type: 'reply', id, kind: 'reply', opening, withdrawn: false, at });
+  const send = (id: string, at: number, delivery: 'open' | 'sent' | 'not-sent' | 'unconfirmed', given: Array<[string, string | null]>): LedgerItem => ({ type: 'message', id, text: '[answers]', withdrawn: false, delivery, at, answers: given.map(([slug, letter]) => ({ replyId: 'r1', slug, letters: letter === null ? [] : [letter], other: '', via: 'card' as const, ...(letter === null ? { dismissed: true } : {}) })) });
+  const skipped = [ask('r1', asked, 1), send('m1', 2, 'sent', [['port-choice', null], ['keep-route', null]])];
+  const draft = { step: null, picks: { 'port-choice': { letters: ['B'], other: null } }, reopened: true };
+  const card = (items: LedgerItem[]) => questionLedger(items).cards.get('reply:r1')!;
+  const steps = (items: LedgerItem[], given: CardDraft | null = draft) => cardSteps(card(items), given ?? undefined).map((one) => one.question.slug);
+
+  it('asks them again only while the draft opens them, and counts none as open', () => {
+    expect(steps(skipped)).toEqual(['port-choice', 'keep-route']);
+    expect(steps(skipped, null)).toEqual([]);
+    expect(steps(skipped, { ...draft, reopened: false })).toEqual([]);
+    expect(questionLedger(skipped).open).toEqual([]);
+    // One still open is all the card asks.
+    expect(steps([skipped[0]!, send('m1', 2, 'sent', [['port-choice', null]])])).toEqual(['keep-route']);
+  });
+
+  it('answers a skipped question, folding the card while the message is on its way and after, and asks again when it is not sent', () => {
+    for (const delivery of ['open', 'sent'] as const) {
+      const items = [...skipped, send('m2', 3, delivery, [['port-choice', 'B']])];
+
+      expect(card(items).questions.map((one) => [one.state, one.answer?.messageId])).toEqual([['answered', 'm2'], ['dismissed', 'm1']]);
+      expect(steps(items)).toEqual([]);
+      expect(skippedSteps(card(items)).map((one) => one.question.slug)).toEqual(delivery === 'open' ? [] : ['keep-route']);
+    }
+
+    for (const delivery of ['not-sent', 'unconfirmed'] as const) {
+      expect(steps([...skipped, send('m2', 3, delivery, [['port-choice', 'B']])])).toEqual(['port-choice', 'keep-route']);
+    }
+  });
+
+  it('keeps a skipped question the session withdraws or asks again skipped, with no later answer', () => {
+    const items = [...skipped, ask('r2', '1. Which port now? {#port-choice}\n   - A) 1\n   - B) 2', 3)];
+
+    expect(card(items).questions.map((one) => [one.state, one.superseded])).toEqual([['dismissed', true], ['dismissed', undefined]]);
+    expect(steps(items)).toEqual(['keep-route']);
+    expect(steps([...skipped, ask('r2', 'Settled.\n[withdraw: all]', 3)])).toEqual([]);
+    // The skip placed after the withdrawal, as the transcript can place it, leaves the question withdrawn.
+    expect(card([skipped[0]!, ask('r2', 'Settled.\n[withdraw: all]', 2), send('m1', 3, 'sent', [['port-choice', null]])]).questions.map((one) => one.state)).toEqual(['withdrawn', 'withdrawn']);
+  });
 });

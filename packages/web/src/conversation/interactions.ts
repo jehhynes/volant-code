@@ -20,7 +20,7 @@ import type { ComposerServer } from './composerServer.js';
 import { keepCardDraft, keepOpenCardDrafts, keptCardDraft } from './drafts.js';
 import { SEND_RETRY_MS } from './messageSends.js';
 import { cardKeyAction } from './questionCard.js';
-import { draftAnswers, moveStep, pickLetter, setComment } from './questionDisplay.js';
+import { draftAnswers, moveStep, needsAnswer, pickLetter, setComment } from './questionDisplay.js';
 import type { SessionSlice } from './sessionSlice.js';
 import { pageQuestions } from './pageQuestions.js';
 import { arrived, sentMessage } from './sentMessage.js';
@@ -200,7 +200,14 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     const shownId = session.session()?.id;
 
     for (const card of pageQuestions(session.get()).cards.values()) {
-      if (cardSteps(card).length === 0) {
+      // The page's own draft is kept as it changes.
+      const slot = slotOf(keyOf(questions.sessionId), card.key);
+
+      const local = shownCard(slot).local;
+      const held = questions.drafts[card.key];
+      const kept = held === undefined ? keptCardDraft(keyOf(questions.sessionId), card) : undefined;
+
+      if (cardSteps(card, local ?? held ?? kept).length === 0) {
         if (card.questions.some((one) => one.answer?.sending === true)) {
           open.add(card.key);
         }
@@ -210,25 +217,14 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
 
       open.add(card.key);
 
-      // The page's own draft is kept as it changes.
-      const slot = slotOf(keyOf(questions.sessionId), card.key);
-
-      const local = shownCard(slot).local;
-
       if (local !== null || (posts.get(slot)?.pending ?? 0) > 0) {
         continue;
       }
 
-      const held = questions.drafts[card.key];
-
       if (held !== undefined) {
         keepCardDraft(keyOf(questions.sessionId), card, held);
-      } else if (questions.sessionId === shownId) {
-        const kept = keptCardDraft(keyOf(questions.sessionId), card);
-
-        if (kept !== undefined) {
-          void setDraft(card.key, kept);
-        }
+      } else if (questions.sessionId === shownId && kept !== undefined) {
+        void setDraft(card.key, kept);
       }
     }
 
@@ -338,10 +334,10 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     const card = cardNow(key);
     const current = session.session();
     const target = cardTarget();
-    const steps = card === null ? [] : cardSteps(card);
     const draft = cardDraftOf(key);
-    // Every question the card shows goes, a blank one as skipped; a lone question needs its answer.
-    const given = card === null || (steps.length === 1 && draftAnswers(card, draft).length === 0) ? [] : steps.map((one) => ({ one, pick: draft?.picks[one.question.slug] }));
+    const steps = card === null ? [] : cardSteps(card, draft);
+    // Every open question the card shows goes, a blank one as skipped; of skipped ones opened again, only those answered.
+    const given = card === null || (needsAnswer(steps) && draftAnswers(card, draft).length === 0) ? [] : steps.map((one) => ({ one, pick: draft?.picks[one.question.slug] })).filter(({ one, pick }) => one.state === 'open' || picked(pick));
     const shown = target === null ? NO_CARD : shownCard(slotOf(target.owner, key));
 
     // One Send at a time: a second press, or Enter, while the answers are on their way or not yet shown by the server sends nothing.
@@ -372,7 +368,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     }
   };
   /**
-   * Drops each card's answers sent once the server shows them: their message among the items, and none of their questions still open. A card of
+   * Drops each card's answers sent once the server shows them: their message among the items, and none of their questions still open, or skipped where one was answered. A card of
    * another owner, or one whose send has not answered, keeps them.
    */
   const settleSent = (owner: string | null = questionsOwner()): void => {
@@ -390,7 +386,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       // A message the session may not have, or one withdrawn, reopens its questions for good: the card shows them as the server does.
       const undelivered = message?.type === 'message' && (message.withdrawn || message.delivery === 'unconfirmed' || message.delivery === 'refused');
 
-      if (sent !== null && sent.messageId !== null && arrived(sent, shown.items) && (undelivered || card?.questions.every((one) => one.state !== 'open' || !sent.answers.some((pick) => pick.slug === one.question.slug)) !== false)) {
+      if (sent !== null && sent.messageId !== null && arrived(sent, shown.items) && (undelivered || card?.questions.every((one) => !sent.answers.some((pick) => pick.slug === one.question.slug && (one.state === 'open' || (one.state === 'dismissed' && picked(pick))))) !== false)) {
         setCard(slotOf(owner, key), { sent: null });
       }
     }
@@ -414,6 +410,8 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       }
     }
   };
+  /** Opens a card's skipped questions again to answer them, blank, or folds them back; neither tells the session. */
+  const reopenCard = (key: string, reopened: boolean): void => void setDraft(key, { step: null, picks: {}, reopened });
   /** Moves a card to the step before or after, or by slug. */
   const stepCard = (key: string, to: 'back' | 'next' | string): void => {
     const card = cardNow(key);
@@ -707,7 +705,17 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       pick: pickCard,
       step: stepCard,
       send: (key: string): void => void sendCard(key),
-      dismissAll: (key: string): void => void dismissQuestions(key, cardNow(key)?.questions.filter((one) => one.state === 'open').map((one) => one.question.slug) ?? []),
+      dismissAll: (key: string): void => {
+        const open = cardNow(key)?.questions.filter((one) => one.state === 'open').map((one) => one.question.slug) ?? [];
+
+        // With none open, the card shows skipped questions opened again.
+        if (open.length === 0) {
+          reopenCard(key, false);
+        } else {
+          void dismissQuestions(key, open);
+        }
+      },
+      reopen: (key: string): void => reopenCard(key, true),
       /** Typing in a card's Comment field: the server hears it once the typing pauses. */
       comment: (key: string, slug: string, text: string): void => commentCard(key, slug, text, false),
       /** Dictated words joined to a question's comment (cardDictation.ts): as typing, but the card stays on the step it shows. */
@@ -755,7 +763,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
         } else if (action.type === 'back') {
           stepCard(key, 'back');
         } else {
-          const steps = cardSteps(card!);
+          const steps = cardSteps(card!, cardDraftOf(key));
 
           if (steps.indexOf(step) === steps.length - 1 || draftAnswers(card!, cardDraftOf(key)).length === steps.length) {
             setDraft(key, cardDraftOf(key) ?? { step: step.question.slug, picks: {} }, true);
@@ -765,6 +773,12 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
           }
         }
       },
+    },
+    /** Whether a card of the session shown still asks the question: it is open, or opened again. */
+    asks: (key: string, slug: string): boolean => {
+      const card = cardNow(key);
+
+      return card !== null && (card.questions.some((one) => one.question.slug === slug && one.state === 'open') || cardSteps(card, cardDraftOf(key)).some((one) => one.question.slug === slug));
     },
     /** The text of a question's Comment field as the page shows it. */
     commentOf: (key: string, slug: string): string => cardDraftOf(key)?.picks[slug]?.other ?? '',

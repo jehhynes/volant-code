@@ -1,5 +1,5 @@
 /** Parses a reply's questions and resolves their answers, withdrawals and replacements. */
-import { SLUG } from '../routes/questionRoutes.js';
+import { SEND_ANSWERS, SLUG } from '../routes/questionRoutes.js';
 import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question, QuestionOption, QuestionsView, StoredAnswer } from '../routes/questionRoutes.js';
 
 /** A numbered question, as "1. Which port?", "**2) Scope**" or "- 3. Name?". */
@@ -671,8 +671,7 @@ export function questionLedger(
     dismissUpTo(item.at);
 
     if (item.type === 'message') {
-
-      if (!counts(item) || open.length === 0) {
+      if (!counts(item)) {
         continue;
       }
 
@@ -680,12 +679,13 @@ export function questionLedger(
         for (const given of item.answers) {
           const one = questions.get(questionKey(given.replyId, given.slug));
 
-          // A stored link wins over the state the text would give; a question already answered keeps its first answer.
-          if (one !== undefined && (one.state === 'open' || one.state === 'replaced' || one.state === 'withdrawn')) {
+          // A stored link wins over the state the text would give; a question already answered keeps its first answer, and a skip closes
+          // only an open one.
+          if (one !== undefined && (given.dismissed === true ? one.state === 'open' : one.state !== 'answered')) {
             answer(one, item, given, given.via);
           }
         }
-      } else {
+      } else if (open.length > 0) {
         const resolved = resolveAnswers(item.text, open.map((one) => ({ replyId: one.replyId, question: one.question })));
 
         for (const given of resolved) {
@@ -701,9 +701,17 @@ export function questionLedger(
       continue;
     }
 
+    const dismissed = [...questions.values()].filter((one) => one.state === 'dismissed');
+
     for (const withdrawal of withdrawals(item.opening)) {
+      const names = (one: LedgerQuestion): boolean => withdrawal.slugs === 'all' || withdrawal.slugs.includes(one.question.slug);
+
+      for (const one of dismissed.filter(names)) {
+        one.superseded = true;
+      }
+
       for (const one of [...open]) {
-        if (withdrawal.slugs === 'all' || withdrawal.slugs.includes(one.question.slug)) {
+        if (names(one)) {
           one.state = 'withdrawn';
           one.reason = withdrawal.reason;
           close(one);
@@ -720,6 +728,10 @@ export function questionLedger(
 
       card.questions.push(one);
       questions.set(key, one);
+
+      for (const was of dismissed.filter((other) => other.question.slug === question.slug)) {
+        was.superseded = true;
+      }
 
       for (const was of open.filter((other) => other.question.slug === question.slug)) {
         was.state = 'replaced';
@@ -772,14 +784,25 @@ export function questionsProjection(ledger: QuestionLedger, carried: readonly Ca
 /** Whether a pick answers its question: a letter, a comment, or both. */
 export const picked = (pick: { readonly letters: readonly string[]; readonly other: string | null } | undefined): boolean => pick !== undefined && (pick.letters.length > 0 || (pick.other ?? '').trim() !== '');
 
-/** The questions a card's stepper shows: its open questions, the first `BATCH` of them. */
-export function cardSteps(card: LedgerCard): LedgerQuestion[] {
-  return card.questions.filter((one) => one.state === 'open').slice(0, BATCH);
+/** A card's skipped questions the operator can still answer: none while one of its questions is open or an answer of it is being sent. */
+export function skippedSteps(card: LedgerCard): LedgerQuestion[] {
+  return card.questions.some((one) => one.state === 'open' || one.answer?.sending === true) ? [] : card.questions.filter((one) => one.state === 'dismissed' && one.superseded !== true).slice(0, SEND_ANSWERS);
 }
 
-/** The question the card shows: the draft's step while it is open, else the first open question with no pick, else the first. */
+/**
+ * The questions a card's stepper shows: its open questions, the first `BATCH` of them; with none open, its skipped ones while the draft opens
+ * them again, until one of the draft's picks is an answer, so a Send folds the card and one that comes back not sent opens it again.
+ */
+export function cardSteps(card: LedgerCard, draft?: CardDraft): LedgerQuestion[] {
+  const open = card.questions.filter((one) => one.state === 'open').slice(0, BATCH);
+  const reopened = open.length === 0 && draft?.reopened === true && !card.questions.some((one) => one.state === 'answered' && picked(draft.picks[one.question.slug]));
+
+  return reopened ? skippedSteps(card) : open;
+}
+
+/** The question the card shows: the draft's step while it is one of the card's steps, else the first with no pick, else the first. */
 export function currentStep(card: LedgerCard, draft: CardDraft | undefined): LedgerQuestion | null {
-  const steps = cardSteps(card);
+  const steps = cardSteps(card, draft);
 
   return steps.find((one) => one.question.slug === draft?.step) ?? steps.find((one) => !picked(draft?.picks[one.question.slug])) ?? steps[0] ?? null;
 }

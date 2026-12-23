@@ -4,7 +4,7 @@
 // with its tool call chapters, whose calls lines read 25 calls, `?times=1` shows message times,
 // `?typed=1` types the answer to the first card as a message, `?long=1` makes a sender's name, a work item's title, a slash command and a held
 // message's reason long and adds a long note, an unbroken one and one of two lines, `?calm=1` ends it before the held message,
-// and `?fold=0` turns Focus mode off.
+// `?skipped=1` has the second of the first card's questions skipped, and `?fold=0` turns Focus mode off.
 import { startPage } from '../../../main.js';
 import { FakeDictation, importFakeDictation, withFakeDictation } from '../../../test/fakeDictation.js';
 import { LINK_KINDS } from '../../../test/linkKinds.js';
@@ -100,7 +100,7 @@ const q = (replyId: string, slug: string, topic: string, text: string, context: 
 const cards = [
   { key: `reply:${r2.id}`, replyId: r2.id, questions: [
     q(r2.id, 'other-callers', 'Scope', 'Fix the three other callers now, or leave them?', 'They share the helper.', [opt('A', 'Fix them now', 'one commit.', true), opt('B', 'Leave them', 'smaller change.')], 'answered', { messageId: answerMsg.id, letters: ['A'], other: '', via: 'card', sending: false }),
-    q(r2.id, 'release-note', 'Release note', 'Add one?', '', [opt('A', 'Yes', 'one line.', true), opt('B', 'No', 'skip it.')], 'answered', { messageId: answerMsg.id, letters: ['B'], other: '', via: 'card', sending: false }),
+    q(r2.id, 'release-note', 'Release note', 'Add one?', '', [opt('A', 'Yes', 'one line.', true), opt('B', 'No', 'skip it.')], params.get('skipped') === '1' ? 'dismissed' : 'answered', params.get('skipped') === '1' ? { messageId: answerMsg.id, letters: [], other: '', via: 'card', sending: false } : { messageId: answerMsg.id, letters: ['B'], other: '', via: 'card', sending: false }),
   ] },
   { key: `reply:${r3.id}`, replyId: r3.id, questions: [
     // Four questions with names longer than their tabs' room.

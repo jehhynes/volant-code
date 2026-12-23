@@ -908,6 +908,32 @@ describe('the conversation column', () => {
     await page.context().close();
   });
 
+  it('puts Answer after the line of a card with a skipped question, and opens that question in its place and folds it back', async () => {
+    for (const [width, mobile] of [[1280, false], [390, true]] as const) {
+      const page = await open(width, 800, '?skipped=1', mobile);
+      const row = page.locator('.closed-row');
+      const shot = async (name: string) => process.env['SHOTS'] && (await page.screenshot({ path: `${process.env['SHOTS']}/${mobile ? 'phone' : 'desktop'}-${name}.png` }));
+
+      await row.scrollIntoViewIfNeeded();
+
+      const [line, button] = [(await row.locator('summary').boundingBox())!, (await row.locator('.qc-reopen').boundingBox())!];
+
+      expect(button.x).toBeGreaterThanOrEqual(line.x + line.width);
+      expect(Math.abs(button.y + button.height / 2 - line.y - line.height / 2)).toBeLessThanOrEqual(1);
+      if (mobile) expect(button.height).toBeGreaterThanOrEqual(44);
+      await shot('answer-line');
+      await row.locator('.qc-reopen').click();
+
+      const card = page.locator('.question-card[data-step="release-note"]');
+
+      await card.waitFor();
+      await shot('answer-open');
+      await card.locator('.qc-dismiss').click();
+      await row.waitFor();
+      await page.context().close();
+    }
+  });
+
   it('keeps a question card\'s tabs inside it whatever their names, on a phone the shown one whole and the others cut equally, and scrolls the conversation from its Comment field', async () => {
     for (const [width, mobile] of [[1280, false], [1040, false], [390, true]] as const) {
       const page = await open(width, 800, '?end=questions', mobile);
@@ -939,7 +965,20 @@ describe('the conversation column', () => {
         expect(tabs.map((tab) => tab.cut)).toEqual([true, true, true, false]);
         expect(Math.max(...tabs.slice(0, 3).map((tab) => tab.width)) - Math.min(...tabs.slice(0, 3).map((tab) => tab.width))).toBeLessThanOrEqual(1);
         expect(await card.locator('.qc-head').evaluate((head) => head.scrollWidth - head.clientWidth)).toBe(0);
-        if (process.env['SHOTS']) await card.screenshot({ path: `${process.env['SHOTS']}/phone-tabs-push.png` });
+
+        // Eight tabs, as skipped questions opened again can have, take rows inside the card, clear of the X.
+        const eight = await card.locator('.qc-tabs').evaluate((strip) => {
+          for (const tab of [...strip.children].slice(0, 3).concat(strip.children[0]!)) strip.append(tab.cloneNode(true));
+
+          const boxes = [...strip.children].map((tab) => tab.getBoundingClientRect());
+          const close = strip.parentElement!.querySelector('.qc-dismiss')!.getBoundingClientRect();
+
+          return { tabs: boxes.length, smallest: Math.min(...boxes.map((box) => box.width)), clear: boxes.every((box) => box.right <= close.left) };
+        });
+
+        expect(eight).toMatchObject({ tabs: 8, clear: true });
+        expect(eight.smallest).toBeGreaterThanOrEqual(44);
+        if (process.env['SHOTS']) await card.screenshot({ path: `${process.env['SHOTS']}/phone-tabs-eight.png` });
       } else {
         expect(seen.rows, `${width}`).toBeLessThan(2.4);
       }

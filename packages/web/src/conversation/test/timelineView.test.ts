@@ -27,7 +27,7 @@ describe('the timeline view (timelineView.ts)', () => {
         connection: { connected: () => true, key: () => pageKey('k') },
         settings: { get: () => ({ focusMode: true, messageTimes: false, iframeBrowser: false, dictation: null, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', scheme: null, background: null, appearance: null }) },
         list: { shownHeader: () => ({ harnesses: [{ id: 'claude', label: 'Claude', icon: '' }, { id: 'codex', label: 'Codex', icon: '' }] }) as never },
-        asked: { get: () => asked, owner: () => null, shown: () => asked, cards: { pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismissAll: vi.fn(), comment: vi.fn(), dictated: vi.fn(), key: vi.fn() }, pressPromptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn(), answerPermission: vi.fn(async () => null), answerServerRequest: vi.fn(async () => null) },
+        asked: { get: () => asked, owner: () => null, shown: () => asked, cards: { pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismissAll: vi.fn(), reopen: vi.fn(), comment: vi.fn(), dictated: vi.fn(), key: vi.fn() }, pressPromptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn(), answerPermission: vi.fn(async () => null), answerServerRequest: vi.fn(async () => null) },
         console: { shows: () => false, open: vi.fn() },
         composer: { giveBack: vi.fn(), keyOf: String, pending: () => [], drafts: { drafting: () => false }, modelLabel: (harness, id) => `${harness} ${id}` },
         cards: { goto: vi.fn(), gotoMessage: vi.fn() },

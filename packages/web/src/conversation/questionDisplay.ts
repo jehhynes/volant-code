@@ -167,8 +167,8 @@ export function cardLater(card: LedgerCard): number {
  * drops it when it was already picked and `toggle` is on, as a click on the picked option does, so a comment can stand alone.
  */
 export function pickLetter(card: LedgerCard, draft: CardDraft | undefined, slug: string, letter: string, toggle = true): CardDraft {
-  const one = cardSteps(card).find((step) => step.question.slug === slug);
-  const base: CardDraft = { step: slug, picks: { ...(draft?.picks ?? {}) } };
+  const one = cardSteps(card, draft).find((step) => step.question.slug === slug);
+  const base: CardDraft = { ...draft, step: slug, picks: { ...(draft?.picks ?? {}) } };
 
   if (one === undefined || !one.question.options.some((option) => option.letter === letter)) {
     return draft ?? base;
@@ -189,21 +189,24 @@ export function pickLetter(card: LedgerCard, draft: CardDraft | undefined, slug:
 export function setComment(card: LedgerCard, draft: CardDraft | undefined, slug: string, text: string): CardDraft {
   const pick = draft?.picks[slug] ?? { letters: [], other: null };
 
-  return { step: slug, picks: { ...(draft?.picks ?? {}), [slug]: { letters: pick.letters, other: text } } };
+  return { ...draft, step: slug, picks: { ...(draft?.picks ?? {}), [slug]: { letters: pick.letters, other: text } } };
 }
 
 /** A draft moved to the step before or after the current one, or to a step by slug; unchanged at either end. */
 export function moveStep(card: LedgerCard, draft: CardDraft | undefined, to: 'back' | 'next' | string): CardDraft {
-  const steps = cardSteps(card);
+  const steps = cardSteps(card, draft);
   const at = Math.max(0, steps.indexOf(currentStep(card, draft)!));
   const target = to === 'back' ? steps[Math.max(0, at - 1)] : to === 'next' ? steps[Math.min(steps.length - 1, at + 1)] : steps.find((one) => one.question.slug === to);
 
-  return { step: target?.question.slug ?? draft?.step ?? null, picks: { ...(draft?.picks ?? {}) } };
+  return { ...draft, step: target?.question.slug ?? draft?.step ?? null, picks: { ...(draft?.picks ?? {}) } };
 }
+
+/** Whether Send needs an answer: a lone question is answered or dismissed, and skipped questions opened again are skipped already. */
+export const needsAnswer = (steps: readonly LedgerQuestion[]): boolean => steps.length === 1 || steps.every((one) => one.state === 'dismissed');
 
 /** The questions the card's Send answers: the stepper's questions with a pick, in order. */
 export function draftAnswers(card: LedgerCard, draft: CardDraft | undefined): Array<{ one: LedgerQuestion; pick: CardPick }> {
-  return cardSteps(card).flatMap((one) => {
+  return cardSteps(card, draft).flatMap((one) => {
     const pick = draft?.picks[one.question.slug];
 
     return picked(pick) ? [{ one, pick: pick! }] : [];

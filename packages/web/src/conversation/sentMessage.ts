@@ -64,7 +64,7 @@ export function withSent(items: readonly Readonly<ItemView>[], sent: readonly Se
 
 /**
  * The server's questions with each card's answers on their way shown as the server shows them once it took them: each question they answer that
- * is still open answered, or skipped when it was left blank, and being sent, linked to their message. The same view with none.
+ * is still open, or was skipped before, answered, or skipped when it was left blank, and being sent, linked to their message. The same view with none.
  */
 export function withSentAnswers(questions: QuestionsView | null, sent: readonly SentAnswers[]): QuestionsView | null {
   if (questions === null || sent.length === 0) {
@@ -84,7 +84,7 @@ export function withSentAnswers(questions: QuestionsView | null, sent: readonly 
     const questionsNow = card.questions.map((one): LedgerQuestion => {
       const answer = given.answers.find((pick) => pick.slug === one.question.slug);
 
-      if (answer === undefined || one.state !== 'open') {
+      if (answer === undefined || (one.state !== 'open' && one.state !== 'dismissed')) {
         return one;
       }
 

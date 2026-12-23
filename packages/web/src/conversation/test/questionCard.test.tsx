@@ -27,7 +27,7 @@ const NEW = [
   '   - B) Build directly',
 ].join('\n');
 const reply = (id: string, opening: string): LedgerItem => ({ type: 'reply', id, kind: 'reply', opening, withdrawn: false, at: 10 });
-const noActions = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismissAll: vi.fn(), comment: vi.fn(), dictate: vi.fn(), stopDictation: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
+const noActions = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismissAll: vi.fn(), reopen: vi.fn(), comment: vi.fn(), dictate: vi.fn(), stopDictation: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
 /** A card drawn into a host of its own, with the actions given. */
 const drawCard = (card: LedgerCard, draft: CardDraft | undefined, options: CardRender, actions: CardActions = noActions()): HTMLElement => {
   const div = document.createElement('div');
@@ -208,6 +208,27 @@ describe('the question card (design § 6)', () => {
     ]);
     expect(view.querySelector('.closed-context')?.textContent?.trim()).toBe('The default is taken.');
     expect(view.querySelector('.qc-link')?.getAttribute('data-target')).toBe('m1');
+  });
+
+  it('offers Answer after the line of a closed card with a skipped question, which opens the skipped ones alone', () => {
+    const ask = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove\n3. Which color? {#color-choice}\n   - A) Red\n   - B) Blue';
+    const answer = (dismissed: string[], delivery: 'sent' | 'open' = 'sent') => questionLedger([reply('r1', ask), { type: 'message', id: 'm1', text: '[answers]', withdrawn: false, delivery, at: 20, answers: ['port-choice', 'keep-route', 'color-choice'].map((slug) => (dismissed.includes(slug) ? { replyId: 'r1', slug, letters: [], other: '', via: 'card' as const, dismissed: true } : { replyId: 'r1', slug, letters: ['A'], other: '', via: 'card' as const })) }]).cards.get('reply:r1')!;
+    const skipped = answer(['keep-route', 'color-choice']);
+    const actions = noActions();
+    const button = (card: LedgerCard, canAnswer = true) => drawCard(card, undefined, { canAnswer }, actions).querySelector<HTMLButtonElement>('.qc-reopen');
+
+    button(skipped)!.click();
+    expect(vi.mocked(actions.reopen).mock.calls).toEqual([['reply:r1']]);
+    // None skipped, the session takes no answer, or the answers are still on their way.
+    expect([button(answer([])), button(skipped, false), button(answer(['keep-route'], 'open'))]).toEqual([null, null, null]);
+
+    const view = drawCard(skipped, { step: 'color-choice', picks: {}, reopened: true }, { canAnswer: true }, actions);
+
+    expect([...view.querySelectorAll('.qc-tab')].map((tab) => tab.getAttribute('data-slug'))).toEqual(['keep-route', 'color-choice']);
+    expect(view.querySelector('.closed-questions > summary')?.textContent).toBe('1 question answered');
+    // Left blank they are skipped already, so Send needs an answer.
+    expect([view.querySelector('.qc-send')?.textContent, view.querySelector<HTMLButtonElement>('.qc-send')?.disabled]).toEqual(['Send answer', true]);
+    expect(view.querySelector('.qc-dismiss')?.getAttribute('aria-label')).toBe('Close');
   });
 
   it('says how many more questions wait after the first four', () => {

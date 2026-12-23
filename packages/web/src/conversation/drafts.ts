@@ -229,7 +229,7 @@ const keptCards = (): KeptCard[] => {
 };
 
 /**
- * The draft kept for a card of a session, with only its open questions' picks, each letter one of their options, and its step one of them;
+ * The draft kept for a card of a session, with only the picks of the questions it still asks (`cardSteps`), each letter one of their options, and its step one of them;
  * undefined for none, one kept for a card that asks something else, or one with nothing left.
  */
 export function keptCardDraft(sessionId: string, card: LedgerCard): CardDraft | undefined {
@@ -241,7 +241,9 @@ export function keptCardDraft(sessionId: string, card: LedgerCard): CardDraft | 
 
   const picks: Record<string, CardPick> = {};
 
-  for (const { question } of cardSteps(card)) {
+  const steps = cardSteps(card, kept.draft);
+
+  for (const { question } of steps) {
     const pick = kept.draft.picks[question.slug] as Partial<CardPick> | undefined;
     const letters = Array.isArray(pick?.letters) ? pick.letters.filter((letter) => question.options.some((option) => option.letter === letter)) : [];
     const other = typeof pick?.other === 'string' ? pick.other : null;
@@ -251,9 +253,11 @@ export function keptCardDraft(sessionId: string, card: LedgerCard): CardDraft | 
     }
   }
 
-  const step = cardSteps(card).some((one) => one.question.slug === kept.draft.step) ? kept.draft.step : null;
+  const step = steps.some((one) => one.question.slug === kept.draft.step) ? kept.draft.step : null;
 
-  return Object.keys(picks).length === 0 && step === null ? undefined : { step, picks };
+  const reopened = steps[0]?.state === 'dismissed';
+
+  return Object.keys(picks).length === 0 && step === null && !reopened ? undefined : { step, picks, ...(reopened ? { reopened } : {}) };
 }
 
 /** Keeps a card's draft for a session, or with null drops it. */

@@ -559,7 +559,7 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, i
   const part = (skipped: boolean) => (text: string, last: boolean): ComponentChild => {
     const markdown = (one: string): ComponentChild => trusted(replyMarkdown(child ? one : withoutSlugs(one), place, item.id), skipped);
 
-    return card === null ? markdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, markdown, last, skipped, asked.card !== null && allClosed(asked.card));
+    return card === null ? markdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, markdown, last, skipped, asked.card !== null && allClosed(asked.card, asked.draft));
   };
   // With Focus mode on, details that follow the primary response draw in the fade's box, opened or not, so opening the reply, or
   // folding the newest once a newer reply comes, moves none of its lines; only the box's height and mask change.
@@ -723,12 +723,13 @@ export function cardNote(state: Pick<TimelineData, 'session'>): string | null {
 function replyCard(key: string, questions: PageQuestions, data: TimelineData, canAnswer: boolean): ReplyCard {
   const card = questions.cards.get(key) ?? null;
   const ui = data.cards.get(key);
+  const draft = ui?.local ?? data.questions?.drafts[key];
 
   return {
     card,
-    draft: ui?.local ?? data.questions?.drafts[key],
+    draft,
     canAnswer,
-    note: card?.questions.some((one) => one.state === 'open') === true ? cardNote(data) : null,
+    note: card !== null && !allClosed(card, draft) ? cardNote(data) : null,
     sending: ui?.sending === true,
     error: ui?.error ?? null,
     // Every card but the one taking dictation draws the same mic, so the live words draw that card alone again.

@@ -6,7 +6,7 @@ import type { ConversationQueries } from '../db/conversation.js';
 import type { Store } from '../db/store.js';
 import type { HarnessSessionView } from '@volant/domain/contract/harness';
 import type { Session, WorkItem } from '@volant/domain/model';
-import { answerMessage, carriedQuestions, cardSteps, currentStep, questionKey, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@volant/shared/conversation/questions';
+import { answerMessage, carriedQuestions, cardSteps, currentStep, picked, questionKey, questionLedger, questionLines, questionsProjection, resolveAnswers, withdrawals } from '@volant/shared/conversation/questions';
 import type { CarriedQuestion, LedgerItem, QuestionLedger } from '@volant/shared/conversation/questions';
 import type { CardDraft, QuestionsView, CardDismissal, CardDraftChange } from '@volant/shared/routes/questionRoutes';
 import { QUESTIONS } from '@volant/shared/routes/pageEvents';
@@ -278,11 +278,11 @@ export class Questions implements HelloPart, ConversationQuestions {
       }
     }
 
-    // A draft of a card with nothing open left is dropped, once no answer to it is still being sent, which could come back not sent.
-    for (const key of [...drafts.keys()]) {
+    // A draft of a card with nothing left to answer is dropped, but one folded back, which tells every page so, once no answer to it is still being sent, which could come back not sent.
+    for (const [key, draft] of [...drafts]) {
       const card = ledger.cards.get(key);
 
-      if (card === undefined || (cardSteps(card).length === 0 && !card.questions.some((one) => one.answer?.sending === true))) {
+      if (card === undefined || (draft.reopened !== false && cardSteps(card, draft).length === 0 && !card.questions.some((one) => one.answer?.sending === true))) {
         drafts.delete(key);
       }
     }
@@ -369,7 +369,12 @@ export class Questions implements HelloPart, ConversationQuestions {
     }
 
     this.#draftsOf(sessionId).set(card, draft);
-    this.#lastCard.set(sessionId, card);
+
+    // A lone letter typed answers open questions only.
+    if (draft.reopened === undefined) {
+      this.#lastCard.set(sessionId, card);
+    }
+
     // A draft changes no count, so the list stays.
     this.changedNow(sessionId, false);
     return { status: 200, body: { done: true } };
@@ -433,8 +438,8 @@ export class Questions implements HelloPart, ConversationQuestions {
   }
 
   /**
-   * The answer message for a card's Send (design § 4): each given answer checked against the questions open now, a blank one as skipped, with the session's dismissals
-   * no answer message has told it yet; why not when a question is no longer open.
+   * The answer message for a card's Send (design § 4): each given answer checked against the questions open or skipped now, a blank one as skipped, with the
+   * session's dismissals no answer message has told it yet; why not when a question no longer takes an answer.
    */
   answerText(sessionId: string, given: ReadonlyArray<{ card: string; slug: string; letters: string[]; other: string }>, via: MessageAnswer['via'] = 'card'): AnswerText | { refused: string } {
     const ledger = this.ledger(sessionId);
@@ -448,7 +453,8 @@ export class Questions implements HelloPart, ConversationQuestions {
         return { refused: 'That question is no longer in the conversation.' };
       }
 
-      if (asked.state !== 'open') {
+      // A skipped question takes a later answer, not another skip.
+      if (asked.state !== 'open' && (asked.state !== 'dismissed' || asked.superseded === true || !picked(one))) {
         return { refused: closedReason(asked.state) };
       }
 
@@ -473,7 +479,8 @@ export class Questions implements HelloPart, ConversationQuestions {
       .flatMap((one) => {
         const asked = ledger.questions.get(questionKey(one.replyId, one.slug));
 
-        return asked === undefined ? [] : [{ asked, one }];
+        // One answered since, or asked again, is not told.
+        return asked?.state !== 'dismissed' || asked.superseded === true || given.some((answer) => `${answer.card}#${answer.slug}` === asked.key) ? [] : [{ asked, one }];
       });
 
     for (const { asked } of dismissals) {

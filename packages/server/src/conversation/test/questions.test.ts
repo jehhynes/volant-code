@@ -409,6 +409,64 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(questions.ledger('s2').open).toEqual([]);
     });
 
+    it('answers skipped questions later, tells no dismissal of one it answers or one asked again, and counts none as waiting while they are open again', async () => {
+      const { service, questions, store, open, body } = setupCards();
+      const mine = open(2);
+      const draft = (opId: string, value: unknown) => cardDraftVia(questions, { pageKey: mine.key, scopeGen: 1, opId, sessionId: 's2', card: 'reply:q1', draft: value });
+
+      for (const slug of ['port-choice', 'keep-route']) await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: `x-${slug}`, sessionId: 's2', card: 'reply:q1', slug });
+
+      const reopened = { step: 'port-choice', picks: { 'port-choice': { letters: ['B'], other: null } }, reopened: true };
+
+      expect((await draft('d-bad', { ...reopened, reopened: 'yes' })).status).toBe(400);
+      expect((await draft('d1', reopened)).status).toBe(200);
+      expect(questions.view('s2')).toMatchObject({ open: 0, oldest: null, drafts: { 'reply:q1': reopened } });
+      // Folded back, every page hears so; opened again, it is sent.
+      await draft('d2', { step: null, picks: {}, reopened: false });
+      expect(questions.view('s2').drafts['reply:q1']).toEqual({ step: null, picks: {}, reopened: false });
+      await draft('d3', reopened);
+
+      expect(await sendVia(service, body(mine.key, { text: undefined, answers: [card({ letters: [] })] }))).toEqual({ status: 409, body: { error: 'That question was dismissed.' } });
+
+      const sent = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
+
+      expect(sent.text).toBe('[answers]\n- port-choice: Which port? → B) 8799\n- keep-route: Keep the old route? → No answer (dismissed)');
+      expect(questions.ledger('s2').cards.get('reply:q1')!.questions.map((one) => one.state)).toEqual(['answered', 'dismissed']);
+      expect(questions.view('s2').drafts['reply:q1']).toEqual(reopened);
+
+      // Not sent: the draft is still there and the question skipped; sent, the draft goes.
+      store.conversations.updateMessage(sent.id, { delivery: 'not-sent' });
+      store.conversations.unreportDismissals('s2', sent.id);
+      expect(questions.view('s2').drafts['reply:q1']).toEqual(reopened);
+      expect(questions.ledger('s2').cards.get('reply:q1')!.questions.map((one) => one.state)).toEqual(['dismissed', 'dismissed']);
+      const again = messageOf(await sendVia(service, body(mine.key, { opId: 'op-2', text: undefined, answers: [card()] })));
+
+      store.conversations.updateMessage(again.id, { delivery: 'sent' });
+      expect(questions.view('s2').drafts['reply:q1']).toBeUndefined();
+    });
+
+    it('tells no dismissal of a question the session asked again, and answers no skipped one it asked again', async () => {
+      const { service, questions, store, open, body } = setupCards();
+      const mine = open(2);
+
+      await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'port-choice' });
+      ask(store, 'q2', '1. Which port now? {#port-choice}\n   - A) 1\n   - B) 2');
+      expect(await sendVia(service, body(mine.key, { text: undefined, answers: [card()] }))).toEqual({ status: 409, body: { error: 'That question was dismissed.' } });
+      expect(messageOf(await sendVia(service, body(mine.key, { opId: 'op-2', text: undefined, answers: [card({ card: 'reply:q2', letters: ['A'] })] }))).text).toBe('[answers]\n- port-choice: Which port now? → A) 1');
+    });
+
+    it('keeps a lone typed letter for the open card worked in last while a skipped card is open again', async () => {
+      const { questions, store, open } = setupCards();
+      const mine = open(2);
+
+      for (const slug of ['port-choice', 'keep-route']) await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: `x-${slug}`, sessionId: 's2', card: 'reply:q1', slug });
+      ask(store, 'q2', '1. Which color? {#color-choice}\n   - A) Red\n   - B) Blue');
+      ask(store, 'q3', '1. Which size? {#size-choice}\n   - A) Big\n   - B) Small');
+      await cardDraftVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q3', draft: { step: 'size-choice', picks: {} } });
+      await cardDraftVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'd2', sessionId: 's2', card: 'reply:q1', draft: { step: null, picks: {}, reopened: true } });
+      expect(questions.currentQuestion('s2')).toMatchObject({ card: 'reply:q3', slug: 'size-choice' });
+    });
+
     it('refuses answers to a question no longer open, a malformed answer, and a command with answers', async () => {
       const { service, questions, store, open, body, view } = setupCards();
       const mine = open(2);

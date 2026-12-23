@@ -574,6 +574,76 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('answers skipped questions later: Answer opens them, Close folds them back, and Send posts those answered', async () => {
+    const { page, source } = start();
+    const asked = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove';
+    const skip = message('m3', 3, { text: '[answers]', answers: ['port-choice', 'keep-route'].map((slug) => ({ replyId: 'r1', slug, letters: [], other: '', via: 'card' as const, dismissed: true })) });
+    const items = [reply('r1', 2, { opening: asked }), skip];
+    const drafts = () => posts.filter((post) => post.url.endsWith('/card-draft')).map((post) => post.body['draft']);
+    const closed = () => [root.querySelector('.question-card'), root.querySelector('.closed-questions > summary')?.textContent];
+    const shows = (draft: CardDraft, given = items) => emitQuestions(source, questionsOf(given, { drafts: { 'reply:r1': draft } }));
+
+    await hello(source, { items, questions: questionsOf(items) });
+    expect(closed()).toEqual([null, '2 questions skipped']);
+    await click('.qc-reopen');
+    expect(root.querySelectorAll('.qc-tab')).toHaveLength(2);
+    expect(drafts()).toEqual([{ step: null, picks: {}, reopened: true }]);
+    expect(root.querySelector<HTMLElement>('#composer .question-waiting')?.hidden ?? true).toBe(true);
+    await click('.qc-dismiss');
+    expect(closed()).toEqual([null, '2 questions skipped']);
+    expect(drafts().at(-1)).toEqual({ step: null, picks: {}, reopened: false });
+    await shows({ step: null, picks: {}, reopened: false });
+
+    // Opened again on another page, it opens here, and folded back there, it folds here and is not opened again from this device's copy.
+    await shows({ step: 'keep-route', picks: {}, reopened: true });
+    expect(root.querySelector('.question-card')!.getAttribute('data-step')).toBe('keep-route');
+    await shows({ step: null, picks: {}, reopened: false });
+    expect(closed()).toEqual([null, '2 questions skipped']);
+    expect(drafts()).toHaveLength(2);
+
+    await click('.qc-reopen');
+    await click('.qc-option[data-letter="B"]');
+    const draft = { step: 'keep-route', picks: { 'port-choice': { letters: ['B'], other: null } }, reopened: true };
+
+    expect(drafts().at(-1)).toEqual(draft);
+    await shows(draft);
+    // A restarted server holds no draft: this device gives it back, and the card stays open.
+    const before = drafts().length;
+
+    await emitQuestions(source, questionsOf(items));
+    expect(drafts().slice(before)).toEqual([draft]);
+    await shows(draft);
+
+    const sent = { replyId: 'r1', slug: 'port-choice', letters: ['B'], other: '', via: 'card' as const };
+    const text = '[answers]\n- port-choice: Which port? → B) 2';
+
+    answers['/send'] = { status: 200, body: { message: message('m4', 4, { text, delivery: 'open' }) } };
+    await click('.qc-send');
+    expect(posts.find((post) => post.url.endsWith('/send'))?.body['answers']).toEqual([{ card: 'reply:r1', slug: 'port-choice', letters: ['B'], other: '' }]);
+    expect(closed()).toEqual([null, '2 questions closed · 1 answered, 1 skipped']);
+
+    // Not sent, it is open again with its pick; sent, it folds, and Answer offers the one still skipped.
+    const sending = [...items, message('m4', 4, { text, delivery: 'open', answers: [sent] })];
+
+    source.emit('message', { message: sending[2] });
+    await shows(draft, sending);
+    expect([...closed(), root.querySelector('.qc-reopen')]).toEqual([null, '2 questions closed · 1 answered, 1 skipped', null]);
+    source.emit('message', { message: { ...sending[2], delivery: 'not-sent', error: 'The session ended.' } });
+    await shows(draft);
+    await click('.qc-tab[data-slug="port-choice"]');
+    expect(root.querySelector('.qc-option[data-letter="B"]')!.getAttribute('aria-checked')).toBe('true');
+    await shows({ ...draft, step: 'port-choice' });
+    // Sent, the server drops the draft; if the transcript then never shows the message, the question is skipped again, to answer afresh.
+    source.emit('message', { message: { ...sending[2], delivery: 'sent' } });
+    await emitQuestions(source, questionsOf([...items, message('m4', 4, { text, answers: [sent] })]));
+    expect(closed()).toEqual([null, '2 questions closed · 1 answered, 1 skipped']);
+    source.emit('message', { message: { ...sending[2], delivery: 'unconfirmed' } });
+    await emitQuestions(source, questionsOf([...items, message('m4', 4, { text, delivery: 'unconfirmed', answers: [sent] })]));
+    expect(closed()).toEqual([null, '2 questions skipped']);
+    expect(root.querySelector('.qc-reopen')).not.toBeNull();
+    page.close();
+  });
+
   it('stays on a question that takes several options while they are picked', async () => {
     const { source } = start();
     const asked = '1. Which checks? Select all that apply. {#commit-checks}\n   - A) Unit\n   - B) Lint\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove';
