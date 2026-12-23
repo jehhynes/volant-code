@@ -1,0 +1,68 @@
+# Packs the npm package once, on Linux, since npm on Windows drops the execute bit of node-pty's spawn-helper, then installs it with npx, updates it
+# and uninstalls it on each system (tools/check-package.mjs). release.yml publishes the very file this checked.
+name: Package
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      # An older version for the check to update from, then the version asked for.
+      - run: |
+          mkdir packages-out
+          npm run package -- 0.0.1
+          npm pack ./dist/npm --pack-destination packages-out
+          node tools/pack.mjs "$VERSION"
+          npm pack ./dist/npm --pack-destination packages-out
+          tar -tvzf "packages-out/volant-code-$VERSION.tgz" | grep spawn-helper | awk '{ print $1; if ($1 !~ /x/) bad = 1 } END { exit bad || NR != 2 }'
+        env:
+          VERSION: ${{ inputs.version }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-packages
+          path: packages-out
+
+  check:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [24, 26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-packages
+          path: packages-out
+      # A runner has no login session, whose systemd user instance runs the supervisor's unit.
+      - if: runner.os == 'Linux'
+        run: |
+          sudo loginctl enable-linger "$USER"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+      - run: node tools/check-package.mjs packages-out/volant-code-0.0.1.tgz "packages-out/volant-code-$VERSION.tgz"
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
