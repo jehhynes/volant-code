@@ -116,6 +116,9 @@ describe('the installable page', () => {
   it("leaves a reply's copy button out on a touch screen, where the text is copied as the system does, and keeps a code block's", () => {
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n(  (?:\/\*| {3})[^\n]*\n)*  \.code-block > \.copy \{ opacity: 1; align-items: center; justify-content: center; \}\n/);
+    // Its frame draws the box around the code and the button beside it, so the button is never outside the box or over the code.
+    expect(css).toMatch(/\n  \.body \.code-block \{ display: flex;[^}]*background: var\(--vc-code-block\);/);
+    expect(css).toMatch(/\n  \.body \.code-block > pre \{[^}]*min-width: 0;[^}]*background: none;/);
     expect(css).toMatch(/\n\.code-block > \.copy \{[^}]*min-width: var\(--vc-target, auto\); min-height: var\(--vc-target, auto\);/);
     expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\n(  (?:\/\*| {3})[^\n]*\n)*  \.meta \.copy \{ display: none; \}\n/);
     // A code block's Copy shows on hover; a meta line's shows with its line.

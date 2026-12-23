@@ -107,7 +107,7 @@
 .reply .body p.pictures > .picture.broken { align-self: center; }
 .code-block { position: relative;
   & > .copy { position: absolute; top: 4px; right: 4px; background: var(--vc-content); min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
-    @media (hover: none), (pointer: coarse) { position: static; flex: none; order: 1; margin-top: calc(var(--vc-space) * 2); background: transparent; }
+    @media (hover: none), (pointer: coarse) { position: static; flex: none; order: 1; background: transparent; }
   }
 }
 .copy { display: inline-flex; padding: var(--vc-space); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; opacity: 0; }
@@ -126,11 +126,13 @@
 .markdown-alert-warning { --vc-alert: var(--vc-alert-warning); }
 .markdown-alert-caution { --vc-alert: var(--vc-alert-caution); }
 @media (hover: none), (pointer: coarse) {
-  /* On a touch screen a code block's copy button always shows, beside the code rather than over its first lines; the code scrolls in its own
-     box left of it. */
+  /* On a touch screen a code block's copy button always shows, inside the block's box at its top right; the code scrolls left of it, never under
+     it, so the frame draws the box in the code's place. */
   .code-block > .copy { opacity: 1; align-items: center; justify-content: center; }
-  .code-block { display: flex; align-items: flex-start; gap: var(--vc-space);
-    & > pre { flex: 1 1 auto; min-width: 0; }
+  /* A reply's first line of code is level with the button; a document's padding already makes it so. */
+  .code-block > pre { padding-block: calc(var(--vc-space) * 3); }
+  .body .code-block { display: flex; align-items: flex-start; margin: calc(var(--vc-space) * 2) 0; border-radius: var(--vc-radius-control); background: var(--vc-code-block);
+    & > pre { flex: 1 1 auto; min-width: 0; margin: 0; border: none; background: none; }
   }
-  .md-doc .code-block > .copy { margin-top: 1em; }
+  .body.md-doc .code-block { margin: 1em 0; border: 1px solid var(--vc-border); border-radius: calc(var(--vc-roundness) * 1.5); background: var(--vc-content); }
 }
