@@ -225,7 +225,8 @@ function AgentLine({ item, scope, open, stamped: shown }: { item: MessageView | 
 /**
  * A note: one muted line, cut with an ellipsis where it does not fit. A note that is cut, or that has more lines, which its line ends with an
  * ellipsis for, is a fold of its own line: a click, a tap, Enter or Space shows the whole text in its place, wrapped, and another closes it.
- * A note that fits is plain text.
+ * A note that fits is plain text. One that starts with a Markdown heading, as the output of a slash command such as `/context` does, opens to
+ * the rest drawn as Markdown under that heading's line.
  */
 function Note({ item, open }: { item: ReplyView; open: boolean }) {
   const li = useRef<HTMLLIElement>(null);
@@ -235,8 +236,11 @@ function Note({ item, open }: { item: ReplyView; open: boolean }) {
 
   useLayoutEffect(() => setOpened(open), [open]);
   const text = item.opening.trim();
-  const [first = '', ...rest] = text.split(/\r?\n/);
+  const [head = '', ...rest] = text.split(/\r?\n/);
   const more = rest.some((line) => line.trim() !== '');
+  const heading = /^#{1,6}\s+(.+)$/.exec(head)?.[1];
+  const first = heading ?? head;
+  const document = heading !== undefined && more;
   // Measures whether the closed line is cut, on each render, resize and close; an open note wraps, so it keeps what was measured closed.
   const measure = useRef((): void => undefined);
 
@@ -262,7 +266,7 @@ function Note({ item, open }: { item: ReplyView; open: boolean }) {
   const closed = (
     <span class="note-closed">
       {first.trim()}
-      {more ? ' …' : ''}
+      {more && !(document && opened) ? ' …' : ''}
     </span>
   );
 
@@ -270,7 +274,7 @@ function Note({ item, open }: { item: ReplyView; open: boolean }) {
     <li ref={li} class="note" data-id={item.id}>
       {cut || more || opened ? (
         <details
-          class="note-fold"
+          class={document ? 'note-fold note-document' : 'note-fold'}
           data-fold={`note:${item.id}`}
           open={opened}
           onToggle={(event) => {
@@ -281,9 +285,10 @@ function Note({ item, open }: { item: ReplyView; open: boolean }) {
           <summary>
             <span class="note-text">
               {closed}
-              <span class="note-whole">{text}</span>
+              {document ? null : <span class="note-whole">{text}</span>}
             </span>
           </summary>
+          {document ? <MarkdownBody class="body note-body">{trusted(replyMarkdown(rest.join('\n'), null, item.id))}</MarkdownBody> : null}
         </details>
       ) : (
         <span class="note-text">{closed}</span>

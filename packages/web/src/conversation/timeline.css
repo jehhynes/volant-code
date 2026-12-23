@@ -103,7 +103,8 @@
   &.folded > .body { cursor: pointer; }
 }
 /* A note: one line cut with an ellipsis (timeline.tsx Note). A cut one, or one with more lines, is a fold of that line, with no chevron, since it
-   opens no text under it: a click shows the whole text in its place, wrapped. */
+   opens no text under it: a click shows the whole text in its place, wrapped. One that starts with a Markdown heading (.note-document) keeps that
+   line and opens to the rest as Markdown under it. */
 .note { color: var(--vc-muted); font-size: var(--vc-em-detail);
   & .note-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & .note-whole { display: none; }
@@ -115,6 +116,11 @@
   & > .note-fold[open] .note-text { white-space: pre-wrap; overflow-wrap: anywhere;
     & > .note-closed { display: none; }
     & > .note-whole { display: inline; }
+  }
+  & > .note-document[open] .note-text > .note-closed { display: inline; color: var(--vc-foreground); }
+  & .note-body { margin: var(--vc-gap-tight) 0 var(--vc-space); color: var(--vc-foreground);
+    & > :first-child { margin-top: 0; }
+    & > :last-child { margin-bottom: 0; }
   }
 }
 /* Work between agents, a message from another session or a note that this one started, messaged or stopped one (timeline.tsx AgentLine): one

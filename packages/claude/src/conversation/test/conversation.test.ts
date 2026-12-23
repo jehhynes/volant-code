@@ -762,6 +762,29 @@ it('confirms messages typed as one by their shared line, each in order with its 
     expect(notes()).toEqual(expected);
   });
 
+  it("shows a slash command's output under it, and none for empty output or a command whose output is a user line", () => {
+    const { conversation, path, append, items } = setup();
+    const output = (uuid: string, content: string) => JSON.stringify({ type: 'system', subtype: 'local_command', level: 'info', uuid, timestamp: iso(T0 + 5), content });
+
+    // A run of Claude Code 2.1.356, scrubbed.
+    append(...readFileSync(join(fixtures, 'transcripts', 'slash-output.jsonl'), 'utf8').trimEnd().split('\n'));
+    append(
+      output('o1', '<local-command-stdout></local-command-stdout>'),
+      output('o2', '<command-name>/resume</command-name>'),
+      output('o3', '<local-command-stderr>\u001b[2mError during compaction\u001b[22m</local-command-stderr>'),
+      user('m1', T0, '<local-command-stdout>Set model to `claude-opus-5-6`</local-command-stdout>'),
+    );
+    conversation.readTranscript(fileOf(path));
+
+    expect(items().map((item) => (item.type === 'message' ? item.text : `${item.kind}: ${item.opening}`))).toEqual([
+      '/context',
+      expect.stringMatching(/^note: ## Context Usage\n[\s\S]*\| System prompt \| 3\.3k \| 0\.8% \|/),
+      '/usage',
+      expect.stringMatching(/^note: You are currently using your subscription[\s\S]*Current week/),
+      'note: Error during compaction',
+    ]);
+  });
+
   it('notes each compaction once, with what started it and the sizes its line has', () => {
     const { store, conversation, path, append, items } = setup();
     const boundary = (uuid: string, compactMetadata?: object, more = {}) => JSON.stringify({ type: 'system', subtype: 'compact_boundary', content: 'Conversation compacted', uuid, timestamp: iso(T0 + 5), compactMetadata, ...more });

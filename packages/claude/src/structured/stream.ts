@@ -48,7 +48,7 @@ export const STREAM_IGNORED: Ignored = {
   'system/hook_progress': 'Hook progress, which the conversation does not show.',
   'system/hook_response': 'Not shown yet: a hook’s failure.',
   'system/thinking_tokens': 'An estimate the page does not show.',
-  'system/local_command_output': 'Not shown yet: a slash command’s output.',
+  'system/local_command_output': 'The conversation notes a slash command’s output from the transcript’s copy.',
   'system/files_persisted': 'File bookkeeping.',
   'system/elicitation_complete': 'Follows an elicitation, which Volant Code answers as unsupported.',
   tool_progress: 'Tool detail, which the conversation does not show.',

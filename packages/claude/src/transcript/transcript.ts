@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'node:util';
 import { stripMessageTags } from '@volant/shared/conversation/messageTags';
 import type { SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { TranscriptLine } from './file.js';
@@ -259,11 +260,13 @@ const NOT_CHECKED = /^This code was NOT run\. Auto mode could not check it(?:, b
 
 /** The longest note a line's text makes. */
 const NOTE_CHARS = 300;
+/** The longest slash command output a note shows, more than `/context` and `/usage` print. */
+const OUTPUT_CHARS = 10_000;
 
 /**
  * The note a main-thread line makes: Claude Code's retry after an API error (`system` `api_error`), an API error that ended a turn other than
  * a rate limit, which the session's limit shows (`isApiErrorMessage`), a warning (`system` `informational` at level `warning`), a
- * compaction, or a call auto mode refused; null for any other line.
+ * compaction, a slash command's output (`system` `local_command`), or a call auto mode refused; null for any other line.
  */
 function noteOf(raw: Json, message: Json | null): LineNote | null {
   if (raw['type'] === 'system' && raw['subtype'] === 'api_error') {
@@ -285,6 +288,13 @@ function noteOf(raw: Json, message: Json | null): LineNote | null {
 
   if (raw['type'] === 'system' && raw['subtype'] === 'compact_boundary') {
     return { text: compactionNote(isObject(raw['compactMetadata']) ? raw['compactMetadata'] : {}) };
+  }
+
+  if (raw['type'] === 'system' && raw['subtype'] === 'local_command' && typeof raw['content'] === 'string') {
+    const output = /^\s*<local-command-(stdout|stderr)>([\s\S]*)<\/local-command-\1>\s*$/.exec(raw['content'])?.[2];
+    const text = stripVTControlCharacters(output ?? '').trim();
+
+    return text === '' ? null : { text: text.slice(0, OUTPUT_CHARS) };
   }
 
   return raw['type'] === 'user' ? refusalNote(raw['toolDenialKind'], message) : null;
