@@ -174,8 +174,8 @@ function ClosedQuestions({ questions }: { questions: readonly LedgerQuestion[] }
   return (
     <details class="fold closed-questions">
       <summary>
-        <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
         <span>{closedLabel(questions)}</span>
+        <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
       </summary>
       <ul class="closed-list">
         {questions.map((one) => (

@@ -184,8 +184,8 @@ describe('the conversation column', () => {
       expect(await tops(), selector).toEqual(before);
     }
 
-    // An update's Copy shows as a reply's does, also when the keyboard reaches it.
-    const copy = page.locator('.turn-chapters > .reply.aside').first().locator('.copy');
+    // Copy shows when the keyboard reaches it too.
+    const copy = page.locator('.timeline > .reply').first().locator('.meta .copy');
 
     await page.mouse.move(0, 0);
     expect(await copy.evaluate((button) => getComputedStyle(button.closest('.meta-marks')!).opacity)).toBe('0');
@@ -203,7 +203,7 @@ describe('the conversation column', () => {
       const item = (id: string, ord: number, text: string, extra: Record<string, unknown> = {}) => ({ type: 'reply', id, sessionId: 's', at: at + ord, ord: 900 + ord, provisional: false, kind: 'reply', answers: null, opening: text, withdrawn: false, unread: false, primaryResponse: null, ...extra });
       const said = (id: string, ord: number, text: string) => ({ type: 'message', id, sessionId: 's', workItemId: 1, at: at + ord, ord: 900 + ord, provisional: false, withdrawn: false, origin: 'typed', text, delivery: 'sent', error: null });
       const heads = (id: string, ord: number, marker: unknown) => ({ id: `chapter:${id}`, marker, count: 0, from: at + ord, to: at + ord });
-      const turn = (id: string, ord: number, chapters: unknown[], finalReplyId: string | null, finished: boolean) => ({ id, messageId: id, chapters, totals: { updates: chapters.length, stages: 0, calls: 0, from: at + ord, to: at + ord + 1 }, finished, finalReplyId, live: finished ? 0 : chapters.length });
+      const turn = (id: string, ord: number, chapters: unknown[], finalReplyId: string | null, finished: boolean) => ({ id, messageId: id, chapters, totals: { updates: chapters.length, calls: 0, from: at + ord, to: at + ord + 1 }, finished, finalReplyId, live: finished ? 0 : chapters.length });
       const text = 'Reading the export module and its tests, to see where the date column is built. '.repeat(6);
       // Taller than the pane, so a reader at its top is not at the conversation's end.
       const final = Array.from({ length: 12 }, () => text).join('\n\n');
@@ -243,6 +243,8 @@ describe('the conversation column', () => {
         before = now;
       }
 
+      // A stage reads as the replies beside it do.
+      expect(before['chapter:sx']!.split(' ').slice(1)).toEqual(before['w2']!.split(' ').slice(1));
       expect(Object.keys(before).slice(-7)).toEqual(['n1', 'w1', 'chapter:sx', 'w2', 'n2', 'w3', 'w4']);
 
       const row = page.locator(`.timeline li[data-id="${read === 'final' ? 'w4' : 'w3'}"]`);
@@ -579,34 +581,33 @@ describe('the conversation column', () => {
     }
   });
 
-  it('starts each fold\'s chevron and the turn\'s row at the column\'s left edge, the label after the chevron and an opened session message under its label', async () => {
+  it('starts each fold\'s label and the turn\'s row at the column\'s left edge, the chevron after the label and an opened session message under its sender', async () => {
     const page = await open(1280, 900, '?end=activity');
     const [box] = await edges(page, '#composer .composer');
 
-    // The chevron is the mark at the edge; the label follows it.
     for (const fold of ['.from-fold', '.questions-fold']) {
       const marks = await edges(page, `${fold} > summary > .fold-chevron`);
-      // The label is the summary's first text: the sender's line, or "1 question — answer below".
-      const labels = await edges(page, `${fold} > summary`, true);
+      // What the line starts with: the message's icon, or "1 question — answer below".
+      const labels = await edges(page, fold === '.from-fold' ? '.from-fold > summary > .from-icon' : `${fold} > summary`, fold !== '.from-fold');
 
       expect(marks.length, fold).toBeGreaterThan(0);
       expect(labels, fold).toHaveLength(marks.length);
-      expect(new Set(marks.map((one) => one.left)), fold).toEqual(new Set([box!.left]));
-      expect(labels.filter((label, index) => label.left >= marks[index]!.right && label.left - marks[index]!.right < 40), fold).toHaveLength(marks.length);
+      expect(new Set(labels.map((one) => one.left)), fold).toEqual(new Set([box!.left]));
+      expect(marks.every((mark, index) => mark.left >= labels[index]!.right && mark.right <= box!.right), fold).toBe(true);
     }
 
     expect((await edges(page, '.earlier-items > .codicon'))[0]!.left).toBe(box!.left);
     expect((await edges(page, '.working > :first-child'))[0]!.left).toBe(box!.left);
-    // Closed, the chevron points right; opened, down, and the text and its actions start under the sender's icon.
+    // Closed, the chevron points right; opened, down, and the text and its actions start under the sender's name.
     const turned = () => page.locator('.from-fold > summary > .fold-chevron').first().evaluate((chevron) => getComputedStyle(chevron).transform);
 
     expect(await turned()).toBe('none');
     await page.locator('.from-fold > summary .from-gist').first().click();
     // The chevron turns in a transition, which a slow runner may still be in after a fixed wait.
     await expect.poll(turned).toBe('matrix(0, 1, -1, 0, 0, 0)');
-    const [icon] = await edges(page, '.from-fold[open] > summary > .from-icon');
+    const [name] = await edges(page, '.from-fold[open] > summary > .from-who', true);
 
-    expect((await edges(page, '.from-fold[open] .from-text', true))[0]!.left).toBe(icon!.left);
+    expect((await edges(page, '.from-fold[open] .from-text', true))[0]!.left).toBe(name!.left);
     expect(await page.locator('.from-fold[open] .from-body').first().evaluate((body) => getComputedStyle(body).borderLeftWidth)).toBe('0px');
     expect(await page.locator('.from-fold[open] .from-actions .copy').first().evaluate((copy) => [copy.checkVisibility({ opacityProperty: true, visibilityProperty: true }), getComputedStyle(copy).opacity])).toEqual([true, '1']);
     await page.context().close();
@@ -621,16 +622,16 @@ describe('the conversation column', () => {
       const first = page.locator('.turn-fold').first();
 
       // Each finished turn is one line right after its message, its final reply after it; Focus mode closes it, off opens it.
-      expect(await lines(), fold).toEqual(['Worked for 10m · 9 updates · 1 stage · 61 tool calls', 'Worked for 3s · 1 agent message', 'Worked for 4m · 4 updates · 22 tool calls']);
+      expect(await lines(), fold).toEqual(['Worked for 10m · 10 updates · 61 tool calls', 'Worked for 3s · 1 agent message', 'Worked for 4m · 4 updates · 22 tool calls']);
       expect(await page.locator('.timeline > .turn').first().evaluate((turn) => [turn.previousElementSibling!.className, turn.nextElementSibling!.matches('.reply:not(.aside)')]), fold).toEqual(['message', true]);
       expect(await first.evaluate((details: HTMLDetailsElement) => details.open), fold).toBe(fold !== '');
-      // The line is a fold as the others: its chevron at the column's left edge, then its label.
+      // The line is a fold as the others: its label at the column's left edge, then its chevron.
       const [mark] = await edges(page, '.turn-fold > summary > .fold-chevron');
       const [label] = await edges(page, '.turn-fold > summary > .turn-label', true);
 
-      expect(mark!.left, fold).toBe(box!.left);
-      expect(label!.left, fold).toBeGreaterThanOrEqual(mark!.right);
-      // Hovering the line moves nothing; opened, it lists its chapters under its label, ending at the column's right edge, every calls line closed.
+      expect(label!.left, fold).toBe(box!.left);
+      expect(mark!.left, fold).toBeGreaterThanOrEqual(label!.right);
+      // Hovering the line moves nothing; opened, it lists its chapters at the same edge, ending at the column's right edge, every calls line closed.
       const before = await tops();
 
       await page.locator('.turn-fold > summary').first().hover();
@@ -644,6 +645,21 @@ describe('the conversation column', () => {
       expect(new Set(inside.map((one) => one.left)), fold).toEqual(new Set([label!.left]));
       expect(new Set((await edges(page, '.turn-fold[data-fold="turn:m1"] .turn-chapters > li')).map((one) => one.right)), fold).toEqual(new Set([box!.right]));
       expect(await first.locator('.turn-chapters > li').evaluateAll((rows) => rows.slice(0, 6).map((row) => (row.classList.contains('chapter-calls') ? row.querySelector('summary')!.textContent : row.className))), fold).toEqual(['Start · 4 tool calls · 2m', 'reply aside', '3 tool calls · 2m', 'reply aside', '4 tool calls · 2m', 'stage-line']);
+      // A calls line sits 6 px under its update, 10 px before the next chapter, and the final reply 12 px under the turn.
+      const gaps = await first.evaluate((details) => {
+        const box = (one: Element) => one.getBoundingClientRect();
+        const rows = [...details.querySelectorAll('.turn-chapters > li')];
+        const above = (row: Element) => Math.round(box(row.firstElementChild!).top - box(row.previousElementSibling!).bottom);
+        const turn = details.closest('.turn')!;
+
+        return { calls: rows.slice(1).filter((row) => row.matches('.chapter-calls')).map(above), chapters: rows.slice(1).filter((row) => !row.matches('.chapter-calls')).map(above), reply: Math.round(box(turn.nextElementSibling!.firstElementChild!).top - box(details).bottom) };
+      });
+
+      // An update's text adds up to 2 px of its own.
+      expect(gaps.calls.every((gap) => gap >= 6 && gap <= 8), `${fold} calls ${gaps.calls.join()}`).toBe(true);
+      expect(gaps.chapters.every((gap) => gap >= 10 && gap <= 12), `${fold} chapters ${gaps.chapters.join()}`).toBe(true);
+      expect(gaps.reply, fold).toBeGreaterThanOrEqual(12);
+      expect(gaps.reply, fold).toBeLessThanOrEqual(14);
       // A calls line opens to its newest 20 calls, one line each, a long one cut with an ellipsis, then Show 5 earlier reads the rest.
       await first.locator('.calls-fold > summary').first().click();
       await expect.poll(() => first.locator('.call').count()).toBe(20);
@@ -657,13 +673,13 @@ describe('the conversation column', () => {
     }
   });
 
-  it("shows each item's time at the column's right edge right under it while hovered, its Copy at the left, in and out of an open turn, moving nothing", async () => {
+  it("shows each item's time at the column's right edge right under it while hovered, its Copy at the left, moving nothing, and none in an open turn", async () => {
     const page = await open(1280, 900, '?updates=1&end=idle&fold=0');
     const [box] = await edges(page, '#composer .composer');
     const tops = () => page.evaluate(() => [...document.querySelectorAll('.timeline > li, .turn-chapters > li')].map((row) => Math.round(row.getBoundingClientRect().top + document.querySelector('.scroll')!.scrollTop)));
     const before = await tops();
 
-    for (const [row, text] of [['.turn-chapters > li.aside', '.body'], ['.turn-chapters > li.stage-line', '.stage-text'], ['.timeline > .reply:not(.aside)', '.body'], ['.timeline > .message', '.box']] as const) {
+    for (const [row, text] of [['.timeline > .reply:not(.aside)', '.body'], ['.timeline > .message', '.box']] as const) {
       const item = page.locator(row).first();
 
       await item.locator(text).first().hover();
@@ -675,14 +691,24 @@ describe('the conversation column', () => {
         return { visible: one.querySelector('.meta > time')!.checkVisibility({ visibilityProperty: true, opacityProperty: true }), right: Math.round(time.right), under: time.top >= above.bottom - 1 && time.top - above.bottom <= 8, copyLeft: copy === undefined ? null : Math.round(copy.left - above.left) };
       }, text);
 
-      expect(placed, row).toEqual({ visible: true, right: box!.right, under: true, copyLeft: row.endsWith('.message') || row.endsWith('.stage-line') ? null : 0 });
+      expect(placed, row).toEqual({ visible: true, right: box!.right, under: true, copyLeft: row.endsWith('.message') ? null : 0 });
       expect(await tops(), row).toEqual(before);
     }
+    expect(await page.locator('.turn-chapters .meta').count()).toBe(0);
 
     await page.context().close();
   });
 
-  it('spaces items 12 px apart, 6 px before a reply, 24 px before the operator\'s message and a divider, 8 px between our messages and 2 px within a run', async () => {
+  it('draws a line between agents in an opened turn as large as one outside it', async () => {
+    const page = await open(1280, 900, '?end=idle&calm=1&long=1');
+
+    for (const line of await page.locator('.timeline > .turn > .calls-fold > summary').all()) await line.click();
+    await expect.poll(() => page.locator('.agent-lines .from-line').count()).toBeGreaterThan(0);
+    expect(new Set(await page.locator('.from-line').evaluateAll((all) => all.map((line) => getComputedStyle(line).fontSize))).size).toBe(1);
+    await page.context().close();
+  });
+
+  it('spaces items 12 px apart, 6 px before a reply that follows no turn, 24 px before the operator\'s message and a divider, 8 px between our messages and 2 px within a run', async () => {
     const page = await open(1280, 900, '?updates=1&tail=2');
     // The gap between two items as drawn: from the end of what the one above draws to the start of what this one draws.
     const gaps = await page.evaluate(() => {
@@ -692,7 +718,7 @@ describe('the conversation column', () => {
         const own = item.getBoundingClientRect();
 
         // An item that is only text, as a divider or a note, draws its own content box.
-        return boxes.length === 0 || ['day', 'continued', 'note'].some((name) => item.classList.contains(name)) ? { top: own.top + parseFloat(getComputedStyle(item).paddingTop), bottom: own.bottom } : { top: Math.min(...boxes.map((box) => box.top)), bottom: own.bottom };
+        return boxes.length === 0 || ['day', 'continued', 'note'].some((name) => item.classList.contains(name)) ? { top: own.top + parseFloat(getComputedStyle(item).paddingTop), bottom: own.bottom } : { top: Math.min(...boxes.map((box) => box.top)), bottom: own.bottom - parseFloat(getComputedStyle(item).paddingBottom) };
       };
 
       return [...new Set([...document.querySelectorAll('.timeline > li')].map((item) => `${kind(item.previousElementSibling)} > ${kind(item)}: ${item.previousElementSibling === null ? Math.round(parseFloat(getComputedStyle(item).paddingTop)) : Math.round(drawn(item).top - drawn(item.previousElementSibling).bottom)}`))].sort();
@@ -704,7 +730,7 @@ describe('the conversation column', () => {
 
     expect(gaps.length).toBeGreaterThan(8);
     for (const pair of gaps) {
-      expect(within(pair, pair.startsWith('start >') ? 0 : pair.startsWith('message > message') ? 8 : wide(pair) ? 24 : tight(pair) ? 2 : /> reply: /.test(pair) ? 6 : 12), pair).toBe(true);
+      expect(within(pair, pair.startsWith('start >') ? 0 : pair.startsWith('message > message') ? 8 : wide(pair) ? 24 : tight(pair) ? 2 : /^turn > reply: /.test(pair) ? 12 : /> reply: /.test(pair) ? 6 : 12), pair).toBe(true);
     }
 
     expect(gaps.filter(tight).length).toBeGreaterThan(0);

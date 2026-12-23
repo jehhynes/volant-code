@@ -83,13 +83,13 @@ const chaptersOf = (message: { id: string; at: number }, updates: Array<{ id: st
 const turnOf = (message: { id: string; at: number }, updates: Array<{ id: string; at: number }>, final: { id: string; at: number } | null, stage: boolean) => {
   const chapters = chaptersOf(message, updates, stage);
 
-  return { id: message.id, messageId: message.id, chapters, totals: { updates: updates.length, stages: stage ? 1 : 0, calls: chapters.reduce((sum, one) => sum + one.count, 0), from: message.at, to: (final ?? updates.at(-1) ?? message).at }, finished: final !== null || end === 'idle', finalReplyId: final?.id ?? null };
+  return { id: message.id, messageId: message.id, chapters, totals: { updates: updates.length + (stage ? 1 : 0), calls: chapters.reduce((sum, one) => sum + one.count, 0), from: message.at, to: (final ?? updates.at(-1) ?? message).at }, finished: final !== null || end === 'idle', finalReplyId: final?.id ?? null };
 };
 // Every later message its harness received starts a turn of its own, with no calls.
 const later = (items as Array<{ type: string; id: string; at: number; delivery?: string; ord: number }>).filter((item) => item.type === 'message' && item.delivery === 'sent' && item.ord > (r1 as unknown as { ord: number }).ord && !(tail.length > 0 && item.id === lastMessage.id));
 const turns = [
   turnOf(asked, firstUpdates, r1, true),
-  ...later.map((message) => ({ id: message.id, messageId: message.id, chapters: [], totals: { updates: 0, stages: 0, calls: 0, from: message.at, to: message.at + 3_000 }, finished: true, finalReplyId: null })),
+  ...later.map((message) => ({ id: message.id, messageId: message.id, chapters: [], totals: { updates: 0, calls: 0, from: message.at, to: message.at + 3_000 }, finished: true, finalReplyId: null })),
   ...(tail.length === 0 ? [] : [turnOf(lastMessage, tail, null, false)]),
 ];
 const CALLS = Array.from({ length: 25 }, (_, at) => (at === 24 ? `Bash: npx vitest run ${'packages/export/src/dates/test/'.repeat(4)}dates.test.ts --reporter verbose` : `Read: src/export/file${at}.ts`));

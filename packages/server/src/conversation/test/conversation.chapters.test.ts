@@ -135,7 +135,7 @@ describe("a session's turn chapters", () => {
           { id: 'chapter:m1:start', marker: { kind: 'start' }, count: 2, from: 1_000, to: 1_100 },
           { id: 'chapter:u1', marker: { kind: 'update', replyId: 'u1' }, count: 3, from: 1_100, to: 1_200 },
         ],
-        totals: { updates: 1, stages: 0, calls: 5, from: 1_000, to: 1_200 },
+        totals: { updates: 1, calls: 5, from: 1_000, to: 1_200 },
         finished: true,
         finalReplyId: 'r1',
         live: 0,

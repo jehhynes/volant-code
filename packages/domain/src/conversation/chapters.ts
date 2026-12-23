@@ -140,7 +140,7 @@ export function turnChapters(items: readonly ChapterEntry[], stages: readonly St
       native: new Map([...owner].flatMap(([nativeId, at]) => (at >= start && at < end ? [[nativeId, shown[at]!.id] as const] : []))),
       // A chapter with calls runs from its marker to the next chapter's, at most to the turn's end; its calls' own times may be their starts.
       chapters: chapters.map((chapter, at) => (chapter.count === 0 ? chapter : { ...chapter, to: Math.max(chapter.from, Math.min(chapters[at + 1]?.from ?? to, to)) })),
-      totals: { updates: updates.length, stages: stageMarkers.length, calls: chapters.reduce((sum, chapter) => sum + chapter.count, 0), from, to },
+      totals: { updates: markers.length, calls: chapters.reduce((sum, chapter) => sum + chapter.count, 0), from, to },
       finished,
       live,
       finalReplyId: final?.id ?? null,

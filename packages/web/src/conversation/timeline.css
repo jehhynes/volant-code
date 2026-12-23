@@ -15,6 +15,11 @@
     &.reply { --vc-row-gap: calc(var(--vc-space) * 1.5);
       @media (hover: none), (pointer: coarse) { --vc-row-gap: calc(var(--vc-space) * 2); }
     }
+    /* No meta line stands between a turn's line and its final reply, so 12 px do. The turn's line has the rest of them: were the reply's own
+       padding to change as its turn ends, the browser would not keep the reader's place. */
+    &.turn:has(+ .reply:not(.aside)) { padding-bottom: calc(var(--vc-space) * 1.5);
+      @media (hover: none), (pointer: coarse) { padding-bottom: var(--vc-space); }
+    }
     &:is(.message, .day, .continued) { --vc-row-gap: var(--vc-gap-turn); }
     &.message + .message { --vc-row-gap: var(--vc-gap-stack); }
     &:is(.aside, .from-session, .turn, .stage-line) + :is(.aside, .from-session, .turn, .stage-line) { --vc-row-gap: var(--vc-gap-tight); }
@@ -105,14 +110,12 @@
   }
 }
 /* Work between agents, a message from another session or a note that this one started, messaged or stopped one (timeline.tsx AgentLine): one
-   line, its chevron at the column's left edge where it opens to text, its direction's icon, what happened in the text's color, then muted its
-   first line, cut with an ellipsis, and its time at the right. Only a failure has a color. */
+   line, its direction's icon at the column's left edge, what happened in the text's color, then muted its
+   first line, cut with an ellipsis, a chevron where it opens to text, and its time at the right. Only a failure has a color. */
 .from-line { display: flex; align-items: center; gap: var(--vc-gap-icon); min-height: var(--vc-target, var(--vc-choice-height)); color: var(--vc-muted); font-size: var(--vc-em-detail); white-space: nowrap;
   & .codicon { flex: none; font-size: var(--vc-icon); }
   & > :is(.stamp, .hover-time) { margin-left: auto; padding-left: var(--vc-space); }
 }
-/* With no text to open, the icon keeps the place it has after a chevron. */
-div.from-line { padding-left: calc(var(--vc-icon) + var(--vc-gap-icon)); }
 .from-fold > summary.from-line { margin: 0 calc(var(--vc-space) * -1); padding: 0 var(--vc-space); border-radius: var(--vc-radius-control);
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
   @media (hover: hover) { &:hover { background: var(--vc-hover); } }
@@ -130,7 +133,7 @@ div.from-line { padding-left: calc(var(--vc-icon) + var(--vc-gap-icon)); }
   & .delivery { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--vc-gap-icon); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   & .delivery.held { color: var(--vc-muted); }
   & .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; }
-  /* Opened: the whole text under the icon, then Copy, Open <session> and the time at the right. */
+  /* Opened: the whole text under the name, then Copy, Open <session> and the time at the right. */
   & .from-body { margin: var(--vc-gap-tight) 0 var(--vc-space) calc(var(--vc-icon) + var(--vc-gap-icon)); color: var(--vc-foreground); }
   & .from-text > :first-child { margin-top: 0; }
   & .from-text > :last-child { margin-bottom: 0; }
@@ -145,7 +148,7 @@ div.from-line { padding-left: calc(var(--vc-icon) + var(--vc-gap-icon)); }
   }
 }
 /* In a turn's fold, under the calls line that holds them. */
-.agent-lines { margin: 0; padding: 0 0 0 calc(var(--vc-icon) + var(--vc-gap-icon)); list-style: none; }
+.agent-lines { margin: 0; padding: 0; list-style: none; }
 .working { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); font-size: var(--vc-em-detail); font-weight: var(--vc-weight-medium);
   & .codicon { color: var(--vc-progress); font-size: var(--vc-icon-large); }
 }
@@ -169,34 +172,46 @@ div.from-line { padding-left: calc(var(--vc-icon) + var(--vc-gap-icon)); }
 /* stylelint-disable-next-line color-no-hex, function-disallowed-list */
 .reply-fade { --vc-fade-from: var(--vc-fade-solid, 2lh); --vc-fade-curve: linear-gradient(to bottom, #000 var(--vc-fade-from), rgb(0 0 0 / 0.55) calc(var(--vc-fade-from) + 0.5lh), rgb(0 0 0 / 0.32) calc(var(--vc-fade-from) + 1lh), rgb(0 0 0 / 0.2) calc(var(--vc-fade-from) + 1.8lh), rgb(0 0 0 / 0.11) calc(var(--vc-fade-from) + 2.5lh), transparent calc(var(--vc-fade-from) + 3lh)); max-height: calc(var(--vc-fade-from) + 3lh); overflow: hidden; -webkit-mask-image: var(--vc-fade-curve); mask-image: var(--vc-fade-curve); }
 .reply-fade-text { user-select: none; }
-/* A fold that opens text under it: a chevron at the column's left edge, right when closed and down when open, then its label. The chevron
-   marks nothing else in the conversation (operator decision 2026-12-19). */
+/* A fold that opens text under it: its label at the column's left edge, as all text, then a chevron, right when closed and down when open
+   (operator decision 2026-12-22). The chevron marks nothing else in the conversation (operator decision 2026-12-19). */
 .fold > summary { display: flex; align-items: center; gap: var(--vc-gap-icon); cursor: pointer; color: var(--vc-muted); font-size: var(--vc-em-detail); list-style: none;
   &::-webkit-details-marker { display: none; }
   & .fold-chevron { flex: none; font-size: var(--vc-icon); transition: transform 0.12s; }
 }
 .fold[open] > summary .fold-chevron { transform: rotate(90deg); }
 .questions-fold > summary { min-height: var(--vc-target, auto); }
-/* A turn's fold (timeline.tsx TurnFoldRow): its line, as tall as a session message's and in the text's color, then its chapters under its
-   label: each update, or a stage report's line, then its calls line. A calls line opens to its calls, one muted line each in the code font,
-   cut with an ellipsis. */
+/* A turn's fold (timeline.tsx TurnFoldRow): its line, as tall as a session message's and in the text's color, then its chapters: each
+   update, or a stage report's line, with its calls line close under it and a wider gap before the next. A calls line opens to its calls, one
+   muted line each, cut with an ellipsis, beside a line from its icon. */
 :is(.turn-fold, .calls-fold) > summary { min-height: var(--vc-target, var(--vc-choice-height)); }
 .turn > .fold > summary { color: var(--vc-foreground); }
 .turn-counts { color: var(--vc-muted); }
 .turn-label, .calls-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.turn-chapters { margin: 0; padding: 0 0 0 calc(var(--vc-icon) + var(--vc-gap-icon)); list-style: none;
-  & > li { position: relative; padding-top: var(--vc-gap-tight); list-style: none; }
+.turn-chapters { margin: 0; padding: 0; list-style: none;
+  & > li { position: relative; padding-top: calc(var(--vc-space) * 2.5); list-style: none; }
+  & > .chapter-calls { padding-top: calc(var(--vc-space) * 1.5); }
+  & > :first-child { padding-top: 0; }
+  & .chapter-calls + .chapter-calls { padding-top: calc(var(--vc-space) * 2.5); }
 }
-/* A stage report heading a chapter: its headline, which starts in lower case, as an update's text. */
-.stage-line { color: var(--vc-muted);
-  & > .stage-text { font-size: var(--vc-em-detail); overflow-wrap: anywhere;
+.calls-icon { flex: none; font-size: var(--vc-icon); }
+.chapter-calls > .calls-fold > summary { min-height: var(--vc-target, calc(var(--vc-space) * 5.5)); }
+/* A stage report heading a chapter: its headline, which starts in lower case, as an update's text, small and muted once its turn folded it. */
+.stage-line {
+  & > .stage-text { font-size: calc(var(--vc-reply-scale) * 100%); overflow-wrap: anywhere;
     &::first-letter { text-transform: uppercase; }
+  }
+  .turn-chapters > & { color: var(--vc-muted);
+    & > .stage-text { font-size: var(--vc-em-detail); }
   }
   & > .meta { margin-top: 0; }
 }
-.calls-body { padding: 0 0 var(--vc-space) calc(var(--vc-icon) + var(--vc-gap-icon)); color: var(--vc-muted); font-size: var(--vc-em-meta); }
+.calls-open { position: relative; padding: 0 0 var(--vc-gap-tight) calc(var(--vc-icon) + var(--vc-gap-icon)); color: var(--vc-muted);
+  /* Not on this box: an agent line in it has its own size. */
+  & > :not(.agent-lines) { font-size: var(--vc-em-detail); }
+  &::before { content: ""; position: absolute; top: var(--vc-gap-tight); bottom: var(--vc-gap-tight); left: calc(var(--vc-icon) / 2); width: 1px; background: var(--vc-border); }
+}
 .calls { margin: 0; padding: 0; list-style: none; }
-.call { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--vc-code-font); }
+.call { overflow: hidden; line-height: 1.7; text-overflow: ellipsis; white-space: nowrap; }
 .calls-note { margin: 0; }
 .calls-link { min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; text-align: left; cursor: pointer;
   @media (hover: hover) { &:hover { text-decoration: underline; } }

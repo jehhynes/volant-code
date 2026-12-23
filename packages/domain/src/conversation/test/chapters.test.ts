@@ -43,7 +43,7 @@ describe('turnChapters', () => {
           ['n-r1', 'r1'],
         ]),
         chapters: [{ id: 'chapter:m1:start', marker: { kind: 'start' }, count: 3, from: 100, to: 160 }],
-        totals: { updates: 0, stages: 0, calls: 3, from: 100, to: 160 },
+        totals: { updates: 0, calls: 3, from: 100, to: 160 },
         finished: true,
         live: 0,
         finalReplyId: 'r1',
@@ -58,7 +58,7 @@ describe('turnChapters', () => {
     expect(outline(turns)).toEqual([['start 2', 'update:u1 4', 'update:u2 0', 'update:u3 1']]);
     expect(turns[0]!.chapters.map((one) => one.id)).toEqual(['chapter:m1:start', 'chapter:u1', 'chapter:u2', 'chapter:u3']);
     expect(turns[0]!.chapters[2]).toMatchObject({ from: 140, to: 140 });
-    expect(turns[0]!.totals).toEqual({ updates: 3, stages: 0, calls: 7, from: 100, to: 200 });
+    expect(turns[0]!.totals).toEqual({ updates: 3, calls: 7, from: 100, to: 200 });
   });
 
   it("heads the calls after a stage report's own call with it, up to the next update, and keeps the calls of a later entry there", () => {
@@ -69,7 +69,7 @@ describe('turnChapters', () => {
 
     expect(outline(turns)).toEqual([['update:u1 2', 'stage:st1 4', 'update:u2 1']]);
     expect(turns[0]!.chapters[1]).toMatchObject({ id: 'chapter:st1', marker: { kind: 'stage', stateId: 'st1', headline: '2/3 writing tests' }, from: 135, to: 180 });
-    expect(turns[0]!.totals).toMatchObject({ updates: 2, stages: 1, calls: 7 });
+    expect(turns[0]!.totals).toMatchObject({ updates: 3, calls: 7 });
   });
 
   it('shows a stage report whose call heads no calls as a row, also one stored after its turn ended, and gives a report call with no report left no chapter', () => {
@@ -80,7 +80,7 @@ describe('turnChapters', () => {
 
     expect(outline(turns)).toEqual([['update:u1 2', 'stage:before-final 0', 'stage:late 1'], []]);
     expect(turns[0]!.finalReplyId).toBe('r1');
-    expect(turns[0]!.totals.stages).toBe(2);
+    expect(turns[0]!.totals.updates).toBe(3);
   });
 
   it('counts a call once when two messages sent together share a native ID, in the later one\'s turn', () => {
@@ -160,7 +160,7 @@ describe('turnChapters', () => {
 
     const running = counted([message('m1', 100), update('u1', 110)], [stage('st1', 120)], [...calls('m1', 1, 101), ...calls('u1', 2, 111)], true);
 
-    expect(running[0]).toMatchObject({ finished: false, finalReplyId: null, totals: { updates: 1, stages: 1, calls: 0, from: 100, to: 110 } });
+    expect(running[0]).toMatchObject({ finished: false, finalReplyId: null, totals: { updates: 2, calls: 0, from: 100, to: 110 } });
     expect(outline(running)).toEqual([['update:u1 0', 'stage:st1 0']]);
   });
 

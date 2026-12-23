@@ -93,8 +93,7 @@ export const turnView = (messageId: string, chapters: ChapterView[], patch: Part
   messageId,
   chapters,
   totals: {
-    updates: chapters.filter((chapter) => chapter.marker.kind === 'update').length,
-    stages: chapters.filter((chapter) => chapter.marker.kind === 'stage').length,
+    updates: chapters.filter((chapter) => chapter.marker.kind !== 'start').length,
     calls: chapters.reduce((sum, chapter) => sum + chapter.count, 0),
     from: 1_000,
     to: 1_000 + 32 * 60_000,

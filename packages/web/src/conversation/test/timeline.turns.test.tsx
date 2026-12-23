@@ -8,7 +8,7 @@ import { pageKey } from '../../test/pageKeys.js';
 import { webSettings } from '../../settings/webSettings.js';
 import { Store } from '../../shell/store.js';
 import { NO_SESSION } from '../sessionSlice.js';
-import { renderTimeline } from '../timeline.js';
+import { callText, renderTimeline } from '../timeline.js';
 import type { TimelineActions, TimelineData } from '../timeline.js';
 import { timelineView } from '../timelineView.js';
 import type { ToolCallsRead } from '../toolCalls.js';
@@ -50,12 +50,22 @@ const chapters = (host: HTMLElement): string[] =>
 const settled = () => new Promise((done) => setTimeout(done, 0));
 
 describe("a turn's fold", () => {
+  it("shows its updates' and stage reports' time, and Copy, only with message times on", () => {
+    const { host } = drawn({ messageTimes: true });
+
+    expect(host.querySelectorAll('.turn-chapters > .reply .meta .copy, .turn-chapters > .stage-line .meta .stamp')).toHaveLength(host.querySelectorAll('.turn-chapters > .reply, .turn-chapters > .stage-line').length);
+  });
+
+  it('says what a call did by its tool, and leaves any other label as it is', () => {
+    expect(['Bash: npm test', 'Shell: git status', 'Read: src/a.ts', 'Edit: src/a.ts', 'Write: b.md', 'Grep: Bash: x', 'docs.search: x', 'Bash', 'constructor: x'].map(callText)).toEqual(['Ran npm test', 'Ran git status', 'Read src/a.ts', 'Edited src/a.ts', 'Wrote b.md', 'Grep: Bash: x', 'docs.search: x', 'Bash', 'constructor: x']);
+  });
+
   it('folds a finished turn into one closed line under its message with Focus mode on, its final reply after it at full weight', () => {
     const { host } = drawn({});
 
-    expect(rows(host)).toEqual(['day', 'm1', '> Worked for 32m · 2 updates · 1 stage · 9 tool calls', 'r1']);
+    expect(rows(host)).toEqual(['day', 'm1', '> Worked for 32m · 3 updates · 9 tool calls', 'r1']);
     // Only what it did and for how long stands out.
-    expect(host.querySelector('.turn-counts')!.textContent).toBe(' · 2 updates · 1 stage · 9 tool calls');
+    expect(host.querySelector('.turn-counts')!.textContent).toBe(' · 3 updates · 9 tool calls');
     expect(host.querySelector('.timeline > li[data-id="r1"]')!.className).toBe('reply');
     // Its updates are in the fold, not the timeline.
     expect(host.querySelector('.timeline > li[data-id="a1"]')).toBeNull();
@@ -75,11 +85,13 @@ describe("a turn's fold", () => {
   it('opens a finished turn to its chapters with Focus mode off, each update or stage line with its calls line closed', () => {
     const { host } = drawn({ focusMode: false });
 
-    expect(rows(host)[2]).toBe('v Worked for 32m · 2 updates · 1 stage · 9 tool calls');
+    expect(rows(host)[2]).toBe('v Worked for 32m · 3 updates · 9 tool calls');
     // Start first; an update with no calls after it is a plain row; the update draws as an aside with Copy.
     expect(chapters(host)).toEqual(['> Start · 3 tool calls · 1m', 'a1', '> 4 tool calls · 1m', '2/3 writing tests', '> 2 tool calls · 1m', 'a2']);
     expect(host.querySelector('.turn-chapters > li[data-id="a1"]')!.className).toBe('reply aside');
-    expect(host.querySelector('.turn-chapters > li[data-id="a1"] .copy')).not.toBeNull();
+    // No line for Copy and the time stands between an update and its calls.
+    expect(host.querySelector('.turn-chapters > li .meta')).toBeNull();
+    expect([...host.querySelectorAll('.chapter-calls summary')].map((line) => [...line.children].map((part) => part.className))).toContainEqual(['codicon codicon-terminal calls-icon', 'calls-label', 'codicon codicon-chevron-right fold-chevron']);
   });
 
   it("keeps a turn whose only chapter is Start as its calls line, closed with Focus mode on or off, and draws no fold for a turn with no chapters", () => {
@@ -170,7 +182,7 @@ describe("a chapter's calls", () => {
     for (const answer of answers) read.mockResolvedValueOnce(answer);
     return { ...drawn({ items: [message('m1', 1), reply('r1', 2)], chapters: [turnView('m1', [startChapter('m1', count)], { finalReplyId: 'r1' })], open: new Set(['chapter:m1:start']) }, actions), read };
   };
-  const lines = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>('.call')].map((line) => line.textContent);
+  const lines = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>('.call')].map((line) => line.textContent.replace(/^Ran /, 'Bash: '));
   const labels = (from: number, to: number) => Array.from({ length: to - from }, (_, at) => `Bash: echo ${from + at}`);
 
   it('reads its newest 20 as it opens, one line each with its whole text as the tooltip, then up to 100 earlier at a time', async () => {
@@ -179,7 +191,7 @@ describe("a chapter's calls", () => {
     expect(host.querySelector('.calls-note')?.textContent).toBe('Reading…');
     await vi.waitFor(() => expect(lines(host)).toHaveLength(20));
     expect(read.mock.calls[0]).toEqual(['chapter:m1:start', null]);
-    expect(host.querySelector<HTMLElement>('.call')!.dataset['tip']).toBe('Bash: echo 105');
+    expect(host.querySelector<HTMLElement>('.call')!.dataset['tip']).toBe('Ran echo 105');
     host.querySelector<HTMLButtonElement>('.calls-earlier')!.click();
     await vi.waitFor(() => expect(lines(host)).toHaveLength(120));
     expect(read.mock.calls[1]).toEqual(['chapter:m1:start', 105]);

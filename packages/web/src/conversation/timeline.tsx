@@ -189,6 +189,7 @@ function AgentLine({ item, scope, open, stamped: shown }: { item: MessageView | 
       </span>
       {said.outcome === null ? null : <span class={`from-outcome ${said.outcome}`}> {said.outcome}</span>}
       {gist === '' ? null : <span class="from-gist">· {gist}</span>}
+      {body === '' ? null : <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>}
       {delivery}
       {time}
     </>
@@ -201,7 +202,6 @@ function AgentLine({ item, scope, open, stamped: shown }: { item: MessageView | 
       ) : (
         <details class="fold from-fold" data-fold={`from:${item.id}`} open={open}>
           <summary class="from-line">
-            <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
             {line}
           </summary>
           <div class="from-body">
@@ -292,6 +292,17 @@ function Note({ item, open }: { item: ReplyView; open: boolean }) {
   );
 }
 
+/** What the commonest tools did, by the names their calls carry (`toolLabel`). */
+const TOOL_VERBS: Readonly<Record<string, string>> = { Bash: 'Ran', Shell: 'Ran', Read: 'Read', Edit: 'Edited', Write: 'Wrote' };
+
+/** A call as its line reads: "Ran npm test" for `Bash: npm test`, or as its label is for any other tool. */
+export function callText(label: string): string {
+  const [, tool = '', target = ''] = /^(\w+): (.*)$/.exec(label) ?? [];
+  const verb = Object.hasOwn(TOOL_VERBS, tool) ? TOOL_VERBS[tool] : undefined;
+
+  return verb === undefined ? label : `${verb} ${target}`;
+}
+
 /** A chapter's calls as read: while read, gone from the harness's record, failed with why, or a page of them with how many earlier remain. */
 type CallsShown = { reading: true } | { gone: true } | { error: string } | { calls: string[]; more: number };
 
@@ -352,7 +363,7 @@ function CallList({ chapter }: { chapter: ChapterView }) {
         </button>
       )}
       <ol class="calls">
-        {shown.calls.map((line) => (
+        {shown.calls.map(callText).map((line) => (
           <li class="call" data-tip={line}>
             {line}
           </li>
@@ -364,9 +375,10 @@ function CallList({ chapter }: { chapter: ChapterView }) {
 
 /**
  * A chapter's calls line, "9 tool calls · 2 agent messages · 2m", or a calls-only turn's line: a fold, closed until the operator opens it whatever
- * Focus mode says, which holds the chapter's work between agents (`children`), then its calls, read as it opens (`CallList`).
+ * Focus mode says, which holds the chapter's work between agents (`children`), then its calls, read as it opens (`CallList`). A chapter's line starts
+ * with an `icon`, which tells it from the updates; a turn's has none.
  */
-function CallsFold({ chapter, label, open, children }: { chapter: ChapterView; label: ComponentChildren; open: boolean; children: ComponentChildren }) {
+function CallsFold({ chapter, label, icon = null, open, children }: { chapter: ChapterView; label: ComponentChildren; icon?: string | null; open: boolean; children: ComponentChildren }) {
   // Open as last toggled here: a toggle writes the fold without a redraw.
   const [opened, setOpened] = useState(open);
 
@@ -375,13 +387,14 @@ function CallsFold({ chapter, label, open, children }: { chapter: ChapterView; l
   return (
     <details class="fold calls-fold" data-fold={chapter.id} open={opened} onToggle={(event) => setOpened(event.currentTarget.open)}>
       <summary>
-        <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
+        {icon === null ? null : <span class={`codicon codicon-${icon} calls-icon`} aria-hidden="true"></span>}
         <span class="calls-label">{label}</span>
+        <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
       </summary>
-      {opened ? children : null}
-      {opened && chapter.count > 0 ? (
-        <div class="calls-body">
-          <CallList chapter={chapter} />
+      {opened ? (
+        <div class="calls-open">
+          {children}
+          {chapter.count > 0 ? <CallList chapter={chapter} /> : null}
         </div>
       ) : null}
     </details>
@@ -395,15 +408,15 @@ const callsLabel = (chapter: ChapterView, messages: number): string =>
   [...(chapter.marker.kind === 'start' ? ['Start'] : []), ...(chapter.count === 0 ? agentMessages(messages) : [counted(chapter.count, 'tool call', 'tool calls'), ...agentMessages(messages), workedFor(chapter.to - chapter.from)])].join(' · ');
 
 /**
- * A turn's line: "Worked for 32m · 24 updates · 3 stages · 266 tool calls", its counts muted and parts of none left out. While part of the turn
+ * A turn's line: "Worked for 32m · 27 updates · 266 tool calls", its counts muted and parts of none left out; a stage report
+ * counts as an update. While part of the turn
  * still runs in place below it, it counts the chapters it holds.
  */
 function turnLabel({ turn, chapters, activity }: TurnFold): VNode {
-  const kinds = (kind: 'update' | 'stage'): number => chapters.filter((chapter) => chapter.marker.kind === kind).length;
-  const { updates, stages, calls, from, to } =
-    turn.finished ? turn.totals : { updates: kinds('update'), stages: kinds('stage'), calls: chapters.reduce((sum, chapter) => sum + chapter.count, 0), from: turn.totals.from, to: chapters.at(-1)!.to };
+  const { updates, calls, from, to } =
+    turn.finished ? turn.totals : { updates: chapters.filter((chapter) => chapter.marker.kind !== 'start').length, calls: chapters.reduce((sum, chapter) => sum + chapter.count, 0), from: turn.totals.from, to: chapters.at(-1)!.to };
   const messages = [...activity.values()].reduce((sum, some) => sum + some.length, 0);
-  const parts = ([[updates, 'update', 'updates'], [stages, 'stage', 'stages'], [calls, 'tool call', 'tool calls'], [messages, 'agent message', 'agent messages']] as const).filter(([count]) => count > 0);
+  const parts = ([[updates, 'update', 'updates'], [calls, 'tool call', 'tool calls'], [messages, 'agent message', 'agent messages']] as const).filter(([count]) => count > 0);
 
   return (
     <>
@@ -414,17 +427,17 @@ function turnLabel({ turn, chapters, activity }: TurnFold): VNode {
 }
 
 /** A stage report heading a chapter: its headline, drawn as an update's text, with its time under it as an update's. */
-function StageLine({ chapter, stamped: shown }: { chapter: ChapterView; stamped: boolean }) {
+function StageLine({ chapter, stamped: shown, inFold }: { chapter: ChapterView; stamped: boolean; inFold: boolean }) {
   return (
     <li class="stage-line" data-id={chapter.id}>
       <div class="stage-text">{chapter.marker.kind === 'stage' ? chapter.marker.headline : ''}</div>
-      <MetaLine marks={[]} at={chapter.from} shown={shown} hover />
+      <MetaLine marks={[]} at={chapter.from} shown={shown} hover={!inFold} />
     </li>
   );
 }
 
 /**
- * A turn's fold (`turnRows`): one line under its message. It opens to its chapters, each update drawn as it is (with Copy)
+ * A turn's fold (`turnRows`): one line under its message. It opens to its chapters, each update
  * or a stage report's line, each followed by its calls line (`CallsFold`), the Start chapter's first; Focus mode closes it, or opens it when
  * off, until the operator opens or closes it (`turn:<ID>`, `closed:turn:<ID>`). A turn whose only chapter is Start has its calls line as its line. It carries the unread updates it hides,
  * so seeing its line while it is closed marks them seen (seenMarks.ts).
@@ -450,8 +463,8 @@ function TurnFoldRow({ fold, open, focusMode, between, children }: { fold: TurnF
     <li class="turn" data-id={name} data-unread={unread.length === 0 ? undefined : unread.join(' ')}>
       <details class="fold turn-fold" data-fold={name} data-open={String(opened)} open={opened}>
         <summary>
-          <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
           <span class="turn-label">{turnLabel(fold)}</span>
+          <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
         </summary>
         <ol class="turn-chapters">{children}</ol>
       </details>
@@ -475,8 +488,9 @@ interface ReplyCard {
  * What a reply draws: open, the folds opened (read in full, and added to for the newest reply), with olds naming those of this
  * reply, so a fold opened or closed draws it again. `child`: a child session's reply, which asks its parent and has no question markup, so its
  * text draws as written. `muted`: an update in its turn's fold; one in place looks as a reply, so nothing changes while a turn runs.
+ * `inFold`: in its turn's fold, where its time shows only with message times on, and Copy with it, so no room is kept between it and its calls line.
  */
-type ReplyProps = ReplyCard & { item: ReplyView; open: ReadonlySet<string>; stamped: boolean; focusMode: boolean; latest: boolean; muted: boolean; place: ReplyPlace | null; child: boolean };
+type ReplyProps = ReplyCard & { item: ReplyView; open: ReadonlySet<string>; stamped: boolean; focusMode: boolean; latest: boolean; muted: boolean; inFold: boolean; place: ReplyPlace | null; child: boolean };
 
 /**
  * A reply's Markdown, its pictures thumbnails read as its links open files (`replyPicture`) for the reply `id`; with no place, before the page
@@ -486,7 +500,7 @@ function replyMarkdown(text: string, place: ReplyPlace | null, id: string) {
   return place === null ? renderReply(text) : renderReply(text, `${keyText(place.key)}\n${placeName(place)}\n${id}`, (src) => replyPicture(place, src, id));
 }
 
-function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, place, child, ...asked }: ReplyProps) {
+function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, inFold, place, child, ...asked }: ReplyProps) {
   const actions = TimelineActionsContext.use();
   const reply = useRef<HTMLLIElement>(null);
   // Show less pressed: once folded, the reply's top comes back into view if it was scrolled above it. The scroll event goes at once, as the
@@ -586,11 +600,11 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, p
       {/* The card ends the reply, so the meta line stands under both. */}
       {card}
       <MetaLine
-        marks={item.provisional ? [] : [<CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />]}
+        marks={item.provisional || (inFold && !shown) ? [] : [<CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />]}
         toggle={toggle}
         at={item.at}
         shown={shown}
-        hover={!item.provisional}
+        hover={!item.provisional && !inFold}
       />
     </li>
   );
@@ -863,14 +877,14 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   // An update in a fold has its time as any reply's (`stamped`), as work between agents has.
   const updateShown = stamped(true, state.messageTimes);
   const agentLine = (item: MessageView | ReplyView): VNode => <KeptAgentLine key={item.id} item={item} scope={state.scope} open={open.has(`from:${item.id}`)} stamped={updateShown} />;
-  const replyRow = (item: ReplyView, shown: boolean, muted: boolean): VNode => {
+  const replyRow = (item: ReplyView, shown: boolean, muted: boolean, inFold = false): VNode => {
     if (item.kind === 'note') {
       return parseActivity(item.opening) !== null ? agentLine(item) : <KeptNote key={item.id} item={item} open={open.has(`note:${item.id}`)} />;
     }
 
     const card = item.kind === 'reply' ? replyCard(`reply:${item.id}`, links, state, canAnswer) : NO_CARD;
 
-    return <KeptReply key={item.id} item={item} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} focusMode={focusMode} latest={whole.has(item.id)} muted={muted} place={place} child={child} />;
+    return <KeptReply key={item.id} item={item} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} focusMode={focusMode} latest={whole.has(item.id)} muted={muted} inFold={inFold} place={place} child={child} />;
   };
   // A row's divider: the first row shown, and each turn that starts on a later day than the turns before it, has one. The order is the
   // transcript's, not the items' times, so an item dated before the ones above it, such as one still queued from days ago, starts no divider
@@ -898,7 +912,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
           ? []
           : [
               <li class="chapter-calls" key={`calls:${chapter.id}`} data-id={`calls:${chapter.id}`}>
-                <CallsFold chapter={chapter} label={callsLabel(chapter, messages?.length ?? 0)} open={open.has(chapter.id)}>
+                <CallsFold chapter={chapter} label={callsLabel(chapter, messages?.length ?? 0)} icon={chapter.count > 0 ? 'terminal' : 'chat-import'} open={open.has(chapter.id)}>
                   {betweenAgents(messages)}
                 </CallsFold>
               </li>,
@@ -906,7 +920,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       const marker = chapter.marker;
       const update = marker.kind === 'update' ? updates.get(marker.replyId) : undefined;
 
-      return marker.kind === 'stage' ? [<StageLine key={`stage:${chapter.id}`} chapter={chapter} stamped={updateShown} />, ...calls] : update === undefined ? calls : [replyRow(update, updateShown, true), ...calls];
+      return marker.kind === 'stage' ? [<StageLine key={`stage:${chapter.id}`} chapter={chapter} stamped={updateShown} inFold />, ...calls] : update === undefined ? calls : [replyRow(update, updateShown, true, true), ...calls];
     });
   const rows = turnRows(entries, state.chapters ?? []).flatMap((row) => {
     if (row.type === 'turn') {
@@ -923,7 +937,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
     }
 
     if (row.type === 'stage') {
-      return [<StageLine key={`stage:${row.chapter.id}`} chapter={row.chapter} stamped={updateShown} />];
+      return [<StageLine key={`stage:${row.chapter.id}`} chapter={row.chapter} stamped={updateShown} inFold={false} />];
     }
 
     const entry = row.entry;
