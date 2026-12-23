@@ -81,7 +81,7 @@ describe('Settings on the web page', () => {
     onTestFinished(() => ended.abort());
 
     const pane = settings(host, {
-      signal: ended.signal, post, closed, local: () => local, pluginFailures: () => pluginFailures });
+      signal: ended.signal, post, closed, local: () => local, update: (_version, done) => done(), pluginFailures: () => pluginFailures });
 
     return { pane, closed, end: () => ended.abort() };
   };
@@ -670,6 +670,41 @@ describe('Settings on the web page', () => {
     expect(texts('.settings-devices .device-name')).toEqual(['iPad · Safari', 'Android · Chrome', 'Windows · Edge (this browser)']);
     expect(host.querySelector('.device.paired')).toBeNull();
     expect(host.querySelector('.device-name-input')).toBeNull();
+  });
+
+  it('shows the version and checks for a newer one now', async () => {
+    const environment = { id: 'e1', address: null, copiedFrom: null, os: 'Linux' };
+    const version = { version: '1.2.0', latest: null, installed: null, checkedAt: null, error: null };
+    const row = () => host.querySelector<HTMLElement>('[data-key="settings-version"]')!;
+
+    answers['page-settings-read'] = { status: 200, body: config({}, { environment: { ...environment, update: version } }) };
+    await opened(true, 'environment');
+    expect(row().querySelector('.settings-value-text')?.textContent).toBe('1.2.0');
+    expect(field<HTMLInputElement>('updates.check').checked).toBe(true);
+
+    answers['page-update-check'] = { status: 200, body: { ...version, error: 'The npm registry gave no version: it answered 503' } };
+    row().querySelector<HTMLElement>('[data-action="update-check"]')!.click();
+    await settle();
+    expect(row().textContent).toContain('it answered 503');
+
+    answers['page-update-check'] = { status: 200, body: { ...version, latest: '1.3.0', checkedAt: 5 } };
+    row().querySelector<HTMLElement>('[data-action="update-check"]')!.click();
+    await settle();
+    expect(row().querySelector('.settings-value-text')?.textContent).toBe('1.2.0, 1.3.0 is available');
+    row().querySelector<HTMLElement>('[data-action="update-install"]')!.click();
+    await settle();
+    expect(row().querySelector('.settings-value-text')?.textContent).toBe('1.2.0, 1.3.0 starts once the server is quiet');
+
+  });
+
+  it('offers no update check for a server built from source', async () => {
+    answers['page-settings-read'] = { status: 200, body: config({}, { environment: { id: 'e1', address: null, copiedFrom: null, os: 'Linux' } }) };
+    await opened(true, 'environment');
+
+    const row = () => host.querySelector<HTMLElement>('[data-key="settings-version"]')!;
+
+    expect(row().querySelector('.settings-value-text')?.textContent).toBe('Built from source');
+    expect([row().querySelector('[data-action="update-check"]'), field('updates.check')]).toEqual([null, null]);
   });
 
   it('lists the paired environments on Devices in one list, pairs from one panel either way, and forgets one', async () => {

@@ -48,6 +48,7 @@ import { repositoryFeature } from '../files/repositoryFeature.js';
 import { historyFeature } from '../history/historyFeature.js';
 import { headerDialog } from '../list/headerDialog.js';
 import { restartHolder } from '../list/holderRestart.js';
+import { updateDialog } from '../list/updateDialog.js';
 import { listFeature } from '../list/listFeature.js';
 import type { List } from '../list/listFeature.js';
 import { remoteStarts } from '../list/remoteStarts.js';
@@ -322,6 +323,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const tabFit = fitting(store);
   // Which of the list header's dialogs shows (headerDialog.ts).
   const headerDialogs = headerDialog(store);
+  const update = updateDialog(store, (address) => (address === null ? null : environments.of(address))?.post ?? own.post, headerDialogs);
   /** What the server shows the page: its scope's work item and the earlier session shown, null for the current one. */
   const shownTarget = (): Target | null => {
     const scope = session.scope();
@@ -554,6 +556,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
           return null;
         },
       },
+      update: (version, done) => update.open(null, version, done),
       catalog: () => projectJoins(environments, (address) => listed.headerOf(address), (address) => listed.catalogOf(address)),
       shownProjects: () => listed.checked(),
       listedProject: (key) => listed.lookOf(key),
@@ -1100,7 +1103,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     settings: settingsPane,
     header: {
       toggleProject: (key: string): void => showProjects(() => listed.toggle(key)),
-      search, dialogs: headerDialogs, environmentsDialog: environmentsView, pageNotices: ownNotices, environments, newSession: sessionForm, held, restart: holderRestart, postOf, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView, apps },
+      search, dialogs: headerDialogs, environmentsDialog: environmentsView, pageNotices: ownNotices, environments, newSession: sessionForm, held, restart: holderRestart, update, postOf, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView, apps },
     documents,
     list: listView,
     interactions: asked,

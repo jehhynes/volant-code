@@ -890,6 +890,31 @@ describe('the list header', () => {
     page.close();
   });
 
+  it("asks before the update notice's Update, keeps a failure in the dialog, and closes once it is installed", async () => {
+    const { page, source } = start();
+    const update = notice('update:1.3.0', { text: 'Volant Code 1.3.0 is available.', dismissible: true, action: { kind: 'update', label: 'Update…', version: '1.3.0' } });
+    const go = async () => {
+      await click('#list-dialog [data-action="list-dialog-go"]');
+      await flush();
+      await flush();
+    };
+
+    await hello(source, { header: header({ notices: [update] }) });
+    await click('.notice-bell');
+    await click('[data-action="list-notice-action"][data-kind="update"]');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Update to Volant Code 1.3.0?');
+    expect(posts.filter((one) => one.url.endsWith('/page-update-install'))).toEqual([]);
+
+    answers['/page-update-install'] = { status: 409, body: { error: 'Version 1.3.0 was not installed: getaddrinfo ENOTFOUND' } };
+    await go();
+    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toContain('ENOTFOUND');
+    answers['/page-update-install'] = { status: 200, body: { installed: '1.3.0' } };
+    await go();
+    expect(posts.filter((one) => one.url.endsWith('/page-update-install')).map((one) => one.body['version'])).toEqual(['1.3.0', '1.3.0']);
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
+    page.close();
+  });
+
   it("asks before the holder notice's Restart and resume, posts the detail it showed, and keeps a refusal in the sheet", async () => {
     const { page, source } = start();
     const confirm = { question: 'Restart open sessions on the installed build?', detail: 'This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).', action: 'Restart and resume' };

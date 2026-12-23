@@ -24,13 +24,13 @@ import { githubLinkKinds } from '@volant/github/links';
 import { execFile, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { databaseVersion, FIRST_VERSION, SCHEMA_VERSION, runUninstall, workingSessions, autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
+import { NPM_REGISTRY, databaseVersion, FIRST_VERSION, SCHEMA_VERSION, runUninstall, workingSessions, autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
 
 declare const __VOLANT_VERSION__: string | undefined;
 /** The build of the plugins included with this bundle (apps/server/carried.cjs); absent from the plain tsc build, which includes none. */
 declare const __VOLANT_INCLUDED__: string | undefined;
 
-/** The esbuild builds (apps/server/carried.cjs) define the version; the plain tsc build used by spawn tests does not. */
+/** The esbuild builds (apps/server/carried.cjs) define the version, 0.0.0 for one from source; the plain tsc build used by spawn tests does not. */
 const VERSION = typeof __VOLANT_VERSION__ === 'string' ? __VOLANT_VERSION__ : '0.0.0-dev';
 const INCLUDED = typeof __VOLANT_INCLUDED__ === 'string' ? __VOLANT_INCLUDED__ : null;
 
@@ -589,6 +589,11 @@ async function setup(home: string, rest: readonly string[], bundle: string | und
   return web(home, []);
 }
 
+/** The system's tar: Windows' own by its path, since one earlier on PATH, such as Git's, reads C: as a remote host. */
+function systemTar(): string {
+  return process.platform === 'win32' ? join(process.env['SystemRoot'] || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+}
+
 /** Which programs Volant Code works with are on PATH or in their usual folder, and where to get the others. */
 async function programsFound(): Promise<string> {
   const programs = [
@@ -932,7 +937,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const configDir = loaded.dir;
-  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ contributions: CONTRIBUTIONS, home, configDir, log, includedFolder: included, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: (sources) => [githubCodeHost(sources)], ...(idleRelease === null ? {} : { idleReleaseMs: Number(idleRelease) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
+  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ contributions: CONTRIBUTIONS, home, configDir, log, includedFolder: included, sourcePlugins: BUILT_IN_PLUGINS, ...(/^0\.0\.0/.test(VERSION) ? {} : { release: { version: VERSION, registry: process.env['VOLANT_NPM_REGISTRY'] || NPM_REGISTRY, tar: systemTar() } }), codeHosts: (sources) => [githubCodeHost(sources)], ...(idleRelease === null ? {} : { idleReleaseMs: Number(idleRelease) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
 
   if ('existing' in result) {
     log(`server: a second start found the server already running on port ${result.existing.port}; it exited`, 'debug');

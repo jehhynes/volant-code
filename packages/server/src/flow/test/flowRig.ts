@@ -81,6 +81,7 @@ export function settings(
     projects: {},
     web: DEFAULT_SETTINGS.web,
     ui: DEFAULT_SETTINGS.ui,
+    updates: DEFAULT_SETTINGS.updates,
   };
 }
 

@@ -80,7 +80,7 @@ import type { PageEnvironments } from '../connection/environments.js';
 export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer' | 'holdTalk' | 'sheetDialog'>;
 
 /** The list header's parts, each a slice of its own, which the header and its dialogs draw. */
-export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held' | 'restart' | 'toast'> & {
+export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held' | 'restart' | 'update' | 'toast'> & {
   readonly dialogs: HeaderDialog;
   readonly environmentsDialog: EnvironmentsDialog;
   readonly pageNotices: PageNotices;
@@ -209,6 +209,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       dialogs: header.dialogs,
       newSession: header.newSession,
       restart: header.restart,
+      update: header.update,
       // The holder's question is that of the environment whose notice opened it.
       header: ((address) => (address === null ? null : listed.headerOf(address)) ?? listed.get().header)(header.restart.get().address),
       local: header.headerLink().local(),
@@ -247,6 +248,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         newSession: header.newSession,
         held: header.held,
         restart: header.restart,
+        update: header.update,
         postOf: header.postOf,
         postAt: (address) => header.environments.of(address)?.post ?? header.postOf(listed.checked()[0] ?? ''),
         showEnvironment: header.dialogEnvironment.choose,

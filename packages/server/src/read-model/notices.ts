@@ -221,7 +221,16 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 export function noticesOf(snapshot: Snapshot, now: number): { notices: Notice[]; info: InfoNotice[] } {
   const holder = holderNotices(snapshot);
 
-  return { notices: [...errorNotices(snapshot), ...setupNotices(snapshot), ...linkNotices(snapshot, now), ...orphanNotices(snapshot.held ?? []), ...holder.notices], info: holder.info };
+  return { notices: [...errorNotices(snapshot), ...setupNotices(snapshot), ...linkNotices(snapshot, now), ...orphanNotices(snapshot.held ?? []), ...holder.notices, ...updateNotices(snapshot)], info: holder.info };
+}
+
+/** The update to install, dismissed until the next version, since its ID names it; or the one installed, until the server restarts onto it. */
+function updateNotices({ update }: Pick<Snapshot, 'update'>): Notice[] {
+  if (update === undefined) return [];
+
+  return update.installed
+    ? [{ id: `update-installed:${update.version}`, class: 'transient', text: `Volant Code ${update.version} is installed. The server restarts onto it once it is quiet.`, dismiss: 'memory' }]
+    : [{ id: `update:${update.version}`, class: 'action', text: `Volant Code ${update.version} is available.`, dismiss: 'kept', action: { kind: 'update', label: 'Update…', version: update.version } }];
 }
 
 /** How long a notice waits unanswered before the bell says so. */

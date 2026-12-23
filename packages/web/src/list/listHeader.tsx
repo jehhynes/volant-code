@@ -16,6 +16,7 @@ import { ConnectionDot } from '../connection/connectionView.js';
 import type { Settings } from '../settings/settings.js';
 import type { Toast } from '../shell/toast.js';
 import type { RestartHolder } from './holderRestart.js';
+import type { UpdateDialog } from './updateDialog.js';
 import type { AutoStartState, BellNotice, ListSlice } from './listSlice.js';
 import type { NewSession } from './newSession.js';
 import { useHeaderFit } from './headerFit.js';
@@ -251,6 +252,7 @@ export interface ListHeaderProps {
   newSession: NewSession;
   held: HeldSessions;
   restart: RestartHolder;
+  update: UpdateDialog;
   /** The commands of a project's managing environment, which its source toggles, auto-start and Check sources now go to. */
   postOf(project: string): Post;
   /** The commands of the environment at an address, which a bell notice's ×, Dismiss all and action go to. */
@@ -281,7 +283,7 @@ const NO_UNREACHED: Pick<EnvironmentsDialog['unreached'], 'get' | 'subscribe'> =
  * then the searched range and the Projects button. A row too narrow for the source icons moves them to More actions, as a phone's does (`useHeaderFit`). Each menu is a `Menu`, which
  * holds whether it is open and takes its keys.
  */
-export function ListHeader({ projectsMenu, list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, postOf, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments, local }: ListHeaderProps) {
+export function ListHeader({ projectsMenu, list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, update, postOf, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments, local }: ListHeaderProps) {
   const opened = useSlice(local?.asked ?? NO_ASK);
 
   // The `127.0.0.1` page's notice follows its own environment's last hello.
@@ -359,6 +361,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
   /** A notice's action, on the environment that sent it. */
   const act = (action: NoticeAction, address: string): void => {
     if (action.kind === 'holder-restart') restart.open(address);
+    else if (action.kind === 'update') update.open(address, action.version);
     else if (action.kind === 'settings') openSettings(action.page);
     else if (action.kind === 'sources') {
       // More lists the sources as check rows when they are folded; this opens it with them shown at any width.

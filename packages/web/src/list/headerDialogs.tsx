@@ -3,6 +3,8 @@ import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import type { HeaderDialog } from './headerDialog.js';
 import { RestartHolderDialog } from './holderRestart.js';
 import type { RestartHolder } from './holderRestart.js';
+import { UpdateDialogView } from './updateDialog.js';
+import type { UpdateDialog } from './updateDialog.js';
 import { EnvironmentsDialogView } from './environmentsDialog.js';
 import type { EnvironmentsDialog } from './environmentsDialog.js';
 import type { PageEnvironments } from '../connection/environments.js';
@@ -13,6 +15,7 @@ export interface HeaderDialogsProps {
   dialogs: HeaderDialog;
   newSession: NewSession;
   restart: RestartHolder;
+  update: UpdateDialog;
   /** The server's latest list header, for the holder's question. */
   header: PageHeader | null;
   /** Whether the page is this computer's. */
@@ -23,8 +26,8 @@ export interface HeaderDialogsProps {
   newLocal?: boolean | undefined;
 }
 
-/** The dialog that shows: New session's folder browser, Restart held sessions, or Environments. */
-export function HeaderDialogs({ dialogs, newSession, restart, header, local, environmentsDialog, environments, newLocal }: HeaderDialogsProps) {
+/** The dialog that shows: New session's folder browser, Restart held sessions, Update, or Environments. */
+export function HeaderDialogs({ dialogs, newSession, restart, update, header, local, environmentsDialog, environments, newLocal }: HeaderDialogsProps) {
   // Keyed by kind, so each dialog opens with its own focus.
   switch (dialogs.shown()) {
     case 'new': {
@@ -34,6 +37,8 @@ export function HeaderDialogs({ dialogs, newSession, restart, header, local, env
     }
     case 'holder':
       return <RestartHolderDialog key="holder" restart={restart} header={header} />;
+    case 'update':
+      return <UpdateDialogView key="update" update={update} />;
     case 'environments':
       return <EnvironmentsDialogView key="environments" dialog={environmentsDialog} environments={environments} />;
     case null:

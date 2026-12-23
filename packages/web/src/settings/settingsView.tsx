@@ -21,7 +21,7 @@ import { ReposBlock } from './pages/repos.js';
 import { type ThemeDialog, type ThemeDialogAction, ThemeDialogView } from './pages/theme.js';
 import type { ThemeView } from '@volant/shared/routes/themeRoutes';
 import { type PluginAdd, type PluginAddAction, PluginAddView, type PluginInstall, type PluginInstallAction, PluginInstallView, PluginListingBlock, type PluginRepositoryAdd, type PluginRepositoryAddAction, PluginRepositoryAddView, PluginsBlock } from './pages/plugins.js';
-import { EnvironmentBlock } from './pages/environment.js';
+import { EnvironmentBlock, UpdatesBlock } from './pages/environment.js';
 import { joinable } from './pages/projects.js';
 import type { ProjectJoin } from './pages/projects.js';
 import { environmentName } from '../connection/environment.js';
@@ -80,6 +80,8 @@ export interface View {
    */
   machine: (() => Machine) | null;
   machineError: string | null;
+  /** An update check is on its way. */
+  checkingUpdate: boolean;
   build(): string | null;
 }
 
@@ -168,6 +170,10 @@ export interface Handlers {
   setValues(values: Readonly<Record<string, Json | undefined>>): void;
   /** Keeps the icon every device shows for this environment. */
   setEnvironmentIcon(icon: EnvironmentIcon): void;
+  /** Asks the npm registry for a newer version now. */
+  checkUpdate(): Promise<void>;
+  /** Asks whether to install `version`. */
+  installUpdate(version: string): void;
   /** Sets the shown playbook's Model and harness: its harness, model, effort and speed, each it leaves out removed. */
   editPlaybookChoice(choice: ModelPreference): void;
 }
@@ -708,6 +714,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'project-identity' && section.project !== undefined ? <ProjectIdentityBlock state={state} links={view.links} project={section.project} on={on} /> : null}
           {section.block === 'join' ? <JoinBlock joins={joinable(state)} links={view.links} on={on} /> : null}
           {section.block === 'environment' ? <EnvironmentBlock machine={view.machine === null ? null : shownMachine(state, view.machine())} build={view.build()} environment={state.config.environment} error={view.machineError} choose={on.setEnvironmentIcon} /> : null}
+          {section.block === 'updates' ? <UpdatesBlock update={state.config.environment?.update} checking={view.checkingUpdate} on={on} /> : null}
           {section.block === 'file' ? <FileBlock state={state} /> : null}
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
           {section.block === 'repos' ? <ReposBlock state={state} on={on} /> : null}

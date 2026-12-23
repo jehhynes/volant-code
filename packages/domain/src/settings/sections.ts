@@ -27,6 +27,17 @@ export const UI_FIELDS: readonly Field[] = [
   },
 ];
 
+/** `updates`: Volant Code's own. */
+export const UPDATES_FIELDS: readonly Field[] = [
+  {
+    key: 'check',
+    label: 'Check for updates',
+    type: 'boolean',
+    help: 'Asks the npm registry once a day for a newer version, which the bell then offers. It installs nothing by itself, and the request says nothing of you or your work. On by default.',
+    default: true,
+  },
+];
+
 /** The `sessions` keys every harness shares; each harness declares its own under `harnesses.<id>`. */
 export const SESSIONS_FIELDS: readonly Field[] = [
   { key: 'concurrency', label: 'Session concurrency', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run; an approved work item’s start does not.', default: 2, min: 1, max: 10 },

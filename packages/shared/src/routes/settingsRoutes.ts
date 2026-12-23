@@ -7,6 +7,8 @@ import type { Route } from './route.js';
 import { isObject } from './schema.js';
 import { themeSchema } from './themeRoutes.js';
 import type { ThemeView } from './themeRoutes.js';
+import { updateInfo } from './updateRoutes.js';
+import type { UpdateInfo } from './updateRoutes.js';
 import type { Schema } from './schema.js';
 
 export type { Field, Issue };
@@ -32,6 +34,8 @@ export interface EnvironmentInfo {
   address: string | null;
   copiedFrom: string | null;
   os: string;
+  /** Its version and what the last update check found; absent for a server built from source, which never checks. */
+  update?: UpdateInfo;
 }
 
 /** What `page-settings-read` answers. */
@@ -224,8 +228,10 @@ function harnessSettings(value: unknown): HarnessSettings {
 
 /** `environment` as the server sent it, or null without a valid one. */
 function environmentInfo(value: unknown): { environment: EnvironmentInfo } | null {
+  const update = isObject(value) ? updateInfo(value['update']) : null;
+
   return isObject(value) && typeof value['id'] === 'string'
-    ? { environment: { id: value['id'], address: text(value['address']), copiedFrom: text(value['copiedFrom']), os: text(value['os']) ?? '' } }
+    ? { environment: { id: value['id'], address: text(value['address']), copiedFrom: text(value['copiedFrom']), os: text(value['os']) ?? '', ...(update === null ? {} : { update }) } }
     : null;
 }
 

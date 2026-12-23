@@ -1,6 +1,6 @@
 // Settings › This environment › General: the machine's name and the icon every device shows for it, chosen from the icon grid and kept at once in
-// this environment's store, not in settings.json, which several machines may share; its ID and tailnet address, to copy; and the build and
-// system it runs. A paired device gets no ID, address or system (`EnvironmentInfo`), so it shows the name, icon and build.
+// this environment's store, not in settings.json, which several machines may share; its ID and tailnet address, to copy; the build and
+// system it runs; and its version, with the update check. A paired device gets no ID, address or system (`EnvironmentInfo`), so it shows the name, icon and build.
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentInfo } from '@volant/shared/routes/settingsRoutes';
@@ -9,9 +9,46 @@ import { MACHINE_ICON_CHOICES } from '../../connection/machineIcon.js';
 import type { Machine } from '../../connection/machineIcon.js';
 import { IconSelect } from '../../shell/iconGrid.js';
 import { Caption, ValueRow } from '../fieldRows.js';
+import { UPDATES_FIELDS } from '@volant/domain/settings/sections';
+import type { UpdateInfo } from '@volant/shared/routes/updateRoutes';
+import { declaredAt } from '../fields.js';
+import type { Section } from '../fields.js';
+import type { EditorState } from '../settingsModel.js';
 import { fixedPage } from '../settingsPage.js';
+import type { Handlers } from '../settingsView.js';
 
-export const ENVIRONMENT = fixedPage('This environment', 'environment', 'General', "This environment's name and icon, where it is reached, and the build and system it runs.", () => [{ heading: '', block: 'environment', fields: [] }]);
+export const ENVIRONMENT = fixedPage('This environment', 'environment', 'General', "This environment's name and icon, where it is reached, and the build and system it runs.", environmentSections, ['updates']);
+
+/** The Updates section shows on this computer's page alone, as the environment's ID does; a server built from source has no update check to turn off. */
+function environmentSections({ config: { environment } }: EditorState): Section[] {
+  return [
+    { heading: '', block: 'environment', fields: [] },
+    ...(environment === undefined ? [] : [{ heading: 'Updates', block: 'updates' as const, fields: environment.update === undefined ? [] : [declaredAt(UPDATES_FIELDS, 'updates', 'check')] }]),
+  ];
+}
+
+/** The version, whether a newer one is out, Check now and Update…. */
+export function UpdatesBlock({ update, checking, on }: { update: UpdateInfo | undefined; checking: boolean; on: Pick<Handlers, 'checkUpdate' | 'installUpdate'> }): VNode {
+  if (update === undefined) {
+    return <ValueRow id="settings-version" label="Version" help="A server built from source is updated from its repository." value="Built from source" />;
+  }
+
+  const { version, latest, installed, checkedAt, error } = update;
+  const state = latest !== null ? `, ${latest} is available` : installed !== null ? `, ${installed} starts once the server is quiet` : checkedAt !== null && error === null ? ', the latest' : '';
+
+  return (
+    <ValueRow id="settings-version" label="Version" help="Check now asks the npm registry, also while Check for updates is off." value={`${version}${state}`} errors={error === null ? [] : [error]}>
+      <button type="button" class="dialog-button" data-action="update-check" disabled={checking} onClick={() => void on.checkUpdate()}>
+        {checking ? 'Checking…' : 'Check now'}
+      </button>
+      {latest === null ? null : (
+        <button type="button" class="dialog-button primary" data-action="update-install" onClick={() => on.installUpdate(latest)}>
+          Update…
+        </button>
+      )}
+    </ValueRow>
+  );
+}
 
 export function EnvironmentBlock({ machine, build, environment, error, choose }: { machine: Machine | null; build: string | null; environment: EnvironmentInfo | undefined; error: string | null; choose(icon: EnvironmentIcon): void }): VNode {
   const copied = environment?.copiedFrom == null ? '' : ` This Volant Code folder was copied from environment ${environment.copiedFrom} on another computer, so it has its own ID.`;

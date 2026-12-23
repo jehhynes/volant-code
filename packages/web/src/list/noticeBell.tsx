@@ -13,7 +13,7 @@ import { allowNotifications, deviceAlerts, keepDeviceAlerts, notificationsRefuse
 import type { DeviceAlerts } from './alerts.js';
 
 /** The notice actions only this computer's page runs; a paired device's page leaves their buttons out. */
-const LOCAL_ACTIONS: ReadonlySet<NoticeAction['kind']> = new Set(['settings', 'holder-restart']);
+const LOCAL_ACTIONS: ReadonlySet<NoticeAction['kind']> = new Set(['settings', 'holder-restart', 'update']);
 
 /** A notice's action as this page offers it, or null where it offers none. */
 export function noticeAction(notice: PageNotice, local: boolean): NoticeAction | null {

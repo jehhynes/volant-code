@@ -96,6 +96,7 @@ describe('parseSettings', () => {
         projects: {},
         web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, autoPair: false, messageTimes: false, focusMode: true, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', appearance: { scheme: 'system', theme: { light: '', dark: '' } }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
         ui: { extremeEffort: false },
+        updates: { check: true },
       },
       warnings: [],
     });
@@ -191,6 +192,7 @@ describe('parseSettings', () => {
         schedules: {},
         web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, autoPair: false, messageTimes: true, focusMode: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Shift+K', appearance: { scheme: 'light', theme: { light: '', dark: '' } }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
         ui: { extremeEffort: false },
+        updates: { check: true },
       },
       warnings: [],
     });
@@ -228,6 +230,7 @@ describe('parseSettings', () => {
   it('reads Show extreme effort levels from ui.extremeEffort, off by default, and refuses another ui key or a value that is not true or false', () => {
     expect(parseSettings('{"ui":{"extremeEffort":true}}', HARNESSES)).toMatchObject({ settings: { ui: { extremeEffort: true } } });
     expect(parseSettings('{}', HARNESSES)).toMatchObject({ settings: { ui: { extremeEffort: false } } });
+    expect(parseSettings('{"updates":{"check":false}}', HARNESSES)).toMatchObject({ settings: { updates: { check: false } } });
     expect(parseSettings('{"ui":{"extremeEffort":"yes","effort":1}}', HARNESSES)).toEqual({ errors: ['ui.effort is not a setting.', 'ui.extremeEffort must be true or false.'] });
   });
 

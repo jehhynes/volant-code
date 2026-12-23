@@ -25,6 +25,7 @@ import { reopenRefusal } from '@volant/domain/transitions/workItemCommands';
 import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import type { HolderState } from '../sessions/held.js';
+import type { UpdateNotice } from '../updates/updates.js';
 import { doneSince } from './rows.js';
 import type { KeyLabels, RepoKeys } from './rows.js';
 
@@ -70,6 +71,8 @@ export interface SnapshotInputs {
   configDir: string;
   /** Each shown pull request's and issue's state on its host, by its link's canonical key, as last read; absent where none is read. */
   linkStates?: Array<[string, LinkState]>;
+  /** The newer version of Volant Code to install or restart onto; null with none. */
+  update?: UpdateNotice | null;
 }
 
 /** A session as rows and the read model show it, with its harness's view of it. */
@@ -191,6 +194,8 @@ export interface Snapshot {
   holder?: HolderState;
   /** Linked pull requests' and issues' states by their link's canonical key; absent with none read. */
   linkStates?: Record<string, LinkState>;
+  /** The newer version of Volant Code to install or restart onto; absent with none. */
+  update?: UpdateNotice;
 }
 
 
@@ -421,6 +426,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, harnesses: H
     ...(held.length > 0 ? { held } : {}),
     ...(inputs.holder === null ? {} : { holder: inputs.holder }),
     ...(inputs.linkStates === undefined || inputs.linkStates.length === 0 ? {} : { linkStates: Object.fromEntries(inputs.linkStates) }),
+    ...(inputs.update == null ? {} : { update: inputs.update }),
   };
 }
 

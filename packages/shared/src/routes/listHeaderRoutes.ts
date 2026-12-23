@@ -147,11 +147,12 @@ export interface SourceGroup {
   sources: Array<{ name: string; enabled: boolean; lookup?: boolean; project?: string }>;
 }
 
-/** What a notice's button does; `settings`, which opens `page` or Settings' first, and `holder-restart` work on this computer's page only; `sources` shows the list header's sources. */
+/** What a notice's button does; `settings`, which opens `page` or Settings' first, `holder-restart` and `update`, which asks before it installs `version`, work on this computer's page only; `sources` shows the list header's sources. */
 export type NoticeAction =
   | { kind: 'settings'; label: string; page?: string }
   | { kind: 'held' | 'poll' | 'sources'; label: string }
-  | { kind: 'holder-restart'; label: string; confirm: { question: string; detail: string; action: string } };
+  | { kind: 'holder-restart'; label: string; confirm: { question: string; detail: string; action: string } }
+  | { kind: 'update'; label: string; version: string };
 
 /**
  * A notice the list header's bell lists: `action` asks the operator to act and is counted on the

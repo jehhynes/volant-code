@@ -107,6 +107,8 @@ import type { RouteHandler } from './routes/routeHandler.js';
 import { consoleRoute, PageConsole } from './sessions/console.js';
 import { HeldSessions } from './sessions/heldSessions.js';
 import { heldRoutes } from './sessions/heldRoutes.js';
+import { updateRoutes } from './updates/updateRoutes.js';
+import { Updates } from './updates/updates.js';
 import { HolderLink } from './sessions/holder.js';
 import type { HolderLinkDeps } from './sessions/holder.js';
 import { HookInstalls } from './sessions/hookInstalls.js';
@@ -478,6 +480,8 @@ export interface AppOptions {
   launch?: Launcher;
   /** How this server posts to another environment's link routes; tests replace it. */
   linkPost?: LinkPost;
+  /** The version this server was released as, the npm registry that has later ones and the tar that unpacks them; none for a build from source, which never checks. */
+  release?: { version: string; registry: string; tar: string };
 }
 
 /**
@@ -686,7 +690,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     log,
   });
   const builder = new SnapshotBuilder({
-    inputs: () => ({ ...services.snapshotInputs(), linkStates: linkStates.entries(), link: linkSender.reports() }),
+    inputs: () => ({ ...services.snapshotInputs(), linkStates: linkStates.entries(), link: linkSender.reports(), update: updates?.notice() ?? null }),
     defect,
     inThread: (inputs) => {
       const snapshot = buildSnapshot(store, inputs, registered.all(), defect);
@@ -709,6 +713,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     now,
     log,
   });
+  const updates = options.release === undefined ? null : new Updates({ ...options.release, home: options.home, enabled: () => settings().updates.check, exec, changed: () => builder.schedule(), now, log });
+
+  config.onReload(() => void updates?.checkDue());
+
   const alerts = new NeedsAlerts({ projectsOf: (key) => scopes.projectsOf(key), pageEvents });
   // The ignored folders the Changes tree's Explore shows, and the file view reads.
   const explorer: ExplorerDeps = {
@@ -973,6 +981,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   conversation.start();
   linkSender.start();
   linkDevices.start();
+  updates?.start();
 
   // How a command that starts a session shows it on the page that sent it.
   const pageShows = {
@@ -998,7 +1007,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       enabled: () => sources.enabled(),
       recorded,
       snapshot: () => services.snapshot(),
-      environment: () => ({ id: environment.id, address: remote.ownAddress(), copiedFrom: environment.copiedFrom, os: `${hostPlatform() === 'win32' ? version() : type()} ${release()} · ${arch()}` }),
+      environment: () => ({ id: environment.id, address: remote.ownAddress(), copiedFrom: environment.copiedFrom, os: `${hostPlatform() === 'win32' ? version() : type()} ${release()} · ${arch()}`, ...(updates === null ? {} : { update: updates.info() }) }),
       setIcon: (icon) => store.environment.setIcon(icon),
       rename: { store, loadNow: () => config.loadNow(), environment: () => environment.id },
       pluginInfos: () => pluginInfos(plugins.current, pluginHost),
@@ -1117,6 +1126,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     // A row command is checked against the state as it is now, not the last build the page was sent.
     ...workItemActionRoutes(listedRowCommands({ views: () => builder.current(), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),
     ...heldRoutes({ held, buildNow: () => builder.buildNow(), current: () => builder.current(), stopRefusal: (key, sessionId) => scopes.projectRefusal(key, { session: 'id' }, { id: sessionId })?.body.error ?? null }),
+    ...updateRoutes(updates, activity),
     ...changeRoutes(pageChanges, pageStack, pageTree, (wt, context) => pageWorktrees.target(wt, context), baseSources, intentGroups),
     ...worktreeRoutes(pageWorktrees),
     ...localFileRoutes(pageLocalFiles({ store, settings, harnessRoots: (session) => harnessRoots(registered, session), volantFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real), uploads: UPLOADS })),
@@ -1150,6 +1160,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       config.stop();
       services.stop();
       linkStates.stop();
+      updates?.stop();
       void linkSender.stop();
       void linkDevices.stop();
       remote.stop();

@@ -27,6 +27,7 @@ import type { LinkCode } from '@volant/shared/routes/linkRoutes';
 import { applyPlaybookField, setPlaybook, withPlaybook, withPlaybookChoice } from './pages/playbooks.js';
 import { managedHere, managerOf, type ProjectJoin } from './pages/projects.js';
 import type { ProjectLook } from '../list/listState.js';
+import { UPDATE_CHECK } from '@volant/shared/routes/updateRoutes';
 import { COMMON_SOURCE_KEYS, sourceKind } from './pages/sources.js';
 import { createEntry, EditorState, generalPage, nav, pageForProject, typeNewName } from './settingsModel.js';
 import { type NamePart, named, navEntry, navPathTo, pageOf, type PageButton, pageSections } from './settingsPage.js';
@@ -71,6 +72,8 @@ export interface SettingsDeps {
    * was not kept, or null; left out, its row is not drawn.
    */
   machine?: { get(): Machine; build(): string | null; setIcon(icon: EnvironmentIcon): Promise<string | null> };
+  /** Asks whether to update this environment to a version, as the bell does; `done` runs once it is installed. */
+  update?(version: string, done: () => void): void;
   /** The projects other environments the page reaches run, which New project offers to join; none when left out. */
   catalog?(): readonly ProjectJoin[];
   /** The projects the list shows, in the selector's order, among which Settings' project picker chooses; none when left out. */
@@ -134,7 +137,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   const slice = store?.own<'settings', SettingsSliceState>('settings', CLOSED_SLICE);
   const queryRoot = deps.root ?? host;
   let rev = 0;
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, themeDialog: null, pluginAdd: null, pluginInstall: null, pluginRepositoryAdd: null, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null, build: () => deps.machine?.build() ?? null };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, themeDialog: null, pluginAdd: null, pluginInstall: null, pluginRepositoryAdd: null, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null, checkingUpdate: false, build: () => deps.machine?.build() ?? null };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;
@@ -1804,6 +1807,31 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       view.machineError = null;
       void deps.machine?.setIcon(icon).then((error) => {
         view.machineError = error;
+        draw();
+      });
+    },
+    checkUpdate: async () => {
+      const read = state;
+
+      if (read?.config.environment === undefined || view.checkingUpdate) return;
+
+      view.checkingUpdate = true;
+      draw();
+
+      const answer = await call(deps.post, UPDATE_CHECK, {});
+      const { update } = read.config.environment;
+
+      view.checkingUpdate = false;
+      if (update !== undefined) read.config.environment.update = 'value' in answer ? answer.value : { ...update, error: String(answer.failed.body['error'] ?? 'The server did not answer.') };
+      draw();
+    },
+    installUpdate: (version) => {
+      const read = state;
+
+      deps.update?.(version, () => {
+        const update = read?.config.environment?.update;
+
+        if (update !== undefined) Object.assign(update, { latest: null, installed: version });
         draw();
       });
     },
