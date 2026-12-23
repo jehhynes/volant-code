@@ -32,7 +32,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .header-separator { flex: none; width: 1px; height: 16px; border-inline: var(--vc-space) solid transparent; background: var(--vc-border); background-clip: content-box; }
 /* The auto-start switch (listHeader.tsx, AutoStartSwitch) ends the header's left part, after the source icons, so the separator, bell and the
    rest keep to the right; on a phone the title takes the free width instead, so the switch sits before the bell. On: an accent track with the
-   white knob at the right carrying run-all. Off: an amber outlined, faintly tinted track with the amber knob at the left carrying debug-pause.
+   white knob at the right carrying run-all. Off: a muted outlined, faintly tinted track with the muted knob at the left carrying debug-pause.
    While no environment allows auto-start the switch is gone, and the source icons end the left part. */
 .list-header > :is(button.auto-start, .header-sources:not(:has(+ button.auto-start))) { margin-right: auto; }
 .auto-start:disabled { opacity: 0.5; }
@@ -43,13 +43,13 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .auto-start-knob.codicon { transition: left 0.15s ease-out, background-color 0.15s ease-out, color 0.15s ease-out; }
 @media (prefers-reduced-motion: reduce) { .auto-start-track, .auto-start-knob.codicon { transition: none; } }
 .auto-start[aria-checked="false"] {
-  & .auto-start-track { background: color-mix(in srgb, var(--vc-status-warning) 16%, transparent); box-shadow: inset 0 0 0 1px var(--vc-status-warning); }
-  & .auto-start-knob.codicon { left: 2px; background: var(--vc-status-warning); color: var(--vc-content); }
+  & .auto-start-track { background: color-mix(in srgb, var(--vc-muted) 16%, transparent); box-shadow: inset 0 0 0 1px var(--vc-muted); }
+  & .auto-start-knob.codicon { left: 2px; background: var(--vc-muted); color: var(--vc-content); }
 }
 /* Mixed: on for some checked projects, off for others; the knob sits in the middle, in the off color. */
 .auto-start[aria-checked="mixed"] {
-  & .auto-start-track { box-shadow: inset 0 0 0 1px var(--vc-status-warning); }
-  & .auto-start-knob.codicon { left: 10px; background: var(--vc-status-warning); color: var(--vc-content); }
+  & .auto-start-track { box-shadow: inset 0 0 0 1px var(--vc-muted); }
+  & .auto-start-knob.codicon { left: 10px; background: var(--vc-muted); color: var(--vc-content); }
 }
 /* The filter's row under the title row while it is open: the box on its own line, then the range and the Projects button. */
 .search-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space); padding: 0 calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); }
