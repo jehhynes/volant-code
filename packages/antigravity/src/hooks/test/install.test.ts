@@ -67,7 +67,7 @@ describe('agy hook entries', () => {
     expect(readFileSync(join(volantFolder, 'agy.mjs'), 'utf8')).toBe(HOOK_SOURCE);
     expect(Object.keys(JSON.parse(readFileSync(agyHooksPath(home), 'utf8')) as object)).toHaveLength(2);
 
-    removeAgyHooks(volantFolder, home, (line) => logged.push(line), join(home, 'profile'));
+    removeAgyHooks(volantFolder, home, (line) => logged.push(line));
     expect(JSON.parse(readFileSync(agyHooksPath(home), 'utf8'))).toEqual(OPERATOR);
     expect(logged).toEqual([expect.stringContaining("removed this server's hook entries")]);
 

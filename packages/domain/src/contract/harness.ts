@@ -174,7 +174,15 @@ export interface HarnessDeclaration extends Omit<HarnessDescriptor, 'id'> {
   ownProvider?: string;
   /** Why triage cannot run in it, for a harness without `oneShot`: settings refuse it as triage's harness, and triage and grouping by intent fail with it. */
   noTriage?: string;
+  /**
+   * Removes the hook entries `installHooks` added for a Volant Code folder from its CLI's settings, for a server that stops for good and for
+   * `server.js uninstall`, which has no running harness; logs what it removed, or why it left the file alone.
+   */
+  removeHooks?(folders: HookFolders, log: (line: string, level?: LogLevel) => void): void;
 }
+
+/** Where a harness's hooks are: the Volant Code folder their scripts are in, and the home folder and variables that place its CLI's settings. */
+export type HookFolders = Pick<HarnessPorts<unknown>, 'volantFolder' | 'osHome' | 'env'>;
 
 /**
  * What a session's harness needs to stop it, which travels in the stop action because Delete removes the session's row before the stop runs.
@@ -278,11 +286,6 @@ export interface HarnessKind extends HarnessDeclaration {
   reconcile(sessions: Session[]): Promise<Reconciled[]>;
   /** Installs Volant Code's hooks for it, and has its CLI trust them where it must; the error to show, or null. */
   installHooks(): Promise<string | null>;
-  /**
-   * Removes the hook entries `installHooks` added for this Volant Code folder from its CLI's settings, for a server that stops for good, unless the
-   * folder is the user's own `~/.volant`; logs what it removed, or why it left the file alone.
-   */
-  removeHooks?(): void;
   instructions: HarnessInstructions;
   /**
    * The user and assistant messages and the tool calls of a session of it, oldest first, as text, read from its CLI's own transcript, for

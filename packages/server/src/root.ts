@@ -11,6 +11,7 @@ import { RepeatedLog } from '@volant/core/log';
 import { spawnExec } from '@volant/core/exec';
 import { Store } from './db/store.js';
 import { deviceName } from '@volant/shared/routes/deviceRoutes';
+import { isProfileFolder } from '@volant/core/folders/hookFolders';
 import { artifactsDir, volantFolderOf } from '@volant/core/folders/paths';
 import { harnessValues, sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { Session } from '@volant/domain/model';
@@ -391,7 +392,7 @@ export function composeServices(parts: ServiceParts): Services {
     now,
     log,
   });
-  const hooks = new HookInstalls({ harnesses, launch: (id) => detection.foundLaunch(id), settings: () => config.current().settings, exec: parts.exec, track, changed, log });
+  const hooks = new HookInstalls({ harnesses, folders: { volantFolder, osHome: parts.osHome, env: parts.env, kept: isProfileFolder(volantFolder) }, launch: (id) => detection.foundLaunch(id), settings: () => config.current().settings, exec: parts.exec, track, changed, log });
   const snapshotInputs = snapshotInputsOf({ config: () => config.current(), sources, held, lanes, hooks, harnesses, harnessWaits: () => detection.waits(), harnessStatus: (id) => detection.status(id), kindInfo: parts.kindInfo, keyLabels: parts.keyLabels, configDir: parts.configDir, ...(environment === undefined ? {} : { environment }), now });
 
   config.onReload((_next, before) => {

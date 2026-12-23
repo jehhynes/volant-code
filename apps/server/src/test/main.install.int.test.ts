@@ -5,10 +5,11 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { parseServerRecord } from '@volant/shared/folders/serverRecord';
 import { serverBundlePath, serverLogPath, serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
-import { HolderLink, buildOf } from '@volant/server';
+import { HolderLink, SCHEMA_VERSION, buildOf } from '@volant/server';
 import type { HolderConnection } from '@volant/server';
 import { PROTOCOL, holderLockAddress, parseHolderRecord, recordPath } from '@volant/holder';
 import { describeBuiltPrograms } from './builtPrograms.js';
@@ -330,6 +331,72 @@ describe('a fresh install', () => {
       stream?.close();
     }
   }, 120_000);
+});
+
+describe('setup and uninstall', () => {
+  it('sets up a new home, keeps a running server on a second run, and uninstalls the program but not the data', async () => {
+    const home = join(root, 'home-setup');
+    const folder = volantFolderOf(home);
+    const env = { ...withFakeAgents(join(home, 'bin')), ...isolatedHarnesses(home) };
+    // Autostart writes entries of the operating system's user, whatever --home says, so a test leaves it off.
+    const setup = () => run([join(copy, 'server.js'), 'setup', '--no-autostart', '--no-open', '--page-port=0', '--extension-port=0', `--home=${home}`], env);
+
+    mkdirSync(home, { recursive: true });
+
+    try {
+      const first = await setup();
+
+      expect(first.code, first.stderr).toBe(0);
+      expect(first.stdout).toMatch(/Started the server: pid \d+/);
+      expect(first.stdout).toContain('found    Claude Code');
+      expect(first.stdout).toMatch(/http:\/\/127\.0\.0\.1:\d+\/page\?t=[0-9a-f]{64}/);
+
+      const { pid } = parseServerRecord(readFileSync(serverRecordPath(home), 'utf8'))!;
+      const second = await setup();
+
+      expect(second.code, second.stderr).toBe(0);
+      expect(second.stdout).toContain(`The server is already running: pid ${pid}`);
+
+      const settings = readFileSync(join(folder, 'settings.json'), 'utf8');
+      const removed = await run([serverBundlePath(home), 'uninstall', `--home=${home}`], env);
+
+      expect(removed.code, removed.stderr).toBe(0);
+      expect(alive(pid)).toBe(false);
+      expect(['server.js', 'holder', 'web', 'included'].filter((name) => existsSync(join(folder, name)))).toEqual([]);
+      expect(readFileSync(join(folder, 'settings.json'), 'utf8')).toBe(settings);
+
+      const claudeSettings = join(env.CLAUDE_CONFIG_DIR!, 'settings.json');
+
+      expect(existsSync(claudeSettings) ? readFileSync(claudeSettings, 'utf8') : '').not.toContain('hook.mjs');
+
+      const db = new DatabaseSync(join(folder, 'volant.db'), { readOnly: true });
+
+      expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: SCHEMA_VERSION });
+      db.close();
+      // The data a removed install left is taken up again.
+      expect((await setup()).code).toBe(0);
+    } finally {
+      await run([join(copy, 'server.js'), 'uninstall', '--yes', `--home=${home}`], env);
+    }
+  }, 120_000);
+
+  it('refuses a build older than the database, leaving the installed server', async () => {
+    const home = join(root, 'home-newer');
+
+    mkdirSync(volantFolderOf(home), { recursive: true });
+    writeFileSync(serverBundlePath(home), '// newer\n');
+
+    const db = new DatabaseSync(join(volantFolderOf(home), 'volant.db'));
+
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
+    db.close();
+
+    const refused = await run([join(copy, 'server.js'), 'setup', '--no-autostart', '--no-open', `--home=${home}`]);
+
+    expect(refused.code).toBe(3);
+    expect(refused.stderr).toContain('A newer build wrote it');
+    expect(readFileSync(serverBundlePath(home), 'utf8')).toBe('// newer\n');
+  }, 60_000);
 });
 
 describeBuiltPrograms(() => copy, () => root);

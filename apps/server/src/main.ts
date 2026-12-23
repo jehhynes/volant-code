@@ -3,6 +3,8 @@ import { parseInvocation, USAGE } from './cli.js';
 import { runSession } from './sessionCommand.js';
 import { dirname, join, resolve } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
+import { findProgram, programResolver } from '@volant/core/program';
+import { holderLockAddress } from '@volant/holder';
 import { serverBundlePath, serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
 import { isProfileFolder, lockAddress } from '@volant/core/folders/hookFolders';
 import { logLine } from '@volant/core/log';
@@ -21,8 +23,8 @@ import { linkKindRegistry } from '@volant/domain/links/linkKinds';
 import { githubLinkKinds } from '@volant/github/links';
 import { execFile, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
+import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { databaseVersion, FIRST_VERSION, SCHEMA_VERSION, runUninstall, workingSessions, autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
 
 declare const __VOLANT_VERSION__: string | undefined;
 /** The build of the plugins included with this bundle (apps/server/carried.cjs); absent from the plain tsc build, which includes none. */
@@ -275,6 +277,14 @@ async function install(home: string, rest: readonly string[], bundle: string | u
 
   // Found before the bundle is replaced: once it is, the server can restart onto it by itself, and then no server answers for a moment.
   const running = await findServer(home, REPORT_TIMEOUT_MS);
+  // Checked before anything is replaced: the running server gives up its lock to this build before this build opens the database.
+  const version = databaseVersion(join(volantFolderOf(home), 'volant.db'));
+
+  if (version !== null && (version < FIRST_VERSION || version > SCHEMA_VERSION)) {
+    process.stderr.write(`${new SchemaVersionRefused(version).message}\nThe installed server bundle is unchanged.\n`);
+    return 3;
+  }
+
   const installed = await installRelease(dist, home);
 
   if ('error' in installed) {
@@ -399,7 +409,7 @@ async function launchServer(home: string, passed: readonly string[]): Promise<{ 
   const bundle = serverBundlePath(home);
 
   if (!existsSync(bundle)) {
-    return { error: `No server is installed in ${bundle}; run npm run install-local in the repository, or server.js install from a build folder, first.` };
+    return { error: `No server is installed in ${bundle}; run npx volant-code@latest, or npm run install-local in the repository, first.` };
   }
 
   const loaded = loadConfigFolder(configDeps(home), flag(passed, 'config'));
@@ -538,6 +548,120 @@ function autostart(home: string, rest: readonly string[]): Promise<number> {
   return runAutostart(rest, autostartCli(home, (text) => process.stdout.write(text), (text) => process.stderr.write(text)));
 }
 
+const SETUP_USAGE = `Usage: server.js setup [--no-autostart] [--no-open] [${START_FLAGS.map((name) => `--${name}=<value>`).join('] [')}]\n`;
+
+/**
+ * What `npx volant-code` runs: installs this build folder's release, starts the server with the flags `start` takes, turns on autostart where none
+ * was installed before, so a later run keeps the operator's choice, says which programs it found, and opens the web UI. Exit codes as `install`'s and `start`'s.
+ */
+async function setup(home: string, rest: readonly string[], bundle: string | undefined): Promise<number> {
+  const passed = rest.filter((argument) => argument !== '--no-autostart' && argument !== '--no-open');
+
+  if (passed.some((argument) => !START_FLAGS.some((name) => argument.startsWith(`--${name}=`)))) {
+    process.stderr.write(SETUP_USAGE);
+    return 1;
+  }
+
+  const first = !existsSync(serverBundlePath(home));
+  const installed = await install(home, ['--wait'], bundle);
+
+  // 4: a busy server restarts onto it later, as install said; everything else here works with the one that runs.
+  if (installed !== 0 && installed !== 4) return installed;
+
+  const started = await start(home, passed);
+
+  if (started !== 0) return started;
+
+  if (first && !rest.includes('--no-autostart') && (await autostart(home, ['on'])) !== 0) {
+    process.stderr.write(`Volant Code runs, but does not start by itself. To try again, run: node "${serverBundlePath(home)}" autostart on\n`);
+  }
+
+  process.stdout.write(await programsFound());
+
+  // A Linux shell without a desktop session has no browser to open.
+  if (!rest.includes('--no-open') && (process.platform !== 'linux' || process.env['DISPLAY'] || process.env['WAYLAND_DISPLAY'])) {
+    const server = await findServer(home, REPORT_TIMEOUT_MS);
+    const url = server === null ? undefined : ((await postToServer(server, '/page/open-link', {}, REPORT_TIMEOUT_MS))?.body as { url?: unknown } | null | undefined)?.url;
+
+    if (typeof url === 'string') openBrowser(url);
+  }
+
+  return web(home, []);
+}
+
+/** Which programs Volant Code works with are on PATH or in their usual folder, and where to get the others. */
+async function programsFound(): Promise<string> {
+  const programs = [
+    { name: 'Git', command: 'git', candidates: () => [], get: 'https://git-scm.com/downloads' },
+    { name: 'GitHub CLI, for GitHub tickets', command: 'gh', candidates: () => [], get: 'https://cli.github.com' },
+    ...CONTRIBUTIONS.harnesses.map(([, { program }]) => ({ name: program.name, command: program.command, candidates: (platform: string) => program.candidates(platform, process.env, homedir()), get: program.install.command ?? program.install.url })),
+  ];
+  const lines = await Promise.all(
+    programs.map(async ({ name, command, candidates, get }) => {
+      const found = await findProgram({ command, override: '', candidates }, process.env, programResolver());
+
+      return 'launch' in found ? `  found    ${name}\n` : `  missing  ${name}: ${get}\n`;
+    }),
+  );
+
+  return `Programs, of which you need Git and one agent CLI:\n${lines.join('')}`;
+}
+
+function openBrowser(url: string): void {
+  const { file, args } = browserCommand(url, process.platform);
+
+  spawn(file, args, { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
+}
+
+/** Removes Volant Code from this computer, keeping its data. Exit codes as `runUninstall`'s. */
+function uninstall(home: string, rest: readonly string[]): Promise<number> {
+  const folder = volantFolderOf(home);
+  const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+
+  return runUninstall(rest, {
+    home,
+    installed: existsSync(serverBundlePath(home)),
+    holder: () => connectHolder(folder),
+    holderLocked: () => answers(holderLockAddress(folder)),
+    stopSessions: () => holder(home, ['stop', '--all', '--yes']),
+    working: () => workingSessions(join(folder, 'volant.db')),
+    autostartOn: () => autostartOn(autostartCli(home, () => {}, () => {})),
+    autostart: (on) => autostart(home, [on ? 'on' : 'off']),
+    quitTray: async () => {
+      const off = existsSync(trayOffPath(home));
+      const ran = await answers(trayAddress(home));
+
+      if (ran) {
+        writeFileSync(trayOffPath(home), '');
+
+        for (const deadline = Date.now() + REPORT_TIMEOUT_MS; Date.now() < deadline && (await answers(trayAddress(home))); ) await sleep(100);
+        // The marker only quit it here; a later install starts the tray unless the operator had turned it off.
+        if (!off) rmSync(trayOffPath(home), { force: true });
+      }
+
+      return () => {
+        if (ran) startTray(home);
+      };
+    },
+    stopServer: async () => {
+      const running = await findServer(home, REPORT_TIMEOUT_MS);
+
+      if (running === null) {
+        return (await answers(lockAddress(home))) ? { error: `${noServer(home)}.` } : { ran: false };
+      }
+
+      const stopped = await stopServer(running, REPORT_TIMEOUT_MS);
+
+      return stopped === 'stopped' ? { ran: true } : { error: `The Volant Code server (pid ${running.pid}) did not stop.` };
+    },
+    startServer: () => start(home, []),
+    removeHooks: () => CONTRIBUTIONS.harnesses.forEach(([, { removeHooks }]) => removeHooks?.({ volantFolder: folder, osHome: homedir(), env: process.env }, (line) => process.stdout.write(`${line}\n`))),
+    sleep,
+    out: (text) => process.stdout.write(text),
+    err: (text) => process.stderr.write(text),
+  });
+}
+
 /** Runs `server.js tray`, or turns the tray on or off, with this platform's host, opener and process ends. */
 function tray(home: string, rest: readonly string[]): Promise<number> {
   const host = trayHost(process.env, process.platform);
@@ -566,11 +690,7 @@ function tray(home: string, rest: readonly string[]): Promise<number> {
         },
         autostartOn: () => autostartOn(autostartCli(home, () => {}, () => {})),
         killTree: (pid) => processSystem(process.platform).killTree(pid),
-        open: (target) => {
-          const { file, args } = browserCommand(target, process.platform);
-
-          spawn(file, args, { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
-        },
+        open: openBrowser,
       });
     },
     startTray: () => startTray(home),
@@ -726,7 +846,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const home = flag(argv, 'home') || bundleHome(bundle, homedir());
     const rest = argv.slice(1).filter((argument) => argument !== '--home' && !argument.startsWith('--home='));
 
-    const commands = { report: (home: string, rest: readonly string[]) => report(home, rest, credential), session: (home: string, rest: readonly string[]) => session(home, rest, credential), holder, web, restart, start, autostart, tray, config, supervise, install: (home: string, rest: readonly string[]) => install(home, rest, bundle) };
+    const commands = { report: (home: string, rest: readonly string[]) => report(home, rest, credential), session: (home: string, rest: readonly string[]) => session(home, rest, credential), holder, web, restart, start, autostart, tray, config, supervise, uninstall, install: (home: string, rest: readonly string[]) => install(home, rest, bundle), setup: (home: string, rest: readonly string[]) => setup(home, rest, bundle) };
 
     return commands[invocation.command](home, rest);
   }

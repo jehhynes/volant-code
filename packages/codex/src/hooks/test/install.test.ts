@@ -62,7 +62,6 @@ describe('installCodexHooks while another server starts', () => {
 
 describe('removeCodexHooks', () => {
   it("removes exactly this folder's entry, keeping other folders', the profile's and the user's own hooks", async () => {
-    const profile = join(dir, 'profile');
     const own = folder('test-home');
     const theirs = group(`my-tool "${own}/contract.mjs"`);
     const lines: string[] = [];
@@ -70,20 +69,10 @@ describe('removeCodexHooks', () => {
     writeFileSync(hooksPath(), JSON.stringify({ other: true, hooks: { SessionStart: [contract(folder('profile')), contract(folder('other-home')), theirs] } }));
     expect(await install(own, async () => true)).toBeNull();
 
-    removeCodexHooks(own, codexHome, (line) => lines.push(line), profile);
+    removeCodexHooks(own, codexHome, (line) => lines.push(line));
 
     expect(JSON.parse(readFileSync(hooksPath(), 'utf8'))).toEqual({ other: true, hooks: { SessionStart: [contract(folder('profile')), contract(folder('other-home')), theirs] } });
     expect(lines).toEqual([`hooks: removed this server's hook entries from ${hooksPath()}`]);
-  });
-
-  it("leaves the profile's own folder's entry alone", async () => {
-    const profile = join(dir, 'profile');
-
-    expect(await install(folder('profile'), async () => true)).toBeNull();
-    const before = readFileSync(hooksPath(), 'utf8');
-
-    removeCodexHooks(folder('profile'), codexHome, () => {}, profile);
-    expect(readFileSync(hooksPath(), 'utf8')).toBe(before);
   });
 
   it("leaves hooks that only look like Volant Code's: another program, a hook that is not a command", () => {
@@ -91,14 +80,14 @@ describe('removeCodexHooks', () => {
     const lookalikes = [group(`echo>/tmp/node "${own}/contract.mjs"`), { hooks: [{ type: 'prompt', command: `node "${own}/contract.mjs"` }] }];
 
     writeFileSync(hooksPath(), JSON.stringify({ hooks: { SessionStart: lookalikes } }));
-    removeCodexHooks(own, codexHome, () => {}, join(dir, 'profile'));
+    removeCodexHooks(own, codexHome, () => {});
 
     expect(JSON.parse(readFileSync(hooksPath(), 'utf8'))).toEqual({ hooks: { SessionStart: lookalikes } });
   });
 
   it.runIf(process.platform === 'win32')('removes an entry whose script path differs only in case, as Windows names one file', () => {
     writeFileSync(hooksPath(), JSON.stringify({ hooks: { SessionStart: [contract(folder('TEST-HOME'))] } }));
-    removeCodexHooks(folder('test-home'), codexHome, () => {}, join(dir, 'profile'));
+    removeCodexHooks(folder('test-home'), codexHome, () => {});
 
     expect(JSON.parse(readFileSync(hooksPath(), 'utf8'))).toEqual({ hooks: {} });
   });
@@ -111,7 +100,7 @@ describe('removeCodexHooks', () => {
     const text = JSON.stringify({ hooks: { Stop: stop, SessionStart: [contract(folder('test-home'))] } });
 
     writeFileSync(hooksPath(), text);
-    removeCodexHooks(folder('test-home'), codexHome, (line, level) => lines.push({ line, level }), join(dir, 'profile'));
+    removeCodexHooks(folder('test-home'), codexHome, (line, level) => lines.push({ line, level }));
 
     expect(readFileSync(hooksPath(), 'utf8')).toBe(text);
     expect(lines).toEqual([{ line: `hooks: The Stop entry of Codex hooks.json is not a list of hook groups, so Volant Code left it alone. (${hooksPath()})`, level: 'warn' }]);
@@ -122,7 +111,7 @@ describe('removeCodexHooks', () => {
 
     // A folder in the file's place, which reads fail on with EISDIR.
     mkdirSync(hooksPath());
-    removeCodexHooks(folder('test-home'), codexHome, (line) => lines.push(line), join(dir, 'profile'));
+    removeCodexHooks(folder('test-home'), codexHome, (line) => lines.push(line));
 
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/^hooks: could not remove this server's hook entries from .*hooks\.json: /);
@@ -132,7 +121,7 @@ describe('removeCodexHooks', () => {
     const lines: { line: string; level: string | undefined }[] = [];
 
     writeFileSync(hooksPath(), '{ broken');
-    removeCodexHooks(folder('test-home'), codexHome, (line, level) => lines.push({ line, level }), join(dir, 'profile'));
+    removeCodexHooks(folder('test-home'), codexHome, (line, level) => lines.push({ line, level }));
 
     expect(readFileSync(hooksPath(), 'utf8')).toBe('{ broken');
     expect(lines).toEqual([{ line: `hooks: Codex hooks.json is not valid JSON, so Volant Code left it alone. (${hooksPath()})`, level: 'warn' }]);

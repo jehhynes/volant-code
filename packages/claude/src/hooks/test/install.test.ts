@@ -155,7 +155,7 @@ describe('removeHooks', () => {
     settings.hooks.SessionStart.push({ hooks: [entry(`${own}/notes.mjs`)] });
     writeFileSync(settingsPath(), JSON.stringify(settings));
 
-    removeHooks(volantFolder, settingsPath(), (line) => lines.push(line), profile);
+    removeHooks(volantFolder, settingsPath(), (line) => lines.push(line));
 
     expect(JSON.parse(readFileSync(settingsPath(), 'utf8'))).toEqual({
       theme: 'dark',
@@ -171,17 +171,10 @@ describe('removeHooks', () => {
     expect(lines).toEqual([`hooks: removed this server's hook entries from ${settingsPath()}`]);
   });
 
-  it("leaves the profile's own folder's entries, and a missing settings file, alone", async () => {
-    const profile = join(dir, 'profile');
+  it('leaves a missing settings file alone', () => {
     const lines: string[] = [];
 
-    expect(await installHooks(join(profile, '.volant'), settingsPath(), 'node', async () => true)).toBeNull();
-    const before = readFileSync(settingsPath(), 'utf8');
-
-    removeHooks(join(profile, '.volant'), settingsPath(), (line) => lines.push(line), profile);
-    expect(readFileSync(settingsPath(), 'utf8')).toBe(before);
-
-    removeHooks(join(dir, 'test-home', '.volant'), join(dir, 'none', 'settings.json'), (line) => lines.push(line), profile);
+    removeHooks(join(dir, 'test-home', '.volant'), join(dir, 'none', 'settings.json'), (line) => lines.push(line));
     expect(existsSync(join(dir, 'none'))).toBe(false);
     expect(lines).toEqual([]);
   });
@@ -199,7 +192,7 @@ describe('removeHooks', () => {
     writeFileSync(settingsPath(), JSON.stringify({ hooks: { Stop: [{ hooks: lookalikes }, { hooks: [relative] }] } }));
     // The relative entry names a folder that does not exist from here, which an install must not take as gone.
     expect(await installHooks(volantFolder, settingsPath(), 'node', async () => false)).toBeNull();
-    removeHooks(volantFolder, settingsPath(), () => {}, join(dir, 'profile'));
+    removeHooks(volantFolder, settingsPath(), () => {});
 
     expect(JSON.parse(readFileSync(settingsPath(), 'utf8'))).toEqual({ hooks: { Stop: [{ hooks: lookalikes }, { hooks: [relative] }] } });
   });
@@ -210,7 +203,7 @@ describe('removeHooks', () => {
 
     mkdirSync(join(dir, '.claude'));
     writeFileSync(settingsPath(), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node', args: [upper] }] }] } }));
-    removeHooks(volantFolder, settingsPath(), () => {}, join(dir, 'profile'));
+    removeHooks(volantFolder, settingsPath(), () => {});
 
     expect(JSON.parse(readFileSync(settingsPath(), 'utf8'))).toEqual({ hooks: {} });
   });
@@ -224,7 +217,7 @@ describe('removeHooks', () => {
 
     mkdirSync(join(dir, '.claude'));
     writeFileSync(settingsPath(), text);
-    removeHooks(join(dir, 'test-home', '.volant'), settingsPath(), (line, level) => lines.push({ line, level }), join(dir, 'profile'));
+    removeHooks(join(dir, 'test-home', '.volant'), settingsPath(), (line, level) => lines.push({ line, level }));
 
     expect(readFileSync(settingsPath(), 'utf8')).toBe(text);
     expect(lines).toEqual([{ line: `hooks: Claude settings.json has an unexpected hooks.SessionStart, so Volant Code left its hook entries in it. (${settingsPath()})`, level: 'warn' }]);
@@ -235,7 +228,7 @@ describe('removeHooks', () => {
 
     mkdirSync(join(dir, '.claude'));
     writeFileSync(settingsPath(), '{ broken');
-    removeHooks(join(dir, 'test-home', '.volant'), settingsPath(), (line, level) => lines.push({ line, level }), join(dir, 'profile'));
+    removeHooks(join(dir, 'test-home', '.volant'), settingsPath(), (line, level) => lines.push({ line, level }));
 
     expect(readFileSync(settingsPath(), 'utf8')).toBe('{ broken');
     expect(lines).toEqual([{ line: `hooks: Claude settings.json is not valid JSON, so Volant Code left its hook entries in it. (${settingsPath()})`, level: 'warn' }]);

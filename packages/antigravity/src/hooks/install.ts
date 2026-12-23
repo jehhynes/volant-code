@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { caseKey, hostPlatform } from '@volant/domain/git/pathCase';
 import { isNodeCommand } from '@volant/domain/settings/settings';
-import { goneFolders, isProfileFolder, missing, sameScript, scriptFolder, serverRunning, withSettingsLock } from '@volant/core/folders/hookFolders';
+import { goneFolders, missing, sameScript, scriptFolder, serverRunning, withSettingsLock } from '@volant/core/folders/hookFolders';
 import type { LogLevel } from '@volant/domain/contract/log';
 import { HOOK_SOURCE, SCRIPT_NAME } from './script.js';
 
@@ -191,12 +191,9 @@ export async function installAgyHooks(deps: AgyHookDeps): Promise<string | null>
 }
 
 /**
- * Removes this installation's named hook from `agy`'s hooks file, for a server that stops for good, and logs what it did; the user's own Volant
- * Code folder (`~/.volant`) keeps it.
+ * Removes this installation's named hook from `agy`'s hooks file and logs what it did.
  */
-export function removeAgyHooks(volantFolder: string, home: string, log: (line: string, level?: LogLevel) => void, profileHome?: string): void {
-  if (isProfileFolder(volantFolder, profileHome)) return;
-
+export function removeAgyHooks(volantFolder: string, home: string, log: (line: string, level?: LogLevel) => void): void {
   const hooksPath = agyHooksPath(home);
 
   try {

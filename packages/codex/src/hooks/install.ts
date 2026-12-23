@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { executableDirOnPath } from '@volant/core/exec';
-import { goneFolders, isProfileFolder, missing, serverRunning, withSettingsLock } from '@volant/core/folders/hookFolders';
+import { goneFolders, missing, serverRunning, withSettingsLock } from '@volant/core/folders/hookFolders';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Launch } from '@volant/domain/contract/harness';
 import { codexHookCommand, planCodexHookRemoval, planCodexHooks, SESSION_START_HOOK_SOURCE } from './hooks.js';
@@ -87,14 +87,9 @@ export async function installCodexHooks(deps: CodexHookDeps): Promise<string | n
 }
 
 /**
- * Removes the session-start hook's entry of this Volant Code folder from hooks.json, for a server that stops for good, and logs what it did. The user's
- * own Volant Code folder (`~/.volant`) keeps its entry. Codex's trust of the command stays in its config, unused.
+ * Removes the session-start hook's entry of this Volant Code folder from hooks.json and logs what it did. Codex's trust of the command stays in its config, unused.
  */
-export function removeCodexHooks(volantFolder: string, codexHome: string, log: (line: string, level?: LogLevel) => void, home?: string): void {
-  if (isProfileFolder(volantFolder, home)) {
-    return;
-  }
-
+export function removeCodexHooks(volantFolder: string, codexHome: string, log: (line: string, level?: LogLevel) => void): void {
   const hooksPath = join(codexHome, 'hooks.json');
 
   try {

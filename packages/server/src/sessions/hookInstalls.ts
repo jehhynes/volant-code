@@ -1,4 +1,4 @@
-import type { Exec, HarnessKind, Launch } from '@volant/domain/contract/harness';
+import type { Exec, HarnessKind, HookFolders, Launch } from '@volant/domain/contract/harness';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { Registry } from '@volant/shared/registry';
 import { executableDirOnPath } from '@volant/core/exec';
@@ -16,6 +16,8 @@ type HookSettings = Pick<Settings, 'sessions' | 'harnesses'>;
 export interface HookInstallsDeps {
   harnesses: Pick<Registry<Pick<HarnessKind, 'program' | 'settings' | 'installHooks' | 'removeHooks'>>, 'all'>;
   settings(): HookSettings;
+  /** Where the hooks are, and whether they stay when the server stops for good, as the user's own `~/.volant`'s do. */
+  folders: HookFolders & { kept: boolean };
   exec: Exec;
   /**
    * The launch of each harness's program that detection found, whose folder starts the PATH its sessions get; null until it finds one, and a
@@ -123,10 +125,13 @@ export class HookInstalls {
 
   /**
    * Removes the hook entries of each harness this server installed hooks for, after any install in flight, for a server that stops for good, so
-   * a test server's entries do not outlive it in the operator's CLI settings. A restart onto a new build keeps them for its successor.
+   * a test server's entries do not outlive it in the operator's CLI settings. The user's own `~/.volant` keeps its entries, so sessions are
+   * followed again when its server starts, and a restart onto a new build keeps them for its successor.
    */
   async removeForGood(): Promise<void> {
     await Promise.allSettled([...this.installs.values()]);
+
+    if (this.deps.folders.kept) return;
 
     for (const [harness, kind] of this.deps.harnesses.all()) {
       if (!this.installed.has(harness)) {
@@ -134,7 +139,7 @@ export class HookInstalls {
       }
 
       try {
-        kind.removeHooks?.();
+        kind.removeHooks?.(this.deps.folders, this.deps.log);
       } catch (error) {
         this.deps.log(`hooks: could not remove ${kind.program.name}'s hook entries: ${(error as Error).message}`, 'warn');
       }

@@ -89,7 +89,7 @@ export function claudeStopTarget(session: Session): StopTarget | null {
 export const CLAUDE_MODES = { run: 'switch' } as const satisfies ModeSupport;
 
 /** Claude Code as the server knows it before running it. */
-export const CLAUDE: HarnessDeclaration = { label: 'Claude', icon: ICON, color: { dark: '#D97757', light: '#C96442' }, program: CLAUDE_PROGRAM, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView, modes: CLAUDE_MODES, environment: [SESSION_VARIABLE], ownProvider: ANTHROPIC.id };
+export const CLAUDE: HarnessDeclaration = { label: 'Claude', icon: ICON, color: { dark: '#D97757', light: '#C96442' }, program: CLAUDE_PROGRAM, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView, modes: CLAUDE_MODES, environment: [SESSION_VARIABLE], ownProvider: ANTHROPIC.id, removeHooks: ({ volantFolder, osHome, env }, log) => removeHooks(volantFolder, claudeSettingsPath(osHome, env), log) };
 
 /** What Claude's Code Mode runner is built from. */
 export interface ClaudeRunnerPorts extends Pick<CodeModeRunnerDeps, 'launch' | 'volantFolder' | 'holder' | 'now' | 'sleep' | 'idleMs' | 'makeArtifactsDir' | 'workItemKey' | 'artifactsDir' | 'credentials'> {
@@ -259,7 +259,6 @@ export function claudeHarness(deps: {
         return `Volant Code could not add its hooks to ${deps.settingsPath}: ${(error as Error).message}`;
       }
     },
-    removeHooks: () => removeHooks(holder.volantFolder, deps.settingsPath, hooksLog),
     instructions: CLAUDE_INSTRUCTIONS,
     exportConversation: (session) => exportClaude(deps.conversation.projectsDir, session),
     subagents: (session) => claudeSubagents(deps.conversation.projectsDir, session, claudeRunning(session)),

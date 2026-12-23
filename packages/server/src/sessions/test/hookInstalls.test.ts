@@ -6,16 +6,17 @@ import type { Settings } from '@volant/domain/settings/settings';
 import { HookInstalls } from '../hookInstalls.js';
 
 /** Hook installs over Acme and Beta, whose launches the test sets, with every tracked run collected so the test can wait for it. */
-function setup() {
+function setup(kept = false) {
   const launches = new Map<string, Launch | null>([
     ['acme', { file: 'acme', args: [], program: 'acme' }],
     ['beta', { file: 'beta', args: [], program: 'beta' }],
   ]);
   const installs = { acme: vi.fn(async () => null), beta: vi.fn(async () => null) };
+  const removed: string[] = [];
   const harnesses = registry<Pick<HarnessKind, 'program' | 'settings' | 'installHooks' | 'removeHooks'>>();
 
   for (const id of ['acme', 'beta'] as const) {
-    harnesses.add(id, { program: { name: id === 'acme' ? 'Acme' : 'Beta' }, settings: { fields: [] }, installHooks: installs[id] } as unknown as Pick<HarnessKind, 'program' | 'settings' | 'installHooks' | 'removeHooks'>);
+    harnesses.add(id, { program: { name: id === 'acme' ? 'Acme' : 'Beta' }, settings: { fields: [] }, installHooks: installs[id], removeHooks: () => void removed.push(id) } as unknown as Pick<HarnessKind, 'program' | 'settings' | 'installHooks' | 'removeHooks'>);
   }
 
   const exec = vi.fn<Exec>(async () => ({ code: 0, stdout: 'v26.0.0', stderr: '', missing: false, timedOut: false }));
@@ -23,6 +24,7 @@ function setup() {
   const hooks = new HookInstalls({
     harnesses,
     settings: () => ({ sessions: { nodePath: 'node' }, harnesses: {} }) as unknown as Pick<Settings, 'sessions' | 'harnesses'>,
+    folders: { volantFolder: '/home/ada/.volant', osHome: '/home/ada', env: {}, kept },
     exec,
     launch: (id) => launches.get(id)!,
     track: (_reason, work) => void runs.push(work()),
@@ -30,7 +32,7 @@ function setup() {
     log: () => {},
   });
 
-  return { hooks, launches, installs, exec, settled: () => Promise.all(runs) };
+  return { hooks, launches, installs, removed, exec, settled: () => Promise.all(runs) };
 }
 
 /** The first PATH folder of each Node.js check's environment that sets PATH; a bare command's leaves the server's. */
@@ -88,5 +90,18 @@ describe('HookInstalls when detection finds a new launch', () => {
 
     expect(h.exec).not.toHaveBeenCalled();
     expect(h.hooks.errors().nodeError).toBeNull();
+  });
+});
+
+describe('HookInstalls when the server stops for good', () => {
+  it("removes the hooks it installed, and keeps those of the user's own folder", async () => {
+    for (const kept of [false, true]) {
+      const h = setup(kept);
+
+      h.launches.set('beta', null);
+      await h.hooks.startup();
+      await h.hooks.removeForGood();
+      expect(h.removed).toEqual(kept ? [] : ['acme']);
+    }
   });
 });

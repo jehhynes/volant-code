@@ -108,7 +108,12 @@ export function codexInstructions(session: Session, ports: CodexInstructionPorts
 }
 
 /** Codex as the server knows it before running it. */
-export const CODEX: HarnessDeclaration = { label: 'Codex', icon: ICON, program: CODEX_PROGRAM, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView, modes: { run: 'together' }, ownProvider: 'openai' };
+export const CODEX: HarnessDeclaration = { label: 'Codex', icon: ICON, program: CODEX_PROGRAM, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView, modes: { run: 'together' }, ownProvider: 'openai', removeHooks: ({ volantFolder, osHome, env }, log) => removeCodexHooks(volantFolder, codexHomeOf(osHome, env), log) };
+
+/** Codex's home folder: `CODEX_HOME`, else `~/.codex`. */
+function codexHomeOf(osHome: string, env: Readonly<Record<string, string | undefined>>): string {
+  return env['CODEX_HOME'] || join(osHome, '.codex');
+}
 
 /** The warning of a read of Codex sessions that keeps failing. */
 export interface CodexReadPorts {
@@ -146,7 +151,6 @@ export function codexHarness(deps: { exec: Exec; appServer: Pick<AppServer, 'req
       subagents.close();
     },
     installHooks: () => installCodexHooks({ launch, nodePath, volantFolder, codexHome: deps.codexHome, env: deps.env, log, ...(trust === undefined ? {} : { trust }) }),
-    removeHooks: () => removeCodexHooks(volantFolder, deps.codexHome, log),
     instructions: CODEX_INSTRUCTIONS,
     exportConversation: (session) => exportCodex(deps.codexHome, session),
     subagents: (session) => subagents.subagents(session),
@@ -187,7 +191,7 @@ export function codex(options: CodexOptions = {}): HarnessContribution<HolderLoo
 
 function createCodex(ports: HarnessPorts<HolderLookup>, options: CodexOptions): HarnessRuntime {
   const { sessions, lanes } = ports;
-  const codexHome = ports.env['CODEX_HOME'] || join(ports.osHome, '.codex');
+  const codexHome = codexHomeOf(ports.osHome, ports.env);
   const env = {};
   const launch = ports.launch;
   const instructions = { contract: ports.contract, rules: ports.rules };

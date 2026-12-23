@@ -51,6 +51,7 @@ export const ANTIGRAVITY: HarnessDeclaration = {
   modes: { run: 'switch' },
   ownProvider: GOOGLE,
   noTriage: NO_TRIAGE,
+  removeHooks: ({ volantFolder, osHome }, log) => removeAgyHooks(volantFolder, osHome, log),
 };
 
 /** What stops a held Antigravity session once Delete removes it: its process in the terminal holder in any state, a starting one included. */
@@ -259,7 +260,6 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
       return starting.length === 0 ? [] : runner.reconcile(starting);
     },
     installHooks: () => installAgyHooks({ volantFolder: ports.volantFolder, home: ports.osHome, nodePath: ports.nodePath, log: ports.log }),
-    removeHooks: () => removeAgyHooks(ports.volantFolder, ports.osHome, ports.log),
     instructions: AGY_INSTRUCTIONS,
     exportConversation: async (session) => exportAgy(session, (conversation) => transcriptPath(ports.osHome, conversation)),
     subagents: (session) => subagents.subagents(session, agyRunning(session)),

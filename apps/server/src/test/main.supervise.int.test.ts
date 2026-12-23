@@ -62,7 +62,7 @@ describe('server entry point', () => {
     const missing = await start('start').exited;
 
     expect(missing.code).toBe(1);
-    expect(missing.stderr).toBe(`No server is installed in ${serverBundlePath(home)}; run npm run install-local in the repository, or server.js install from a build folder, first.\n`);
+    expect(missing.stderr).toBe(`No server is installed in ${serverBundlePath(home)}; run npx volant-code@latest, or npm run install-local in the repository, first.\n`);
     expect((await start('start', '--takeover=1').exited).code).toBe(1);
 
     mkdirSync(volantFolderOf(home), { recursive: true });

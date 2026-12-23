@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { goneFolders, isProfileFolder, missing, serverRunning, withSettingsLock } from '@volant/core/folders/hookFolders';
+import { goneFolders, missing, serverRunning, withSettingsLock } from '@volant/core/folders/hookFolders';
 import type { LogLevel } from '@volant/domain/contract/log';
 import { HOOK_SOURCE, planHookRemoval, planHooks } from './hooks.js';
 import type { Marker } from './hooks.js';
@@ -104,14 +104,9 @@ export async function installHooks(
 }
 
 /**
- * Removes the entries of this Volant Code folder's scripts from Claude's settings, for a server that stops for good, and logs what it did. The
- * user's own Volant Code folder (`~/.volant`) keeps its entries, so the user's sessions are followed again when its server starts.
+ * Removes the entries of this Volant Code folder's scripts from Claude's settings, and logs what it did.
  */
-export function removeHooks(volantFolder: string, settingsPath: string, log: Log, home?: string): void {
-  if (isProfileFolder(volantFolder, home)) {
-    return;
-  }
-
+export function removeHooks(volantFolder: string, settingsPath: string, log: Log): void {
   const { hookPath, contractPath } = scriptPaths(volantFolder);
 
   try {

@@ -1,5 +1,5 @@
 /** The commands `server.js` runs; any other first word is unknown. */
-export const COMMANDS = ['report', 'session', 'holder', 'web', 'restart', 'install', 'start', 'autostart', 'tray', 'config', 'supervise'] as const;
+export const COMMANDS = ['report', 'session', 'holder', 'web', 'restart', 'install', 'setup', 'uninstall', 'start', 'autostart', 'tray', 'config', 'supervise'] as const;
 
 /** The `--name[=value]` flags a serving `server.js` takes. */
 export const SERVE_FLAGS = ['home', 'config', 'stop', 'idle-ms', 'wait-ms', 'idle-release-ms', 'extension-port', 'page-port', 'takeover'] as const;
@@ -17,6 +17,8 @@ Commands:
   web                                   Prints a sign-in link to the web UI
   restart                               Restarts the server onto the installed build
   install                               Installs this build folder's server
+  setup                                 Installs this build folder's server, starts it and opens the web UI
+  uninstall                             Removes Volant Code, keeping its work items, settings and logs
   start                                 Starts the installed server detached
   autostart                             Sets up starting at login
   tray                                  Runs the tray icon, or turns it on or off

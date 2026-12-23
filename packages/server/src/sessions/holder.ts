@@ -423,7 +423,7 @@ export class HolderLink {
     const build = currentHolderBuild(this.deps.volantFolder);
 
     if (build === null || !(await reserveHolderBuild(this.deps.volantFolder, build))) {
-      return { error: `The terminal host is not installed in ${join(this.deps.volantFolder, 'holder')}; run server.js install (npm run install-local) to install it.` };
+      return { error: `The terminal host is not installed in ${join(this.deps.volantFolder, 'holder')}; run npx volant-code@latest, or npm run install-local in the repository, to install it.` };
     }
 
     try {

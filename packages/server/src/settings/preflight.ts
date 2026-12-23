@@ -29,7 +29,7 @@ const isObject = (value: unknown): value is Json => typeof value === 'object' &&
  * The database's schema version: null for a new install, which has no file or an empty one. Reading it writes nothing, though opening a
  * database in WAL mode may recover its log.
  */
-function databaseVersion(path: string): number | null {
+export function databaseVersion(path: string): number | null {
   if (!existsSync(path)) {
     return null;
   }
