@@ -39,54 +39,34 @@ describe("a child session's header", () => {
     render(inertControls(h(HeaderActionsContext.Provider, { value: actions }, renderHeader(state, 0, drafting))), host);
     return host;
   };
-  /** The work item's row with its tile, as the list sends it. */
-  const tiled = (tile: { icon: Array<[string, Record<string, string>]> | null; letter: string | null; color: 'teal' }) => ({ row: listRow(1, { tile }) });
-  /** The button's tile: the classes of what stands between the session's mark and `.picker-text`. */
-  const drafted = (tile: Parameters<typeof tiled>[0]): HTMLElement => drawn([], { ...shown, ...tiled(tile) }, true);
-  const beforeText = (host: HTMLElement): string[] => {
-    const button = host.querySelector('button.picker')!;
-    const items = [...button.children];
+  /** The button's two lines and its tooltip. */
+  const button = (host: HTMLElement) => [host.querySelector('button.picker .title')!.textContent, host.querySelector('button.picker .picker-detail')!.textContent, host.querySelector('button.picker')!.getAttribute('data-tip')];
 
-    return items.slice(1, items.indexOf(button.querySelector('.picker-text')!)).map((one) => one.className);
-  };
+  it("shows on the button what the shown session's row does, its parent and the work item in the tooltip, and the work item's title for a draft", () => {
+    // The work item has a tile, which the button leaves to the list.
+    const row = listRow(1, { tile: { icon: null, letter: 'F', color: 'teal' } });
+    const child = drawn([], { ...shown, row });
 
-  it('shows the child mark on gray in the work item tile\'s place, naming its parent, after the session\'s own mark', () => {
-    const host = drawn([]);
-    const button = host.querySelector('button.picker')!;
-    const tile = button.querySelector('.child-tile')!;
+    expect(button(child)).toEqual(['Finder', 'Child · Idle', 'Finder · Child session of Review PR 512 · Fix it']);
+    expect(child.querySelector('button.picker .session-ring')!.getAttribute('aria-label')).toMatch(/^Codex · /);
+    expect(child.querySelector('button.picker .work-tile')).toBeNull();
+    act(() => child.querySelector<HTMLElement>('button.picker')!.click());
+    expect([...child.querySelectorAll('.conversation-row[aria-checked="true"] .row-text > *')].map((line) => line.textContent)).toEqual(['Finder', 'Child · Idle']);
+    render(null, child);
 
-    expect(button.querySelector('.picker-session')!.textContent).toBe('Finder · from Claude s1');
-    expect(tile.className).toBe('work-tile tile-gray header-tile child-tile');
-    expect([tile.getAttribute('role'), tile.getAttribute('aria-label'), tile.getAttribute('data-tip')]).toEqual(['img', 'Child session, started by Claude s1', 'Child session, started by Claude s1']);
-    expect(tile.querySelector('.child-mark svg')).not.toBeNull();
-    expect(beforeText(host)).toEqual(['work-tile tile-gray header-tile child-tile']);
-    expect(button.querySelector('.session-ring')!.getAttribute('aria-label')).toMatch(/^Codex · /);
-    expect(button.querySelector('.session-ring .child-mark')).toBeNull();
-    expect(host.querySelector('[data-action="open-parent"]')).toBeNull();
-    render(null, host);
+    const { earlier: _earlier, ...current } = shown.scope;
+    const parent = drawn([], { ...shown, row, scope: { ...current, sessionId: 's1' }, session: session({ id: 's1', harness: 'claude' }) });
+
+    expect(button(parent)).toEqual(['Review PR 512', 'Idle', 'Review PR 512 · Fix it']);
+    render(null, parent);
+
+    const draft = drawn([], { ...shown, row }, true);
+
+    expect(button(draft)).toEqual(['Fix it', 'New session', 'Fix it']);
+    render(null, draft);
   });
 
-  it("shows the child's tile in place of the work item's icon or letter tile, and the parent shows the work item's tile again", () => {
-    for (const tile of [{ icon: [['circle', { cx: '12', cy: '12', r: '4' }]] as Array<[string, Record<string, string>]>, letter: null, color: 'teal' as const }, { icon: null, letter: 'F', color: 'teal' as const }]) {
-      const child = drawn([], { ...shown, ...tiled(tile) });
-
-      expect(beforeText(child)).toEqual(['work-tile tile-gray header-tile child-tile']);
-      render(null, child);
-
-      const { earlier: _earlier, ...current } = shown.scope;
-      const parent = drawn([], { ...shown, ...tiled(tile), scope: { ...current, sessionId: 's1' }, session: session({ id: 's1', harness: 'claude' }) });
-
-      expect(beforeText(parent)).toEqual(['work-tile tile-teal header-tile']);
-      render(null, parent);
-      // A draft in the work item shows the work item's tile.
-      const draft = drafted(tile);
-
-      expect(beforeText(draft)).toEqual(['work-tile tile-teal header-tile']);
-      render(null, draft);
-    }
-  });
-
-  it('hangs every child row from the connector line, naming the parent in its title, and goes back to the parent from its row', () => {
+  it('hangs every child row from the connector line and goes back to the parent from its row', () => {
     const calls: string[] = [];
     const host = drawn(calls);
 
@@ -97,7 +77,6 @@ describe("a child session's header", () => {
       ['s0', false, false],
       ['c2', true, false],
     ]);
-    expect(host.querySelector('.conversation-menu [data-session="c2"]')?.outerHTML).toContain('child of Claude s0');
     // The current parent's row shows the current session; an earlier parent's row shows that session.
     act(() => host.querySelector<HTMLElement>('.conversation-menu [data-action="select"]')!.click());
     act(() => host.querySelector<HTMLElement>('button.picker')!.click());

@@ -16,8 +16,6 @@ import type { PageAction } from '@volant/shared/routes/workItemActionRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { handlersContext } from '../shell/handlersContext.js';
-import { WorkTile } from '../list/workIcon.js';
-import { ChildSessionMark, SubagentMark } from '../shell/childSessionMark.js';
 import type { SubagentView } from '@volant/shared/routes/subagentRoutes';
 import type { SubagentList } from './subagents.js';
 
@@ -283,11 +281,18 @@ interface SubagentCount {
   readonly live: boolean;
 }
 
+/** What a session or subagent shows, on its row and, while it is the one shown, on the dropdown's button: its harness and state, and its two lines. */
+interface Face {
+  readonly harness: string | undefined;
+  readonly look: StateLook;
+  readonly name: string;
+  readonly detail: string;
+}
+
 /** What one row of the dropdown shows and does; `open` opens its level, from the chevron at its end. */
 interface ConversationRowProps {
-  mark: VNode;
-  name: string;
-  detail: string;
+  face: Face;
+  state: HeaderShown;
   startedAt?: number | null;
   now: number;
   /** The subagents under it, in words, and whether any runs. */
@@ -295,7 +300,6 @@ interface ConversationRowProps {
   shown: boolean;
   /** Whether it hangs from the connector line under its parent's row. */
   child: boolean;
-  tip: string;
   class?: string;
   data: Record<string, string>;
   select: () => void;
@@ -304,16 +308,18 @@ interface ConversationRowProps {
 
 /**
  * A session's or subagent's row: its mark, its name over a muted detail, its age over its subagents' count, and in the last column a chevron
- * where it has a level to open, which selects nothing.
+ * where it has a level to open, which selects nothing. Its name and its detail each have a tooltip only while cut off (tip.ts).
  */
-function ConversationRow({ mark, name, detail, startedAt = null, now, count, shown, child, tip, class: own = '', data, select, open = null }: ConversationRowProps) {
+function ConversationRow({ face, state, startedAt = null, now, count, shown, child, class: own = '', data, select, open = null }: ConversationRowProps) {
+  const { name, detail } = face;
+
   return (
     <li role="none" class={`${child ? 'child' : ''}${open === null ? '' : ' drill-item'}`.trim() || undefined}>
-      <button type="button" class={`menu-row conversation-row${own}`} role="menuitemradio" aria-checked={shown} data-tip={tip} {...data} onClick={select}>
-        {mark}
+      <button type="button" class={`menu-row conversation-row${own}`} role="menuitemradio" aria-checked={shown} {...data} onClick={select}>
+        <SessionRing harness={face.harness} look={face.look} state={state} />
         <span class="row-text">
-          <span class="title-text">{name}</span>
-          <span class="row-note">{detail}</span>
+          <span class="title-text" data-tip={name}>{name}</span>
+          <span class="row-note" data-tip={detail}>{detail}</span>
         </span>
         <span class="row-end">
           {startedAt === null ? null : <span class="menu-note">{ago(startedAt, now)}</span>}
@@ -329,36 +335,28 @@ function ConversationRow({ mark, name, detail, startedAt = null, now, count, sho
   );
 }
 
-/** A child session's tile on the dropdown's button, in the work item tile's place: the child mark on gray, naming the parent. */
-function ChildTile({ parent }: { parent: string }) {
-  const tip = `Child session, started by ${parent}`;
+/** An earlier or child session, by its latest stage, else its state in words, as the page has it while it is the one shown. */
+function sessionFace(one: SessionRow, shown: boolean, state: HeaderShown): Face {
+  const look = shown ? stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit) : listedState(one.state);
 
-  return (
-    <span class="work-tile tile-gray header-tile child-tile" role="img" aria-label={tip} data-tip={tip}>
-      <ChildSessionMark />
-    </span>
-  );
+  return { harness: one.harness, look, name: one.title, detail: `${one.parentId === undefined ? '' : 'Child · '}${one.stage ?? look.text}` };
 }
 
-/** An earlier or child session's row: its latest stage, else its state's words; choosing it opens it, which changes nothing until a reply in it. */
+/** An earlier or child session's row; choosing it opens it, which changes nothing until a reply in it. */
 function SessionRowButton({ entry, one, state, now, close, child = one.parentId !== undefined, subShown = false, count, open = null }: { entry: Entry; one: SessionRow; state: HeaderShown; now: number; close: () => void; child?: boolean; subShown?: boolean; count: SubagentCount | null; open?: (() => void) | null }) {
   const actions = HeaderActionsContext.use();
   const shown = !subShown && state.scope.earlier === true && state.scope.sessionId === one.sessionId;
-  const look = shown ? stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit) : listedState(one.state);
-  const named = one.stage === undefined ? one.title : `${one.title} · ${one.stage}`;
 
   return (
     <ConversationRow
       class=" session-row"
-      mark={<SessionRing harness={one.harness} look={look} state={state} />}
-      name={one.title}
-      detail={one.stage ?? look.text}
+      face={sessionFace(one, shown, state)}
+      state={state}
       startedAt={one.startedAt}
       now={now}
       count={count}
       shown={shown}
       child={child}
-      tip={one.parentId === undefined ? named : `${named}, child of ${one.parentName ?? 'another session'}`}
       data={{ 'data-action': 'select-session', 'data-work-item': String(entry.workItemId), 'data-session': one.sessionId }}
       select={() => {
         close();
@@ -392,6 +390,13 @@ const conversationIcon = (entry: Entry, state: HeaderShown) => (showsCurrent(ent
 /** A conversation's harness: the page's session's while it shows it, else the entry's. */
 const conversationHarness = (entry: Entry, state: HeaderShown): string | undefined => (showsCurrent(entry, state) ? (state.session?.harness ?? entry.harness) : entry.harness);
 
+/** A conversation by its current session, named as its CLI gives it (`sessionTitle`), or by the work item's title from a server that sends none. */
+function conversationFace(entry: Entry, state: HeaderShown): Face {
+  const look = conversationIcon(entry, state);
+
+  return { harness: conversationHarness(entry, state), look, name: entry.sessionTitle ?? entry.title, detail: entry.sessionId == null ? 'No session' : (entry.stage ?? look.text) };
+}
+
 /** The harness of one of the work item's sessions. */
 const sessionHarness = (sessionId: string, state: HeaderShown): string | undefined => {
   const entry = state.scope.workItem;
@@ -399,18 +404,14 @@ const sessionHarness = (sessionId: string, state: HeaderShown): string | undefin
   return entry === null ? undefined : entry.sessionId === sessionId ? conversationHarness(entry, state) : entry.sessions?.find((one) => one.sessionId === sessionId)?.harness;
 };
 
-/**
- * The dropdown's button: the session's mark, the work item's icon tile where it has an icon, and the work item's title over
- * the session's name, muted and left out when it is the title.
- */
-function PickerLabel({ mark, tile = null, title, session }: { mark: VNode; tile?: VNode | null; title: string; session?: string | undefined }) {
+/** The dropdown's button: a mark beside two lines, as a row has them. */
+function PickerLabel({ mark, title, detail }: { mark: VNode; title: string; detail: string }) {
   return (
     <>
       {mark}
-      {tile}
       <span class="picker-text">
         <span class="title">{title}</span>
-        {session === undefined || session === title ? null : <span class="picker-session">{session}</span>}
+        <span class="picker-detail">{detail}</span>
       </span>
     </>
   );
@@ -498,23 +499,29 @@ function homeLevel(tree: Tree, shown: SubagentMenu['shown'], childSession: (sess
   return parent !== null && tree.byKey.has(levelKey(shown.sessionId, parent)) ? levelKey(shown.sessionId, parent) : childSession(shown.sessionId) ? shown.sessionId : null;
 }
 
-/** A subagent's row, with its session's harness, its detail saying it is no session of its own: selecting shows it. */
+/** A subagent, with its session's harness, its detail saying it is no session of its own, or "Subagent" for one no list holds. */
+function subagentFace(sessionId: string, sub: SubagentView | null | undefined, state: HeaderShown): Face {
+  const shown = state.subagents?.shown ?? null;
+  const read = shown !== null && shown.sessionId === sessionId && (sub == null || shown.id === sub.id) ? shown.subagent : null;
+  const look = SUBAGENT_STATES[read?.state ?? sub?.state ?? 'unknown'];
+
+  return { harness: sessionHarness(sessionId, state), look, name: sub?.label ?? 'Subagent', detail: `Subagent · ${sub?.task ?? look.text}` };
+}
+
+/** A subagent's row: selecting shows it. */
 function SubagentRow({ sessionId, sub, tree, state, child, now, select, open }: { sessionId: string; sub: SubagentView; tree: Tree; state: HeaderShown; child: boolean; now: number; select: () => void; open: (() => void) | null }) {
-  const look = SUBAGENT_STATES[sub.state];
   const shown = state.subagents?.shown ?? null;
 
   return (
     <ConversationRow
       class=" session-row sub-row"
-      mark={<SessionRing harness={sessionHarness(sessionId, state)} look={look} state={state} />}
-      name={sub.label}
-      detail={`Subagent · ${sub.task ?? look.text}`}
+      face={subagentFace(sessionId, sub, state)}
+      state={state}
       startedAt={sub.startedAt}
       now={now}
       count={subagentCount(tree, sessionId, levelKey(sessionId, sub.id))}
       shown={shown?.sessionId === sessionId && shown.id === sub.id}
       child={child}
-      tip={sub.task === null ? sub.label : `${sub.label} · ${sub.task}`}
       data={{ 'data-action': 'select-subagent', 'data-session': sessionId, 'data-subagent': sub.id }}
       select={select}
       open={open}
@@ -601,18 +608,14 @@ function SessionLevels({ selected, state, now, close, drafting }: { selected: En
       open={setLevel}
     />
   );
-  // The conversation by its current session, named as its CLI gives it (`sessionTitle`), or by the work item's title from a server that sends none.
-  const currentName = selected.sessionTitle ?? selected.title;
   const currentRow = (
     <ConversationRow
-      mark={<SessionRing harness={conversationHarness(selected, state)} look={conversationIcon(selected, state)} state={state} />}
-      name={currentName}
-      detail={selected.sessionId == null ? 'No session' : 'Current session'}
+      face={conversationFace(selected, state)}
+      state={state}
       now={now}
       count={selected.sessionId == null ? null : subagentCount(tree, selected.sessionId, selected.sessionId)}
       shown={state.scope.earlier !== true && !drafting && !subShown}
       child={false}
-      tip={currentName}
       data={{ 'data-action': 'select', 'data-work-item': String(selected.workItemId) }}
       select={() => {
         close();
@@ -703,29 +706,24 @@ function SessionLevels({ selected, state, now, close, drafting }: { selected: En
   return <>{out}</>;
 }
 
-/** The subagent the conversation shows, with its state and the path to it from its session; null while it shows a session. */
-function subagentShown(state: HeaderShown, selected: Entry | null): { label: string; state: SubagentView['state']; path: string } | null {
+/** Whether the dropdown has one session to list, with no child sessions, no subagents and no failed list of them. */
+const onlySession = (selected: Entry | null, state: HeaderShown): boolean => (selected?.sessions ?? []).length === 0 && [...(state.subagents?.lists.values() ?? [])].every((list) => list.state === 'loading' || (list.state === 'ready' && list.subagents.length === 0));
+
+/** A session's name as its row has it; undefined for one the dropdown does not list. */
+const listedTitle = (selected: Entry | null, sessionId: string): string | undefined => (sessionId === selected?.sessionId ? (selected.sessionTitle ?? selected.title) : selected?.sessions?.find((one) => one.sessionId === sessionId)?.title);
+
+/** The subagent the conversation shows, with the path to it from its session; null while it shows a session. */
+function subagentShown(state: HeaderShown, selected: Entry | null): { face: Face; path: string } | null {
   const shown = state.subagents?.shown ?? null;
 
   if (shown === null) return null;
 
   const tree = treeOf(state.subagents!.lists);
-  const title = (sessionId: string): string => (sessionId === selected?.sessionId ? (selected.sessionTitle ?? selected.title) : (selected?.sessions?.find((one) => one.sessionId === sessionId)?.title ?? state.session?.title ?? 'its session'));
+  const title = (sessionId: string): string => listedTitle(selected, sessionId) ?? state.session?.title ?? 'its session';
   const names = tree.byKey.has(levelKey(shown.sessionId, shown.id)) ? lineage(tree, title, levelKey(shown.sessionId, shown.id)) : [title(shown.sessionId)];
   const sub = tree.byKey.get(levelKey(shown.sessionId, shown.id))?.sub ?? shown.subagent;
 
-  return { label: sub?.label ?? 'Subagent', state: shown.subagent?.state ?? sub?.state ?? 'unknown', path: shortPath(names).join(' › ') };
-}
-
-/** A subagent's tile on the dropdown's button, in the work item tile's place: the subagent mark on gray, naming where it runs. */
-function SubagentTile({ path }: { path: string }) {
-  const tip = `Subagent of ${path}`;
-
-  return (
-    <span class="work-tile tile-gray header-tile child-tile" role="img" aria-label={tip} data-tip={tip}>
-      <SubagentMark />
-    </span>
-  );
+  return { face: subagentFace(shown.sessionId, sub, state), path: shortPath(names).join(' › ') };
 }
 
 /** The header: the selected work item's session dropdown, its button drawn as its rows are, and the row's actions. */
@@ -739,21 +737,24 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
   const scope = state.scope;
   const selected = scope.workItem;
   const earlier = scope.earlier === true ? (selected?.sessions?.find((one) => one.sessionId === scope.sessionId) ?? null) : null;
-  // A child session names the session that started it; the parent's row in the dropdown is the way back to it.
-  const parentName = earlier?.parentId === undefined ? undefined : (state.session?.parent?.name ?? earlier.parentName ?? 'its parent session');
-  // The button shows the work item's title over the session its row names; its tooltip names both, and the ticket's title while the work item has a name.
-  const shownName = earlier?.title ?? selected?.sessionTitle;
   const title = selected?.title ?? scope.title;
   const named = titleTooltip({ title, sourceTitle: state.row?.sourceTitle });
-  const look = state.row?.tile;
-  const tile = look?.icon == null && look?.letter == null ? null : <WorkTile icon={look.icon} letter={look.letter} color={look.color} class="header-tile" />;
-  const tooltip = shownName === undefined || shownName === title ? named : `${shownName} · ${named}`;
-  // The subagent shown in the session's place: its name over the path to it.
   const subagent = subagentShown(state, selected);
+  // The button shows what the row of the session or subagent shown does (operator decision 2026-12-22); its tooltip adds what that belongs to
+  // and the work item's title, with the ticket's while the work item has a name.
+  const look = stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit);
+  const face = subagent !== null ? subagent.face : earlier !== null ? sessionFace(earlier, true, state) : selected !== null ? conversationFace(selected, state) : { harness: state.session?.harness, look, name: title, detail: look.text };
+  const under =
+    subagent !== null
+      ? `Subagent of ${subagent.path}`
+      : earlier?.parentId !== undefined
+        ? `Child session of ${listedTitle(selected, earlier.parentId) ?? state.session?.parent?.name ?? earlier.parentName ?? 'another session'}`
+        : null;
+  const tooltip = [...(under === null && face.name === title ? [] : [face.name]), ...(under === null ? [] : [under]), named].join(' · ');
   // The dropdown and the actions menu close when another work item shows.
   const shown = String(scope.workItemId ?? '');
   const pickerMenu = (close: () => void) => (
-    <ul class={`glass menu conversation-menu${state.subagents == null ? '' : ' levels'}`} role="menu" aria-label="Sessions">
+    <ul class={`glass menu conversation-menu${onlySession(selected, state) ? ' only' : state.subagents == null ? '' : ' levels'}`} role="menu" aria-label="Sessions">
       {selected === null ? null : <SessionLevels selected={selected} state={state} now={now} close={close} drafting={drafting} />}
       <Separator />
       <li role="none">
@@ -781,15 +782,9 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
         button={(open, toggle) => (
           <button type="button" class="picker" data-action="picker" onClick={toggle} aria-haspopup="menu" aria-expanded={open} data-tip={drafting ? named : tooltip}>
             {drafting ? (
-              <PickerLabel mark={<span class="session-ring"><span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span></span>} tile={tile} title={title} session="New session" />
-            ) : subagent !== null ? (
-              <PickerLabel mark={<SessionRing harness={state.session?.harness} look={SUBAGENT_STATES[subagent.state]} state={state} />} tile={<SubagentTile path={subagent.path} />} title={title} session={`${subagent.label} · from ${subagent.path}`} />
-            ) : earlier !== null ? (
-              <PickerLabel mark={<SessionRing harness={state.session?.harness ?? earlier.harness} look={stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} state={state} />} tile={parentName === undefined ? tile : <ChildTile parent={parentName} />} title={title} session={parentName === undefined ? earlier.title : `${earlier.title} · from ${parentName}`} />
-            ) : selected === null ? (
-              <PickerLabel mark={<SessionRing harness={state.session?.harness} look={stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} state={state} />} tile={tile} title={title} />
+              <PickerLabel mark={<span class="session-ring"><span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span></span>} title={title} detail="New session" />
             ) : (
-              <PickerLabel mark={<SessionRing harness={conversationHarness(selected, state)} look={conversationIcon(selected, state)} state={state} />} tile={tile} title={title} session={selected.sessionTitle} />
+              <PickerLabel mark={<SessionRing harness={face.harness} look={face.look} state={state} />} title={face.name} detail={face.detail} />
             )}
             <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
           </button>

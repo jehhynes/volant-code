@@ -107,7 +107,7 @@ export interface SessionEntry {
   parentId?: string;
   /** For a child session, its parent's name on the page, such as `Claude s1`; absent for any other. */
   parentName?: string;
-  /** For a child session, the headline of its latest state, as its `stage` report or a reply set it; absent with none. */
+  /** The headline of its latest state, as its `stage` report or a reply set it; absent with none, and from an older server for all but a child. */
   stage?: string;
 }
 
@@ -124,6 +124,8 @@ export interface WorkItemEntry {
   readonly sessionTitle?: string;
   /** On the web page, when the current session was the work item's session, oldest first, which bounds its artifacts; left out with no session. */
   readonly sessionSpans?: readonly CurrentSpan[];
+  /** On the web page, the current session's latest stage, as `SessionEntry.stage`. */
+  readonly stage?: string;
   /** On the web page, the work item's earlier sessions, newest first; left out with none. */
   readonly sessions?: readonly SessionEntry[];
 }

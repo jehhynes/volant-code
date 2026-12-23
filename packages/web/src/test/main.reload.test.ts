@@ -8,6 +8,7 @@ import { loadMermaid, startPage } from '../main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
 import { NAVIGATION_MS } from '../connection/request.js';
 import { rendered } from './rendered.js';
+import { tipOf } from '../shell/tip.js';
 import { message, reply, sendAnswer, session, scope, listRow, listGroup, artifact, extensionHost, resizeTo, FakeSource, HARNESSES, serverAnswer, turnView, updateChapter } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
@@ -825,13 +826,13 @@ describe('the page in use', () => {
     await hello(source, { scope: listed, sessions: [session({ id: 's2', title: 'Task session s2' })] });
     await openPicker();
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [row.querySelector('.title-text')!.textContent, row.querySelector('.row-text .row-note')!.textContent, row.getAttribute('aria-checked'), row.querySelector('.menu-note')?.textContent ?? null])).toEqual([
-      ['Fix the badge count', 'Current session', 'true', null],
+      ['Fix the badge count', 'Idle', 'true', null],
       ['Task session s1', 'Ended', 'false', '3 h ago'],
       ['Worktree setup session s0', 'set up', 'false', '2 d ago'],
     ]);
     expect(root.querySelector('.session-row .session-ring')!.getAttribute('aria-label')).toBe('Claude · Ended');
-    // A session row's tooltip is its label, with its stage when it has one, and leaves out the age its note shows.
-    expect([...root.querySelectorAll('.session-row')].map((row) => row.getAttribute('data-tip'))).toEqual(['Task session s1', 'Worktree setup session s0 · set up']);
+    // A row has no tooltip; its name and its detail each repeat their own text, which shows only while cut off.
+    expect([...root.querySelectorAll<HTMLElement>('.session-row')].map((row) => [row.hasAttribute('data-tip'), ...[...row.querySelectorAll<HTMLElement>('.row-text > *')].map((line) => tipOf(line))])).toEqual([[false, null, null], [false, null, null]]);
 
     // The artifact open stays open through choosing a session.
     await click('[data-action="artifact"][data-path="chat/plan.md"] .tab-open, [data-action="artifact"][data-path="chat/plan.md"]');
@@ -863,9 +864,9 @@ describe('the page in use', () => {
     expect(root.querySelector('.session-note .state-icon')!.classList.contains('tone-muted')).toBe(true);
     expect(root.querySelector<HTMLTextAreaElement>('#composer textarea, textarea')!.disabled).toBe(true);
     expect(root.querySelector<HTMLTextAreaElement>('#composer textarea, textarea')!.placeholder).toBe("Session ended; it can't be resumed.");
-    // The button shows the work item's title over the earlier session's name, with its harness's mark, both in its tooltip.
-    expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
-    expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('Task session s1');
+    // The button shows the earlier session as its row does, the work item's title in its tooltip.
+    expect(root.querySelector('button.picker .title')!.textContent).toBe('Task session s1');
+    expect(root.querySelector('button.picker .picker-detail')!.textContent).toBe('Ended');
     expect(root.querySelector('button.picker .session-ring')!.getAttribute('aria-label')).toBe('Claude · Ended');
     expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Task session s1 · Fix it');
     // Its timeline ends where the current session became the work item's: an artifact written before then shows in it, one after only in the current one.

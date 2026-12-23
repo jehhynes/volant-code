@@ -809,7 +809,7 @@ describe('drawing', () => {
     // With no harness known, the state's codicon in the mark's place.
     expect(root.querySelector('button.picker .session-ring > .codicon-loading')).not.toBeNull();
     expect(root.querySelector('.header > .codicon')).toBeNull();
-    // The current session's row and the earlier ones', each named as its CLI names it; the button shows the work item's title over the session's name, both in its tooltip.
+    // The current session's row and the earlier ones', each named as its CLI names it; the button shows the current one as its row does, the work item's title in its tooltip.
     const workItem = { ...scope.workItem!, harness: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, harness: 'claude' }, { sessionId: 'e0', title: 'Worktree setup session', state: 'ended' as const, startedAt: 0 }] };
     root.innerHTML = html(renderHeader({ header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES }, scope: { ...scope, workItem }, session: session({ harness: 'codex' }) }), 'button.picker');
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]), row.querySelector('.session-ring')!.getAttribute('aria-label'), row.querySelector('.title-text')!.textContent])).toEqual([
@@ -818,17 +818,17 @@ describe('drawing', () => {
       [['session-ring', 'row-text', 'row-end'], null, 'Worktree setup session'],
     ]);
     expect(root.querySelector('.session-row[data-session="e0"] .session-ring > .codicon')!.getAttribute('aria-label')).toBe('Ended');
-    expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
-    expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('Review PR 21576');
+    expect(root.querySelector('button.picker .title')!.textContent).toBe('Review PR 21576');
+    expect(root.querySelector('button.picker .picker-detail')!.textContent).toBe('Idle');
     expect(root.querySelector('button.picker .session-ring')!.getAttribute('aria-label')).toBe('Codex · Idle');
     expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Review PR 21576 · Fix it');
-    // From a server that sends no session name, or a session named as its work item, the title alone, said once.
+    // From a server that sends no session name, or a session named as its work item, the tooltip says the title once.
     root.innerHTML = html(renderHeader({ scope, session: session() }));
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
-    expect(root.querySelector('button.picker .picker-session')).toBeNull();
+    expect(root.querySelector('button.picker .picker-detail')!.textContent).toBe('Idle');
     expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Fix it');
     root.innerHTML = html(renderHeader({ scope: { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Fix it' } }, session: session() }));
-    expect(root.querySelector('button.picker .picker-session')).toBeNull();
+    expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Fix it');
   });
 
   it('draws the spinner after the newest item while the session is in a turn, so progress and replies written mid-turn show above it', () => {

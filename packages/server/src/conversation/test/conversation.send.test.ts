@@ -134,9 +134,12 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const shown = (pageEvents.hello(key) as unknown as { sessions: Array<{ id: string; earlier?: string; permissions?: unknown[]; parent?: { id: string } }> }).sessions[0]!;
 
     expect(shown).toMatchObject({ id: 'c1', earlier: 'child', parent: { id: 's2' } });
-    // Its row in the header's menu carries its latest stage.
+    // Its row in the header's menu carries its latest stage, as the current session's does.
     store.conversations.setState({ id: 'st1', sessionId: 'c1', workItemId: 2, replyId: null, at: NOW, headline: 'Reviewing the diff' });
     expect(service.entry(2)!.sessions).toEqual([expect.objectContaining({ sessionId: 'c1', parentId: 's2', stage: 'Reviewing the diff' })]);
+    expect(service.entry(2)).not.toHaveProperty('stage');
+    store.conversations.setState({ id: 'st2', sessionId: 's2', workItemId: 2, replyId: null, at: NOW, headline: 'Waiting for the review' });
+    expect(service.entry(2)).toMatchObject({ sessionId: 's2', stage: 'Waiting for the review' });
     expect(shown).not.toHaveProperty('permissions', []);
   });
 

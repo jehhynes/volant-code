@@ -68,7 +68,10 @@ function drawn(menu: SubagentMenu | null = { lists: LISTS, shown: null }, entry:
   const marks = () => [...host.querySelectorAll<HTMLElement>('.conversation-menu .session-ring')].map((one) => [one.getAttribute('aria-label'), one.className.split(' ')[1]]);
   const press = (selector: string) => act(() => host.querySelector<HTMLElement>(selector)!.click());
 
-  return { host, actions, open, rows, marks, press, menu: () => host.querySelector('.conversation-menu') };
+  /** The button's two lines and its tooltip. */
+  const button = () => [host.querySelector('button.picker .title')!.textContent, host.querySelector('button.picker .picker-detail')!.textContent, host.querySelector('button.picker')!.getAttribute('data-tip')];
+
+  return { host, actions, open, rows, marks, button, press, menu: () => host.querySelector('.conversation-menu') };
 }
 
 describe("the session dropdown's subagents", () => {
@@ -88,7 +91,7 @@ describe("the session dropdown's subagents", () => {
       ['1 of 3 running', true],
     ]);
     // A subagent's row says it is one, before its task; a session's does not.
-    expect([...t.host.querySelectorAll('.row-text > .row-note')].map((one) => one.textContent)).toEqual(['Current session', 'Idle', 'Subagent · task a1', 'Ended']);
+    expect([...t.host.querySelectorAll('.row-text > .row-note')].map((one) => one.textContent)).toEqual(['Working', 'Child · Idle', 'Subagent · task a1', 'Ended']);
     // Each row's one mark says its harness and state, a subagent's its session's harness.
     expect(t.marks()).toEqual([
       ['Claude · Working', 'ring-working'],
@@ -125,7 +128,7 @@ describe("the session dropdown's subagents", () => {
 
     t.open();
     expect(t.marks().slice(1)).toEqual([['Codex · Waiting on you', 'ring-attention'], ['Codex · Working', 'ring-working']]);
-    expect([...t.host.querySelectorAll('.row-text > .row-note')].map((one) => one.textContent)).toEqual(['Current session', 'Waiting on you', 'fixing tests']);
+    expect([...t.host.querySelectorAll('.row-text > .row-note')].map((one) => one.textContent)).toEqual(['Working', 'Child · Waiting on you', 'Child · fixing tests']);
   });
 
   it('opens a level from a chevron without selecting, any depth at one indent, with a back row whose path leaves its middle out', () => {
@@ -173,8 +176,11 @@ describe("the session dropdown's subagents", () => {
     expect(shown.rows()[1]).toBe('a2 agent');
     expect([...shown.host.querySelectorAll('[aria-checked="true"]')].map((one) => one.getAttribute('data-subagent'))).toEqual(['a2']);
     expect(shown.host.querySelector('.conversation-menu .codicon-check')).toBeNull();
-    // The button names it, over the path to it.
-    expect(shown.host.querySelector('button.picker .picker-session')!.textContent).toBe('a2 agent · from Plan it › a1 agent');
+    // The button shows what its row does, the path to it in the tooltip.
+    const row = [...shown.host.querySelectorAll('[aria-checked="true"] .row-text > *')].map((line) => line.textContent);
+
+    expect(row).toEqual(['a2 agent', expect.stringMatching(/^Subagent · /)]);
+    expect(shown.button()).toEqual([...row, 'a2 agent · Subagent of Plan it › a1 agent · Fix it']);
 
     const css = stylesheet(readFileSync(join(import.meta.dirname, '../picker.css'), 'utf8'));
 
@@ -198,6 +204,19 @@ describe("the session dropdown's subagents", () => {
     expect(t.menu()!.classList.contains('levels')).toBe(false);
     expect(t.host.querySelector('.sub-row, .sub-count')).toBeNull();
     expect(t.actions.readSubagents).not.toHaveBeenCalled();
+  });
+
+  it("makes the dropdown of a work item's only session as wide as the button until it has a subagent, with the session's stage under its name, else its state", () => {
+    const look = (list: SubagentList, stage: { stage?: string } = {}) => {
+      const t = drawn({ lists: new Map([['s1', list]]), shown: null }, { ...workItem, sessions: [], ...stage });
+
+      t.open();
+      return [t.menu()!.className.split(' ').at(-1), t.host.querySelector('.conversation-row .row-text > .row-note')?.textContent ?? null];
+    };
+
+    expect(look({ state: 'ready', subagents: [] })).toEqual(['only', 'Working']);
+    expect(look({ state: 'ready', subagents: [] }, { stage: '3/5 fixing tests' })).toEqual(['only', '3/5 fixing tests']);
+    expect(look(LISTS.get('s1')!)).toEqual(['levels', 'Working']);
   });
 
   it("says so in the subagent's note while its session waits on the operator, and goes to that session", () => {

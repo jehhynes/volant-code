@@ -259,6 +259,8 @@ export interface SessionEntry {
   /** For a child session, its parent's ID and name on the page (`shownName`). */
   parentId?: string;
   parentName?: string;
+  /** Its latest stage; left out with none. */
+  stage?: string;
 }
 
 /** The selected work item's entry in the view's dropdown: the work item by its current session, and its earlier sessions. */
@@ -275,6 +277,8 @@ export interface WorkItemEntry {
   sessionTitle?: string;
   /** On the web page, when the current session was the work item's session, oldest first (`currentSpans`); left out with no session. */
   sessionSpans?: CurrentSpan[];
+  /** The current session's latest stage; left out with none. */
+  stage?: string;
   /** On the web page, the work item's earlier sessions, newest first; left out when it has none. */
   sessions?: SessionEntry[];
 }
@@ -1073,8 +1077,9 @@ export class ConversationService {
     if (change.type === 'state') {
       // History pins the work item's state, so every page on the work item hears it, whichever of its sessions shows.
       this.#stateChanged(change.state.workItemId === null ? [] : this.deps.pageScopes.listing(change.state.workItemId));
-      // The list row shows the work item's state.
+      // The list row shows the work item's state, and the header the session's stage.
       this.deps.stateAdded?.();
+      this.workItemChanged();
       return;
     }
 
@@ -1141,17 +1146,21 @@ export class ConversationService {
     const session = all.at(-1) ?? null;
     const standalone = isSession(item, ticket);
     const view = session === null ? null : this.#view(session, standalone);
+    /** A session's latest stage, as its `stage` report or a reply set it. */
+    const staged = (one: Session): { stage?: string } => {
+      const stage = this.deps.conversations.latestState(one.id)?.headline;
+
+      return stage === undefined ? {} : { stage };
+    };
     // The earlier sessions newest first by their start, whichever of them was current before.
     const spans = currentSpans(all);
     const earlier = all
       .slice(0, -1)
       .sort((a, b) => b.startedAt - a.startedAt)
       .map((one) => {
-        const stage = one.kind === 'child' ? (this.deps.conversations.latestState(one.id)?.headline ?? null) : null;
-
         const parent = one.parentId == null ? undefined : all.find((other) => other.id === one.parentId);
 
-        return { ...sessionEntry(one, this.#sessionName(one, standalone), this.deps.harnessView(one)), spans: spans.get(one.id) ?? [], ...(stage === null ? {} : { stage }), ...(parent === undefined ? {} : { parentName: this.#shownName(parent) }) };
+        return { ...sessionEntry(one, this.#sessionName(one, standalone), this.deps.harnessView(one)), spans: spans.get(one.id) ?? [], ...staged(one), ...(parent === undefined ? {} : { parentName: this.#shownName(parent) }) };
       });
 
     return {
@@ -1162,7 +1171,7 @@ export class ConversationService {
       conversation: view?.conversation ?? null,
       unread: session === null ? 0 : this.deps.conversations.unreadCount(session.id),
       ...(view?.harness === undefined ? {} : { harness: view.harness }),
-      ...(session === null ? {} : { sessionTitle: this.#sessionName(session, standalone), sessionSpans: spans.get(session.id) ?? [] }),
+      ...(session === null ? {} : { sessionTitle: this.#sessionName(session, standalone), sessionSpans: spans.get(session.id) ?? [], ...staged(session) }),
       ...(earlier.length === 0 ? {} : { sessions: earlier }),
     };
   }

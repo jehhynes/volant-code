@@ -229,7 +229,7 @@ describe('the page in use', () => {
     await click('[data-action="picker"]');
     await click('[data-action="new-conversation"]');
     await rendered();
-    expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('New session');
+    expect(root.querySelector('button.picker .picker-detail')!.textContent).toBe('New session');
     expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Badge\nTicket title: Fix it');
     page.close();
   });
@@ -324,17 +324,14 @@ describe('the page in use', () => {
 
     expect([mark.parentElement!.className, mark.querySelector('.question-dot')?.className, mark.querySelector('.question-dot')?.textContent, mark.getAttribute('aria-label'), mark.getAttribute('aria-description')]).toEqual(['row-line row-details', 'needs-you question-dot', '', 'Questions waiting', 'Opens the work item at its questions']);
     expect(root.querySelector('#list .row-badge, #list .icon-strip-badge')).toBeNull();
-    // The tile takes the source logo's place in the row, and sits before the title in the header.
+    // The tile takes the source logo's place in the row.
     const fixIt = pinned!.querySelector('.row[data-row="item:1"]')!;
     expect(fixIt.querySelector('.row-source > .work-tile')?.className).toBe('work-tile tile-teal row-tile');
     expect(fixIt.querySelector('.row-source .source-logo, .row-source img')).toBeNull();
     // A letter's tile takes it too, with its letter.
     expect(pinned!.querySelector('.row[data-row="item:5"] .row-source > .work-tile')?.outerHTML).toBe('<span class="work-tile tile-green row-tile" aria-hidden="true"><span class="work-tile-letter">L</span></span>');
-    expect(root.querySelector('button.picker .picker-text')!.previousElementSibling?.className).toBe('work-tile tile-teal header-tile');
-    // A letter in place of the icon shows in the header too.
-    source.emit('list', { groups: [...groups.slice(0, 2), listGroup('progress', [listRow(1, { title: 'Fix it', pinnedAt: 10, tile: { icon: null, letter: 'F', color: 'teal' } })], { title: 'In progress' }), groups[3]!] });
-    await rendered();
-    expect(root.querySelector('button.picker .picker-text')!.previousElementSibling?.outerHTML).toBe('<span class="work-tile tile-teal header-tile" aria-hidden="true"><span class="work-tile-letter">F</span></span>');
+    // The header's button has no tile, only the session's mark.
+    expect(root.querySelector('button.picker .work-tile')).toBeNull();
 
     // Unpinned, a work item's row goes back to its status group.
     source.emit('list', { groups: [listGroup('blocked', [listRow(3, { title: 'Ask', questions: 2, harness: { id: 'claude', live: true }, actions: [] }), listRow(2, { title: 'Side', actions: [pin] })], { title: 'Blocked on you' }), ...groups.slice(1)] });

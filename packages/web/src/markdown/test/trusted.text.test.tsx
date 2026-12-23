@@ -42,8 +42,8 @@ describe('text with markup characters', () => {
     const host = drawn(renderHeader({ scope, session: state().session }));
 
     expect(host.querySelector('img')).toBeNull();
-    expect(host.querySelector('.picker-session')!.textContent).toBe(tricky('session'));
-    expect(host.textContent).toContain(tricky('ticket'));
+    expect(host.querySelector('.picker .title')!.textContent).toBe(tricky('session'));
+    expect(host.querySelector('.picker')!.getAttribute('data-tip')).toContain(tricky('ticket'));
   });
 
   it("stays text in a list row's ticket title, and in its card's title and comment", () => {

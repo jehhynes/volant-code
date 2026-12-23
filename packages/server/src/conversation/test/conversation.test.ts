@@ -217,6 +217,11 @@ describe('standalone sessions on the page', () => {
     expect(mine.frames.filter((frame) => frame.type === 'work-item').at(-1)).toMatchObject({ workItem: { workItemId: standaloneItems, unread: 1 } });
     expect(mine.frames.filter((frame) => frame.type === 'scope')).toEqual([]);
     expect(theirs.frames.filter((frame) => frame.type === 'unread' || frame.type === 'work-item')).toEqual([]);
+
+    // A stage a reply sets shows in the header at once.
+    transcript('n-h1', [JSON.stringify({ type: 'assistant', uuid: 'x2', timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Fixed.\n\n[state]\nready for review' }] } })]);
+    await service.poll();
+    expect(mine.frames.filter((frame) => frame.type === 'work-item').at(-1)).toMatchObject({ workItem: { workItemId: standaloneItems, stage: 'ready for review' } });
   });
 });
 

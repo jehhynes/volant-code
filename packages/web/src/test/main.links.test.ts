@@ -600,14 +600,14 @@ describe('the page in use', () => {
     await hello(source, { sessions: [session({ harness: 'claude' })] });
     await typed('The work item draft');
     await click('[data-action="picker"]');
-    expect([...root.querySelectorAll('.conversation-menu .menu-row')].map((row) => row.textContent)).toEqual(['Fix itCurrent session', 'New session in this work item…']);
+    expect([...root.querySelectorAll('.conversation-menu .menu-row')].map((row) => row.textContent)).toEqual(['Fix itIdle', 'New session in this work item…']);
     await click('[data-action="new-conversation"]');
     await flush();
 
     // An empty draft in the same work item, its composer focused; nothing is made.
     expect(root.querySelector('.conversation-menu')).toBeNull();
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
-    expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('New session');
+    expect(root.querySelector('button.picker .picker-detail')!.textContent).toBe('New session');
     expect(root.querySelector('#composer .context-ring')).toBeNull();
     expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Fix it');
     expect(input.value).toBe('');
