@@ -5,6 +5,7 @@ import { closeSync, createReadStream } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline } from 'node:stream';
+import { ARTIFACT_PAGE_END } from '@volant/shared/routes/fileRoutes';
 import type { FileRoute } from '@volant/shared/routes/route';
 import { ARTIFACT_CSP } from '../files/artifactFiles.js';
 import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
@@ -72,7 +73,8 @@ export interface ArtifactRequest {
 /**
  * An artifact route's answer, under its media type and, for an HTML page, an SVG or an unknown type, the artifacts' sandbox with a
  * `connect-src` of its page key's files; for none, `NO_ARTIFACT`'s error as plain text, which the frame that asked shows as a line. The file
- * comes open, checked as the file listed, and is read from that handle, at most its checked size.
+ * comes open, checked as the file listed, and is read from that handle, at most its checked size. An HTML page is followed by what lets it
+ * scroll (`ARTIFACT_PAGE_END`).
  *
  * A sandboxed page has the opaque origin `null`, and the browser fetches its fonts and its scripts' `fetch()` in CORS mode, so they need
  * `Access-Control-Allow-Origin: null`. It goes only to a request whose `Origin` is `null`, never with credentials, which this route does not
@@ -105,7 +107,16 @@ export function sendArtifact(response: ServerResponse, file: ArtifactFile | null
     return;
   }
 
-  pipeline(createReadStream('', { fd: file.fd, start: 0, end: file.size - 1 }), response, () => {});
+  const contents = createReadStream('', { fd: file.fd, start: 0, end: file.size - 1 });
+
+  if (file.mime.startsWith('text/html')) {
+    pipeline(contents, async function* (chunks: AsyncIterable<Buffer>) {
+      yield* chunks;
+      yield ARTIFACT_PAGE_END;
+    }, response, () => {});
+  } else {
+    pipeline(contents, response, () => {});
+  }
 }
 
 /** A file of the web page itself, as `PageRoutes.asset` finds it. */

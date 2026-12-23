@@ -4,7 +4,7 @@ import { pageAsset } from '../../install/pageAssets.js';
 import { gzipSync } from 'node:zlib';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
-import { mkdirSync, mkdtempSync, openSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -17,6 +17,7 @@ import { unzip } from '../../install/test/unzip.js';
 import type { HttpServer, PageRoutes } from '../http.js';
 import type { RemoteAccess } from '../../access/pageAccess.js';
 import { createHash } from 'node:crypto';
+import { ARTIFACT_PAGE_END } from '@volant/shared/routes/fileRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { DEVICE_OFF, DEVICES } from '@volant/shared/routes/deviceRoutes';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
@@ -1748,7 +1749,9 @@ describe('the web page routes', () => {
     const served = await send(http.port, 'GET', '/v1/conversation/artifact/page-1/chat/page.html', {});
 
     expect(served.status).toBe(200);
-    expect(served.body).toBe('<script>1</script>');
+    // An HTML page alone is followed by what lets it scroll; the file stays as it is.
+    expect(served.body).toBe(`<script>1</script>${ARTIFACT_PAGE_END}`);
+    expect(readFileSync(join(dir, 'w1', 'chat', 'page.html'), 'utf8')).toBe('<script>1</script>');
     expect(served.headers['content-security-policy']).toMatch(/^sandbox allow-scripts; default-src 'none'/);
     expect(served.headers['content-security-policy']).not.toContain('allow-same-origin');
     // Its scripts fetch only its page key's files.

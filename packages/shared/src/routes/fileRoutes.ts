@@ -74,6 +74,15 @@ export const LOCAL_FILE_RAW: FileRoute<LocalQuery> = {
   access: page,
 };
 
+/**
+ * What the server sends after an HTML artifact, so the page scrolls: a mockup that copies an app's stylesheet copies its scroll lock too
+ * (shell.css), and `overscroll-behavior` keeps the wheel from the page even over a box with nothing to scroll. `html` and `body` are unlocked
+ * only while they hide their overflow, since a value set on every page would stop a body that scrolls itself, or a sticky header.
+ */
+export const ARTIFACT_PAGE_END =
+  '<style>*{overscroll-behavior:auto!important}html,body{touch-action:auto!important}</style>' +
+  "<script>for(const [e,v] of [[document.documentElement,'auto'],[document.body,'visible']])if(/hidden|clip/.test(getComputedStyle(e).overflowY))e.style.setProperty('overflow',v,'important')</script>";
+
 /** `GET artifact/<page key>/<name>`: an artifact's file, or a file it uses. 404 for any other name. */
 export const ARTIFACT: ArtifactRoute = {
   method: 'GET',
