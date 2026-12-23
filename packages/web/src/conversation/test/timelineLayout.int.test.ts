@@ -851,6 +851,8 @@ describe('the conversation column', () => {
       for (const fold of await page.locator('.timeline > .turn > .calls-fold > summary').all()) await fold.click();
       await page.locator('.from-session', { hasText: 'unbroken' }).locator('summary .fold-chevron').click();
       await page.locator('.from-fold[open] .from-actions .copy').waitFor();
+      // Halfway round, a turning chevron's box is wider than at rest.
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((one) => one instanceof CSSTransition).map((one) => one.finished)));
       const out = await page.evaluate(() => {
         const column = document.querySelector('.timeline')!.getBoundingClientRect();
         const scroller = document.querySelector('.timeline')!.closest('.scroll')!;
