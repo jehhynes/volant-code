@@ -73,6 +73,7 @@ describe("the page's tooltip (tip.ts)", () => {
     vi.advanceTimersByTime(TIP_DELAY_MS);
     expect(shown()).toBeNull();
     pointer($('.a'), 'pointerout', { related: $('.plain') });
+    pointer($('.plain'), 'pointermove');
     vi.advanceTimersByTime(TIP_WARM_MS);
 
     show();
@@ -102,6 +103,24 @@ describe("the page's tooltip (tip.ts)", () => {
     $('.a').remove();
     await vi.advanceTimersByTimeAsync(0);
     expect(shown()).toBeNull();
+  });
+
+  it('stays away from a tapped or clicked control that redraws under a still mouse, as Windows leaves the mouse where a finger tapped, until the mouse moves off it', () => {
+    for (const pointerType of ['touch', 'mouse']) {
+      pointer($('.mic'), 'pointerdown', { pointerType });
+      pointer($('.mic'), 'pointerup', { pointerType });
+      // The browser's own events for the control drawn again.
+      pointer($('.mic'), 'pointerout');
+      pointer($('.mic'), 'pointerover');
+      vi.advanceTimersByTime(TIP_DELAY_MS);
+      expect(shown(), pointerType).toBeNull();
+
+      pointer($('.mic'), 'pointerout', { related: $('.plain') });
+      pointer($('.plain'), 'pointermove');
+      pointer($('.mic'), 'pointerover');
+      vi.advanceTimersByTime(TIP_DELAY_MS);
+      expect(shown(), pointerType).toBe('Hold to talk');
+    }
   });
 
   it('shows a tip that repeats the text only while the text is cut off', () => {

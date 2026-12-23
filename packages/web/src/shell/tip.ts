@@ -72,7 +72,8 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
   let shown: HTMLElement | null = null;
   // Whether the tip shown came with the keyboard's focus, whose Escape still goes on to a menu or a dialog.
   let focused = false;
-  // The control whose tip waits for the mouse to rest, and the one last pressed, which shows none until the mouse leaves it.
+  // The control whose tip waits for the mouse to rest, and the one last pressed, which shows none until the mouse moves off it. A control that
+  // redraws under a still mouse gives a pointerout and a pointerover, and Windows leaves the mouse where a finger tapped, so neither counts.
   let pending: HTMLElement | null = null;
   let quiet: HTMLElement | null = null;
   const rest = restDelay();
@@ -140,7 +141,6 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
     const from = controlOf(event.target);
 
     if (event.pointerType === 'touch' || from === null || (event.relatedTarget instanceof Node && from.contains(event.relatedTarget))) return;
-    if (from === quiet) quiet = null;
     if (from === pending) {
       rest.cancel();
       pending = null;
@@ -170,7 +170,7 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
 
     const control = controlOf(event.target);
 
-    quiet = event.pointerType === 'touch' ? null : control;
+    quiet = control;
     if (event.pointerType !== 'touch' || control === null || control.closest('[data-hold]') !== null) return;
     const pressed = { control, x: event.clientX, y: event.clientY, held: false };
 
@@ -181,6 +181,7 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
     }, TIP_HOLD_MS);
   });
   on('pointermove', (event) => {
+    if (event.pointerType !== 'touch' && controlOf(event.target) !== quiet) quiet = null;
     if (hold !== null && !hold.held && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > HOLD_SLOP) {
       clearTimeout(waiting);
       hold = null;
