@@ -838,6 +838,9 @@ describe("Codex's tool calls", () => {
       ['a1', '', true],
     ]);
     expect((await c.adapter.toolCalls(thread()))?.[0]?.at).toBe(run['startedAtMs']);
+    // A command that also does something else is a call before the report.
+    c.turns([{ ...fullTurn(), items: [user, { ...tools.report, command: `npm test && ${String(tools.report['command'])}`, commandActions: [] }] }]);
+    expect((await c.adapter.toolCalls(thread()))?.map((call) => [/^Shell: npm test && /.test(call.label), call.stage === true])).toEqual([[true, false], [false, true]]);
   });
 
   it('reads none once Codex no longer has the thread, and fails a read that failed otherwise', async () => {

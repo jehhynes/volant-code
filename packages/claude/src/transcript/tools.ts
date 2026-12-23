@@ -29,7 +29,7 @@ export function countsAsCall(name: string, input: unknown): boolean {
   return !WRAPPERS.has(name) && !(typeof command === 'string' && isVolantCommand(command));
 }
 
-/** A call a transcript line records: its tool name and input, and whether it is a `stage` report's own command. */
+/** A call a transcript line records: its tool name and input, and whether it is a `stage` report. */
 export interface LineCall {
   name: string;
   input: unknown;
@@ -52,8 +52,9 @@ export function lineCalls(raw: Json | null): LineCall[] {
     if (!isObject(block) || block['type'] !== 'tool_use' || typeof block['name'] !== 'string') return [];
     const command = isObject(block['input']) ? block['input']['command'] : undefined;
     const stage = typeof command === 'string' && isStageReport(command);
+    const call = { name: block['name'], input: block['input'] };
 
-    return stage || countsAsCall(block['name'], block['input']) ? [{ name: block['name'], input: block['input'], stage }] : [];
+    return [...(countsAsCall(call.name, call.input) ? [{ ...call, stage: false }] : []), ...(stage ? [{ ...call, stage }] : [])];
   });
 }
 

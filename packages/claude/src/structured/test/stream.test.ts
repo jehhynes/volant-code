@@ -508,6 +508,9 @@ describe('StreamReader running tool', () => {
     result(6, 'toolu_cc_a');
     // Only the wrapper and the report run: the turn row shows Thinking.
     expect(reader.activity()).toBeNull();
+    // A command that also reports is a call.
+    call(7, 't3', 'Bash', { command: 'npm test && node "C:/Users/a/.volant/server.js" report stage s1 "3/3 done"' });
+    expect(reader.activity()).toMatch(/^Bash: npm test && /);
   });
 
   it('forgets the running tool at the turn result and after a gap', () => {

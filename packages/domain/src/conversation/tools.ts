@@ -24,16 +24,46 @@ export function runningLabel(labels: readonly string[]): string | null {
   return newest === undefined ? null : labels.length === 1 ? newest : `${newest} and ${labels.length - 1} more`;
 }
 
-/**
- * Whether a command line is one of Volant Code's own report or session commands, as the session contract writes them
- * (`<node> "<Volant Code folder>/server.js" report|session <command> …`), which the conversation does not count as a tool call: a `stage`
- * report shows as its own line.
- */
-export function isVolantCommand(command: string): boolean {
-  return /(^|[\s"'/\\])server\.js["']?\s+(report|session)\s+[a-z][a-z-]*\s/.test(command.trim());
+/** A pattern for one word of a command line, quoted or not: a file matching `name`, in any folder. */
+function word(name: string): string {
+  return String.raw`(?:"(?:[^"]*[/\\])?${name}"|'(?:[^']*[/\\])?${name}'|(?:[^\s"';&|(){}]*[/\\])?${name})`;
 }
 
-/** Whether a command line is a `stage` report (`isVolantCommand`), which heads the turn's next chapter. */
+/** How the session contract starts each of Volant Code's report and session commands: `<node> "<Volant Code folder>/server.js"`. */
+const SERVER = String.raw`${word(String.raw`node(?:\.exe)?`)}\s+${word(String.raw`server\.js`)}\s+`;
+const VOLANT = new RegExp(String.raw`^${SERVER}(?:report|session)\s+[a-z][a-z-]*\s`);
+/** Where a command starts, also after a line break or a shell's opening quote; matched from there only, so a long argument takes no longer than its length. */
+const STAGE = new RegExp(String.raw`(?:^|[\n;&|({]|\s-(?:lc|c|Command)\s+["'])[ \t]*${SERVER}report\s+stage\s`);
+/** A shell that runs one quoted command, as Codex records it: `/bin/bash -lc '…'`, `pwsh -Command "…"`. */
+const WRAPPED = new RegExp(String.raw`^${word(String.raw`(?:bash|zsh|sh|pwsh|powershell)(?:\.exe)?`)}\s+(?:-lc|-c|-Command)\s+(?:"((?:\\[\s\S]|[^"\\])*)"|'([^']*)')$`);
+
+/** A command line without the shell that runs it in quotes. */
+function unwrapped(command: string): string {
+  const line = command.trim();
+  const [, double, single] = WRAPPED.exec(line) ?? [];
+
+  return double?.replace(/\\(["\\$`])/g, '$1') ?? single ?? line;
+}
+
+/** The commands of a command line, split at `&&`, `||`, `;`, `|`, `&` and line breaks outside quotes, but not at the `&` of a redirection such as `2>&1`. */
+function commandsIn(line: string): string[] {
+  return (line.match(/(?:"(?:\\[\s\S]|[^"\\])*"|'[^']*'|\\[\s\S]|[<>]&|&(?=>)|[^&|;\n"'\\]|["'])+/g) ?? []).map((one) => one.trim()).filter((one) => one !== '');
+}
+
+/**
+ * Whether a command line only runs Volant Code's own report or session commands, in a folder it may change to first, which the conversation does
+ * not count as a tool call: a `stage` report shows as its own line. One that also does something else is a call like any other.
+ */
+export function isVolantCommand(command: string): boolean {
+  const commands = commandsIn(unwrapped(command));
+
+  return commands.some((one) => VOLANT.test(`${one} `)) && commands.every((one) => VOLANT.test(`${one} `) || /^cd\s/.test(one));
+}
+
+/**
+ * Whether a command line makes a `stage` report, alone or with other commands, which heads the turn's next chapter. Found anywhere in it, since a
+ * script written before the report may hold quotes that `commandsIn` cannot pair.
+ */
 export function isStageReport(command: string): boolean {
-  return /(^|[\s"'/\\])server\.js["']?\s+report\s+stage\s/.test(command.trim());
+  return STAGE.test(unwrapped(command));
 }

@@ -76,9 +76,11 @@ export function codexCalls(turns: readonly Json[]): RecordCall[] {
 
       const at = typeof item['startedAtMs'] === 'number' ? item['startedAtMs'] : typeof item['completedAtMs'] === 'number' ? item['completedAtMs'] : started;
       const stage = item['type'] === 'commandExecution' && isStageReport(text(item['command']));
-      const label = stage ? '' : codexToolLabel(item);
+      const label = codexToolLabel(item);
 
-      if (after !== null && typeof item['id'] === 'string' && label !== null) calls.push({ after, at, label, ...(stage ? { stage: true as const } : {}) });
+      if (after === null || typeof item['id'] !== 'string') continue;
+      if (label !== null) calls.push({ after, at, label });
+      if (stage) calls.push({ after, at, label: '', stage: true });
     }
   }
 

@@ -25,6 +25,20 @@ describe('tool call labels', () => {
     expect(isVolantCommand('node server.js --stop')).toBe(false);
     expect(isVolantCommand('grep "server.js report" docs/testing.md')).toBe(false);
     expect(isVolantCommand('npm test')).toBe(false);
+    // Only when it does nothing else, whatever its quoted text holds.
+    const report = 'node "/home/a/.volant/server.js" report stage s1 "build; then test && ship | it\'s on"';
+
+    for (const alone of [report, `cd /home/a/project && ${report}`, `cd '/home/a/my project'\n${report}\n`, `${report}; ${report}`, `${report} 2>&1 </dev/null`, `/bin/bash -lc "node /home/a/.volant/server.js report done s1"`, `/bin/bash -lc '${'node "/home/a/.volant/server.js" report done s1'}'`]) expect(isVolantCommand(alone), alone).toBe(true);
+    for (const more of [`npm test && ${report}`, `${report}\nnpm test`, `npm test; ${report}`, `${report} | tail -1`, `/bin/bash -lc 'npm test && node /home/a/.volant/server.js report done s1'`]) expect(isVolantCommand(more), more).toBe(false);
+    // Neither text that quotes one, nor work beside it in the background or in a program that is no shell.
+    for (const more of ["grep 'server.js report stage s1' notes.md", `grep 'node server.js report stage s1' notes.md`, `npm test & ${report}`, `${report} & npm test`, `docker -c '${report}'`, `bash -c "node /a/server.js report done s1" && npm run "x"`]) expect(isVolantCommand(more), more).toBe(false);
+    for (const alone of [`${report} &>/dev/null`, `& ${report}`, String.raw`/bin/bash -lc "node \"/home/a/.volant/server.js\" report stage s1 \"it's on\""`]) expect(isVolantCommand(alone), alone).toBe(true);
+    expect(isStageReport(`npm test && ${report}`)).toBe(true);
+    expect(isStageReport(String.raw`/bin/bash -lc "npm test; node \"/home/a/.volant/server.js\" report stage s1 \"it's on\""`)).toBe(true);
+    expect(isStageReport(`cat > notes.md <<'E'\nit's on\nE\n${report}`)).toBe(true);
+    for (const quoted of ["grep 'server.js report stage s1' notes.md", "grep 'node server.js report stage s1' notes.md"]) expect(isStageReport(quoted), quoted).toBe(false);
+    // In time for its length: a match tried at each character would take many seconds.
+    expect(isStageReport(`echo ${'x'.repeat(300_000)} server.js`)).toBe(false);
     expect(isStageReport('node "C:/Users/a/.volant/server.js" report stage s1 "2/3 testing"')).toBe(true);
     expect(isStageReport('"C:\\Program Files\\nodejs\\node.exe" "C:/Users/a/.volant/server.js" report done s1')).toBe(false);
   });

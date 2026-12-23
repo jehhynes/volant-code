@@ -156,8 +156,8 @@ export function stepCalls(conversation: string, steps: readonly Step[]): RecordC
       const at = byIndex.get(step.index + 1 + nth)?.at ?? step.at;
       const command = argsOf(call.args)['CommandLine'];
 
+      if (countsAsCall(call.args)) calls.push({ after, at, label: callLabel(call.name, call.args) });
       if (typeof command === 'string' && isStageReport(command)) calls.push({ after, at, label: '', stage: true });
-      else if (countsAsCall(call.args)) calls.push({ after, at, label: callLabel(call.name, call.args) });
     }
   }
 

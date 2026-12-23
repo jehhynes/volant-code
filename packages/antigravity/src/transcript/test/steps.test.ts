@@ -93,7 +93,7 @@ describe('transcript steps', () => {
     const report = 'node "C:/Users/me/.volant/server.js" report stage --headline "1/2 reading" --token vsc_abc';
     const lines = [
       { step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: at, content: '<USER_REQUEST>\nGo\n</USER_REQUEST>' },
-      { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: at, content: 'Reading first.', tool_calls: [{ name: 'run_command', args: { CommandLine: report } }, { name: 'read_file', args: { Path: 'C:\\work\\README.md' } }] },
+      { step_index: 1, source: 'MODEL', type: 'PLANNER_RESPONSE', status: 'DONE', created_at: at, content: 'Reading first.', tool_calls: [{ name: 'run_command', args: { CommandLine: report } }, { name: 'run_command', args: { CommandLine: `npm test; ${report}` } }, { name: 'read_file', args: { Path: 'C:\\work\\README.md' } }] },
       { step_index: 2, source: 'MODEL', type: 'GENERIC', status: 'DONE', created_at: at, content: 'ok' },
     ];
     const read = readSteps(transcript(lines.map((line) => JSON.stringify(line)).join('\n') + '\n'));
@@ -101,6 +101,9 @@ describe('transcript steps', () => {
     if ('error' in read) throw new Error(read.error);
 
     expect(stepCalls('c', read.steps)).toEqual([
+      { after: 'c:1', at: Date.parse(at), label: '', stage: true },
+      // One that does something else too is a call before the report.
+      { after: 'c:1', at: Date.parse(at), label: expect.stringMatching(/^run_command: npm test; /) as string },
       { after: 'c:1', at: Date.parse(at), label: '', stage: true },
       { after: 'c:1', at: Date.parse(at), label: 'read_file: C:\\work\\README.md' },
     ]);
