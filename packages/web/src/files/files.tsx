@@ -296,16 +296,19 @@ export const filesStrip: StripKind = {
 };
 
 /**
- * The Files kind: the worktree file shown and its line in the address (`p`, `l`); `follow` runs before it opens or answers whether it shows, so
- * both are of the work item the page shows. Its pane is drawn anew for each conversation.
+ * The Files kind, whose tab shows only while there is a worktree to read: the worktree file shown and its line in the address (`p`, `l`);
+ * `follow` runs before it opens or answers whether it shows, so both are of the work item the page shows. Its pane is drawn anew for each
+ * conversation.
  */
 export function filesKind(files: FilesTab, follow: () => void, ports: PanePorts): TabKind {
+  const hasWorktree = (): boolean => files.repository.get().wt !== null;
+
   return {
-    ...filesStrip,
+    tabs: (context) => (hasWorktree() ? filesStrip.tabs(context) : []),
     id: 'files',
     shows: () => {
       follow();
-      return files.get().open;
+      return hasWorktree() && files.get().open;
     },
     pane: { Pane: () => <FilesPane key={ownerOfKey(files.repository.get().for) ?? ''} files={files} ports={ports} />, classes: () => ['diff-pane'] },
     // Opened through its slice's command, which reads its tree the first time.

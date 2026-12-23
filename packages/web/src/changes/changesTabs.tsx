@@ -37,26 +37,41 @@ export function changesStrip(view: () => ChangesView, open: () => void): StripKi
 }
 
 /**
- * The Changes kind: its file in the address (`f`); `follow` runs before it opens or answers whether it shows, so both are of the work item the
- * page shows. Its pane is drawn anew for each conversation.
+ * The Changes kind, whose tab shows only while there is a worktree to read: its file in the address (`f`); `follow` runs before it opens or
+ * answers whether it shows, so both are of the work item the page shows. Its pane is drawn anew for each conversation.
  */
 export function changesKind(changes: ChangesSlice, ticks: ViewedTicks, follow: () => void, openAsFallback: () => void, ports: PanePorts, intents?: IntentsSlice): TabKind {
+  const strip = changesStrip(() => changes.tabView(), () => changes.openChanges(null));
+  const hasWorktree = (): boolean => changes.repository.get().wt !== null;
+
   return {
-    ...changesStrip(() => changes.tabView(), () => changes.openChanges(null)),
+    tabs: (context) => (hasWorktree() ? strip.tabs(context) : []),
     id: 'diff',
     shows: () => {
       follow();
-      return changes.get().open;
+      return hasWorktree() && changes.get().open;
     },
     pane: {
       Pane: () => {
         const open = changes.get().open;
+        const worktree = hasWorktree();
 
         // Drawn while not open, it is the column's fallback with nothing to show yet, as while History is closed: it opens, as no choice of the
         // operator's, and reads its list.
         useLayoutEffect(() => {
-          if (!open) openAsFallback();
-        }, [open]);
+          if (!open && worktree) openAsFallback();
+        }, [open, worktree]);
+
+        if (!worktree) {
+          return (
+            <div class="diff-view">
+              <div class="diff-host">
+                <p class="empty">No worktree. Changes and files show here once this work item has one.</p>
+              </div>
+            </div>
+          );
+        }
+
         return <ChangesPane key={ownerOfKey(changes.repository.get().for) ?? ''} changes={changes} ticks={ticks} ports={ports} intents={intents} />;
       },
       classes: () => ['diff-pane'],

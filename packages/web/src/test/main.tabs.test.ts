@@ -500,6 +500,58 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('shows Changes and Files only while the work item has a worktree, reading nothing without one', async () => {
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const without = { ...scope, folder: null, cwd: null, worktrees: [], sessionFolder: undefined, sessionId: null, workItem: { ...scope.workItem, sessionId: null } };
+    const reads = () => posts.filter((post) => /\/(changes|tree|stack)\?/.test(post.url)).length;
+
+    for (const [width, strip] of [[1920, '#detail'], [800, '#head']] as const) {
+      window.innerWidth = width;
+      localStorage.clear();
+      // An address that names Changes opens no read either.
+      history.replaceState(null, '', '#w=1&t=changes');
+
+      const { page, source } = start();
+      const ids = () => [...root.querySelectorAll(`${strip} .tabs > [data-id]`)].map((one) => one.getAttribute('data-id'));
+
+      posts.length = 0;
+      await hello(source, { scope: without, sessions: [], items: [], state: null, artifacts: [] });
+      await flush();
+      expect(ids()).not.toContain('changes');
+      expect(ids()).not.toContain('files');
+      expect(reads()).toBe(0);
+
+      if (width === 1920) {
+        expect(root.querySelector('#detail .detail-body')!.textContent).toBe('No worktree. Changes and files show here once this work item has one.');
+      } else {
+        expect(root.querySelector('#head [data-tab="conversation"]')!.getAttribute('aria-selected')).toBe('true');
+      }
+
+      // Its first session starts.
+      await hello(source, { artifacts: [] });
+      await flush();
+      expect(ids()).toEqual(expect.arrayContaining(['changes', 'files']));
+
+      if (width === 800) await click('#head [data-action="diff-tab"]');
+      await flush();
+      expect(root.querySelector(`${strip} [data-action="diff-tab"]`)!.getAttribute('aria-selected')).toBe('true');
+      expect(reads()).toBeGreaterThan(0);
+
+      // Its last worktree goes, with Files shown.
+      await click(`${strip} [data-id="files"]`);
+      await flush();
+      posts.length = 0;
+      await hello(source, { scope: without, artifacts: [] });
+      await flush();
+      expect(ids()).not.toContain('files');
+      expect(reads()).toBe(0);
+      page.close();
+    }
+  });
+
   it('opens History from More after Changes and before Console, and replaces it with an artifact tab', async () => {
     window.innerWidth = 1920;
     history.replaceState(null, '', '#w=1');

@@ -255,7 +255,9 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       following = false;
     }
 
-    const moved = repo.follow(scope === null || pageKey === null || scope.workItemId === null ? null : { kind: 'item', workItemId: scope.workItemId, wt: list.selected() ?? '', environment: connection.id() ?? '' });
+    const wt = list.selected();
+    // Without a worktree, as before a ticket's first session, there is nothing to read.
+    const moved = repo.follow(scope === null || pageKey === null || scope.workItemId === null || wt === null ? null : { kind: 'item', workItemId: scope.workItemId, wt, environment: connection.id() ?? '' });
 
     if (moved !== null && !movedNow) {
       movedNow = true;
