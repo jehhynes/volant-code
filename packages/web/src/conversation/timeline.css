@@ -66,6 +66,14 @@
   }
   & .box { max-width: 100%; margin: 0; border-radius: var(--vc-radius-card); background: var(--vc-message-bubble); padding: var(--vc-tint-padding-y) var(--vc-tint-padding-x); white-space: pre-wrap; overflow-wrap: anywhere; }
   &.provisional .box { opacity: 0.7; }
+  /* Its attached files, under its text: a picture in its own shape up to 2:1 at a set height, so one still loading moves no line. */
+  & .sent-files { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) calc(var(--vc-space) * 2); white-space: normal;
+    &.under-text { margin-top: calc(var(--vc-space) * 2); }
+  }
+  & .sent-picture { display: block; height: calc(var(--vc-space) * 18); min-width: calc(var(--vc-space) * 10); max-width: min(calc(var(--vc-space) * 36), 100%); object-fit: cover; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-control); cursor: zoom-in;
+    &:focus-visible { outline: 2px solid var(--vc-focus); outline-offset: 1px; }
+  }
+  & .sent-file { padding-right: calc(var(--vc-space) * 1.5); }
 }
 .reply {
   /* A progress reply has a reply's meta line, close under its text. */

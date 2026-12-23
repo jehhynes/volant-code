@@ -42,6 +42,7 @@ const r1 = reply(primary1 + details1, { primaryResponse: primary1 }) as { id: st
 const long = params.get('long') === '1';
 items.push(msg(long ? '/review-and-summarize-every-changed-file-in-the-export-and-import-packages:with-a-very-long-skill-name --base origin/main --head fix/export-dates' : '/compact', {}));
 items.push(msg('great, also please check the importer for the same thing', { origin: 'voice' }));
+if (params.get('files') === '1') items.push(msg('Two pictures and a file. @/tmp/volant-pasted-1000/w1/pasted-20261222-175628-072e40.png @/tmp/volant-pasted-1000/w1/pasted-20261222-175633-a68559.png @/tmp/volant-pasted-1000/w1/attached-20261222-175634-b68559-notes.pdf'));
 items.push(msg('[from parent Claude session s1]\nCheck the importer for local-time parsing and report back.\nOnly read; change nothing.', { fromSession: 's1', sender: { name: 'Claude s1', workItemId: 1 } }));
 items.push(msg('[from child Codex session c1] finished:\nThe importer parses dates as UTC already. No change needed.\n\nChecked import/dates.ts and its 4 callers.', { fromSession: 'c1', sender: { name: 'Finder (importer)', workItemId: 1 } }));
 items.push(msg('[from child Codex session c2] failed: The harness exited with code 1.', { fromSession: 'c2', sender: { name: long ? 'Finder (every caller of the date parsing helper in the export, import and reporting packages)' : 'Codex c2', workItemId: 1 } }));

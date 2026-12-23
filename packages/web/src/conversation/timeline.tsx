@@ -26,6 +26,7 @@ import { ArtifactFileIcon } from '../files/artifactIcon.js';
 import { awaitingReply, callsOnly, counted, fromSession, inTurn, shownSpans, timeline, turnRows, withFinalReplies, workedFor, type Entry, type TurnFold } from './timelineModel.js';
 import type { ToolCallsRead } from './toolCalls.js';
 import { renderReply } from '../markdown/markdown.js';
+import { SentFiles, sentFiles } from './attachments.js';
 import { placeName, replyPicture } from '../files/localLinks.js';
 import type { ReplyPlace } from '../files/localLinks.js';
 import { pageQuestions } from './pageQuestions.js';
@@ -85,13 +86,14 @@ export const TimelineActionsContext = handlersContext<TimelineActions>('A timeli
  * One of our messages: its bubble over its meta line, under the bubble, ending at its right edge. With message details on, a dictated message's mark
  * shows too. A held or unconfirmed delivery shows its whole line always, as message details do; otherwise the line shows while hovered.
  */
-function Message({ item, stamped: shown, details, answered }: { item: MessageView; stamped: boolean; details: boolean; answered: LedgerQuestion[] }) {
+function Message({ item, stamped: shown, details, answered, place }: { item: MessageView; stamped: boolean; details: boolean; answered: LedgerQuestion[]; place: ReplyPlace | null }) {
   const actions = TimelineActionsContext.use();
   // An answer message shows a line per question; any other message that answered questions, as one typed "slug B", quotes them above it.
   const bubble = isAnswerMessage(item.text);
   // An answer's questions are answered again on their card, not from the composer.
   const delivery = deliveryMark(item, bubble ? undefined : () => actions.resend(item), actions.openConsole);
   const marks = [voiceMark(item, details), delivery];
+  const sent = sentFiles(item.text);
 
   return (
     <li class={`message${item.provisional ? ' provisional' : ''}`} data-id={item.id}>
@@ -102,7 +104,10 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
             <AnswersBubble text={item.text} answered={answered} />
           </div>
         ) : (
-          <div class="box">{item.text}</div>
+          <div class="box">
+            {sent.text}
+            {sent.files.length === 0 ? null : <SentFiles files={sent.files} pageKey={place?.key ?? null} text={sent.text !== ''} />}
+          </div>
         )}
         {/* Every message has its meta line, so its time, shown or shown while hovered, has room under the bubble at its right. */}
         <MetaLine marks={marks} at={item.at} shown={shown || delivery !== null} hover />
@@ -745,7 +750,7 @@ function ContinuedRows({ item, note, continued, stamped: shown, details }: { ite
           {continued?.model == null ? null : <> · {continued.model}</>}
         </span>
       </li>
-      {note === '' ? null : <KeptMessage item={{ ...item, text: note }} stamped={shown} details={details} answered={NONE} />}
+      {note === '' ? null : <KeptMessage item={{ ...item, text: note }} stamped={shown} details={details} answered={NONE} place={null} />}
     </>
   );
 }
@@ -938,7 +943,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       ) : entry.type === 'message' && fromSession(entry.item) ? (
         agentLine(entry.item)
       ) : entry.type === 'message' ? (
-        <KeptMessage key={entry.item.id} item={entry.item} stamped={shown} details={state.messageTimes} answered={links.answers.get(entry.item.id) ?? NONE} />
+        <KeptMessage key={entry.item.id} item={entry.item} stamped={shown} details={state.messageTimes} answered={links.answers.get(entry.item.id) ?? NONE} place={place} />
       ) : (
         // With no turns from the server, as in a subagent's view, an update has no fold to be muted in, so it is muted in place.
         replyRow(entry.item, shown, entry.item.kind === 'aside' && (state.chapters ?? []).length === 0)

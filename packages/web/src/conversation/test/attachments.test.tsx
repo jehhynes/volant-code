@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mount } from '../../shell/island.js';
-import { AttachedFiles, attachments } from '../attachments.js';
+import { AttachedFiles, attachments, SentFiles, sentFiles } from '../attachments.js';
 import type { Attached } from '../attachments.js';
 import { Store } from '../../shell/store.js';
 import { OTHER, pageKey } from '../../test/pageKeys.js';
@@ -293,5 +293,37 @@ describe('attachment uploads', () => {
     expect(files.of('4')).toMatchObject([{ name: 'notes.txt', path: null }]);
     next.load('4');
     expect(next.of('4')).toEqual([]);
+  });
+});
+
+describe("a sent message's files", () => {
+  const picture = '/tmp/volant-pasted-1000/w132/pasted-20261222-175628-072e40.png';
+
+  it('takes the files the composer added off the end of the text, in order, and leaves every other mention in it', () => {
+    expect(sentFiles(`Look at @src/a.ts here @${picture} @"C:/Users/A B/Temp/volant-pasted/w7/attached-20261222-175633-a68559-notes.v2.pdf"`)).toEqual({
+      text: 'Look at @src/a.ts here',
+      files: [
+        { path: picture, image: true, name: 'pasted-20261222-175628-072e40.png' },
+        { path: 'C:/Users/A B/Temp/volant-pasted/w7/attached-20261222-175633-a68559-notes.v2.pdf', image: false, name: 'notes.v2.pdf' },
+      ],
+    });
+    expect(sentFiles(`@${picture}`)).toMatchObject({ text: '', files: [{ image: true }] });
+    for (const text of ['See @docs/plan.md', `@${picture} is wrong`, 'Mail me@example.com', '@/tmp/other/pasted-20261222-175628-072e40.png']) expect(sentFiles(text)).toEqual({ text, files: [] });
+  });
+
+  it('shows a picture read from the server that opens in the viewer, a chip with the name for another file, and one for a picture that is gone', async () => {
+    const host = document.createElement('div');
+
+    mount(host, <SentFiles files={sentFiles(`x @${picture} @/tmp/volant-pasted-1000/w132/attached-20261222-175633-a68559-notes.pdf`).files} pageKey={pageKey('k')} text />);
+
+    const drawn = host.querySelector<HTMLImageElement>('img.sent-picture')!;
+
+    expect(new URL(drawn.src, 'http://localhost').searchParams.get('path')).toBe(picture);
+    expect(drawn.getAttribute('data-action')).toBe('view-picture');
+    expect([...host.querySelectorAll('.attachment-name')].map((one) => one.textContent)).toEqual(['notes.pdf']);
+    act(() => void drawn.dispatchEvent(new Event('error')));
+    await rendered();
+    expect(host.querySelector('img.sent-picture')).toBeNull();
+    expect([...host.querySelectorAll('.attachment-name')].map((one) => one.textContent)).toEqual(['pasted-20261222-175628-072e40.png', 'notes.pdf']);
   });
 });

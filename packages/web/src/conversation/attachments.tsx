@@ -1,5 +1,5 @@
 // Files attached to a message from the composer: each work item's files in the attachments slice, which only this
-// module writes, kept over a reload; each one's upload to the server; and their chips above the box.
+// module writes, kept over a reload; each one's upload to the server; their chips above the box; and a sent message's files.
 import { useState } from 'preact/hooks';
 import { LOCAL_FILE_RAW } from '@volant/shared/routes/fileRoutes';
 import { UPLOAD } from '@volant/shared/routes/sessionInputRoutes';
@@ -265,6 +265,64 @@ export function AttachedFiles({ files, onRemove, readOnly = false }: { files: re
     <div class="attachments" role="list" aria-label="Attached files" hidden={files.length === 0}>
       {files.map((file) => (
         <Chip key={file.id} file={file} onRemove={onRemove} readOnly={readOnly} />
+      ))}
+    </div>
+  );
+}
+
+/** A mention the composer ends a message with for an attached file, by the path and name the server wrote it to (uploads.ts). */
+const SENT_FILE = /(?:^|\s)@(?:"([^"\n]+)"|(\S+))\s*$/;
+const SENT_PATH = /\/volant-pasted[^/]*\/w\d+\/(?:(pasted-)|attached-)\d{8}-\d{6}-[0-9a-f]{6}[-.]([A-Za-z0-9._-]+)$/;
+
+/** A file sent with a message: its path, whether it is a picture, and its name, a pasted picture's being its file's. */
+export interface SentFile {
+  readonly path: string;
+  readonly image: boolean;
+  readonly name: string;
+}
+
+/** A sent message's text without the mentions of its attached files at its end, and those files in order. */
+export function sentFiles(message: string): { text: string; files: readonly SentFile[] } {
+  const files: SentFile[] = [];
+  let text = message;
+
+  for (;;) {
+    const mention = SENT_FILE.exec(text);
+    const path = mention?.[1] ?? mention?.[2] ?? '';
+    const sent = SENT_PATH.exec(path);
+
+    if (mention === null || sent === null) {
+      return { text, files };
+    }
+
+    const image = sent[1] !== undefined;
+
+    files.unshift({ path, image, name: image ? path.split('/').at(-1)! : sent[2]! });
+    text = text.slice(0, mention.index);
+  }
+}
+
+/** One file of a sent message: a picture, which opens in the picture viewer, or a chip with its type icon and name, as for a picture the server deleted. */
+function Sent({ file, pageKey }: { file: SentFile; pageKey: PageKey | null }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const src = file.image && pageKey !== null ? routeUrl(LOCAL_FILE_RAW, pageKey, { path: file.path }) : null;
+
+  return src !== null && failed !== src ? (
+    <img class="sent-picture" src={src} alt="Attached picture" role="button" tabIndex={0} data-tip="Open in the picture viewer" data-action="view-picture" draggable={false} onError={() => setFailed(src)} />
+  ) : (
+    <span class="attachment sent-file" data-tip={file.name}>
+      <FileIcon path={file.name} />
+      <span class="attachment-name">{file.name}</span>
+    </span>
+  );
+}
+
+/** A sent message's files, under its text where it has any (`text`), read through the page key's local file route. */
+export function SentFiles({ files, pageKey, text }: { files: readonly SentFile[]; pageKey: PageKey | null; text: boolean }) {
+  return (
+    <div class={`sent-files${text ? ' under-text' : ''}`}>
+      {files.map((file) => (
+        <Sent key={file.path} file={file} pageKey={pageKey} />
       ))}
     </div>
   );

@@ -51,6 +51,8 @@ async function open(width: number, height: number, search = '', mobile = false, 
 
     return font === null ? route.fulfill({ contentType: 'text/html', body: html }) : route.fulfill({ contentType: 'font/ttf', body: Buffer.from(PAGE_ASSETS[`${font[1]}.ttf`]!.body, 'base64') });
   });
+  // An attached picture, 600 by 200.
+  await page.route(/pasted-/, (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200"><rect width="600" height="200" fill="#4a7"/></svg>' }));
   await page.goto(`http://localhost/page/${search}`);
 
   if (mobile) {
@@ -514,9 +516,10 @@ describe('the conversation column', () => {
   });
 
   it('leaves as much room above a card\'s or a tint\'s first line, or the first under a question card\'s tabs, as below its last, with a mouse, a touch screen and on a phone', async () => {
-    for (const [width, height, mobile, touch] of [[1280, 900, false, false], [1280, 900, false, true], [390, 844, true, true]] as const) {
+    // At the same time, since six pages one after another take about as long as a test may.
+    await Promise.all(([[1280, 900, false, false], [1280, 900, false, true], [390, 844, true, true]] as const).flatMap(([width, height, mobile, touch]) =>
       // The permission card, then a terminal prompt with a typed answer's reference; both hold the open and Still open question cards.
-      for (const search of ['?end=permission', '?end=prompt&typed=1']) {
+      ['?end=permission', '?end=prompt&typed=1'].map(async (search) => {
         const page = await open(width, height, search, mobile, touch);
         const surfaces = await page.evaluate(() => [...document.querySelectorAll('.question-card.qc, .artifact-open, .request, .message .box, .answer-ref')].filter((surface) => surface.checkVisibility()).map((surface) => {
           // What the surface draws: its text, and its boxes with a fill or a border, such as an option row or a button.
@@ -553,8 +556,8 @@ describe('the conversation column', () => {
         // A line's text sits a pixel or two off its line box's middle, by the font's ascent and descent.
         for (const one of surfaces) expect(Math.abs(one.above - one.below), `${label} ${one.name}: ${one.above} above, ${one.below} below`).toBeLessThanOrEqual(2.5);
         await page.context().close();
-      }
-    }
+      }),
+    ));
   });
 
   it('draws a harness\'s question and a terminal prompt\'s options as the question card\'s rows', async () => {
@@ -908,6 +911,27 @@ describe('the conversation column', () => {
         await page.mouse.wheel(0, -200);
       }
       await expect.poll(scrolled, { message: `${width}` }).toBeLessThan(before);
+      await page.context().close();
+    }
+  });
+
+  it("shows a message's pictures side by side under its text, inside its bubble, and one opens in the viewer", async () => {
+    for (const [width, mobile] of [[1280, false], [390, true]] as const) {
+      const page = await open(width, 844, '?end=idle&files=1', mobile);
+      const box = page.locator('.message .box:has(.sent-files)');
+
+      await box.scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.sent-picture')].every((one) => one.complete && one.naturalWidth > 0));
+
+      const seen = await box.evaluate((element) => {
+        const pictures = [...element.querySelectorAll('.sent-picture')].map((one) => one.getBoundingClientRect());
+
+        return { heights: pictures.map((one) => one.height), over: element.scrollWidth - element.clientWidth, inside: pictures.every((one) => one.right <= element.getBoundingClientRect().right), text: element.textContent };
+      });
+
+      expect(seen, `${width}`).toEqual({ heights: [74, 74], over: 0, inside: true, text: 'Two pictures and a file.notes.pdf' });
+      await box.locator('.sent-picture').first().click();
+      expect(await page.locator('.lightbox').first().isVisible(), `${width}`).toBe(true);
       await page.context().close();
     }
   });
