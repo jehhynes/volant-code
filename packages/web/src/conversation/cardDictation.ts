@@ -82,11 +82,9 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
     set: (mic) => mic !== slice.get().mic && set({ mic }),
     failed: (error) => showToast(error),
     notice: (message) => showToast(message),
-    problem: (problem, trace) => composer.voice.problem('card', problem, trace),
-    ended: (end) => {
+    ended: () => {
       target = null;
       set(CARD_MIC_OFF);
-      composer.voice.report('card', end);
 
       if (lost !== '') {
         showToast(`${LOST_WORDS} “${lost}”`);
@@ -95,9 +93,8 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
     },
   });
 
-  /** Stops at once, the words still being heard added, as before another mic starts; `cause` names why for the log. */
-  const finish = (cause: string): void => dictation.finish(cause);
-  const finishMine = (): void => finish('other-mic');
+  /** Stops at once, the words still being heard added, as before another mic starts. */
+  const finish = (): void => dictation.finish();
   /** Stops taking dictation for the question, its last words added once final, while the card's mic takes it for that question. */
   const stop = (card: string, slug: string): void => {
     if (target?.card === card && target.slug === slug && slice.get().mic !== 'off') {
@@ -112,8 +109,8 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
       return;
     }
 
-    composer.voice.mics.claim(finishMine);
-    finish('restart');
+    composer.voice.mics.claim(finish);
+    finish();
     clearToast('danger');
     target = { sessionId: shown.id, card, slug };
     set({ card, slug });
@@ -132,9 +129,9 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
     }
 
     if (session.session()?.id !== target.sessionId || !open(target.card, target.slug)) {
-      dictation.finish('question-closed');
+      finish();
     } else if (session.session()?.conversation !== 'full') {
-      dictation.finish('no-messages', SESSION_STOP);
+      dictation.finish(SESSION_STOP);
     }
   };
   const stopFollowing = session.subscribe(follow);
@@ -145,7 +142,7 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
     const was = listing;
 
     listing = layout.listing();
-    if (listing && !was) finish('list');
+    if (listing && !was) finish();
   };
   const stopListing = [layout, selection].map((one) => one.subscribe(followListing));
   const stopAsking = asked.subscribe(follow);
@@ -155,15 +152,15 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
 
     const words = dictation.settle();
 
-    if (words === null) finish('card-sent');
+    if (words === null) finish();
     return words;
   });
-  const stopSharing = composer.voice.mics.join(finishMine);
+  const stopSharing = composer.voice.mics.join(finish);
 
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.finish('hidden', HIDDEN_STOP), { signal });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.finish(HIDDEN_STOP), { signal });
   signal.addEventListener('abort', () => {
     for (const end of [stopFollowing, ...stopListing, stopAsking, stopSending, stopSharing]) end();
-    dictation.abort('closed');
+    dictation.abort();
   });
 
   return {
@@ -175,7 +172,7 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
     start,
     stop,
     /** Stops at once, the words still being heard added, as when the page leaves the conversation. */
-    finish: (): void => finish('leave'),
+    finish,
   };
 }
 

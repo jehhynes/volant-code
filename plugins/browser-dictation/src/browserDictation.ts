@@ -2,6 +2,8 @@
 // recognition, or several where a browser's service ends one that should go on (`Restarts`), on iPhone and iPad with the microphone held open
 // and one recognition shared between dictations (heldMicrophone.ts).
 import type { DictationEvents, DictationOptions, DictationProvider, DictationRun, DictationStop } from '../../../packages/web/src/plugins/dictationProvider.js';
+import { DictationLog } from './dictationLog.js';
+import type { DictationLogPorts, RunEvents } from './dictationLog.js';
 import { heldMicrophone } from './heldMicrophone.js';
 import type { HeldMicrophone, HeldUse } from './heldMicrophone.js';
 import { afterGiven, browserEnd, dictationError, dictationRecognition, MAX_RESUMES, MIC_STOPPED, microphoneError, NO_RESULT, NO_RESULT_MS, onIos, PAUSE_MS, PAUSE_STOP, RELISTEN_FAILED, restartsFor, ROLLOVER_MS, STOP_WAIT_MS } from './recognition.js';
@@ -24,7 +26,7 @@ interface Going {
 }
 
 /** One dictation; events from a recognition already ended change nothing. */
-export class BrowserRun implements DictationRun {
+export class BrowserRun {
   #recognition: Recognition | null = null;
   /** The words of the current recognition that may still change; '' for none. */
   #live = '';
@@ -55,7 +57,7 @@ export class BrowserRun implements DictationRun {
   constructor(
     private readonly ports: RunPorts,
     private readonly options: DictationOptions,
-    private readonly events: DictationEvents,
+    private readonly events: RunEvents,
   ) {}
 
   /** Starts the first recognition: at once, in the tap, but where a new microphone stream has to be live first. */
@@ -135,10 +137,13 @@ export class BrowserRun implements DictationRun {
     }, STOP_WAIT_MS);
   }
 
-  cancel(): void {
+  /** Whether it ended by this. */
+  cancel(): boolean {
     const recognition = this.#recognition;
+    const ended = this.#close();
 
-    if (this.#close()) recognition?.abort();
+    if (ended) recognition?.abort();
+    return ended;
   }
 
   /** The browser's own times for the current recognition, the restarts so far, and the held microphone's use. */
@@ -401,8 +406,25 @@ const notStarted = (error: unknown): string => `Dictation did not start: ${(erro
 /** The part of the window the provider reads; its speech recognition is looked up at each dictation. */
 export type DictationWindow = Pick<Window, 'addEventListener'> & { readonly document: Pick<Document, 'addEventListener' | 'visibilityState'>; readonly navigator: Pick<Navigator, 'userAgent' | 'maxTouchPoints'> & { readonly mediaDevices?: Pick<MediaDevices, 'getUserMedia'> }; matchMedia?(query: string): { readonly matches: boolean } };
 
+/** A dictation on `Class`, started, with its lines in `log`. */
+export function browserRun(ports: RunPorts, options: DictationOptions, page: DictationEvents, log: DictationLogPorts): DictationRun {
+  const events = new DictationLog(page, log);
+  const run = new BrowserRun(ports, options, events);
+
+  events.detail = () => run.detail();
+  run.start();
+  return {
+    stop: () => {
+      events.note('stop');
+      run.stop();
+    },
+    cancel: () => void (run.cancel() && events.cancelled()),
+  };
+}
+
 /** The provider for the page in `window`, which holds nothing more once `signal` aborts. */
-export function browserDictation(window: DictationWindow, signal: AbortSignal, now: () => number = Date.now): DictationProvider {
+export function browserDictation(window: DictationWindow, signal: AbortSignal, log: DictationLogPorts): DictationProvider {
+  const { now } = log;
   const { navigator, document } = window;
   const media = navigator.mediaDevices;
   let released = '';
@@ -422,10 +444,7 @@ export function browserDictation(window: DictationWindow, signal: AbortSignal, n
 
       if (Class === null) throw new Error('this browser has no speech recognition');
 
-      const run = new BrowserRun({ Class, now, microphone, released: () => released, restarts: restartsFor(navigator.userAgent, window.matchMedia?.('(any-pointer: fine)').matches ?? true) }, options, events);
-
-      run.start();
-      return run;
+      return browserRun({ Class, now, microphone, released: () => released, restarts: restartsFor(navigator.userAgent, window.matchMedia?.('(any-pointer: fine)').matches ?? true) }, options, events, log);
     },
     release: () => microphone?.drop('unselected'),
   };

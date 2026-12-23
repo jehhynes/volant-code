@@ -7,8 +7,6 @@ import { FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature, HOLD_OFFLINE } from '../composerFeature.js';
 import { MicGroup, SEND_CHANGED } from '../dictation.js';
-import type { DictationEnd } from '../dictation.js';
-import type { PressEnd } from '../pageVoice.js';
 import { HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
 import { pageKey } from '../../test/pageKeys.js';
 import { TAP_WAIT_MS } from '../composerTaps.js';
@@ -42,8 +40,8 @@ function start({ taps = false, hang = false }: { taps?: boolean; hang?: boolean 
   const covered = store.own<'covered', string | null>('covered', null);
   const toastBox = toast(toastHost);
   const sends: Array<Record<string, unknown>> = [];
-  const reports: Array<{ mic: string; cause: string; press: PressEnd | undefined }> = [];
-  const problems: Array<{ mic: string; problem: string; trace: string }> = [];
+  /** Each tap on Send that did nothing. */
+  const dead: string[] = [];
   let ops = 0;
   const route = (declared: { path: string }, body: Record<string, unknown>) => {
     const name = declared.path.slice(declared.path.lastIndexOf('/') + 1);
@@ -67,15 +65,12 @@ function start({ taps = false, hang = false }: { taps?: boolean; hang?: boolean 
         newOp: () => `op-${++ops}`,
       },
       signal: closing.signal,
-      voice: { provider: () => fakeDictation, subscribe: () => () => {}, mics: new MicGroup(), report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }), problem: (mic: string, problem: string, trace: string) => void problems.push({ mic, problem, trace }) },
-      // With `taps`, the mic's box is x 0 to 40 and Send's x 100 to 140, both y 0 to 40; without, neither has a box, so no tap is watched.
+      voice: { provider: () => fakeDictation, subscribe: () => () => {}, mics: new MicGroup() },
+      deadSend: (trace) => void dead.push(trace),
+      // With `taps`, Send's box is x 100 to 140 and y 0 to 40; without, it has none, so no tap is watched.
       taps: {
-        box: (element) => {
-          const left = !taps ? 0 : element.classList.contains('mic') ? 0 : 100;
-
-          return { left, right: taps ? left + 40 : 0, top: 0, bottom: taps ? 40 : 0, width: taps ? 40 : 0, height: taps ? 40 : 0 };
-        },
-        hit: (x) => (x >= 100 ? host.querySelector('.send') : host.querySelector('.mic')),
+        box: () => (taps ? { left: 100, right: 140, top: 0, bottom: 40, width: 40, height: 40 } : { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }),
+        hit: () => host.querySelector('.send'),
       },
     },
     {
@@ -111,8 +106,7 @@ function start({ taps = false, hang = false }: { taps?: boolean; hang?: boolean 
     mic,
     pointer,
     sends,
-    reports,
-    problems,
+    dead,
     /** A tap on Send at (120, 20): press, release and click, as a finger's. */
     tapSend: (): void => {
       const send = host.querySelector<HTMLButtonElement>('button.send')!;
@@ -233,7 +227,7 @@ describe("the composer's mic, tapped or held", () => {
   });
 
   it('ends a hold whose release never came at the next press, sending nothing and keeping its words, and the press works', async () => {
-    const { mic, hold, pointer, click, box, sends, reports, problems, close } = start();
+    const { mic, hold, pointer, click, box, sends, close } = start();
 
     hold();
     FakeDictation.last!.listen();
@@ -241,14 +235,12 @@ describe("the composer's mic, tapped or held", () => {
     await flush();
     // No pointerup: the browser lost the release. Before the fix every later press of the mic did nothing. A second finger changes nothing.
     pointer('pointerdown', 0, 0, undefined, false);
-    expect(problems).toEqual([]);
+    expect(FakeDictation.made).toHaveLength(1);
     pointer('pointerdown', 0, 0, undefined, true);
     pointer('pointerup');
     click(1);
     await flush();
-    expect(problems.map(({ mic: name, problem, trace }) => [name, problem, /press-down/.test(trace), /fix|login/.test(trace)])).toEqual([['hold', 'lost-release', true, false]]);
     expect(sends).toEqual([]);
-    expect(reports.map(({ cause }) => cause)).toEqual(['pointer-lost']);
     expect(box.value).toBe('fix the login');
     expect([FakeDictation.made.length, FakeDictation.last!.started, FakeDictation.last!.stopped, mic().className]).toEqual([2, true, false, 'mic starting']);
     close();
@@ -276,8 +268,8 @@ describe("the composer's mic, tapped or held", () => {
     close();
   });
 
-  it('shows the cancel look slid clearly away, and released there sends nothing, keeps the words in the box and logs the press', async () => {
-    const { mic, hold, pointer, type, box, sends, line, reports, close } = start();
+  it('shows the cancel look slid clearly away, and released there sends nothing, keeps the words in the box', async () => {
+    const { mic, hold, pointer, type, box, sends, line, close } = start();
 
     type('draft');
     hold(0, 0, 0);
@@ -296,7 +288,6 @@ describe("the composer's mic, tapped or held", () => {
     await flush();
     expect([box.value, sends, FakeDictation.last!.aborted, line(), mic().className]).toEqual(['draft scratch that too', [], true, null, 'mic off']);
     expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('draft scratch that too');
-    expect(reports).toEqual([{ mic: 'hold', cause: 'cancel', press: { ms: 500, movedPx: Math.hypot(100, 100), offPx: Math.hypot(100, 100) } }]);
     close();
   });
 
@@ -364,14 +355,14 @@ describe("the composer's mic, tapped or held", () => {
   });
 
   it('keeps dictation on when the browser takes the touch before it is a hold, as iOS does as the microphone opens: a tap', async () => {
-    const { pointer, mic, error, sends, reports, close } = start();
+    const { pointer, mic, error, sends, close } = start();
 
     pointer('pointerdown');
     pointer('pointercancel');
     vi.advanceTimersByTime(HOLD_PRESS_MS);
     FakeDictation.last!.listen();
     await flush();
-    expect([mic().className, error(), sends, reports, FakeDictation.last!.aborted || FakeDictation.last!.stopped]).toEqual(['mic listening', null, [], [], false]);
+    expect([mic().className, error(), sends, FakeDictation.last!.aborted || FakeDictation.last!.stopped]).toEqual(['mic listening', null, [], false]);
 
     // The next tap turns it off.
     pointer('pointerdown');
@@ -433,13 +424,13 @@ describe("the composer's mic, tapped or held", () => {
   });
 
   it("logs the end of a hold's dictation as the hold's when the session stops taking messages under it", async () => {
-    const { hold, show, reports, close } = start();
+    const { hold, show, close } = start();
 
     hold();
     FakeDictation.last!.hear(['words', false]);
     show({ session: session({ conversation: 'none' }) });
     await flush();
-    expect(reports.map((one) => [one.mic, one.cause])).toEqual([['hold', 'no-messages']]);
+    expect(FakeDictation.last!.aborted).toBe(true);
     close();
   });
 
@@ -465,87 +456,39 @@ describe("the composer's mic, tapped or held", () => {
   });
 });
 
-describe('a composer tap that did nothing', () => {
+describe('a Send tap that did nothing', () => {
   /** A draft in the conversation's place whose send `send` answers. */
   const draftKind = (send: DraftKindSpec['send']): DraftKindSpec =>
     ({ kind: 'new-work-item', label: 'First message', placeholder: () => '', button: () => ({ label: 'Start', title: 'Start' }), note: () => null, chips: () => null, cancel: () => null, dictates: true, ready: () => true, send, dropsOnLeave: false, opened: () => {}, fields: () => ({}), closed: () => {} }) as DraftKindSpec;
-  const dead = (problems: ReadonlyArray<{ problem: string }>): string[] => problems.map((one) => one.problem).filter((one) => one.endsWith('-dead'));
 
   it('logs a Send tap while a send never answered, with its path, and nothing for the tap that sent', async () => {
-    const { type, tapSend, problems, close } = start({ taps: true, hang: true });
+    const { type, tapSend, dead, close } = start({ taps: true, hang: true });
 
     type('hello');
     tapSend();
     await flush();
     vi.advanceTimersByTime(TAP_WAIT_MS);
-    expect(dead(problems)).toEqual([]);
+    expect(dead).toEqual([]);
 
     tapSend();
     vi.advanceTimersByTime(TAP_WAIT_MS);
-    expect(problems).toEqual([{ mic: 'composer', problem: 'send-dead', trace: expect.stringMatching(/^ptr=touch mode=send disabled=1 why=sending:reply sendingMs=\d+ .*click=\d end=up /) }]);
-    expect(problems[0]!.trace).not.toContain('hello');
+    expect(dead).toEqual([expect.stringMatching(/^ptr=touch mode=send disabled=1 why=sending:reply sendingMs=\d+ .*click=\d end=up /)]);
+    expect(dead[0]).not.toContain('hello');
     close();
   });
 
-  it("logs a pointer's mic tap that a held hold-to-talk key refused", async () => {
-    const { composer, pointer, click, problems, close } = start({ taps: true });
-
-    expect(composer.micKey.down()).toBe(true);
-    await flush();
-    pointer('pointerdown', 20, 20);
-    pointer('pointerup', 20, 20);
-    click(1);
-    vi.advanceTimersByTime(TAP_WAIT_MS);
-    expect(dead(problems)).toEqual(['mic-dead']);
-    expect(problems.at(-1)!.trace).toMatch(/why=mic-pressed:tap:key .*\| .*press-refused:key/);
-    close();
-  });
-
-  it('logs nothing for mic taps that start and stop dictation, or a Send that sends', async () => {
-    const { pointer, click, type, tapSend, problems, close } = start({ taps: true });
-
-    for (let i = 0; i < 2; i++) {
-      pointer('pointerdown', 20, 20);
-      pointer('pointerup', 20, 20);
-      click(1);
-      FakeDictation.last!.listen();
-      await flush();
-      vi.advanceTimersByTime(TAP_WAIT_MS);
-    }
+  it('logs nothing for a Send that sends, nor for Stop', async () => {
+    const { show, type, tapSend, dead, close } = start({ taps: true });
 
     type('hello');
     tapSend();
     await flush();
     vi.advanceTimersByTime(TAP_WAIT_MS);
-    expect(dead(problems)).toEqual([]);
-    close();
-  });
-
-  it('logs nothing for a hold while dictation is on, released to send or slid away, nor for Stop', async () => {
-    const { click, hold, pointer, show, type, tapSend, sends, problems, close } = start({ taps: true });
-
-    click(0);
-    FakeDictation.last!.listen();
-    FakeDictation.last!.hear(['first part', true]);
-    hold(20, 20);
-    window.dispatchEvent(new Event('blur'));
-    await flush();
-    vi.advanceTimersByTime(TAP_WAIT_MS);
-
-    click(0);
-    FakeDictation.last!.listen();
-    hold(20, 20);
-    pointer('pointermove', 100, 100);
-    pointer('pointerup', 100, 100);
-    await flush();
-    vi.advanceTimersByTime(TAP_WAIT_MS);
-
-    type('');
     show({ session: session({ state: 'running' }) });
     tapSend();
     await flush();
     vi.advanceTimersByTime(TAP_WAIT_MS);
-    expect([dead(problems), sends.length]).toEqual([[], 0]);
+    expect(dead).toEqual([]);
     close();
   });
 
@@ -554,7 +497,7 @@ describe('a composer tap that did nothing', () => {
     ['unknown', async () => ({ unknown: 'No answer.' })],
   ] as const) {
     it(`logs a tap on a draft's button while the draft is ${phase}`, async () => {
-      const { composer, cover, type, tapSend, problems, close } = start({ taps: true });
+      const { composer, cover, type, tapSend, dead, close } = start({ taps: true });
 
       composer.drafts.register(draftKind(send as DraftKindSpec['send']), () => () => {});
       cover('new:p');
@@ -563,12 +506,12 @@ describe('a composer tap that did nothing', () => {
       tapSend();
       await flush();
       vi.advanceTimersByTime(TAP_WAIT_MS);
-      expect(dead(problems)).toEqual([]);
+      expect(dead).toEqual([]);
 
       tapSend();
       vi.advanceTimersByTime(TAP_WAIT_MS);
-      expect(dead(problems)).toEqual(['send-dead']);
-      expect(problems.at(-1)!.trace).toMatch(new RegExp(`mode=draft-new-work-item disabled=1 why=draft:${phase} sendingMs=- draftMs=\\d+ `));
+      expect(dead).toHaveLength(1);
+      expect(dead[0]).toMatch(new RegExp(`mode=draft-new-work-item disabled=1 why=draft:${phase} sendingMs=- draftMs=\\d+ `));
       close();
     });
   }

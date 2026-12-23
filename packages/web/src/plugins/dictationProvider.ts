@@ -28,10 +28,8 @@ export interface DictationEvents {
   interim(text: string): void;
   /** Words that will not change. */
   final(text: string): void;
-  /** Says something to the operator while the dictation goes on, which the server log gets with the trace. */
+  /** Says something to the operator while the dictation goes on. */
   notice(text: string): void;
-  /** Adds an event to the trace the server log gets with an end to diagnose, without words; `diagnose` makes this dictation's end one. */
-  note(code: string, diagnose?: boolean): void;
   /** It ended, once. */
   ended(end: DictationStop): void;
 }
@@ -42,8 +40,6 @@ export interface DictationStop {
    * its release; `failed` when it broke off.
    */
   readonly reason: 'stopped' | 'paused' | 'failed';
-  /** A short code for the server log, as `error:network`. */
-  readonly cause: string;
   /** Why it ended, for the operator, where they did not ask for it. */
   readonly error?: string;
 }
@@ -53,6 +49,4 @@ export interface DictationRun {
   stop(): void;
   /** Ends it at once, giving nothing more. */
   cancel(): void;
-  /** What the server log says of it besides the page's own facts, as `held=reused`, without words. */
-  detail?(): string;
 }

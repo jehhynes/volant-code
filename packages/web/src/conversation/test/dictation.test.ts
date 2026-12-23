@@ -1,14 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FAKE_PAUSED, FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import type { DictationProvider } from '../../plugins/dictationProvider.js';
-import { Dictation, MicGroup, STUCK_STOP, TRACE_CHARS } from '../dictation.js';
-import type { DictationEnd } from '../dictation.js';
+import { Dictation, MicGroup } from '../dictation.js';
 import type { MicState } from '../voiceControls.js';
 
-/** A dictation on `provider`, holding the mic's state as the composer's slice does, on a clock the test moves. */
+/** A dictation on `provider`, holding the mic's state as the composer's slice does. */
 const start = (provider: DictationProvider | null = fakeDictation) => {
   let mic: MicState = 'off';
-  const clock = { at: 1_000_000 };
   const deps = {
     provider: () => provider,
     lang: () => 'en-GB',
@@ -18,12 +16,10 @@ const start = (provider: DictationProvider | null = fakeDictation) => {
     set: vi.fn((next: MicState) => void (mic = next)),
     failed: vi.fn<(error: string) => void>(),
     notice: vi.fn<(message: string) => void>(),
-    problem: vi.fn<(problem: string, trace: string) => void>(),
-    ended: vi.fn<(end: DictationEnd) => void>(),
-    now: () => clock.at,
+    ended: vi.fn<(reason: string) => void>(),
   };
 
-  return { ...deps, dictation: new Dictation(deps), clock, words: () => deps.final.mock.calls.map(([text]) => text) };
+  return { ...deps, dictation: new Dictation(deps), words: () => deps.final.mock.calls.map(([text]) => text) };
 };
 
 FakeDictation.on = true;
@@ -31,7 +27,7 @@ afterEach(() => void (FakeDictation.made = []));
 
 describe('a mic on any provider', () => {
   it('is starting until the provider listens, gives its words, and is off from the stop while the last ones come', () => {
-    const { dictation, state, interim, words, ended, clock } = start();
+    const { dictation, state, interim, words, ended } = start();
 
     dictation.start();
     const run = FakeDictation.last!;
@@ -39,10 +35,8 @@ describe('a mic on any provider', () => {
     expect([state(), run.options.language, dictation.running]).toEqual(['starting', 'en-GB', true]);
     run.listen();
     expect(state()).toBe('listening');
-    clock.at += 700;
     run.hear(['fix the', true], ['login', false]);
     expect(interim).toHaveBeenLastCalledWith('login');
-    clock.at += 300;
     dictation.stop();
     expect([state(), run.stopped, dictation.running]).toEqual(['off', true, true]);
     run.listen();
@@ -51,7 +45,7 @@ describe('a mic on any provider', () => {
     run.end();
     expect(words()).toEqual(['fix the', 'login page']);
     expect(dictation.running).toBe(false);
-    expect(ended).toHaveBeenCalledExactlyOnceWith({ reason: 'stopped', cause: 'stop', ms: 1_000, sinceResultMs: 0, finals: 2, detail: '', notable: false, trace: '' });
+    expect(ended).toHaveBeenCalledExactlyOnceWith('stopped');
   });
 
   it('shows listening at the first words of a provider that never said it listens', () => {
@@ -63,23 +57,23 @@ describe('a mic on any provider', () => {
   });
 
   it('keeps the words that may still change when dictation pauses, fails or is finished, and drops them on an abort', () => {
-    for (const [end, kept, said, reason, cause] of [
-      [(_: Dictation, run: FakeDictation) => run.end(), ['login'], FAKE_PAUSED, 'paused', 'pause'],
-      [(_: Dictation, run: FakeDictation) => run.fail('network'), ['login'], 'Dictation stopped: the speech service was lost.', 'failed', 'error:network'],
-      [(dictation: Dictation) => dictation.finish('hidden', 'The page was hidden.'), ['login'], 'The page was hidden.', 'stopped', 'hidden'],
-      [(dictation: Dictation) => dictation.finish('list'), ['login'], null, 'stopped', 'list'],
-      [(dictation: Dictation) => dictation.abort('cancel'), [], null, 'stopped', 'cancel'],
+    for (const [end, kept, said, reason] of [
+      [(_: Dictation, run: FakeDictation) => run.end(), ['login'], FAKE_PAUSED, 'paused'],
+      [(_: Dictation, run: FakeDictation) => run.fail('network'), ['login'], 'Dictation stopped: the speech service was lost.', 'failed'],
+      [(dictation: Dictation) => dictation.finish('The page was hidden.'), ['login'], 'The page was hidden.', 'stopped'],
+      [(dictation: Dictation) => dictation.finish(), ['login'], null, 'stopped'],
+      [(dictation: Dictation) => dictation.abort(), [], null, 'stopped'],
     ] as const) {
       const { dictation, state, interim, words, failed, ended } = start();
 
       dictation.start();
       FakeDictation.last!.hear(['login', false]);
       end(dictation, FakeDictation.last!);
-      expect(words(), cause).toEqual(kept);
+      expect(words()).toEqual(kept);
       expect(interim).toHaveBeenLastCalledWith('');
       expect([state(), dictation.running]).toEqual(['off', false]);
       expect(failed.mock.calls).toEqual(said === null ? [] : [[said]]);
-      expect(ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ reason, cause, notable: said !== null }));
+      expect(ended).toHaveBeenCalledExactlyOnceWith(reason);
     }
   });
 
@@ -108,14 +102,14 @@ describe('a mic on any provider', () => {
 
     // As the page does when the session can no longer take a message.
     one.set.mockImplementationOnce(() => {
-      one.dictation.abort('no-messages');
+      one.dictation.abort();
       return undefined;
     });
     one.dictation.start();
     expect([one.dictation.running, FakeDictation.last!.aborted]).toEqual([false, true]);
 
     // A provider that ends within its start, as one whose microphone is refused at once.
-    const two = start({ available: () => true, start: (options, events) => (events.ended({ reason: 'failed', cause: 'error:not-allowed', error: 'No microphone.' }), new FakeDictation(options, events)) });
+    const two = start({ available: () => true, start: (options, events) => (events.ended({ reason: 'failed', error: 'No microphone.' }), new FakeDictation(options, events)) });
 
     two.dictation.start();
     expect(two.failed).toHaveBeenCalledExactlyOnceWith('No microphone.');
@@ -132,7 +126,7 @@ describe('a mic on any provider', () => {
 
     throwing.dictation.start();
     expect(throwing.failed).toHaveBeenCalledExactlyOnceWith('Dictation did not start: no audio');
-    expect(throwing.ended).toHaveBeenCalledWith(expect.objectContaining({ reason: 'failed', cause: 'start-failed' }));
+    expect(throwing.ended).toHaveBeenCalledExactlyOnceWith('failed');
     expect(throwing.state()).toBe('off');
 
     const { dictation, words, ended } = start();
@@ -144,16 +138,16 @@ describe('a mic on any provider', () => {
     };
     dictation.stop();
     expect(words()).toEqual(['hello']);
-    expect(ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: 'stop-failed', notable: true }));
+    expect(ended).toHaveBeenCalledExactlyOnceWith('stopped');
   });
 
   it('waits for the last words of a provider whose words trail the speech: true once it gave them, false for any other end', async () => {
     for (const [end, complete] of [
       [(_: Dictation, run: FakeDictation) => (run.hear(['page', true]), run.end()), true],
       [(_: Dictation, run: FakeDictation) => run.fail('network'), false],
-      [(dictation: Dictation) => dictation.finish('work-item'), false],
+      [(dictation: Dictation) => dictation.finish(), false],
       [(dictation: Dictation) => dictation.start(), false],
-      [(dictation: Dictation) => dictation.abort('cancel'), false],
+      [(dictation: Dictation) => dictation.abort(), false],
     ] as const) {
       const { dictation, state } = start({ ...fakeDictation, trails: true });
 
@@ -189,75 +183,14 @@ describe('a mic on any provider', () => {
     expect(FakeDictation.made).toHaveLength(0);
   });
 
-  it('ends a mic shown on with nothing running at the next tap, saying so in the log, and starts on the one after', () => {
-    const { dictation, set, state, problem, ended, failed } = start();
-
-    // The mic's state left on, as by an owner, with nothing running: no tap could turn it off.
-    set('listening');
-    dictation.stop();
-    expect(state()).toBe('off');
-    expect(failed).toHaveBeenCalledWith(STUCK_STOP);
-    expect(problem).toHaveBeenCalledExactlyOnceWith('stuck', expect.stringContaining('stuck'));
-    expect(ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ reason: 'failed', cause: 'stuck' }));
-
-    set('starting');
-    dictation.start();
-    expect(FakeDictation.made).toHaveLength(1);
-    expect(dictation.running).toBe(true);
-  });
-
-  it("says a provider's notice while dictation goes on, with the trace for the log, and adds its detail to the end", () => {
-    const { dictation, notice, problem, ended } = start({ available: () => true, start: (options, events) => Object.assign(new FakeDictation(options, events), { detail: () => 'held=reused' }) });
+  it("says a provider's notice while dictation goes on", () => {
+    const { dictation, notice, ended, state } = start();
 
     dictation.start();
-    FakeDictation.last!.events.note('no-result');
+    FakeDictation.last!.listen();
     FakeDictation.last!.events.notice('No words heard yet.');
     expect(notice).toHaveBeenCalledExactlyOnceWith('No words heard yet.');
-    expect(problem).toHaveBeenCalledExactlyOnceWith('notice', expect.stringMatching(/ no-result$/));
-    expect(ended).not.toHaveBeenCalled();
-    dictation.stop();
-    FakeDictation.last!.end();
-    expect(ended).toHaveBeenCalledWith(expect.objectContaining({ detail: 'held=reused' }));
-  });
-});
-
-describe("a dictation's trace", () => {
-  it('goes with an end to diagnose: words said twice, or one the provider asked for, never with the words', () => {
-    const { dictation, ended, words } = start();
-    const last = () => ended.mock.lastCall![0];
-
-    dictation.start();
-    FakeDictation.last!.hear(['please call the office', true], ['please call the office', true]);
-    dictation.stop();
-    FakeDictation.last!.end();
-    expect(words()).toEqual(['please call the office', 'please call the office']);
-    expect(last()).toMatchObject({ notable: true, trace: expect.stringContaining('dup:final len=22') });
-    expect(last().trace).not.toMatch(/please|office/);
-
-    dictation.start();
-    FakeDictation.last!.hear(['please call the office', true], ['please call the office', false]);
-    dictation.finish('send');
-    expect(last()).toMatchObject({ notable: true, trace: expect.stringContaining('dup:live len=22') });
-
-    // A short word said again is speech, not a duplicate.
-    dictation.start();
-    FakeDictation.last!.hear(['go', true], ['go home', true]);
-    dictation.finish('send');
-    expect(last()).toMatchObject({ notable: false, trace: '' });
-
-    dictation.start();
-    FakeDictation.last!.events.note('stop-wait', true);
-    dictation.finish('send');
-    expect(last()).toMatchObject({ notable: true, trace: expect.stringContaining('stop-wait') });
-  });
-
-  it(`keeps the newest events that fit ${TRACE_CHARS} characters`, () => {
-    const { dictation } = start();
-
-    dictation.start();
-    for (let i = 0; i < 200; i++) dictation.note(`an event with a long enough name ${i}`);
-    expect(dictation.trace().length).toBeLessThanOrEqual(TRACE_CHARS);
-    expect(dictation.trace()).toMatch(/^….*name 199$/);
+    expect([ended.mock.calls.length, state()]).toEqual([0, 'listening']);
   });
 });
 

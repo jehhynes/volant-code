@@ -1,11 +1,27 @@
-// The lines the page writes to the server log (dictation ends and microphone releases, pageVoice.ts; errors, pageErrors.ts), each queue sent in
-// order to the page's own environment. A line the page cannot send yet waits, up to the queue's limit, for the connection.
+// The lines the page writes to the server log (errors, pageErrors.ts; taps on Send that did nothing, composerTaps.ts), each queue
+// sent in order to the page's own environment. A line the page cannot send yet waits, up to the queue's limit, for the connection.
+import { PAGE_BROWSER_CHARS } from '@volant/shared/routes/logRoutes';
 import type { Called } from '../connection/call.js';
 
 export type Logged = Promise<Called<{ logged: boolean }, { status: number; body: Record<string, unknown> }>>;
 
+/** The part of `navigator` a line reads. */
+export interface LogBrowser {
+  readonly userAgent: string;
+  readonly userAgentData?: { readonly brands?: ReadonlyArray<{ brand: string; version: string }>; readonly mobile?: boolean } | undefined;
+}
+
+/** The browser's brand and version, as `Google Chrome 131 mobile`, or its user agent where it gives no brands, as Safari and Firefox. */
+export function browserName(browser: LogBrowser): string {
+  const brands = browser.userAgentData?.brands?.filter((one) => !/not.?a.?brand/i.test(one.brand)) ?? [];
+  const brand = brands.find((one) => one.brand !== 'Chromium') ?? brands[0];
+  const name = brand === undefined ? browser.userAgent : `${brand.brand} ${brand.version}${browser.userAgentData?.mobile === true ? ' mobile' : ''}`;
+
+  return name.slice(0, PAGE_BROWSER_CHARS);
+}
+
 /** The longest wait a log line can say. */
-export const MAX_LATE_MS = 86_400_000;
+const MAX_LATE_MS = 86_400_000;
 
 export interface LogQueuePorts {
   readonly connection: { connected(): boolean; subscribe(listener: () => void): () => void };

@@ -1,21 +1,15 @@
-// Logs a tap on the composer's Send or mic that did nothing, so a button that stops answering can be told apart: a layer over it, a press the
+// Logs a tap on the composer's Send that did nothing, so a button that stops answering can be told apart: a layer over it, a press the
 // browser took, a click that never came, or a state that blocks it, such as a send that never answered. A press inside the button's box starts
 // a watch; only a change the button's own events made, while they reach the button, settles it, so another tap, another pointer or a layer
 // that acts never hides a dead one. No text, word, file name, id or class from the page goes in the line.
 
-/** The composer's two buttons this watches. */
-export type TapControl = 'send' | 'mic';
-
 /** How long after a press ends a watch that nothing settled is logged, giving the click after the release time to come. */
 export const TAP_WAIT_MS = 700;
-/** How long the same control, mode and reasons are logged once. */
+/** How long the same mode and reasons are logged once. */
 export const TAP_REPEAT_MS = 60_000;
-/** The longest trace the line takes, under the log's own limit, so its cut never drops the press's fields before the dictation's tail. */
-export const TAP_TRACE_CHARS = 1_900;
-
-/** A control's state at a press, before its handlers run. */
+/** Send's state at a press, before its handlers run. */
 export interface TapState {
-  /** What the control does now, as `send`, `stop` or `mic:off`. */
+  /** What Send does now, as `send` or `stop`. */
   readonly mode: string;
   readonly disabled: boolean;
   /** Why it may not act, as stable codes such as `sending:reply` or `offline:connecting`, without ages; `empty` for an empty box's Send, which never acts. */
@@ -27,20 +21,18 @@ export interface TapState {
 export interface ComposerTapsPorts {
   readonly document: Pick<Document, 'addEventListener' | 'visibilityState'>;
   readonly window: Pick<Window, 'addEventListener'>;
-  /** The control's button while it shows, else null. */
-  control(which: TapControl): Element | null;
-  /** A control's box in the viewport, as `getBoundingClientRect`. */
+  /** Send's button while it shows, else null. */
+  button(): Element | null;
+  /** The button's box in the viewport, as `getBoundingClientRect`. */
   box(element: Element): Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width' | 'height'>;
   /** The element at a point of the viewport, as `document.elementFromPoint`. */
   hit(x: number, y: number): Element | null;
-  state(which: TapControl): TapState;
-  /** A value that changes whenever the control acts: a send, a refusal shown or an interrupt for Send; the dictation's state for the mic. */
-  mark(which: TapControl): string;
+  state(): TapState;
+  /** A count that rises whenever Send acts: a send, a refusal shown or an interrupt. */
+  mark(): number;
   /** How many draws of the composer started and finished, as `812/812`. */
   drawn(): string;
-  /** The end of the mic's dictation trace; '' for Send. */
-  tail(which: TapControl): string;
-  report(problem: string, trace: string): void;
+  report(trace: string): void;
   now(): number;
   setTimeout(run: () => void, ms: number): unknown;
   clearTimeout(timer: unknown): void;
@@ -82,7 +74,6 @@ type Box = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width' | 'height
 type End = 'up' | 'away' | 'cancel' | 'lost-capture' | 'blur' | 'hidden' | 'replaced';
 
 interface Watch {
-  readonly which: TapControl;
   readonly pointerId: number;
   readonly pointerType: string;
   readonly at: number;
@@ -95,17 +86,9 @@ interface Watch {
   settled: boolean;
   end: End | null;
   endedAt: number;
-  /** The mic's dictation trace after the press's own last event, before a later dictation can clear it. */
-  tail: string;
 }
 
-/** What the composer tells the watch outside a button's events. */
-export interface ComposerTaps {
-  /** The control acted on its own timer, as the mic entering a hold: the press under way on it is settled, if it landed on the control itself. */
-  settle(which: TapControl): void;
-}
-
-export function composerTaps(ports: ComposerTapsPorts, signal: AbortSignal): ComposerTaps {
+export function composerTaps(ports: ComposerTapsPorts, signal: AbortSignal): void {
   let watch: Watch | null = null;
   /** The timers waiting, all cleared with the page. */
   const timers = new Set<unknown>();
@@ -117,19 +100,14 @@ export function composerTaps(ports: ComposerTapsPorts, signal: AbortSignal): Com
 
     timers.add(timer);
   };
-  /** The watch's own event being dispatched and the control's mark before its handlers ran. */
-  let open: { event: Event; watch: Watch; before: string } | null = null;
-  /** When each control, mode and reasons was last logged. */
+  /** The watch's own event being dispatched and Send's mark before its handlers ran. */
+  let open: { event: Event; watch: Watch; before: number } | null = null;
+  /** When each mode and reasons were last logged. */
   const logged = new Map<string, number>();
 
-  const boxOf = (which: TapControl): Box | null => {
-    const element = ports.control(which);
-
-    return element === null ? null : ports.box(element);
-  };
   const within = (box: Box | null, x: number, y: number): boolean => box !== null && box.width > 0 && box.height > 0 && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
-  const targetsOwn = (one: Watch, event: Event): boolean => {
-    const element = ports.control(one.which);
+  const targetsOwn = (event: Event): boolean => {
+    const element = ports.button();
 
     return element !== null && event.target instanceof Node && element.contains(event.target);
   };
@@ -137,8 +115,8 @@ export function composerTaps(ports: ComposerTapsPorts, signal: AbortSignal): Com
   const begin = (one: Watch, event: Event): void => {
     close();
 
-    if (targetsOwn(one, event)) {
-      open = { event, watch: one, before: ports.mark(one.which) };
+    if (targetsOwn(event)) {
+      open = { event, watch: one, before: ports.mark() };
       // A handler that stops the event's propagation keeps it from the window: the next turn compares instead.
       later(() => open?.event === event && close(), 0);
     }
@@ -148,12 +126,7 @@ export function composerTaps(ports: ComposerTapsPorts, signal: AbortSignal): Com
 
     open = null;
 
-    if (was === null) {
-      return;
-    }
-
-    if (ports.mark(was.watch.which) !== was.before) was.watch.settled = true;
-    was.watch.tail = ports.tail(was.watch.which);
+    if (was !== null && ports.mark() !== was.before) was.watch.settled = true;
   };
   /** Logs the watch when nothing settled it, unless its box was empty, so Send had nothing to send. */
   const judge = (one: Watch): void => {
@@ -162,7 +135,7 @@ export function composerTaps(ports: ComposerTapsPorts, signal: AbortSignal): Com
     if (one.settled || one.end === 'away' || one.state.why.includes('empty')) return;
 
     const now = ports.now();
-    const key = `${one.which} ${one.state.mode} ${one.state.disabled} ${one.state.why.join(',')}`;
+    const key = `${one.state.mode} ${one.state.disabled} ${one.state.why.join(',')}`;
     const last = logged.get(key);
 
     if (last !== undefined && now - last < TAP_REPEAT_MS) {
@@ -186,12 +159,8 @@ export function composerTaps(ports: ComposerTapsPorts, signal: AbortSignal): Com
       `lagMs=${lag}`,
       `drawn=${ports.drawn()}`,
     ].filter((field) => field !== '');
-    const head = fields.join(' ');
-    const tail = one.tail;
-    const room = TAP_TRACE_CHARS - head.length - 3;
-    const trace = tail === '' || room <= 1 ? head : `${head} | ${tail.length <= room ? tail : `…${tail.slice(tail.length - room + 1)}`}`;
 
-    ports.report(one.which === 'send' ? 'send-dead' : 'mic-dead', trace.slice(0, TAP_TRACE_CHARS));
+    ports.report(fields.join(' '));
   };
   /** Ends the watch's press as `end`: judged after `TAP_WAIT_MS` for a release, at once where no click can follow. */
   const finish = (one: Watch, end: End, at: number): void => {
@@ -201,8 +170,6 @@ export function composerTaps(ports: ComposerTapsPorts, signal: AbortSignal): Com
 
     one.end = end;
     one.endedAt = at;
-    // A press that ended with no event of its own on the button has the trace as it stands now.
-    if (one.tail === '') one.tail = ports.tail(one.which);
 
     if (end === 'up' || end === 'away' || end === 'cancel' || end === 'lost-capture') {
       later(() => judge(one), TAP_WAIT_MS);
@@ -226,29 +193,26 @@ export function composerTaps(ports: ComposerTapsPorts, signal: AbortSignal): Com
       // A press whose release never came ends as replaced by this one.
       if (watch !== null && watch.end === null) finish(watch, 'replaced', ports.now());
 
-      const sendBox = boxOf('send');
-      const micBox = boxOf('mic');
-      const which: TapControl | null = within(sendBox, press.clientX, press.clientY) ? 'send' : within(micBox, press.clientX, press.clientY) ? 'mic' : null;
+      const button = ports.button();
+      const box = button === null ? null : ports.box(button);
 
-      if (which === null) {
+      if (box === null || !within(box, press.clientX, press.clientY)) {
         return;
       }
 
       const hit = partOf(ports.hit(press.clientX, press.clientY));
       const one: Watch = {
-        which,
         pointerId: press.pointerId,
         pointerType: typeof press.pointerType === 'string' ? press.pointerType : '',
         at: ports.now(),
-        state: ports.state(which),
+        state: ports.state(),
         hitDown: hit,
-        box: (which === 'send' ? sendBox : micBox)!,
+        box,
         hitUp: 'none',
         click: false,
         settled: false,
         end: null,
         endedAt: 0,
-        tail: '',
       };
 
       watch = one;
@@ -300,7 +264,7 @@ export function composerTaps(ports: ComposerTapsPorts, signal: AbortSignal): Com
       const id = (event as Partial<PointerEvent>).pointerId;
 
       // Only the click that follows the press's own release: not a keyboard's (`detail` 0), nor another pointer's.
-      if (one !== null && one.end === 'up' && !one.click && (event as MouseEvent).detail !== 0 && (typeof id !== 'number' || id < 0 || id === one.pointerId) && targetsOwn(one, event)) {
+      if (one !== null && one.end === 'up' && !one.click && (event as MouseEvent).detail !== 0 && (typeof id !== 'number' || id < 0 || id === one.pointerId) && targetsOwn(event)) {
         one.click = true;
         begin(one, event);
       }
@@ -319,10 +283,4 @@ export function composerTaps(ports: ComposerTapsPorts, signal: AbortSignal): Com
     for (const timer of timers) ports.clearTimeout(timer);
     timers.clear();
   });
-
-  return {
-    settle(which) {
-      if (watch !== null && watch.which === which && watch.hitDown === which && watch.end === null) watch.settled = true;
-    },
-  };
 }

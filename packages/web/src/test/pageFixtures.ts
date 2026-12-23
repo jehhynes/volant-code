@@ -213,7 +213,7 @@ export function noteScope(data: unknown): void {
 
 /**
  * An answer the server gives to a page command that succeeds, for a fake that answers every command: `select`, `seen`, `page-tabs`,
- * `page-dictation-end` answer as their declarations say (selectionRoutes.ts, tabRoutes.ts, logRoutes.ts), with nothing else kept, and so do the shown session's routes
+ * `page-dead-send` answer as their declarations say (selectionRoutes.ts, tabRoutes.ts, logRoutes.ts), with nothing else kept, and so do the shown session's routes
  * (sessionInputRoutes.ts, sessionRoutes.ts, conversationRoutes.ts, questionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts) and the work item's one worktree (worktreeRoutes.ts), for a worktree
  * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (historyRoutes.ts), an empty
  * settings.json with no errors (settingsRoutes.ts), a file attached as text (sessionInputRoutes.ts), no held sessions, which stop
@@ -232,7 +232,7 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
       return { scopeGen: 4 };
     case 'seen':
       return { unread: 0 };
-    case 'page-dictation-end':
+    case 'page-dead-send':
       return { logged: true };
     case 'page-tabs':
       return { tabs: { tab: typeof sent['tab'] === 'string' ? sent['tab'] : null, closed: sent['close'] === undefined ? [] : [sent['close']] } };

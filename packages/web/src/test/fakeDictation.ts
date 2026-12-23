@@ -62,12 +62,12 @@ export class FakeDictation implements DictationRun {
   }
 
   fail(code: string): void {
-    this.events.ended({ reason: 'failed', cause: `error:${code}`, error: SAID[code] ?? `Dictation stopped: ${code}.` });
+    this.events.ended({ reason: 'failed', error: SAID[code] ?? `Dictation stopped: ${code}.` });
   }
 
   /** It ends: after a stop as that asked, else by itself. */
   end(): void {
-    this.events.ended(this.stopped ? { reason: 'stopped', cause: 'stop' } : { reason: 'paused', cause: 'pause', error: FAKE_PAUSED });
+    this.events.ended(this.stopped ? { reason: 'stopped' } : { reason: 'paused', error: FAKE_PAUSED });
   }
 }
 

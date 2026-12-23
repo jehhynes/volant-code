@@ -299,14 +299,6 @@ describe("the question card's mic", () => {
     expect(FakeDictation.last!.aborted).toBe(true);
     expect(field().value).toBe('port two');
     expect(root.querySelector('.toast .toast-text')?.textContent).toBe(HIDDEN_STOP);
-    await vi.advanceTimersByTimeAsync(0);
-
-    const logged = posts.filter((post) => post.url.endsWith('/page-dictation-end')).map((post) => post.body);
-
-    expect(logged).toEqual([
-      expect.objectContaining({ pageKey: 'pk', mic: 'card', plugin: 'fake-dictation', reason: 'stopped', cause: 'hidden', ms: expect.any(Number), sinceResultMs: expect.any(Number), finals: 1, browser: navigator.userAgent, online: true, visible: false, focused: true, installed: false, connection: 'live', lateMs: 0 }),
-    ]);
-    expect(JSON.stringify(logged)).not.toMatch(/port|two/);
   });
 
   it('goes on while the connection drops, the words still joining the field', async () => {

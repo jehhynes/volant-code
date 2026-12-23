@@ -1,9 +1,7 @@
 // A press that holds a mic, which the hold-to-talk button (holdToTalk.tsx) and the composer's mic (composerFeature.tsx) share: the pointer
-// that pressed, where and when, whether it slid clearly away (`HOLD_CANCEL_PX`), whether it lasted past `HOLD_PRESS_MS`, and how it ended,
-// for the log line of the dictation end it causes (`PressEnd`). The hold-to-talk key (`keyHold`) is the same press made with a key.
+// that pressed and where, whether it slid clearly away (`HOLD_CANCEL_PX`) and whether it lasted past `HOLD_PRESS_MS`. The hold-to-talk key (`keyHold`) is the same press made with a key.
 import { matchesKeyCombo } from '@volant/shared/settings/keyCombo';
 import type { KeyCombo } from '@volant/shared/settings/keyCombo';
-import type { PressEnd } from './pageVoice.js';
 
 /**
  * How far a finger may go from where it pressed or from the button's middle, whichever is nearer, before its release cancels: about one
@@ -29,7 +27,7 @@ export const holdLost = (why: string, heard: boolean): string => (heard ? `Hold 
 
 /** What a press tells the mic it holds. */
 export interface PressCalls {
-  /** The round part of the pressed element, whose middle and edge the distances are measured from. */
+  /** The round part of the pressed element, whose middle the distance is measured from. */
   disc(zone: Element): Element;
   /** A press began: true takes it, so the press is the mic's alone (no focus, text selection, scrolling or long-press menu). */
   down(event: PointerEvent): boolean;
@@ -37,40 +35,27 @@ export interface PressCalls {
   held?(away: boolean): void;
   /** The finger moved, clearly away from the button or not. */
   slid(away: boolean): void;
-  /** Released, clearly away from the button or not, ending as `end` says. */
-  up(away: boolean, end: PressEnd): void;
-  /** The browser took the press, as for a scroll or a system gesture (`pointer-cancel`), or the button lost it before its release (`pointer-lost`). */
-  lost(end: PressEnd, cause: 'pointer-cancel' | 'pointer-lost'): void;
+  /** Released, clearly away from the button or not. */
+  up(away: boolean): void;
+  /** The browser took the press, as for a scroll or a system gesture, or the button lost it before its release. */
+  lost(): void;
 }
 
 /** The pointer handlers for the pressed element, and whether a click is a press's own, which the press already handled. */
 export function pressHold(calls: PressCalls) {
   /** The pointer holding the button, so a second finger changes nothing. */
   let pointer: number | null = null;
-  /** Where and when the held pointer pressed, where it was last, and whether it was clearly away there. */
-  let press = { x: 0, y: 0, at: 0, lastX: 0, lastY: 0, away: false };
+  /** Where the held pointer pressed, and whether it was clearly away where it was last. */
+  let press = { x: 0, y: 0, away: false };
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Whether a pointer pressed since the last click, so the click that follows its release is the press's own. */
   let pressed = false;
 
-  /** How far a point is from where the finger pressed, and from the round button's middle and edge, 0 on it. */
-  const distances = (zone: Element, x: number, y: number): { moved: number; middle: number; off: number } => {
-    const disc = calls.disc(zone).getBoundingClientRect();
-    const middle = Math.hypot(x - (disc.left + disc.right) / 2, y - (disc.top + disc.bottom) / 2);
-
-    return { moved: Math.hypot(x - press.x, y - press.y), middle, off: Math.max(0, middle - disc.width / 2) };
-  };
-  /** Whether a point is clearly away: farther than `HOLD_CANCEL_PX` from both where the finger pressed and the button's middle. */
+  /** Whether a point is clearly away: farther than `HOLD_CANCEL_PX` from both where the finger pressed and the round button's middle. */
   const slidOff = (zone: Element, x: number, y: number): boolean => {
-    const { moved, middle } = distances(zone, x, y);
+    const disc = calls.disc(zone).getBoundingClientRect();
 
-    return Math.min(moved, middle) > HOLD_CANCEL_PX;
-  };
-  /** How the press at (x, y) at `at` ended. */
-  const endOf = (zone: Element, x: number, y: number, at: number): PressEnd => {
-    const { moved, off } = distances(zone, x, y);
-
-    return { ms: Math.max(0, at - press.at), movedPx: moved, offPx: off };
+    return Math.min(Math.hypot(x - press.x, y - press.y), Math.hypot(x - (disc.left + disc.right) / 2, y - (disc.top + disc.bottom) / 2)) > HOLD_CANCEL_PX;
   };
   const done = (): void => {
     pointer = null;
@@ -98,7 +83,7 @@ export function pressHold(calls: PressCalls) {
       done();
       event.preventDefault();
       pointer = event.pointerId;
-      press = { x: event.clientX, y: event.clientY, at: event.timeStamp, lastX: event.clientX, lastY: event.clientY, away: false };
+      press = { x: event.clientX, y: event.clientY, away: false };
 
       // The button keeps the pointer's moves and its release wherever the finger goes; a pointer the browser no longer has throws.
       try {
@@ -118,7 +103,7 @@ export function pressHold(calls: PressCalls) {
     },
     onPointerMove: (event: PointerEvent): void => {
       if (event.pointerId === pointer) {
-        press = { ...press, lastX: event.clientX, lastY: event.clientY, away: slidOff(event.currentTarget as Element, event.clientX, event.clientY) };
+        press = { ...press, away: slidOff(event.currentTarget as Element, event.clientX, event.clientY) };
         calls.slid(press.away);
       }
     },
@@ -127,22 +112,19 @@ export function pressHold(calls: PressCalls) {
         return;
       }
 
-      const zone = event.currentTarget as Element;
-
       done();
-      calls.up(press.away || slidOff(zone, event.clientX, event.clientY), endOf(zone, event.clientX, event.clientY, event.timeStamp));
+      calls.up(press.away || slidOff(event.currentTarget as Element, event.clientX, event.clientY));
     },
     onPointerCancel: (event: PointerEvent): void => {
       if (event.pointerId === pointer) {
         done();
-        // A canceled pointer's own point may be 0, 0, so the log says where it last was.
-        calls.lost(endOf(event.currentTarget as Element, press.lastX, press.lastY, event.timeStamp), 'pointer-cancel');
+        calls.lost();
       }
     },
     onLostPointerCapture: (event: PointerEvent): void => {
       if (event.pointerId === pointer) {
         done();
-        calls.lost(endOf(event.currentTarget as Element, press.lastX, press.lastY, event.timeStamp), 'pointer-lost');
+        calls.lost();
       }
     },
     // Windows' press and hold, which a browser takes for a right click, opens no menu.
@@ -178,12 +160,12 @@ export interface KeyCalls {
   /** The key is still down `HOLD_PRESS_MS` after it went down: the press is a hold. */
   held(): void;
   /** The key or one of its modifiers was released. */
-  up(end: PressEnd): void;
+  up(): void;
   /** Whether the hold is still the press's: false once another mic or a lost target ended it, so Esc goes to the page again. */
   active(): boolean;
   /** Esc was pressed while the key was down. */
-  cancel(end: PressEnd): void;
-  lost(end: PressEnd, cause: KeyLost): void;
+  cancel(): void;
+  lost(cause: KeyLost): void;
 }
 
 export interface KeyHoldPorts {
@@ -202,19 +184,19 @@ export interface KeyHoldPorts {
  * or the page going into the background ends it too, since the release may then never come. Keys an input method composes with are its own.
  */
 export function keyHold({ combo, pick, window: view, document: page, signal }: KeyHoldPorts): void {
-  let press: { calls: KeyCalls; at: number; combo: KeyCombo } | null = null;
+  let press: { calls: KeyCalls; combo: KeyCombo } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** The code of a key whose press ended while it is still down, as when Ctrl was released first, so its repeats do not type. */
   let stillDown: string | null = null;
 
-  /** Ends the press under way, giving it and how it ended at `at`. */
-  const done = (at: number): { calls: KeyCalls; end: PressEnd } | null => {
+  /** Ends the press under way, giving its calls. */
+  const done = (): KeyCalls | undefined => {
     const was = press;
 
     press = null;
     clearTimeout(timer);
     timer = undefined;
-    return was === null ? null : { calls: was.calls, end: { ms: Math.max(0, at - was.at), movedPx: 0, offPx: 0 } };
+    return was?.calls;
   };
   /** Keeps a key event the press claims from the browser and from the page's other key handlers, such as the list's F8. */
   const claim = (event: KeyboardEvent): void => {
@@ -239,9 +221,7 @@ export function keyHold({ combo, pick, window: view, document: page, signal }: K
           claim(event);
           // The key, still down, may go on repeating until its own release.
           stillDown = press.combo.code;
-          const was = done(event.timeStamp)!;
-
-          was.calls.cancel(was.end);
+          done()!.cancel();
         } else if (event.code === press.combo.code) {
           // The held key's repeats neither type nor scroll.
           claim(event);
@@ -268,7 +248,7 @@ export function keyHold({ combo, pick, window: view, document: page, signal }: K
         return;
       }
 
-      press = { calls, at: event.timeStamp, combo: wanted };
+      press = { calls, combo: wanted };
       stillDown = null;
       timer = setTimeout(() => {
         timer = undefined;
@@ -299,24 +279,20 @@ export function keyHold({ combo, pick, window: view, document: page, signal }: K
         claim(event);
         // A modifier released first ends the hold; the key, still down, may go on repeating until its own release.
         stillDown = own ? null : held.code;
-        const was = done(event.timeStamp)!;
-
-        was.calls.up(was.end);
+        done()!.up();
       }
     },
     { capture: true, signal },
   );
 
-  const lose = (cause: KeyLost, at: number): void => {
-    const was = done(at);
-
+  const lose = (cause: KeyLost): void => {
     stillDown = null;
-    was?.calls.lost(was.end, cause);
+    done()?.lost(cause);
   };
 
-  view.addEventListener('blur', (event) => lose('blur', event.timeStamp), { signal });
-  page.addEventListener('visibilitychange', (event) => page.visibilityState === 'hidden' && lose('hidden', event.timeStamp), { signal });
-  signal.addEventListener('abort', () => done(0));
+  view.addEventListener('blur', () => lose('blur'), { signal });
+  page.addEventListener('visibilitychange', () => page.visibilityState === 'hidden' && lose('hidden'), { signal });
+  signal.addEventListener('abort', () => done());
 }
 
 /** Input types that take no typing, so the hold-to-talk key works while one has focus. */

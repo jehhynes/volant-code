@@ -4,10 +4,8 @@
 import { PAGE_ERROR, PAGE_ERROR_FRAMES, PAGE_FRAME } from '@volant/shared/routes/logRoutes';
 import type { PageErrorLine } from '@volant/shared/routes/logRoutes';
 import type { Route } from '@volant/shared/routes/route';
-import { browserName } from '../conversation/pageVoice.js';
-import type { VoiceBrowser } from '../conversation/pageVoice.js';
-import { logQueue } from './pageLog.js';
-import type { Logged, LogQueuePorts } from './pageLog.js';
+import { browserName, logQueue } from './pageLog.js';
+import type { LogBrowser, Logged, LogQueuePorts } from './pageLog.js';
 
 /** How many errors wait for the connection; the oldest goes first. */
 export const PAGE_ERRORS_WAITING = 5;
@@ -21,7 +19,7 @@ const REMEMBERED = 50;
 export interface PageErrorsPorts extends LogQueuePorts {
   callRoute(route: Route<PageErrorLine, { logged: boolean }>, input: PageErrorLine): Logged;
   installed(): boolean;
-  readonly browser: VoiceBrowser;
+  readonly browser: LogBrowser;
   readonly window: Pick<Window, 'addEventListener'>;
 }
 

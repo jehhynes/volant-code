@@ -82,7 +82,7 @@ import type { ServerApp } from './lifecycle/serve.js';
 import { closeEach, closeWhenQuiet } from './lifecycle/shutdown.js';
 import { recoverOnStartup } from './lifecycle/startup.js';
 import { listHeaderRoutes } from './list-header/listHeaderRoutes.js';
-import { dictationLogRoutes } from './log/dictationLogRoute.js';
+import { pageLogRoutes } from './log/pageLogRoutes.js';
 import { labelSessions, workItemOfSession } from './log/logLabels.js';
 import { readLog } from './log/serverLog.js';
 import { serverLogRoute } from './log/serverLogRoute.js';
@@ -1131,7 +1131,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...worktreeRoutes(pageWorktrees),
     ...localFileRoutes(pageLocalFiles({ store, settings, harnessRoots: (session) => harnessRoots(registered, session), volantFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real), uploads: UPLOADS })),
     serverLogRoute((lines, name) => readLog(volantFolder, name, lines)),
-    ...dictationLogRoutes((line, level) => log(line, level), now),
+    ...pageLogRoutes((line, level) => log(line, level), now),
     ...reportRoutes({ reports: services.reports, tools, activity, sessions: store.sessions, harnesses: registered }),
     ...sessionCommandRoutes(services.sessionCommands, activity),
     ...messageApprovalRoutes(services.sessionCommands, { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),

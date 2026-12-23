@@ -11,11 +11,9 @@ import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { listRow, scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature } from '../composerFeature.js';
 import { MicGroup } from '../dictation.js';
-import type { DictationEnd } from '../dictation.js';
 import { HOLD_BELOW, HOLD_BOX_NAME, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
 import { HOLD_CANCEL_PX, HOLD_LOST, HOLD_PRESS_MS, holdLost, KEY_CANCEL_HINT } from '../pressHold.js';
 import { MIC_KEY_SEND } from '../voiceControls.js';
-import type { PressEnd } from '../pageVoice.js';
 import { pageKey } from '../../test/pageKeys.js';
 
 // Immediates, not timer turns: a timer turn takes about 15 ms on Windows, and many times that on a busy machine.
@@ -71,8 +69,6 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
   const setting = store.own<'setting', { on: boolean }>('setting', { on });
   const toastBox = toast(toastHost);
   const sends: Array<Record<string, unknown>> = [];
-  const reports: Array<{ mic: string; cause: string; press: PressEnd | undefined }> = [];
-  const problems: string[] = [];
   const held: Array<() => void> = [];
   let ops = 0;
   let ends = 0;
@@ -114,7 +110,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
         newOp: () => `op-${++ops}`,
       },
       signal: closing.signal,
-      voice: { provider: () => fakeDictation, subscribe: () => () => {}, mics: new MicGroup(), report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }), problem: (_mic: string, problem: string) => void problems.push(problem) },
+      voice: { provider: () => fakeDictation, subscribe: () => () => {}, mics: new MicGroup() },
     },
     {
       session: session_,
@@ -173,10 +169,6 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
     button,
     pointer,
     placeDisc,
-    /** Each dictation end logged: its mic, its cause and the press that ended it. */
-    reports,
-    /** Each problem logged. */
-    problems,
     toastBox,
     /** The line beside the button, or null. */
     line: (): HTMLElement | null => holdHost.querySelector<HTMLElement>('.hold-talk-line'),
@@ -447,7 +439,7 @@ describe('the hold-to-talk button', () => {
   });
 
   it('keeps holding while the finger rolls or drifts up to about a button width, and sends on its release there', async () => {
-    const { pointer, button, line, sends, reports, close } = start();
+    const { pointer, button, line, sends, close } = start();
     const drift = HOLD_CANCEL_PX - 5;
 
     pointer('pointerdown');
@@ -460,13 +452,11 @@ describe('the hold-to-talk button', () => {
     FakeDictation.last!.end();
     await flush();
     expect(sends.map((one) => one['text'])).toEqual(['open the logs']);
-    // A release that sends carries no press in the log.
-    expect(reports).toEqual([{ mic: 'hold', cause: 'stop', press: undefined }]);
     close();
   });
 
-  it("takes a press anywhere in its zone, cancels only once the finger is clearly away from both the press and the button's middle, and logs the press", async () => {
-    const { pointer, placeDisc, button, line, sends, reports, close } = start();
+  it("takes a press anywhere in its zone, cancels only once the finger is clearly away from both the press and the button's middle", async () => {
+    const { pointer, placeDisc, button, line, sends, close } = start();
 
     // A 72 px button whose middle is at (500, 500), pressed 50 px right of its middle, off the circle but in the zone.
     placeDisc(500, 500, 72);
@@ -483,8 +473,6 @@ describe('the hold-to-talk button', () => {
     pointer('pointerup', 500, 400, 1, 1_940);
     await flush();
     expect(sends).toEqual([]);
-    // The press lasted 940 ms, the finger moved 112 px and was 64 px off the circle's edge.
-    expect(reports).toEqual([{ mic: 'hold', cause: 'cancel', press: { ms: 940, movedPx: Math.hypot(50, 100), offPx: 64 } }]);
     close();
   });
 
@@ -498,18 +486,16 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it("keeps the press from the browser's own touch handling and press-and-hold menu, and logs where the finger was when the browser took the touch", async () => {
-    const { pointer, placeDisc, reports, close } = start();
+  it("keeps the press from the browser's own touch handling and press-and-hold menu, and drops the hold when the browser takes the touch", async () => {
+    const { pointer, placeDisc, close } = start();
 
     placeDisc(0, 0, 72);
     // The press's default (focus, selection, scrolling) is prevented, and so is Windows' press-and-hold right click.
     expect(pointer('pointerdown', 10, 0, 1, 100)).toBe(false);
     expect(pointer('contextmenu', 10, 0)).toBe(false);
     pointer('pointermove', 30, 40);
-    // A canceled pointer's own point says nothing: the log takes the last one seen.
     pointer('pointercancel', 0, 0, 1, 700);
     await flush();
-    expect(reports).toEqual([{ mic: 'hold', cause: 'pointer-cancel', press: { ms: 600, movedPx: Math.hypot(20, 40), offPx: 50 - 36 } }]);
     close();
   });
 
@@ -649,14 +635,13 @@ describe('the hold-to-talk button', () => {
   });
 
   it('ends a hold whose release never came at the next first-finger press, its words below the draft, and holds again', async () => {
-    const { pointer, sends, box, problems, close } = start();
+    const { pointer, sends, box, close } = start();
 
     pointer('pointerdown', 0, 0, 1);
     FakeDictation.last!.hear(['lost', true]);
     // The release never came; the next press is a new first finger's. Before the fix every later press did nothing.
     pointer('pointerdown', 0, 0, 2, undefined, true);
     await flush();
-    expect(problems).toEqual(['lost-release']);
     expect(sends).toEqual([]);
     expect(box.value).toBe('lost');
     expect(FakeDictation.made).toHaveLength(2);
@@ -668,38 +653,14 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it("puts a stuck hold's words below the draft on release, sending nothing, and logs it", async () => {
-    const { hold, pointer, sends, box, problems, close } = start();
-    let once = true;
-
-    // A listener that throws once as the words still changing clear leaves the mic shown on with no recognition: stuck.
-    hold.subscribe((next, before) => {
-      if (once && before.live !== '' && next.live === '') {
-        once = false;
-        throw new Error('a listener failed');
-      }
-    });
-    pointer('pointerdown');
-    FakeDictation.last!.listen();
-    FakeDictation.last!.hear(['half a', false]);
-    expect(() => FakeDictation.last!.fail('no-speech')).toThrow('a listener failed');
-    pointer('pointerup');
-    await flush();
-    expect(problems).toEqual(['stuck']);
-    expect(sends).toEqual([]);
-    expect(box.value).toBe('half a');
-    close();
-  });
-
   it('leaves a hold-to-talk key hold alone when the button is pressed during it', async () => {
-    const { pointer, problems, close } = start();
+    const { pointer, close } = start();
 
     key('keydown', CTRL_SPACE);
     await flush();
     expect(FakeDictation.made).toHaveLength(1);
     pointer('pointerdown', 0, 0, 1, undefined, true);
     await flush();
-    expect(problems).toEqual([]);
     expect(FakeDictation.made).toHaveLength(1);
     expect(FakeDictation.last!.aborted).toBe(false);
     key('keyup', CTRL_SPACE);
@@ -1188,7 +1149,7 @@ describe('the hold-to-talk key', () => {
   });
 
   it('drops the words on Esc while held, sending nothing, and leaves a later Esc to the page', async () => {
-    const { line, sends, box, type, reports, close } = start({}, { touch: false });
+    const { line, sends, box, type, close } = start({}, { touch: false });
 
     type('a draft');
     key('keydown', CTRL_SPACE, 0);
@@ -1197,7 +1158,6 @@ describe('the hold-to-talk key', () => {
     expect(key('keydown', { code: 'Escape', key: 'Escape', ctrlKey: true }, 900)).toBe(false);
     await flush();
     expect([sends, box.value, line(), FakeDictation.last!.aborted]).toEqual([[], 'a draft', null, true]);
-    expect(reports).toEqual([{ mic: 'hold', cause: 'cancel', press: { ms: 900, movedPx: 0, offPx: 0 } }]);
     key('keyup', { code: 'Space', key: ' ' });
     expect(key('keydown', { code: 'Escape', key: 'Escape' })).toBe(true);
     await flush();

@@ -12,7 +12,6 @@ import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
 import type { ComposerFeature } from './composerFeature.js';
 import { Dictation } from './dictation.js';
-import type { PressEnd } from './pageVoice.js';
 import { HOLD_LOST, holdLost, KEY_CANCEL_HINT, keyFree, keyHold, keyLostWhy, pressHold } from './pressHold.js';
 import type { KeyCalls } from './pressHold.js';
 import type { SessionSlice } from './sessionSlice.js';
@@ -104,21 +103,18 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
    * them unsent; null while idle.
    */
   let target: { workItemId: string; sessionId: string } | null = null;
-  /** Whether the dictation has not ended yet, and why it stopped when the operator did not ask, until its end is handled. */
-  let running = false;
+  /** Why the dictation stopped when the operator did not ask, until its end is handled. */
   let said: string | null = null;
   /** Why another work item opening keeps the button from a hold, as the page's tree last drew it; null with none. */
   let cover: string | null = null;
-  /** The press that is ending the hold, for the log line of the dictation end it causes; null otherwise. */
-  let pressEnd: PressEnd | null = null;
 
   const reset = (): void => {
     target = null;
     said = null;
     set(IDLE);
   };
-  /** Stops at once, drops the words and sends nothing; a send already on its way goes on. `cause` names why for the log. */
-  const discard = (cause: string): void => {
+  /** Stops at once, drops the words and sends nothing; a send already on its way goes on. */
+  const discard = (): void => {
     const { phase } = slice.get();
 
     if (phase === 'idle' || phase === 'sending') {
@@ -126,8 +122,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     }
 
     reset();
-    running = false;
-    dictation.abort(cause);
+    dictation.abort();
   };
   /** Puts a hold's words below the draft of the work item it started in, with `error` above the box; with no words, only says `error`. */
   const keepWords = (to: { workItemId: string } | null, heard: string, error: string): void => {
@@ -139,9 +134,9 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
   };
   /**
    * Ends a hold before its release at once: nothing is sent. The words heard so far, those that might still change too, go below the draft of
-   * the work item the hold started in, with `error`, or with no words, `quiet` says nothing. `cause` names why for the log.
+   * the work item the hold started in, with `error`, or with no words, `quiet` says nothing.
    */
-  const lose = (cause: string, error: (heard: boolean) => string, quiet = false): void => {
+  const lose = (error: (heard: boolean) => string, quiet = false): void => {
     const { phase, words, live } = slice.get();
     const to = target;
 
@@ -151,7 +146,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
 
     const heard = [words, live].filter((one) => one !== '').join(' ');
 
-    discard(cause);
+    discard();
 
     if (heard !== '' || !quiet) {
       keepWords(to, heard, error(heard !== ''));
@@ -200,23 +195,20 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
       said = error;
     },
     notice: (message) => showToast(message),
-    problem: (problem, trace) => voice.problem('hold', problem, trace),
     // A dictation that failed sends nothing and puts its words below the draft, with why; one that paused by itself while held keeps them for
-    // the release, and says why it stopped listening. A stuck mic's words may be cut short, so its end is a failure's.
-    ended: (end) => {
+    // the release, and says why it stopped listening.
+    ended: (reason) => {
       const why = said;
       const { phase, words } = slice.get();
       const to = target;
 
-      running = false;
       said = null;
-      voice.report('hold', end, pressEnd ?? undefined);
 
       if (phase === 'idle' || phase === 'sending') {
         return;
       }
 
-      if (end.reason === 'failed') {
+      if (reason === 'failed') {
         const error = why ?? 'Dictation stopped.';
 
         reset();
@@ -229,7 +221,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     },
   });
   /** Another of the page's mics started: the hold ends, its words below the draft. */
-  const yieldMic = (): void => lose('other-mic', (heard) => holdLost(HOLD_LOST.otherMic, heard), true);
+  const yieldMic = (): void => lose((heard) => holdLost(HOLD_LOST.otherMic, heard), true);
   /** Whether the work item or session shown is no longer the one a hold started in. */
   const moved = (to: { workItemId: string; sessionId: string }): boolean => {
     const shown = session.scope()?.workItemId;
@@ -301,7 +293,6 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     target = { workItemId: composer.keyOf(scope.workItemId), sessionId: shown?.id ?? '' };
     said = null;
     voice.mics.claim(yieldMic);
-    running = true;
     set({ phase: 'holding', words: '', live: '', outside: false, key });
     dictation.start();
   };
@@ -309,7 +300,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
   const release = (): void => {
     set({ phase: 'finishing', outside: false });
 
-    if (running) {
+    if (dictation.running) {
       dictation.stop();
     } else {
       finish();
@@ -321,35 +312,20 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
   // Another mic started: a hold, held or finishing, ends at once with nothing sent.
   signal.addEventListener('abort', voice.mics.join(yieldMic));
   // A hold ends with nothing sent when the page is hidden, as when you switch apps, or left.
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && lose('hidden', (heard) => holdLost(HOLD_LOST.hidden, heard)), { signal });
-  window.addEventListener('pagehide', () => lose('hidden', (heard) => holdLost(HOLD_LOST.hidden, heard)), { signal });
-  signal.addEventListener('abort', () => discard('closed'));
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && lose((heard) => holdLost(HOLD_LOST.hidden, heard)), { signal });
+  window.addEventListener('pagehide', () => lose((heard) => holdLost(HOLD_LOST.hidden, heard)), { signal });
+  signal.addEventListener('abort', () => discard());
 
-  /** Ends the hold with `end` as the press, which the log line of the dictation end it causes carries. */
-  const endPress = (end: PressEnd, run: () => void): void => {
-    pressEnd = end;
-
-    try {
-      run();
-    } finally {
-      pressEnd = null;
-    }
-  };
   const { handlers } = pressHold({
     disc: (zone) => zone.querySelector('.hold-talk-disc') ?? zone,
     down: (event) => {
-      // A new first finger's press while held means the hold's release never came (a second finger's is not primary), and one while finishing
-      // with no recognition left means its end never came: either ends unsent, its words below the draft, so the button answers again.
-      const { phase } = slice.get();
-
-      if (event.isPrimary === true && !slice.get().key && (phase === 'holding' || (phase === 'finishing' && !dictation.running))) {
-        dictation.note(`press-replaced:${phase}`);
-        voice.problem('hold', phase === 'holding' ? 'lost-release' : 'stuck', dictation.trace());
-        lose('pointer-lost', (heard) => holdLost(HOLD_LOST.touch, heard));
+      // A new first finger's press while held means the hold's release never came (a second finger's is not primary): it ends unsent, its words
+      // below the draft, so the button answers again.
+      if (event.isPrimary === true && !slice.get().key && slice.get().phase === 'holding') {
+        lose((heard) => holdLost(HOLD_LOST.touch, heard));
       }
 
       if (slice.get().phase !== 'idle') {
-        dictation.note(`press-refused:${slice.get().phase}`);
         return false;
       }
 
@@ -363,29 +339,23 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
       }
 
       begin();
-      dictation.note('press-down');
       return true;
     },
     slid: (away) => slice.get().phase === 'holding' && away !== slice.get().outside && set({ outside: away }),
-    up: (away, end) => {
-      dictation.note(`press-up:${away ? 'away' : 'on'}`);
-
+    up: (away) => {
       if (slice.get().phase !== 'holding') {
         return;
       }
 
       if (away) {
-        endPress(end, () => discard('cancel'));
+        discard();
       } else {
         release();
       }
     },
     // The browser took the touch, as for a scroll or a system gesture, or the button lost it before its release: nothing is sent, and the
     // words go below the draft.
-    lost: (end, cause) => {
-      dictation.note(`press-lost:${cause}`);
-      endPress(end, () => lose(cause, (heard) => holdLost(HOLD_LOST.touch, heard)));
-    },
+    lost: () => lose((heard) => holdLost(HOLD_LOST.touch, heard)),
   });
 
   /**
@@ -438,21 +408,21 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     held: () => {
       keyTap = false;
     },
-    up: (end) => {
+    up: () => {
       if (slice.get().phase !== 'holding' || !slice.get().key) {
         return;
       }
 
       if (keyTap) {
-        endPress(end, () => discard('tap'));
+        discard();
         composer.dictate();
       } else {
         release();
       }
     },
     active: () => slice.get().key && slice.get().phase === 'holding',
-    cancel: (end) => void (slice.get().key && endPress(end, () => discard('cancel'))),
-    lost: (end, cause) => void (slice.get().key && endPress(end, () => lose(cause, (heard) => holdLost(keyLostWhy(cause), heard)))),
+    cancel: () => void (slice.get().key && discard()),
+    lost: (cause) => void (slice.get().key && lose((heard) => holdLost(keyLostWhy(cause), heard))),
   };
   /** The composer's mic held with the key; a press it does not take says why. */
   const boxKey: KeyCalls = {
@@ -533,13 +503,13 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     // offline or the button went away: nothing is sent, and the words go to its draft.
     useLayoutEffect(() => {
       if (!shown && (composerShows() || !viewing())) {
-        lose('lost-target', () => HOLD_KEPT, true);
+        lose(() => HOLD_KEPT, true);
       } else if (!shown && !keyed) {
-        lose('button-gone', (heard) => holdLost(HOLD_LOST.gone, heard), true);
+        lose((heard) => holdLost(HOLD_LOST.gone, heard), true);
       } else if (why === HOLD_WHY.offline) {
-        lose('offline', (heard) => holdLost(HOLD_LOST.offline, heard));
+        lose((heard) => holdLost(HOLD_LOST.offline, heard));
       } else if (why !== null) {
-        lose('lost-target', (heard) => (heard ? HOLD_KEPT : why));
+        lose((heard) => (heard ? HOLD_KEPT : why));
       }
     });
     // The newest words stay in view at the line's right end.

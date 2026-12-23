@@ -42,7 +42,6 @@ import { contextMenu } from './contextMenu.js';
 import { modelChip } from './modelChip.js';
 import type { ChoiceOutcome, ChoiceSend } from './modelChip.js';
 import { Dictation, HIDDEN_STOP, SEND_CHANGED, SESSION_STOP } from './dictation.js';
-import type { DictationEnd } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft, keptDraft } from './drafts.js';
 import { kindDrafts } from './kindDrafts.js';
 import type { DraftControls, DraftKindSpec, OtherKind, OtherTarget } from './kindDrafts.js';
@@ -55,14 +54,15 @@ import type { StartDraftOwners } from './startDraft.js';
 import { quietVoice } from './pageVoice.js';
 import { HOLD_LOST, holdLost, keyLostWhy, pressHold } from './pressHold.js';
 import type { KeyCalls } from './pressHold.js';
-import type { PageVoice, PressEnd } from './pageVoice.js';
+import type { PageVoice } from './pageVoice.js';
 import type { SessionSlice } from './sessionSlice.js';
 import { arrived, sentMessage } from './sentMessage.js';
 import { composerTaps } from './composerTaps.js';
-import type { ComposerTapsPorts, TapControl, TapState } from './composerTaps.js';
+import type { ComposerTapsPorts, TapState } from './composerTaps.js';
 import type { SentMessage } from './sentMessage.js';
 import { appendWords, joinWords } from './voiceControls.js';
 import type { MicHold, MicState } from './voiceControls.js';
+import type { DictationStop } from '../plugins/dictationProvider.js';
 
 /** What a hold of the mic released while the page is offline says. */
 export const HOLD_OFFLINE = 'Hold to talk sent nothing: the page is offline. What you said stays in the box.';
@@ -116,10 +116,12 @@ export interface ComposerPorts {
   readonly server: ComposerServer;
   /** Ends its listeners, dictation and its timer with the page. */
   readonly signal: AbortSignal;
-  /** The page's mics, one listening at a time, and the log of their ends; a group of its own with no log where left out. */
+  /** The page's mics, one listening at a time; no provider where left out. */
   readonly voice?: PageVoice;
   /** Where the tap diagnostics read a control's box and the element at a point; the browser's own where left out. */
   readonly taps?: Pick<ComposerTapsPorts, 'box' | 'hit'>;
+  /** Logs a tap on Send that did nothing, with what it hit and why Send did not act. */
+  readonly deadSend?: (trace: string) => void;
 }
 
 /**
@@ -168,7 +170,7 @@ function encodeFile(file: File): Promise<SessionFile> {
 
 /** Adds the composer's slices to the store and draws it into its host. */
 export function composerFeature(
-  { store, host, server, signal, voice = quietVoice(), taps }: ComposerPorts,
+  { store, host, server, signal, voice = quietVoice(), taps, deadSend = () => {} }: ComposerPorts,
   { session, connection, selection, layout, tabs, cards, parts, place, keyOf = String, harnesses, starting, cover, viewOnly }: ComposerOwners,
 ) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], sent: false, dictation: 'off', errors: new Map(), held: [], micHold: null });
@@ -182,7 +184,7 @@ export function composerFeature(
   let sentTimer: ReturnType<typeof setTimeout> | undefined;
   /** The work item of the message on its way from the box, null with none. */
   let sendingFrom: string | null = null;
-  /** For the tap diagnostics (composerTaps.ts): how often a button acted (a send dispatched, a refusal shown or an interrupt sent). */
+  /** For the log of dead Send taps (composerTaps.ts): how often Send acted (a send dispatched, a refusal shown or an interrupt sent). */
   let acted = 0;
   /** Which send turned `sending` on, and when. */
   let sendingSince: { path: 'reply' | 'choice'; at: number } | null = null;
@@ -420,26 +422,21 @@ export function composerFeature(
     set: (mic) => mic !== slice.get().dictation && set({ dictation: mic }),
     failed: (error) => showError(error),
     notice: (message) => showError(message),
-    problem: (problem, trace) => voice.problem(holding === null ? 'composer' : 'hold', problem, trace),
-    ended: (end) => {
+    ended: (reason) => {
       const hold = holding;
 
       // Dictation that paused by itself leaves the hold held, so its cancel still puts the box back.
-      if (end.reason !== 'paused') {
+      if (reason !== 'paused') {
         holding = null;
       }
 
-      voice.report(hold === null ? 'composer' : 'hold', end, hold?.press);
-      hold?.ended(end.reason);
+      hold?.ended(reason);
     },
   });
-  /**
-   * The mic's hold dictating into the box, until the hold ends: what it is told of the end of its dictation, or of a Send that took its words,
-   * and the press that ends it, for the log.
-   */
-  let holding: { ended(reason: DictationEnd['reason']): void; press?: PressEnd | undefined } | null = null;
+  /** The mic's hold dictating into the box, until the hold ends: what it is told of the end of its dictation, or of a Send that took its words. */
+  let holding: { ended(reason: DictationStop['reason']): void } | null = null;
   /** Ends dictation at once, its words still being heard added to the box, as when another of the page's mics starts. */
-  const finishMine = (): void => dictation.finish('other-mic');
+  const finishMine = (): void => dictation.finish();
 
   signal.addEventListener('abort', voice.mics.join(finishMine));
 
@@ -457,8 +454,8 @@ export function composerFeature(
    * Ends dictation and the mic's press before the box changes draft, so a hold's release, or a key held after the browser ended its dictation,
    * sends nothing into the draft that comes next.
    */
-  const endPress = (cause: string): void => {
-    dictation.finish(cause);
+  const endPress = (): void => {
+    dictation.finish();
     dropMicHold();
 
     if (holding?.ended === micHoldEnded) {
@@ -468,7 +465,7 @@ export function composerFeature(
   /** What the note and chips of a draft of another kind can do. */
   const controls: DraftControls = {
     cancel: () => {
-      endPress('draft-cancel');
+      endPress();
 
       if (kinds.cancel()) {
         restoreBox();
@@ -495,7 +492,7 @@ export function composerFeature(
     }
 
     // The words still being heard go to the draft they were said into.
-    endPress(kind);
+    endPress();
     keep();
 
     const opened = kinds.open({ item: keyOf(workItemId), kind }, text);
@@ -618,7 +615,7 @@ export function composerFeature(
     const shut = spec === null && ahead === null && (session.session()?.conversation ?? 'full') !== 'full';
 
     if (off !== null && slice.get().dictation !== 'off') {
-      dictation.finish('no-messages');
+      dictation.finish();
     }
 
     // The mic went away under a hold whose dictation already ended, so no end of it comes to end the hold.
@@ -823,7 +820,7 @@ export function composerFeature(
   const finishForSend = (): void => {
     const hold = holding;
 
-    dictation.finish('send');
+    dictation.finish();
 
     if (hold !== null && holding === hold) {
       holding = null;
@@ -1083,7 +1080,7 @@ export function composerFeature(
     if (canSend() && !buttonOnly()) {
       await submit();
     } else {
-      dictation.finish('release');
+      dictation.finish();
     }
 
     if (holding === hold) {
@@ -1091,15 +1088,13 @@ export function composerFeature(
     }
   };
   /**
-   * A hold ended before its release, as by `press`, or was slid away from (`cancel`): dictation stops, its words, those still being heard as
+   * A hold ended before its release, or was slid away from: dictation stops, its words, those still being heard as
    * they are, kept in the box unsent, saying why with `said`.
    */
-  const holdFinish = (cause: string, said: string | null, press?: PressEnd): void => {
+  const holdFinish = (said: string | null): void => {
     if (holding === null) {
       return;
     }
-
-    holding.press = press;
 
     // After its dictation ended, only `said` is left to say; one stopped and still giving its last words finishes now, as one listening does.
     if (!dictation.running) {
@@ -1109,7 +1104,7 @@ export function composerFeature(
         showError(said);
       }
     } else {
-      dictation.finish(cause, said);
+      dictation.finish(said);
     }
   };
   /**
@@ -1131,7 +1126,7 @@ export function composerFeature(
    * The mic's hold's dictation ended, as by its release, a Send, another mic or the page hidden: its release does nothing more. One that
    * paused by itself leaves the hold held, so its release sends the box.
    */
-  const micHoldEnded = (reason: DictationEnd['reason'] = 'stopped'): void => {
+  const micHoldEnded = (reason: DictationStop['reason'] = 'stopped'): void => {
     if (reason === 'paused') {
       return;
     }
@@ -1145,7 +1140,7 @@ export function composerFeature(
     }
   };
   /**
-   * Forgets the mic's press and its look once the mic went away; the hold's own `holding` stays until its dictation's end is logged, and
+   * Forgets the mic's press and its look once the mic went away; the hold's own `holding` stays until its dictation ends, and
    * `followShown` drops it once no end can come.
    */
   const dropMicHold = (): void => {
@@ -1158,12 +1153,10 @@ export function composerFeature(
    */
   const micDown = (key: boolean, primary = false): boolean => {
     // A first finger's or the mouse's press during a pointer's hold means that hold's release never came (a second finger's is not primary):
-    // that hold ends as a lost press, sending nothing, so the mic answers again, and the log says so.
+    // that hold ends as a lost press, sending nothing, so the mic answers again.
     if (!key && primary && slice.get().micHold !== null && micPressed?.key !== true) {
-      voice.problem(holding === null ? 'composer' : 'hold', 'lost-release', dictation.trace());
-
       if (micPressed !== null) {
-        micLost({ ms: 0, movedPx: 0, offPx: 0 }, 'pointer-lost', HOLD_LOST.touch, false);
+        micLost(HOLD_LOST.touch, false);
       } else {
         set({ micHold: null });
       }
@@ -1171,7 +1164,6 @@ export function composerFeature(
 
     // A second press during a hold changes nothing; a pointer's press whose release never came gives way to a new pointer's.
     if (slice.get().micHold !== null || (micPressed !== null && (key || micPressed.key))) {
-      dictation.note(`press-refused:${slice.get().micHold ?? 'key'}`);
       return false;
     }
 
@@ -1188,7 +1180,6 @@ export function composerFeature(
     }
 
     micPressed = { on, workItemId, sessionId: session.session()?.id ?? null, phase: 'tap', key, before };
-    dictation.note(`press-down:${key ? 'key' : 'pointer'}${on ? ':on' : ''}`);
     return true;
   };
   /** Whether the press under way is the pointer's or, with `key`, the hold-to-talk key's. */
@@ -1205,10 +1196,9 @@ export function composerFeature(
       micPressed.phase = 'hold';
       holding = { ended: micHoldEnded };
       set({ micHold: away ? 'away' : micPressed.key ? 'key' : 'held' });
-      if (!key) tapWatch.settle('mic');
     }
   };
-  const micUp = (away: boolean, end: PressEnd, key: boolean): void => {
+  const micUp = (away: boolean, key: boolean): void => {
     if (!ours(key)) {
       return;
     }
@@ -1216,7 +1206,6 @@ export function composerFeature(
     const press = micPressed;
 
     micPressed = null;
-    dictation.note(`press-up:${press?.phase ?? 'none'}${away ? ':away' : ''}`);
 
     if (press === null || press.phase === 'over') {
       return;
@@ -1232,7 +1221,7 @@ export function composerFeature(
 
     // The session changed under the hold, which the box's words were not meant for: nothing is sent, and the words stay in the box.
     if (!away && micMoved(press)) {
-      holdFinish('lost-target', holdLost(HOLD_LOST.moved, false), end);
+      holdFinish(holdLost(HOLD_LOST.moved, false));
     } else if (!away) {
       if (!connection.connected() && (text().trim() !== '' || slice.get().live.trim() !== '')) showError(HOLD_OFFLINE);
       void holdSend();
@@ -1240,14 +1229,14 @@ export function composerFeature(
       // Slid away from a hold while dictation was on before it: dictation goes on.
       if (holding?.ended === micHoldEnded) holding = null;
     } else {
-      holdFinish('cancel', null, end);
+      holdFinish(null);
     }
   };
   /**
-   * The press ended before its release (`cause`, `why`): nothing is sent, and dictation the press started stops, its words kept in the box,
+   * The press ended before its release (`why`): nothing is sent, and dictation the press started stops, its words kept in the box,
    * saying why; dictation on before it goes on.
    */
-  const micLost = (end: PressEnd, cause: string, why: string, key: boolean): void => {
+  const micLost = (why: string, key: boolean): void => {
     if (!ours(key)) {
       return;
     }
@@ -1255,7 +1244,6 @@ export function composerFeature(
     const press = micPressed;
 
     micPressed = null;
-    dictation.note(`press-lost:${cause}`);
 
     if (press === null || press.phase === 'over') {
       return;
@@ -1266,13 +1254,11 @@ export function composerFeature(
     if (press.on) {
       if (holding?.ended === micHoldEnded) holding = null;
     } else if (press.phase === 'hold') {
-      holdFinish(cause, holdLost(why, false), end);
-    } else if (!key) {
+      holdFinish(holdLost(why, false));
+    } else if (key) {
       // A touch the browser took before it was a hold is a tap, whose dictation stays on: iOS cancels the touch as the microphone opens, so
-      // stopping here stopped most taps there.
-      dictation.note('tap-kept');
-    } else {
-      dictation.finish(cause, holdLost(why, false));
+      // stopping there stopped most taps.
+      dictation.finish(holdLost(why, false));
     }
   };
   /**
@@ -1291,9 +1277,9 @@ export function composerFeature(
         set({ micHold: away ? 'away' : 'held' });
       }
     },
-    up: (away, end) => micUp(away, end, false),
+    up: (away) => micUp(away, false),
     // The browser took the press.
-    lost: (end, cause) => micLost(end, cause, HOLD_LOST.touch, false),
+    lost: () => micLost(HOLD_LOST.touch, false),
   }) satisfies Omit<MicHold, 'look'>;
   /**
    * The mic's press made with the hold-to-talk key, while the composer shows: the same tap and hold, but Esc cancels, stopping dictation with
@@ -1302,10 +1288,10 @@ export function composerFeature(
   const micKey: KeyCalls = {
     down: () => micShown() && micDown(true),
     held: () => micHeld(false, true),
-    up: (end) => micUp(false, end, true),
+    up: () => micUp(false, true),
     // A tap whose dictation already ended, as when another mic started, has nothing left for Esc to cancel.
     active: () => ours(true) && micPressed?.phase !== 'over' && !(micPressed?.phase === 'tap' && slice.get().dictation === 'off'),
-    cancel: (end) => {
+    cancel: () => {
       if (!ours(true)) {
         return;
       }
@@ -1320,11 +1306,7 @@ export function composerFeature(
 
       set({ micHold: null });
 
-      if (holding?.ended === micHoldEnded) {
-        holding.press = end;
-      }
-
-      dictation.abort('cancel');
+      dictation.abort();
 
       // A hold whose dictation the browser already ended has no end to come.
       if (holding?.ended === micHoldEnded) {
@@ -1341,7 +1323,7 @@ export function composerFeature(
         keep();
       }
     },
-    lost: (end, cause) => micLost(end, cause, keyLostWhy(cause), true),
+    lost: (cause) => micLost(keyLostWhy(cause), true),
   };
   /** The mic starts dictation; not while a message is on its way, whose box empties once it is taken. */
   const startDictation = (): void => {
@@ -1454,7 +1436,7 @@ export function composerFeature(
 
     if (id !== shown()) {
       // Dictation belongs to the work item it was started in, whose draft takes its words still being heard.
-      dictation.finish('work-item');
+      dictation.finish();
       if (id !== null) files.load(id);
       // Set first: following the drafts of other kinds comes back here, and such a draft belongs to the work item it was opened in.
       set({ workItemId: id });
@@ -1489,7 +1471,7 @@ export function composerFeature(
 
     // Dictation stops, with why, when the session can no longer take a message; not while the page is offline, since its words go into the box.
     if (!takesWords()) {
-      dictation.finish('no-messages', SESSION_STOP);
+      dictation.finish(SESSION_STOP);
     }
 
     // A mic hold whose dictation the browser ended has no end to come once the mic went away.
@@ -1520,7 +1502,7 @@ export function composerFeature(
     signal.addEventListener(
       'abort',
       viewOnly.subscribe(() => {
-        if (viewOnly.shown() && slice.get().dictation !== 'off') dictation.finish('no-messages');
+        if (viewOnly.shown() && slice.get().dictation !== 'off') dictation.finish();
         draw();
       }),
     );
@@ -1537,7 +1519,7 @@ export function composerFeature(
     const was = listing;
 
     listing = layout.listing();
-    if (listing && !was && slice.get().dictation !== 'off') dictation.finish('list');
+    if (listing && !was && slice.get().dictation !== 'off') dictation.finish();
   };
 
   for (const one of [layout, selection]) one.subscribe(followListing);
@@ -1574,7 +1556,7 @@ export function composerFeature(
   // The keyboard opening or the phone turning changes the box's tallest.
   (typeof visualViewport === 'object' && visualViewport !== null ? visualViewport : window).addEventListener('resize', () => draw(), { signal });
   // Dictation stops, with why, when the page is hidden, as when you switch apps.
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.finish('hidden', HIDDEN_STOP), { signal });
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.finish(HIDDEN_STOP), { signal });
   // A press in a website's frame, an artifact's frame or another window sends the page no pointerdown, only its window's blur, so the list and the
   // meter's menu close then; a list still on its way is dropped.
   window.addEventListener(
@@ -1588,14 +1570,14 @@ export function composerFeature(
   signal.addEventListener('abort', () => {
     clearTimeout(sentTimer);
     clearDraftFiles();
-    dictation.abort('closed');
+    dictation.abort();
   });
   followShown();
 
   /** The page chose another work item or session: a draft of a kind that goes then, as New session in this work item…'s, goes unsent, and the list closes. */
   const leave = (): void => {
     if (other()?.dropsOnLeave === true) {
-      endPress('draft-leave');
+      endPress();
     }
 
     if (kinds.leave()) {
@@ -1613,63 +1595,54 @@ export function composerFeature(
     draw();
     (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (run: () => void) => setTimeout(run, 0))(() => box.current?.focus());
   };
-  const controlOf = (which: TapControl): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>(which === 'send' ? '.composer-end .send' : '.composer-mic .mic');
-  /** Why a control may not act now, by the checks that draw it (`canSend`, `stops`, `startDictation`, `micDown`), for the tap diagnostics. */
-  const tapState = (which: TapControl): TapState => {
+  const sendButton = (): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>('.composer-end .send');
+  /** Why Send may not act now, by the checks that draw it (`canSend`, `stops`), for the log of dead taps. */
+  const tapState = (): TapState => {
     const why: string[] = [];
     const spec = other();
-    const { sending, dictation: mic, micHold, live } = slice.get();
+    const { sending, live } = slice.get();
     const at = performance.now();
-    const stopping = which === 'send' && stops();
+    const stopping = stops();
 
     if (sending) why.push(`sending:${sendingSince?.path ?? 'unknown'}`);
     if (spec !== null && kinds.frozen()) why.push(`draft:${kinds.get()!.phase}`);
     if (!connection.connected()) why.push(`offline:${connection.state()}`);
 
-    if (which === 'send') {
-      if (interrupting) why.push('interrupting');
+    if (interrupting) why.push('interrupting');
 
-      if (spec === null && !stopping) {
-        const conversation = session.session()?.conversation ?? 'none';
+    if (spec === null && !stopping) {
+      const conversation = session.session()?.conversation ?? 'none';
 
-        if (models.busy()) why.push('busy');
-        if (models.ahead()?.blocked === true) why.push('blocked');
-        if (shownFiles().some((one) => one.path === null)) why.push('uploading');
-        if (models.ahead()?.performs !== true && conversation !== 'full') why.push(`conversation:${conversation}`);
-        if (models.ahead()?.performs !== true && text().trim() === '' && live.trim() === '' && shownFiles().length === 0) why.push('empty');
-      } else if (spec !== null && !kinds.frozen() && !canSend()) {
-        why.push('draft-not-ready');
-      }
-    } else if (!dictation.supported) {
-      why.push('no-dictation');
+      if (models.busy()) why.push('busy');
+      if (models.ahead()?.blocked === true) why.push('blocked');
+      if (shownFiles().some((one) => one.path === null)) why.push('uploading');
+      if (models.ahead()?.performs !== true && conversation !== 'full') why.push(`conversation:${conversation}`);
+      if (models.ahead()?.performs !== true && text().trim() === '' && live.trim() === '' && shownFiles().length === 0) why.push('empty');
+    } else if (spec !== null && !kinds.frozen() && !canSend()) {
+      why.push('draft-not-ready');
     }
-
-    if (micHold !== null) why.push(`mic-hold:${micHold}`);
-    if (micPressed !== null) why.push(`mic-pressed:${micPressed.phase}:${micPressed.key ? 'key' : 'pointer'}`);
-    if (holding !== null) why.push('holding');
 
     const ms = (since: number | null): string => (since === null ? '-' : String(Math.round(at - since)));
 
     return {
-      mode: which === 'mic' ? `mic:${mic}` : stopping ? 'stop' : spec === null ? 'send' : `draft-${spec.kind}`,
-      disabled: controlOf(which)?.disabled === true,
+      mode: stopping ? 'stop' : spec === null ? 'send' : `draft-${spec.kind}`,
+      disabled: sendButton()?.disabled === true,
       why: why.map((one) => one.replace(/[^A-Za-z0-9:-]/g, '-')),
       detail: `sendingMs=${ms(sendingSince?.at ?? null)} draftMs=${ms(frozenSince)} conn=${connection.state().replace(/[^A-Za-z0-9-]/g, '-')}`,
     };
   };
 
-  const tapWatch = composerTaps(
+  composerTaps(
     {
       document,
       window,
-      control: controlOf,
+      button: sendButton,
       box: taps?.box ?? ((element) => element.getBoundingClientRect()),
       hit: taps?.hit ?? ((x, y) => (typeof document.elementFromPoint === 'function' ? document.elementFromPoint(x, y) : null)),
       state: tapState,
-      mark: (which) => (which === 'send' ? String(acted) : `${acted}/${slice.get().dictation}/${slice.get().micHold ?? '-'}`),
+      mark: () => acted,
       drawn: () => `${draws.started}/${draws.finished}`,
-      tail: (which) => (which === 'mic' ? dictation.trace() : ''),
-      report: (problem, trace) => voice.problem('composer', problem, trace),
+      report: deadSend,
       now: () => performance.now(),
       setTimeout: (run, ms) => setTimeout(run, ms),
       clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
@@ -1701,7 +1674,7 @@ export function composerFeature(
     micHeld: (): boolean => slice.get().micHold !== null,
     /** Whether dictation is on, which shows the composer on every tab. */
     dictating: (): boolean => slice.get().dictation !== 'off',
-    /** The page's mics, one listening at a time, and the log of their ends, which the other mics share. */
+    /** The page's mics, one listening at a time, which the other mics share. */
     voice,
     /** The mic's press made with the hold-to-talk key while the composer shows. */
     micKey,

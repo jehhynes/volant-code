@@ -30,7 +30,7 @@ function start(options: { throwing?: boolean } = {}) {
       },
       installed: () => false,
       now: () => clock.at,
-      browser: { userAgent: 'Mozilla/5.0 (iPhone)', onLine: true },
+      browser: { userAgent: 'Mozilla/5.0 (iPhone)' },
       window: window as unknown as Window,
     },
     closing.signal,

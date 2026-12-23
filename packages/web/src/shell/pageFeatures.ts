@@ -27,6 +27,8 @@ import { conversationKind as newConversationKind } from '../conversation/convers
 import { cardDictation } from '../conversation/cardDictation.js';
 import { pageVoice } from '../conversation/pageVoice.js';
 import { pageErrors } from './pageErrors.js';
+import { browserName, logQueue } from './pageLog.js';
+import { DEAD_SEND } from '@volant/shared/routes/logRoutes';
 import { earlierItems } from '../conversation/earlierItems.js';
 import { toolCalls } from '../conversation/toolCalls.js';
 import { holdToTalk, PORTRAIT_QUERY, TOUCH_QUERY } from '../conversation/holdToTalk.js';
@@ -417,30 +419,27 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     phone: () => isPhone(),
     ...(deps.importPlugin === undefined ? {} : { importModule: deps.importPlugin }),
   });
-  // The page's three mics (pageVoice.ts), which dictate with the plugin chosen in the page's own environment, and each end in the server log. The
-  // page's log lines, its errors' too (pageErrors.ts), go to its own environment, whichever is shown.
-  const dictationId = (): string | null => settingsShown.dictation();
+  // The page's three mics (pageVoice.ts), which dictate with the plugin chosen in the page's own environment.
   const voice = pageVoice(
     {
-      callRoute: own.callRoute, connection: own.link, installed: standalone, now: () => deps.now(), browser: navigator, document,
-      chosen: {
-        id: dictationId,
-        provider: () => {
-          const id = dictationId();
+      provider: () => {
+        const id = settingsShown.dictation();
 
-          return id === null ? null : plugins.dictation(id);
-        },
-        subscribe: (listener) => {
-          const ends = [settingsShown.subscribe(listener), plugins.subscribe(listener)];
+        return id === null ? null : plugins.dictation(id);
+      },
+      subscribe: (listener) => {
+        const ends = [settingsShown.subscribe(listener), plugins.subscribe(listener)];
 
-          return () => ends.forEach((end) => end());
-        },
+        return () => ends.forEach((end) => end());
       },
     },
     signal,
   );
+  // The page's log lines go to its own environment, whichever is shown.
+  const logs = { connection: own.link, now: () => deps.now() };
+  const deadSends = logQueue(logs, 5, signal);
 
-  pageErrors({ callRoute: own.callRoute, connection: own.link, installed: standalone, now: () => deps.now(), browser: navigator, window }, signal);
+  pageErrors({ ...logs, callRoute: own.callRoute, installed: standalone, browser: navigator, window }, signal);
   // The shown work item's subagents (subagents.ts): the session dropdown's lists, and the subagent shown read-only in its session's place.
   const subagentView = subagents(
     { store, server: { callRoute }, signal, now: () => deps.now(), openSession: (workItemId, sessionId, chosen) => void selecting.openSession(workItemId, sessionId, chosen), mayLeave: (go) => composer.mayLeave(go),
@@ -457,7 +456,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   /** Whether a subagent shows in its session's place, which takes no message. */
   const subagentShown = (): boolean => subagentView.shown() !== null;
   const composer = composerFeature(
-    { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp }, signal, voice },
+    { store, host: composerHost, server: { requests: timers, callRoute, callRetrying, newOp }, signal, voice, deadSend: (trace) => deadSends((lateMs) => own.callRoute(DEAD_SEND, { trace, browser: browserName(navigator), installed: standalone(), lateMs })) },
     {
       session,
       connection: link,
