@@ -22,6 +22,9 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
+/** The recorded transcript's compaction, its step 9 after a /compact. */
+const COMPACTED = `Antigravity compacted the context at your request. [s1-${CONVERSATION}:9]`;
+
 const session = (patch: Partial<Session> = {}): Session => ({ id: 's1', harness: 'antigravity', state: 'idle', launchId: 'L1', nativeSessionId: CONVERSATION, launched: 'gemini-4-hydrogen', effort: 'low', workItemId: 1, ...patch }) as Session;
 
 /** The adapter over a home whose `.gemini` holds the recorded transcript, with the sink and the server's ports recorded. */
@@ -36,11 +39,13 @@ function adapter(stored = session(), hooks: LaunchHooks = emptyHooks()) {
   const messages: Array<{ nativeId: string; text: string; clientId: string | null }> = [];
   const replies: Array<{ nativeId: string; text: string; aside: boolean }> = [];
   const notes: string[] = [];
+  /** The steps an earlier server stored. */
+  const known = new Set<string>();
   const switched = vi.fn();
   const viewChanged = vi.fn();
   const ports = {
     sink: () => ({ message: (nativeId: string, text: string, _at: number, clientId: string | null) => messages.push({ nativeId, text, clientId }), reply: (nativeId: string, text: string, _at: number, aside = false) => replies.push({ nativeId, text, aside }), note: (text: string, _line?: null, key?: string) => notes.push(key === undefined ? text : `${text} [${key}]`) }),
-    store: { sessions: { session: () => stored } },
+    store: { sessions: { session: () => stored }, conversations: { hasTranscriptEntry: (_session: string, id: string) => known.has(id) } },
     screen: async () => null,
     input: { write: async () => ({ rev: 1 }) },
     now: () => Date.parse('2026-12-15T02:04:40Z'),
@@ -53,7 +58,7 @@ function adapter(stored = session(), hooks: LaunchHooks = emptyHooks()) {
 
   const folder = join(home, '.volant', 'messages');
 
-  return { observer, subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed, messages: folder }), path, folder, messages, replies, notes, switched, viewChanged, observed };
+  return { observer, subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed, messages: folder }), path, folder, messages, replies, notes, known, switched, viewChanged, observed };
 }
 
 describe('AgyConversationAdapter', () => {
@@ -118,7 +123,7 @@ describe('AgyConversationAdapter', () => {
     expect(t.messages[0]).toEqual({ nativeId: `${CONVERSATION}:0`, text: 'Run git status --short, then reply with the result in one short sentence.', clientId: null });
     expect(t.replies[0]).toEqual({ nativeId: `${CONVERSATION}:3`, text: 'The working tree is clean (`git status --short` returned no output).', aside: false });
     expect(t.messages).toHaveLength(new Set(t.messages.map((one) => one.nativeId)).size);
-    expect(t.notes).toEqual([]);
+    expect(t.notes).toEqual([COMPACTED]);
   });
 
   it("passes a planner response's text to the sink as written, a [title] line included", async () => {
@@ -267,7 +272,7 @@ describe('AgyConversationAdapter', () => {
     writeFileSync(t.path, readFileSync(t.path, 'utf8') + '\n');
     await t.subject.poll([session()]);
 
-    expect(t.notes).toEqual([expect.stringContaining('more than one chunk')]);
+    expect(t.notes.filter((note) => !note.includes('compacted'))).toEqual([expect.stringContaining('more than one chunk')]);
   });
 
   it('notes a reply an interrupt cut off and an error step, each under its step’s key', async () => {
@@ -283,7 +288,28 @@ describe('AgyConversationAdapter', () => {
 
     const index = (JSON.parse(lines[canceled]!) as { step_index: number }).step_index;
 
-    expect(t.notes).toEqual([`Interrupted: the reply above was cut off. [s1-${CONVERSATION}:${index}-cut]`, `Antigravity reported an error: Model quota exceeded. [s1-${CONVERSATION}:${last.step_index + 1}]`]);
+    expect(t.notes.filter((note) => !note.includes('compacted'))).toEqual([`Interrupted: the reply above was cut off. [s1-${CONVERSATION}:${index}-cut]`, `Antigravity reported an error: Model quota exceeded. [s1-${CONVERSATION}:${last.step_index + 1}]`]);
+  });
+
+  it('notes a compaction, as requested when /compact came before it, but not one whose next entry an earlier server stored', async () => {
+    const t = adapter();
+    const recorded = readFileSync(t.path, 'utf8');
+
+    await t.subject.poll([session()]);
+    expect(t.notes).toEqual([COMPACTED]);
+
+    // Without the operator's /compact step, nothing says what started it.
+    const other = adapter();
+
+    writeFileSync(other.path, recorded.split('\n').filter((line) => !line.includes('\\n/compact\\n')).join('\n'));
+    await other.subject.poll([session()]);
+    expect(other.notes).toEqual([COMPACTED.replace(' at your request', '')]);
+
+    const old = adapter();
+
+    old.known.add(`${CONVERSATION}:10`);
+    await old.subject.poll([session()]);
+    expect(old.notes).toEqual([]);
   });
 
   it('types a message, counts it sent by its USER_INPUT step, and ties that step to the message', async () => {

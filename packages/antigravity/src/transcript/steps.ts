@@ -24,13 +24,12 @@ export interface Step {
   tokens: { input: number; cacheRead: number; output: number } | null;
 }
 
-/** The step types Volant Code reads: messages and replies for the conversation, tool results for a handoff. */
-export const STEP_READ: ReadonlySet<string> = new Set(['USER_INPUT', 'PLANNER_RESPONSE', 'GENERIC', 'ERROR_MESSAGE']);
+/** The step types Volant Code reads: messages, replies and compactions for the conversation, tool results for a handoff. */
+export const STEP_READ: ReadonlySet<string> = new Set(['USER_INPUT', 'PLANNER_RESPONSE', 'GENERIC', 'ERROR_MESSAGE', 'CHECKPOINT']);
 
 /** The step types Volant Code does not read, each with why. */
 export const STEP_IGNORED: Ignored = {
   SYSTEM_MESSAGE: "Not shown in the conversation: background task results and subagent notices; a subagent's view reads its messages (subagents.ts, AG37).",
-  CHECKPOINT: 'Not shown yet: a compaction.',
 };
 
 const count = (value: unknown) => (typeof value === 'number' ? value : 0);
@@ -82,9 +81,9 @@ const NOTE_CHARS = 300;
 
 /**
  * What a step adds to the conversation: the operator's message, a reply (an aside when it goes on to tool calls; `cut` when an interrupt
- * canceled it partway), a note of an error `agy` reported, or nothing.
+ * canceled it partway), a note of an error `agy` reported, a compaction, or nothing.
  */
-export function stepItem(step: Step): { kind: 'message'; text: string } | { kind: 'reply'; text: string; aside: boolean; cut?: true } | { kind: 'note'; text: string } | null {
+export function stepItem(step: Step): { kind: 'message'; text: string } | { kind: 'reply'; text: string; aside: boolean; cut?: true } | { kind: 'note'; text: string } | { kind: 'compaction' } | null {
   if (step.type === 'USER_INPUT' && step.source === 'USER_EXPLICIT') {
     const text = userText(step.content);
 
@@ -99,7 +98,7 @@ export function stepItem(step: Step): { kind: 'message'; text: string } | { kind
     return { kind: 'note', text: (step.content.trim() === '' ? 'Antigravity reported an error.' : `Antigravity reported an error: ${step.content.trim()}`).slice(0, NOTE_CHARS) };
   }
 
-  return null;
+  return step.type === 'CHECKPOINT' ? { kind: 'compaction' } : null;
 }
 
 /** A tool call as one handoff line: its name and what it acted on, such as a command line or a path. */

@@ -123,7 +123,7 @@ interface Approval {
 export interface CodexConversationDeps {
   appServer: AppServer;
   runner: AppServerRunner;
-  store: { sessions: ConversationPorts['store']['sessions']; conversations: Pick<ConversationPorts['store']['conversations'], 'openMessages' | 'updateMessage' | 'message'> };
+  store: { sessions: ConversationPorts['store']['sessions']; conversations: Pick<ConversationPorts['store']['conversations'], 'openMessages' | 'updateMessage' | 'message' | 'hasTranscriptEntry'> };
   /** The latest Codex session with the thread ID, so an event never reaches another harness's session with the same native ID. */
   sessionByNativeId(threadId: string): Session | null;
   /** Where the session's conversation items go; asked once per session. */
@@ -377,7 +377,15 @@ export class CodexConversationAdapter implements ConversationAdapter {
   async #history(session: Session): Promise<Json[]> {
     const turns = await this.deps.runner.history(session.nativeSessionId!);
     if (this.#closed) return turns;
-    for (const turn of turns) for (const item of items(turn)) this.#item(session, item, Number(turn['startedAt'] ?? 0) * 1_000);
+    const read = turns.flatMap(turn => items(turn).map(item => ({ item, at: Number(turn['startedAt'] ?? 0) * 1_000 })));
+    for (const [nth, { item, at }] of read.entries()) {
+      if (item['type'] === 'contextCompaction') {
+        const next = read.slice(nth + 1).find(({ item: later }) => later['type'] === 'userMessage' || later['type'] === 'agentMessage');
+        // One with a later entry already stored was read before Volant Code noted compactions; its note would follow that entry.
+        if (next !== undefined && this.deps.store.conversations.hasTranscriptEntry(session.id, String(next.item['id']))) continue;
+      }
+      this.#item(session, item, at);
+    }
     await this.deps.runner.restoreInstructions(session, turns);
     return turns;
   }
@@ -409,6 +417,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
     } else if (item['type'] === 'agentMessage' && typeof item['text'] === 'string') {
       // A commentary message is progress within the turn, which the view dims.
       this.#log(session).reply(item['id'], item['text'], time, item['phase'] === 'commentary');
+    } else if (item['type'] === 'contextCompaction') {
+      this.#log(session).note('Codex compacted the context.', null, `${session.id}-${item['id']}`);
     }
   }
 
@@ -482,9 +492,9 @@ export class CodexConversationAdapter implements ConversationAdapter {
       this.#fileChanges.delete(`${session.id}:${String(item['id'])}`);
       // A compaction: the request before it no longer describes the context.
       if (item['type'] === 'contextCompaction') this.#parts.delete(session.id);
-      // Only the messages and replies `#item` writes wait for the history, not a file change's diffs.
+      // Only the messages, replies and compactions `#item` writes wait for the history, not a file change's diffs.
       if (this.#followed.get(session.id) !== this.#revision(session)) {
-        if (item['type'] === 'userMessage' || item['type'] === 'agentMessage') this.#buffered.set(session.id, [...(this.#buffered.get(session.id) ?? []), item]);
+        if (item['type'] === 'userMessage' || item['type'] === 'agentMessage' || item['type'] === 'contextCompaction') this.#buffered.set(session.id, [...(this.#buffered.get(session.id) ?? []), item]);
       }
       else this.#item(session, item, this.deps.now());
     }

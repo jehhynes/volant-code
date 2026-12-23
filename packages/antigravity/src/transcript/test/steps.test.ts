@@ -42,7 +42,7 @@ describe('transcript steps', () => {
       { kind: 'message', text: 'Write a 400-word story about a lighthouse keeper.\nUse three paragraphs.' },
     ]);
     expect(items.filter((item) => item.kind === 'message').map((item) => item.text)).toContain('/compact');
-    expect(items.some((item) => item.text.startsWith('# Resuming from a compaction'))).toBe(false);
+    expect(items.filter((item) => item.kind === 'compaction')).toEqual([{ kind: 'compaction' }]);
     expect(read.signs).toEqual({ chunked: false, unrecognized: 0, split: false });
   });
 

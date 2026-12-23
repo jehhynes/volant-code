@@ -418,7 +418,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
     const conversation = session.nativeSessionId!;
     const typed = this.#typed.get(session.id) ?? [];
 
-    for (const step of read.steps) {
+    for (const [nth, step] of read.steps.entries()) {
       const item = stepItem(step);
 
       auditShape(this.ports.log, ANTIGRAVITY_ID, step.type, STEP_READ, STEP_IGNORED);
@@ -434,6 +434,16 @@ export class AgyConversationAdapter implements ConversationAdapter {
         if (item.cut === true) sink.note(CUT, null, `${session.id}-${stepId(conversation, step.index)}-cut`);
       } else if (item?.kind === 'note') {
         sink.note(item.text, null, `${session.id}-${stepId(conversation, step.index)}`);
+      } else if (item?.kind === 'compaction') {
+        const next = read.steps.slice(nth + 1).find((one) => ['message', 'reply'].includes(stepItem(one)?.kind ?? ''));
+
+        // One with a later entry already stored was read before Volant Code noted compactions; its note would follow that entry.
+        if (next !== undefined && this.ports.store.conversations.hasTranscriptEntry(session.id, stepId(conversation, next.index))) continue;
+
+        const before = read.steps[nth - 1];
+        const typed = before === undefined ? null : stepItem(before);
+
+        sink.note(`Antigravity compacted the context${typed?.kind === 'message' && /^\/compact\b/.test(typed.text) ? ' at your request' : ''}.`, null, `${session.id}-${stepId(conversation, step.index)}`);
       }
     }
 

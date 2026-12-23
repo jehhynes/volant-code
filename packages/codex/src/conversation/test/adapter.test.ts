@@ -28,6 +28,8 @@ function setup(sessions: Session[] = [thread()]) {
   const stored = new Map(sessions.map((one) => [one.id, one]));
   const messages = new Map<string, ConversationMessage>();
   const written: string[] = [];
+  /** The entries an earlier server stored. */
+  const known = new Set<string>();
   const logs: string[] = [];
   const warnings: string[] = [];
   let changed = 0;
@@ -60,6 +62,7 @@ function setup(sessions: Session[] = [thread()]) {
     conversations: {
       openMessages: () => [...messages.values()].filter((one) => one.delivery === 'open' || one.delivery === 'uncertain'),
       message: (id: string) => messages.get(id) ?? null,
+      hasTranscriptEntry: (_session: string, id: string) => known.has(id),
       updateMessage: (id: string, patch: Partial<ConversationMessage>) => messages.set(id, { ...messages.get(id)!, ...patch }),
     },
   };
@@ -104,7 +107,7 @@ function setup(sessions: Session[] = [thread()]) {
     appServer.connection = next;
   };
 
-  return { adapter, permissions: adapter.permissions, appServer, runner, stored, messages, written, logs, warnings, message, send, ended, switched, reconnect, changed: () => changed, emit: (event: Json) => receive(event), turns: (value: Json[]) => (turns = value), advance: (ms: number) => (now += ms) };
+  return { adapter, permissions: adapter.permissions, appServer, runner, stored, messages, written, known, logs, warnings, message, send, ended, switched, reconnect, changed: () => changed, emit: (event: Json) => receive(event), turns: (value: Json[]) => (turns = value), advance: (ms: number) => (now += ms) };
 }
 
 const userItem = (recorded.user['params'] as Json)['item'] as Json;
@@ -145,6 +148,36 @@ describe("Codex's conversation adapter", () => {
     expect(c.runner.follow).toHaveBeenCalledTimes(1);
     expect(c.written).toEqual(['s1 message native-message client-1 Run Start-Sleep -Seconds 12 in the shell, then reply OSPREY. Do not read any files.', 's1 aside native-progress Running the sleep.', 's1 reply native-reply OSPREY HERON']);
     expect(c.runner.restoreInstructions).toHaveBeenCalledTimes(1);
+  });
+
+  it('notes a compaction in its place, live or from the history under one key, but not one whose next entry an earlier server stored', async () => {
+    // As codex-cli 0.179.0 sends it, live and in the thread's history.
+    const compaction = { type: 'contextCompaction', id: '01a2a128-9292-7251-8eab-c2b8413ad118', startedAtMs: 1798000120466, completedAtMs: 1798000123853 };
+    const note = 's1 note Codex compacted the context. [s1-01a2a128-9292-7251-8eab-c2b8413ad118]';
+    const history = [{ startedAt: 1, items: [userItem] }, { startedAt: 2, items: [compaction] }, { startedAt: 3, items: [replyItem] }];
+    const c = setup();
+
+    // Heard before the history is read, it waits for the entries before it.
+    c.emit({ method: 'item/completed', params: { threadId: 'thread-1', turnId: 't2', item: compaction } });
+    expect(c.written).toEqual([]);
+    c.turns(history.slice(0, 1));
+    await c.adapter.poll([thread()]);
+    expect(c.written).toEqual([expect.stringContaining('message native-message'), note]);
+    c.emit({ method: 'item/completed', params: { threadId: 'thread-1', turnId: 't3', item: { ...compaction, id: 'next' } } });
+    expect(c.written.at(-1)).toBe('s1 note Codex compacted the context. [s1-next]');
+
+    const read = setup();
+
+    read.turns(history);
+    await read.adapter.poll([thread()]);
+    expect(read.written).toEqual([expect.stringContaining('message native-message'), note, expect.stringContaining('reply native-reply')]);
+
+    const old = setup();
+
+    old.known.add('native-reply');
+    old.turns(history);
+    await old.adapter.poll([thread()]);
+    expect(old.written).not.toContain(note);
   });
 
   it("notes Codex's retries, one per turn, and its thread warnings, and leaves a failing error to the turn's end", () => {

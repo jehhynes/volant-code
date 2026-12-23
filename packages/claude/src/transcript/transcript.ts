@@ -123,7 +123,7 @@ export function typedText(text: string): string {
  * `assistantAt` is set for every assistant line, which a screen copy's withdrawal needs. `received` is the text of any
  * user line or queued command, shown or not, so a sent message Claude received as something else is withdrawn. `popped` is the text of queued
  * messages taken back into the input box with Up (a `popAll` queue line, M198), which Claude never receives. `note` is what the conversation
- * notes of a line that says something went wrong: an API error, a retry (`retry`) or a warning.
+ * notes of a line: an API error, a retry (`retry`), a warning or a compaction.
  */
 export function parseLine(line: TranscriptLine): { entry: TranscriptEntry | null; assistantAt: number | null; uuid: string | null; parent: string | null; at: number | null; received: string | null; popped?: string; note?: { text: string; retry?: true } } {
   const raw = line.json;
@@ -250,8 +250,8 @@ const NOTE_CHARS = 300;
 
 /**
  * The note a main-thread line makes: Claude Code's retry after an API error (`system` `api_error`), an API error that ended a turn other than
- * a rate limit, which the session's limit shows (`isApiErrorMessage`), or a warning (`system` `informational` at level `warning`); null for any
- * other line.
+ * a rate limit, which the session's limit shows (`isApiErrorMessage`), a warning (`system` `informational` at level `warning`), or a
+ * compaction; null for any other line.
  */
 function noteOf(raw: Json, message: Json | null): { text: string; retry?: true } | null {
   if (raw['type'] === 'system' && raw['subtype'] === 'api_error') {
@@ -271,7 +271,21 @@ function noteOf(raw: Json, message: Json | null): { text: string; retry?: true }
     return { text: `Claude Code warns: ${raw['content'].trim()}`.slice(0, NOTE_CHARS) };
   }
 
+  if (raw['type'] === 'system' && raw['subtype'] === 'compact_boundary') {
+    return { text: compactionNote(isObject(raw['compactMetadata']) ? raw['compactMetadata'] : {}) };
+  }
+
   return null;
+}
+
+/** A compaction's note: what started it and the tokens before and after, each where the line has it. */
+function compactionNote(meta: Json): string {
+  const how = meta['trigger'] === 'auto' ? ' automatically' : meta['trigger'] === 'manual' ? ' at your request' : '';
+  const size = (value: unknown): string | null => (typeof value !== 'number' || value <= 0 ? null : value < 1_000 ? String(value) : `${Math.round(value / 1_000)}k`);
+  const before = size(meta['preTokens']);
+  const after = size(meta['postTokens']);
+
+  return `Claude compacted the context${how}${before === null ? '' : after === null ? `, from ${before} tokens` : `, from ${before} to ${after} tokens`}.`;
 }
 
 /** The longest skill description the command list keeps. */

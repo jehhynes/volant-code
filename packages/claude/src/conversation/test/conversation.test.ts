@@ -743,6 +743,20 @@ it('confirms messages typed as one by their shared line, each in order with its 
     expect(items()[1]).toMatchObject({ text: 'Never read', withdrawn: true });
   });
 
+  it('notes each compaction once, with what started it and the sizes its line has', () => {
+    const { store, conversation, path, append, items } = setup();
+    const boundary = (uuid: string, compactMetadata?: object, more = {}) => JSON.stringify({ type: 'system', subtype: 'compact_boundary', content: 'Conversation compacted', uuid, timestamp: iso(T0 + 5), compactMetadata, ...more });
+    const notes = () => items().flatMap((item) => (item.type === 'reply' && item.kind === 'note' ? [item.opening] : []));
+
+    append(user('u1', T0, 'Go'), boundary('c1', { trigger: 'auto', preTokens: 341_900, postTokens: 30_100 }), boundary('c2', { trigger: 'manual', preTokens: 41_023 }), boundary('c3'), boundary('c4', { trigger: 'auto' }, { isSidechain: true }));
+    conversation.readTranscript(fileOf(path));
+    const expected = ['Claude compacted the context automatically, from 342k to 30k tokens.', 'Claude compacted the context at your request, from 41k tokens.', 'Claude compacted the context.'];
+
+    expect(notes()).toEqual(expected);
+    reader(store, 's1', 7, { now: () => T0, newId: () => 'x', onChange: () => {}, log: () => {} }).conversation.readTranscript(fileOf(path));
+    expect(notes()).toEqual(expected);
+  });
+
   it("notes Claude Code's API errors, one per streak of retries, and its warnings, each once however often the transcript is read", () => {
     const { store, conversation, path, append, items } = setup();
     // The API error that ended a turn in Claude Code 2.1.348 (M198), scrubbed; the retry and warning lines carry the fields recorded transcripts show.
