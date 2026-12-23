@@ -93,14 +93,14 @@ describe('checkPlan in this repository', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/core/src/index.ts']).touched);
 
-    expect([...plan.affected].sort()).toEqual(['@volant/antigravity', '@volant/chrome', '@volant/claude', '@volant/codex', '@volant/core', '@volant/dictation', '@volant/domain', '@volant/firefox', '@volant/holder', '@volant/plugin-browser-dictation', '@volant/plugin-cpa-quotas', '@volant/plugin-load-meter', '@volant/plugin-speech-server', '@volant/plugin-zoho', '@volant/server', '@volant/server-app', '@volant/web']);
+    expect([...plan.affected].sort()).toEqual(['@volant/antigravity', '@volant/chrome', '@volant/claude', '@volant/codex', '@volant/core', '@volant/dictation', '@volant/domain', '@volant/firefox', '@volant/holder', '@volant/plugin-browser-dictation', '@volant/plugin-cpa-quotas', '@volant/plugin-gemini-dictation', '@volant/plugin-load-meter', '@volant/plugin-speech-server', '@volant/plugin-zoho', '@volant/server', '@volant/server-app', '@volant/web']);
   });
 
   it('checks the plugins that bundle the dictation code, and the server app that carries them, when it is staged', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/dictation/src/capture.ts']).touched);
 
-    expect([...plan.affected].sort()).toEqual(['@volant/dictation', '@volant/plugin-speech-server', '@volant/server-app']);
+    expect([...plan.affected].sort()).toEqual(['@volant/dictation', '@volant/plugin-gemini-dictation', '@volant/plugin-speech-server', '@volant/server-app']);
   });
 
   it('leaves out workspaces that do not depend on the holder when a holder file is staged', () => {

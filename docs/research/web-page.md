@@ -22,6 +22,7 @@ Web page rendering, xterm.js console, `@pierre/diffs`, iOS/iPhone viewport and g
 - [M180. A PDF under the artifacts' sandbox CSP, 2026-12-06](#m180-a-pdf-under-the-artifacts-sandbox-csp-2026-12-06)
 - [M194. Chrome on Android repeats dictated words as new final results, 2026-12-12](#m194-chrome-on-android-repeats-dictated-words-as-new-final-results-2026-12-12)
 - [M207. Dictation through sherpa-onnx's stock streaming server, 2026-12-22](#m207-dictation-through-sherpa-onnxs-stock-streaming-server-2026-12-22)
+- [M208. Dictation through Google's Gemini live transcription, 2026-12-23](#m208-dictation-through-googles-gemini-live-transcription-2026-12-23)
 
 ## M107. xterm.js's scrollbar and textarea after a font change, 2026-11-21
 
@@ -233,3 +234,17 @@ Current use: the console's resync after each fit ([architecture.md](../architect
 - **Whole path:** the built server with the speech server plugin on, the page's fake microphone playing a clip: the mic listened 0.17 s after the click, the first segment joined the box at its pause, and the last words came 0.53 s after the stop. With the speech server stopped, the page said so within 0.1 s and kept the box.
 - **Not verified:** a phone's microphone, a server on another computer, the GPU build of the stock server, and speech from a real microphone.
 - **Current use:** the included speech server plugin ([plugins/speech-server](../../plugins/speech-server/README.md)). Re-run after upgrading sherpa-onnx.
+
+## M208. Dictation through Google's Gemini live transcription, 2026-12-23
+
+- **Versions:** `gemini-transcribe-live-1` over the Live API's WebSocket (`v1beta`, in preview), a free-tier key, Node.js 26 on Windows 11 Pro. Clips played at real time: sherpa-onnx's `test_wavs` and Windows' speech synthesis.
+- **Documented ([live transcription](https://aistudio.google.com/docs/live-api/live-transcribe), [reference](https://aistudio.google.com/api-reference/live), [limits](https://ai.google.dev/gemini-api/docs/rate-limits), [pricing](https://ai.google.dev/gemini-api/docs/pricing)):** a session lasts at most 10 minutes; up to 1,000 terms (`customVocabulary`); the free tier allows 50,000 tokens a minute, lists no daily or monthly limit, and uses the content to improve Google's products, which the paid tier (about $0.38 an hour) does not.
+- **Protocol, observed:** `setupComplete` 0.1 s after the connection; every message in a binary frame; `interimInputTranscription` every 0.2 to 0.3 s with the whole phrase so far; `inputTranscription` with the phrase as it stays; `voiceActivity` `ACTIVITY_START` and `ACTIVITY_END` around each phrase, with its place in the audio (`audioOffset`). A phrase after the first starts with a space.
+- **The end:** after `audioStreamEnd` the last phrase's final text came in 0.07 to 0.4 s, then its `ACTIVITY_END`, its offset at most 0.2 s before the audio's end. With no phrase open, nothing follows, so the plugin waits 0.8 s for one.
+- **Audio that waited:** sent all at once with its end, as after a slow connection, 6.5 s of speech took 1.8 s (4 of 4 runs): the first phrase started 0.1 s after the end, the next 0.1 s after the one before. So the plugin counts a third of the length of the audio sent before that wait.
+- **No final text:** in a clip cut in mid-word and repeated after 1.6 s, the second phrase ended with `ACTIVITY_END` and no `inputTranscription`, 5 of 5 times, so the plugin keeps the last interim words. Its interim text also began with the cut word of the first phrase.
+- **Manual activity (`automaticActivityDetection.disabled`):** one of two repeated sentences was missing from the final text, so detection stays on.
+- **Terms:** without them "work tree", "vitest" and "tailscale"; with them "worktree", "Vitest" and "Tailscale". "Claude Code" and "Codex" came right both ways.
+- **Refusals:** a bad key closes with 1007 "API key not valid. Please pass a valid API key." after 0.1 s; an unknown language code was accepted. 1007, 1008 and 1011 each cover several causes.
+- **Not verified:** the close at a limit, `goAway` and the 10-minute end, languages other than English, and the plugin on a phone.
+- **Current use:** the included Gemini dictation plugin ([plugins/gemini-dictation](../../plugins/gemini-dictation/README.md)). Re-run when Google changes the model.

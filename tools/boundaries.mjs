@@ -37,6 +37,7 @@ export const LAYERS = {
   'apps/server': 'app',
   'plugins/browser-dictation': 'plugin',
   'plugins/cpa-quotas': 'plugin',
+  'plugins/gemini-dictation': 'plugin',
   'plugins/load-meter': 'plugin',
   'plugins/speech-server': 'plugin',
   'plugins/zoho': 'plugin',

@@ -23,6 +23,7 @@
     "extensions/firefox",
     "plugins/browser-dictation",
     "plugins/cpa-quotas",
+    "plugins/gemini-dictation",
     "plugins/load-meter",
     "plugins/speech-server",
     "plugins/zoho",

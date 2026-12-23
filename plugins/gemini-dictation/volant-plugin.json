@@ -1,0 +1,15 @@
+{
+  "id": "gemini-dictation",
+  "name": "Gemini dictation",
+  "version": "0.0.0",
+  "description": "Dictate through Google's Gemini live transcription, with your own API key. Your speech goes to Google; on the free tier Google uses it and its text to improve its products.",
+  "guide": "https://github.com/jehhynes/volant-code/blob/main/plugins/gemini-dictation/README.md",
+  "icon": { "codicon": "sparkle" },
+  "server": "server.mjs",
+  "page": "page.mjs",
+  "dictation": true,
+  "fields": [
+    { "key": "key", "label": "API key", "type": "secret", "help": "From Google AI Studio, aistudio.google.com/apikey. It is kept on this environment's computer, and no page shows it again. A computer without one uses that of another connected computer that has one." },
+    { "key": "terms", "label": "Names and terms", "type": "list", "help": "One on each line, such as product names, tools and people, spelled as you want them. They go to Google with each dictation. At most 1,000." }
+  ]
+}
