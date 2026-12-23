@@ -8,10 +8,11 @@ Use automated checks for behavior and integration, and visual inspection for lay
 |---|---|
 | Executable code, while working | Pre-commit hook (`npm run verify:staged`) |
 | Executable code, before handover and again if integration changes verified inputs | `npm run verify`, integration tests included |
-| Every push (CI) | `npm run verify:full` on Linux, Windows and macOS, plus the packaged extension and plugin page module checks on Linux ([tests.yml](../.github/workflows/tests.yml)) |
+| Every push (CI) | `npm run verify:full` on Linux, Windows and macOS, plus the packaged extension and plugin page module checks on Linux, unit tests on Node.js 24, and the npm package installed, updated and uninstalled on each system with Node.js 24 and 26 ([tests.yml](../.github/workflows/tests.yml), [package.yml](../.github/workflows/package.yml)) |
 | Visible behavior, layout, styling or browser-specific functionality | [Browser preview](#browser-preview) and any applicable live checks |
 | Browser extension messaging, embedded tabs, GitHub boards/layout, or manifests | Build, then `npm run check:extension --workspace @volant/web` |
 | Plugin page modules, their serving, `exports.ts` or `plugin-call` | Build, then `npm run check:plugins --workspace @volant/web` (the built server runs the Week log fixture plugin in an isolated home; headless Chromium opens its app) |
+| The npm package, `server.js setup`, `uninstall` or updates | Pack two versions, `npm run package -- 0.0.1` then `npm pack ./dist/npm`, and again with 0.0.2, then `node tools/check-package.mjs <0.0.1 .tgz> <0.0.2 .tgz>`; without `CI` set it leaves autostart alone |
 | Transcript batching (`packages/core/src/transcript/jsonlFile.ts`) | `npm run check:transcript-load --workspace @volant/server` (fails if any read blocks the event loop >= 500 ms) |
 | Runner, source fetch, or report path | [Live acceptance](#live-acceptance) |
 | Markdown only | Check accuracy and links |
@@ -101,6 +102,15 @@ Run after changing permission cards, held messages, the permission log or a harn
 13. **A page of the old build across the handover:** it shows no permission card and no hold line, keeps working otherwise, and its old Allow on a prompt that is now a card is refused with "Reload the page to answer."
 
 Measure and record while there: whether the amend field takes the bracketed paste (Volant Code pastes the words), where "Yes, and always allow access to <folder> from this project" keeps its folder, whether "Yes, manually approve edits" on ExitPlanMode leaves plan mode for the default mode, whether Claude still shows a queued dialog that a rule just saved covers, a dialog left open past two minutes (for the countdown's fixture), and whether a Codex thread shows `waitingOnApproval` while its auto-reviewer reviews (the card for an approval Volant Code cannot see would then show briefly).
+
+## Releasing
+
+Push a tag `v<x.y.z>` on a `main` commit whose CI passed. [release.yml](../.github/workflows/release.yml) packs that version, runs the package check on each system, publishes the checked file to npm and creates the GitHub release. Never publish a package packed on Windows: npm there drops the execute bit of macOS's `spawn-helper`.
+
+npm must first know the package and its publisher:
+
+1. Publish 0.0.1 by hand, from the `npm-packages` artifact of a passing Tests run: `npm login`, then `npm publish volant-code-0.0.1.tgz --access public`.
+2. On npmjs.com, in the package's settings, add a trusted publisher: GitHub Actions, `jehhynes/volant-code`, workflow `release.yml`.
 
 ## Isolated servers
 

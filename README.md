@@ -155,20 +155,17 @@ Each source, repository, playbook and schedule names its project with `projectKe
 
 ## Get started
 
-You need Windows, Linux or macOS, Node.js 26 or newer, Git (Git Bash on Windows), and the CLI of each agent you use (`claude`, `codex` or `agy`), signed in. The GitHub source also needs `gh`, signed in. See [docs/install-windows.md](docs/install-windows.md), [docs/install-linux.md](docs/install-linux.md) or [docs/install-macos.md](docs/install-macos.md) for platform setup.
+You need Windows, Linux or macOS, [Node.js](https://nodejs.org/en/download) 24 or newer, Git (Git Bash on Windows), and the CLI of each agent you use (`claude`, `codex` or `agy`), signed in. The GitHub source also needs `gh`, signed in. See [docs/install-windows.md](docs/install-windows.md), [docs/install-linux.md](docs/install-linux.md) or [docs/install-macos.md](docs/install-macos.md) for platform setup.
 
 ```bash
-git clone https://github.com/jehhynes/volant-code.git
-cd volant-code
-npm ci
-npm run install-local                       # builds and installs into ~/.volant
-mkdir ~/volant-config                       # your settings.json goes here
-node ~/.volant/server.js config set configDir ~/volant-config
-node ~/.volant/server.js start
-node ~/.volant/server.js web              # prints a sign-in link to the web UI
+npx volant-code@latest
 ```
 
-To try it before setting up a source, press **+** in the list's header, pick a folder and type a prompt. For tickets, put your `settings.json` in the config folder and turn the source on from its icon in the list's header. The switch after the source icons turns the project's automatic starts off for every device (its `autoStart`): while it is off, triaged and scheduled work waits in Not started. Settings › Sessions › Auto-start (`sessions.autoStart`) is the server's master switch: while it is off, nothing there starts by itself and the list header's switch hides unless another environment allows it. `node ~/.volant/server.js autostart on` starts the server at login and restarts it after a crash.
+This installs Volant Code into `~/.volant`, starts the server, has it start at login, lists the programs it did not find and opens the web UI. macOS support is a preview: it is tested only in CI. The bell says when a newer version is out, and its **Update…** installs it; Settings › This environment › General has **Check for updates** and **Check now**. `npx volant-code@latest uninstall` removes the program and keeps your work items, settings and logs.
+
+Your `settings.json` is in `~/.volant`. To keep it elsewhere, such as in a repository, create the folder and run `node ~/.volant/server.js config set configDir <folder>`. To build from source instead, see your platform's guide.
+
+To try it before setting up a source, press **+** in the list's header, pick a folder and type a prompt. For tickets, put your `settings.json` in the config folder and turn the source on from its icon in the list's header. The switch after the source icons turns the project's automatic starts off for every device (its `autoStart`): while it is off, triaged and scheduled work waits in Not started. Settings › Sessions › Auto-start (`sessions.autoStart`) is the server's master switch: while it is off, nothing there starts by itself and the list header's switch hides unless another environment allows it. `node ~/.volant/server.js autostart off` keeps the server from starting at login and restarting after a crash.
 
 To install the browser extension on another computer, see [docs/install-browser-extension.md](docs/install-browser-extension.md).
 

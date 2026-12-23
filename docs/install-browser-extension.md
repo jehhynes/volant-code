@@ -14,7 +14,7 @@ Load it in the same browser and profile as the paired page: the extension reache
 
 - **No pills on the board:** open the web UI in the same browser. A page that asks for a pairing code means the browser is not signed in; pair it again.
 - **The tailnet page says the extension did not answer, or offers no Open in the extension:** on the computer that runs Volant Code, reload the extension loaded from `~/.volant/web/chrome`, which reads its manifest again. A copy downloaded for another device serves only that device's page address.
-- **The download answers that the server has no browser extension:** the installed build was made without `extensions/chrome`. Run `npm run install-local` in the repository.
+- **The download answers that the server has no browser extension:** the installed build was made without `extensions/chrome`. Run `npx volant-code@latest`, or `npm run install-local` in the repository.
 - **After a Volant Code update:** download the extension again, replace the folder's files and select the extension's reload button in `chrome://extensions`. An unpacked extension does not update itself.
 - **Extension tab says “127.0.0.1 refused to connect”:** update the server, then reload that tab. If the refusal remains, hard-reload the ordinary Volant Code page with Ctrl+Shift+R and reload the extension tab. An older cached framing policy can cause this refusal.
 - **Firefox:** not offered. Release Firefox installs only a signed copy, and the signed build is made from the repository ([Building and releasing from the repository](#building-and-releasing-from-the-repository)).

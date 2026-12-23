@@ -1,8 +1,22 @@
 # Install on Windows
 
-This guide covers a source build on Windows 11 (x64 or arm64).
+This guide covers Windows 11 (x64 or arm64).
 
-## System dependencies
+## Install
+
+Install Node.js 24 or newer (`winget install OpenJS.NodeJS.LTS`), Git for Windows and the CLI of each agent you use, listed under [System dependencies](#system-dependencies), then run:
+
+```powershell
+npx volant-code@latest
+```
+
+It installs into `%USERPROFILE%\.volant`, starts the server, turns on autostart at the first install, lists the programs it did not find and opens the web UI. `--no-autostart` and `--no-open` leave those steps out. Keep `@latest`: without it, npx can run an older copy it downloaded before. The server and its login start run on the Node.js that ran this command, so after removing that Node.js, as a version manager does, run it again and then `node "$HOME\.volant\server.js" autostart on`.
+
+`npx volant-code@latest uninstall` stops Volant Code and removes the program, its login start and its hooks in the agent CLIs' settings, and keeps your work items, settings and logs in `%USERPROFILE%\.volant`. It refuses while sessions are open; `--yes` ends them, but a session at work in Codex you stop in the web UI first.
+
+## Build from source
+
+### System dependencies
 
 Use Node.js 26 or newer, npm, Git for Windows (which includes Git Bash, used to run source commands), and the CLI of each harness you use (`claude`, `codex` or `agy`), signed in. If you use the GitHub source, install and sign in to the GitHub CLI (`gh`). Install VS Code if you use the web UI's Open in VS Code.
 
@@ -23,7 +37,7 @@ codex --version
 gh --version
 ```
 
-## Build and install Volant Code
+### Build and install Volant Code
 
 From the repository root:
 

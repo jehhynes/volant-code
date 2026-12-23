@@ -1,8 +1,22 @@
 # Install on Linux
 
-This guide covers a source build on Ubuntu 26.04 x86_64 with GNOME on Wayland and PipeWire; other distributions need equivalent packages.
+This guide covers Ubuntu 26.04 x86_64 with GNOME on Wayland and PipeWire; other distributions need equivalent packages.
 
-## System dependencies
+## Install
+
+Install Node.js 24 or newer from [nodejs.org](https://nodejs.org/en/download) or a version manager where your distribution's package is older, Git, and the CLI of each agent you use, listed under [System dependencies](#system-dependencies), then run:
+
+```bash
+npx volant-code@latest
+```
+
+It installs into `~/.volant`, starts the server, turns on autostart at the first install, lists the programs it did not find and opens the web UI. `--no-autostart` and `--no-open` leave those steps out. Keep `@latest`: without it, npx can run an older copy it downloaded before. The server and its login start run on the Node.js that ran this command, so after removing that Node.js, as a version manager does, run it again and then `node ~/.volant/server.js autostart on`.
+
+`npx volant-code@latest uninstall` stops Volant Code and removes the program, its login start and its hooks in the agent CLIs' settings, and keeps your work items, settings and logs in `~/.volant`. It refuses while sessions are open; `--yes` ends them, but a session at work in Codex you stop in the web UI first.
+
+## Build from source
+
+### System dependencies
 
 Use Node.js 26 or newer, npm, Git and the CLI of each harness you use, and VS Code if you use the web UI's Open in VS Code. Older Codex CLIs may lack the app-server protocol Volant Code uses; [docs/research/acceptance-runs.md](research/acceptance-runs.md) records the versions tested on Linux.
 
@@ -29,7 +43,7 @@ command -v node codex
 command -v claude
 ```
 
-## Build and install Volant Code
+### Build and install Volant Code
 
 From the repository root:
 

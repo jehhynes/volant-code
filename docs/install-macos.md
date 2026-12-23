@@ -1,6 +1,6 @@
 # Install on macOS
 
-This guide covers a source build on macOS 15 or newer, on Apple silicon or Intel.
+This guide covers macOS 15 or newer, on Apple silicon or Intel.
 
 ## Tested in CI only
 
@@ -13,7 +13,21 @@ macOS support is tested only on GitHub's `macos-latest` runner ([tests.yml](../.
 
 Report what you find in an issue.
 
-## System dependencies
+## Install
+
+Install Node.js 24 or newer (`brew install node`, or [nodejs.org](https://nodejs.org/en/download)), Git and the CLI of each agent you use, listed under [System dependencies](#system-dependencies), then run this from a shell whose PATH finds them:
+
+```bash
+npx volant-code@latest
+```
+
+It installs into `~/.volant`, starts the server, turns on autostart at the first install, lists the programs it did not find and opens the web UI. `--no-autostart` and `--no-open` leave those steps out. Keep `@latest`: without it, npx can run an older copy it downloaded before. The server and its login start run on the Node.js that ran this command, so after removing that Node.js, as a version manager does, run it again and then `node ~/.volant/server.js autostart on`.
+
+`npx volant-code@latest uninstall` stops Volant Code and removes the program, its login start and its hooks in the agent CLIs' settings, and keeps your work items, settings and logs in `~/.volant`. It refuses while sessions are open; `--yes` ends them, but a session at work in Codex you stop in the web UI first.
+
+## Build from source
+
+### System dependencies
 
 Use Node.js 26 or newer, npm, Git and the CLI of each harness you use (`claude`, `codex` or `agy`), signed in. If you use the GitHub source, install and sign in to the GitHub CLI (`gh`). Install VS Code if you use the web UI's Open in VS Code.
 
@@ -38,7 +52,7 @@ codex --version
 command -v node claude codex git gh
 ```
 
-## Build and install Volant Code
+### Build and install Volant Code
 
 From the repository root:
 
@@ -83,7 +97,7 @@ Dictation uses the browser's own speech recognition, so it needs no models or au
 ## Verification and troubleshooting
 
 - `npm run verify` checks builds, types and isolated tests.
-- A session that will not start with `posix_spawnp failed`: node-pty's `spawn-helper` lost its execute bit; run `npm ci` again, then `npm run install-local`.
+- A session that will not start with `posix_spawnp failed`: node-pty's `spawn-helper` lost its execute bit; install again with `npx volant-code@latest`, or from source with `npm ci`, then `npm run install-local`.
 - The supervisor does not run: check `launchctl print gui/$(id -u)/com.volantcode.supervisor` and `~/.volant/launchd.log`, then run `node ~/.volant/server.js autostart on` again.
 - A `volant:` link does nothing: run `autostart status`, then `autostart on` again, which rebuilds and registers the link app.
 
