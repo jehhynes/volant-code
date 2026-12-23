@@ -100,7 +100,7 @@ declare const registerProcessor: ((name: string, processor: unknown) => void) | 
 declare const sampleRate: number;
 declare const AudioWorkletProcessor: { new (): { readonly port: MessagePort } };
 
-const PROCESSOR = 'speech-server-capture';
+const PROCESSOR = 'volant-dictation-capture';
 
 /** Registers the processor where this module runs as a worklet; does nothing in the page. */
 export function registerCapture(): void {

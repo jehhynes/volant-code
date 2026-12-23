@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaptureEvents } from '../capture.js';
 import type { Heard, Step } from '../protocol.js';
-import { CUT, GIVE_UP_MS, LAST_WORDS_MS, NO_ANSWER, NO_LAST_WORDS, QUIET, QUIET_MS, RESEND_MS, SpeechRun, STEP_MAX_SAMPLES, STEP_SAMPLES, TRY_MS } from '../speechRun.js';
+import { CUT, GIVE_UP_MS, LAST_WORDS_MS, NO_ANSWER, noLastWords, QUIET, QUIET_MS, RESEND_MS, SILENT, SILENT_SAMPLES, SpeechRun, STEP_MAX_SAMPLES, STEP_SAMPLES, TRY_MS } from '../speechRun.js';
 
 const NOTHING: Heard = { closed: [], open: '', done: false };
 
@@ -16,6 +16,8 @@ const start = () => {
   const events = { listening: vi.fn(), interim: vi.fn(), final: vi.fn(), notice: vi.fn(), ended: vi.fn() };
   const run = new SpeechRun(
     {
+      name: 'the speech server',
+      language: 'en-US',
       newId: () => `r${++ids}`,
       now: () => Date.now(),
       cancel: (id, why) => void cancelled.push(why === undefined ? [id] : [id, why]),
@@ -45,7 +47,7 @@ const said = (step: Step): number[] => {
   return [...new Int16Array(bytes.buffer)].filter((value, i, all) => value !== all[i - 1]);
 };
 
-describe('a dictation through the speech server', () => {
+describe('a dictation through a server module', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
@@ -164,14 +166,14 @@ describe('a dictation through the speech server', () => {
     late.run.stop();
     await late.steps[0]!.answer({});
     await vi.advanceTimersByTimeAsync(LAST_WORDS_MS);
-    expect(late.events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'failed', error: NO_LAST_WORDS });
+    expect(late.events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'failed', error: noLastWords('the speech server') });
 
     const refused = start();
 
     await refused.steps[0]!.answer({ closed: ['kept'], open: 'words', error: 'No speech server.' });
     expect([refused.events.final.mock.calls, refused.events.interim.mock.calls]).toEqual([[['kept']], [['words']]]);
     expect(refused.events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'failed', error: 'No speech server.' });
-    expect(refused.cancelled).toEqual([['r1', expect.stringMatching(/^Dictation ended: error:speech-server: No speech server\. steps=1 resent=0 restarted=0 interrupted=0 slowest=\d+ms$/)]]);
+    expect(refused.cancelled).toEqual([['r1', expect.stringMatching(/^Dictation ended: error:recognizer: No speech server\. steps=1 resent=0 restarted=0 interrupted=0 slowest=\d+ms$/)]]);
     expect(refused.cancelled[0]![1]).not.toMatch(/kept|words/);
 
     const unset = start();
@@ -197,6 +199,24 @@ describe('a dictation through the speech server', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(events.ended).toHaveBeenCalledExactlyOnceWith({ reason: 'paused', error: QUIET });
     expect(released).toHaveBeenCalled();
+  });
+
+  it('says once that a microphone gives only silence from the start, and goes on', async () => {
+    const { events, speak, steps } = start();
+    const frames = SILENT_SAMPLES / (STEP_SAMPLES / 2);
+
+    for (let i = 0; i < frames - 1; i++) speak(0);
+    expect(events.notice).not.toHaveBeenCalled();
+    for (let i = 0; i < frames * 2; i++) speak(0);
+    expect(events.notice).toHaveBeenCalledExactlyOnceWith(SILENT);
+    expect(events.ended).not.toHaveBeenCalled();
+    expect(steps[0]!.language).toBe('en-US');
+
+    const heard = start();
+
+    heard.speak(1);
+    for (let i = 0; i < frames * 2; i++) heard.speak(0);
+    expect(heard.events.notice).not.toHaveBeenCalled();
   });
 
   it('lets go of the microphone and the connection on a cancel, and says nothing after', async () => {

@@ -1,0 +1,30 @@
+{
+  "name": "@volant/dictation",
+  "version": "0.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "What dictation plugins that stream the microphone share: its capture in the page, the steps its audio goes in, and the server module's side of them. A plugin bundles it.",
+  "exports": {
+    "./*": {
+      "source": "./src/*.ts",
+      "types": "./src/*.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@volant/core": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "esbuild": "^0.28.2",
+    "jsdom": "^29.1.1",
+    "typescript": "7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,8 +1,8 @@
-// One dictation through the speech server: the microphone's audio goes to the plugin's server module in steps, one at a time, each answered with
+// One dictation through a plugin's server module: the microphone's audio goes there in steps, one at a time, each answered with
 // the words heard so far. A step that gets no answer is sent again as it was, so a dropped connection loses and repeats nothing; the audio
 // meanwhile waits for the next steps. Where the server module lost the dictation, as when Volant Code restarted, it goes on in a new one, and ends
 // as failed, so that nothing is sent before the operator reads it: audio the lost one had taken may never have become words.
-import type { DictationEvents, DictationRun, DictationStop } from '../../../packages/web/src/plugins/dictationProvider.js';
+import type { DictationEvents, DictationRun, DictationStop } from '../../web/src/plugins/dictationProvider.js';
 import type { Capture, CaptureEvents } from './capture.js';
 import { RATE } from './protocol.js';
 import type { Answer, Step } from './protocol.js';
@@ -21,11 +21,18 @@ export const LAST_WORDS_MS = 10_000;
 export const QUIET_MS = 10 * 60_000;
 
 export const NO_ANSWER = 'Dictation stopped: Volant Code did not answer. The last words may be missing.';
-export const NO_LAST_WORDS = 'Dictation stopped: the speech server did not finish in time. The last words may be missing.';
+export const noLastWords = (name: string): string => `Dictation stopped: ${name} did not finish in time. The last words may be missing.`;
 export const CUT = 'Volant Code restarted during dictation, so a word may be missing. Check the text, then send it.';
+/** How much of the start may be pure silence before the page says so: a microphone that hears a room gives some noise, but noise suppression may take all of it. */
+export const SILENT_SAMPLES = RATE * 3;
+export const SILENT = 'No sound from the microphone yet.';
 export const QUIET = 'Dictation stopped: no words were heard for 10 minutes.';
 
 export interface SpeechPorts {
+  /** What the messages call the recognizer, such as `the speech server`. */
+  readonly name: string;
+  /** The language to recognize, as `navigator.language`. */
+  readonly language: string;
   /** Sends a step; rejects when no answer came. */
   step(step: Step): Promise<Answer>;
   /** Drops a dictation on the server, with why it failed for the server log; no answer matters. */
@@ -49,6 +56,8 @@ export class SpeechRun implements DictationRun {
   /** How many phrases of this server run the page was given, and the words after them. */
   #given = 0;
   #open = '';
+  /** The samples of pure silence since the start; null once the microphone gave a sound or the page said it gives none. */
+  #silent: number | null = 0;
   #deadline: ReturnType<typeof setTimeout> | undefined;
   #quiet: ReturnType<typeof setTimeout> | undefined;
   /** For the server log. */
@@ -67,6 +76,7 @@ export class SpeechRun implements DictationRun {
       started: () => void (this.#over || this.events.listening()),
       interrupted: () => void this.#counts.interrupted++,
       frame: (samples) => {
+        this.#listen(samples);
         this.#frames.push(samples);
         this.#samples += samples.length;
         this.#pump();
@@ -89,12 +99,22 @@ export class SpeechRun implements DictationRun {
 
     this.#stoppedAt = this.ports.now();
     this.#capture?.stop();
-    this.#deadline = setTimeout(() => this.#fail('error:last-words', NO_LAST_WORDS), LAST_WORDS_MS);
+    this.#deadline = setTimeout(() => this.#fail('error:last-words', noLastWords(this.ports.name)), LAST_WORDS_MS);
     this.#pump();
   }
 
   cancel(): void {
     if (this.#close()) this.ports.cancel(this.#run);
+  }
+
+  #listen(samples: Int16Array): void {
+    if (this.#silent === null) return;
+    this.#silent = samples.some((one) => one !== 0) ? null : this.#silent + samples.length;
+
+    if (this.#silent !== null && this.#silent >= SILENT_SAMPLES) {
+      this.#silent = null;
+      this.events.notice(SILENT);
+    }
   }
 
   /** Sends the next step once the last was answered and there is enough audio, or none more to come. */
@@ -105,7 +125,7 @@ export class SpeechRun implements DictationRun {
   async #send(): Promise<void> {
     const audio = this.#take();
     const end = this.#stoppedAt !== null && this.#samples === 0;
-    let step: Step = { run: this.#run, seq: this.#seq++, audio, end };
+    let step: Step = { run: this.#run, seq: this.#seq++, audio, end, language: this.ports.language };
     const from = this.ports.now();
     const late = setTimeout(() => this.#fail('error:no-answer', NO_ANSWER), GIVE_UP_MS);
     let heard: Exclude<Answer, { why: unknown }> | null = null;
@@ -188,7 +208,7 @@ export class SpeechRun implements DictationRun {
     this.events.interim(open);
     if (this.#over) return;
 
-    if (error !== undefined) this.#fail('error:speech-server', error);
+    if (error !== undefined) this.#fail('error:recognizer', error);
     else if (done && this.#counts.restarted > 0) this.#fail('restarted', CUT);
     else if (done && this.#close()) this.events.ended({ reason: 'stopped' });
   }

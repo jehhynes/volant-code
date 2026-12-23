@@ -24,6 +24,7 @@ export const LAYERS = {
   'packages/shared': 'shared',
   'packages/domain': 'domain',
   'packages/core': 'core',
+  'packages/dictation': 'dictation',
   'packages/holder': 'holder',
   'packages/server': 'server',
   'packages/web': 'web',
@@ -56,20 +57,24 @@ export const MAY_IMPORT = {
   web: ['shared', 'domain', 'web'],
   extension: ['shared', 'domain', 'extension'],
   app: ['shared', 'domain', 'core', 'holder', 'module', 'server', 'web', 'extension', 'app'],
+  // Both are held to `pluginRefusal` instead.
+  dictation: [],
   plugin: [],
 };
 
-/** The packages an included plugin's production code imports, besides Node's modules and types of core's root and packages/web/src (`pluginRefusal`). */
+/** The packages an included plugin's production code imports, besides `@volant/dictation`, Node's modules and types of core's root and packages/web/src (`pluginRefusal`). */
 const PLUGIN_PACKAGES = new Set(['@volant/page', 'preact', 'preact/hooks', 'preact/jsx-runtime']);
-const PLUGIN_RULE = "an included plugin imports only @volant/page, preact, preact/hooks, preact/jsx-runtime and Node's modules, and as types @volant/core's root and packages/web/src";
+const PLUGIN_RULE = "an included plugin imports only @volant/page, preact, preact/hooks, preact/jsx-runtime, @volant/dictation and Node's modules, and as types @volant/core's root and packages/web/src";
 
 /**
  * Why an included plugin's production code in `from` may not import `specifier`, which names `target`; null when it may. It is built against
  * the contract a plugin of its own repository has: the page's exports at run time, and types alone of core's root and the page's source.
+ * `@volant/dictation` is code a plugin bundles, held to the same rule, so it adds nothing to that contract.
  */
 function pluginRefusal(from, specifier, typeOnlyImport, target) {
   if (target.node) return null;
   if (target.workspace === from) return null;
+  if (from.layer === 'plugin' && target.workspace?.layer === 'dictation' && !target.relative && !isTest(`/${target.subpath}/`)) return null;
   if (target.workspace === undefined) return target.outside === undefined && PLUGIN_PACKAGES.has(specifier) ? null : PLUGIN_RULE;
   if (typeOnlyImport && target.workspace.layer === 'core' && ['', 'index'].includes(target.subpath)) return null;
   if (typeOnlyImport && target.relative && target.path.startsWith('packages/web/src/') && !isTest(`${target.path}/`)) return null;
@@ -254,7 +259,7 @@ const listed = (layers) => `${layers.slice(0, -1).join(', ')}${layers.length > 1
 function refusal(from, path, specifier, typeOnlyImport, target) {
   const layer = from.layer;
 
-  if (layer === 'plugin') return pluginRefusal(from, specifier, typeOnlyImport, target);
+  if (layer === 'plugin' || layer === 'dictation') return pluginRefusal(from, specifier, typeOnlyImport, target);
 
   if (target.outside !== undefined) return `${layer} imports nothing outside the workspaces`;
   if (target.node) return ['shared', 'domain'].includes(layer) ? `${layer} imports no Node module` : null;

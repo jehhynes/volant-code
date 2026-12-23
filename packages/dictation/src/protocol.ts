@@ -1,4 +1,4 @@
-// The page module's calls to the server module, one at a time for each dictation (server.ts, page.ts): `step`, and `cancel` with `{run, why?}`.
+// The page module's calls to the server module, one at a time for each dictation (runs.ts, places.ts): `step`, and `cancel` with `{run, why?}`.
 
 /** The rate of the audio, mono, 16-bit. */
 export const RATE = 16_000;
@@ -13,10 +13,12 @@ export interface Step {
   readonly audio: string;
   /** No more audio comes: the answer waits for the last words. */
   readonly end: boolean;
+  /** The language to recognize, as `navigator.language`. */
+  readonly language?: string;
 }
 
 /**
- * What a dictation heard, or why the server module knows none: it has no address (`unset`), no speech server answers there (`down`), or it does not hold the dictation, as after a
+ * What a dictation heard, or why the server module knows none: it lacks an address or a key (`unset`), nothing answers there (`down`), or it does not hold the dictation, as after a
  * restart (`lost`).
  */
 export type Answer = Heard | { readonly error: string; readonly why: 'unset' | 'down' | 'lost' };

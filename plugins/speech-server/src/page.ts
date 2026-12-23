@@ -1,31 +1,11 @@
-// The page module: the microphone's audio to the speech server through this plugin's server module, as the page's mics take it. It is its own
-// audio worklet script (capture.ts), so it does nothing else as it loads.
+// The page module: the page's mics on this plugin's server module. It is its own audio worklet script, so it does nothing else as it loads.
+import { registerCapture } from '@volant/dictation/capture';
+import { streamedDictation } from '@volant/dictation/provider';
 import type { PluginHost, PluginPage } from '../../../packages/web/src/plugins/pluginPages.js';
-import { canCapture, capture, registerCapture } from './capture.js';
-import { placeOf } from './places.js';
-import { SpeechRun } from './speechRun.js';
+import { NAME } from './name.js';
 
 registerCapture();
 
 export default function start(host: PluginHost): PluginPage {
-  return {
-    dictation: {
-      available: canCapture,
-      trails: true,
-      start(_options, events) {
-        const run = new SpeechRun(
-          {
-            ...placeOf(host),
-            capture: (taken) => capture(import.meta.url, taken),
-            now: () => performance.now(),
-            newId: () => crypto.randomUUID(),
-          },
-          events,
-        );
-
-        run.start();
-        return run;
-      },
-    },
-  };
+  return { dictation: streamedDictation(host, import.meta.url, NAME) };
 }

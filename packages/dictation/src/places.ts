@@ -1,9 +1,9 @@
-// Which connected computer's Volant Code reaches the speech server: the page's own where a speech server answers at its address, else another where one
+// Which connected computer's Volant Code reaches the recognizer: the page's own where one answers, else another where one
 // does. Computers that share settings.json share the address too, which as ws://127.0.0.1 is right on one of them alone.
-import type { PluginHost } from '../../../packages/web/src/plugins/pluginPages.js';
+import type { PluginHost } from '../../web/src/plugins/pluginPages.js';
 import type { Answer, Step } from './protocol.js';
 
-/** Whether the speech server is to be found elsewhere, if anywhere. */
+/** Whether the recognizer is to be found elsewhere, if anywhere. */
 const elsewhere = (answer: Answer): boolean => 'why' in answer && answer.why !== 'lost';
 const down = (answer: Answer): boolean => 'why' in answer && answer.why === 'down';
 

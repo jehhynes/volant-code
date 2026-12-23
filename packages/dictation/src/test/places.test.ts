@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { Environment } from '../../../../packages/web/src/connection/environment.js';
+import type { Environment } from '../../../web/src/connection/environment.js';
 import { placeOf } from '../places.js';
 import type { Answer, Step } from '../protocol.js';
 

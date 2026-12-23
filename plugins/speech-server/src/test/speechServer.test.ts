@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { IDLE_MS, LAST_WORDS_MS, LOST, NO_ADDRESS, OPEN_MS, PHRASE_MESSAGES, PHRASE_MS, speechRuns, STALLED_MS } from '../speechServer.js';
+import { dictationRuns, IDLE_MS, LAST_WORDS_MS, LOST, OPEN_MS } from '@volant/dictation/runs';
+import { NO_ADDRESS, PHRASE_MESSAGES, PHRASE_MS, speechServer, STALLED_MS } from '../speechServer.js';
 import type { Socket } from '../speechServer.js';
 
 /** A connection whose server the test plays. */
@@ -45,7 +46,7 @@ class Server implements Socket {
 
 const start = (url = 'ws://gpu:6006') => {
   const servers: Server[] = [];
-  const runs = speechRuns({ url, connect: () => (servers.push(new Server()), servers.at(-1)!) });
+  const runs = dictationRuns(speechServer({ url, connect: () => (servers.push(new Server()), servers.at(-1)!) }));
 
   return { runs, servers, step: (seq: number, audio = '', end = false, run = 'a') => runs.step({ run, seq, audio, end }) };
 };

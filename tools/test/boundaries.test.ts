@@ -221,7 +221,7 @@ describe('the boundary rule', () => {
     write('plugins/load-meter/src/page.tsx', "import { useState } from 'preact/hooks';\nimport { Menu } from '@volant/page';\nimport type { PluginHost } from '../../../packages/web/src/plugins/pluginPages.js';\n");
     write('plugins/load-meter/src/bad.ts', "import { Menu } from '../../../packages/web/src/shell/menu.js';\nimport { PluginRegistry } from '@volant/server';\nimport { log } from '@volant/core/log';\nimport esbuild from 'esbuild';\n");
 
-    const rule = "an included plugin imports only @volant/page, preact, preact/hooks, preact/jsx-runtime and Node's modules, and as types @volant/core's root and packages/web/src";
+    const rule = "an included plugin imports only @volant/page, preact, preact/hooks, preact/jsx-runtime, @volant/dictation and Node's modules, and as types @volant/core's root and packages/web/src";
 
     expect(checkBoundaries(root)).toEqual([
       `plugins/load-meter/src/bad.ts imports ../../../packages/web/src/shell/menu.js: ${rule}`,
@@ -229,6 +229,21 @@ describe('the boundary rule', () => {
       `plugins/load-meter/src/bad.ts imports @volant/core/log: ${rule}`,
       `plugins/load-meter/src/bad.ts imports esbuild: ${rule}`,
     ]);
+  });
+
+  it('lets an included plugin bundle the shared dictation code, which is held to what a plugin may import', () => {
+    write('package.json', JSON.stringify({ workspaces: [...Object.keys(WORKSPACES), 'packages/dictation', 'plugins/load-meter'] }));
+    write('packages/dictation/package.json', JSON.stringify({ name: '@volant/dictation' }));
+    write('plugins/load-meter/package.json', JSON.stringify({ name: '@volant/plugin-load-meter' }));
+    write('plugins/load-meter/src/page.ts', "import { capture } from '@volant/dictation/capture';\nimport { fake } from '@volant/dictation/test/fake';\nimport { runs } from '../../../packages/dictation/src/runs.js';\n");
+    write('packages/dictation/src/provider.ts', "import type { PluginHost } from '../../web/src/plugins/pluginPages.js';\nimport { Menu } from '../../web/src/shell/menu.js';\n");
+    write('packages/web/src/a.ts', "import { capture } from '@volant/dictation/capture';\n");
+
+    expect(refusedBy(checkBoundaries(root))).toEqual({
+      'packages/web/src/a.ts': ['@volant/dictation/capture'],
+      'packages/dictation/src/provider.ts': ['../../web/src/shell/menu.js'],
+      'plugins/load-meter/src/page.ts': ['@volant/dictation/test/fake', '../../../packages/dictation/src/runs.js'],
+    });
   });
 
   it('fails on a workspace that has no layer', () => {

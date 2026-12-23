@@ -32,6 +32,7 @@ Volant Code is an npm workspace monorepo in strict TypeScript on Node >= 26.
 | `packages/claude`, `packages/codex`, `packages/antigravity` | `module` | Harness modules: runners, classifiers, conversation adapters, and hooks. |
 | `packages/github` | `module` | Built-in ticket source, code host and link kind implementations. |
 | `packages/holder` | `holder` | Persistent program host: pseudo-terminals (with `node-pty`) and pipe programs, and the native-free client/protocol. |
+| `packages/dictation` | `dictation` | What dictation plugins that stream the microphone bundle: its capture in the page, the steps its audio goes in, and the server module's side of them over a plugin's `Recognizer`. |
 | `packages/web` | `web` | Preact SPA front end and theme served by the server. |
 | `packages/server` | `server` | Core runtime: SQLite store (`db/`), flow and event log (`flow/`), transitions, source polling, HTTP/SSE server, conversation service, read-model snapshot worker, and holder supervision. |
 | `apps/server` | `app` | Composition root and CLI (`server.js`): wires built-in modules into `packages/server` and builds the standalone installable bundle. |
@@ -42,7 +43,7 @@ Volant Code is an npm workspace monorepo in strict TypeScript on Node >= 26.
 [tools/boundaries.mjs](../tools/boundaries.mjs) enforces four rules on `npm run verify` and pre-commit with no exceptions file:
 
 - **Layer edges:** `shared` imports nothing; `domain` imports only `shared`; `core` imports `shared` and `domain`; `holder` imports `shared` and core's answer lock; modules (`claude`, `codex`, `github`) import `shared`, `domain`, core's Node subpaths, and `@volant/holder`; `server` imports `shared`, `domain`, `core`, `holder`, and web's asset list; `web` and extensions import `shared` and `domain`. No workspace imports `@volant/core`'s root entry (reserved for external source plugins).
-- **Included plugins:** a workspace under `plugins/` imports only `@volant/page`, `preact`, `preact/hooks`, `preact/jsx-runtime` and Node's modules, and as types `@volant/core`'s root and `packages/web/src`, the contract a plugin of its own repository builds against.
+- **Included plugins:** a workspace under `plugins/` imports only `@volant/page`, `preact`, `preact/hooks`, `preact/jsx-runtime`, `@volant/dictation` and Node's modules, and as types `@volant/core`'s root and `packages/web/src`, the contract a plugin of its own repository builds against. `packages/dictation` is code a plugin bundles, held to the same imports.
 - **Composition roots:** Only `apps/server` imports full modules. `packages/web/src/entry.ts` and the extensions' `entry.ts` may import only a module's browser-safe `links` subpath (such as `@volant/github/links`).
 - **No implementation names:** Shared production code outside modules and composition roots cannot compare against, union, or pass literal implementation names (`'claude'`, `'codex'`, `'antigravity'`, `'github'`, `'zoho'`, `'adhoc'`, `'schedule'`, `'app-server'`) or harness-specific flags.
 
