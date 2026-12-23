@@ -513,7 +513,7 @@ describe('the conversation column', () => {
     expect([...seen][0]).toMatch(/ 1px 8px 10px 14px$/);
   });
 
-  it('leaves as much room above a card\'s or a tint\'s first line as below its last, with a mouse, a touch screen and on a phone', async () => {
+  it('leaves as much room above a card\'s or a tint\'s first line, or the first under a question card\'s tabs, as below its last, with a mouse, a touch screen and on a phone', async () => {
     for (const [width, height, mobile, touch] of [[1280, 900, false, false], [1280, 900, false, true], [390, 844, true, true]] as const) {
       // The permission card, then a terminal prompt with a typed answer's reference; both hold the open and Still open question cards.
       for (const search of ['?end=permission', '?end=prompt&typed=1']) {
@@ -524,7 +524,7 @@ describe('the conversation column', () => {
           const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
 
           for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-            if (node.textContent!.trim() === '' || !node.parentElement!.checkVisibility({ visibilityProperty: true }) || node.parentElement!.closest('.qc-sr') !== null) continue;
+            if (node.textContent!.trim() === '' || !node.parentElement!.checkVisibility({ visibilityProperty: true }) || node.parentElement!.closest('.qc-sr, .qc-head') !== null) continue;
             const range = document.createRange();
 
             range.selectNodeContents(node);
@@ -534,7 +534,7 @@ describe('the conversation column', () => {
           for (const element of surface.querySelectorAll('*')) {
             const style = getComputedStyle(element);
 
-            if (element.checkVisibility({ visibilityProperty: true }) && (parseFloat(style.borderTopWidth) > 0 || style.backgroundColor !== 'rgba(0, 0, 0, 0)')) drawn.push(element.getBoundingClientRect());
+            if (element.closest('.qc-head') === null && element.checkVisibility({ visibilityProperty: true }) && (parseFloat(style.borderTopWidth) > 0 || style.backgroundColor !== 'rgba(0, 0, 0, 0)')) drawn.push(element.getBoundingClientRect());
           }
 
           const box = surface.getBoundingClientRect();
@@ -543,7 +543,7 @@ describe('the conversation column', () => {
 
           return {
             name: surface.className,
-            above: Math.min(...sized.map((rect) => rect.top)) - box.top - parseFloat(style.borderTopWidth),
+            above: Math.min(...sized.map((rect) => rect.top)) - (surface.querySelector('.qc-head')?.getBoundingClientRect().bottom ?? box.top + parseFloat(style.borderTopWidth)),
             below: box.bottom - parseFloat(style.borderBottomWidth) - Math.max(...sized.map((rect) => rect.bottom)),
           };
         }));
@@ -868,5 +868,47 @@ describe('the conversation column', () => {
       return scroller.scrollWidth - scroller.clientWidth;
     })).toBe(0);
     await page.context().close();
+  });
+
+  it('keeps a question card\'s tabs inside it whatever their names, one name on a phone, and scrolls the conversation from its Comment field', async () => {
+    for (const [width, mobile] of [[1280, false], [1040, false], [390, true]] as const) {
+      const page = await open(width, 800, '?end=questions', mobile);
+      const card = page.locator('.question-card:has(.qc-tab)');
+
+      await card.scrollIntoViewIfNeeded();
+
+      const seen = await card.evaluate((element) => {
+        const head = element.querySelector('.qc-head')!;
+        const names = [...element.querySelectorAll('.qc-tab-name')].filter((name) => name.checkVisibility());
+        const controls = [...element.querySelectorAll('.qc-tab, .qc-dismiss')].map((one) => one.getBoundingClientRect());
+        const comment = element.querySelector('textarea')!;
+
+        return { over: head.scrollWidth - head.clientWidth, names: names.length, tabs: element.querySelectorAll('.qc-tab').length, smallest: Math.min(...controls.flatMap((box) => [box.width, box.height])), apart: controls.every((box, index) => index === 0 || box.left >= controls[index - 1]!.right), rows: (comment.clientHeight - 8) / parseFloat(getComputedStyle(comment).fontSize) };
+      });
+
+      expect(seen, `${width}`).toMatchObject({ over: 0, tabs: 4, names: mobile ? 1 : 4, apart: true });
+      if (mobile) expect(seen.smallest).toBeGreaterThanOrEqual(44);
+      else expect(seen.rows, `${width}`).toBeLessThan(2.4);
+
+      // From the field, a wheel or a finger scrolls the conversation.
+      const scrolled = () => card.evaluate((element) => element.closest('.scroll')!.scrollTop);
+      const field = (await card.locator('textarea').boundingBox())!;
+      const [x, y] = [field.x + 40, field.y + field.height / 2];
+      const before = await scrolled();
+
+      if (mobile) {
+        const client = await page.context().newCDPSession(page);
+        const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at: number) => client.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: at }] });
+
+        await touch('touchStart', y);
+        for (let moved = 10; moved <= 200; moved += 10) await touch('touchMove', y + moved);
+        await touch('touchEnd', y);
+      } else {
+        await page.mouse.move(x, y);
+        await page.mouse.wheel(0, -200);
+      }
+      await expect.poll(scrolled, { message: `${width}` }).toBeLessThan(before);
+      await page.context().close();
+    }
   });
 });

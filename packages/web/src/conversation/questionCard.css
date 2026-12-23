@@ -4,7 +4,7 @@
 :where(.question-card.qc, .request, .artifact-open) { --qc-border: var(--vc-raised-border); --qc-accent: var(--vc-selected); box-sizing: border-box; padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-card); background: color-mix(in srgb, var(--vc-raised) 96%, var(--vc-foreground) 4%); color: var(--vc-foreground); }
 /* The question card (questionCard.ts). The card never scrolls or takes touch gestures of its own, so a
    vertical pan over it scrolls the conversation. */
-.question-card.qc { position: relative; display: flex; flex-direction: column; gap: var(--vc-gap-stack); max-width: 760px; margin: calc(var(--vc-space) * 2) 0 0; overflow: visible; touch-action: auto;
+.question-card.qc { position: relative; display: flex; flex-direction: column; gap: var(--vc-gap-stack); max-width: 760px; margin: calc(var(--vc-space) * 4) 0 0; overflow: visible; touch-action: auto;
   &:focus { outline: none; }
   @media (prefers-reduced-motion: reduce) {
     /* A card the Questions link went to is focused as well as highlighted; under reduced motion its still outline (bubbles.css) outranks the rule above. */
@@ -14,31 +14,26 @@
 }
 /* A one-line card, an artifact's row: one line of the card's text between its paddings and borders, at least the touch target tall. */
 :where(.artifact-open) { min-height: max(var(--vc-target, 0px), calc(1lh + 2 * var(--vc-card-padding-y) + 2px)); }
-/* A header's line keeps one line's height: a control in it, a step dot, the menu or a cross link, takes its touch target without making the
-   line taller, the target overflowing it evenly above and below, so a card's or a bubble's space above its first line equals its padding. */
-.qc-head { box-sizing: border-box; height: 1lh; }
 /* Header labels, short questions and notes: the description color taken a little toward the background, quieter than the answers. */
 :is(.question-card.qc, .request, .answers-bubble) { --qc-muted: color-mix(in srgb, var(--vc-muted) 85%, var(--vc-content, transparent)); }
-.qc-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); min-width: 0; font-size: var(--vc-em-secondary); line-height: 1.5; }
-.qc-progress { overflow: hidden; color: var(--qc-muted); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.qc-dots { display: inline-flex; gap: var(--vc-space); }
-/* A step dot is a 22 by 4 px bar centered in its button, which is 24 px tall so a pointer can hit it (and 44 px square on a touch screen, below). */
-.qc-dot { position: relative; flex: none; width: var(--vc-target, calc(var(--vc-space) * 5.5)); height: var(--vc-target, calc(var(--vc-space) * 6)); padding: 0; border: none; background: transparent; cursor: pointer;
-  &::before { content: ''; position: absolute; top: 50%; left: 50%; width: 22px; height: 4px; border-radius: var(--vc-radius-small); transform: translate(-50%, -50%); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 25 / 14), transparent); }
-  &.qc-filled::before { background: color-mix(in srgb, var(--qc-accent) 55%, transparent); }
-  &.qc-current::before { background: var(--qc-accent); }
+/* A card's first row: a tab for each of its questions and the X, over a rule from edge to edge. */
+.qc-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0; margin: calc(-1 * var(--vc-card-padding-y)) calc(-1 * var(--vc-card-padding-x)) 0; padding: 0 calc(var(--vc-space) * 1.5) 0 var(--vc-card-padding-x); border-bottom: 1px solid var(--qc-border); font-size: var(--vc-em-secondary); line-height: 1.5; }
+.qc-tabs { display: flex; flex: 1; gap: calc(var(--vc-space) * 4); min-width: 0; }
+/* The shown question's tab keeps its name while there is room; the others give theirs up first, down to a few letters. */
+.qc-tab { display: inline-flex; flex: 0 1000 auto; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; min-width: calc(var(--vc-icon) + var(--vc-gap-icon) + 5ch); min-height: var(--vc-target, auto); margin: 0 0 calc(-1 * var(--vc-hairline)); padding: calc(var(--vc-space) * 2) 0; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer; touch-action: manipulation;
+  & .codicon { flex: none; font-size: var(--vc-icon); }
+  &[aria-current] { flex-shrink: 1; border-bottom-color: var(--qc-accent); color: var(--vc-foreground); }
+  @media (hover: hover) { &:hover { color: var(--vc-foreground); } }
   &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: -1px; }
 }
-.qc-menu-anchor { position: relative; flex: none; margin-left: auto; }
+.qc-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* An icon button (shell.css), 24 px square in a 44 px target on touch. */
-.qc-menu-button.icon { justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); padding: 0; min-height: var(--vc-target, auto); min-width: var(--vc-target, auto); }
-.qc-menu { position: absolute; z-index: var(--vc-z-popover); top: 100%; right: 0; margin-top: var(--vc-space); padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover); white-space: nowrap;
-  /* Above its button where the conversation's room below is short (main.ts, placeCardMenus). */
-  &.flip-y { top: auto; bottom: 100%; margin: 0 0 var(--vc-space); }
+.qc-dismiss.icon { flex: none; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); margin-left: auto; padding: 0; min-height: var(--vc-target, auto); min-width: var(--vc-target, auto); }
+/* The question, with a lone one's X at its first line's right, whose target overflows that line evenly and makes it no taller. */
+.qc-ask { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2);
+  & > .qc-dismiss { margin-block: calc((1lh - max(var(--vc-control-height-compact), var(--vc-target, 0px))) / 2); margin-right: calc(-1 * var(--vc-space)); }
 }
-/* The topic is a label, not a link: the description color at full strength, 4.5:1 or more on the card in both themes. */
-.qc-topic { color: var(--vc-muted); font-size: var(--vc-em-meta); font-weight: var(--vc-weight-strong); }
-.qc-question { font-size: 1.08em; font-weight: var(--vc-weight-strong); line-height: 1.4; overflow-wrap: anywhere;
+.qc-question { flex: 1; min-width: 0; font-size: 1.08em; font-weight: var(--vc-weight-strong); line-height: 1.4; overflow-wrap: anywhere;
   & p { margin: 0; }
 }
 .qc-context { color: var(--vc-muted); line-height: 1.5; overflow-wrap: anywhere; }
@@ -49,12 +44,11 @@
 :is(.qc-context, .qc-desc) :is(ul, ol) { padding-left: 1.4em; }
 :is(.qc-context, .qc-desc) li + li, :is(.qc-context, .qc-desc) li > :is(ul, ol) { margin-top: calc(var(--vc-space) * 0.5); }
 :is(.qc-context, .qc-desc) li > p { margin: 0; }
-.qc-options { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 1.5); }
-.qc-option { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 3); box-sizing: border-box; width: 100%; margin: 0; padding: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 3); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-container); background: color-mix(in srgb, var(--vc-content, transparent) 60%, transparent); color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
-  @media (hover: hover) { &:hover:not(:disabled) { border-color: color-mix(in srgb, var(--qc-accent) 50%, var(--qc-border)); } }
-  &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: 1px; }
-  /* The chosen option's border is a pixel thicker, and its padding a pixel less, so its content stays where it was. */
-  &.qc-selected { border: 2px solid var(--qc-accent); padding: calc(var(--vc-space) * 2.5 - var(--vc-hairline)) calc(var(--vc-space) * 3 - var(--vc-hairline)); background: color-mix(in srgb, var(--qc-accent) var(--vc-tint), transparent); }
+/* Plain rows whose marks line up with the question; their hover reaches past them on both sides. */
+.qc-options { --qc-row-pad: calc(var(--vc-space) * 2); display: flex; flex-direction: column; margin: 0 calc(-1 * (var(--qc-row-pad) + var(--vc-hairline))); }
+.qc-option { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2.5); box-sizing: border-box; width: 100%; margin: 0; padding: calc(var(--vc-space) * 1.5) var(--qc-row-pad); border: 1px solid transparent; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
+  @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-hover); } }
+  &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: -1px; }
   &:disabled { cursor: default; opacity: 0.75; }
 }
 /* An option's mark in place of a letter: a circle for one choice, a square for several, filled with the accent once picked. */
@@ -71,13 +65,11 @@
 .qc-label { font-weight: var(--vc-weight-strong); overflow-wrap: anywhere;
   & p { margin: 0; display: inline; }
 }
-.qc-recommended { padding: 0 calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-pill); background: color-mix(in srgb, var(--vc-success) calc(var(--vc-tint) * 22 / 14), transparent); color: color-mix(in srgb, var(--vc-success) 70%, var(--vc-foreground)); font-size: 0.78em; font-weight: var(--vc-weight-medium); }
+.qc-recommended { color: var(--vc-muted); font-size: var(--vc-em-secondary); }
 .qc-desc { flex-basis: 100%; color: var(--vc-muted); font-size: var(--vc-em-secondary); line-height: 1.45; overflow-wrap: anywhere; }
-.qc-comment-box { display: flex; flex-direction: column; gap: var(--vc-space); }
-.qc-comment-label { color: var(--qc-muted); font-size: var(--vc-em-meta); }
 /* The Comment field grows with its text (GrowingText), so it has no resize handle; past its max-height it scrolls as a textarea does by default.
-   Its scrollbar's gutter is kept while it does not scroll, so its text wraps at one width, as the copy under its live words does. */
-.qc-comment { display: block; box-sizing: border-box; width: 100%; min-height: 48px; padding: var(--vc-field-padding-y) var(--vc-field-padding-x); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-control); outline: none; background: var(--vc-input); color: var(--vc-foreground); font: inherit; resize: none; scrollbar-gutter: stable;
+   Its scrollbar's gutter is kept while it does not scroll, so its text wraps at one width, as the copy under its live words does. It hands a scroll it does not take to the conversation, unlike the page's other fields (shell.css). */
+.qc-comment { display: block; box-sizing: border-box; width: 100%; padding: var(--vc-field-padding-y) var(--vc-field-padding-x); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-control); outline: none; background: var(--vc-input); color: var(--vc-foreground); font: inherit; resize: none; overscroll-behavior: auto; scrollbar-gutter: stable;
   &:focus { border-color: var(--qc-accent); }
   &::placeholder { color: var(--vc-placeholder); }
 }
@@ -85,12 +77,12 @@
    target on a touch screen, left of the field's scrollbar gutter (`--qc-gutter`, which CommentField measures), so its ring never covers the
    scrollbar; the field keeps clear of it on the right and is tall enough to hold it. Its live words lie over the field, laid out as its text
    is, with the same gutter. */
-.qc-comment-field { --qc-mic: max(var(--vc-control-height-compact), var(--vc-target, 0px)); position: relative;
+.qc-comment-field { --qc-mic: max(var(--vc-control-height-compact), var(--vc-target, 0px)); --qc-comment-pad: max(var(--vc-field-padding-y), calc((var(--qc-mic) + var(--vc-space) * 2 - 1lh) / 2 - 1px)); position: relative;
   & .mic { position: absolute; right: calc(var(--vc-space) + var(--qc-gutter, 0px)); bottom: var(--vc-space); width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); }
-  & .live-mirror { padding: var(--vc-field-padding-y) calc(var(--qc-mic) + var(--vc-space) * 2) var(--vc-field-padding-y) var(--vc-field-padding-x); border: 1px solid transparent; scrollbar-gutter: stable; }
+  & .live-mirror { padding: var(--qc-comment-pad) calc(var(--qc-mic) + var(--vc-space) * 2) var(--qc-comment-pad) var(--vc-field-padding-x); border: 1px solid transparent; scrollbar-gutter: stable; }
   &.live-showing .qc-comment::placeholder { color: transparent; }
 }
-.qc-with-mic .qc-comment { min-height: max(48px, calc(var(--qc-mic) + var(--vc-space) * 2)); padding-right: calc(var(--qc-mic) + var(--vc-space) * 2); }
+.qc-with-mic .qc-comment { min-height: calc(var(--qc-mic) + var(--vc-space) * 2); padding-block: var(--qc-comment-pad); padding-right: calc(var(--qc-mic) + var(--vc-space) * 2); }
 .qc-later, .qc-note { margin: 0; color: var(--vc-muted); font-size: var(--vc-em-meta); }
 .qc-footer { display: flex; align-items: center; gap: var(--vc-gap-stack); }
 .qc-error { flex: 1; min-width: 0; color: var(--vc-error); font-size: var(--vc-em-secondary); overflow-wrap: anywhere;
@@ -99,11 +91,17 @@
 .qc-primary { margin-left: auto; padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button); color: var(--vc-button-foreground); font: inherit; font-weight: var(--vc-weight-strong); cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-hover); } }
 }
-/* A card's secondary button: Back, a permission card's and a request's decisions (.request-button), a prompt's Next and Cancel. */
+/* A card's secondary button: a permission card's and a request's decisions (.request-button), a prompt's Next and Cancel. */
 :is(.qc-secondary, .request-button) { padding: var(--vc-button-padding-y) var(--vc-button-padding-x); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-secondary-hover); } }
 }
-/* A disabled button loses the accent border too, so the first question's Back looks as disabled as Next before a pick. */
+/* Skip question: quiet beside Next or Send. */
+.qc-skip { padding: var(--vc-button-padding-y) 0; border: none; background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer; touch-action: manipulation; min-height: var(--vc-target, auto);
+  @media (hover: hover) { &:hover:not(:disabled) { color: var(--vc-foreground); } }
+  &:focus-visible { outline: 1px solid var(--qc-accent); outline-offset: 1px; }
+  &:disabled { opacity: 0.5; cursor: default; }
+}
+/* A disabled button loses the accent border too. */
 .qc-primary:disabled, .qc-secondary:disabled { opacity: 0.5; border-color: transparent; cursor: default; }
 .qc-link { padding: 0; border: none; background: transparent; color: var(--vc-link, var(--qc-accent)); font: inherit; cursor: pointer;
   &:focus-visible { outline: none; text-decoration: underline; }
@@ -154,6 +152,12 @@
 .qc-option.current { border-color: var(--qc-accent); }
 /* A question card on a phone (design § 6): the full width of the timeline at 14 px. */
 :where(html.phone) .question-card.qc { max-width: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
+/* Only the shown question's tab has room for its name; the others are their marks, each a touch target wide. */
+:where(html.phone) .qc-tabs { gap: 0; }
+:where(html.phone) .qc-tab:not([aria-current]) { flex: none; justify-content: center; min-width: var(--vc-target, calc(var(--vc-space) * 8));
+  & .qc-tab-name { display: none; }
+}
+:where(html.phone) .qc-tab[aria-current] { margin-right: calc(var(--vc-space) * 1.5); }
 @media (hover: none), (pointer: coarse) {
   /* A card's options are 56 px rows on touch (design § 6, Phone), their mark and text centered in the row as one block: wrapping makes
      align-content apply, and the text's zero flex basis keeps it on the mark's line, its first line still beside the mark. */

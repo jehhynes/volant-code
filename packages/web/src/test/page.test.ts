@@ -128,7 +128,7 @@ describe('question cards in replies', () => {
 
     expect(options.map((one) => one.textContent)).toEqual(['8765RecommendedThe default.', '8799']);
     expect(options.map((one) => [...one.children].map((child) => child.className))).toEqual(Array(2).fill(['qc-mark qc-mark-radio', 'qc-option-body']));
-    expect(host.querySelector('.qc-options + .qc-comment-box textarea.qc-comment')).not.toBeNull();
+    expect(host.querySelector('.qc-options + .qc-comment-field textarea.qc-comment')).not.toBeNull();
     const css = stylesheet(PAGE_ASSETS['page.css']!.body);
     const card = stylesheet(readFileSync(join(__dirname, '../conversation/questionCard.css'), 'utf8'));
 
@@ -388,7 +388,7 @@ describe('drawing', () => {
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: asked, primaryResponse: 'Fixed it.' }), reply('r2', 2, { opening: `${asked}\n\nMore after.`, primaryResponse: 'Fixed it.' }), reply('r3', 3)]), timelineUi()));
     expect(host.querySelector('li[data-id="r1"] .reply-fade')).toBeNull();
     // The next reply asks the same question, so this one's is closed.
-    expect(host.querySelector('li[data-id="r1"] > .closed-questions')).not.toBeNull();
+    expect(host.querySelector('li[data-id="r1"] > .body + .closed-questions + .meta')).not.toBeNull();
     // Questions written mid-message stay in the text, folded, so the fade still has them and the text after them to show.
     expect(host.querySelector('li[data-id="r2"] .reply-fade')).not.toBeNull();
   });

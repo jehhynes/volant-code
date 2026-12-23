@@ -388,7 +388,7 @@ describe('the page in use', () => {
       expect(section()!.compareDocumentPosition(root.querySelector('.timeline')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(root.querySelectorAll('.timeline .question-card')).toHaveLength(0);
       expect(section()!.querySelector('.question-card')!.getAttribute('data-card-key')).toBe('reply:gone');
-      expect(section()!.querySelector('.qc-progress')!.textContent).toBe('Question 1 of 2');
+      expect(section()!.querySelectorAll('.qc-tab')).toHaveLength(2);
 
       // The chip goes to the carried card.
       const chip = root.querySelector<HTMLElement>('#composer > .question-waiting')!;
@@ -400,9 +400,7 @@ describe('the page in use', () => {
 
       // One question at a time, with the draft on the server and a send of the answered one only.
       await click('.still-open .qc-option[data-letter="B"]');
-      expect(posts.filter((post) => post.url.endsWith('/card-draft')).at(-1)?.body).toMatchObject({ sessionId: 's', card: 'reply:gone', draft: { step: 'port-choice', picks: { 'port-choice': { letters: ['B'], other: null } } } });
-      expect(step()).toBe('port-choice');
-      await click('.still-open .qc-next');
+      expect(posts.filter((post) => post.url.endsWith('/card-draft')).at(-1)?.body).toMatchObject({ sessionId: 's', card: 'reply:gone', draft: { step: 'keep-route', picks: { 'port-choice': { letters: ['B'], other: null } } } });
       expect(step()).toBe('keep-route');
       expect(section()!.querySelector('textarea.qc-comment')).not.toBeNull();
       await click('.still-open .qc-send');
@@ -412,13 +410,12 @@ describe('the page in use', () => {
       await rendered();
       expect(posts.find((post) => post.url.endsWith('/send'))?.body['answers']).toEqual([{ card: 'reply:gone', slug: 'port-choice', letters: ['B'], other: '' }]);
 
-      // Answered in part, the card stays with its open question and the answered one as a line; Dismiss is in its menu.
+      // Answered in part, the card stays with its open question and the answered one as a line; the X dismisses what is open.
       const answered = { ...gone[0]!, state: 'answered' as const, answer: { messageId: 'm10', letters: ['B'], other: '', via: 'card' as const, sending: false } };
 
       await emitQuestions(source, questionsOf(items, { carried: [answered, gone[1]!] }));
       expect(step()).toBe('keep-route');
       expect(section()!.querySelector('.question-card .closed-questions > summary')!.textContent).toBe('1 question answered');
-      await click('.still-open .qc-menu-button');
       await click('.still-open .qc-dismiss');
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
@@ -470,20 +467,26 @@ describe('the page in use', () => {
       const step = () => root.querySelector('.question-card')!.getAttribute('data-step');
 
       await hello(source, { items: [reply('r1', 2, { opening: asked })], questions });
-      expect(root.querySelector('.qc-progress')!.textContent).toBe('Question 1 of 2');
+      expect([...root.querySelectorAll('.qc-tab')].map((tab) => tab.textContent)).toEqual(['Port', 'Question 2']);
       await click('.qc-option[data-letter="B"]');
-      expect(root.querySelector('[data-letter="B"]')!.getAttribute('aria-checked')).toBe('true');
-      expect(drafts().at(-1)).toEqual({ step: 'port-choice', picks: { 'port-choice': { letters: ['B'], other: null } } });
-      // A pick stays on its question, so a comment can follow it; Next moves on.
-      await vi.advanceTimersByTimeAsync(1000);
-      await rendered();
-      expect(step()).toBe('port-choice');
-      await click('.qc-next');
+      // A pick goes on to the next question; the last one's stays, and nothing is sent. A double click's second click picks nothing there.
       expect(step()).toBe('keep-route');
+      root.querySelector('.qc-option[data-letter="B"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+      await rendered();
+      expect(drafts().at(-1)).toEqual({ step: 'keep-route', picks: { 'port-choice': { letters: ['B'], other: null } } });
+      await click('.qc-option[data-letter="A"]');
+      expect(step()).toBe('keep-route');
+      await click('.qc-option[data-letter="A"]');
+      expect(posts.some((post) => post.url.endsWith('/send'))).toBe(false);
       expect(root.querySelector('.qc-send')!.textContent).toBe('Send 1 of 2');
-      await click('.qc-back');
+      await click('.qc-tab[data-slug="port-choice"]');
       expect(step()).toBe('port-choice');
-      await click('.qc-next');
+      expect(root.querySelector('[data-letter="B"]')!.getAttribute('aria-checked')).toBe('true');
+      // Dropping the pick stays; picking again goes on.
+      await click('.qc-option[data-letter="B"]');
+      expect(step()).toBe('port-choice');
+      await click('.qc-option[data-letter="B"]');
+      expect(step()).toBe('keep-route');
       // The Comment field's text reaches the server once the typing pauses.
       const other = root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
 
@@ -511,12 +514,11 @@ describe('the page in use', () => {
       expect(root.querySelector('.qc-error')!.textContent).toBe('That question was withdrawn.');
       expect(root.querySelector<HTMLButtonElement>('.qc-send')!.disabled).toBe(false);
 
-      // Dismiss is in the card's menu; one whose answer was lost is tried again with the same opId.
+      // Skip question dismisses the one shown; one whose answer was lost is tried again with the same opId.
       const dismissals = () => posts.filter((post) => post.url.endsWith('/card-dismiss')).map((post) => post.body);
 
       answers['/card-dismiss'] = { status: 503, body: { error: 'The server is restarting onto a new build; try again in a few seconds.' } };
-      await click('.qc-menu-button');
-      await click('.qc-dismiss');
+      await click('.qc-skip');
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
       expect(dismissals()).toEqual([expect.objectContaining({ sessionId: 's', card: 'reply:r1', slug: 'keep-route', scopeGen: 3, opId: expect.stringMatching(/./) })]);
@@ -528,8 +530,7 @@ describe('the page in use', () => {
 
       // A dismissal the server refuses shows its reason on the card; another dismissal is another operation.
       answers['/card-dismiss'] = { status: 409, body: { error: 'That question was dismissed.' } };
-      await click('.qc-menu-button');
-      await click('.qc-dismiss');
+      await click('.qc-skip');
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
       expect(root.querySelector('.qc-error')!.textContent).toBe('That question was dismissed.');
@@ -539,6 +540,17 @@ describe('the page in use', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('stays on a question that takes several options while they are picked', async () => {
+    const { source } = start();
+    const asked = '1. Which checks? Select all that apply. {#commit-checks}\n   - A) Unit\n   - B) Lint\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove';
+
+    await hello(source, { items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 2, oldest: 'reply:r1', drafts: {} } });
+    await click('.qc-option[data-letter="A"]');
+    await click('.qc-option[data-letter="B"]');
+    expect(root.querySelector('.question-card')!.getAttribute('data-step')).toBe('commit-checks');
+    expect(root.querySelectorAll('.qc-option[aria-checked="true"]')).toHaveLength(2);
   });
 
   it('sends a pick with a comment, and a comment typed just before a pick, Next or Send, never waiting for the pause', async () => {
@@ -560,7 +572,8 @@ describe('the page in use', () => {
       // A comment typed, then at once a pick: the pick's draft carries the comment.
       await type('unless 2 is taken');
       await click('.qc-option[data-letter="A"]');
-      expect(drafts().at(-1)).toEqual({ step: 'port-choice', picks: { 'port-choice': { letters: ['A'], other: 'unless 2 is taken' } } });
+      expect(drafts().at(-1)).toEqual({ step: 'keep-route', picks: { 'port-choice': { letters: ['A'], other: 'unless 2 is taken' } } });
+      await click('.qc-tab[data-slug="port-choice"]');
       // Picking the picked option again drops it and leaves the comment as the answer.
       await click('.qc-option[data-letter="A"]');
       expect(root.querySelector('[data-letter="A"]')!.getAttribute('aria-checked')).toBe('false');
@@ -571,6 +584,7 @@ describe('the page in use', () => {
       await type('either');
       expect(root.querySelector<HTMLButtonElement>('.qc-next')!.disabled).toBe(false);
       await click('.qc-option[data-letter="B"]');
+      await click('.qc-tab[data-slug="port-choice"]');
       // Next straight after typing carries the newest comment.
       await type('unless it is taken');
       await click('.qc-next');
@@ -595,67 +609,41 @@ describe('the page in use', () => {
     }
   });
 
-  it("closes a card's menu on Escape, before the maximized column, and on a press outside it, moves through it with Down, and opens it above its button where the conversation has no room below", async () => {
-    const width = window.innerWidth;
+  it('dismisses every open question of a card from its X, those past the first four too, one after another up to one the server refuses', async () => {
+    const { source } = start();
+    const slugs = Array.from({ length: 5 }, (_, index) => `question-${index + 1}`);
+    const asked = slugs.map((slug, index) => `${index + 1}. Question ${index + 1}? {#${slug}}\n   - A) x\n   - B) y`).join('\n');
+    const dismissed = () => posts.filter((post) => post.url.endsWith('/card-dismiss')).map((post) => post.body);
+    const settled = async () => {
+      for (let round = 0; round < 10; round += 1) await rendered();
+    };
 
-    window.innerWidth = 1440;
+    await hello(source, { items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 5, oldest: 'reply:r1', drafts: {} } });
+    answers['/card-dismiss'] = { status: 200, body: { done: true } };
+    await click('.qc-dismiss');
+    await settled();
+    expect(dismissed().map((body) => body['slug'])).toEqual(slugs);
+    expect(new Set(dismissed().map((body) => body['opId'])).size).toBe(5);
 
-    const { page, source } = start();
-    const asked = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2';
-    const menuOpen = () => root.querySelector('.qc-menu') !== null;
+    posts.length = 0;
+    answers['/card-dismiss'] = { status: 409, body: { error: 'That question was withdrawn.' } };
+    await click('.qc-dismiss');
+    await settled();
+    expect(dismissed().map((body) => body['slug'])).toEqual(['question-1']);
+    expect(root.querySelector('.qc-error')!.textContent).toBe('That question was withdrawn.');
+  });
 
-    await hello(source, { items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} } });
-    await click('#detail .panel-max');
-    await click('.qc-menu-button');
-    expect(menuOpen()).toBe(true);
-    // Down from its button reaches Dismiss.
-    root.querySelector<HTMLElement>('.qc-menu-button')!.focus();
-    await rendered();
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
-    await rendered();
-    expect(document.activeElement).toBe(root.querySelector('.qc-dismiss'));
-    // A letter there is the menu's, not an answer.
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }));
-    await rendered();
-    expect(root.querySelector('[data-letter="A"]')!.getAttribute('aria-checked')).toBe('false');
-    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
-    await rendered();
-    expect(menuOpen()).toBe(false);
-    expect(root.classList.contains('maximized')).toBe(true);
-    expect(document.activeElement).toBe(root.querySelector('.qc-menu-button'));
+  it('sends on Enter from an earlier question once every question has its answer', async () => {
+    const { source } = start();
+    const asked = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove';
 
-    // A press inside keeps it, one outside closes it.
-    await click('.qc-menu-button');
-    act(() => void root.querySelector('.qc-menu')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    await hello(source, { items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 2, oldest: 'reply:r1', drafts: {} } });
+    await click('.qc-option[data-letter="A"]');
+    await click('.qc-option[data-letter="A"]');
+    await click('.qc-tab[data-slug="port-choice"]');
+    act(() => void root.querySelector('.question-card')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
     await rendered();
-    expect(menuOpen()).toBe(true);
-    act(() => void root.querySelector('.qc-head')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
-    await rendered();
-    expect(menuOpen()).toBe(false);
-
-    // Placed in the conversation's box (top 100, bottom 400 on a 600 px page): its button 30 px above the box's bottom opens it upward.
-    const rect = (top: number, height: number) => ({ left: 300, right: 340, top, bottom: top + height, width: 40, height, x: 300, y: top, toJSON: () => ({}) }) as DOMRect;
-
-    Object.defineProperty(document.documentElement, 'clientWidth', { value: 1440, configurable: true });
-    Object.defineProperty(document.documentElement, 'clientHeight', { value: 600, configurable: true });
-    vi.spyOn(root.querySelector('#panel')!, 'getBoundingClientRect').mockReturnValue(rect(100, 300));
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains('qc-menu-anchor') ? rect(346, 24) : this.classList.contains('qc-menu') ? rect(374, 60) : rect(0, 0);
-    });
-    await click('.qc-menu-button');
-    expect(root.querySelector('.qc-menu')!.classList.contains('flip-y')).toBe(true);
-    // Near the box's top it opens down, as drawn.
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains('qc-menu-anchor') ? rect(120, 24) : this.classList.contains('qc-menu') ? rect(148, 60) : rect(0, 0);
-    });
-    root.querySelector('#panel')!.dispatchEvent(new Event('scroll'));
-    await rendered();
-    expect(root.querySelector('.qc-menu')!.classList.contains('flip-y')).toBe(false);
-    // The page's own size again, for the tests after this one.
-    delete (document.documentElement as { clientWidth?: number }).clientWidth;
-    delete (document.documentElement as { clientHeight?: number }).clientHeight;
-    window.innerWidth = width;
-    page.close();
+    expect(posts.find((post) => post.url.endsWith('/send'))?.body['answers']).toHaveLength(2);
   });
 
   it("closes the page's menus, not its sheets, when its window loses the focus, as to a press in a website's frame", async () => {
@@ -670,7 +658,7 @@ describe('the page in use', () => {
     };
 
     await hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions })])], items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} } });
-    for (const [opener, menu] of [['button.actions', '.actions-menu'], ['button.picker', '.conversation-menu'], ['.qc-menu-button', '.qc-menu'], ['.more-actions', '.more-menu']]) {
+    for (const [opener, menu] of [['button.actions', '.actions-menu'], ['button.picker', '.conversation-menu'], ['.more-actions', '.more-menu']]) {
       // The list header's More menu is its component's state, drawn after the event.
       await click(opener!);
       expect(root.querySelector(menu!)).not.toBeNull();
@@ -758,6 +746,8 @@ describe('the page in use', () => {
     await key('b');
     expect(root.querySelector('[data-letter="B"]')!.getAttribute('aria-checked')).toBe('false');
     await key('2');
+    expect(step()).toBe('keep-route');
+    await key('Backspace');
     expect(root.querySelector('[data-letter="B"]')!.getAttribute('aria-checked')).toBe('true');
     await key('9');
     expect(root.querySelector('[data-letter="B"]')!.getAttribute('aria-checked')).toBe('true');
@@ -1081,7 +1071,6 @@ describe('the page in use', () => {
 
       await hello(source, { items, questions: empty });
       await click('.qc-option[data-letter="B"]');
-      await click('.qc-next');
       root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!.value = 'only on weekdays';
       root.querySelector('textarea.qc-comment')!.dispatchEvent(new Event('input', { bubbles: true }));
       await vi.advanceTimersByTimeAsync(COMMENT_SETTLE_MS);
@@ -1114,7 +1103,7 @@ describe('the page in use', () => {
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
       expect([step(), comment()]).toEqual(['keep-route', 'only on weekdays']);
-      await click('.qc-back');
+      await click('.qc-tab[data-slug="port-choice"]');
       expect(picked()).toEqual(['B']);
       expect(drafts()[0]).toEqual(held);
 

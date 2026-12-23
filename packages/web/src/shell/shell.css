@@ -203,10 +203,10 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
   &[aria-pressed="true"] { border-color: var(--vc-selected); color: var(--vc-foreground); background: var(--vc-selected-background); } }
 /* Floating layers that overlap content (menus, the @ and / lists, the folder list, the New messages pill) share one glass, as VS Code's own context menu: the
    menu color mostly opaque over a blur of what is behind, a hairline border and a soft shadow; fully opaque where backdrop-filter is missing. */
-/* The questions-waiting chip, a question card's menu and the folder list share the glass without its class, since an open .glass layer hides
+/* The questions-waiting chip and the folder list share the glass without its class, since an open .glass layer hides
    embedded website frames. */
-.glass, .question-waiting, .qc-menu, .folder-menu { --glass-fill: var(--vc-raised); background: color-mix(in srgb, var(--glass-fill) 88%, transparent); color: var(--vc-foreground); -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2); border: 1px solid var(--vc-menu-border); box-shadow: var(--vc-shadow-popover); }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .question-waiting, .qc-menu, .folder-menu { background: var(--glass-fill); } }
+.glass, .question-waiting, .folder-menu { --glass-fill: var(--vc-raised); background: color-mix(in srgb, var(--glass-fill) 88%, transparent); color: var(--vc-foreground); -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2); border: 1px solid var(--vc-menu-border); box-shadow: var(--vc-shadow-popover); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .question-waiting, .folder-menu { background: var(--glass-fill); } }
 /* --vc-scroll-pad: the scroller's side padding, which question cards reach across where the composer is as wide as the screen. */
 .scroll { --vc-scroll-pad: var(--vc-pane-padding); flex: 1; min-height: 0; padding: var(--vc-pane-padding) var(--vc-scroll-pad) calc(var(--vc-space) * 4 + var(--vc-end));
   /* Chrome and Edge move a touch that starts near a box with a :hover or :active style, such as a tab strip, onto that box (touch adjustment),
@@ -296,7 +296,7 @@ html.page-background {
   /* A hovered row's metadata takes the selected row's lighter gray, readable over the image. */
   @media (hover: hover) { & .row:hover { --vc-row-muted: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-foreground)); } }
   /* Opaque over the image: menus and popovers, which drop their glass, our messages' bubble, tinted over the conversation's color, and History's sticky toolbar. */
-  & :is(.glass, .question-waiting, .qc-menu, .folder-menu) { background: var(--glass-fill); }
+  & :is(.glass, .question-waiting, .folder-menu) { background: var(--glass-fill); }
   & { --vc-message-bubble: color-mix(in srgb, var(--vc-message-blue) calc(var(--vc-tint) * 15 / 14), var(--vc-chat-background)); }
   & #root > .main .hist-toolbar { background: var(--vc-chat-background); }
   & #root > .detail .hist-toolbar { background: var(--vc-content); }

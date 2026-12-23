@@ -377,6 +377,25 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       }
     }
   };
+  /** Dismisses a card's questions in the conversation shown now, one after another, up to one the server refuses, whose reason the card shows. */
+  const dismissQuestions = async (key: string, slugs: readonly string[]): Promise<void> => {
+    const target = cardTarget();
+
+    if (target === null) {
+      return;
+    }
+
+    for (const slug of slugs) {
+      const op = newOp();
+      // Tried again with its opId after a lost answer, so a dismissal the server made is not refused as already dismissed.
+      const answer = await callRetrying(CARD_DISMISS, () => ({ scopeGen: scopeGenOf(target), opId: op, sessionId: target.sessionId, card: key, slug }), SEND_RETRY_MS);
+
+      if ('failed' in answer) {
+        setCard(slotOf(target.owner, key), { error: String(answer.failed.body['error'] ?? 'The question was not skipped.') });
+        return;
+      }
+    }
+  };
   /** Moves a card to the step before or after, or by slug. */
   const stepCard = (key: string, to: 'back' | 'next' | string): void => {
     const card = cardNow(key);
@@ -385,12 +404,18 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       setDraft(key, moveStep(card, cardDraftOf(key), to));
     }
   };
-  /** Picks or drops a letter; the card stays on the question, so its comment can follow, until Next. */
+  /**
+   * Picks or drops a letter; picking one of a single-choice question goes on to the next question, if any, and never sends. A dropped letter and a
+   * multi-choice question, which may take more, stay on the question.
+   */
   const pickCard = (key: string, slug: string, letter: string): void => {
     const card = cardNow(key);
 
     if (card !== null) {
-      setDraft(key, pickLetter(card, cardDraftOf(key), slug, letter));
+      const draft = pickLetter(card, cardDraftOf(key), slug, letter);
+      const single = card.questions.find((one) => one.question.slug === slug)?.question.multi === false;
+
+      setDraft(key, single && draft.picks[slug]?.letters.includes(letter) === true ? moveStep(card, draft, 'next') : draft);
     }
   };
   /**
@@ -664,21 +689,8 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       pick: pickCard,
       step: stepCard,
       send: (key: string): void => void sendCard(key),
-      dismiss: (key: string, slug: string): void => {
-        const current = session.session();
-        const target = cardTarget();
-
-        if (current !== null && target !== null) {
-          const op = newOp();
-
-          // Tried again with its opId after a lost answer, so a dismissal the server made is not refused as already dismissed.
-          void callRetrying(CARD_DISMISS, () => ({ scopeGen: scopeGenOf(target), opId: op, sessionId: current.id, card: key, slug }), SEND_RETRY_MS).then((answer) => {
-            if ('failed' in answer) {
-              setCard(slotOf(target.owner, key), { error: String(answer.failed.body['error'] ?? 'The question was not skipped.') });
-            }
-          });
-        }
-      },
+      dismiss: (key: string, slug: string): void => void dismissQuestions(key, [slug]),
+      dismissAll: (key: string): void => void dismissQuestions(key, cardNow(key)?.questions.filter((one) => one.state === 'open').map((one) => one.question.slug) ?? []),
       /** Typing in a card's Comment field: the server hears it once the typing pauses. */
       comment: (key: string, slug: string, text: string): void => commentCard(key, slug, text, false),
       /** Dictated words joined to a question's comment (cardDictation.ts): as typing, but the card stays on the step it shows. */
@@ -723,7 +735,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
         } else {
           const steps = cardSteps(card!);
 
-          if (steps.indexOf(step) === steps.length - 1) {
+          if (steps.indexOf(step) === steps.length - 1 || draftAnswers(card!, cardDraftOf(key)).length === steps.length) {
             setDraft(key, cardDraftOf(key) ?? { step: step.question.slug, picks: {} }, true);
             void sendCard(key);
           } else if ((cardDraftOf(key)?.picks[step.question.slug]?.letters.length ?? 0) > 0 || (cardDraftOf(key)?.picks[step.question.slug]?.other ?? '').trim() !== '') {

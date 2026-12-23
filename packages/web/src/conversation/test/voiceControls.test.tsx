@@ -74,7 +74,7 @@ describe('the live words over a box', () => {
     // A box's scrollbar narrows its text unless both keep the scrollbar's gutter, so the copy, which never scrolls, keeps it too.
     for (const [file, from, box, mirror] of [
       ['composer.css', '.composer { position: relative;\n', '& textarea', '& .live-mirror'],
-      ['questionCard.css', '.qc-comment-box', '.qc-comment', '& .live-mirror'],
+      ['questionCard.css', '/* The Comment field grows', '.qc-comment', '& .live-mirror'],
     ] as const) {
       expect(rule(file, from, box), `${file} box`).toContain('scrollbar-gutter: stable;');
       expect(rule(file, from, mirror), `${file} copy`).toContain('scrollbar-gutter: stable;');

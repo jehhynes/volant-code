@@ -27,7 +27,7 @@ const NEW = [
   '   - B) Build directly',
 ].join('\n');
 const reply = (id: string, opening: string): LedgerItem => ({ type: 'reply', id, kind: 'reply', opening, withdrawn: false, at: 10 });
-const noActions = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), dictate: vi.fn(), stopDictation: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
+const noActions = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), dismissAll: vi.fn(), comment: vi.fn(), dictate: vi.fn(), stopDictation: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
 /** A card drawn into a host of its own, with the actions given. */
 const drawCard = (card: LedgerCard, draft: CardDraft | undefined, options: CardRender, actions: CardActions = noActions()): HTMLElement => {
   const div = document.createElement('div');
@@ -88,14 +88,11 @@ describe('the question card (design § 6)', () => {
     expect(drawn.querySelector('.qc-question p, .qc-label p')).toBeNull();
   });
 
-  it('shows one question at a time with its progress, topic, context, options without letters and a Comment field, no slug, and Next disabled until a pick', () => {
+  it('shows one question at a time with a tab for each, its context, options without letters and a Comment field, no slug, and Next disabled until a pick', () => {
     const view = drawCard(card, undefined, { canAnswer: true });
 
-    expect(view.querySelector('.qc-progress')?.textContent).toBe('Question 1 of 3');
-    expect(view.querySelectorAll('.qc-dot')).toHaveLength(3);
-    expect(view.querySelector('.qc-head')?.textContent).toBe('Question 1 of 3');
+    expect([...view.querySelectorAll('.qc-tab')].map((tab) => [tab.textContent, tab.getAttribute('aria-current')])).toEqual([['Source registration', 'step'], ['Phone layout', null], ['Design first?', null]]);
     expect(view.textContent).not.toContain('source-registered');
-    expect(view.querySelector('.qc-topic')?.textContent).toBe('Source registration');
     expect(view.querySelector('.qc-question')?.textContent).toBe('Register on save, or after its connection check?');
     expect(view.querySelector('.qc-context')?.textContent).toBe('Today Save registers it at once.');
     expect([...view.querySelectorAll('.qc-option')].map((one) => one.textContent)).toEqual(["Register on saveRecommendedKeeps today's behavior.", 'Register after the connection checkSave takes about 2 s longer.']);
@@ -103,22 +100,21 @@ describe('the question card (design § 6)', () => {
     expect(view.querySelector('.qc-letter, .qc-summary, .qc-chip')).toBeNull();
     expect(view.querySelector('.qc-options')?.getAttribute('role')).toBe('radiogroup');
     expect(view.querySelector('.qc-hint')).toBeNull();
-    // The Comment field is always there, empty, and labeled.
+    // The Comment field is always there, empty, one line tall, and named.
     const comment = view.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
 
     expect(comment.value).toBe('');
-    expect(view.querySelector(`label[for="${comment.id}"]`)?.textContent).toBe('Comment');
-    expect(view.querySelector('.qc-back')?.hasAttribute('disabled')).toBe(true);
+    expect([comment.rows, comment.getAttribute('aria-label')]).toEqual([1, 'Comment, or your own answer']);
     expect(view.querySelector('.qc-next')?.hasAttribute('disabled')).toBe(true);
     expect(view.querySelector('.qc-sr')?.textContent).toBe('Question 1 of 3: Register on save, or after its connection check?');
   });
 
-  it('marks the pick, fills its dot and enables Next', () => {
+  it('marks the pick, checks its tab and enables Next', () => {
     const view = drawCard(card, { step: 'source-registered', picks: { 'source-registered': { letters: ['A'], other: null } } }, { canAnswer: true });
 
     expect(view.querySelector('.qc-option.qc-selected')?.getAttribute('data-letter')).toBe('A');
     expect(view.querySelector('.qc-option[data-letter="A"]')?.getAttribute('aria-checked')).toBe('true');
-    expect(view.querySelector('.qc-dot.qc-filled')).not.toBeNull();
+    expect([...view.querySelectorAll('.qc-tab')].map((tab) => [tab.getAttribute('aria-label'), tab.querySelector('.codicon-pass-filled') !== null])).toEqual([['Source registration, answered', true], ['Phone layout', false], ['Design first?', false]]);
     expect(view.querySelector('.qc-next')?.hasAttribute('disabled')).toBe(false);
   });
 
@@ -141,22 +137,20 @@ describe('the question card (design § 6)', () => {
     expect([...sending.querySelectorAll('.qc-option')].every((one) => one.hasAttribute('disabled'))).toBe(true);
   });
 
-  it('is read-only with a note and no footer or menu when it cannot be answered, and shows a refusal', () => {
+  it('is read-only with a note and no footer or X when it cannot be answered, and shows a refusal', () => {
     const ended = drawCard(card, undefined, { canAnswer: false, note: 'Session ended — open in terminal to continue.' });
 
     expect(ended.querySelector('.qc-footer')).toBeNull();
-    expect(ended.querySelector('.qc-menu-button')).toBeNull();
+    expect(ended.querySelector('.qc-dismiss')).toBeNull();
     expect(ended.querySelector('.qc-note')?.textContent).toBe('Session ended — open in terminal to continue.');
     expect(drawCard(card, undefined, { canAnswer: true, error: 'That question was withdrawn.' }).querySelector('.qc-error')?.textContent).toBe('That question was withdrawn.');
   });
 
-  it('offers Dismiss in the header menu, for the current question', () => {
-    const view = drawCard(card, { step: 'phone-layout', picks: {} }, { canAnswer: true });
+  it('offers Send on an earlier question once every question has its answer', () => {
+    const picks = { 'source-registered': { letters: ['A'], other: null }, 'phone-layout': { letters: ['A'], other: null }, 'design-first': { letters: [], other: 'later' } };
+    const view = drawCard(card, { step: 'source-registered', picks }, { canAnswer: true });
 
-    expect(view.querySelector('.qc-dismiss')).toBeNull();
-    act(() => view.querySelector<HTMLButtonElement>('.qc-menu-button')!.click());
-    expect(view.querySelector('.qc-menu-button')?.getAttribute('aria-expanded')).toBe('true');
-    expect(view.querySelector('.qc-dismiss')?.getAttribute('data-slug')).toBe('phone-layout');
+    expect([view.querySelector('.qc-send')?.textContent, view.querySelector('.qc-next')]).toEqual(['Send 3 answers', null]);
   });
 
   it('folds closed questions into one line under the open ones, which opens to how each closed, the newer version linked', () => {
@@ -164,7 +158,7 @@ describe('the question card (design § 6)', () => {
     const changed = questionLedger([reply('r1', NEW), reply('r2', 'Ok.\n[withdraw: source-registered — your message settled it]'), reply('r3', again)]);
     const view = drawCard(changed.cards.get('reply:r1')!, undefined, { canAnswer: true });
 
-    expect(view.querySelector('.qc-progress')?.textContent).toBe('Question 1 of 1');
+    expect([view.querySelector('.qc-head'), view.querySelector('.qc-skip'), view.querySelector('.qc-ask')?.textContent, view.querySelectorAll('.qc-ask > .qc-dismiss').length]).toEqual([null, null, 'How should the list look?', 1]);
     expect(view.querySelector('.qc > details.closed-questions:not([open]) > summary')?.textContent).toBe('2 questions closed · 1 replaced, 1 withdrawn');
     expect([...view.querySelectorAll('.closed-topic')].map((topic) => topic.textContent)).toEqual(['Source registration · withdrawn by the session: "your message settled it"', expect.stringMatching(/replaced by a newer version$/)]);
     expect([view.querySelector('.qc-link')?.textContent, view.querySelector('.qc-link')?.getAttribute('data-target-card')]).toEqual(['newer version', 'reply:r3']);
@@ -206,12 +200,12 @@ describe('the question card (design § 6)', () => {
     const six = Array.from({ length: 6 }, (_, index) => `${index + 1}. Question ${index + 1}? {#question-${index + 1}}\n   - A) x\n   - B) y`).join('\n');
     const view = drawCard(questionLedger([reply('r9', six)]).cards.get('reply:r9')!, undefined, { canAnswer: true });
 
-    expect(view.querySelectorAll('.qc-dot')).toHaveLength(4);
+    expect([...view.querySelectorAll('.qc-tab')].map((tab) => tab.textContent)).toEqual(['Question 1', 'Question 2', 'Question 3', 'Question 4']);
     expect(view.querySelector('.qc-later')?.textContent).toBe('2 more questions after these');
   });
 
   it('escapes what the session wrote in the slug-free parts it does not render as Markdown', () => {
-    const tricky = questionLedger([reply('r1', '1. **<b>Topic</b>.** Which? {#tricky-one}\n   - A) x\n   - B) y')]);
+    const tricky = questionLedger([reply('r1', '1. **<b>Topic</b>.** Which? {#tricky-one}\n   - A) x\n   - B) y\n2. And? {#second-one}\n   - A) x\n   - B) y')]);
 
     expect(drawCard(tricky.cards.get('reply:r1')!, undefined, { canAnswer: true }).innerHTML).toContain('&lt;b&gt;Topic&lt;/b&gt;');
   });
@@ -220,25 +214,21 @@ describe('the question card (design § 6)', () => {
     const actions = noActions();
     const view = drawCard(card, { step: 'phone-layout', picks: { 'phone-layout': { letters: ['B'], other: null } } }, { canAnswer: true }, actions);
 
-    act(() => view.querySelector<HTMLButtonElement>('.qc-menu-button')!.click());
     view.querySelector<HTMLButtonElement>('.qc-option[data-letter="A"]')!.click();
     view.querySelector<HTMLButtonElement>('.qc-next')!.click();
-    view.querySelector<HTMLButtonElement>('.qc-back')!.click();
-    view.querySelector<HTMLButtonElement>('.qc-dot[data-slug="design-first"]')!.click();
+    view.querySelector<HTMLButtonElement>('.qc-tab[data-slug="design-first"]')!.click();
     const comment = view.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
 
     comment.value = 'both';
     comment.dispatchEvent(new Event('input', { bubbles: true }));
     view.querySelector('.qc-option')!.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
-    // A key in the header menu is the menu's, not the card's.
-    view.querySelector('.qc-dismiss')!.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
-    // Skipping closes the menu.
-    act(() => view.querySelector<HTMLButtonElement>('.qc-dismiss')!.click());
-    expect(view.querySelector('.qc-menu')).toBeNull();
+    view.querySelector<HTMLButtonElement>('.qc-skip')!.click();
+    view.querySelector<HTMLButtonElement>('.qc-dismiss')!.click();
 
     expect(vi.mocked(actions.pick).mock.calls).toEqual([['reply:r1', 'phone-layout', 'A']]);
-    expect(vi.mocked(actions.step).mock.calls).toEqual([['reply:r1', 'next'], ['reply:r1', 'back'], ['reply:r1', 'design-first']]);
+    expect(vi.mocked(actions.step).mock.calls).toEqual([['reply:r1', 'next'], ['reply:r1', 'design-first']]);
     expect(vi.mocked(actions.dismiss).mock.calls).toEqual([['reply:r1', 'phone-layout']]);
+    expect(vi.mocked(actions.dismissAll).mock.calls).toEqual([['reply:r1']]);
     expect(vi.mocked(actions.comment).mock.calls).toEqual([['reply:r1', 'phone-layout', 'both', comment]]);
     expect(vi.mocked(actions.key).mock.calls.map(([key, event]) => [key, event.key])).toEqual([['reply:r1', '2']]);
 
@@ -428,6 +418,7 @@ describe('the card\'s styles', () => {
 
     expect(css).not.toMatch(/overflow(?:-[xy])?\s*:\s*(?:auto|scroll)/);
     expect(css).not.toMatch(/touch-action\s*:\s*(?:none|pan-x|pinch-zoom)/);
-    expect(css).not.toMatch(/overscroll-behavior/);
+    // Only the Comment field sets it, back to auto, over the page's own rule for text fields.
+    expect(css.match(/overscroll-behavior[^;]*/g)).toEqual(['overscroll-behavior: auto']);
   });
 });

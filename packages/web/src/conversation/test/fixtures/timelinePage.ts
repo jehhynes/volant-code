@@ -101,6 +101,12 @@ const cards = [
     q(r2.id, 'release-note', 'Release note', 'Add one?', '', [opt('A', 'Yes', 'one line.', true), opt('B', 'No', 'skip it.')], 'answered', { messageId: answerMsg.id, letters: ['B'], other: '', via: 'card', sending: false }),
   ] },
   { key: `reply:${r3.id}`, replyId: r3.id, questions: [
+    // Four questions with names longer than their tabs' room.
+    ...(end === 'questions' ? [
+      q(r3.id, 'waiting-change', 'Keeping a waiting change and queued messages', 'Keep a waiting change at a restart?', '', [opt('A', 'Keep both', 'nothing is lost.', true), opt('B', 'Drop it', 'only the messages stay.')], 'open'),
+      q(r3.id, 'full-paths', 'Full paths and other long extras', 'Show full paths?', '', [opt('A', 'When cut off', 'less to read.', true), opt('B', 'Always', 'one place to look.')], 'open'),
+      q(r3.id, 'draft-mode', 'Draft permission after a harness change', 'Keep the mode?', '', [opt('A', 'Keep it', 'the nearest mode.', true), opt('B', 'Reset it', 'the default.')], 'open'),
+    ] : []),
     q(r3.id, 'push-now', 'Push', 'Push the branch now?', 'Nothing is pushed yet.', [opt('A', 'Push now', 'opens CI.', true), opt('B', 'Wait', 'keep it local.')], 'open'),
   ] },
   { key: 'reply:gone', replyId: 'gone', questions: [

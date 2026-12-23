@@ -1,6 +1,6 @@
 /**
- * The question card: one question at a time, with progress dots, the topic, question and
- * context, full-width options with their descriptions and no letters, a Comment field, Back and Next or Send; its closed
+ * The question card: one question at a time, with a tab for each where there are several, the question and its
+ * context, options as plain rows with their descriptions and no letters, a Comment field, Skip question and Next or Send; its closed
  * questions as one line under it, or alone once none is open. Its controls call the card's actions (`CardActions`). It never scrolls or handles touch itself, so a pan over it scrolls the
  * conversation.
  */
@@ -8,8 +8,6 @@ import type { ComponentChild } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { grow, GrowingText } from '../dialogs/grow.js';
 import { handlersContext } from '../shell/handlersContext.js';
-import { MenuButton, MenuRow } from '../shell/menu.js';
-import { menuPlace } from '../shell/menuPlace.js';
 import { commentFieldId } from './cardDictation.js';
 import type { CardDictationState } from './cardDictation.js';
 import { composerMax } from './composer.js';
@@ -30,6 +28,8 @@ export interface CardActions {
   send(card: string): void;
   /** Skips a question; the session is told with the next answers. */
   dismiss(card: string, slug: string): void;
+  /** Skips every open question of a card, those after the first ones too. */
+  dismissAll(card: string): void;
   /** The Comment field of a question was typed in. */
   comment(card: string, slug: string, text: string, field: HTMLTextAreaElement): void;
   /** The Comment field's mic: starts dictation into the question's comment, or stops it (cardDictation.ts). */
@@ -57,29 +57,6 @@ export interface CardRender {
   error?: string | null;
   /** The cards' mic (`CARD_MIC_OFF` for a card it does not take dictation for); null or left out where the browser has no speech recognition. */
   mic?: CardDictationState | null;
-}
-
-/**
- * Opens a card's menu above its button where the visible room below it in the box that scrolls the card is short and the room above is longer
- * (`menuPlace`, measured in that box as far as the viewport shows it, since the box clips the card). The card never scrolls, so its menu, a row
- * or two, keeps its height.
- */
-function placeCardMenu(anchor: HTMLElement): void {
-  const menu = anchor.querySelector<HTMLElement>('.qc-menu');
-  const scroller = anchor.closest<HTMLElement>('.scroll');
-
-  if (menu === null || scroller === null) return;
-  menu.classList.remove('flip-y');
-
-  const box = scroller.getBoundingClientRect();
-  const top = Math.max(box.top, 0);
-  const bottom = Math.min(box.bottom, document.documentElement.clientHeight);
-
-  if (bottom <= top) return;
-
-  const inBox = (rect: DOMRect) => ({ left: rect.left - box.left, right: rect.right - box.left, top: rect.top - top, bottom: rect.bottom - top, width: rect.width, height: rect.height });
-
-  menu.classList.toggle('flip-y', menuPlace(inBox(anchor.getBoundingClientRect()), inBox(menu.getBoundingClientRect()), { width: box.width, height: bottom - top }).flipY);
 }
 
 /** A description as a sentence: its first letter in capitals, as the card shows it on a line of its own. */
@@ -234,7 +211,7 @@ function sizeComment(box: HTMLTextAreaElement): void {
 }
 
 /**
- * A question's Comment field, which grows with its text from two rows up to the composer's tallest, then scrolls; with the mic at its bottom right
+ * A question's Comment field, which grows with its text from one row up to the composer's tallest, then scrolls; with the mic at its bottom right
  * where the browser has speech recognition and the card takes answers, and while it takes dictation, the words that may still change dimmed after
  * the text, as in the composer. The mic stops, its last words added, once the field shows another question, takes no answers or goes.
  */
@@ -264,9 +241,10 @@ function CommentField({ card, slug, value, locked, mic }: { card: string; slug: 
         id={commentFieldId(card, slug)}
         class="qc-comment"
         data-slug={slug}
-        rows={2}
+        rows={1}
         max={() => composerMax(window)}
-        placeholder="Add to your choice, or answer in your own words"
+        placeholder="Comment, or your own answer"
+        aria-label="Comment, or your own answer"
         disabled={locked && !dictating}
         value={value}
         onInput={(event) => actions.comment(card, slug, event.currentTarget.value, event.currentTarget)}
@@ -299,46 +277,41 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
   const slug = question.slug;
   const pick = draft?.picks[slug];
   const locked = !render.canAnswer || render.sending === true;
-  const dots = steps.map((one, index) => {
+  const nameOf = (one: LedgerQuestion, index: number): string => one.question.topic ?? `Question ${index + 1}`;
+  const tabs = steps.map((one, index) => {
     const done = picked(draft?.picks[one.question.slug]);
+    const name = nameOf(one, index);
 
     return (
       <button
         type="button"
-        class={`qc-dot${index === at ? ' qc-current' : ''}${done ? ' qc-filled' : ''}`}
+        class="qc-tab"
         data-slug={one.question.slug}
-        aria-label={`Question ${index + 1}${done ? ', answered' : ''}`}
+        data-tip={name}
+        aria-label={`${name}${done ? ', answered' : ''}`}
         aria-current={index === at ? 'step' : undefined}
         onClick={() => actions.step(key, one.question.slug)}
-      ></button>
+      >
+        <span class={`codicon codicon-${done ? 'pass-filled' : 'circle-large-outline'}`} aria-hidden="true"></span>
+        <span class="qc-tab-name">{name}</span>
+      </button>
     );
   });
-  const menu = render.canAnswer ? (
-    <MenuButton as="span" anchor="qc-menu-anchor" place={placeCardMenu} look="icon" class="qc-menu-button" data={{ 'data-card': key }} name="More actions" title="More actions" icon="ellipsis">
-      {(close) => (
-        <span class="qc-menu" role="menu">
-          <MenuRow
-            class="qc-dismiss"
-            data={{ 'data-slug': slug }}
-            title="Skip this question; the session is told with your next answers"
-            label="Skip this question"
-            onClick={() => {
-              close();
-              actions.dismiss(key, slug);
-            }}
-          />
-        </span>
-      )}
-    </MenuButton>
+  // A lone question needs no tab to name it, so its X stands on its own line.
+  const tabbed = steps.length > 1;
+  const dismiss = render.canAnswer ? (
+    <button type="button" class="icon qc-dismiss" data-tip={`Dismiss ${card.questions.length - closed.length === 1 ? 'this question' : 'all these questions'}; the session is told with your next answers`} aria-label="Dismiss" disabled={locked} onClick={() => actions.dismissAll(key)}>
+      <span class="codicon codicon-close" aria-hidden="true"></span>
+    </button>
   ) : null;
   const shown = withoutMultiAsk(question);
   const hintId = `qc-hint-${key}-${slug}`;
   const role = question.multi ? 'checkbox' : 'radio';
-  const commentId = commentFieldId(key, slug);
   // A comment's dictated words that may still change answer its question too: Send adds them as they are (`beforeSend`).
   const heard = render.mic?.card === key && render.mic.live.trim() !== '' ? render.mic.slug : null;
   const count = draftAnswers(card, draft).length + (heard !== null && !picked(draft?.picks[heard]) ? 1 : 0);
-  const last = at === steps.length - 1;
+  // The last question sends, and so does an earlier one gone back to once every question has its answer.
+  const sends = at === steps.length - 1 || count === steps.length;
 
   return (
     <div
@@ -349,20 +322,21 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
       role="group"
       aria-label={`Questions: question ${at + 1} of ${steps.length}`}
       tabIndex={-1}
-      onKeyDown={(event) => (event.target as Element).closest('.qc-menu-anchor') === null && actions.key(key, event)}
+      onKeyDown={(event) => actions.key(key, event)}
     >
-      <div class="qc-head">
-        <span class="qc-progress">
-          {`Question ${at + 1} of ${steps.length}`}
-        </span>
-        {steps.length > 1 ? <span class="qc-dots">{dots}</span> : null}
-        {menu}
-      </div>
+      {tabbed ? (
+        <div class="qc-head">
+          <div class="qc-tabs">{tabs}</div>
+          {dismiss}
+        </div>
+      ) : null}
       <span class="qc-sr" aria-live="polite">
         {stepAnnouncement(card, draft)}
       </span>
-      {question.topic === null ? null : <div class="qc-topic">{question.topic}</div>}
-      <MarkdownBody class="qc-question" webLinks={false}>{trusted(renderInline(shown))}</MarkdownBody>
+      <div class="qc-ask">
+        <MarkdownBody class="qc-question" webLinks={false}>{trusted(renderInline(shown))}</MarkdownBody>
+        {tabbed ? null : dismiss}
+      </div>
       {question.context === '' ? null : <MarkdownBody class="qc-context" webLinks={false}>{block(question.context)}</MarkdownBody>}
       {question.multi ? (
         <div class="qc-hint" id={hintId}>
@@ -370,24 +344,19 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
         </div>
       ) : null}
       <div class="qc-options" role={question.multi ? 'group' : 'radiogroup'} aria-label={plain(shown)} aria-describedby={question.multi ? hintId : undefined}>
-        {/* The letters stay in the data only: an option shows a radio or check mark, and the keys 1 to 8 pick by position. */}
+        {/* A double click's second click would land on the next question, so it picks nothing. The letters stay in the data only: an option shows a radio or check mark, and the keys 1 to 8 pick by position. */}
         {question.options.map((option) => {
           const on = pick?.letters.includes(option.letter) === true;
 
           return (
-            <button type="button" class={`qc-option${on ? ' qc-selected' : ''}`} role={role} aria-checked={on ? 'true' : 'false'} data-slug={slug} data-letter={option.letter} disabled={locked} onClick={() => actions.pick(key, slug, option.letter)}>
+            <button type="button" class={`qc-option${on ? ' qc-selected' : ''}`} role={role} aria-checked={on ? 'true' : 'false'} data-slug={slug} data-letter={option.letter} disabled={locked} onClick={(event) => event.detail < 2 && actions.pick(key, slug, option.letter)}>
               <span class={`qc-mark qc-mark-${role}`} aria-hidden="true"></span>
               <OptionText option={option} />
             </button>
           );
         })}
       </div>
-      <div class="qc-comment-box">
-        <label class="qc-comment-label" for={commentId}>
-          Comment
-        </label>
-        <CommentField card={key} slug={slug} value={pick?.other ?? ''} locked={locked} mic={render.mic ?? null} />
-      </div>
+      <CommentField card={key} slug={slug} value={pick?.other ?? ''} locked={locked} mic={render.mic ?? null} />
       {later === 0 ? null : (
         <p class="qc-later">
           {`${later} more question${later === 1 ? '' : 's'} after these`}
@@ -395,15 +364,17 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
       )}
       {render.canAnswer ? (
         <div class="qc-footer">
-          <button type="button" class="qc-secondary qc-back" disabled={locked || at === 0} onClick={() => actions.step(key, 'back')}>
-            Back
-          </button>
+          {tabbed ? (
+            <button type="button" class="qc-skip" data-tip="The session is told with your next answers" disabled={locked} onClick={() => actions.dismiss(key, slug)}>
+              Skip question
+            </button>
+          ) : null}
           {render.error == null ? null : (
             <span class="qc-error" role="alert">
               {render.error}
             </span>
           )}
-          {last ? (
+          {sends ? (
             <button type="button" class="qc-primary qc-send" disabled={locked || count === 0} onClick={() => actions.send(key)}>
               {render.sending === true ? 'Sending…' : sendLabel(count, steps.length)}
             </button>

@@ -184,6 +184,7 @@ describe("the question card's mic", () => {
 
     await hello(source);
     await click('.qc-option[data-letter="A"]');
+    await click('.qc-tab[data-slug="port-choice"]');
     await click('.question-card button.mic');
 
     const first = FakeRecognition.last!;
@@ -355,7 +356,6 @@ describe("the question card's mic", () => {
 
     await hello(source);
     await click('.qc-option[data-letter="A"]');
-    await click('.qc-next');
     await click('.question-card button.mic');
     await heard((recognition) => recognition.listen());
     expect(root.querySelector<HTMLButtonElement>('.qc-send')!.textContent).toBe('Send 1 of 2');

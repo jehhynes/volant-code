@@ -578,6 +578,8 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, p
           </div>
         )}
       </MarkdownBody>
+      {/* The card ends the reply, so the meta line stands under both. */}
+      {card}
       <MetaLine
         marks={item.provisional ? [] : [<CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />]}
         toggle={toggle}
@@ -585,7 +587,6 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, p
         shown={shown}
         hover={!item.provisional}
       />
-      {card}
     </li>
   );
 }

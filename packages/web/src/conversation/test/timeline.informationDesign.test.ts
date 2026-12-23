@@ -133,12 +133,12 @@ describe('the conversation status row and question card', () => {
 
     expect(chip).toMatch(/position: absolute; z-index: var\(--vc-z-popover\); bottom: 100%; margin-bottom: 8px; left: 50%; transform: translateX\(-50%\)/);
     expect(rule(css, '#composer')).toMatch(/position: relative/);
-    expect(rule(css, '.glass, .question-waiting, .qc-menu, .folder-menu')).toMatch(/backdrop-filter: blur\(8px\)/);
+    expect(rule(css, '.glass, .question-waiting, .folder-menu')).toMatch(/backdrop-filter: blur\(8px\)/);
   });
 
-  it('draws a question card\'s topic without a link and removes disabled buttons\' accent border', () => {
-    expect(rule(cardCss, '.qc-topic')).toMatch(/color: var\(--vc-muted\)/);
-    expect(rule(cardCss, '.qc-topic')).not.toMatch(/--vc-link/);
+  it('draws a question card\'s tabs without a link and removes disabled buttons\' accent border', () => {
+    expect(rule(cardCss, '.qc-tab')).toMatch(/color: var\(--vc-muted\)/);
+    expect(rule(cardCss, '.qc-tab')).not.toMatch(/--vc-link/);
     expect(rule(cardCss, '.qc-primary:disabled, .qc-secondary:disabled')).toMatch(/border-color: transparent/);
   });
 });
