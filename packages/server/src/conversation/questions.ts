@@ -204,36 +204,6 @@ export class Questions implements HelloPart, ConversationQuestions {
     return count;
   }
 
-  /**
-   * The text of the question the row's questions open, for its card: in the first background session waiting on a prompt, which they open, its
-   * oldest open question, the question it reported or the prompt it waits on in its terminal; else the latest session's oldest open question;
-   * null with none.
-   */
-  waitingText(item: { status: WorkItem['status']; sessions: ReadonlyArray<Pick<Session, 'id'> & { state?: Session['state'] }> }): string | null {
-    if (item.status === 'done') {
-      return null;
-    }
-
-    const first = (id: string): string | null => {
-      const ledger = this.ledger(id);
-      const key = ledger.open[0];
-
-      return key === undefined ? null : (ledger.questions.get(key)?.question.text ?? null);
-    };
-    const background = item.sessions.slice(0, -1).find((one) => one.state === 'waiting');
-
-    if (background !== undefined) {
-      const session = this.deps.sessions.session(background.id);
-
-      return session === null ? null : (first(session.id) ?? session.question?.text ?? this.deps.harnessView(session).pending.find((prompt) => prompt.shape === 'terminal-prompt')?.asks ?? null);
-    }
-
-    const latest = item.sessions.at(-1);
-    const current = latest === undefined ? null : this.#answerable(latest.id);
-
-    return current === null ? null : first(current.id);
-  }
-
   /** The session with `id` while the page can answer its questions; null otherwise. */
   #answerable(id: string): Session | null {
     const session = this.deps.sessions.session(id);

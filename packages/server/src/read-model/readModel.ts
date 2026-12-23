@@ -152,10 +152,10 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
 }
 
 /**
- * The page's list: the read model's groups, each work item's row with its waiting questions as `questions` counts them (`Questions.waiting`),
- * the background session they wait in, which the row's questions open, and the first one's text, cut to `CAPS.question` characters.
+ * The page's list: the read model's groups, each work item's row with its waiting questions as `questions` counts them (`Questions.waiting`)
+ * and the background session they wait in, which the row's questions open.
  */
-export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapshot, 'workItems'>, questions: (item: WorkItemView) => { count: number; session: string | null; text?: string | null } = () => ({ count: 0, session: null })): PageListGroup[] {
+export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapshot, 'workItems'>, questions: (item: WorkItemView) => { count: number; session: string | null } = () => ({ count: 0, session: null })): PageListGroup[] {
   const items = new Map(snapshot.workItems.map((item) => [item.id, item]));
 
   return model.groups.map((group) => ({
@@ -167,7 +167,7 @@ export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapsh
 
       const waiting = questions(items.get(row.workItemId)!);
 
-      return { ...row, questions: waiting.count, ...(waiting.session === null ? {} : { questionSession: waiting.session }), ...(waiting.text == null ? {} : { question: clip(waiting.text, CAPS.question).text }) };
+      return { ...row, questions: waiting.count, ...(waiting.session === null ? {} : { questionSession: waiting.session }) };
     }),
   }));
 }

@@ -46,14 +46,14 @@ describe('text with markup characters', () => {
     expect(host.textContent).toContain(tricky('ticket'));
   });
 
-  it("stays text in a list row's ticket title, and in its card's title, comment and question", () => {
-    const row = listRow(1, { title: tricky('ticket'), comment: { glyph: '\ueb51', title: tricky('comment') }, questions: 1, question: tricky('question') });
+  it("stays text in a list row's ticket title, and in its card's title and comment", () => {
+    const row = listRow(1, { title: tricky('ticket'), comment: { glyph: '\ueb51', title: tricky('comment') } });
     const host = drawn(renderList([{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [row] }], null, new Set()));
     const card = drawn(<RowCard row={row} context={{ icons: {}, harnesses: [], repos: [], now: AT }} />);
 
     expect([host.querySelector('img'), card.querySelector('img')]).toEqual([null, null]);
     expect(host.querySelector('.row-title')!.textContent).toBe(tricky('ticket'));
-    expect([card.querySelector('.rc-title')!.textContent, card.querySelector('.rc-comment')!.textContent, card.querySelector('blockquote')!.textContent]).toEqual([tricky('ticket'), tricky('comment'), tricky('question')]);
+    expect([card.querySelector('.rc-title')!.textContent, card.querySelector('.rc-comment')!.textContent]).toEqual([tricky('ticket'), tricky('comment')]);
   });
 
   it("stays the value of a question card's comment", () => {

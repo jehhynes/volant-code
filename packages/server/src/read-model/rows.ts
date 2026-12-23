@@ -106,7 +106,7 @@ export function waitsInTerminal(session: ShownSession | null): boolean {
 }
 
 /** Character caps for the texts sessions report; the contract asks for less, and a longer text is cut here with its whole in the row's card. A waiting question is cut for the card. */
-export const CAPS = { state: 40, approval: 60, note: 80, question: 200 } as const;
+export const CAPS = { state: 40, approval: 60, note: 80 } as const;
 
 /** The text cut at `max` characters on a word boundary with an ellipsis, and the whole text for the tooltip when it was cut. */
 export function clip(text: string, max: number): { text: string; full: string | null } {

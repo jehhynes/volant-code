@@ -21,7 +21,7 @@ function card(row: ListRow, open?: (which: string, external: boolean) => void): 
 const facts = (host: HTMLElement): string[][] => [...host.querySelectorAll('dt')].map((name) => [name.textContent!, name.nextElementSibling!.textContent!]);
 
 describe("a list row's card", () => {
-  it('shows the whole title, the status in words with its time, each detail and the error in full, and the waiting question', () => {
+  it('shows the whole title, the status in words with its time, each detail and the error in full, and how many questions wait', () => {
     const row = listRow(1, {
       title: 'Coupon and gift card together round the order total twice',
       sourceTitle: 'Rounding bug',
@@ -35,7 +35,6 @@ describe("a list row's card", () => {
       issue: { tone: 'attention', text: 'Ticket left the assigned state' },
       questions: 2,
       questionSession: 's1',
-      question: 'Should refunds round half-even like the checkout does?',
     });
     const host = card(row);
 
@@ -50,7 +49,7 @@ describe("a list row's card", () => {
       'Waits to start · 2 of 2 sessions runningVolant Code starts at most 2 sessions at once.',
       'Ticket left the assigned state',
     ]);
-    expect(host.querySelector('.rc-question')!.textContent).toBe('?2 questions wait in an earlier sessionShould refunds round half-even like the checkout does?');
+    expect(host.querySelector('.rc-question')!.textContent).toBe('?2 questions wait in an earlier session');
   });
 
   it('names the ticket, repository with its folder, branch, playbook, session with its model and effort, times and priority, leaving out what has no value', () => {

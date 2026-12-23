@@ -789,11 +789,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const firstProject = (): string[] => (Object.keys(settings().projects).length === 0 ? [''] : Object.keys(settings().projects).slice(0, 1));
   // The page's list, as `PAGE_LIST` answers it and the list stream sends it.
   const listNow = () =>
-    pageList(views().model, views().snapshot, (item) => {
-      const count = questions.waiting(item);
-
-      return { count, session: waitingInBackground(item)?.id ?? null, text: count === 0 ? null : questions.waitingText(item) };
-    });
+    pageList(views().model, views().snapshot, (item) => ({ count: questions.waiting(item), session: waitingInBackground(item)?.id ?? null }));
   const questions = new Questions({
     index: questionIndex(store),
     conversations: store.conversations,

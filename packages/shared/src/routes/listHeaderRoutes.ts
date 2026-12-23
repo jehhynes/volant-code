@@ -108,8 +108,6 @@ export interface PageRow {
   adhocPrompt?: string;
   /** A pool ticket's playbooks its start draft may choose, triage's among them; absent on a work item's row or with no other to choose. */
   playbooks?: string[];
-  /** The text of the first question `questions` counts, cut to 200 characters, or the prompt it waits on; absent with none. */
-  question?: string;
   /** The branch of the work item's newest worktree; absent with none. */
   branch?: string;
   /** The latest session's model ID, as launched or else as asked for, and its effort; each absent where it named none. */

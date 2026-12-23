@@ -8,7 +8,7 @@ import { Store } from '../../db/store.js';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { Session as StoredSession, WorkItemStatus } from '@volant/domain/model';
 import type { ConversationAdapter, ConversationChanged } from '@volant/domain/contract/conversation';
-import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@volant/claude';
+import { BACKGROUND_DETAIL, projectSlug } from '@volant/claude';
 import { ConversationService, sessionView, typedText } from '../conversation.js';
 import type { ConversationServiceDeps } from '../conversation.js';
 import type { InputOutcome } from '@volant/claude';
@@ -145,24 +145,6 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(questions.waiting({ status: 'running', sessions: [{ id: 'quiet', state: 'waiting' }, { id: 's2', state: 'idle' }] })).toBe(3);
       expect(questions.waiting({ status: 'running', sessions: [{ id: 'quiet', state: 'idle' }, { id: 's2', state: 'idle' }] })).toBe(2);
       expect(questions.waiting({ ...background, status: 'done' })).toBe(0);
-    });
-
-    it("gives the text of the question the row's questions open for its card: a waiting background session's card, report or prompt, else the latest session's card", () => {
-      const { questions, store } = setupCards();
-      const background = { status: 'running' as const, sessions: [{ id: 's3', state: 'waiting' as const }, { id: 's1', state: 'idle' as const }] };
-
-      // The first of ASK's open questions.
-      expect(questions.waitingText({ status: 'running', sessions: [{ id: 's2' }] })).toBe('Which port?');
-      expect(questions.waitingText({ status: 'done', sessions: [{ id: 's2' }] })).toBeNull();
-
-      // A background session with no card names the question it reported, else the prompt its terminal shows, else nothing.
-      expect(questions.waitingText(background)).toBeNull();
-      store.sessions.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
-      expect(questions.waitingText(background)).toBe('Claude asks to approve a tool call in the Code Mode session.');
-      store.sessions.updateSession('s3', { question: { id: 'r1', text: 'Merge now or wait for QA?' } });
-      expect(questions.waitingText(background)).toBe('Merge now or wait for QA?');
-      // With questions open in the latest session too, the background session's, which the row's questions open, goes first.
-      expect(questions.waitingText({ status: 'running', sessions: [{ id: 's3', state: 'waiting' }, { id: 's2', state: 'idle' }] })).toBe('Merge now or wait for QA?');
     });
 
     it("reads the transcript of an ended session a page selects before its hello, so its hello carries the list and the questions as they stand after the read", async () => {

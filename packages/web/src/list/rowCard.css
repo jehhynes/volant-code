@@ -24,9 +24,7 @@
     &.error { color: var(--vc-failed); }
     &.dim { color: var(--vc-muted); }
   }
-  & .rc-question { display: flex; gap: calc(var(--vc-space) * 2); align-items: flex-start; margin-top: calc(var(--vc-space) * 2);
-    & blockquote { margin: calc(var(--vc-space) * 0.5) 0 0; padding-left: calc(var(--vc-space) * 2); border-left: 2px solid var(--vc-attention-badge); font-style: italic; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-  }
+  & .rc-question { display: flex; gap: calc(var(--vc-space) * 2); align-items: flex-start; margin-top: calc(var(--vc-space) * 2); }
   & .rc-ask { flex: none; display: inline-flex; align-items: center; justify-content: center; width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); margin-top: calc(var(--vc-space) * 0.25); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); }
   & .rc-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: calc(var(--vc-space) * 0.75) calc(var(--vc-space) * 3); margin: calc(var(--vc-space) * 2.5) 0 0; font-size: var(--vc-text-secondary);
     & dt { color: var(--vc-muted); }

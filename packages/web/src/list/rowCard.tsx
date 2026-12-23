@@ -68,7 +68,7 @@ export function detailLines(detail: ListRow['details'][number]): [string, string
 const bare = (url: string): string => url.replace(/^https?:\/\//, '');
 
 /**
- * The card of `row`: the whole title, the status with its time, details, error and the waiting question, then the ticket, repository, branch,
+ * The card of `row`: the whole title, the status with its time, details, error and how many questions wait, then the ticket, repository, branch,
  * playbook, session and priority, the links in words, the comments with their times and Rework, where it runs and why only there, and an unstarted prompt or a
  * pool ticket's playbooks. Each part shows only with a value, capped so the card never scrolls. `open` opens the ticket (`ticket`) or a link by its
  * index, `external` outside the page.
@@ -153,7 +153,6 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
                 <div>
                   <b>{waiting === 1 ? 'A question waits' : `${waiting} questions wait`}</b>
                   {row.questionSession === undefined ? null : <span class="rc-muted"> in an earlier session</span>}
-                  {row.question === undefined ? null : <blockquote>{row.question}</blockquote>}
                 </div>
               </div>
             )}

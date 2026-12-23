@@ -45,13 +45,6 @@ describe('pageList', () => {
       [4, 3, 'background'],
       [5, 0, undefined],
     ]);
-    // The first waiting question's text goes with it, cut on a word boundary at 200 characters.
-    const long = `${'Should the refund round half-even '.repeat(7)}or keep half-up?`;
-    const asked = pageList(projection, view, (one) => (one.id === 4 ? { count: 1, session: null, text: long } : { count: 0, session: null })).flatMap((group) => group.rows);
-    const question = asked.find((row) => row.workItemId === 4)!.question!;
-
-    expect([question.length <= 201, question.endsWith('…'), long.startsWith(question.slice(0, -1))]).toEqual([true, true, true]);
-    expect(asked.find((row) => row.workItemId === 1)).not.toHaveProperty('question');
     expect(shown).not.toHaveProperty('voice');
     // Its actions see the listed work item with its key; a work item no group lists has no row to act on.
     expect(actionRowOf(projection, view, { workItemId: 1 })).toEqual({ item: own, ticket: 'gh 101', labels: BUILT_IN_KEY_LABELS });
