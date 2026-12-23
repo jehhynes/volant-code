@@ -18,7 +18,7 @@ import { DevicesBlock, PairDialog, type RemoteView } from './pages/devices.js';
 import { CodeEntry, codeFrom, ErrorLine, LinksBlock, type LinkState } from './pages/links.js';
 import { ProjectIdentityBlock } from './pages/projectIdentity.js';
 import { ReposBlock } from './pages/repos.js';
-import { type ThemeDialog, type ThemeDialogAction, ThemeDialogView } from './pages/theme.js';
+import { type ThemeDialog, type ThemeDialogAction, ThemeDialogView, ThemesBlock } from './pages/theme.js';
 import type { ThemeView } from '@volant/shared/routes/themeRoutes';
 import { type PluginAdd, type PluginAddAction, PluginAddView, type PluginInstall, type PluginInstallAction, PluginInstallView, PluginListingBlock, type PluginRepositoryAdd, type PluginRepositoryAddAction, PluginRepositoryAddView, PluginsBlock } from './pages/plugins.js';
 import { EnvironmentBlock, UpdatesBlock } from './pages/environment.js';
@@ -148,8 +148,8 @@ export interface Handlers {
   removeBackground(scheme: BackgroundScheme): void;
   /** Copies a bundled theme into the themes folder, from the select of `scheme`. */
   copyTheme(scheme: BackgroundScheme, id: string): void;
-  /** Opens Import VS Code theme…, from the select of `scheme`. */
-  importTheme(scheme: BackgroundScheme): void;
+  /** Opens Import VS Code theme…. */
+  importTheme(): void;
   /** Asks before deleting a themes folder file, from the select of `scheme`. */
   removeTheme(scheme: BackgroundScheme, theme: ThemeView): void;
   /** A theme dialog's control. */
@@ -693,14 +693,24 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
     );
   }
 
-  // The background block draws its own fields, as sliders.
-  const rows = section.block === 'background' ? [] : <FieldRows state={state} fields={section.fields} view={view} on={on} />;
+  // The themes block draws its own rows.
+  const rows = section.block === 'themes' ? [] : <FieldRows state={state} fields={section.fields} view={view} on={on} />;
 
   // Settings › Plugins draws its own cards, the trust notice among them.
   if (section.block === 'plugins') {
     return (
       <section class="settings-section">
         <PluginsBlock state={state} on={on} />
+      </section>
+    );
+  }
+
+  // Each background image has a card of its own, with its fields as sliders.
+  if (section.block === 'background') {
+    return (
+      <section class="settings-section">
+        <h3 class="settings-section-heading">{section.heading}</h3>
+        <BackgroundBlock state={state} background={view.background} fields={section.fields} on={on} />
       </section>
     );
   }
@@ -721,7 +731,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
           {section.block === 'repos' ? <ReposBlock state={state} on={on} /> : null}
           {section.block === 'plugin-listing' ? <PluginListingBlock state={state} on={on} /> : null}
-          {section.block === 'background' && section.scheme !== undefined ? <BackgroundBlock state={state} scheme={section.scheme} background={view.background[section.scheme]} themeError={view.themeError[section.scheme]} fields={section.fields} on={on} /> : null}
+          {section.block === 'themes' ? <ThemesBlock state={state} fields={section.fields} view={view} on={on} /> : null}
         </div>
       </section>
     );

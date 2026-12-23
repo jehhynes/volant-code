@@ -179,9 +179,9 @@ describe('Settings on the web page', () => {
     expect(await shown('display')).toEqual({ title: 'Display', headings: ['Conversations', 'Dictation'], labels: ['Show message times and notes', 'Focus mode', 'Dictation', 'Hold to talk (experimental)', 'Hold to talk key'] });
     expect(await shown('browser')).toEqual({ title: 'Embedded browser', headings: [], labels: ['Embedded browser tabs'] });
     expect(host.querySelector('#settings-page-lede')?.textContent).toBe('Links opened in tabs beside conversations, through the browser extension, and its app shortcut.');
-    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Light', 'Dark'], labels: ['Color scheme', 'Theme', 'Dim', 'Blur', 'Theme', 'Dim', 'Blur'] });
+    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Theme', 'Background image'], labels: ['Color scheme', 'Light theme', 'Dark theme'] });
     expect(host.querySelector('#settings-page-lede')?.textContent).toBe('The color scheme every device shows, and the theme and background image for each scheme.');
-    // The scheme comes first, above the Light and Dark blocks, System selected while settings.json leaves it unset.
+    // The scheme comes first, above the themes, System selected while settings.json leaves it unset.
     expect(host.querySelector('.settings-section')!.querySelector('[data-path="web.appearance.scheme"]')).not.toBeNull();
     expect([...field<HTMLSelectElement>('web.appearance.scheme').options].map((option) => [option.value, option.textContent])).toEqual([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]);
     expect(field<HTMLSelectElement>('web.appearance.scheme').value).toBe('system');
@@ -2027,13 +2027,12 @@ describe('Settings on the web page', () => {
 
     for (const block of [light, dark]) {
       expect(host.querySelector(`${block} .background-thumb`)?.textContent).toBe('No image');
-      expect(buttonIn(block, 'Remove').disabled).toBe(true);
+      expect(buttonIn(block, 'Remove')).toBeUndefined();
+      expect(host.querySelector(`${block} .background-choose`)?.textContent).toBe('Choose image…');
+      expect(host.querySelector(`${block} .settings-help-popover`)?.textContent).toContain('PNG, JPEG or WebP, up to 10 MB.');
       expect(host.querySelector<HTMLInputElement>(`${block} input[type=file]`)!.accept).toBe('image/png,image/jpeg,image/webp');
-      expect(texts(`${block} .settings-range-value`)).toEqual(['60%', '24 px']);
+      expect(host.querySelector(`${block} input[type=range]`)).toBeNull();
     }
-
-    expect([slider('web.background.light.dim').value, slider('web.background.light.dim').min, slider('web.background.light.dim').max]).toEqual(['60', '0', '90']);
-    expect([slider('web.background.dark.blur').value, slider('web.background.dark.blur').min, slider('web.background.dark.blur').max]).toEqual(['24', '0', '48']);
 
     // A refused file says why under its own block and keeps no image; a taken one shows at its scheme's and version's address, in its block only.
     choose(dark, 'big.png');
@@ -2047,11 +2046,17 @@ describe('Settings on the web page', () => {
     expect(host.querySelector(`${dark} .background-thumb img`)?.getAttribute('src')).toBe('/v1/conversation/background?scheme=dark&v=dark-v7');
     expect(host.querySelector(`${light} .background-thumb img`)?.getAttribute('src')).toBe('/v1/conversation/background?scheme=light&v=light-v7');
     expect(host.querySelector(`${dark} .settings-field-error`)).toBeNull();
+    expect(texts('.background-choose')).toEqual(['Replace…', 'Replace…']);
+    // With an image, each has its Dim and Blur, at their defaults.
+    for (const block of [light, dark]) expect(texts(`${block} .settings-range-value`)).toEqual(['60%', '24 px']);
+    expect([slider('web.background.light.dim').value, slider('web.background.light.dim').min, slider('web.background.light.dim').max]).toEqual(['60', '0', '90']);
+    expect([slider('web.background.dark.blur').value, slider('web.background.dark.blur').min, slider('web.background.dark.blur').max]).toEqual(['24', '0', '48']);
     buttonIn(light, 'Remove').click();
     await settle();
     expect(remove.mock.calls).toEqual([['light']]);
     expect(host.querySelector(`${light} .background-thumb`)?.textContent).toBe('No image');
     expect(host.querySelector(`${dark} .background-thumb img`)).not.toBeNull();
+    expect([texts('.background-choose'), buttonIn(light, 'Remove'), host.querySelector(`${light} input[type=range]`)]).toEqual([['Choose image…', 'Replace…'], undefined, null]);
     // Neither touches settings.json, so the bar stays away.
     expect(host.querySelector('.settings-bar')).toBeNull();
 
@@ -2059,6 +2064,8 @@ describe('Settings on the web page', () => {
     const preview = () => (host.querySelector<HTMLElement>(`${dark} .background-thumb`)!.style.getPropertyValue('--vc-thumb-dim'));
 
     expect(preview()).toBe('60%');
+    choose(light, 'dawn.png');
+    await settle();
     slider('web.background.dark.dim').value = '30';
     slider('web.background.dark.dim').dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
@@ -2082,7 +2089,8 @@ describe('Settings on the web page', () => {
     answers['page-settings-read'] = { status: 200, body: { ...config({ sessions: { nodePath: 'node' } }), themes: [theme('nord', 'Nord', 'dark', true)], themesFolder: 'C:/cfg/themes' } };
     answers['theme-sources'] = { status: 200, body: { themes: [found('Solarized Light', 'light', 'used', 'vscode.theme-solarized-light'), found('Night', 'dark', 'installed', 'acme.night'), found('Monokai', 'dark', 'built-in', 'vscode.theme-monokai')], searched: ['C:/vs'] } };
     await opened(true, 'appearance');
-    buttonIn('[data-path="web.appearance.theme.dark"]', 'Import VS Code theme…').click();
+    expect(host.querySelectorAll('[data-action="theme-import"]')).toHaveLength(1);
+    button('Import VS Code theme…').click();
     await settle();
 
     const dialog = '.settings-theme-import';
@@ -2119,9 +2127,10 @@ describe('Settings on the web page', () => {
     await settle();
     expect(host.querySelector('.dialog')).toBeNull();
     expect(field<HTMLSelectElement>('web.appearance.theme.dark').value).toBe('monokai');
+    expect(document.activeElement?.id).toBe('settings-theme-dark');
 
     // From a file: a path typed, and why it was not imported.
-    buttonIn('[data-path="web.appearance.theme.light"]', 'Import VS Code theme…').click();
+    button('Import VS Code theme…').click();
     await settle();
     button('From a file').click();
     await settle();
@@ -2145,6 +2154,7 @@ describe('Settings on the web page', () => {
     button('Cancel').click();
     await settle();
     expect(host.querySelector('.dialog')).toBeNull();
+    expect((document.activeElement as HTMLElement).dataset['action']).toBe('theme-import');
     answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
     button('Save').click();
     await settle();
@@ -2157,7 +2167,16 @@ describe('Settings on the web page', () => {
     answers['page-settings-read'] = { status: 200, body: { ...config({ web: { appearance: { theme: { dark: 'mine', light: 'nord' } } } }), themes: [theme('mine', false), { ...theme('nord', false), scheme: 'light' }], themesFolder: 'C:/cfg/themes' } };
     answers['theme-remove'] = { status: 500, body: { error: 'mine was not removed from C:/cfg/themes: EBUSY.' } };
     const { pane } = await opened(true, 'appearance');
-    buttonIn('[data-path="web.appearance.theme.dark"]', 'Remove…').click();
+    // Its details stay under its row; its menu offers Remove… alone.
+    expect(texts('[data-path="web.appearance.theme.dark"] .settings-theme-details p')).toEqual(['C:/cfg/themes/mine.css', "39 of 86 colors; 47 keep 2026 Dark's."]);
+    const remove = async (scheme: 'light' | 'dark') => {
+      host.querySelector<HTMLButtonElement>(`[data-action="theme-more-${scheme}"]`)!.click();
+      await settle();
+      expect(texts('[role="menuitem"]')).toEqual(['Remove…']);
+      host.querySelector<HTMLButtonElement>('[data-action="theme-remove"]')!.click();
+    };
+
+    await remove('dark');
     await settle();
     expect(texts('.dialog-detail')).toEqual(['Deletes C:/cfg/themes/mine.css and its token file. A bundled theme of its name shows in its place; else 2026 Dark once you save.']);
     host.querySelector<HTMLButtonElement>('[data-action="theme-remove-confirm"]')!.click();
@@ -2169,9 +2188,10 @@ describe('Settings on the web page', () => {
     expect(named('theme-remove').map((one) => one.body)).toEqual([{ id: 'mine' }, { id: 'mine' }]);
     expect(host.querySelector('.dialog')).toBeNull();
     expect(field<HTMLSelectElement>('web.appearance.theme.dark').value).toBe('');
+    expect(document.activeElement?.id).toBe('settings-theme-dark');
     // A copy of a bundled theme: the bundled one shows in its place, so the choice stays.
     answers['theme-remove'] = { status: 200, body: { removed: true, bundled: true } };
-    buttonIn('[data-path="web.appearance.theme.light"]', 'Remove…').click();
+    await remove('light');
     await settle();
     host.querySelector<HTMLButtonElement>('[data-action="theme-remove-confirm"]')!.click();
     await settle();
@@ -2179,7 +2199,27 @@ describe('Settings on the web page', () => {
     expect(getAt(pane.state()!.value, 'web.appearance.theme.light')).toBe('nord');
   });
 
-  it('marks Appearance unsaved while either scheme\'s Dim or Blur changes, and shows their errors under their sliders, marking Appearance', async () => {
+  it('copies a bundled theme to the themes folder from its menu, and shows its problems and contrast failures under its row', async () => {
+    const nord = { id: 'nord', label: 'Nord', scheme: 'dark', preset: true, path: null, coverage: { set: 39, total: 86 }, error: null, problems: [{ line: 4, message: 'Unknown color.' }], tokensProblem: null, contrast: [{ label: 'Link', ratio: 3.24, min: 4.5, text: '--vc-link', background: '--vc-content' }] };
+
+    answers['page-settings-read'] = { status: 200, body: { ...config({ web: { appearance: { theme: { dark: 'nord' } } } }), themes: [nord], themesFolder: 'C:/cfg/themes' } };
+    const copyTheme = vi.fn(async () => 'nord was not copied.');
+    const ended = new AbortController();
+
+    onTestFinished(() => ended.abort());
+    settings(host, { signal: ended.signal, post: async (name: string) => (answers[name] as Answer) ?? { status: 404, body: { error: 'not found' } }, closed: () => {}, local: () => true, copyTheme }).open('appearance');
+    await settle();
+    expect(texts('[data-path="web.appearance.theme.dark"] .settings-theme-list li')).toEqual(['Line 4: Unknown color.', 'Link: 3.2:1, under 4.5:1 (--vc-link on --vc-content)']);
+    host.querySelector<HTMLButtonElement>('[data-action="theme-more-dark"]')!.click();
+    await settle();
+    expect(texts('[role="menuitem"]')).toEqual(['Copy to themes folder']);
+    host.querySelector<HTMLButtonElement>('[data-action="theme-copy"]')!.click();
+    await settle();
+    expect(copyTheme.mock.calls).toEqual([['nord']]);
+    expect(host.querySelector('[data-path="web.appearance.theme.dark"] [role="alert"]')?.textContent).toBe('nord was not copied.');
+  });
+
+  it('marks Appearance unsaved while a scheme\'s Dim or Blur changes, and shows their errors under their sliders, marking Appearance', async () => {
     answers['page-settings-check'] = { status: 200, body: { issues: [issue('web.background.dark.blur', 'web.background.dark.blur must be a whole number from 0 to 48.')] } };
     await opened();
 
@@ -2187,12 +2227,13 @@ describe('Settings on the web page', () => {
     await go('appearance');
     expect(texts('[data-path="web.background.dark.blur"] .settings-field-error')).toEqual(['Use a whole number from 0 to 48.']);
     expect(host.querySelector('[data-path="web.background.light.blur"] .settings-field-error')).toBeNull();
-    // Each block draws its Dim and Blur as sliders only, not also as number fields.
-    expect(host.querySelectorAll('[data-path="web.background.light.dim"]')).toHaveLength(1);
+    // Without an image, an error alone shows a scheme's sliders, and as sliders only, not also as number fields.
+    expect(host.querySelectorAll('[data-path="web.background.dark.dim"]')).toHaveLength(1);
+    expect(host.querySelector('[data-path="web.background.light.dim"]')).toBeNull();
     expect(host.querySelector('.settings-nav-entry.current .settings-dirty')).toBeNull();
 
-    field<HTMLInputElement>('web.background.light.dim').value = '40';
-    field<HTMLInputElement>('web.background.light.dim').dispatchEvent(new Event('input', { bubbles: true }));
+    field<HTMLInputElement>('web.background.dark.dim').value = '40';
+    field<HTMLInputElement>('web.background.dark.dim').dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
     expect(texts('.settings-nav-entry:has(.settings-dirty) .settings-nav-label')).toEqual(['Appearance']);
   });

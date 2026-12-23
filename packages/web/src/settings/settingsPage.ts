@@ -398,7 +398,6 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     advanced: section.advanced === true,
     summary: section.fields.map((field) => field.label).join(', '),
     ...(section.block === undefined ? {} : { block: section.block }),
-    ...(section.scheme === undefined ? {} : { scheme: section.scheme }),
     ...(section.project === undefined ? {} : { project: section.project }),
     ...(section.harness === undefined ? {} : { harness: section.harness }),
     fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), fieldIssues.filter((issue) => errorField(issue, paths) === field.path).map(fieldMessage))),

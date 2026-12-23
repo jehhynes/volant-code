@@ -6,7 +6,6 @@ import { declaredAt, getAt, type Field, type FieldView } from '../fields.js';
 import { Caption, Errors } from '../fieldRows.js';
 import type { EditorState } from '../settingsModel.js';
 import type { Handlers } from '../settingsView.js';
-import { THEME_SCHEME_FIELDS, ThemeRow } from './theme.js';
 
 /** A scheme's background image as Settings shows it: its version, null with none, whether an upload or removal is on its way, and why the last one failed. */
 export interface BackgroundSlot {
@@ -68,68 +67,78 @@ function Slider({ field, value, min, max, unit, errors, on }: { field: Field; va
   );
 }
 
-/** The thumbnail's width (settings.css), which scales Blur from the screen's width to its own. */
-const THUMB_PX = 192;
-
 /**
- * Appearance's block for one color scheme: its theme (theme.tsx), then its background image: its thumbnail, which previews the draft's Dim and Blur over that scheme's colors whichever
- * scheme the device shows, Choose image… and Remove, which take effect at once on every device, then Dim and Blur, which Save writes with the
- * other settings. `fields` are its section's Dim and Blur, whose errors show under their sliders.
+ * One color scheme's background image: Choose image… or Replace… and Remove, which take effect at once on every device, and its preview, of the
+ * draft's Dim and Blur over that scheme's colors whichever scheme the device shows. Dim and Blur, which Save writes with the other settings,
+ * show while there is an image, or while one has an error.
  */
-export function BackgroundBlock({ state, scheme, background, themeError, fields, on }: { state: EditorState; scheme: BackgroundScheme; background: BackgroundSlot; themeError: string | null; fields: readonly FieldView[]; on: Handlers }) {
+function BackgroundCard({ state, scheme, background, fields, on }: { state: EditorState; scheme: BackgroundScheme; background: BackgroundSlot; fields: readonly FieldView[]; on: Handlers }) {
   const { dim, blur } = backgroundValues(state.value, scheme);
   const declared = BACKGROUND_SCHEME_FIELDS[scheme];
   const errors = (field: Field): readonly string[] => fields.find((shown) => shown.field.path === field.path)?.errors ?? [];
   const range = (key: string) => BACKGROUND_FIELDS.find((field) => field.key === key)!;
   const screen = window.innerWidth > 0 ? window.innerWidth : 1920;
+  const id = `settings-background-${scheme}-image`;
 
   return (
-    <div class="settings-background" data-key={`settings-background-${scheme}`} data-scheme={scheme}>
-      <ThemeRow state={state} scheme={scheme} error={themeError} fieldErrors={errors(THEME_SCHEME_FIELDS[scheme])} on={on} />
-      <div class="settings-row background-image">
-        <Caption id={`settings-background-${scheme}-image`} label="Image" help={`PNG, JPEG or WebP, up to ${MAX_BACKGROUND_BYTES / (1024 * 1024)} MB. It covers the page behind its panes on every device that shows the ${scheme} scheme. A new or removed image applies at once.`} />
-        <div class="settings-input">
-          {background.image === null ? (
-            <span class="background-thumb empty">No image</span>
-          ) : (
-            <span class="background-thumb" style={{ '--vc-thumb-dim': `${dim}%`, '--vc-thumb-blur': `${((blur * THUMB_PX) / screen).toFixed(2)}px` }}>
-              <img src={backgroundAddress(scheme, background.image)} alt={`The ${scheme} background image`} />
-            </span>
-          )}
-          <span class="settings-browser-actions">
-            <label class={`dialog-button background-choose${background.busy ? ' disabled' : ''}`}>
-              Choose image…
-              <input
-                type="file"
-                accept={ACCEPT}
-                aria-label={`Choose the ${scheme} background image`}
-                aria-describedby={`settings-background-${scheme}-image-help`}
-                disabled={background.busy}
-                onChange={(event) => {
-                  const input = event.currentTarget as HTMLInputElement;
-                  const file = input.files?.[0];
+    <div class="settings-card settings-background" data-key={`settings-background-${scheme}`} data-scheme={scheme}>
+      <div class="settings-background-head">
+        <Caption id={id} label={scheme === 'light' ? 'Light' : 'Dark'} help={`PNG, JPEG or WebP, up to ${MAX_BACKGROUND_BYTES / (1024 * 1024)} MB. It covers the page behind its panes on every device that shows the ${scheme} scheme. A new or removed image applies at once.`} />
+        <span class="settings-browser-actions">
+          <label class={`dialog-button background-choose${background.busy ? ' disabled' : ''}`}>
+            {background.image === null ? 'Choose image…' : 'Replace…'}
+            <input
+              type="file"
+              accept={ACCEPT}
+              aria-label={`${background.image === null ? 'Choose' : 'Replace'} the ${scheme} background image`}
+              aria-describedby={`${id}-help`}
+              disabled={background.busy}
+              onChange={(event) => {
+                const input = event.currentTarget as HTMLInputElement;
+                const file = input.files?.[0];
 
-                  input.value = '';
+                input.value = '';
 
-                  if (file !== undefined) on.setBackground(scheme, file);
-                }}
-              />
-            </label>
-            <button type="button" class="dialog-button danger" aria-label={`Remove the ${scheme} background image`} disabled={background.busy || background.image === null} onClick={() => on.removeBackground(scheme)}>
+                if (file !== undefined) on.setBackground(scheme, file);
+              }}
+            />
+          </label>
+          {background.image === null ? null : (
+            <button type="button" class="dialog-button danger" aria-label={`Remove the ${scheme} background image`} disabled={background.busy} onClick={() => on.removeBackground(scheme)}>
               Remove
             </button>
-          </span>
-        </div>
-        {background.error === null ? null : (
-          <div class="settings-row-errors">
-            <span class="settings-field-error" role="alert">
-              {background.error}
-            </span>
-          </div>
-        )}
+          )}
+        </span>
       </div>
-      <Slider field={declared.dim} value={dim} min={range('dim').min!} max={range('dim').max!} unit="%" errors={errors(declared.dim)} on={on} />
-      <Slider field={declared.blur} value={blur} min={range('blur').min!} max={range('blur').max!} unit="px" errors={errors(declared.blur)} on={on} />
+      {background.image === null ? (
+        <span class="background-thumb empty">No image</span>
+      ) : (
+        <span class="background-thumb" style={{ '--vc-thumb-dim': `${dim}%`, '--vc-thumb-blur': `${((blur * 100) / screen).toFixed(3)}cqw` }}>
+          <img src={backgroundAddress(scheme, background.image)} alt={`The ${scheme} background image`} />
+        </span>
+      )}
+      {background.error === null ? null : (
+        <span class="settings-field-error" role="alert">
+          {background.error}
+        </span>
+      )}
+      {background.image === null && errors(declared.dim).length + errors(declared.blur).length === 0 ? null : (
+        <>
+          <Slider field={declared.dim} value={dim} min={range('dim').min!} max={range('dim').max!} unit="%" errors={errors(declared.dim)} on={on} />
+          <Slider field={declared.blur} value={blur} min={range('blur').min!} max={range('blur').max!} unit="px" errors={errors(declared.blur)} on={on} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Appearance's background images: a card for each color scheme, side by side where they fit. */
+export function BackgroundBlock({ state, background, fields, on }: { state: EditorState; background: BackgroundView; fields: readonly FieldView[]; on: Handlers }) {
+  return (
+    <div class="settings-backgrounds">
+      {BACKGROUND_SCHEMES.map((scheme) => (
+        <BackgroundCard state={state} scheme={scheme} background={background[scheme]} fields={fields} on={on} />
+      ))}
     </div>
   );
 }

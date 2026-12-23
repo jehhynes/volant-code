@@ -4,10 +4,11 @@ import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import { Confirm } from '../../dialogs/confirm.js';
 import { ModalFrame } from '../../dialogs/modalFrame.js';
-import { declaredAt, getAt, type Field } from '../fields.js';
-import { Caption, Errors } from '../fieldRows.js';
+import { MenuButton, MenuRow } from '../../shell/menu.js';
+import { declaredAt, getAt, type Field, type FieldView } from '../fields.js';
+import { Caption, Errors, FieldRow } from '../fieldRows.js';
 import type { EditorState } from '../settingsModel.js';
-import type { Handlers } from '../settingsView.js';
+import type { Handlers, View } from '../settingsView.js';
 
 /** Each scheme's theme select, at `web.appearance.theme.<scheme>`. */
 export const THEME_SCHEME_FIELDS = Object.fromEntries(BACKGROUND_SCHEMES.map((scheme) => [scheme, declaredAt(THEME_FIELDS, 'web.appearance.theme', scheme)])) as Readonly<Record<BackgroundScheme, Field>>;
@@ -16,13 +17,12 @@ const builtIn = (scheme: BackgroundScheme): string => `2026 ${scheme === 'light'
 const ratio = (value: number): string => `${value.toFixed(1)}:1`;
 
 /**
- * Import VS Code theme…, opened from a scheme's select: from VS Code, a list of the themes found on the environment's computer (null while
+ * Import VS Code theme…, opened from the Theme card: from VS Code, a list of the themes found on the environment's computer (null while
  * read) to pick from and search; from a file, a path typed; `replace` once the themes folder has a file of the theme's ID, so Import asks
  * to replace it; then the theme imported and what it could not take.
  */
 export interface ThemeImport {
   kind: 'import';
-  scheme: BackgroundScheme;
   tab: 'vscode' | 'file';
   found: { themes: VsCodeThemeView[]; searched: string[] } | null;
   search: string;
@@ -276,9 +276,10 @@ function ThemeDetails({ theme, scheme }: { theme: ThemeView; scheme: BackgroundS
 
 /**
  * Appearance's theme select for one color scheme: 2026's first, then the bundled themes and the themes folder's of that scheme, with what the
- * chosen one sets and where it fails, and Copy to themes folder for a bundled one, after which the copy, of the same ID, is the one shown.
+ * chosen one sets and where it fails, and a ⋯ menu: Copy to themes folder for a bundled one, after which the copy, of the same ID, is the one shown, or
+ * Remove… for a themes folder file.
  */
-export function ThemeRow({ state, scheme, error, fieldErrors, on }: { state: EditorState; scheme: BackgroundScheme; error: string | null; fieldErrors: readonly string[]; on: Handlers }) {
+function ThemeRow({ state, scheme, error, fieldErrors, on }: { state: EditorState; scheme: BackgroundScheme; error: string | null; fieldErrors: readonly string[]; on: Handlers }) {
   const field = THEME_SCHEME_FIELDS[scheme];
   const id = `settings-theme-${scheme}`;
   const themes = state.config.themes ?? [];
@@ -309,19 +310,17 @@ export function ThemeRow({ state, scheme, error, fieldErrors, on }: { state: Edi
             </option>
           )}
         </select>
-        {shown?.preset === true ? (
-          <button type="button" class="dialog-button" data-action="theme-copy" aria-label={`Copy ${shown.label} to the themes folder`} onClick={() => on.copyTheme(scheme, shown.id)}>
-            Copy to themes folder
-          </button>
-        ) : null}
-        {shown !== null && !shown.preset && shown.path !== null ? (
-          <button type="button" class="dialog-button danger" data-action="theme-remove" aria-label={`Remove ${shown.label}…`} onClick={() => on.removeTheme(scheme, shown)}>
-            Remove…
-          </button>
-        ) : null}
-        <button type="button" class="dialog-button" data-action="theme-import" onClick={() => on.importTheme(scheme)}>
-          Import VS Code theme…
-        </button>
+        {shown === null ? null : (
+          <MenuButton as="span" look="icon" action={`theme-more-${scheme}`} name={`${field.label} actions`} title={`${field.label} actions`} icon="ellipsis" menu="">
+            {(close) =>
+              shown.preset ? (
+                <MenuRow action="theme-copy" icon="copy" label="Copy to themes folder" onClick={() => (close(true), on.copyTheme(scheme, shown.id))} />
+              ) : (
+                <MenuRow action="theme-remove" icon="trash" label="Remove…" onClick={() => (close(false), on.removeTheme(scheme, shown))} />
+              )
+            }
+          </MenuButton>
+        )}
       </div>
       <div class="settings-row-errors">
         {chosen !== '' && shown === null ? <p class="settings-field-error">No theme {chosen} is in {state.config.themesFolder} or among the bundled themes; {builtIn(scheme)} shows.</p> : null}
@@ -334,5 +333,25 @@ export function ThemeRow({ state, scheme, error, fieldErrors, on }: { state: Edi
         <Errors errors={fieldErrors} />
       </div>
     </div>
+  );
+}
+
+/** Appearance's Theme card: the color scheme, each scheme's theme, and Import VS Code theme…, whose theme goes to its own scheme's select. */
+export function ThemesBlock({ state, fields, view, on }: { state: EditorState; fields: readonly FieldView[]; view: View; on: Handlers }) {
+  const errors = (field: Field): readonly string[] => fields.find((shown) => shown.field.path === field.path)?.errors ?? [];
+
+  return (
+    <>
+      <FieldRow field={fields[0]!} view={view} on={on} />
+      {BACKGROUND_SCHEMES.map((scheme) => (
+        <ThemeRow state={state} scheme={scheme} error={view.themeError[scheme]} fieldErrors={errors(THEME_SCHEME_FIELDS[scheme])} on={on} />
+      ))}
+      <div class="settings-row">
+        <span class="settings-label">Use a theme from VS Code</span>
+        <button type="button" class="dialog-button" data-action="theme-import" onClick={() => on.importTheme()}>
+          Import VS Code theme…
+        </button>
+      </div>
+    </>
   );
 }

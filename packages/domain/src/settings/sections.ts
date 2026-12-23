@@ -157,7 +157,7 @@ export const APPEARANCE_FIELDS: readonly Field[] = [
 /** `web.appearance.theme.light` and `.dark`: the theme each color scheme shows by ID; empty for 2026's. */
 export const THEME_FIELDS: readonly Field[] = BACKGROUND_SCHEMES.map((scheme) => ({
   key: scheme,
-  label: 'Theme',
+  label: scheme === 'light' ? 'Light theme' : 'Dark theme',
   type: 'text',
   help: `The theme every device shows in the ${scheme} scheme: a bundled one, or a .css file in the themes folder beside settings.json, which you can edit; Reload shows an edit.`,
   default: '',

@@ -1,4 +1,3 @@
-import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import { clone, type Field as Declared, type Json, type JsonObject } from '@volant/shared/routes/settingsRoutes';
 import type { EditorState } from './settingsModel.js';
 
@@ -40,15 +39,14 @@ export interface Field {
 
 /**
  * A page section; an `advanced` one starts collapsed, showing its fields' labels beside its heading. A `block` section
- * holds what Settings draws besides fields: the paired devices, or where settings.json and the config folder are; a `background` block draws
- * the background image of its `scheme`. `errorPaths` are settings a block shows the errors of, such as a project's `managedBy`.
+ * holds what Settings draws besides fields: the paired devices, or where settings.json and the config folder are; a `themes` block draws the
+ * color scheme and each scheme's theme, a `background` block each scheme's image. `errorPaths` are settings a block shows the errors of, such as a project's `managedBy`.
  */
 export interface Section {
   heading: string;
   fields: readonly Field[];
   advanced?: boolean;
-  block?: 'devices' | 'links' | 'project-identity' | 'join' | 'environment' | 'updates' | 'file' | 'browser' | 'repos' | 'background' | 'harness' | 'harness-head' | 'plugins' | 'plugin-listing';
-  scheme?: BackgroundScheme;
+  block?: 'devices' | 'links' | 'project-identity' | 'join' | 'environment' | 'updates' | 'file' | 'browser' | 'repos' | 'themes' | 'background' | 'harness' | 'harness-head' | 'plugins' | 'plugin-listing';
   /** A `harness` block's harness. */
   harness?: string;
   /** A `project-identity` block's project. */
@@ -216,7 +214,6 @@ export interface SectionView {
   heading: string;
   advanced: boolean;
   block?: Section['block'];
-  scheme?: BackgroundScheme;
   project?: string;
   harness?: string;
   /** What a collapsed Advanced section holds, beside its heading. */

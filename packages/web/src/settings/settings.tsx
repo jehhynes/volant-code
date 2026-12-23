@@ -21,7 +21,7 @@ import { NO_REMOTE } from './pages/devices.js';
 import { NO_LINKS, pairedWith } from './pages/links.js';
 import type { PluginAddAction, PluginInstallAction, PluginRepositoryAddAction } from './pages/plugins.js';
 import { hasPluginPage, installedOf, listings } from './pages/plugins.js';
-import { THEME_SCHEME_FIELDS, type ThemeDialog, type ThemeDialogAction, type ThemeImport } from './pages/theme.js';
+import { THEME_SCHEME_FIELDS, type ThemeDialogAction, type ThemeImport } from './pages/theme.js';
 import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINK_TAKE_MESSAGES, LINK_TAKE_WORK, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
 import { applyPlaybookField, setPlaybook, withPlaybook, withPlaybookChoice } from './pages/playbooks.js';
@@ -592,11 +592,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   };
 
   /** A field's new input on the current page: its text, or a checkbox's checked state. */
-  /** Closes a theme dialog, the focus going back to the scheme's Import or theme select. */
-  const closeThemeDialog = (dialog: ThemeDialog): void => {
+  /** Closes the theme dialog, the focus going to a scheme's theme select, or with none to Import VS Code theme…. */
+  const closeThemeDialog = (scheme: BackgroundScheme | null): void => {
     view.themeDialog = null;
     draw();
-    focusLater(() => queryRoot.querySelector<HTMLElement>(`#settings-theme-${dialog.scheme}`));
+    focusLater(() => queryRoot.querySelector<HTMLElement>(scheme === null ? '[data-action="theme-import"]' : `#settings-theme-${scheme}`));
   };
 
   /** Import VS Code theme… and Remove…: each control's step, the import and removal answering into the dialog that asked. */
@@ -605,7 +605,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     if (dialog === null) return;
     if (action.kind === 'close') {
-      if (!dialog.busy) closeThemeDialog(dialog);
+      if (!dialog.busy) closeThemeDialog(dialog.kind === 'remove' ? dialog.scheme : null);
       return;
     }
 
@@ -625,13 +625,15 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       // A bundled theme of its ID shows in its place; else the scheme goes back to 2026, as Save keeps.
       if (!answer.value.bundled) edit(THEME_SCHEME_FIELDS[dialog.scheme], '');
-      closeThemeDialog(dialog);
+      closeThemeDialog(dialog.scheme);
       return;
     }
 
     if (action.kind === 'use' && dialog.result !== null) {
-      edit(THEME_SCHEME_FIELDS[dialog.result.theme.scheme ?? 'dark'], dialog.result.theme.id);
-      closeThemeDialog(dialog);
+      const scheme = dialog.result.theme.scheme ?? 'dark';
+
+      edit(THEME_SCHEME_FIELDS[scheme], dialog.result.theme.id);
+      closeThemeDialog(scheme);
       return;
     }
 
@@ -1851,8 +1853,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       });
     },
     removeBackground: (scheme) => void changeBackground(scheme, () => deps.background?.remove(scheme) ?? Promise.resolve(null)),
-    importTheme: (scheme) => {
-      const dialog: ThemeImport = { kind: 'import', scheme, tab: 'vscode', found: null, search: '', picked: null, path: '', busy: false, error: null, replace: false, result: null };
+    importTheme: () => {
+      const dialog: ThemeImport = { kind: 'import', tab: 'vscode', found: null, search: '', picked: null, path: '', busy: false, error: null, replace: false, result: null };
 
       view.themeDialog = dialog;
       draw();
