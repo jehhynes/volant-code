@@ -55,7 +55,7 @@ export interface CardRender {
   sending?: boolean;
   /** Why the last Send was refused; null for none. */
   error?: string | null;
-  /** The cards' mic (`CARD_MIC_OFF` for a card it does not take dictation for); null or left out where the browser has no speech recognition. */
+  /** The cards' mic (`CARD_MIC_OFF` for a card it does not take dictation for); null or left out where dictation is off or cannot run. */
   mic?: CardDictationState | null;
 }
 
@@ -212,7 +212,7 @@ function sizeComment(box: HTMLTextAreaElement): void {
 
 /**
  * A question's Comment field, which grows with its text from one row up to the composer's tallest, then scrolls; with the mic at its bottom right
- * where the browser has speech recognition and the card takes answers, and while it takes dictation, the words that may still change dimmed after
+ * where dictation can run and the card takes answers, and while it takes dictation, the words that may still change dimmed after
  * the text, as in the composer. The mic stops, its last words added, once the field shows another question, takes no answers or goes.
  */
 function CommentField({ card, slug, value, locked, mic }: { card: string; slug: string; value: string; locked: boolean; mic: CardDictationState | null }) {

@@ -6,7 +6,7 @@ import { startPage } from '../main.js';
 import { BACKOFF_MS, JITTER } from '../connection/connection.js';
 import { rendered } from './rendered.js';
 import { reply, session, scope, listRow, listGroup, pageForm, resizeTo, FakeSource, serverAnswer } from './pageFixtures.js';
-import { FakeRecognition } from './fakeRecognition.js';
+import { FakeDictation, importFakeDictation } from './fakeDictation.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page', () => {
@@ -31,7 +31,7 @@ describe('the page', () => {
 
       return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
 
     return { page, source: FakeSource.last! };
   };
@@ -56,7 +56,7 @@ describe('the page', () => {
 
     window.innerWidth = 375;
 
-    const paired = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, local: false, build: 'b1', reload });
+    const paired = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000, local: false, build: 'b1', reload });
     const phone = FakeSource.last!;
     const hello = async (key: string) => {
       FakeSource.last!.emit('hello', { key, groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
@@ -119,7 +119,7 @@ describe('the page', () => {
     });
     // An iPhone 14 on its side: 844 px wide, its screen 390 by 844.
     vi.stubGlobal('screen', { width: 390, height: 844 });
-    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+    FakeDictation.on = true;
     window.innerWidth = 844;
 
     const phone = start();
@@ -143,7 +143,7 @@ describe('the page', () => {
     await rendered();
     await flush();
     expect(root.classList.contains('listing')).toBe(true);
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
     // A swipe right over the conversation goes back too.
     root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
     await rendered();
@@ -509,7 +509,7 @@ it('steps back through history once for Back, select and Back in quick successio
       return { status: refused ? 404 : 200, ok: true, json: async () => (refused ? { error: 'That work item is gone.' } : serverAnswer(url, init)), text: async () => '' } as unknown as Response;
     });
     let refuse = false;
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
     const source = FakeSource.last!;
     const groups = [listGroup('progress', [listRow(1), listRow(2)])];
 
@@ -572,8 +572,8 @@ it('steps back through history once for Back, select and Back in quick successio
 it("stops dictation through Back's path when a phone's conversation is left by a swipe or the browser's back", async () => {
     history.replaceState(null, '', '#');
     window.innerWidth = 375;
-    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
-    onTestFinished(() => void vi.unstubAllGlobals());
+    FakeDictation.on = true;
+    onTestFinished(() => void (FakeDictation.on = false));
 
     const groups = [listGroup('progress', [listRow(1)])];
     const { page, source } = start();
@@ -585,7 +585,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
       await rendered();
       root.querySelector<HTMLElement>('.composer-mic button.mic')!.click();
       await rendered();
-      FakeRecognition.last!.listen();
+      FakeDictation.last!.listen();
     };
     const swipe = async (): Promise<void> => {
       const target = root.querySelector('#panel .timeline')!;
@@ -610,7 +610,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     await open();
     await swipe();
     expect(root.classList.contains('listing')).toBe(true);
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
 
     // The browser's back, as Android's back button gives it.
     await open();
@@ -621,8 +621,8 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     await popped;
     await rendered();
     await vi.waitFor(() => expect(root.classList.contains('listing')).toBe(true));
-    expect(FakeRecognition.last!.aborted).toBe(true);
-    expect(FakeRecognition.made.filter((one) => one.aborted)).toHaveLength(FakeRecognition.made.length);
+    expect(FakeDictation.last!.aborted).toBe(true);
+    expect(FakeDictation.made.filter((one) => one.aborted)).toHaveLength(FakeDictation.made.length);
     page.close();
   });
 
@@ -634,7 +634,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
 
       return { status: 200, ok: true, json: async () => (url.endsWith('/row-action') ? { done: true } : serverAnswer(url, init)), text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
     const source = FakeSource.last!;
     const deleteAction = { id: 'delete' as const, label: 'Delete', icon: 'trash', group: 'asking' as const, form: pageForm('Delete gh 1?', 'Delete', { danger: true }) };
     const rows = [listRow(1, { title: 'Fix it', actions: [deleteAction] }), listRow(2), listRow(3)];
@@ -808,7 +808,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
 
       return { status: url.endsWith('/select') ? 404 : 200, ok: !url.endsWith('/select'), json: async () => (url.endsWith('/select') ? { error: 'That work item is gone.' } : serverAnswer(url, init)), text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
 
     FakeSource.last!.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     await rendered();
@@ -864,7 +864,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
 
       return { status: refused ? 404 : 200, ok: !refused, json: async () => (refused ? { error: 'That work item is gone.' } : serverAnswer(url, init)), text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
     const source = FakeSource.last!;
     const groups = [listGroup('progress', [listRow(1), listRow(2)])];
     const composer = root.querySelector<HTMLElement>('#composer')!;

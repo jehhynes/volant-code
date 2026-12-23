@@ -4,7 +4,7 @@ import { timeline } from '../conversation/timelineModel.js';
 import { startPage } from '../main.js';
 import { countRenders, rendered } from './rendered.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, serverAnswer, questionsOf } from './pageFixtures.js';
-import { FakeRecognition } from './fakeRecognition.js';
+import { FakeDictation, importFakeDictation } from './fakeDictation.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('the page', () => {
@@ -29,7 +29,7 @@ describe('the page', () => {
 
       return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
 
     return { page, source: FakeSource.last! };
   };
@@ -50,9 +50,9 @@ describe('the page', () => {
 };
   /** Gives the page the browser's speech recognition, a fake a test drives. */
   const speech = (): void => {
-    FakeRecognition.made.length = 0;
-    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
-    onTestFinished(() => void vi.unstubAllGlobals());
+    FakeDictation.made.length = 0;
+    FakeDictation.on = true;
+    onTestFinished(() => void (FakeDictation.on = false));
   };
   /** Keeps work item 1's History tab open, on the Agent tab, so it is there to switch to. */
   const keepHistoryOpen = () =>
@@ -94,7 +94,7 @@ describe('the page', () => {
 
   it('draws a burst of events in one task once, after the task, and nothing for events before the page closed', async () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
     const source = FakeSource.last!;
     const replies = () => root.querySelectorAll('#panel .reply[data-id]').length;
     const renders = countRenders('Page');
@@ -311,7 +311,7 @@ describe('the page', () => {
     root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
     await rendered();
     expect([offTab(), root.classList.contains('dictating')]).toEqual([false, true]);
-    FakeRecognition.last!.listen();
+    FakeDictation.last!.listen();
     expect([offTab(), root.classList.contains('dictating')]).toEqual([false, true]);
     expect(mic().classList.contains('listening')).toBe(true);
     input.focus();
@@ -323,7 +323,7 @@ describe('the page', () => {
     // Stopped by its own button, it hides at once.
     mic().click();
     await rendered();
-    expect(FakeRecognition.last!.stopped).toBe(true);
+    expect(FakeDictation.last!.stopped).toBe(true);
     expect(offTab()).toBe(true);
     expect(document.activeElement).not.toBe(input);
 
@@ -334,8 +334,8 @@ describe('the page', () => {
     await rendered();
     root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
     await rendered();
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.end();
+    FakeDictation.last!.listen();
+    FakeDictation.last!.end();
     await rendered();
     expect(offTab()).toBe(true);
 
@@ -346,7 +346,7 @@ describe('the page', () => {
     await rendered();
     source.emit('session', { session: session({ state: 'ended', conversation: 'read-only', reason: 'Ended.' }) });
     await rendered();
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
     expect(root.classList.contains('dictating')).toBe(false);
 
     // The wide layout keeps the composer with the conversation, marking dictation for the maximized column.
@@ -361,7 +361,7 @@ describe('the page', () => {
     resizeTo(1024);
     await rendered();
     page.close();
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
   });
 
   it("brings the card the questions chip goes to into view once the Agent tab it shows is drawn, from another tab where dictation keeps the composer", async () => {
@@ -404,10 +404,10 @@ describe('the page', () => {
     await rendered();
     mic().click();
     await rendered();
-    FakeRecognition.last!.listen();
+    FakeDictation.last!.listen();
     source.emit('hello', { key: 'pk', groups: [], scope: { ...scope, scopeGen: 4, workItemId: 2, workItem: { ...scope.workItem!, workItemId: 2 } }, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
     await rendered();
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
     expect(root.classList.contains('dictating')).toBe(false);
     expect(mic().getAttribute('aria-pressed')).toBe('false');
 
@@ -418,7 +418,7 @@ describe('the page', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     await rendered();
     hidden.mockRestore();
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
     expect(mic().getAttribute('aria-pressed')).toBe('false');
     page.close();
   });
@@ -646,11 +646,11 @@ describe('the page', () => {
     await open();
     root.querySelector<HTMLElement>('.composer-mic button.mic')!.click();
     await rendered();
-    FakeRecognition.last!.listen();
+    FakeDictation.last!.listen();
     root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
     await rendered();
     await flush();
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
     expect(root.classList.contains('dictating')).toBe(false);
 
     // A wide page keeps the conversation beside the list: dictation goes on.
@@ -661,7 +661,7 @@ describe('the page', () => {
     root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
     await rendered();
     await flush();
-    expect(FakeRecognition.last!.aborted).toBe(false);
+    expect(FakeDictation.last!.aborted).toBe(false);
     window.innerWidth = width;
     page.close();
   });

@@ -12,6 +12,7 @@ import type { PluginServerPage } from '../console/heldSessions.js';
 import { call } from '../connection/call.js';
 import type { EnvironmentChoice } from '../connection/dialogEnvironment.js';
 import type { Environment } from '../connection/environment.js';
+import type { DictationProvider } from './dictationProvider.js';
 import type { PageEnvironments } from '../connection/environments.js';
 import type { Readable, Store } from '../shell/store.js';
 
@@ -66,6 +67,8 @@ export interface PluginPage {
   gauge?: { Strip: ComponentType; Line?: ComponentType<{ address: string }>; note?(address: string): VNode | undefined };
   /** A page in Server's navigation, after Server log: its entry's label, and the page for the environment Server's picker chose. */
   server?: { label: string; Page: ComponentType<{ address: string }> };
+  /** What turns speech into words for the page's mics, where the operator chose this plugin for them; its manifest says `"dictation": true`. */
+  dictation?: DictationProvider;
   /** Ends what `start` began, as the module stops. */
   stop?(): void;
 }
@@ -282,6 +285,12 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
       const one = loaded.get(id);
 
       return one === undefined ? null : one.error !== null ? { error: one.error } : one.page === null ? null : { page: one.page };
+    },
+    /** Plugin `id`'s dictation provider; null while it does not run here, failed, or gives none. */
+    dictation: (id: string): DictationProvider | null => {
+      const one = loaded.get(id);
+
+      return one === undefined || one.error !== null ? null : (one.page?.dictation ?? null);
     },
     /** Every started plugin's gauge, in the order the environment lists its plugins, or why one failed since. */
     gauges: (): Array<{ plugin: string; gauge: NonNullable<PluginPage['gauge']> } | { plugin: string; error: string }> =>

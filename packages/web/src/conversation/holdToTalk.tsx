@@ -11,8 +11,7 @@ import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
 import type { ComposerFeature } from './composerFeature.js';
-import { Dictation, restartsFor } from './dictation.js';
-import type { RecognitionClass } from './dictation.js';
+import { Dictation } from './dictation.js';
 import type { PressEnd } from './pageVoice.js';
 import { HOLD_LOST, holdLost, KEY_CANCEL_HINT, keyFree, keyHold, keyLostWhy, pressHold } from './pressHold.js';
 import type { KeyCalls } from './pressHold.js';
@@ -71,8 +70,6 @@ export interface HoldState {
 
 export interface HoldPorts {
   readonly store: Store;
-  /** The browser's speech recognition, null where it has none. */
-  readonly Recognition: RecognitionClass | null;
   /** The touch screen query (`TOUCH_QUERY`), null where the browser has no `matchMedia`. */
   readonly touch: Pick<MediaQueryList, 'matches' | 'addEventListener'> | null;
   /** The portrait query (`PORTRAIT_QUERY`), null where the browser has no `matchMedia`. */
@@ -98,7 +95,7 @@ export interface HoldOwners {
 const IDLE = { phase: 'idle', words: '', live: '', outside: false, key: false } as const;
 
 /** Adds the `holdToTalk` slice and gives the button the page's tree draws, with why a view covers the work item, if one does. */
-export function holdToTalk({ store, Recognition, touch, portrait, signal }: HoldPorts, { settings, session, composer, layout, connection, conversation, away }: HoldOwners) {
+export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { settings, session, composer, layout, connection, conversation, away }: HoldOwners) {
   const slice = store.own<'holdToTalk', HoldState>('holdToTalk', { touch: touch?.matches === true, portrait: portrait?.matches === true, mic: 'off', boxHeld: false, ...IDLE });
   const voice = composer.voice;
   const set = (change: Partial<HoldState>): void => slice.set({ ...slice.get(), ...change });
@@ -107,7 +104,7 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
    * them unsent; null while idle.
    */
   let target: { workItemId: string; sessionId: string } | null = null;
-  /** Whether the recognition has not ended yet, and why it stopped when the operator did not ask, until its end is handled. */
+  /** Whether the dictation has not ended yet, and why it stopped when the operator did not ask, until its end is handled. */
   let running = false;
   let said: string | null = null;
   /** Why another work item opening keeps the button from a hold, as the page's tree last drew it; null with none. */
@@ -161,7 +158,7 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
     }
   };
   /**
-   * Sends the words heard, once the recognition has ended, to the work item and session the hold started in, while the button is still
+   * Sends the words heard, once the dictation has ended, to the work item and session the hold started in, while the button is still
    * available there; otherwise they go below that work item's draft. The next hold waits for the send's answer, so two holds with the same
    * words are two messages, not one send tried again.
    */
@@ -192,7 +189,8 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
     conversation.toEnd();
     void composer.sendWords(to.workItemId, to.sessionId, words).finally(() => slice.get().phase === 'sending' && set(IDLE));
   };
-  const dictation = new Dictation(Recognition, {
+  const dictation = new Dictation({
+    provider: voice.provider,
     lang: () => navigator.language,
     interim: (words) => set({ live: words }),
     final: (words) => set({ words: slice.get().words === '' ? words : `${slice.get().words} ${words}` }),
@@ -201,10 +199,10 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
     failed: (error) => {
       said = error;
     },
-    unheard: (message) => showToast(message),
+    notice: (message) => showToast(message),
     problem: (problem, trace) => voice.problem('hold', problem, trace),
-    // A recognition that failed sends nothing and puts its words below the draft, with why; one the browser ended while held keeps them for the
-    // release, and says why it stopped listening.
+    // A dictation that failed sends nothing and puts its words below the draft, with why; one that paused by itself while held keeps them for
+    // the release, and says why it stopped listening. A stuck mic's words may be cut short, so its end is a failure's.
     ended: (end) => {
       const why = said;
       const { phase, words } = slice.get();
@@ -218,8 +216,7 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
         return;
       }
 
-      // A stuck mic's end comes from no recognition, so its words may be cut short: they go below the draft, as a failure's.
-      if (end.cause.startsWith('error:') || end.cause === 'start-failed' || end.cause === 'stuck') {
+      if (end.reason === 'failed') {
         const error = why ?? 'Dictation stopped.';
 
         reset();
@@ -230,9 +227,6 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
         showToast(why);
       }
     },
-    continued: (end) => voice.report('hold', end),
-    restarts: restartsFor(navigator.userAgent, typeof window.matchMedia !== 'function' || window.matchMedia('(any-pointer: fine)').matches),
-    microphone: voice.microphone,
   });
   /** Another of the page's mics started: the hold ends, its words below the draft. */
   const yieldMic = (): void => lose('other-mic', (heard) => holdLost(HOLD_LOST.otherMic, heard), true);
@@ -246,7 +240,7 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
   const composerShows = (): boolean => !layout.listing() && !composer.hidden();
   /** Whether a work item is in view: not the phone's list, nor Settings, Server or a pool ticket in its place. */
   const viewing = (): boolean => !layout.listing() && session.scope()?.workItemId != null && !away();
-  /** Whether a hold can go to a work item: speech recognition, a work item in view, and the composer hidden. */
+  /** Whether a hold can go to a work item: a provider that can dictate here, a work item in view, and the composer hidden. */
   const holdable = (): boolean => dictation.supported && viewing() && !composerShows();
   /** Whether the button shows for a hold of its own: the setting on and a touch screen, where a hold can go to a work item. */
   /** Whether the setting is on with a touch screen, whether the button shows now or not: the page then shows its toast as on a phone (toast.css). */

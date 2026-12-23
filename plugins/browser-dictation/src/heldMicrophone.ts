@@ -3,7 +3,7 @@
 // hears every time. The first mic tap opens the stream, and its dictation starts once the stream is live; the stream is released after
 // `HELD_IDLE_MS` without dictation or when the page is hidden, and the next tap opens it again. A new recognition soon after one ended still often
 // hears nothing, so dictations share one recognition (sharedRecognition.ts) that runs as long as the stream is held.
-import type { RecognitionClass } from './dictation.js';
+import type { RecognitionClass } from './recognition.js';
 import { type SharedRecognition, sharedRecognition } from './sharedRecognition.js';
 
 /** How long the stream stays open after a dictation ends without another starting. */

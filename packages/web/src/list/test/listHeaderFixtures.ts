@@ -4,6 +4,7 @@ import { startPage } from '../../main.js';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
 import { rendered } from '../../test/rendered.js';
 import { GITHUB_ICON, HARNESSES, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
+import { importFakeDictation, withFakeDictation } from '../../test/fakeDictation.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 export class FakeSource {
@@ -20,7 +21,7 @@ export class FakeSource {
 
   emit(type: string, data: unknown): void {
     for (const listener of this.listeners.get(type) ?? []) {
-      listener({ data: JSON.stringify({ type, ...(data as object) }) });
+      listener({ data: JSON.stringify({ type, ...(withFakeDictation(type, data) as object) }) });
     }
   }
 
@@ -66,7 +67,7 @@ export const orphans = notice('orphans:1', { text: '1 open session without a wor
 
       return { status: answer.status, ok: answer.status === 200, json: async () => answer.body, text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, reload: () => void reloads++, ...(local === undefined ? {} : { local }) });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000, reload: () => void reloads++, ...(local === undefined ? {} : { local }) });
 
     return { page, source: FakeSource.last! };
   };

@@ -1,20 +1,20 @@
 /**
  * The mic button and the live words, drawn by the web page in the composer and in a question card's Comment field: the button starts and stops
- * the browser's speech recognition, which puts what you say into the box, and the words still being heard show dimmed after its text.
+ * dictation, which puts what you say into the box, and the words still being heard show dimmed after its text.
  */
 import type { RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { HOLD_KEEP, KEY_CANCEL_HINT } from './pressHold.js';
 import type { PressHandlers } from './pressHold.js';
 
-/** The mic's state: off, starting until the browser listens, or listening. */
+/** The mic's state: off, starting until dictation listens, or listening. */
 export type MicState = 'off' | 'starting' | 'listening';
 
 /** What a hold of the composer's mic does, which its tooltips end with. */
 const HOLD_TIP = 'Hold to talk and send the box on release; slide away to keep the words without sending.';
 /** The composer's mic's tooltip while it is off. */
 export const MIC_OFF_TIP = `Tap to start dictation: what you say goes into the box, and you send it. ${HOLD_TIP}`;
-/** A mic button's tooltip from the click until the browser listens. */
+/** A mic button's tooltip from the click until dictation listens. */
 export const MIC_STARTING_TIP = 'Starting the microphone… Click to stop dictation.';
 /** The composer's mic's tooltip while it listens. */
 export const MIC_LISTENING_TIP = `Volant Code is taking dictation into the box. Tap to stop dictation. ${HOLD_TIP}`;

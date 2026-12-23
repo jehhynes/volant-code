@@ -9,6 +9,7 @@ function viewSettings(web: WebSettings, images: Readonly<Record<BackgroundScheme
     focusMode: web.focusMode,
     messageTimes: web.messageTimes,
     iframeBrowser: web.iframeBrowser,
+    dictation: web.dictation,
     holdToTalk: web.holdToTalk,
     holdToTalkKey: web.holdToTalkKey,
     scheme: web.appearance.scheme,

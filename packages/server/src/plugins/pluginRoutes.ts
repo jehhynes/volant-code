@@ -65,11 +65,11 @@ export function pluginFailure(set: PluginSet, host: Pick<PluginHost, 'error'>, i
   return host.error(id);
 }
 
-/** What a plugin adds, in words: its module's source kinds, or its server module while that is not imported, its page module and its app. */
+/** What a plugin adds, in words: its module's source kinds, or its server module while that is not imported, its page module, its app and dictation. */
 function addsOf(manifest: PluginManifest | null, module: PluginModule | null): string[] {
   const kinds = module !== null ? (module.sources ?? []).map((source) => `Source kind ${source.label}`) : manifest?.server === undefined ? [] : [`Server module ${manifest.server}`];
 
-  return [...kinds, ...(manifest?.page === undefined ? [] : [`Page module ${manifest.page}`]), ...(manifest?.app === undefined ? [] : ['App'])];
+  return [...kinds, ...(manifest?.page === undefined ? [] : [`Page module ${manifest.page}`]), ...(manifest?.app === undefined ? [] : ['App']), ...(manifest?.dictation === true ? ['Dictation'] : [])];
 }
 
 /** What Settings › Plugins shows of a pinned plugin's release: the one installed here, else the pin. */
@@ -97,11 +97,11 @@ function releaseInfo({ pin, installed, source, development, changed }: NonNullab
   };
 }
 
-/** A manifest's description and icon (its own, else its app's), which a plugin's card shows. */
-const cardOf = (manifest: PluginManifest | null): Pick<PluginInfo, 'description' | 'icon'> => {
+/** A manifest's description and icon (its own, else its app's), which a plugin's card shows, and whether it dictates. */
+const cardOf = (manifest: PluginManifest | null): Pick<PluginInfo, 'description' | 'icon' | 'dictation'> => {
   const icon = manifest?.icon ?? manifest?.app?.icon;
 
-  return { ...(manifest?.description === undefined ? {} : { description: manifest.description }), ...(icon === undefined ? {} : { icon }) };
+  return { ...(manifest?.description === undefined ? {} : { description: manifest.description }), ...(icon === undefined ? {} : { icon }), ...(manifest?.dictation === true ? { dictation: true } : {}) };
 };
 
 /** A plugin as Settings › Plugins would list it from its manifest read as data, nothing imported, with `warnings` as its problem. */

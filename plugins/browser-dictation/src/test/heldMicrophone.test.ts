@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { heldMicrophone } from '../heldMicrophone.js';
 import type { HeldStream } from '../heldMicrophone.js';
-import { FakeRecognition } from '../../test/fakeRecognition.js';
+import { FakeRecognition } from './fakeRecognition.js';
 
 const IDLE_MS = 60_000;
 

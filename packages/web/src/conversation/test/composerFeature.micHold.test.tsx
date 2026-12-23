@@ -3,10 +3,10 @@ import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { failureOf } from '../../connection/request.js';
 import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
-import { FakeRecognition } from '../../test/fakeRecognition.js';
+import { FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature, HOLD_OFFLINE } from '../composerFeature.js';
-import { MicGroup, STOP_WAIT_MS } from '../dictation.js';
+import { MicGroup } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
 import type { PressEnd } from '../pageVoice.js';
 import { HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
@@ -31,7 +31,7 @@ interface Shown {
  * the conversation's place while `cover` names its owner.
  */
 function start({ taps = false, hang = false }: { taps?: boolean; hang?: boolean } = {}) {
-  (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+  FakeDictation.on = true;
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
   const host = document.createElement('div');
@@ -67,7 +67,7 @@ function start({ taps = false, hang = false }: { taps?: boolean; hang?: boolean 
         newOp: () => `op-${++ops}`,
       },
       signal: closing.signal,
-      voice: { mics: new MicGroup(), microphone: null, report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }), problem: (mic: string, problem: string, trace: string) => void problems.push({ mic, problem, trace }) },
+      voice: { provider: () => fakeDictation, subscribe: () => () => {}, mics: new MicGroup(), report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }), problem: (mic: string, problem: string, trace: string) => void problems.push({ mic, problem, trace }) },
       // With `taps`, the mic's box is x 0 to 40 and Send's x 100 to 140, both y 0 to 40; without, neither has a box, so no tap is watched.
       taps: {
         box: (element) => {
@@ -155,8 +155,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   localStorage.clear();
-  delete (window as { SpeechRecognition?: unknown }).SpeechRecognition;
-  FakeRecognition.made = [];
+  FakeDictation.on = false;
+  FakeDictation.made = [];
 });
 
 describe("the composer's mic, tapped or held", () => {
@@ -172,25 +172,25 @@ describe("the composer's mic, tapped or held", () => {
     const { mic, pointer, click, sends, line, close } = start();
 
     pointer('pointerdown');
-    expect(FakeRecognition.last!.started).toBe(true);
+    expect(FakeDictation.last!.started).toBe(true);
     pointer('pointerup');
     click(1);
-    FakeRecognition.last!.listen();
+    FakeDictation.last!.listen();
     vi.advanceTimersByTime(HOLD_PRESS_MS);
     await flush();
-    expect([mic().className, mic().getAttribute('aria-pressed'), line(), FakeRecognition.last!.stopped, FakeRecognition.made.length]).toEqual(['mic listening', 'true', null, false, 1]);
+    expect([mic().className, mic().getAttribute('aria-pressed'), line(), FakeDictation.last!.stopped, FakeDictation.made.length]).toEqual(['mic listening', 'true', null, false, 1]);
 
     pointer('pointerdown');
     pointer('pointerup');
     click(1);
     await flush();
-    expect([FakeRecognition.last!.stopped, FakeRecognition.made.length, sends]).toEqual([true, 1, []]);
-    FakeRecognition.last!.end();
+    expect([FakeDictation.last!.stopped, FakeDictation.made.length, sends]).toEqual([true, 1, []]);
+    FakeDictation.last!.end();
     await flush();
 
     // Enter or Space on the focused mic.
     click(0);
-    expect(FakeRecognition.made.length).toBe(2);
+    expect(FakeDictation.made.length).toBe(2);
     close();
   });
 
@@ -199,14 +199,14 @@ describe("the composer's mic, tapped or held", () => {
 
     type('draft');
     hold();
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['fix the', true], ['login', false]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['fix the', true], ['login', false]);
     await flush();
     expect([mic().className, line(), box.value]).toEqual(['mic listening held', null, 'draft fix the']);
     pointer('pointerup');
     await flush();
     expect(sends.map((one) => [one['text'], one['dictated']])).toEqual([['draft fix the login', true]]);
-    expect([box.value, FakeRecognition.last!.aborted, mic().className, line()]).toEqual(['', true, 'mic off', null]);
+    expect([box.value, FakeDictation.last!.aborted, mic().className, line()]).toEqual(['', true, 'mic off', null]);
     close();
   });
 
@@ -221,28 +221,13 @@ describe("the composer's mic, tapped or held", () => {
 
     // The final words come after the stop, before the end.
     await tap();
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['hello wor', false]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['hello wor', false]);
     await tap();
-    FakeRecognition.last!.hear(['hello world', true]);
-    FakeRecognition.last!.end();
+    FakeDictation.last!.hear(['hello world', true]);
+    FakeDictation.last!.end();
     await flush();
     expect([box.value, composer.get().live]).toEqual(['hello world', '']);
-
-    // No end within the stop wait: the words still changing are added as they are; what comes after changes nothing.
-    await tap();
-    const late = FakeRecognition.last!;
-
-    late.listen();
-    late.hear(['one two', false]);
-    await tap();
-    vi.advanceTimersByTime(STOP_WAIT_MS);
-    await flush();
-    expect([box.value, composer.get().live]).toEqual(['hello world one two', '']);
-    late.hear(['one two', true]);
-    late.fail('aborted');
-    await flush();
-    expect([box.value, composer.get().live]).toEqual(['hello world one two', '']);
     close();
   });
 
@@ -250,8 +235,8 @@ describe("the composer's mic, tapped or held", () => {
     const { mic, hold, pointer, click, box, sends, reports, problems, close } = start();
 
     hold();
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['fix the', true], ['login', false]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['fix the', true], ['login', false]);
     await flush();
     // No pointerup: the browser lost the release. Before the fix every later press of the mic did nothing. A second finger changes nothing.
     pointer('pointerdown', 0, 0, undefined, false);
@@ -264,7 +249,7 @@ describe("the composer's mic, tapped or held", () => {
     expect(sends).toEqual([]);
     expect(reports.map(({ cause }) => cause)).toEqual(['pointer-lost']);
     expect(box.value).toBe('fix the login');
-    expect([FakeRecognition.made.length, FakeRecognition.last!.started, FakeRecognition.last!.stopped, mic().className]).toEqual([2, true, false, 'mic starting']);
+    expect([FakeDictation.made.length, FakeDictation.last!.started, FakeDictation.last!.stopped, mic().className]).toEqual([2, true, false, 'mic starting']);
     close();
   });
 
@@ -282,11 +267,11 @@ describe("the composer's mic, tapped or held", () => {
     cover('new:p');
     await flush();
     hold();
-    FakeRecognition.last!.listen();
+    FakeDictation.last!.listen();
     await flush();
     pointer('pointerup');
     await flush();
-    expect([sent, FakeRecognition.last!.aborted || FakeRecognition.last!.stopped]).toEqual([[], true]);
+    expect([sent, FakeDictation.last!.aborted || FakeDictation.last!.stopped]).toEqual([[], true]);
     close();
   });
 
@@ -295,7 +280,7 @@ describe("the composer's mic, tapped or held", () => {
 
     type('draft');
     hold(0, 0, 0);
-    FakeRecognition.last!.hear(['scratch that', true], ['too', false]);
+    FakeDictation.last!.hear(['scratch that', true], ['too', false]);
     pointer('pointermove', 100, 100);
     await flush();
     expect([mic().className, line()]).toEqual(['mic listening cancel', HOLD_KEEP]);
@@ -308,7 +293,7 @@ describe("the composer's mic, tapped or held", () => {
     pointer('pointermove', 100, 100);
     pointer('pointerup', 100, 100, 500);
     await flush();
-    expect([box.value, sends, FakeRecognition.last!.aborted, line(), mic().className]).toEqual(['draft scratch that too', [], true, null, 'mic off']);
+    expect([box.value, sends, FakeDictation.last!.aborted, line(), mic().className]).toEqual(['draft scratch that too', [], true, null, 'mic off']);
     expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('draft scratch that too');
     expect(reports).toEqual([{ mic: 'hold', cause: 'cancel', press: { ms: 500, movedPx: Math.hypot(100, 100), offPx: Math.hypot(100, 100) } }]);
     close();
@@ -318,17 +303,17 @@ describe("the composer's mic, tapped or held", () => {
     const { mic, hold, pointer, click, box, sends, line, close } = start();
 
     click(0);
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['first part', true]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['first part', true]);
     hold();
     await flush();
     expect([mic().className, line()]).toEqual(['mic listening held', null]);
     pointer('pointermove', 100, 100);
     pointer('pointerup', 100, 100);
     await flush();
-    expect([sends, box.value, mic().className, line(), FakeRecognition.last!.stopped, FakeRecognition.last!.aborted]).toEqual([[], 'first part', 'mic listening', null, false, false]);
+    expect([sends, box.value, mic().className, line(), FakeDictation.last!.stopped, FakeDictation.last!.aborted]).toEqual([[], 'first part', 'mic listening', null, false, false]);
 
-    FakeRecognition.last!.heardFrom(1, ['first part', true], ['and the rest', true]);
+    FakeDictation.last!.hear(['first part', true], ['and the rest', true]);
     hold();
     pointer('pointerup');
     await flush();
@@ -341,8 +326,8 @@ describe("the composer's mic, tapped or held", () => {
     const { mic, hold, pointer, sends, close } = start();
 
     hold();
-    FakeRecognition.last!.hear(['open the logs', true]);
-    FakeRecognition.last!.end();
+    FakeDictation.last!.hear(['open the logs', true]);
+    FakeDictation.last!.end();
     await flush();
     expect(mic().className).toBe('mic off held');
     pointer('pointerup');
@@ -355,13 +340,13 @@ describe("the composer's mic, tapped or held", () => {
     const { mic, hold, pointer, box, sends, error, line, close } = start();
 
     hold();
-    FakeRecognition.last!.hear(['keep this', true], ['too', false]);
-    FakeRecognition.last!.fail('network');
+    FakeDictation.last!.hear(['keep this', true], ['too', false]);
+    FakeDictation.last!.fail('network');
     await flush();
-    expect([box.value, error(), mic().className, line()]).toEqual(['keep this too', 'Dictation stopped: the browser could not reach its speech service.', 'mic off', null]);
+    expect([box.value, error(), mic().className, line()]).toEqual(['keep this too', 'Dictation stopped: the speech service was lost.', 'mic off', null]);
     pointer('pointerup');
     await flush();
-    expect([sends, FakeRecognition.made.length]).toEqual([[], 1]);
+    expect([sends, FakeDictation.made.length]).toEqual([[], 1]);
     close();
   });
 
@@ -370,10 +355,10 @@ describe("the composer's mic, tapped or held", () => {
 
     pointer('pointerdown');
     vi.advanceTimersByTime(HOLD_PRESS_MS);
-    FakeRecognition.last!.hear(['and more', false]);
+    FakeDictation.last!.hear(['and more', false]);
     pointer('pointercancel');
     await flush();
-    expect([box.value, error(), sends, FakeRecognition.last!.aborted]).toEqual(['and more', holdLost(HOLD_LOST.touch, false), [], true]);
+    expect([box.value, error(), sends, FakeDictation.last!.aborted]).toEqual(['and more', holdLost(HOLD_LOST.touch, false), [], true]);
     close();
   });
 
@@ -383,15 +368,15 @@ describe("the composer's mic, tapped or held", () => {
     pointer('pointerdown');
     pointer('pointercancel');
     vi.advanceTimersByTime(HOLD_PRESS_MS);
-    FakeRecognition.last!.listen();
+    FakeDictation.last!.listen();
     await flush();
-    expect([mic().className, error(), sends, reports, FakeRecognition.last!.aborted || FakeRecognition.last!.stopped]).toEqual(['mic listening', null, [], [], false]);
+    expect([mic().className, error(), sends, reports, FakeDictation.last!.aborted || FakeDictation.last!.stopped]).toEqual(['mic listening', null, [], [], false]);
 
     // The next tap turns it off.
     pointer('pointerdown');
     pointer('pointerup');
     await flush();
-    expect(FakeRecognition.last!.stopped).toBe(true);
+    expect(FakeDictation.last!.stopped).toBe(true);
     close();
   });
 
@@ -399,7 +384,7 @@ describe("the composer's mic, tapped or held", () => {
     const { hold, pointer, show, box, sends, error, close } = start();
 
     hold();
-    FakeRecognition.last!.hear(['while offline', true]);
+    FakeDictation.last!.hear(['while offline', true]);
     show({ connected: false });
     pointer('pointerup');
     await flush();
@@ -411,7 +396,7 @@ describe("the composer's mic, tapped or held", () => {
     const { mic, pointer, box, sends, line, close } = start();
 
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['never mind', true]);
+    FakeDictation.last!.hear(['never mind', true]);
     pointer('pointermove', 100, 100);
     vi.advanceTimersByTime(HOLD_PRESS_MS);
     await flush();
@@ -426,7 +411,7 @@ describe("the composer's mic, tapped or held", () => {
     const { hold, pointer, show, box, sends, error, close } = start();
 
     hold();
-    FakeRecognition.last!.hear(['for the first session', true]);
+    FakeDictation.last!.hear(['for the first session', true]);
     show({ session: session({ id: 's2' }) });
     pointer('pointerup');
     await flush();
@@ -438,7 +423,7 @@ describe("the composer's mic, tapped or held", () => {
     const { hold, pointer, show, box, sends, error, close } = start();
 
     hold();
-    FakeRecognition.last!.hear(['still changing', false]);
+    FakeDictation.last!.hear(['still changing', false]);
     show({ connected: false });
     pointer('pointerup');
     await flush();
@@ -450,7 +435,7 @@ describe("the composer's mic, tapped or held", () => {
     const { hold, show, reports, close } = start();
 
     hold();
-    FakeRecognition.last!.hear(['words', false]);
+    FakeDictation.last!.hear(['words', false]);
     show({ session: session({ conversation: 'none' }) });
     await flush();
     expect(reports.map((one) => [one.mic, one.cause])).toEqual([['hold', 'no-messages']]);
@@ -461,8 +446,8 @@ describe("the composer's mic, tapped or held", () => {
     const { hold, pointer, show, box, sends, close } = start();
 
     hold();
-    FakeRecognition.last!.hear(['first', true]);
-    FakeRecognition.last!.end();
+    FakeDictation.last!.hear(['first', true]);
+    FakeDictation.last!.end();
     show({ session: session({ conversation: 'none' }) });
     await flush();
     expect([document.querySelector('button.mic'), box.value]).toEqual([null, '']);
@@ -471,7 +456,7 @@ describe("the composer's mic, tapped or held", () => {
     await flush();
     expect(box.value).toBe('first');
     hold();
-    FakeRecognition.last!.hear(['second', true]);
+    FakeDictation.last!.hear(['second', true]);
     pointer('pointerup');
     await flush();
     expect(sends.map((one) => one['text'])).toEqual(['first second']);
@@ -522,7 +507,7 @@ describe('a composer tap that did nothing', () => {
       pointer('pointerdown', 20, 20);
       pointer('pointerup', 20, 20);
       click(1);
-      FakeRecognition.last!.listen();
+      FakeDictation.last!.listen();
       await flush();
       vi.advanceTimersByTime(TAP_WAIT_MS);
     }
@@ -539,15 +524,15 @@ describe('a composer tap that did nothing', () => {
     const { click, hold, pointer, show, type, tapSend, sends, problems, close } = start({ taps: true });
 
     click(0);
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['first part', true]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['first part', true]);
     hold(20, 20);
     window.dispatchEvent(new Event('blur'));
     await flush();
     vi.advanceTimersByTime(TAP_WAIT_MS);
 
     click(0);
-    FakeRecognition.last!.listen();
+    FakeDictation.last!.listen();
     hold(20, 20);
     pointer('pointermove', 100, 100);
     pointer('pointerup', 100, 100);

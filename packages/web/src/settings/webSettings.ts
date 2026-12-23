@@ -1,6 +1,6 @@
 // The web settings slice: the settings the server sends the page in its `hello` and each `settings` event,
-// Focus mode (`web.focusMode`), Show message times and notes (`web.messageTimes`), embedded link tabs (`web.iframeBrowser`) and
-// Hold to talk (`web.holdToTalk`) and its key (`web.holdToTalkKey`), the color scheme (`web.appearance.scheme`) and each color scheme's background image (`web.background.<scheme>`
+// Focus mode (`web.focusMode`), Show message times and notes (`web.messageTimes`), embedded link tabs (`web.iframeBrowser`), the
+// dictation plugin (`web.dictation`), Hold to talk (`web.holdToTalk`) and its key (`web.holdToTalkKey`), the color scheme (`web.appearance.scheme`) and each color scheme's background image (`web.background.<scheme>`
 // and the image's version), and the themes' stylesheet (`web.appearance.theme`). Only this module writes it.
 import type { PageBackgrounds, PageEvent } from '@volant/shared/routes/pageEvents';
 import type { PageAppearance } from '@volant/shared/routes/themeRoutes';
@@ -12,6 +12,8 @@ export interface WebSettings {
   readonly focusMode: boolean;
   readonly messageTimes: boolean;
   readonly iframeBrowser: boolean;
+  /** The dictation plugin's ID, or `off`; null until the server names it. */
+  readonly dictation: string | null;
   readonly holdToTalk: boolean;
   /** The key held to talk, such as `Ctrl+Space`. */
   readonly holdToTalkKey: string;
@@ -25,7 +27,7 @@ export interface WebSettings {
 
 /** Adds the web settings slice to the store and gives its selectors and the page's writes from its stream. */
 export function webSettings(store: Store) {
-  const slice = store.own<'webSettings', WebSettings>('webSettings', { focusMode: true, messageTimes: false, iframeBrowser: false, holdToTalk: false, holdToTalkKey: DEFAULT_HOLD_KEY, scheme: null, background: null, appearance: null });
+  const slice = store.own<'webSettings', WebSettings>('webSettings', { focusMode: true, messageTimes: false, iframeBrowser: false, dictation: null, holdToTalk: false, holdToTalkKey: DEFAULT_HOLD_KEY, scheme: null, background: null, appearance: null });
 
   return {
     // ---- Selectors ----
@@ -34,6 +36,8 @@ export function webSettings(store: Store) {
     subscribe: slice.subscribe,
     /** Whether embedded link tabs are enabled. */
     iframeBrowser: (): boolean => slice.get().iframeBrowser,
+    /** The dictation plugin's ID, or `off`; null before the server named it. */
+    dictation: (): string | null => slice.get().dictation,
     /** Whether the hold-to-talk button is on. */
     holdToTalk: (): boolean => slice.get().holdToTalk,
     /** The key held to talk. */
@@ -55,6 +59,7 @@ export function webSettings(store: Store) {
           focusMode: event.settings?.focusMode ?? now.focusMode,
           messageTimes: event.settings?.messageTimes ?? now.messageTimes,
           iframeBrowser: event.settings?.iframeBrowser === true,
+          dictation: event.settings?.dictation ?? now.dictation,
           holdToTalk: event.settings?.holdToTalk === true,
           holdToTalkKey: event.settings?.holdToTalkKey ?? now.holdToTalkKey,
           scheme: event.settings?.scheme ?? now.scheme,
@@ -66,6 +71,7 @@ export function webSettings(store: Store) {
           focusMode: event.settings?.focusMode !== false,
           messageTimes: event.settings?.messageTimes === true,
           iframeBrowser: event.settings?.iframeBrowser === true,
+          dictation: event.settings?.dictation ?? null,
           holdToTalk: event.settings?.holdToTalk === true,
           holdToTalkKey: event.settings?.holdToTalkKey ?? DEFAULT_HOLD_KEY,
           scheme: event.settings?.scheme ?? 'system',

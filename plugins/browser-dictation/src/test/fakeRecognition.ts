@@ -1,5 +1,5 @@
-// A fake for the browser's speech recognition (dictation.ts), which a test drives: it listens, hears words, fails and ends on command.
-import type { Recognition, RecognitionResults } from '../conversation/dictation.js';
+// A fake for the browser's speech recognition (recognition.ts), which a test drives: it listens, hears words, fails and ends on command.
+import type { Recognition, RecognitionResults } from '../recognition.js';
 
 export class FakeRecognition implements Recognition {
   static made: FakeRecognition[] = [];

@@ -225,7 +225,7 @@ export const includedRefusal = (id: string): string => `Volant Code includes a p
 export const MANIFEST = 'volant-plugin.json';
 
 /** The manifest's keys this Volant Code reads; a plugin written for a later one may hold others, which are warned of. */
-const MANIFEST_KEYS: readonly string[] = ['id', 'name', 'version', 'description', 'icon', 'server', 'page', 'fields', 'app', 'defaultOn'];
+const MANIFEST_KEYS: readonly string[] = ['id', 'name', 'version', 'description', 'icon', 'server', 'page', 'fields', 'app', 'dictation', 'defaultOn'];
 
 /** The keys earlier Volant Codes read and this one ignores, which a plugin should drop rather than wait for an update. */
 const DROPPED_KEYS: readonly string[] = ['protocol', 'ui', 'routes'];
@@ -276,6 +276,10 @@ export function parseManifest(value: unknown, folder: string): Result<PluginMani
 
   if (manifest.defaultOn !== undefined && typeof manifest.defaultOn !== 'boolean') {
     return { error: `${MANIFEST}'s defaultOn must be true or false.` };
+  }
+
+  if (manifest.dictation !== undefined && (typeof manifest.dictation !== 'boolean' || (manifest.dictation && manifest.page === undefined))) {
+    return { error: `${MANIFEST}'s dictation must be true or false, and needs the page module that dictates.` };
   }
 
   const app = manifest.app;

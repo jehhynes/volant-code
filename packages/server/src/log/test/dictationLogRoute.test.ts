@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { DICTATION_END, DICTATION_PROBLEM, MIC_RELEASED, PAGE_ERROR } from '@volant/shared/routes/logRoutes';
+import { DICTATION_END, DICTATION_PROBLEM, PAGE_ERROR } from '@volant/shared/routes/logRoutes';
 import type { DictationEndLine } from '@volant/shared/routes/logRoutes';
 import { declared } from '../../routes/test/declared.js';
 import { DICTATION_LINES, DICTATION_WINDOW_MS, dictationLogRoutes, PAGE_ERROR_LINES } from '../dictationLogRoute.js';
 
 const line: DictationEndLine = {
   mic: 'composer',
+  plugin: 'browser-dictation',
+  reason: 'failed',
   cause: 'error:network',
   ms: 61_250,
   sinceResultMs: 820,
-  results: 14,
+  finals: 14,
   browser: 'Google Chrome 131 mobile',
   online: true,
   visible: true,
@@ -23,15 +25,14 @@ function start() {
   const logged: string[] = [];
   const levels: string[] = [];
   const clock = { at: 1_000 };
-  const [route, released, errored, problemRoute] = dictationLogRoutes((one, level = 'info') => void (logged.push(one), levels.push(level)), () => clock.at);
+  const [route, errored, problemRoute] = dictationLogRoutes((one, level = 'info') => void (logged.push(one), levels.push(level)), () => clock.at);
   const post = async (body: Record<string, unknown>, key = 'page-1') => declared(DICTATION_END, await route!.answer({ pageKey: key, opId: 'o1', ...body }, { key, remote: false }));
-  const release = async (body: Record<string, unknown>, key = 'page-1') => declared(MIC_RELEASED, await released!.answer({ pageKey: key, opId: 'o1', ...body }, { key, remote: false }));
 
   const error = async (body: Record<string, unknown>, key = 'page-1') => declared(PAGE_ERROR, await errored!.answer({ pageKey: key, opId: 'o1', ...body }, { key, remote: false }));
 
   const problem = async (body: Record<string, unknown>, key = 'page-1') => declared(DICTATION_PROBLEM, await problemRoute!.answer({ pageKey: key, opId: 'o1', ...body }, { key, remote: false }));
 
-  return { logged, levels, clock, route, post, release, error, problem };
+  return { logged, levels, clock, route, post, error, problem };
 }
 
 describe('the page-dictation-end route', () => {
@@ -41,42 +42,28 @@ describe('the page-dictation-end route', () => {
     expect(await post(line)).toEqual({ status: 200, body: { logged: true } });
     expect(await post({ ...line, mic: 'hold', cause: 'browser-end', sinceResultMs: null, connection: 'offline', installed: false, lateMs: 12_000 })).toEqual({ status: 200, body: { logged: true } });
     expect(logged).toEqual([
-      'Dictation ended: mic=composer cause=error:network ran=61.3s sinceResult=0.8s results=14 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
-      'Dictation ended: mic=hold cause=browser-end ran=61.3s sinceResult=none results=14 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=browser connection=offline sentLate=12.0s',
+      'Dictation ended: mic=composer plugin=browser-dictation reason=failed cause=error:network ran=61.3s sinceResult=0.8s finals=14 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
+      'Dictation ended: mic=hold plugin=browser-dictation reason=failed cause=browser-end ran=61.3s sinceResult=none finals=14 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=browser connection=offline sentLate=12.0s',
     ]);
   });
 
-  it('says when the browser started, opened the mic and heard sound, and when the page said no words came, where the page sent them', async () => {
+  it("adds the plugin's detail, printable text without quotes or line breaks", async () => {
     const { logged, post } = start();
 
-    expect(await post({ ...line, cause: 'stop', results: 0, sinceResultMs: null, startEventMs: 37, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000 })).toEqual({ status: 200, body: { logged: true } });
-    expect(logged).toEqual([
-      'Dictation ended: mic=composer cause=stop ran=61.3s sinceResult=none results=0 startEvent=37ms audioStart=40ms soundStart=none noResultAfter=8000ms browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
-    ]);
-    expect(await post({ ...line, audioStartMs: -1 })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
-  });
+    expect(await post({ ...line, detail: 'results=14 held=reused heldAge=42000ms' })).toEqual({ status: 200, body: { logged: true } });
+    expect(logged).toEqual(['Dictation ended: mic=composer plugin=browser-dictation reason=failed cause=error:network ran=61.3s sinceResult=0.8s finals=14 results=14 held=reused heldAge=42000ms browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live']);
 
-  it('says when a new recognition resumed the dictation, and how many results were final and how many rollovers and resumes it had', async () => {
-    const { logged, post } = start();
-
-    expect(await post({ ...line, resumed: true, finals: 6, rollovers: 1, resumes: 2 })).toEqual({ status: 200, body: { logged: true } });
-    expect(await post({ ...line, cause: 'rollover', resumed: false, finals: 3, rollovers: 1, resumes: 0 })).toEqual({ status: 200, body: { logged: true } });
-    expect(logged).toEqual([
-      'Dictation ended: mic=composer cause=error:network resumed ran=61.3s sinceResult=0.8s results=14 finals=6 rollovers=1 resumes=2 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
-      'Dictation ended: mic=composer cause=rollover ran=61.3s sinceResult=0.8s results=14 finals=3 rollovers=1 resumes=0 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
-    ]);
-
-    for (const body of [{ ...line, resumed: 'yes' }, { ...line, finals: -1 }, { ...line, rollovers: 1.5 }, { ...line, resumes: null }]) {
-      expect(await post(body), JSON.stringify(body)).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+    for (const detail of ['a"b', 'a\nDictation ended: forged', 'x'.repeat(301)]) {
+      expect(await post({ ...line, detail }), detail).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
     }
   });
 
   it("says how long a hold-to-talk press lasted, how far the finger moved and how far it was off the button, where the page sent them", async () => {
     const { logged, post } = start();
 
-    expect(await post({ ...line, mic: 'hold', cause: 'cancel', results: 0, sinceResultMs: null, pressMs: 940, movedPx: 112, offPx: 64 })).toEqual({ status: 200, body: { logged: true } });
+    expect(await post({ ...line, mic: 'hold', cause: 'cancel', finals: 0, sinceResultMs: null, pressMs: 940, movedPx: 112, offPx: 64 })).toEqual({ status: 200, body: { logged: true } });
     expect(logged).toEqual([
-      'Dictation ended: mic=hold cause=cancel ran=61.3s sinceResult=none results=0 pressed=0.9s moved=112px offButton=64px browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
+      'Dictation ended: mic=hold plugin=browser-dictation reason=failed cause=cancel ran=61.3s sinceResult=none finals=0 pressed=0.9s moved=112px offButton=64px browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
     ]);
 
     for (const body of [{ ...line, movedPx: -1 }, { ...line, offPx: 1.5 }, { ...line, pressMs: null }]) {
@@ -95,7 +82,8 @@ describe('the page-dictation-end route', () => {
       { ...line, cause: 'a\nDictation ended: forged' },
       { ...line, ms: -1 },
       { ...line, ms: 86_400_001 },
-      { ...line, results: 1.5 },
+      { ...line, finals: 1.5 },
+      { ...line, reason: 'ended' },
       { ...line, words: undefined, online: 'yes' },
       {},
     ]) {
@@ -118,36 +106,6 @@ describe('the page-dictation-end route', () => {
     expect(logged.slice(DICTATION_LINES + 1)).toEqual(['Dictation ended: 6 more lines from one page were not logged', expect.stringMatching(/^Dictation ended: mic=composer /)]);
   });
 
-  it('says how the dictation had the microphone held open on iPhone and iPad, and how old it was, where the page sent them', async () => {
-    const { logged, post } = start();
-
-    expect(await post({ ...line, cause: 'stop', held: 'reused', heldAgeMs: 42_000, recAgeMs: 9_000 })).toEqual({ status: 200, body: { logged: true } });
-    expect(await post({ ...line, cause: 'error:not-allowed', held: 'opened', heldAgeMs: null })).toEqual({ status: 200, body: { logged: true } });
-    expect(logged).toEqual([
-      'Dictation ended: mic=composer cause=stop ran=61.3s sinceResult=0.8s results=14 held=reused heldAgeMs=42000 recAgeMs=9000 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
-      'Dictation ended: mic=composer cause=error:not-allowed ran=61.3s sinceResult=0.8s results=14 held=opened heldAgeMs=none browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live',
-    ]);
-
-    for (const body of [{ ...line, held: 'kept' }, { ...line, heldAgeMs: -1 }, { ...line, recAgeMs: -1 }]) {
-      expect(await post(body), JSON.stringify(body)).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
-    }
-  });
-
-  it('writes one line for each release of the held microphone, within the same limit as the ends', async () => {
-    const { logged, release, post } = start();
-    const released = { reason: 'idle', heldMs: 305_250, dictations: 3, browser: 'Mozilla/5.0 (iPhone)', installed: true, lateMs: 0 };
-
-    expect(await release(released)).toEqual({ status: 200, body: { logged: true } });
-    expect(await release({ ...released, reason: 'hidden', installed: false, lateMs: 4_000 })).toEqual({ status: 200, body: { logged: true } });
-    expect(logged).toEqual(['Microphone released: reason=idle held=305.3s dictations=3 browser="Mozilla/5.0 (iPhone)" app=installed', 'Microphone released: reason=hidden held=305.3s dictations=3 browser="Mozilla/5.0 (iPhone)" app=browser sentLate=4.0s']);
-
-    for (const body of [{ ...released, reason: 'a\nforged' }, { ...released, heldMs: -1 }, { ...released, dictations: 1.5 }, {}]) {
-      expect(await release(body), JSON.stringify(body)).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
-    }
-
-    for (let i = 2; i < DICTATION_LINES; i++) await post(line);
-    expect(await release(released)).toEqual({ status: 200, body: { logged: false } });
-  });
 });
 
 describe("a dictation's trace and problems", () => {
@@ -159,7 +117,7 @@ describe("a dictation's trace and problems", () => {
     expect(await post({ ...line, cause: 'stop-wait', notable: true, trace })).toEqual({ status: 200, body: { logged: true } });
     expect(await post(line)).toEqual({ status: 200, body: { logged: true } });
     expect(await post({ ...line, notable: false, trace: '' })).toEqual({ status: 200, body: { logged: true } });
-    expect(logged[0]).toBe(`Dictation ended: mic=composer cause=stop-wait ran=61.3s sinceResult=0.8s results=14 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live trace="${trace}"`);
+    expect(logged[0]).toBe(`Dictation ended: mic=composer plugin=browser-dictation reason=failed cause=stop-wait ran=61.3s sinceResult=0.8s finals=14 browser="Google Chrome 131 mobile" online=true visible=true focused=false app=installed connection=live trace="${trace}"`);
     expect(logged[2]).toBe(logged[1]);
     expect(levels).toEqual(['warn', 'info', 'info']);
   });

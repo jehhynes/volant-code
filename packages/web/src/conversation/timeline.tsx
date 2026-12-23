@@ -812,7 +812,7 @@ export interface TimelineData {
   readonly owner: string | null;
   readonly cards: ReadonlyMap<string, CardDraft>;
   readonly requestValues: ReadonlyMap<string, string>;
-  /** The cards' mic (cardDictation.ts); null where the browser has no speech recognition. */
+  /** The cards' mic (cardDictation.ts); null where dictation is off or cannot run. */
   readonly dictation: CardDictationState | null;
   /**
    * The folds open, by name: a reply's rest (`more:`, or `short:` for details too short to fold), its runs of questions (`questions:`), a

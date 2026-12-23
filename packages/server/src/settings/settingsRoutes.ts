@@ -348,6 +348,7 @@ function buildRemoteAllowTree(harnesses: HarnessDeclarations, plugins: PluginSet
       messageTimes: true,
       focusMode: true,
       iframeBrowser: true,
+      dictation: true,
       holdToTalk: true,
       holdToTalkKey: true,
       appearance: true,

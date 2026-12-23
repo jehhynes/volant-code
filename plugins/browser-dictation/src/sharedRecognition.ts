@@ -5,8 +5,7 @@
 //
 // The API gives no audio time, so a lease's first result is the first one no earlier dictation took that was not final at the tap: a phrase
 // still being heard at the tap is kept whole, so first words spoken into it are never lost, and can carry speech from before the tap.
-import { soon } from '../shell/soon.js';
-import type { Recognition, RecognitionClass, RecognitionResults } from './dictation.js';
+import type { Recognition, RecognitionClass, RecognitionResults } from './recognition.js';
 
 /** How long a stopped lease waits for its last phrase to be final before it ends. */
 export const LEASE_STOP_MS = 1_000;
@@ -174,12 +173,12 @@ export function sharedRecognition(Class: RecognitionClass, ports: SharedRecognit
 
       // The browser started already, so it sends no start events for this lease; one still starting sends them to it.
       if (started) {
-        soon(() => {
+        setTimeout(() => {
           if (active === this) {
             this.onstart?.();
             if (audio) this.onaudiostart?.();
           }
-        }, 'A shared recognition lease start');
+        }, 0);
       }
     }
 

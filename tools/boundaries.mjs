@@ -34,6 +34,7 @@ export const LAYERS = {
   'packages/codex': 'module',
   'packages/antigravity': 'module',
   'apps/server': 'app',
+  'plugins/browser-dictation': 'plugin',
   'plugins/cpa-quotas': 'plugin',
   'plugins/load-meter': 'plugin',
   'plugins/zoho': 'plugin',

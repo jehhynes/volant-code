@@ -10,10 +10,11 @@ import { mount } from '../../shell/island.js';
 import { pageLayout } from '../../shell/pageLayout.js';
 import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
-import { FakeRecognition } from '../../test/fakeRecognition.js';
+import { quietVoice } from '../pageVoice.js';
+import { FAKE_PAUSED, FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import { message, HARNESSES, scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature, SENT_NOTE_MS } from '../composerFeature.js';
-import { HIDDEN_STOP, NO_RESULT, NO_RESULT_MS, SESSION_STOP } from '../dictation.js';
+import { HIDDEN_STOP, SESSION_STOP } from '../dictation.js';
 import { draftOf, keepKindDraft, keepOpenKind } from '../drafts.js';
 import type { DraftKindSpec, DraftOutcome } from '../kindDrafts.js';
 import { COMPOSER_MIC_TIPS, MIC_LISTENING_TIP, MIC_OFF_TIP } from '../voiceControls.js';
@@ -143,6 +144,7 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
         newOp: () => `op-${++ops}`,
       },
       signal: closing.signal,
+      voice: { ...quietVoice(), provider: () => fakeDictation },
     },
     {
       session: { scope: () => shownSession.get().scope, session: () => shownSession.get().session, items: () => shownSession.get().items, subscribe: shownSession.subscribe as never },
@@ -231,8 +233,8 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
-  delete (window as { SpeechRecognition?: unknown }).SpeechRecognition;
-  FakeRecognition.made = [];
+  FakeDictation.on = false;
+  FakeDictation.made = [];
 });
 
 describe('the composer', () => {
@@ -745,7 +747,7 @@ describe('the composer', () => {
   });
 
   it('turns the mic on and off, through starting and listening, with the words heard put into the box and the selection left where it was', () => {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    FakeDictation.on = true;
 
     const { box, type, mic, page, composer, host, close } = start();
 
@@ -754,26 +756,26 @@ describe('the composer', () => {
     type('fix it');
     box.setSelectionRange(1, 4, 'backward');
     mic()!.click();
-    expect(FakeRecognition.last!.started).toBe(true);
+    expect(FakeDictation.last!.started).toBe(true);
     expect(mic()!.dataset['tip']).toBe(COMPOSER_MIC_TIPS.starting);
     expect(mic()!.getAttribute('aria-busy')).toBe('true');
 
-    FakeRecognition.last!.listen();
+    FakeDictation.last!.listen();
     expect(mic()!.dataset['tip']).toBe(MIC_LISTENING_TIP);
     expect(mic()!.classList.contains('listening')).toBe(true);
 
     // Words that may still change show dimmed after the text; final ones join its end.
-    FakeRecognition.last!.hear(['and test', false]);
+    FakeDictation.last!.hear(['and test', false]);
     expect(host.querySelector<HTMLElement>('.live-words')!.textContent).toBe('and test');
     expect(host.classList.contains('live-showing')).toBe(true);
-    FakeRecognition.last!.hear(['and test it', true]);
+    FakeDictation.last!.hear(['and test it', true]);
     expect(box.value).toBe('fix it and test it');
     expect([box.selectionStart, box.selectionEnd, box.selectionDirection]).toEqual([1, 4, 'backward']);
     expect(host.querySelector<HTMLElement>('.live-words')!.hidden).toBe(true);
     expect(JSON.parse(localStorage.getItem('volant.dictated')!)).toEqual(['1']);
 
     mic()!.click();
-    expect(FakeRecognition.last!.stopped).toBe(true);
+    expect(FakeDictation.last!.stopped).toBe(true);
     expect(mic()!.getAttribute('aria-pressed')).toBe('false');
 
     // A session the composer cannot talk to has no mic.
@@ -785,15 +787,15 @@ describe('the composer', () => {
 
 describe("how the composer's dictation ends", () => {
   /** Starts dictation in the composer and hears `words` that may still change. */
-  const dictate = (mic: () => HTMLButtonElement | null, words: string): FakeRecognition => {
+  const dictate = (mic: () => HTMLButtonElement | null, words: string): FakeDictation => {
     mic()!.click();
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear([words, false]);
-    return FakeRecognition.last!;
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear([words, false]);
+    return FakeDictation.last!;
   };
 
   it('goes on while the connection drops, its words still joining the box, with Send held until the page is back', () => {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    FakeDictation.on = true;
     const { box, mic, send, page, error, close } = start();
     const recognition = dictate(mic, 'fix the');
 
@@ -815,7 +817,7 @@ describe("how the composer's dictation ends", () => {
   });
 
   it('stops with why when the session no longer takes messages, keeping the words still being heard out of the box until it does', () => {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    FakeDictation.on = true;
     const { box, mic, page, error, close } = start();
     const recognition = dictate(mic, 'kept words');
 
@@ -829,7 +831,7 @@ describe("how the composer's dictation ends", () => {
   });
 
   it('stops with why when the page is hidden, keeping the words still being heard', () => {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    FakeDictation.on = true;
     const { box, mic, error, close } = start();
     const recognition = dictate(mic, 'switching apps');
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
@@ -843,7 +845,7 @@ describe("how the composer's dictation ends", () => {
   });
 
   it("stops without a word when another work item opens, its words going to the first work item's draft", () => {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    FakeDictation.on = true;
     const { box, type, mic, page, error, close } = start();
 
     type('draft');
@@ -857,31 +859,29 @@ describe("how the composer's dictation ends", () => {
     close();
   });
 
-  it("says why the browser ended dictation itself, after a pause or mid-speech", () => {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+  it("says why dictation stopped listening by itself, keeping its words", () => {
+    FakeDictation.on = true;
     const { box, mic, error, close } = start();
     const recognition = dictate(mic, 'cut off');
 
     recognition.end();
     expect(box.value).toBe('cut off');
-    expect(error()).toBe('Dictation stopped: the browser ended dictation after 0 seconds.');
+    expect(error()).toBe(FAKE_PAUSED);
     expect(mic()!.getAttribute('aria-pressed')).toBe('false');
     close();
   });
 
-  it('says when the mic listens but hears no words, and keeps listening', () => {
-    vi.useFakeTimers();
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+  it("says a provider's notice, and keeps listening", () => {
+    FakeDictation.on = true;
     const { mic, error, close } = start();
 
     mic()!.click();
-    FakeRecognition.last!.listen();
-    vi.advanceTimersByTime(NO_RESULT_MS);
-    expect(error()).toBe(NO_RESULT);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.events.notice('No words heard yet.');
+    expect(error()).toBe('No words heard yet.');
     expect(mic()!.getAttribute('aria-pressed')).toBe('true');
-    expect(FakeRecognition.last!.stopped || FakeRecognition.last!.aborted).toBe(false);
+    expect(FakeDictation.last!.stopped || FakeDictation.last!.aborted).toBe(false);
     close();
-    vi.useRealTimers();
   });
 });
 
@@ -917,7 +917,7 @@ describe('the composer in the page\'s layout', () => {
   };
 
   it("stops dictation when the phone's list takes the conversation's place, keeping its words, and the last words of a Stop still to come", async () => {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    FakeDictation.on = true;
 
     const { box, mic, layout, close } = start({}, { phone: true });
     /** Chooses the list over the work item, or the work item. */
@@ -927,10 +927,10 @@ describe('the composer in the page\'s layout', () => {
     };
 
     mic()!.click();
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['heard', false]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['heard', false]);
     await list(true);
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
     expect(mic()!.getAttribute('aria-pressed')).toBe('false');
     // The words still being heard join the box.
     expect(box.value).toBe('heard');
@@ -940,12 +940,12 @@ describe('the composer in the page\'s layout', () => {
     // Stop, then Back before the browser sends the words it was still hearing: they still join the box.
     await list(false);
     mic()!.click();
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['first', true]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['first', true]);
     mic()!.click();
     await list(true);
-    FakeRecognition.last!.hear(['last', true]);
-    expect(FakeRecognition.last!.aborted).toBe(false);
+    FakeDictation.last!.hear(['last', true]);
+    expect(FakeDictation.last!.aborted).toBe(false);
     expect(box.value).toBe('first last');
     close();
   });
@@ -1049,20 +1049,20 @@ describe("the composer's sends", () => {
   });
 
   it('sends a draft that holds dictated words as dictated and a typed one as not, and stops dictation on Send', async () => {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    FakeDictation.on = true;
 
     const { host, box, typeIn, key, sends, pending, composer, page, close } = start();
     const mic = () => host.querySelector<HTMLElement>('button.mic')!;
 
     mic().click();
-    FakeRecognition.last!.listen();
+    FakeDictation.last!.listen();
     typeIn('Also,');
-    FakeRecognition.last!.hear(['fix it', true]);
+    FakeDictation.last!.hear(['fix it', true]);
     expect(box.value).toBe('Also, fix it');
     key('Enter');
     await flush();
     // Send stops dictation at once, so words heard after it are not part of the message, and the server tags the message from `dictated`.
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
     expect(mic().getAttribute('aria-pressed')).toBe('false');
     expect(sends().at(-1)).toEqual({ scopeGen: 3, opId: expect.any(String), sessionId: 's', launch: 'L', text: 'Also, fix it', dictated: true });
 
@@ -1088,7 +1088,7 @@ describe("the composer's sends", () => {
 
     // A box emptied after dictation holds no dictated words.
     mic().click();
-    FakeRecognition.last!.hear(['scratch that', true]);
+    FakeDictation.last!.hear(['scratch that', true]);
     mic().click();
     typeIn('');
     typeIn('typed again');
@@ -1100,8 +1100,8 @@ describe("the composer's sends", () => {
 
     // Dictated words belong to their work item's draft: another work item stops dictation, and its typed message is not dictated.
     mic().click();
-    FakeRecognition.last!.hear(['check the logs', true]);
-    const first = FakeRecognition.last!;
+    FakeDictation.last!.hear(['check the logs', true]);
+    const first = FakeDictation.last!;
 
     page.show({ scope: { ...scope, workItemId: 2, scopeGen: 4 }, session: session({ id: 's2' }) });
     expect(first.aborted).toBe(true);
@@ -1123,19 +1123,19 @@ describe("the composer's sends", () => {
   });
 
   it('sends dictated words that may still change with the box, as they are, stopping dictation, and keeps them in the box when the send fails', async () => {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    FakeDictation.on = true;
 
     const { host, box, typeIn, key, send, sends, pending, mic, error, close } = start();
     const live = () => host.querySelector<HTMLElement>('.live-words')!;
 
     mic()!.click();
-    FakeRecognition.last!.listen();
+    FakeDictation.last!.listen();
     typeIn('Please');
-    FakeRecognition.last!.hear(['fix the', true], ['login', false]);
+    FakeDictation.last!.hear(['fix the', true], ['login', false]);
     expect([send().disabled, send().dataset['tip'], send().getAttribute('aria-label')]).toEqual([false, 'Send (Enter)', 'Send']);
 
     // Enter sends the typed text, the final words and the words still being heard as one message, and dictation stops.
-    const first = FakeRecognition.last!;
+    const first = FakeDictation.last!;
 
     expect(key('Enter')).toBe(false);
     await flush();
@@ -1150,7 +1150,7 @@ describe("the composer's sends", () => {
 
     // Only words still being heard, with the mic stopped and the browser not ended yet: Send takes them.
     mic()!.click();
-    FakeRecognition.last!.hear(['check the logs', false]);
+    FakeDictation.last!.hear(['check the logs', false]);
     mic()!.click();
     expect([mic()!.getAttribute('aria-pressed'), send().disabled, live().hidden]).toEqual(['false', false, false]);
     send().click();
@@ -1165,19 +1165,19 @@ describe("the composer's sends", () => {
     // A recognition error keeps the words heard so far.
     typeIn('');
     mic()!.click();
-    FakeRecognition.last!.hear(['run the tests', false]);
-    FakeRecognition.last!.fail('network');
+    FakeDictation.last!.hear(['run the tests', false]);
+    FakeDictation.last!.fail('network');
     expect([box.value, send().disabled, live().hidden]).toEqual(['run the tests', false, true]);
     close();
   });
 
   it('keeps a draft dictated over a reload, and a dictated message given back stays dictated', async () => {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    FakeDictation.on = true;
 
     const first = start();
 
     first.mic()!.click();
-    FakeRecognition.last!.hear(['check the logs', true]);
+    FakeDictation.last!.hear(['check the logs', true]);
     first.close();
 
     // The reloaded page has the draft back, still dictated.
@@ -1366,7 +1366,7 @@ describe('the composer list', () => {
   });
 
   it("drops the composer list's answer that comes after Escape, dictated words or another selection, and closes an open list on a selection", async () => {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    FakeDictation.on = true;
 
     const { fetch, waiting } = heldFetch();
     const { box, typeIn, key, menu, mic, pending, send, choose, composer, page, close } = start({}, { fetch, hold: /commands/ });
@@ -1388,7 +1388,7 @@ describe('the composer list', () => {
     // Dictated words change the text the answer was for.
     mic()!.click();
     typeIn('/co');
-    FakeRecognition.last!.hear(['now', true]);
+    FakeDictation.last!.hear(['now', true]);
     expect(box.value).toBe('/co now');
     pending.shift()!.answer(commands.value);
     await flush();
@@ -1399,7 +1399,7 @@ describe('the composer list', () => {
     pending.shift()!.answer(commands.value);
     await flush();
     expect(menu().hidden).toBe(false);
-    FakeRecognition.last!.hear(['more', true]);
+    FakeDictation.last!.hear(['more', true]);
     expect(menu().hidden).toBe(true);
     expect(box.value).toBe('/co more');
     mic()!.click();
@@ -1616,15 +1616,15 @@ describe('New session in this work item…', () => {
   });
 
   it('takes dictation into its first message, which Send posts', async () => {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
+    FakeDictation.on = true;
 
     const { box, mic, send, composer, calls, pending, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { ...INHERITS, [LIST]: harnesses('claude') } });
 
     composer.newSession();
     await flush();
     mic()!.click();
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['fix the login', true]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['fix the login', true]);
     expect(box.value).toBe('fix the login');
 
     send().click();

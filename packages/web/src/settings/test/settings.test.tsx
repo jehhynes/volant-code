@@ -176,7 +176,7 @@ describe('Settings on the web page', () => {
     await settle();
     // A number's unit follows it rather than sitting in its label.
     expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-unit')?.textContent).toBe('s');
-    expect(await shown('display')).toEqual({ title: 'Display', headings: ['Conversations'], labels: ['Show message times and notes', 'Focus mode', 'Hold to talk (experimental)', 'Hold to talk key'] });
+    expect(await shown('display')).toEqual({ title: 'Display', headings: ['Conversations', 'Dictation'], labels: ['Show message times and notes', 'Focus mode', 'Dictation', 'Hold to talk (experimental)', 'Hold to talk key'] });
     expect(await shown('browser')).toEqual({ title: 'Embedded browser', headings: [], labels: ['Embedded browser tabs'] });
     expect(host.querySelector('#settings-page-lede')?.textContent).toBe('Links opened in tabs beside conversations, through the browser extension, and its app shortcut.');
     expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Light', 'Dark'], labels: ['Color scheme', 'Theme', 'Dim', 'Blur', 'Theme', 'Dim', 'Blur'] });
@@ -2359,6 +2359,28 @@ describe('Settings on the web page', () => {
     });
 
     const meter = { id: 'meter', name: 'Meter', version: '1.0.0', off: true, included: true, adds: ['Server module server.mjs'], problem: null, fields: [] };
+
+    it('offers Off and the dictation plugins that are on in Display, the default chosen', async () => {
+      const speech = { ...meter, id: 'browser-dictation', name: 'Browser dictation', off: false, dictation: true };
+      const plugins = [speech, { ...speech, id: 'speech-server', name: 'Speech server', off: true }, { ...meter, off: false }];
+      const options = () => [...field<HTMLSelectElement>('web.dictation').options].map((option) => [option.value, option.textContent]);
+
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { plugins }) };
+      await opened(true, 'display');
+      expect(options()).toEqual([['off', 'Off'], ['browser-dictation', 'Browser dictation']]);
+      expect(field<HTMLSelectElement>('web.dictation').value).toBe('browser-dictation');
+
+      field<HTMLSelectElement>('web.dictation').value = 'off';
+      field<HTMLSelectElement>('web.dictation').dispatchEvent(new Event('change', { bubbles: true }));
+      await settle(CHECK_DELAY_MS);
+      expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { nodePath: 'node' }, web: { dictation: 'off' } });
+    });
+
+    it('keeps a dictation plugin chosen but off as missing', async () => {
+      answers['page-settings-read'] = { status: 200, body: config({ web: { dictation: 'speech-server' } }, { plugins: [] }) };
+      await opened(true, 'display');
+      expect([...field<HTMLSelectElement>('web.dictation').options].map((option) => option.textContent)).toEqual(['Off', 'speech-server (missing)']);
+    });
 
     it("turns an included plugin on or off at once in this environment, outside the draft, and its card offers no Reload or Remove…", async () => {
 

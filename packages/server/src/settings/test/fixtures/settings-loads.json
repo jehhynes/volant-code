@@ -60,6 +60,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -184,6 +185,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -286,6 +288,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -393,6 +396,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -515,6 +519,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -629,6 +634,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -731,6 +737,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -835,6 +842,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -940,6 +948,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1042,6 +1051,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1149,6 +1159,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1254,6 +1265,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1431,6 +1443,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1712,6 +1725,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
@@ -1892,6 +1906,7 @@
           "autoPair": false,
           "messageTimes": false,
           "focusMode": true,
+          "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {

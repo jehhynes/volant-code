@@ -6,7 +6,7 @@ import { scope, session } from '../../test/pageFixtures.js';
 import { rendered } from '../../test/rendered.js';
 import { config } from './settingsConfig.js';
 import { HOLD_KEPT, TOUCH_QUERY } from '../../conversation/holdToTalk.js';
-import { FakeRecognition } from '../../test/fakeRecognition.js';
+import { FakeDictation, importFakeDictation } from '../../test/fakeDictation.js';
 
 describe('Settings in app panes', () => {
   const withSettings = () => {
@@ -337,7 +337,7 @@ describe('Settings in app panes', () => {
   it("shows hold-to-talk only while a work item is in view, holding the composer's mic while the composer shows, and ends a hold when Settings, Server or the worktree browser takes its place", async () => {
     window.innerWidth = 1600;
     withSettings();
-    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+    FakeDictation.on = true;
 
     // A touch screen.
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === TOUCH_QUERY, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -371,11 +371,11 @@ describe('Settings in app panes', () => {
       ] as const) {
         // A hold on its way when the view changes ends as when the conversation changes: nothing sent, its words below the draft with why.
         pointer('pointerdown');
-        act(() => FakeRecognition.last!.hear(['check the logs', false]));
+        act(() => FakeDictation.last!.hear(['check the logs', false]));
         await click(open);
         await flush();
         expect(shown(), view).toEqual([false, true]);
-        expect(FakeRecognition.last!.aborted, view).toBe(true);
+        expect(FakeDictation.last!.aborted, view).toBe(true);
         expect(root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value, view).toBe('check the logs');
         expect(root.querySelector('#toast')!.textContent, view).toContain(HOLD_KEPT);
         expect(posts.filter((one) => one.url.endsWith('/send')), view).toEqual([]);
@@ -393,6 +393,7 @@ describe('Settings in app panes', () => {
 
       page.close();
     } finally {
+      FakeDictation.on = false;
       vi.unstubAllGlobals();
     }
   });

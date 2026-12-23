@@ -6,6 +6,7 @@
 // message's reason long and adds a long note, an unbroken one and one of two lines, `?calm=1` ends it before the held message,
 // and `?fold=0` turns Focus mode off.
 import { startPage } from '../../../main.js';
+import { FakeDictation, importFakeDictation, withFakeDictation } from '../../../test/fakeDictation.js';
 import { LINK_KINDS } from '../../../test/linkKinds.js';
 
 const params = new URLSearchParams(location.search);
@@ -140,7 +141,7 @@ class Source {
   constructor(readonly url: string) {
     // The test sends the page an event of its stream.
     (window as { emit?: unknown }).emit = (type: string, event: Record<string, unknown>) => { for (const listener of this.listeners.get(type) ?? []) listener({ data: JSON.stringify({ type, ...event }) }); };
-    setTimeout(() => { for (const listener of this.listeners.get('hello') ?? []) listener({ data: JSON.stringify({ type: 'hello', ...hello }) }); }, 0);
+    setTimeout(() => { for (const listener of this.listeners.get('hello') ?? []) listener({ data: JSON.stringify({ type: 'hello', ...(withFakeDictation('hello', hello) as object) }) }); }, 0);
   }
   addEventListener(type: string, listener: (event: { data: string }) => void): void { this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]); }
   close(): void {}
@@ -156,9 +157,8 @@ const answer = (url: string, body: { before?: number | null }): unknown => {
     default: return {};
   }
 };
-const w = window as { SpeechRecognition?: unknown };
-w.SpeechRecognition ??= class { start(): void {} stop(): void {} abort(): void {} };
+FakeDictation.on = true;
 startPage(document.getElementById('root')!, {
   fetch: (async (url: string, init?: RequestInit) => new Response(JSON.stringify(answer(url, typeof init?.body === 'string' ? JSON.parse(init.body) : {})), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch,
-  linkKinds: LINK_KINDS, EventSource: Source as unknown as typeof EventSource, now: Date.now, reload: () => {},
+  linkKinds: LINK_KINDS, EventSource: Source as unknown as typeof EventSource, importPlugin: importFakeDictation, now: Date.now, reload: () => {},
 });

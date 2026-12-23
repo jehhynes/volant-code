@@ -6,7 +6,7 @@ import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
 import { FakeSource, HARNESSES, listGroup, listRow, message, reply, scope, serverAnswer, session } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
-import { FakeRecognition } from './fakeRecognition.js';
+import { FakeDictation, importFakeDictation } from './fakeDictation.js';
 
 const subagent = { id: 'a1', label: 'Explore agent', task: 'Map the header', parent: null, startedAt: 9_000, state: 'running' as const };
 
@@ -40,7 +40,7 @@ describe('a subagent on the page', () => {
 
     document.body.replaceChildren(root);
 
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
     const source = FakeSource.last!;
     const posted = (path: string) => posts.filter((one) => one.url.endsWith(path));
 
@@ -127,7 +127,7 @@ describe('a subagent on the page', () => {
 
     document.body.replaceChildren(root);
 
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
     const actions = [{ id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null }];
     const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'gh 9', url: 'https://github.com/o/r/issues/9', actions, main: 'Start', playbook: 'dev:fix', playbooks: ['dev:fix'] });
 
@@ -174,8 +174,8 @@ describe('a subagent on the page', () => {
   });
 
   it('starts no dictation from the hold-to-talk key and sends no hidden draft with Enter while a subagent shows', async () => {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
-    FakeRecognition.made = [];
+    FakeDictation.on = true;
+    FakeDictation.made = [];
 
     const root = document.createElement('div');
     const posts: string[] = [];
@@ -193,7 +193,7 @@ describe('a subagent on the page', () => {
 
     document.body.replaceChildren(root);
 
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
     const hold = () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', ctrlKey: true, bubbles: true }));
       document.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', code: 'Space', ctrlKey: true, bubbles: true }));
@@ -230,7 +230,7 @@ describe('a subagent on the page', () => {
 
     hold();
     await rendered();
-    expect(FakeRecognition.made).toHaveLength(0);
+    expect(FakeDictation.made).toHaveLength(0);
 
     box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     await rendered();
@@ -241,9 +241,9 @@ describe('a subagent on the page', () => {
     await rendered();
     hold();
     await rendered();
-    expect(FakeRecognition.made.length).toBeGreaterThan(0);
+    expect(FakeDictation.made.length).toBeGreaterThan(0);
 
     page.close();
-    delete (window as { SpeechRecognition?: unknown }).SpeechRecognition;
+    FakeDictation.on = false;
   });
 });

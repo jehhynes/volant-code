@@ -106,6 +106,8 @@ export interface ViewSettings {
   focusMode: boolean;
   /** Show message times and notes (`web.messageTimes`). */
   messageTimes: boolean;
+  /** The dictation plugin's ID, or `off` (`web.dictation`). */
+  dictation: string;
   /** Hold to talk (`web.holdToTalk`). */
   holdToTalk: boolean;
   /** The key held to talk (`web.holdToTalkKey`), such as `Ctrl+Space`. */
@@ -160,6 +162,8 @@ export interface WebSettings {
    * comes; off, every reply shows whole.
    */
   focusMode: boolean;
+  /** The ID of the plugin whose page module dictates for the mics, or `off` for no mics. */
+  dictation: string;
   /** The experimental hold-to-talk mic button on a touch screen; off by default. */
   holdToTalk: boolean;
   /** The key held to talk, `Ctrl+Space` by default. */

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Recognition, RecognitionResults } from '../dictation.js';
+import type { Recognition, RecognitionResults } from '../recognition.js';
 import { LEASE_STOP_MS, sharedRecognition } from '../sharedRecognition.js';
-import { FakeRecognition } from '../../test/fakeRecognition.js';
+import { FakeRecognition } from './fakeRecognition.js';
 
 /** A lease's events, as its dictation would see them. */
 const watch = (lease: Recognition) => {

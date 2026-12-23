@@ -119,6 +119,13 @@ export const WEB_FIELDS: readonly Field[] = [
   },
   { key: 'focusMode', label: 'Focus mode', type: 'boolean', help: "Collapse each reply's details and each finished turn's updates to one line until you open them; the newest reply shows in full.", default: true },
   {
+    key: 'dictation',
+    label: 'Dictation',
+    type: 'text',
+    help: "What turns speech into words for the mics on every device: a dictation plugin that is on, or Off for no mics. A page whose environment does not run the plugin chosen shows no mics.",
+    default: 'browser-dictation',
+  },
+  {
     key: 'holdToTalk',
     label: 'Hold to talk (experimental)',
     type: 'boolean',

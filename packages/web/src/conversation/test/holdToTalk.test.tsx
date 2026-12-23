@@ -6,15 +6,14 @@ import { mount } from '../../shell/island.js';
 import { pageLayout } from '../../shell/pageLayout.js';
 import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
-import { FakeRecognition } from '../../test/fakeRecognition.js';
+import { FAKE_PAUSED, FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { listRow, scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature } from '../composerFeature.js';
-import { MicGroup, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
+import { MicGroup } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
 import { HOLD_BELOW, HOLD_BOX_NAME, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
 import { HOLD_CANCEL_PX, HOLD_LOST, HOLD_PRESS_MS, holdLost, KEY_CANCEL_HINT } from '../pressHold.js';
-import { sharedRecognition } from '../sharedRecognition.js';
 import { MIC_KEY_SEND } from '../voiceControls.js';
 import type { PressEnd } from '../pageVoice.js';
 import { pageKey } from '../../test/pageKeys.js';
@@ -38,7 +37,7 @@ interface Options {
   on?: boolean;
   /** Whether the device has a touch screen. */
   touch?: boolean;
-  /** Whether the browser has speech recognition. */
+  /** Whether the provider can dictate here. */
   recognition?: boolean;
   /** A send's answer: taken unless it names a failure, or held until the test gives it. */
   send?: { fail: [status: number, error: string] } | 'held' | null;
@@ -50,18 +49,14 @@ interface Options {
   key?: string;
   /** The selected work item's row, whose Start makes the composer a start draft; none when left out. */
   row?: PageRow;
-  /** Whether the hold's recognition is a lease on one kept running between dictations, as on iPhone (sharedRecognition.ts). */
-  shared?: boolean;
 }
 
 /**
  * The hold-to-talk button over a real composer, which sends its words: the session and the connection in the test's slices, the button drawn
  * again on each change of them, of the setting and of the composer, as the page's tree draws it. Each send is recorded.
  */
-function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognition = true, send = null, composerShown = false, phone = true, key = 'Ctrl+Space', row, shared = false }: Options = {}) {
-  if (recognition) {
-    (window as { SpeechRecognition?: unknown }).SpeechRecognition = shared ? sharedRecognition(FakeRecognition, { now: () => Date.now(), ended: () => {} }).Lease : FakeRecognition;
-  }
+function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognition = true, send = null, composerShown = false, phone = true, key = 'Ctrl+Space', row }: Options = {}) {
+  FakeDictation.on = recognition;
 
   const composerHost = document.createElement('div');
 
@@ -119,7 +114,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
         newOp: () => `op-${++ops}`,
       },
       signal: closing.signal,
-      voice: { mics: new MicGroup(), microphone: null, report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }), problem: (_mic: string, problem: string) => void problems.push(problem) },
+      voice: { provider: () => fakeDictation, subscribe: () => () => {}, mics: new MicGroup(), report: (mic: string, end: DictationEnd, press?: PressEnd) => void reports.push({ mic, cause: end.cause, press }), problem: (_mic: string, problem: string) => void problems.push(problem) },
     },
     {
       session: session_,
@@ -137,7 +132,6 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
   const hold = holdToTalk(
     {
       store,
-      Recognition: speechRecognition(window),
       touch: { get matches() { return media.matches; }, addEventListener: ((_type: string, listener: () => void) => media.changed.push(listener)) as never },
       portrait: { get matches() { return turned.matches; }, addEventListener: ((_type: string, listener: () => void) => turned.changed.push(listener)) as never },
       signal: closing.signal,
@@ -256,9 +250,9 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   localStorage.clear();
-  delete (window as { SpeechRecognition?: unknown }).SpeechRecognition;
+  FakeDictation.on = false;
   delete (document as { visibilityState?: unknown }).visibilityState;
-  FakeRecognition.made = [];
+  FakeDictation.made = [];
 });
 
 describe('the hold-to-talk button', () => {
@@ -315,12 +309,12 @@ describe('the hold-to-talk button', () => {
       expect(button()!.getAttribute('aria-description'), why).toBe(why);
       expect(button()!.getAttribute('aria-label'), why).toBe(HOLD_NAME);
 
-      const made = FakeRecognition.made.length;
+      const made = FakeDictation.made.length;
 
       expect(pointer('pointerdown'), why).toBe(false);
       pointer('pointerup');
       await flush();
-      expect(FakeRecognition.made, why).toHaveLength(made);
+      expect(FakeDictation.made, why).toHaveLength(made);
       // A reason only says "not now": a default card, not a failure's.
       expect([error(), toastBox.current()?.tone], why).toEqual([why, 'default']);
       back();
@@ -330,11 +324,11 @@ describe('the hold-to-talk button', () => {
 
     // The composer's dictation, its last words not yet in.
     mic().click();
-    FakeRecognition.last!.hear(['still', false]);
+    FakeDictation.last!.hear(['still', false]);
     mic().click();
     await flush();
     expect(button()!.getAttribute('data-tip')).toBe(HOLD_WHY.composerWords);
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect(button()!.className).toBe('hold-talk idle off');
     expect(sends).toEqual([]);
@@ -368,7 +362,7 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('does not show where the browser has no speech recognition or the device no touch screen', () => {
+  it('does not show where dictation cannot run or the device has no touch screen', () => {
     const none = start({}, { recognition: false });
 
     expect(none.button()).toBeNull();
@@ -387,7 +381,7 @@ describe('the hold-to-talk button', () => {
     expect(pointer('pointerdown')).toBe(false);
     await flush();
 
-    const recognition = FakeRecognition.last!;
+    const recognition = FakeDictation.last!;
 
     expect(recognition.started).toBe(true);
     expect(button()!.className).toBe('hold-talk held starting');
@@ -409,7 +403,7 @@ describe('the hold-to-talk button', () => {
     // Nothing goes until the last words are final.
     expect(sends).toEqual([]);
 
-    recognition.heardFrom(1, ['check the logs', true], ['and the tests', true]);
+    recognition.hear(['check the logs', true], ['and the tests', true]);
     recognition.end();
     await flush();
     expect(sends).toMatchObject([{ sessionId: 's', launch: 'L', text: 'check the logs and the tests', dictated: true }]);
@@ -423,29 +417,12 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('sends the words still changing when the browser does not end the recognition within the stop wait', async () => {
-    vi.useFakeTimers();
-    const { pointer, sends, close } = start();
-
-    pointer('pointerdown');
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['run the', false]);
-    pointer('pointerup');
-    await vi.advanceTimersByTimeAsync(STOP_WAIT_MS - 1);
-    expect(sends).toEqual([]);
-    vi.advanceTimersByTime(1);
-    await vi.runAllTimersAsync();
-    expect(sends.map((one) => one['text'])).toEqual(['run the']);
-    expect(FakeRecognition.last!.aborted).toBe(true);
-    close();
-  });
-
   it('shows the cancel look while the finger is off the button, and sends nothing when it is released there', async () => {
     const { pointer, button, line, sends, close } = start();
 
     pointer('pointerdown');
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['delete everything', true]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['delete everything', true]);
     pointer('pointermove', 200, 0);
     await flush();
     expect(button()!.className).toContain('cancel');
@@ -461,8 +438,8 @@ describe('the hold-to-talk button', () => {
     pointer('pointermove', 0, 200);
     pointer('pointerup', 0, 200);
     await flush();
-    expect(FakeRecognition.last!.aborted).toBe(true);
-    FakeRecognition.last!.end();
+    expect(FakeDictation.last!.aborted).toBe(true);
+    FakeDictation.last!.end();
     await flush();
     expect(sends).toEqual([]);
     expect(line()).toBeNull();
@@ -474,13 +451,13 @@ describe('the hold-to-talk button', () => {
     const drift = HOLD_CANCEL_PX - 5;
 
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['open the logs', true]);
+    FakeDictation.last!.hear(['open the logs', true]);
     pointer('pointermove', drift, 0);
     pointer('pointermove', 0, drift);
     await flush();
     expect([button()!.className, line()!.textContent]).toEqual(['hold-talk held listening', 'open the logs']);
     pointer('pointerup', 0, drift);
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect(sends.map((one) => one['text'])).toEqual(['open the logs']);
     // A release that sends carries no press in the log.
@@ -494,7 +471,7 @@ describe('the hold-to-talk button', () => {
     // A 72 px button whose middle is at (500, 500), pressed 50 px right of its middle, off the circle but in the zone.
     placeDisc(500, 500, 72);
     pointer('pointerdown', 550, 500, 1, 1_000);
-    FakeRecognition.last!.hear(['never mind', true]);
+    FakeDictation.last!.hear(['never mind', true]);
     // Over the button's middle, but 86 px from the press: still held.
     pointer('pointermove', 500, 430);
     await flush();
@@ -540,16 +517,16 @@ describe('the hold-to-talk button', () => {
     const { pointer, sends, box, error, toastBox, close } = start();
 
     pointer('pointerdown');
-    FakeRecognition.last!.listen();
+    FakeDictation.last!.listen();
     pointer('pointerup');
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect(error()).toBeNull();
 
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['scroll', true], ['down', false]);
+    FakeDictation.last!.hear(['scroll', true], ['down', false]);
     pointer('pointercancel');
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect(sends).toEqual([]);
     expect(box.value).toBe('scroll down');
@@ -567,8 +544,8 @@ describe('the hold-to-talk button', () => {
     const { pointer, line, sends, close } = start();
 
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['open the', false]);
-    FakeRecognition.last!.end();
+    FakeDictation.last!.hear(['open the', false]);
+    FakeDictation.last!.end();
     await flush();
     expect(line()!.textContent).toBe('open the');
     pointer('pointerup');
@@ -582,100 +559,42 @@ describe('the hold-to-talk button', () => {
 
     // Failed while held.
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['fix it', true], ['now', false]);
-    FakeRecognition.last!.fail('network');
+    FakeDictation.last!.hear(['fix it', true], ['now', false]);
+    FakeDictation.last!.fail('network');
     await flush();
     pointer('pointerup');
     await flush();
     expect(sends).toEqual([]);
     expect(box.value).toBe('fix it now');
-    expect(error()).toBe(`Dictation stopped: the browser could not reach its speech service. ${HOLD_BELOW}`);
+    expect(error()).toBe(`Dictation stopped: the speech service was lost. ${HOLD_BELOW}`);
 
     // Failed after the release, while its last words were awaited.
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['and this', true]);
+    FakeDictation.last!.hear(['and this', true]);
     pointer('pointerup');
-    FakeRecognition.last!.fail('network');
+    FakeDictation.last!.fail('network');
     await flush();
     expect(sends).toEqual([]);
     expect(box.value).toBe('fix it now\n\nand this');
 
     // Failed with no words: only why.
     pointer('pointerdown');
-    FakeRecognition.last!.fail('no-speech');
+    FakeDictation.last!.fail('no-speech');
     await flush();
     pointer('pointerup');
     await flush();
-    expect(error()).toBe('Dictation stopped: the browser heard no speech.');
+    expect(error()).toBe('Dictation stopped: no speech was heard.');
     close();
   });
 
-  it('goes on listening while held after the speech service dropped, in Edge, says nothing, logs the drop and sends every word once', async () => {
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0');
-    const { pointer, toastBox, sends, reports, error, close } = start();
-
-    pointer('pointerdown');
-    FakeRecognition.last!.hear(['open the', true], ['logs', false]);
-    FakeRecognition.last!.fail('network');
-    await flush();
-    expect(FakeRecognition.made).toHaveLength(2);
-    expect(toastBox.current()).toBeNull();
-    expect(error()).toBeNull();
-    expect(reports).toEqual([{ mic: 'hold', cause: 'error:network', press: undefined }]);
-    FakeRecognition.last!.hear(['now', true]);
-    pointer('pointerup');
-    FakeRecognition.last!.end();
-    await flush();
-    expect(sends.map((one) => one['text'])).toEqual(['open the logs now']);
-    expect(reports.map((one) => one.cause)).toEqual(['error:network', 'stop']);
-    close();
-  });
-
-  it('goes on listening while held on Android after the browser ended a recognition at a pause, quietly, and sends every word once', async () => {
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36');
-    const { pointer, toastBox, sends, reports, close } = start();
-
-    pointer('pointerdown');
-    FakeRecognition.last!.hear(['open the', true]);
-    FakeRecognition.last!.end();
-    await flush();
-    expect(FakeRecognition.made).toHaveLength(2);
-    expect(toastBox.current()).toBeNull();
-    expect(reports).toEqual([{ mic: 'hold', cause: 'browser-end', press: undefined }]);
-    FakeRecognition.last!.hear(['logs', true]);
-    pointer('pointerup');
-    FakeRecognition.last!.end();
-    await flush();
-    expect(FakeRecognition.made).toHaveLength(2);
-    expect(sends.map((one) => one['text'])).toEqual(['open the logs']);
-    expect(reports.map((one) => one.cause)).toEqual(['browser-end', 'stop']);
-    close();
-  });
-
-  it('keeps a hold held on Android when the browser stops listening after a long pause, and sends its words once on release', async () => {
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36');
-    const { pointer, sends, close } = start();
-
-    pointer('pointerdown');
-    FakeRecognition.last!.hear(['open the logs', true]);
-    FakeRecognition.last!.end();
-    FakeRecognition.last!.fail('no-speech');
-    FakeRecognition.last!.fail('no-speech');
-    await flush();
-    pointer('pointerup');
-    await flush();
-    expect(sends.map((one) => one['text'])).toEqual(['open the logs']);
-    close();
-  });
-
-  it('says why the browser stopped listening while held, and still sends the words on release', async () => {
+  it('says why dictation stopped listening while held, and still sends the words on release', async () => {
     const { pointer, sends, error, close } = start();
 
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['open the', true]);
-    FakeRecognition.last!.end();
+    FakeDictation.last!.hear(['open the', true]);
+    FakeDictation.last!.end();
     await flush();
-    expect(error()).toMatch(/^Dictation stopped: the browser (stopped listening after a pause|ended dictation after \d+ seconds?)\.$/);
+    expect(error()).toBe(FAKE_PAUSED);
     pointer('pointerup');
     await flush();
     expect(sends.map((one) => one['text'])).toEqual(['open the']);
@@ -686,18 +605,18 @@ describe('the hold-to-talk button', () => {
     const { pointer, sends, answer, button, close } = start({}, { send: 'held' });
     const say = async (): Promise<void> => {
       pointer('pointerdown');
-      FakeRecognition.last?.hear(['continue', true]);
+      FakeDictation.last?.hear(['continue', true]);
       pointer('pointerup');
-      FakeRecognition.last?.end();
+      FakeDictation.last?.end();
       await flush();
     };
 
     await say();
     expect(button()!.getAttribute('aria-busy')).toBe('true');
-    const made = FakeRecognition.made.length;
+    const made = FakeDictation.made.length;
 
     pointer('pointerdown');
-    expect(FakeRecognition.made).toHaveLength(made);
+    expect(FakeDictation.made).toHaveLength(made);
     pointer('pointerup');
     answer();
     await flush();
@@ -716,13 +635,13 @@ describe('the hold-to-talk button', () => {
     const { pointer, sends, button, box, close } = start();
 
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['lost', true]);
+    FakeDictation.last!.hear(['lost', true]);
     pointer('lostpointercapture');
     await flush();
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
     expect(button()!.className).toBe('hold-talk idle off');
     pointer('pointerup');
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect(sends).toEqual([]);
     expect(box.value).toBe('lost');
@@ -733,17 +652,17 @@ describe('the hold-to-talk button', () => {
     const { pointer, sends, box, problems, close } = start();
 
     pointer('pointerdown', 0, 0, 1);
-    FakeRecognition.last!.hear(['lost', true]);
+    FakeDictation.last!.hear(['lost', true]);
     // The release never came; the next press is a new first finger's. Before the fix every later press did nothing.
     pointer('pointerdown', 0, 0, 2, undefined, true);
     await flush();
     expect(problems).toEqual(['lost-release']);
     expect(sends).toEqual([]);
     expect(box.value).toBe('lost');
-    expect(FakeRecognition.made).toHaveLength(2);
-    FakeRecognition.last!.hear(['again', true]);
+    expect(FakeDictation.made).toHaveLength(2);
+    FakeDictation.last!.hear(['again', true]);
     pointer('pointerup', 0, 0, 2);
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect(sends.map((one) => one['text'])).toEqual(['again']);
     close();
@@ -761,9 +680,9 @@ describe('the hold-to-talk button', () => {
       }
     });
     pointer('pointerdown');
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['half a', false]);
-    expect(() => FakeRecognition.last!.fail('no-speech')).toThrow('a listener failed');
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['half a', false]);
+    expect(() => FakeDictation.last!.fail('no-speech')).toThrow('a listener failed');
     pointer('pointerup');
     await flush();
     expect(problems).toEqual(['stuck']);
@@ -777,12 +696,12 @@ describe('the hold-to-talk button', () => {
 
     key('keydown', CTRL_SPACE);
     await flush();
-    expect(FakeRecognition.made).toHaveLength(1);
+    expect(FakeDictation.made).toHaveLength(1);
     pointer('pointerdown', 0, 0, 1, undefined, true);
     await flush();
     expect(problems).toEqual([]);
-    expect(FakeRecognition.made).toHaveLength(1);
-    expect(FakeRecognition.last!.aborted).toBe(false);
+    expect(FakeDictation.made).toHaveLength(1);
+    expect(FakeDictation.last!.aborted).toBe(false);
     key('keyup', CTRL_SPACE);
     close();
   });
@@ -792,11 +711,11 @@ describe('the hold-to-talk button', () => {
 
     pointer('pointerdown', 0, 0, 1);
     pointer('pointerdown', 0, 0, 2);
-    expect(FakeRecognition.made).toHaveLength(1);
-    FakeRecognition.last!.hear(['one', true]);
+    expect(FakeDictation.made).toHaveLength(1);
+    FakeDictation.last!.hear(['one', true]);
     pointer('pointerup', 0, 0, 2);
     pointer('pointerup', 0, 0, 1);
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect(sends.map((one) => one['text'])).toEqual(['one']);
     close();
@@ -818,14 +737,14 @@ describe('the hold-to-talk button', () => {
 
     for (const [why, change, back] of changes) {
       pointer('pointerdown');
-      FakeRecognition.last!.hear(['send this', true], ['now', false]);
+      FakeDictation.last!.hear(['send this', true], ['now', false]);
       change();
       await flush();
-      expect(FakeRecognition.last!.aborted, why).toBe(true);
+      expect(FakeDictation.last!.aborted, why).toBe(true);
       back();
       await flush();
       pointer('pointerup');
-      FakeRecognition.last!.end();
+      FakeDictation.last!.end();
       await flush();
       expect(sends, why).toEqual([]);
       expect(button()!.className, why).toBe('hold-talk idle off');
@@ -837,11 +756,11 @@ describe('the hold-to-talk button', () => {
 
     // Released, it waits for the last words; the work item changing meanwhile sends nothing, and they go below its draft too.
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['send this', true]);
+    FakeDictation.last!.hear(['send this', true]);
     pointer('pointerup');
     show({ scope: { ...scope, workItemId: 2 } });
     await flush();
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     show({ scope });
     await flush();
@@ -857,7 +776,7 @@ describe('the hold-to-talk button', () => {
     document.querySelector<HTMLButtonElement>('button.send')!.click();
     await flush();
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['spoken', true]);
+    FakeDictation.last!.hear(['spoken', true]);
     show({ scope: { ...scope, workItemId: 2 } });
     await flush();
     answer();
@@ -874,10 +793,10 @@ describe('the hold-to-talk button', () => {
 
     type('draft');
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['spoken', true]);
+    FakeDictation.last!.hear(['spoken', true]);
     composer.newSession();
     await flush();
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
     expect(sends).toEqual([]);
     expect(box.value).toBe('');
     expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('draft\n\nspoken');
@@ -888,14 +807,14 @@ describe('the hold-to-talk button', () => {
     const { pointer, sends, box, error, close } = start();
 
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['send this', true]);
+    FakeDictation.last!.hear(['send this', true]);
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
     await flush();
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
     delete (document as { visibilityState?: unknown }).visibilityState;
     pointer('pointerup');
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect(sends).toEqual([]);
     expect(box.value).toBe('send this');
@@ -903,44 +822,15 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('sends each hold its own words on one recognition kept running between them, as on iPhone', async () => {
-    vi.useFakeTimers();
-    const { pointer, sends, close } = start({}, { shared: true });
-    // A lease ends in a later task.
-    const flush = () => vi.advanceTimersByTimeAsync(1);
-
-    pointer('pointerdown');
-    const shared = FakeRecognition.last!;
-
-    shared.listen();
-    shared.hear(['open the logs', false]);
-    pointer('pointerup');
-    shared.hear(['open the logs', true], ['and more', false]);
-    await flush();
-    expect(sends.map((one) => one['text'])).toEqual(['open the logs']);
-
-    // Words said between holds, final before the next press, go nowhere.
-    shared.heardFrom(1, ['open the logs', true], ['and more', true]);
-    pointer('pointerdown');
-    await flush();
-    shared.heardFrom(2, ['open the logs', true], ['and more', true], ['ship it', true]);
-    pointer('pointerup');
-    await flush();
-    expect(FakeRecognition.made).toEqual([shared]);
-    expect(shared).toMatchObject({ stopped: false, aborted: false });
-    expect(sends.map((one) => one['text'])).toEqual(['open the logs', 'ship it']);
-    close();
-  });
-
   it('ends a hold still finishing after its release when the page is left, sending nothing', async () => {
     const { pointer, sends, box, error, close } = start();
 
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['send this', true]);
+    FakeDictation.last!.hear(['send this', true]);
     pointer('pointerup');
-    expect(FakeRecognition.last!.stopped).toBe(true);
+    expect(FakeDictation.last!.stopped).toBe(true);
     window.dispatchEvent(new Event('pagehide'));
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect(sends).toEqual([]);
     expect(box.value).toBe('send this');
@@ -955,12 +845,12 @@ describe('the hold-to-talk button', () => {
     await flush();
     expect(button()).toBeNull();
     mic().click();
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect(button()!.className).toBe('hold-talk idle off');
 
     pointer('pointerdown');
-    const held = FakeRecognition.last!;
+    const held = FakeDictation.last!;
 
     held.hear(['from the button', true]);
     // A second finger on the composer's mic.
@@ -975,10 +865,10 @@ describe('the hold-to-talk button', () => {
 
     // Released and finishing, the mic starting drops it at once, before the page draws again.
     mic().click();
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     pointer('pointerdown');
-    const finishing = FakeRecognition.last!;
+    const finishing = FakeDictation.last!;
 
     finishing.hear(['too late', true]);
     pointer('pointerup');
@@ -999,7 +889,7 @@ describe('the hold-to-talk button', () => {
     pointer('pointerdown');
     expect(card).toHaveBeenCalledTimes(1);
 
-    const held = FakeRecognition.last!;
+    const held = FakeDictation.last!;
 
     held.hear(['for the card', false]);
     // The card's mic starts.
@@ -1079,14 +969,14 @@ describe('the hold-to-talk button', () => {
     await flush();
     expect(button()!.className).toBe('hold-talk held starting');
     vi.advanceTimersByTime(HOLD_PRESS_MS);
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['fix the login', true]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['fix the login', true]);
     await flush();
     expect([box.value, mic().className, button()!.className, button()!.getAttribute('aria-pressed'), line()]).toEqual(['draft fix the login', 'mic listening held', 'hold-talk held listening', 'true', null]);
     pointer('pointerup');
     await flush();
     expect([sends.map((one) => one['text']), box.value, button()!.className]).toEqual([['draft fix the login'], '', 'hold-talk idle off']);
-    expect(FakeRecognition.made).toHaveLength(1);
+    expect(FakeDictation.made).toHaveLength(1);
     close();
   });
 
@@ -1106,7 +996,7 @@ describe('the hold-to-talk button', () => {
     second('pointerdown');
     vi.advanceTimersByTime(100);
     second('pointerup');
-    FakeRecognition.last!.hear(['more', true]);
+    FakeDictation.last!.hear(['more', true]);
     await flush();
     expect([sends, button()!.className]).toEqual([[], 'hold-talk held listening']);
     pointer('pointerup');
@@ -1125,7 +1015,7 @@ describe('the hold-to-talk button', () => {
     expect(button()!.getAttribute('aria-pressed')).toBe('true');
     // The composer's mic goes, and the button with it, before the release.
     show({ session: session({ conversation: 'read-only' }) });
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect(button()).toBeNull();
     show({ session: session() });
@@ -1141,13 +1031,13 @@ describe('the hold-to-talk button', () => {
     type('draft');
     pointer('pointerdown');
     vi.advanceTimersByTime(HOLD_PRESS_MS);
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['fix it', true]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['fix it', true]);
     await flush();
     expect(mic().className).toBe('mic listening held');
     portrait(true);
     await flush();
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect([button(), sends, box.value, mic().className, composer.dictating()]).toEqual([null, [], 'draft fix it', 'mic off', false]);
     close();
@@ -1161,13 +1051,13 @@ describe('the hold-to-talk button', () => {
     placeDisc(0, 0, 72);
     pointer('pointerdown');
     vi.advanceTimersByTime(HOLD_PRESS_MS);
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['not this', true]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['not this', true]);
     pointer('pointermove', 0, -(HOLD_CANCEL_PX + 40));
     await flush();
     expect([button()!.className, mic().className]).toEqual(['hold-talk cancel listening', 'mic listening cancel']);
     pointer('pointerup', 0, -(HOLD_CANCEL_PX + 40));
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect([sends, box.value, button()!.className]).toEqual([[], 'draft not this', 'hold-talk idle off']);
     close();
@@ -1185,11 +1075,11 @@ describe('the hold-to-talk button', () => {
         hide(one);
         one.type('draft');
         one.pointer('pointerdown');
-        FakeRecognition.last!.hear(['open the', true], ['logs', false]);
+        FakeDictation.last!.hear(['open the', true], ['logs', false]);
         reveal(one);
         await flush();
         // Outside the phone's layout, the button then holds the composer's mic.
-        expect([one.button()?.getAttribute('aria-label') ?? null, FakeRecognition.last!.aborted, one.box.value, one.error(), one.sends], why).toEqual([phone ? null : HOLD_BOX_NAME, true, 'draft\n\nopen the logs', HOLD_KEPT, []]);
+        expect([one.button()?.getAttribute('aria-label') ?? null, FakeDictation.last!.aborted, one.box.value, one.error(), one.sends], why).toEqual([phone ? null : HOLD_BOX_NAME, true, 'draft\n\nopen the logs', HOLD_KEPT, []]);
         expect(one.composer.dictating(), why).toBe(false);
         one.close();
         localStorage.clear();
@@ -1204,12 +1094,12 @@ describe('the hold-to-talk button', () => {
     maximize(true);
     expect([composer.hidden(), button()!.getAttribute('aria-label')]).toEqual([true, HOLD_NAME]);
     pointer('pointerdown');
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['open the logs', true]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['open the logs', true]);
     await flush();
     expect([composer.dictating(), composer.hidden(), line()!.textContent, box.value]).toEqual([false, true, 'open the logs', 'draft']);
     pointer('pointerup');
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect([sends.map((one) => one['text']), box.value, composer.hidden()]).toEqual([['open the logs'], 'draft', true]);
     close();
@@ -1224,11 +1114,11 @@ describe('the hold-to-talk button', () => {
     maximize(true);
     expect([composer.hidden(), button()!.getAttribute('aria-disabled')]).toEqual([true, null]);
     pointer('pointerdown');
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['open the logs', true]);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['open the logs', true]);
     await flush();
     pointer('pointerup');
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect([sends, box.value]).toEqual([[], 'Mind the cache. open the logs']);
     close();
@@ -1239,9 +1129,9 @@ describe('the hold-to-talk button', () => {
 
     type('my draft');
     pointer('pointerdown');
-    FakeRecognition.last!.hear(['check it', true]);
+    FakeDictation.last!.hear(['check it', true]);
     pointer('pointerup');
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect(sends.map((one) => one['text'])).toEqual(['check it']);
     expect(box.value).toBe('my draft\n\ncheck it');
@@ -1282,16 +1172,16 @@ describe('the hold-to-talk key', () => {
 
     // The held key's repeats neither type nor scroll, and change nothing.
     expect(key('keydown', { ...CTRL_SPACE, repeat: true })).toBe(false);
-    expect(FakeRecognition.made.length).toBe(1);
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['check the logs', true]);
+    expect(FakeDictation.made.length).toBe(1);
+    FakeDictation.last!.listen();
+    FakeDictation.last!.hear(['check the logs', true]);
     vi.advanceTimersByTime(HOLD_PRESS_MS);
     await flush();
     expect(line()!.textContent).toBe(`check the logs${KEY_CANCEL_HINT}`);
 
     // Space released before Ctrl ends the hold.
     expect(key('keyup', { code: 'Space', key: ' ', ctrlKey: true })).toBe(false);
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await flush();
     expect([sends.map((one) => one['text']), box.value, line()]).toEqual([['check the logs'], 'a draft', null]);
     close();
@@ -1302,11 +1192,11 @@ describe('the hold-to-talk key', () => {
 
     type('a draft');
     key('keydown', CTRL_SPACE, 0);
-    FakeRecognition.last!.hear(['scratch that', true]);
+    FakeDictation.last!.hear(['scratch that', true]);
     await flush();
     expect(key('keydown', { code: 'Escape', key: 'Escape', ctrlKey: true }, 900)).toBe(false);
     await flush();
-    expect([sends, box.value, line(), FakeRecognition.last!.aborted]).toEqual([[], 'a draft', null, true]);
+    expect([sends, box.value, line(), FakeDictation.last!.aborted]).toEqual([[], 'a draft', null, true]);
     expect(reports).toEqual([{ mic: 'hold', cause: 'cancel', press: { ms: 900, movedPx: 0, offPx: 0 } }]);
     key('keyup', { code: 'Space', key: ' ' });
     expect(key('keydown', { code: 'Escape', key: 'Escape' })).toBe(true);
@@ -1334,10 +1224,10 @@ describe('the hold-to-talk key', () => {
 
     key('keydown', CTRL_SPACE);
     vi.advanceTimersByTime(HOLD_PRESS_MS);
-    FakeRecognition.last!.hear(['half a thought', true]);
+    FakeDictation.last!.hear(['half a thought', true]);
     window.dispatchEvent(new Event('blur'));
     await flush();
-    expect([box.value, error(), FakeRecognition.last!.aborted]).toEqual(['half a thought', holdLost(HOLD_LOST.blur, true), true]);
+    expect([box.value, error(), FakeDictation.last!.aborted]).toEqual(['half a thought', holdLost(HOLD_LOST.blur, true), true]);
     key('keyup', CTRL_SPACE);
     await flush();
     expect(sends).toEqual([]);
@@ -1349,7 +1239,7 @@ describe('the hold-to-talk key', () => {
 
     expect(key('keydown', CTRL_SPACE)).toBe(false);
     await flush();
-    expect([FakeRecognition.made.length, line(), toastBox.current()?.text]).toEqual([0, null, HOLD_WHY.noMessage]);
+    expect([FakeDictation.made.length, line(), toastBox.current()?.text]).toEqual([0, null, HOLD_WHY.noMessage]);
     close();
   });
 
@@ -1385,7 +1275,7 @@ describe('the hold-to-talk key', () => {
       expect(key('keydown', init), where).toBe(true);
       key('keyup', init);
       await flush();
-      expect([FakeRecognition.made.length, line()], where).toEqual([0, null]);
+      expect([FakeDictation.made.length, line()], where).toEqual([0, null]);
       leave();
     }
 
@@ -1403,7 +1293,7 @@ describe('the hold-to-talk key', () => {
     document.addEventListener('keydown', listen);
     document.addEventListener('keyup', listen);
     expect(key('keydown', CTRL_SPACE)).toBe(true);
-    expect(FakeRecognition.made.length).toBe(0);
+    expect(FakeDictation.made.length).toBe(0);
     expect(key('keydown', { code: 'F8', key: 'F8' })).toBe(false);
     expect(key('keydown', { code: 'F8', key: 'F8', repeat: true })).toBe(false);
     await flush();
@@ -1436,7 +1326,7 @@ describe('the hold-to-talk key', () => {
     expect(key('keydown', CTRL_SPACE)).toBe(false);
     key('keyup', CTRL_SPACE);
     await flush();
-    expect([FakeRecognition.made.length, toastBox.current()?.text, toastBox.current()?.tone]).toEqual([0, HOLD_WHY.opening, 'default']);
+    expect([FakeDictation.made.length, toastBox.current()?.text, toastBox.current()?.tone]).toEqual([0, HOLD_WHY.opening, 'default']);
     close();
   });
 
@@ -1449,8 +1339,8 @@ describe('the hold-to-talk key', () => {
       box.focus();
       expect(key('keydown', CTRL_SPACE)).toBe(false);
       vi.advanceTimersByTime(HOLD_PRESS_MS);
-      FakeRecognition.last!.listen();
-      FakeRecognition.last!.hear(['fix the login', true]);
+      FakeDictation.last!.listen();
+      FakeDictation.last!.hear(['fix the login', true]);
       await flush();
       expect([box.value, document.querySelector('.mic-hold-line')!.textContent, mic().className, line()]).toEqual(['draft fix the login', MIC_KEY_SEND, 'mic listening held', null]);
       expect(key('keyup', { code: 'ControlLeft', key: 'Control' })).toBe(false);
@@ -1462,7 +1352,7 @@ describe('the hold-to-talk key', () => {
       type('second');
       key('keydown', CTRL_SPACE);
       vi.advanceTimersByTime(HOLD_PRESS_MS);
-      FakeRecognition.last!.hear(['message', true]);
+      FakeDictation.last!.hear(['message', true]);
       key('keyup', CTRL_SPACE);
       await flush();
       expect(sends.map((one) => one['text'])).toEqual(['draft fix the login', 'second message']);
@@ -1476,7 +1366,7 @@ describe('the hold-to-talk key', () => {
       type('draft');
       key('keydown', CTRL_SPACE);
       vi.advanceTimersByTime(HOLD_PRESS_MS);
-      FakeRecognition.last!.hear(['never mind', true], ['this', false]);
+      FakeDictation.last!.hear(['never mind', true], ['this', false]);
       await flush();
       expect(box.value).toBe('draft never mind');
       key('keydown', { code: 'Escape', key: 'Escape', ctrlKey: true });
@@ -1497,7 +1387,7 @@ describe('the hold-to-talk key', () => {
       key('keydown', CTRL_SPACE);
       vi.advanceTimersByTime(299);
       key('keyup', CTRL_SPACE);
-      FakeRecognition.last!.listen();
+      FakeDictation.last!.listen();
       await flush();
       expect([composer.dictating(), sends]).toEqual([true, []]);
       // A tap turns dictation off again.
@@ -1528,7 +1418,7 @@ describe('the hold-to-talk key', () => {
       key('keydown', CTRL_SPACE);
       press('pointerdown');
       vi.advanceTimersByTime(300);
-      FakeRecognition.last!.hear(['now', true]);
+      FakeDictation.last!.hear(['now', true]);
       press('pointerup');
       await flush();
       expect(sends).toEqual([]);
@@ -1561,7 +1451,7 @@ describe('the hold-to-talk key', () => {
 
       key('keydown', CTRL_SPACE);
       key('keyup', CTRL_SPACE);
-      FakeRecognition.last!.listen();
+      FakeDictation.last!.listen();
       await flush();
       expect(composer.dictating()).toBe(true);
       key('keydown', CTRL_SPACE);

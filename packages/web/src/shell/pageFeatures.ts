@@ -25,7 +25,6 @@ import { placeOf } from '../conversation/placeChip.js';
 import { conversationPane } from '../conversation/conversationPane.js';
 import { conversationKind as newConversationKind } from '../conversation/conversationTab.js';
 import { cardDictation } from '../conversation/cardDictation.js';
-import { dictationRecognition, onIos } from '../conversation/dictation.js';
 import { pageVoice } from '../conversation/pageVoice.js';
 import { pageErrors } from './pageErrors.js';
 import { earlierItems } from '../conversation/earlierItems.js';
@@ -118,6 +117,8 @@ export interface PageDeps {
   loadMermaid?(): Promise<boolean>;
   /** Loads the console's script and styles on first use; resolves null when they cannot load. */
   loadConsole?(): Promise<ConsoleModule | null>;
+  /** Imports a plugin's page module; the browser's `import()` when left out. */
+  importPlugin?(url: string): Promise<{ default?: unknown }>;
   /** Loads the diff viewer's modules on first use; resolves null when they cannot load. */
   loadDiff?(): Promise<DiffModule | null>;
   /** How often an open file tab in view is read again; `FILE_POLL_MS` when left out. */
@@ -401,11 +402,43 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const earlier = earlierItems(callRoute, link, session);
   const calls = toolCalls(callRoute, link, session);
   const cards = cardLinks(store, panel, session, link, tabs, earlier);
-  // The page's three mics (pageVoice.ts): one recognition at a time, on iPhone and iPad with the microphone held open between dictations, and
-  // each end in the server log. The page's log lines, its errors' too (pageErrors.ts), go to its own environment, whichever is shown.
-  const media = navigator.mediaDevices as MediaDevices | undefined;
-  const heldMic = onIos(navigator) && typeof media?.getUserMedia === 'function' ? { getUserMedia: (constraints: { audio: true }) => media.getUserMedia(constraints), window } : null;
-  const voice = pageVoice({ callRoute: own.callRoute, connection: own.link, installed: standalone, now: () => deps.now(), browser: navigator, document, held: heldMic }, signal);
+  // The plugins' page modules (pluginPages.tsx), from the page's own environment.
+  const plugins = pluginPages(store, {
+    environments,
+    choices: () => dialogs.choices(),
+    // Sessions on that environment alone, once Settings let Server show; Server log shows it too.
+    openServer: (address) =>
+      listView.views.show('task-manager', undefined, () => {
+        dialogs.choose(address);
+        held.open('sessions', address);
+      }),
+    openWorkItem: (address, workItemId) => listView.views.show(null, () => void selecting.select(workItemId, null, false, environments.of(address)?.environment.own === false ? address : null)),
+    projects: () => listed.checked(),
+    phone: () => isPhone(),
+    ...(deps.importPlugin === undefined ? {} : { importModule: deps.importPlugin }),
+  });
+  // The page's three mics (pageVoice.ts), which dictate with the plugin chosen in the page's own environment, and each end in the server log. The
+  // page's log lines, its errors' too (pageErrors.ts), go to its own environment, whichever is shown.
+  const dictationId = (): string | null => settingsShown.dictation();
+  const voice = pageVoice(
+    {
+      callRoute: own.callRoute, connection: own.link, installed: standalone, now: () => deps.now(), browser: navigator, document,
+      chosen: {
+        id: dictationId,
+        provider: () => {
+          const id = dictationId();
+
+          return id === null ? null : plugins.dictation(id);
+        },
+        subscribe: (listener) => {
+          const ends = [settingsShown.subscribe(listener), plugins.subscribe(listener)];
+
+          return () => ends.forEach((end) => end());
+        },
+      },
+    },
+    signal,
+  );
 
   pageErrors({ callRoute: own.callRoute, connection: own.link, installed: standalone, now: () => deps.now(), browser: navigator, window }, signal);
   // The shown work item's subagents (subagents.ts): the session dropdown's lists, and the subagent shown read-only in its session's place.
@@ -959,21 +992,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       newSession: { isNew: cover.isNew, open: sessionForm.open, end: cover.end, pool: cover.pool, openPool: (key) => (cover.showPool(key), showCover()), mayLeave: (go) => composer.mayLeave(go) } },
   );
 
-  // The plugins' page modules (pluginPages.tsx), from the page's own environment.
-  const plugins = pluginPages(store, {
-    environments,
-    choices: () => dialogs.choices(),
-    // Sessions on that environment alone, once Settings let Server show; Server log shows it too.
-    openServer: (address) =>
-      listView.views.show('task-manager', undefined, () => {
-        dialogs.choose(address);
-        held.open('sessions', address);
-      }),
-    openWorkItem: (address, workItemId) => listView.views.show(null, () => void selecting.select(workItemId, null, false, environments.of(address)?.environment.own === false ? address : null)),
-    projects: () => listed.checked(),
-    phone: () => isPhone(),
-  });
-
   // Server leaves a plugin's page for Sessions once no plugin adds that page.
   signal.addEventListener('abort', plugins.subscribe(() => held.keep(plugins.serverPages().map(({ plugin }) => `plugin:${plugin}` as const))));
 
@@ -1023,8 +1041,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
   // ---- Interactions (interactions.ts): question cards, a harness's requests and prompts in the terminal ----
   const asked = interactions(store, { callRoute, callRetrying, newOp }, signal, session, link, composer, (sessionId) => shown.keyOf(sessionId));
-  // The question cards' mic (cardDictation.ts), which shares the page's one recognition with the composer's.
-  const cardMic = cardDictation({ store, Recognition: dictationRecognition(voice.microphone, window), signal }, { session, layout: shownLayout, selection, asked, composer });
+  // The question cards' mic (cardDictation.ts), which shares the page's voice with the composer's.
+  const cardMic = cardDictation({ store, signal }, { session, layout: shownLayout, selection, asked, composer });
   // What the Agent tab's timeline draws, and its folds (timelineView.ts).
   const timeline = timelineView(
     { store, signal, now: () => deps.now(), panel },
@@ -1042,7 +1060,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // The experimental hold-to-talk button (holdToTalk.tsx), which sends through the composer.
   const query = (text: string): MediaQueryList | null => (typeof window.matchMedia === 'function' ? window.matchMedia(text) : null);
   const holdTalk = holdToTalk(
-    { store, Recognition: dictationRecognition(voice.microphone, window), touch: query(TOUCH_QUERY), portrait: query(PORTRAIT_QUERY), signal },
+    { store, touch: query(TOUCH_QUERY), portrait: query(PORTRAIT_QUERY), signal },
     // A subagent shown takes no message, so the key starts no dictation for it.
     { settings: settingsShown, session, composer, layout: shownLayout, connection: link, conversation, away: () => away() || links.pool.row() !== null || subagentShown() },
   );

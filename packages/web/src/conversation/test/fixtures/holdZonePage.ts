@@ -1,10 +1,13 @@
 // The page for holdZone.int.test.ts and holdKey.int.test.ts, bundled for a real browser: the whole page, started as entry.ts starts it, over
 // a fake server that opens one work item with a session that takes messages and turns hold-to-talk on. The browser's own touch emulation
-// decides whether the button shows; a browser with no speech recognition gets one that never starts, since the layout test only lays the page
-// out. Opened with `?speech=fake`, the page gets a recognition the test drives (`window.heard`), and records each message sent (`window.sent`).
+// decides whether the button shows. The page dictates with a fake plugin the test drives (`window.heard`), and records each message sent
+// (`window.sent`).
 // Opened with `?question=1`, the session has a conversation taller than the screen and a question waiting at its end.
 import { startPage } from '../../../main.js';
+import { FakeDictation, importFakeDictation, withFakeDictation } from '../../../test/fakeDictation.js';
 import { LINK_KINDS } from '../../../test/linkKinds.js';
+
+FakeDictation.on = true;
 
 const scope = { kind: 'page', key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' };
 const asking = new URLSearchParams(location.search).get('question') === '1';
@@ -32,7 +35,7 @@ class Source {
 
   constructor(readonly url: string) {
     setTimeout(() => {
-      for (const listener of this.listeners.get('hello') ?? []) listener({ data: JSON.stringify({ type: 'hello', ...hello }) });
+      for (const listener of this.listeners.get('hello') ?? []) listener({ data: JSON.stringify({ type: 'hello', ...(withFakeDictation('hello', hello) as object) }) });
     }, 0);
   }
 
@@ -63,45 +66,30 @@ const answer = (url: string): unknown => {
   }
 };
 
-const recognizing = window as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown; heard?: (words: string, final: boolean) => void; sent?: unknown[]; listening?: () => number };
+const driven = window as { heard?: (words: string, final: boolean) => void; sent?: unknown[]; listening?: () => number };
 /** The bodies of the messages sent. */
 const sent: unknown[] = [];
+/** The dictations started and not ended: each listens at once, and ends once stopped. */
+const going = (): FakeDictation[] => {
+  const live = FakeDictation.made.filter((one) => !one.aborted && !ended.has(one));
 
-recognizing.sent = sent;
-
-if (new URLSearchParams(location.search).get('speech') === 'fake') {
-  /** The recognitions started and not ended; `heard` gives the newest one words. */
-  const going: Array<{ onstart: (() => void) | null; onresult: ((event: unknown) => void) | null; onend: (() => void) | null }> = [];
-
-  recognizing.SpeechRecognition = class {
-    onstart: (() => void) | null = null;
-    onresult: ((event: unknown) => void) | null = null;
-    onend: (() => void) | null = null;
-
-    start(): void {
-      going.push(this);
-      setTimeout(() => this.onstart?.(), 0);
+  for (const one of live) {
+    if (one.stopped) {
+      ended.add(one);
+      one.end();
+    } else {
+      one.listen();
     }
+  }
 
-    stop(): void {
-      this.abort();
-      setTimeout(() => this.onend?.(), 0);
-    }
+  return live.filter((one) => !one.stopped);
+};
+const ended = new Set<FakeDictation>();
 
-    abort(): void {
-      going.splice(going.indexOf(this), 1);
-    }
-  };
-  recognizing.webkitSpeechRecognition = undefined;
-  recognizing.heard = (words, final) => going.at(-1)?.onresult?.({ resultIndex: 0, results: [{ isFinal: final, 0: { transcript: words } }] });
-  recognizing.listening = () => going.length;
-} else if (recognizing.SpeechRecognition === undefined && recognizing.webkitSpeechRecognition === undefined) {
-  recognizing.SpeechRecognition = class {
-    start(): void {}
-    stop(): void {}
-    abort(): void {}
-  };
-}
+driven.sent = sent;
+driven.heard = (words, final) => going().at(-1)?.hear([words, final]);
+driven.listening = () => going().length;
+setInterval(going, 5);
 
 startPage(document.getElementById('root')!, {
   fetch: (async (url: string, init?: RequestInit) => {
@@ -110,6 +98,7 @@ startPage(document.getElementById('root')!, {
   }) as typeof fetch,
   linkKinds: LINK_KINDS,
   EventSource: Source as unknown as typeof EventSource,
+  importPlugin: importFakeDictation,
   now: Date.now,
   reload: () => {},
 });

@@ -7,7 +7,7 @@ import { GRACE_MS } from '../connection/connection.js';
 import { HIDDEN_STOP, SESSION_STOP } from '../conversation/dictation.js';
 import { COMMENT_SETTLE_MS } from '../conversation/interactions.js';
 import { CARD_MIC_TIPS } from '../conversation/voiceControls.js';
-import { FakeRecognition } from './fakeRecognition.js';
+import { FakeDictation, importFakeDictation } from './fakeDictation.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { FakeSource, listGroup, listRow, questionsOf, reply, scope, serverAnswer, session } from './pageFixtures.js';
 import { rendered } from './rendered.js';
@@ -35,9 +35,9 @@ describe("the question card's mic", () => {
 
   /** Gives the page the browser's speech recognition, a fake the test drives. */
   const speech = (): void => {
-    FakeRecognition.made.length = 0;
-    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
-    onTestFinished(() => void vi.unstubAllGlobals());
+    FakeDictation.made.length = 0;
+    FakeDictation.on = true;
+    onTestFinished(() => void (FakeDictation.on = false));
   };
   /** The page, whose server takes every command, or refuses Send with `refuseSend`. */
   const start = (refuseSend: string | null = null) => {
@@ -48,7 +48,7 @@ describe("the question card's mic", () => {
       }
       return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadMermaid: async () => false, openUrl: () => undefined });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000, loadMermaid: async () => false, openUrl: () => undefined });
 
     onTestFinished(() => page.close());
     return { source: FakeSource.last! };
@@ -65,7 +65,7 @@ describe("the question card's mic", () => {
     await rendered();
   };
   /** Drives the fake recognition, then draws. */
-  const heard = async (drive: (recognition: FakeRecognition) => void, recognition = FakeRecognition.last!): Promise<void> => {
+  const heard = async (drive: (recognition: FakeDictation) => void, recognition = FakeDictation.last!): Promise<void> => {
     act(() => drive(recognition));
     await rendered();
   };
@@ -87,7 +87,7 @@ describe("the question card's mic", () => {
   };
   const drafts = () => posts.filter((post) => post.url.endsWith('/card-draft')).map((post) => post.body['draft']);
 
-  it('shows no mic where the browser has no speech recognition', async () => {
+  it('shows no mic where no dictation plugin runs', async () => {
     const { source } = start();
 
     await hello(source);
@@ -119,7 +119,7 @@ describe("the question card's mic", () => {
     await type('only for new sources');
     field().setSelectionRange(0, 4);
     await click('.question-card button.mic');
-    expect(FakeRecognition.last!.started).toBe(true);
+    expect(FakeDictation.last!.started).toBe(true);
     expect([cardMic()!.className, cardMic()!.getAttribute('aria-busy'), cardMic()!.dataset['tip']]).toEqual(['mic starting', 'true', CARD_MIC_TIPS.starting]);
     await heard((recognition) => recognition.listen());
     expect([cardMic()!.className, cardMic()!.getAttribute('aria-pressed'), cardMic()!.dataset['tip']]).toEqual(['mic listening', 'true', CARD_MIC_TIPS.listening]);
@@ -136,14 +136,14 @@ describe("the question card's mic", () => {
     expect(keptComments()).toEqual({ 'port-choice': 'only for new sources and the ones I edit' });
 
     // Words heard next join after a space; the field stays editable, and the server hears the comment once it settles.
-    await heard((recognition) => recognition.heardFrom(1, ['and the ones I edit', true], ['too', true]));
+    await heard((recognition) => recognition.hear(['and the ones I edit', true], ['too', true]));
     await type(`${field().value}, maybe`);
     await vi.advanceTimersByTimeAsync(COMMENT_SETTLE_MS);
     await rendered();
     expect(drafts().at(-1)).toEqual({ step: 'port-choice', picks: { 'port-choice': { letters: [], other: 'only for new sources and the ones I edit too, maybe' } } });
 
     await click('.question-card button.mic');
-    expect(FakeRecognition.last!.stopped).toBe(true);
+    expect(FakeDictation.last!.stopped).toBe(true);
     expect(cardMic()!.getAttribute('aria-pressed')).toBe('false');
     expect(posts.some((post) => post.url.endsWith('/send'))).toBe(false);
   });
@@ -156,7 +156,7 @@ describe("the question card's mic", () => {
     await hello(source);
     await click('#composer button.mic');
 
-    const composing = FakeRecognition.last!;
+    const composing = FakeDictation.last!;
 
     await heard((recognition) => recognition.listen());
     await heard((recognition) => recognition.hear(['check the logs', false]));
@@ -165,7 +165,7 @@ describe("the question card's mic", () => {
     expect(root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value).toBe('check the logs');
     expect(composerMic().getAttribute('aria-pressed')).toBe('false');
 
-    const commenting = FakeRecognition.last!;
+    const commenting = FakeDictation.last!;
 
     expect(commenting).not.toBe(composing);
     await heard((recognition) => recognition.listen());
@@ -187,7 +187,7 @@ describe("the question card's mic", () => {
     await click('.qc-tab[data-slug="port-choice"]');
     await click('.question-card button.mic');
 
-    const first = FakeRecognition.last!;
+    const first = FakeDictation.last!;
 
     await heard((recognition) => recognition.listen());
     await click('.qc-next');
@@ -207,7 +207,7 @@ describe("the question card's mic", () => {
     await click('.qc-send');
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
     expect(posts.find((post) => post.url.endsWith('/send'))?.body['answers']).toEqual([
       { card: 'reply:r1', slug: 'port-choice', letters: ['A'], other: 'unless it is taken' },
       { card: 'reply:r1', slug: 'keep-route', letters: [], other: 'next week' },
@@ -222,7 +222,7 @@ describe("the question card's mic", () => {
     await hello(source);
     await click('.question-card button.mic');
 
-    const skipped = FakeRecognition.last!;
+    const skipped = FakeDictation.last!;
 
     await heard((recognition) => recognition.listen());
     await heard((recognition) => recognition.hear(['either', false]));
@@ -237,7 +237,7 @@ describe("the question card's mic", () => {
 
     await click('.question-card button.mic');
 
-    const leaving = FakeRecognition.last!;
+    const leaving = FakeDictation.last!;
 
     await heard((recognition) => recognition.listen());
     await heard((recognition) => recognition.hear(['keep it', false]));
@@ -269,7 +269,7 @@ describe("the question card's mic", () => {
     expect(root.classList.contains('listing')).toBe(false);
     await click('.question-card button.mic');
 
-    const listening = FakeRecognition.last!;
+    const listening = FakeDictation.last!;
 
     await heard((recognition) => recognition.listen());
     await heard((recognition) => recognition.hear(['port two', false]));
@@ -296,7 +296,7 @@ describe("the question card's mic", () => {
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     await rendered();
     hidden.mockRestore();
-    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
     expect(field().value).toBe('port two');
     expect(root.querySelector('.toast .toast-text')?.textContent).toBe(HIDDEN_STOP);
     await vi.advanceTimersByTimeAsync(0);
@@ -304,7 +304,7 @@ describe("the question card's mic", () => {
     const logged = posts.filter((post) => post.url.endsWith('/page-dictation-end')).map((post) => post.body);
 
     expect(logged).toEqual([
-      expect.objectContaining({ pageKey: 'pk', mic: 'card', cause: 'hidden', ms: expect.any(Number), sinceResultMs: expect.any(Number), results: 1, browser: navigator.userAgent, online: true, visible: false, focused: true, installed: false, connection: 'live', lateMs: 0 }),
+      expect.objectContaining({ pageKey: 'pk', mic: 'card', plugin: 'fake-dictation', reason: 'stopped', cause: 'hidden', ms: expect.any(Number), sinceResultMs: expect.any(Number), finals: 1, browser: navigator.userAgent, online: true, visible: false, focused: true, installed: false, connection: 'live', lateMs: 0 }),
     ]);
     expect(JSON.stringify(logged)).not.toMatch(/port|two/);
   });
@@ -317,7 +317,7 @@ describe("the question card's mic", () => {
     await hello(source);
     await click('.question-card button.mic');
 
-    const recognition = FakeRecognition.last!;
+    const recognition = FakeDictation.last!;
 
     await heard((one) => one.listen());
     await heard((one) => one.hear(['port', false]));
@@ -338,7 +338,7 @@ describe("the question card's mic", () => {
     await hello(source);
     await click('.question-card button.mic');
 
-    const recognition = FakeRecognition.last!;
+    const recognition = FakeDictation.last!;
 
     await heard((one) => one.listen());
     await heard((one) => one.hear(['port two', false]));
@@ -381,127 +381,7 @@ describe("the question card's mic", () => {
     await hello(source);
     await click('.question-card button.mic');
     await heard((recognition) => recognition.fail('not-allowed'));
-    expect(root.querySelector('.toast .toast-text')?.textContent).toBe('Dictation needs the microphone. Allow it for this page in the browser.');
+    expect(root.querySelector('.toast .toast-text')?.textContent).toBe('Dictation needs the microphone.');
     expect(cardMic()!.getAttribute('aria-pressed')).toBe('false');
-  });
-
-  describe('on iPhone and iPad, with the microphone held open between dictations', () => {
-    /** An iPhone whose `getUserMedia` gives a stream of one track each call, or fails with `refusal`. */
-    const iPhone = (refusal: Error | null = null) => {
-      const agent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
-      const media = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
-      const tracks: Array<{ readyState: string; stop: () => void }> = [];
-      const getUserMedia = vi.fn(async (_constraints: MediaStreamConstraints) => {
-        if (refusal !== null) throw refusal;
-
-        const track = { readyState: 'live', stop: vi.fn(() => void (track.readyState = 'ended')) };
-
-        tracks.push(track);
-        return { getTracks: () => [track] };
-      });
-
-      Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1' });
-      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
-      onTestFinished(() => {
-        for (const [name, was] of [['userAgent', agent], ['mediaDevices', media]] as const) {
-          if (was === undefined) Reflect.deleteProperty(navigator, name);
-          else Object.defineProperty(navigator, name, was);
-        }
-      });
-      return { getUserMedia, tracks };
-    };
-    const ended = () => posts.filter((post) => post.url.endsWith('/page-dictation-end')).map((post) => post.body);
-
-    it('opens the microphone at the first tap and listens once it is live, keeps the one recognition running for the next mic, and starts both again after the page was hidden', async () => {
-      speech();
-
-      const { getUserMedia, tracks } = iPhone();
-      const { source } = start();
-
-      await hello(source);
-      // The recognition starts only once the stream is live.
-      act(() => root.querySelector<HTMLElement>('.question-card button.mic')!.click());
-      expect(getUserMedia.mock.calls).toEqual([[{ audio: true }]]);
-      expect(FakeRecognition.made).toHaveLength(0);
-      await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
-      await rendered();
-      expect(FakeRecognition.made).toHaveLength(1);
-
-      const shared = FakeRecognition.last!;
-
-      expect(shared.started).toBe(true);
-      await heard((recognition) => recognition.listen());
-      // The card's stop waits for its last phrase, which the composer's tap ends: the card keeps it, and the composer does not get it.
-      await heard((recognition) => recognition.hear(['port', false]));
-      await click('.question-card button.mic');
-      await click('#composer button.mic');
-      await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
-      await rendered();
-      expect(field().value).toBe('port');
-      expect(composerMic().getAttribute('aria-pressed')).toBe('true');
-
-      // The composer's mic listens on the same recognition, with no stop or abort between.
-      await heard((recognition) => recognition.hear(['port two', true], ['ship it', true]));
-      expect(FakeRecognition.made).toHaveLength(1);
-      expect(shared).toMatchObject({ stopped: false, aborted: false });
-      expect(root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value).toBe('ship it');
-      await click('#composer button.mic');
-      await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
-      expect(getUserMedia).toHaveBeenCalledOnce();
-      expect(tracks[0]!.stop).not.toHaveBeenCalled();
-
-      const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-
-      act(() => void document.dispatchEvent(new Event('visibilitychange')));
-      hidden.mockRestore();
-      await vi.advanceTimersByTimeAsync(0);
-      expect(tracks[0]!.stop).toHaveBeenCalledOnce();
-      expect(shared.aborted).toBe(true);
-      expect(posts.filter((post) => post.url.endsWith('/page-mic-released')).map((post) => post.body)).toEqual([expect.objectContaining({ pageKey: 'pk', reason: 'hidden', dictations: 2 })]);
-
-      await click('#composer button.mic');
-      expect(getUserMedia).toHaveBeenCalledTimes(2);
-      await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
-      expect(FakeRecognition.made).toHaveLength(2);
-      expect(ended()).toEqual([expect.objectContaining({ mic: 'card', cause: 'other-mic', held: 'opened', heldAgeMs: 0 }), expect.objectContaining({ mic: 'composer', cause: 'stop', held: 'reused', heldAgeMs: 0 })]);
-
-      // The recognition ending by itself while no mic is on releases the stream, so the next tap starts both afresh.
-      await click('#composer button.mic');
-      await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
-      await heard((recognition) => recognition.fail('no-speech'));
-      await vi.advanceTimersByTimeAsync(0);
-      expect(tracks[1]!.stop).toHaveBeenCalledOnce();
-      expect(posts.filter((post) => post.url.endsWith('/page-mic-released')).map((post) => post.body).at(-1)).toEqual(expect.objectContaining({ reason: 'recognition-no-speech' }));
-    });
-
-    it('says the microphone is needed when the browser refuses it', async () => {
-      speech();
-      iPhone(new DOMException('Permission denied', 'NotAllowedError'));
-
-      const { source } = start();
-
-      await hello(source);
-      await click('#composer button.mic');
-      await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
-      await rendered();
-      expect(FakeRecognition.made).toHaveLength(0);
-      expect(root.querySelector('.toast .toast-text')?.textContent).toBe('Dictation needs the microphone. Allow it for this page in the browser.');
-      expect(composerMic().getAttribute('aria-pressed')).toBe('false');
-      await vi.advanceTimersByTimeAsync(0);
-      expect(ended()).toEqual([expect.objectContaining({ mic: 'composer', cause: 'error:not-allowed', held: 'none', heldAgeMs: null })]);
-    });
-
-    it('shows no mic where the page cannot hold the microphone open, as without getUserMedia', async () => {
-      speech();
-      iPhone();
-      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined });
-
-      const { source } = start();
-
-      await hello(source);
-      expect(field()).not.toBeNull();
-      expect(cardMic()).toBeNull();
-      expect(root.querySelector('#composer button.mic')).toBeNull();
-    });
   });
 });

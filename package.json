@@ -20,6 +20,7 @@
     "packages/server",
     "extensions/chrome",
     "extensions/firefox",
+    "plugins/browser-dictation",
     "plugins/cpa-quotas",
     "plugins/load-meter",
     "plugins/zoho",

@@ -48,6 +48,8 @@ export interface PageSettings {
   focusMode?: boolean;
   messageTimes?: boolean;
   iframeBrowser?: boolean;
+  /** The dictation plugin's ID, or `off` (`web.dictation`). */
+  dictation?: string;
   holdToTalk?: boolean;
   /** The key held to talk (`web.holdToTalkKey`), such as `Ctrl+Space`. */
   holdToTalkKey?: string;
@@ -62,6 +64,7 @@ const settings = objectOf<PageSettings>({
   focusMode: absentOr(booleanSchema),
   messageTimes: absentOr(booleanSchema),
   iframeBrowser: absentOr(booleanSchema),
+  dictation: absentOr(stringSchema),
   holdToTalk: absentOr(booleanSchema),
   holdToTalkKey: absentOr(stringSchema),
   scheme: absentOr(oneOf<SchemeChoice>(...SCHEME_CHOICES)),

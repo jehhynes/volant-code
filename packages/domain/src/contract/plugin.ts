@@ -26,6 +26,8 @@ export interface PluginManifest {
   fields?: Field[];
   /** Its app: an icon-strip button whose view its page module's `App` draws. */
   app?: { icon: PluginIcon };
+  /** Its page module gives the page's mics a dictation provider, which Settings › Display lists. */
+  dictation?: boolean;
   /** For a plugin included with Volant Code: on in an environment that never turned it on or off. Other plugins are on unless `off`. */
   defaultOn?: boolean;
 }

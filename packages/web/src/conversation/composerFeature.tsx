@@ -41,7 +41,8 @@ import type { ComposerServer } from './composerServer.js';
 import { contextMenu } from './contextMenu.js';
 import { modelChip } from './modelChip.js';
 import type { ChoiceOutcome, ChoiceSend } from './modelChip.js';
-import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, SESSION_STOP } from './dictation.js';
+import { Dictation, HIDDEN_STOP, SESSION_STOP } from './dictation.js';
+import type { DictationEnd } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft, keptDraft } from './drafts.js';
 import { kindDrafts } from './kindDrafts.js';
 import type { DraftControls, DraftKindSpec, OtherKind, OtherTarget } from './kindDrafts.js';
@@ -380,8 +381,9 @@ export function composerFeature(
   const models = modelChip(store, server, session, connection, selection, keyOf, harnesses, sends.opIdOf);
   /** The `@` picker and the `/` list follow the text before the caret. */
   const follow = (): Promise<void> => list.follow(text(), box.current?.selectionStart ?? text().length, other() !== null);
-  // Dictation into the box with the browser's speech recognition; while it is on, the composer shows on every tab, so you see that it is on.
-  const dictation = new Dictation(dictationRecognition(voice.microphone, window), {
+  // Dictation into the box; while it is on, the composer shows on every tab, so you see that it is on.
+  const dictation = new Dictation({
+    provider: voice.provider,
     lang: () => navigator.language,
     interim: (words) => set({ live: words }),
     final: (words) => {
@@ -405,28 +407,25 @@ export function composerFeature(
     state: () => slice.get().dictation,
     set: (mic) => mic !== slice.get().dictation && set({ dictation: mic }),
     failed: (error) => showError(error),
-    unheard: (message) => showError(message),
+    notice: (message) => showError(message),
     problem: (problem, trace) => voice.problem(holding === null ? 'composer' : 'hold', problem, trace),
     ended: (end) => {
       const hold = holding;
 
-      // The browser ending dictation leaves the hold held, so its cancel still puts the box back.
-      if (end.cause !== 'browser-end') {
+      // Dictation that paused by itself leaves the hold held, so its cancel still puts the box back.
+      if (end.reason !== 'paused') {
         holding = null;
       }
 
       voice.report(hold === null ? 'composer' : 'hold', end, hold?.press);
-      hold?.ended(end.cause);
+      hold?.ended(end.reason);
     },
-    continued: (end) => voice.report(holding === null ? 'composer' : 'hold', end),
-    restarts: restartsFor(navigator.userAgent, typeof window.matchMedia !== 'function' || window.matchMedia('(any-pointer: fine)').matches),
-    microphone: voice.microphone,
   });
   /**
    * The mic's hold dictating into the box, until the hold ends: what it is told of the end of its dictation, or of a Send that took its words,
    * and the press that ends it, for the log.
    */
-  let holding: { ended(cause: string): void; press?: PressEnd | undefined } | null = null;
+  let holding: { ended(reason: DictationEnd['reason']): void; press?: PressEnd | undefined } | null = null;
   /** Ends dictation at once, its words still being heard added to the box, as when another of the page's mics starts. */
   const finishMine = (): void => dictation.finish('other-mic');
 
@@ -816,7 +815,7 @@ export function composerFeature(
 
     if (hold !== null && holding === hold) {
       holding = null;
-      hold.ended('send');
+      hold.ended('stopped');
     }
   };
   /** A send settled: the messages given back while it went return to their boxes, and the composer draws again. */
@@ -1086,11 +1085,11 @@ export function composerFeature(
   /** Whether the work item or session shown is no longer the one a press of the mic pressed in. */
   const micMoved = (press: { workItemId: string | null; sessionId: string | null }): boolean => shown() !== press.workItemId || (session.session()?.id ?? null) !== press.sessionId;
   /**
-   * The mic's hold's dictation ended (`cause`), as by its release, a Send, another mic or the page hidden: its release does nothing more. The
-   * browser ending it leaves the hold held, so its release sends the box.
+   * The mic's hold's dictation ended, as by its release, a Send, another mic or the page hidden: its release does nothing more. One that
+   * paused by itself leaves the hold held, so its release sends the box.
    */
-  const micHoldEnded = (cause = ''): void => {
-    if (cause === 'browser-end') {
+  const micHoldEnded = (reason: DictationEnd['reason'] = 'stopped'): void => {
+    if (reason === 'paused') {
       return;
     }
 
@@ -1309,7 +1308,7 @@ export function composerFeature(
 
     showError(null);
 
-    // One recognition at a time: the page's other mics stop first, their words kept.
+    // One dictation at a time: the page's other mics stop first, their words kept.
     voice.mics.claim(finishMine);
 
     dictation.start();
@@ -1469,6 +1468,7 @@ export function composerFeature(
   session.subscribe((next, before) => next.items !== before.items && models.follow());
   models.retrying(() => void submit(true));
   for (const one of [connection, kinds]) one.subscribe(() => followShown());
+  signal.addEventListener('abort', voice.subscribe(() => followShown()));
   // The selected row's changes decide whether the work item shown waits for Start.
   if (starting !== undefined) signal.addEventListener('abort', starting.subscribe(() => followShown()));
   if (cover !== undefined) signal.addEventListener('abort', cover.subscribe(() => followShown()));
@@ -1598,7 +1598,7 @@ export function composerFeature(
         why.push('draft-not-ready');
       }
     } else if (!dictation.supported) {
-      why.push('no-recognition');
+      why.push('no-dictation');
     }
 
     if (micHold !== null) why.push(`mic-hold:${micHold}`);

@@ -6,7 +6,7 @@ import { ARTIFACT_DOCS_KEPT } from '../files/artifactReader.js';
 import type { MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
 import { countRenders, rendered } from './rendered.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, questionsOf, serverAnswer, NO_ARCHIVE } from './pageFixtures.js';
-import { FakeRecognition } from './fakeRecognition.js';
+import { FakeDictation, importFakeDictation } from './fakeDictation.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 describe('drawing the page', () => {
@@ -26,7 +26,7 @@ describe('drawing the page', () => {
   /** The page, its clock at `now`. */
   const start = (now: () => number = () => 10_000) => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, artifactsKept: NO_ARCHIVE, now });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, artifactsKept: NO_ARCHIVE, now });
 
     return { page, source: FakeSource.last! };
   };
@@ -141,10 +141,10 @@ describe('drawing the page', () => {
   });
 
   it("draws the page's tree again for no live words, once for a changed reply, and once when a stopped dictation's last words are in", async () => {
-    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
-    onTestFinished(() => void vi.unstubAllGlobals());
+    FakeDictation.on = true;
+    onTestFinished(() => void (FakeDictation.on = false));
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
     const source = FakeSource.last!;
     const renders = countRenders('Page');
 
@@ -153,13 +153,13 @@ describe('drawing the page', () => {
     await rendered();
     root.querySelector<HTMLButtonElement>('button.mic')!.click();
     await rendered();
-    FakeRecognition.last!.listen();
+    FakeDictation.last!.listen();
     await rendered();
 
     const before = renders.count();
 
     // Live words show, with no draw of the page's tree.
-    FakeRecognition.last!.hear(['fix the', false]);
+    FakeDictation.last!.hear(['fix the', false]);
     await rendered();
     expect(renders.count()).toBe(before);
     expect(root.querySelector<HTMLElement>('.live-words')!.textContent).toBe('fix the');
@@ -173,7 +173,7 @@ describe('drawing the page', () => {
     root.querySelector<HTMLButtonElement>('button.mic')!.click();
     await rendered();
     expect(renders.count()).toBe(before + 2);
-    FakeRecognition.last!.end();
+    FakeDictation.last!.end();
     await rendered();
     expect(renders.count()).toBe(before + 3);
     page.close();
@@ -182,7 +182,7 @@ describe('drawing the page', () => {
   it("reads an artifact's document anew in each scope, even at the same path and version", async () => {
     let reads = 0;
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => (url.startsWith('/v1/conversation/artifact/') ? `# Read ${++reads}` : '') }) as unknown as Response);
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
     const groups = [listGroup('progress', [1, 2].map((w) => listRow(w)))];
     const scopeOf = (w: number, gen: number) => ({ ...scope, title: `Item ${w}`, scopeGen: gen, workItemId: w, sessionId: `s${w}`, workItem: { ...scope.workItem!, workItemId: w, sessionId: `s${w}` } });
 
@@ -209,7 +209,7 @@ describe('drawing the page', () => {
   it("keeps an artifact's document read through another hello for the same work item and scope, reading it only once", async () => {
     let reads = 0;
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => (url.startsWith('/v1/conversation/artifact/') ? `# Read ${++reads}` : '') }) as unknown as Response);
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
     const hello = () => FakeSource.last!.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [{ ...artifact('chat/plan.md', 'markdown', 'md'), updatedAt: 1_000 }] });
 
     hello();
@@ -232,7 +232,7 @@ describe('drawing the page', () => {
 
   it('keeps the newest artifact documents up to the cap when many open in one scope, and reads an older one again', async () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => (url.startsWith('/v1/conversation/artifact/') ? `# ${url.split('/').pop()}` : '') }) as unknown as Response);
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, artifactsKept: NO_ARCHIVE, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, artifactsKept: NO_ARCHIVE, now: () => 10_000 });
     const count = ARTIFACT_DOCS_KEPT + 3;
     const artifacts = Array.from({ length: count }, (_, i) => artifact(`chat/doc-${i}.md`, 'markdown', 'md'));
     const reads = (i: number): number => fetch.mock.calls.filter(([url]) => url.startsWith('/v1/conversation/artifact/') && url.endsWith(`/doc-${i}.md`)).length;

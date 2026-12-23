@@ -313,6 +313,12 @@ describe('parseManifest', () => {
     }
   });
 
+  it('takes a plugin that dictates with its page module, and refuses one without a page', () => {
+    expect(error({ dictation: true })).toBeNull();
+    expect(error({ dictation: false, page: undefined, app: undefined })).toBeNull();
+    for (const change of [{ dictation: 'yes' }, { dictation: true, page: undefined, app: undefined }]) expect(error(change)).toMatch(/dictation must be true or false, and needs the page module/);
+  });
+
   it('refuses a malformed id, a missing name and a field keyed path', () => {
     expect(error({ id: 'Week Log' })).toMatch(/needs an id/);
     expect(error({ name: ' ' })).toMatch(/needs a name and a version/);

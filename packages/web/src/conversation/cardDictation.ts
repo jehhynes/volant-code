@@ -1,11 +1,10 @@
-// A question card's mic: dictation with the browser's speech recognition (dictation.ts) into the Comment field of the question it was pressed
+// A question card's mic: dictation (dictation.ts) into the Comment field of the question it was pressed
 // on. Its words join the end of the field through the path typing takes (interactions.ts), so the card's drafts keep them; nothing is sent by
-// itself. Only this module writes the `cardDictation` slice. One recognition at a time on the page: the card's mic finishes the page's other
+// itself. Only this module writes the `cardDictation` slice. One dictation at a time on the page: the card's mic finishes the page's other
 // mics before it starts, and they finish the card's (`MicGroup`), its words kept.
 import { pageQuestions } from './pageQuestions.js';
 import type { ComposerFeature } from './composerFeature.js';
-import { Dictation, HIDDEN_STOP, restartsFor, SESSION_STOP } from './dictation.js';
-import type { RecognitionClass } from './dictation.js';
+import { Dictation, HIDDEN_STOP, SESSION_STOP } from './dictation.js';
 import type { Interactions } from './interactions.js';
 import type { SessionSlice } from './sessionSlice.js';
 import { appendWords, joinWords } from './voiceControls.js';
@@ -35,14 +34,12 @@ export const commentFieldId = (card: string, slug: string): string => `qc-commen
 
 export interface CardDictationPorts {
   readonly store: Store;
-  /** The browser's speech recognition, null where it has none. */
-  readonly Recognition: RecognitionClass | null;
   /** Ends its listeners and any dictation with the page. */
   readonly signal: AbortSignal;
 }
 
 /**
- * The session shown, whose cards take the words; the cards' comments and Send; the composer, whose mic shares the page's one recognition; and
+ * The session shown, whose cards take the words; the cards' comments and Send; the composer, whose voice the cards' mic shares; and
  * the layout and selection, whose phone list hides the conversation.
  */
 export interface CardDictationOwners {
@@ -54,17 +51,18 @@ export interface CardDictationOwners {
 }
 
 /** Adds the `cardDictation` slice to the store and gives the cards' mic. */
-export function cardDictation({ store, Recognition, signal }: CardDictationPorts, { session, layout, selection, asked, composer }: CardDictationOwners) {
+export function cardDictation({ store, signal }: CardDictationPorts, { session, layout, selection, asked, composer }: CardDictationOwners) {
   const slice = store.own<'cardDictation', CardDictationState>('cardDictation', CARD_MIC_OFF);
   const set = (change: Partial<CardDictationState>): void => slice.set({ ...slice.get(), ...change });
-  /** The session, card and question the words go to; null with no recognition running. */
+  /** The session, card and question the words go to; null with no dictation running. */
   let target: { sessionId: string; card: string; slug: string } | null = null;
   /** Final words that came after their question closed, which the end says, since no comment took them. */
   let lost = '';
   /** Whether a question of the session shown is still open, so its comment can still take words. */
   const open = (card: string, slug: string): boolean => pageQuestions(session.get()).cards.get(card)?.questions.some((one) => one.question.slug === slug && one.state === 'open') === true;
 
-  const dictation = new Dictation(Recognition, {
+  const dictation = new Dictation({
+    provider: composer.voice.provider,
     lang: () => navigator.language,
     interim: (words) => set({ live: words }),
     // Words that will not change join the end of the question's comment, in its field while the card shows it, the caret left where it was.
@@ -83,7 +81,7 @@ export function cardDictation({ store, Recognition, signal }: CardDictationPorts
     state: () => slice.get().mic,
     set: (mic) => mic !== slice.get().mic && set({ mic }),
     failed: (error) => showToast(error),
-    unheard: (message) => showToast(message),
+    notice: (message) => showToast(message),
     problem: (problem, trace) => composer.voice.problem('card', problem, trace),
     ended: (end) => {
       target = null;
@@ -95,9 +93,6 @@ export function cardDictation({ store, Recognition, signal }: CardDictationPorts
         lost = '';
       }
     },
-    continued: (end) => composer.voice.report('card', end),
-    restarts: restartsFor(navigator.userAgent, typeof window.matchMedia !== 'function' || window.matchMedia('(any-pointer: fine)').matches),
-    microphone: composer.voice.microphone,
   });
 
   /** Stops at once, the words still being heard added, as before another mic starts; `cause` names why for the log. */
@@ -166,7 +161,7 @@ export function cardDictation({ store, Recognition, signal }: CardDictationPorts
 
   return {
     // ---- Selectors ----
-    /** What the cards' mic draws; null where the browser has no speech recognition, so no card shows a mic. */
+    /** What the cards' mic draws; null with no provider that can dictate here, so no card shows a mic. */
     view: (): CardDictationState | null => (dictation.supported ? slice.get() : null),
 
     // ---- Commands ----

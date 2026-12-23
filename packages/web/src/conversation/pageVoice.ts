@@ -1,17 +1,15 @@
-// What the page's three mics share: the composer's, a question card's (cardDictation.ts) and the hold-to-talk button (holdToTalk.tsx). One
-// recognition listens at a time (`MicGroup`), on iPhone and iPad with the microphone stream held open between dictations (heldMicrophone.ts),
-// and each end goes to the server log as one line without its words (`page-dictation-end`), so the operator can see why dictation stops, as
-// does each release of the held stream (`page-mic-released`). A line the page cannot send yet waits, up to `DICTATION_LOG_WAITING`, for the
-// connection (pageLog.ts).
-import { DICTATION_BROWSER_CHARS, DICTATION_END, DICTATION_PROBLEM, DICTATION_TRACE_CHARS, MIC_RELEASED } from '@volant/shared/routes/logRoutes';
-import type { DictationEndLine, DictationProblemLine, MicReleasedLine } from '@volant/shared/routes/logRoutes';
+// What the page's three mics share: the composer's, a question card's (cardDictation.ts) and the hold-to-talk button (holdToTalk.tsx). They
+// dictate with the provider of the plugin the operator chose (`web.dictation`), one at a time (`MicGroup`), and each end goes to the server log
+// as one line without its words (`page-dictation-end`), so the operator can see why dictation stops. A line the page cannot send yet waits, up
+// to `DICTATION_LOG_WAITING`, for the connection (pageLog.ts).
+import { DICTATION_BROWSER_CHARS, DICTATION_DETAIL_CHARS, DICTATION_END, DICTATION_PROBLEM, DICTATION_TRACE_CHARS } from '@volant/shared/routes/logRoutes';
+import type { DictationEndLine, DictationProblemLine } from '@volant/shared/routes/logRoutes';
 import type { Route } from '@volant/shared/routes/route';
 import { logQueue, MAX_LATE_MS } from '../shell/pageLog.js';
 import type { Logged } from '../shell/pageLog.js';
+import type { DictationProvider } from '../plugins/dictationProvider.js';
 import { MicGroup } from './dictation.js';
 import type { DictationEnd } from './dictation.js';
-import { heldMicrophone } from './heldMicrophone.js';
-import type { HeldMicrophone, HeldMicrophonePorts } from './heldMicrophone.js';
 
 export type MicName = DictationEndLine['mic'];
 
@@ -29,15 +27,15 @@ export interface VoiceBrowser {
 }
 
 export interface PageVoicePorts {
-  callRoute<Line extends DictationEndLine | DictationProblemLine | MicReleasedLine>(route: Route<Line, { logged: boolean }>, input: Line): Logged;
+  callRoute<Line extends DictationEndLine | DictationProblemLine>(route: Route<Line, { logged: boolean }>, input: Line): Logged;
   readonly connection: { state(): string; connected(): boolean; subscribe(listener: () => void): () => void };
   /** Whether the page runs as the installed app. */
   installed(): boolean;
   now(): number;
   readonly browser: VoiceBrowser;
   readonly document: Pick<Document, 'visibilityState' | 'hasFocus' | 'addEventListener'>;
-  /** Where the page holds the microphone open between dictations (iPhone and iPad): the browser's `getUserMedia` and the window; none elsewhere. */
-  readonly held?: Pick<HeldMicrophonePorts, 'getUserMedia' | 'window'> | null;
+  /** The ID of the plugin that dictates now, null for none, its provider, and a way to hear either change. */
+  readonly chosen: { id(): string | null; provider(): DictationProvider | null; subscribe(listener: () => void): () => void };
 }
 
 /** The browser's brand and version, as `Google Chrome 131 mobile`, or its user agent where it gives no brands, as Safari and Firefox. */
@@ -63,70 +61,77 @@ export interface PressEnd {
   readonly offPx: number;
 }
 
-/** The mics' group and the log of their ends. */
+/** The mics' provider and group, and the log of their ends. */
 export interface PageVoice {
+  /** What turns speech into words now; null with dictation off, or its plugin not running here. */
+  provider(): DictationProvider | null;
+  /** Runs `listener` after the provider changed; gives its end. */
+  subscribe(listener: () => void): () => void;
   readonly mics: MicGroup;
-  /** The microphone stream held open between dictations; null where the page holds none. */
-  readonly microphone: HeldMicrophone | null;
   /** Logs a mic's dictation end, with the hold-to-talk press that ended it, if one did. */
   report(mic: MicName, end: DictationEnd, press?: PressEnd): void;
-  /** Logs a mic's problem that ended no recognition, as `stuck`, with the dictation's trace, or a dead composer tap (composerTaps.ts). */
+  /** Logs a mic's problem that ended nothing, as `stuck`, with the dictation's trace, or a dead composer tap (composerTaps.ts). */
   problem(mic: MicName, problem: string, trace: string): void;
 }
 
-/** A group with no log, for a composer built alone. */
-export const quietVoice = (): PageVoice => ({ mics: new MicGroup(), microphone: null, report: () => {}, problem: () => {} });
+/** A voice with no provider and no log, for a composer built alone. */
+export const quietVoice = (): PageVoice => ({ provider: () => null, subscribe: () => () => {}, mics: new MicGroup(), report: () => {}, problem: () => {} });
 
-/** A trace as the log takes it: printable characters and `…`, its newest part where it is too long. */
+/** Printable characters and `…` alone, as the log takes a trace or a provider's detail. */
+const printable = (text: string): string => text.replace(/[^ !#-~…]/g, '-');
+
+/** A trace as the log takes it, its newest part where it is too long. */
 const traceOf = (trace: string): string => {
-  const kept = trace.replace(/[^ !#-~…]/g, '-');
+  const kept = printable(trace);
 
   return kept.length <= DICTATION_TRACE_CHARS ? kept : `…${kept.slice(kept.length - DICTATION_TRACE_CHARS + 1)}`;
 };
 
-export function pageVoice({ callRoute, connection, installed, now, browser, document, held = null }: PageVoicePorts, signal: AbortSignal): PageVoice {
+export function pageVoice({ callRoute, connection, installed, now, browser, document, chosen }: PageVoicePorts, signal: AbortSignal): PageVoice {
   const add = logQueue({ connection, now }, DICTATION_LOG_WAITING, signal);
   const clamp = (ms: number): number => Math.min(Math.max(0, Math.round(ms)), MAX_LATE_MS);
+  const mics = new MicGroup();
+  const listeners = new Set<() => void>();
+  let provider = chosen.provider();
+  /** The plugin of the provider, which a dictation its change ends is still logged with. */
+  let plugin = chosen.id();
 
-  const microphone =
-    held === null
-      ? null
-      : heldMicrophone(
-          {
-            ...held,
-            document,
-            now,
-            released: (reason, heldMs, dictations) => {
-              const line = { reason: codeOf(reason), heldMs: clamp(heldMs), dictations: Math.min(dictations, 100_000), browser: browserName(browser), installed: installed() };
+  // Another provider, or none: the mic listening finishes, its words kept, and the last provider lets go of what it holds.
+  const follow = (): void => {
+    const last = provider;
+    const next = chosen.provider();
 
-              add((lateMs) => callRoute(MIC_RELEASED, { ...line, lateMs }));
-            },
-          },
-          signal,
-        );
+    if (next !== last) {
+      mics.claim(null);
+      provider = next;
+      last?.release?.();
+    }
+
+    plugin = chosen.id();
+    if (next === last) return;
+    for (const listener of [...listeners]) listener();
+  };
+
+  signal.addEventListener('abort', chosen.subscribe(follow));
 
   return {
-    mics: new MicGroup(),
-    microphone,
+    provider: () => provider,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    mics,
     report(mic, end, press) {
       const pixels = (px: number): number => Math.min(Math.max(0, Math.round(px)), MAX_PX);
       const line: Omit<DictationEndLine, 'lateMs'> = {
         mic,
+        plugin: codeOf(plugin ?? 'none'),
+        reason: end.reason,
         cause: codeOf(end.cause),
-        resumed: end.resumed,
         ms: clamp(end.ms),
         sinceResultMs: end.sinceResultMs === null ? null : clamp(end.sinceResultMs),
-        results: Math.min(end.results, 100_000),
         finals: Math.min(end.finals, 100_000),
-        rollovers: Math.min(end.rollovers, 100_000),
-        resumes: Math.min(end.resumes, 100_000),
-        startEventMs: end.startEventMs === null ? null : clamp(end.startEventMs),
-        audioStartMs: end.audioStartMs === null ? null : clamp(end.audioStartMs),
-        soundStartMs: end.soundStartMs === null ? null : clamp(end.soundStartMs),
-        noResultMs: end.noResultMs === null ? null : clamp(end.noResultMs),
-        held: end.held,
-        heldAgeMs: end.heldAgeMs === null ? null : clamp(end.heldAgeMs),
-        recAgeMs: end.recAgeMs === null ? null : clamp(end.recAgeMs),
+        ...(end.detail === '' ? {} : { detail: printable(end.detail).slice(0, DICTATION_DETAIL_CHARS) }),
         ...(press === undefined ? {} : { pressMs: clamp(press.ms), movedPx: pixels(press.movedPx), offPx: pixels(press.offPx) }),
         ...(end.notable ? { notable: true, trace: traceOf(end.trace) } : {}),
         browser: browserName(browser),

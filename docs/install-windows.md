@@ -67,9 +67,9 @@ Load `extensions/chrome/dist` unpacked in Chrome or Edge (`chrome://extensions` 
 
 ## Dictation
 
-Dictation uses the browser's own speech recognition, so it needs no models or audio packages on this computer: use the web UI in Google Chrome or Microsoft Edge, whose recognition may send audio to the browser vendor's service. Firefox has no speech recognition, so its page has no mic button.
+Dictation uses the plugin chosen in Settings › Display. The default, Browser dictation, uses the browser's own speech recognition, so it needs no models or audio packages on this computer: use the web UI in Google Chrome or Microsoft Edge, whose recognition may send audio to the browser vendor's service. Firefox has no speech recognition, so its page has no mic button with this plugin.
 
-The page says why whenever dictation stops without its Stop, and the server log (Server › Server log) gets one `Dictation ended:` line for each end, with its cause, length, browser, rollovers and resumes but not its words. Edge's speech service drops long dictation after about 30 seconds of speech, so in Edge the page starts a new recognition at the first pause after 25 seconds (`cause=rollover`). When the service drops dictation mid-speech in desktop Chrome or Edge, the page starts a new one with the words kept, says it reconnected, and logs the drop as `resumed`; after two resumes in a row that hear nothing, it stops and says why.
+The page says why whenever dictation stops without its Stop, and the server log (Server › Server log) gets one `Dictation ended:` line for each end, with its plugin, cause, length, browser and the plugin's own details, such as rollovers and resumes, but not its words. Edge's speech service drops long dictation after about 30 seconds of speech, so in Edge the page starts a new recognition at the first pause after 25 seconds (`rollovers=1`). When the service drops dictation mid-speech in desktop Chrome or Edge, the page starts a new one with the words kept (`resumes=1`); after two resumes in a row that hear nothing, it stops and says why.
 
 ## Verification and troubleshooting
 

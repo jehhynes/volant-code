@@ -86,6 +86,8 @@ export interface PluginInfo {
   description?: string;
   /** Its app's icon, which its card shows. */
   icon?: PluginIcon;
+  /** It dictates for the page's mics, so Settings › Display offers it. */
+  dictation?: true;
   problem: string | null;
   fields: readonly Field[];
   /** For a plugin settings.json pins to a GitHub release, that release and what this computer runs. */
@@ -174,7 +176,7 @@ const pluginInfos = (value: unknown): PluginInfo[] =>
   Array.isArray(value)
     ? value.flatMap((entry) =>
         isObject(entry) && typeof entry['id'] === 'string' && typeof entry['name'] === 'string'
-          ? [{ id: entry['id'], name: entry['name'], version: text(entry['version']) ?? '', off: entry['off'] === true, adds: strings(entry['adds']), problem: text(entry['problem']), fields: drawnFields(entry['fields']), ...(entry['included'] === true ? { included: true } : {}), ...(typeof entry['description'] === 'string' ? { description: entry['description'] } : {}), ...(iconOf(entry['icon']) === null ? {} : { icon: iconOf(entry['icon'])! }), ...pluginRelease(entry['release']) }]
+          ? [{ id: entry['id'], name: entry['name'], version: text(entry['version']) ?? '', off: entry['off'] === true, adds: strings(entry['adds']), problem: text(entry['problem']), fields: drawnFields(entry['fields']), ...(entry['included'] === true ? { included: true } : {}), ...(typeof entry['description'] === 'string' ? { description: entry['description'] } : {}), ...(iconOf(entry['icon']) === null ? {} : { icon: iconOf(entry['icon'])! }), ...(entry['dictation'] === true ? { dictation: true as const } : {}), ...pluginRelease(entry['release']) }]
           : [],
       )
     : [];

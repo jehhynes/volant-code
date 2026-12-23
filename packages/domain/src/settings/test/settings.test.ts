@@ -94,7 +94,7 @@ describe('parseSettings', () => {
         sources: {},
         schedules: {},
         projects: {},
-        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, autoPair: false, messageTimes: false, focusMode: true, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', appearance: { scheme: 'system', theme: { light: '', dark: '' } }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
+        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, autoPair: false, messageTimes: false, focusMode: true, dictation: 'browser-dictation', holdToTalk: false, holdToTalkKey: 'Ctrl+Space', appearance: { scheme: 'system', theme: { light: '', dark: '' } }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
         ui: { extremeEffort: false },
         updates: { check: true },
       },
@@ -164,7 +164,7 @@ describe('parseSettings', () => {
         sources: {
           github: { projectKey: 'p', pollIntervalSeconds: 300, triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, focusMode: true, holdToTalk: true, holdToTalkKey: 'ctrl + shift + k', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, focusMode: true, dictation: 'off', holdToTalk: true, holdToTalkKey: 'ctrl + shift + k', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
       }), HARNESSES
     );
 
@@ -190,7 +190,7 @@ describe('parseSettings', () => {
         },
         projects: PROJECT_SETTINGS,
         schedules: {},
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, autoPair: false, messageTimes: true, focusMode: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Shift+K', appearance: { scheme: 'light', theme: { light: '', dark: '' } }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, autoPair: false, messageTimes: true, focusMode: true, dictation: 'off', holdToTalk: true, holdToTalkKey: 'Ctrl+Shift+K', appearance: { scheme: 'light', theme: { light: '', dark: '' } }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
         ui: { extremeEffort: false },
         updates: { check: true },
       },

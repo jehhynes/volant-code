@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { act } from 'preact/test-utils';
 import { timeline } from '../conversation/timelineModel.js';
 import { html } from './html.js';
-import { FakeRecognition } from './fakeRecognition.js';
+import { FakeDictation, importFakeDictation } from './fakeDictation.js';
 import { SEND_RETRY_MS } from '../conversation/messageSends.js';
 import { loadMermaid, startPage } from '../main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
@@ -55,7 +55,7 @@ describe('the page in use', () => {
     });
     const mermaid = vi.fn(loadDiagrams);
     const opened: string[] = [];
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed });
 
     return { page, source: FakeSource.last!, mermaid, opened };
   };
@@ -86,8 +86,8 @@ describe('the page in use', () => {
 };
 
   it("puts back a message a stopped server left unsent, only that, with why, and dictates with the browser's own speech recognition, telling the server nothing", async () => {
-    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
-    onTestFinished(() => void vi.unstubAllGlobals());
+    FakeDictation.on = true;
+    onTestFinished(() => void (FakeDictation.on = false));
     const { page, source } = start();
 
     await hello(source);
@@ -109,7 +109,7 @@ describe('the page in use', () => {
 
     await click('.composer-mic button.mic');
     expect(micLook()).toEqual(['mic starting', 'true', 'true', 'codicon codicon-mic-filled']);
-    FakeRecognition.last!.listen();
+    FakeDictation.last!.listen();
     expect(micLook()).toEqual(['mic listening', 'true', null, 'codicon codicon-mic-filled']);
 
     const box = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
@@ -141,15 +141,15 @@ describe('the page in use', () => {
   });
 
   it("offers the same mic on a paired device's page, which needs no permission from this computer", async () => {
-    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
-    onTestFinished(() => void vi.unstubAllGlobals());
+    FakeDictation.on = true;
+    onTestFinished(() => void (FakeDictation.on = false));
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' }) as unknown as Response);
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, local: false });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000, local: false });
 
     await hello(FakeSource.last!);
     expect(micLook()).toEqual(['mic off', 'false', null, 'codicon codicon-mic']);
     await click('.composer-mic button.mic');
-    expect(FakeRecognition.last!.started).toBe(true);
+    expect(FakeDictation.last!.started).toBe(true);
     page.close();
   });
 
@@ -161,7 +161,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
       return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => now });
 
     await hello(FakeSource.last!);
     // An unread reply has no mark of its own: unread replies are marked only on conversations not selected.
@@ -181,7 +181,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
       return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => now });
 
     await hello(FakeSource.last!, {
       items: [message('m1', 1), reply('a1', 2, { kind: 'aside', unread: true }), reply('a2', 3, { kind: 'aside' }), reply('a3', 4, { kind: 'aside', unread: true }), reply('r1', 5, { unread: true })],
@@ -206,7 +206,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
       return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => now });
 
     await hello(FakeSource.last!, {
       items: [message('m1', 1), reply('a1', 2, { kind: 'aside', unread: true }), reply('a2', 3, { kind: 'aside', unread: true }), reply('r1', 5)],
@@ -245,7 +245,7 @@ describe('the page in use', () => {
 
     vi.spyOn(window, 'parent', 'get').mockReturnValue(parentWindow);
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => now });
     const hostFocus = async (origin: string) => {
       window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin, data: { type: 'volant-iframe-focus', focused: true } }));
       now += 1_100;
@@ -674,7 +674,7 @@ describe('the page in use', () => {
           posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} });
           return { status: 200, ok: true, json: async () => serverAnswer(url, init) };
         }) as unknown as typeof globalThis.fetch,
-        EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, local: false, standalone: () => false, openUrl: () => undefined,
+        EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000, local: false, standalone: () => false, openUrl: () => undefined,
         extensionInstallable: () => true, toExtension: async () => (extension ? { ok: true } : null),
       });
 

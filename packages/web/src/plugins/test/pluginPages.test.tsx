@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PluginSlots } from '@volant/shared/routes/pluginRoutes';
 import * as pluginExports from '../exports.js';
 import { Store } from '../../shell/store.js';
+import { fakeDictation } from '../../test/fakeDictation.js';
 import { gaugeParts, pluginPages, serverPageParts } from '../pluginPages.js';
 import type { PluginHost, PluginPage } from '../pluginPages.js';
 
@@ -214,6 +215,17 @@ describe('pluginPages', () => {
     expect([Object.fromEntries(pages.failures()), serverPageParts(pages).map(({ label }) => label)]).toEqual([{ odd: 'its server page needs a label and a Page. Update the plugin.' }, ['Quotas']]);
     pages.sync([slot('quotas', 'bb')]);
     expect(stopped).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives a started plugin's dictation provider, and none once it goes, for a module without one or for a plugin it does not run", async () => {
+    const { pages } = pagesOf(async (url) => ({ default: () => (url.includes('speech') ? { dictation: fakeDictation } : {}) }));
+
+    pages.sync([slot('speech', 'aa'), slot('quotas', 'bb')]);
+    expect(pages.dictation('speech')).toBeNull();
+    await settle();
+    expect([pages.dictation('speech') === fakeDictation, pages.dictation('quotas'), pages.dictation('off')]).toEqual([true, null, null]);
+    pages.sync([slot('quotas', 'bb')]);
+    expect(pages.dictation('speech')).toBeNull();
   });
 
   it('keeps why a module failed to import or start, with "Update the plugin.", and drops the style a failed start added', async () => {

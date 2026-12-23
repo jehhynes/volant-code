@@ -41,7 +41,7 @@ Meanwhile a feature request waits for you to press Start. Once it has a plan, th
 - **Questions as cards.** A session asks each question on a line that ends in a `{#slug}` tag, followed by two or more lettered options, and you answer them one at a time; a lettered list without the tag stays text. The work item shows it's waiting on your answer.
 - **Artifacts and diffs beside the conversation.** Plans, reviews, clickable HTML mockups and demo videos that a session shares as artifacts open as tabs next to the chat, with the worktree's changes in a Changes tab and the session's live terminal in a Console tab.
 - **Your phone is a remote.** After a one-time Tailscale Serve setup and pairing, open the page on your phone and answer, approve or start work from anywhere.
-- **Talk to it.** Dictate into the composer with your browser's speech recognition in Chrome, Edge or Safari, then edit and send.
+- **Talk to it.** Dictate into the composer with your browser's speech recognition in Chrome, Edge or Safari, or with a dictation plugin of your choice, then edit and send.
 - **Start without a ticket.** Start a session from a prompt in a folder you choose, and it joins the same list.
 - **Pick from a queue.** A source can have a pool of unclaimed tickets, each triaged in advance, for you to pick from.
 - **GitHub project boards.** A browser extension marks the cards Volant Code is working on with their status and playbook, hides snoozed cards, and adds Open in Volant Code.

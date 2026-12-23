@@ -1,26 +1,29 @@
-import { describe, expect, it } from 'vitest';
-import { DICTATION_END, DICTATION_PROBLEM, DICTATION_TRACE_CHARS, MIC_RELEASED } from '@volant/shared/routes/logRoutes';
-import type { DictationEndLine, MicReleasedLine } from '@volant/shared/routes/logRoutes';
-import type { HeldStream } from '../heldMicrophone.js';
+import { describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
+import { DICTATION_END, DICTATION_PROBLEM, DICTATION_TRACE_CHARS } from '@volant/shared/routes/logRoutes';
+import type { DictationEndLine, DictationProblemLine } from '@volant/shared/routes/logRoutes';
+import type { DictationProvider } from '../../plugins/dictationProvider.js';
 import { browserName, DICTATION_LOG_WAITING, pageVoice } from '../pageVoice.js';
-import type { PageVoicePorts, VoiceBrowser } from '../pageVoice.js';
+import type { VoiceBrowser } from '../pageVoice.js';
 
 type Answer = { value: { logged: boolean } } | { failed: { status: number; body: Record<string, unknown> } };
 
 /** The log over a connection the test turns on and off; each line sent waits for the test's answer. */
-function start(browser: VoiceBrowser = { userAgent: 'Mozilla/5.0 Test', onLine: true }, held: PageVoicePorts['held'] = null) {
+function start(browser: VoiceBrowser = { userAgent: 'Mozilla/5.0 Test', onLine: true }) {
   const clock = { at: 50_000 };
   const sent: Array<{ line: DictationEndLine; answer: (answer: Answer) => void }> = [];
-  const releases: Array<{ line: MicReleasedLine; answer: (answer: Answer) => void }> = [];
+  const problems: Array<{ line: DictationProblemLine; answer: (answer: Answer) => void }> = [];
   const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState, hasFocus: () => false });
   const listeners = new Set<() => void>();
   let connected = true;
+  let choice: { id: string | null; provider: DictationProvider | null } = { id: 'fake', provider: null };
+  const choices = new Set<() => void>();
   const closing = new AbortController();
   const voice = pageVoice(
     {
       callRoute: (route, line) => {
-        expect([DICTATION_END, DICTATION_PROBLEM, MIC_RELEASED]).toContain(route);
-        return new Promise((resolve) => void (route !== DICTATION_END ? releases.push({ line: line as MicReleasedLine, answer: resolve }) : sent.push({ line: line as DictationEndLine, answer: resolve })));
+        expect([DICTATION_END, DICTATION_PROBLEM]).toContain(route);
+        return new Promise((resolve) => void (route !== DICTATION_END ? problems.push({ line: line as DictationProblemLine, answer: resolve }) : sent.push({ line: line as DictationEndLine, answer: resolve })));
       },
       connection: {
         state: () => (connected ? 'live' : 'offline'),
@@ -34,7 +37,7 @@ function start(browser: VoiceBrowser = { userAgent: 'Mozilla/5.0 Test', onLine: 
       now: () => clock.at,
       browser,
       document: doc,
-      held,
+      chosen: { id: () => choice.id, provider: () => choice.provider, subscribe: (listener) => (choices.add(listener), () => void choices.delete(listener)) },
     },
     closing.signal,
   );
@@ -42,37 +45,42 @@ function start(browser: VoiceBrowser = { userAgent: 'Mozilla/5.0 Test', onLine: 
   return {
     voice,
     sent,
-    releases,
+    problems,
     doc,
     clock,
     connect: (on: boolean): void => {
       connected = on;
       for (const listener of listeners) listener();
     },
+    choose: (id: string | null, provider: DictationProvider | null): void => {
+      choice = { id, provider };
+      for (const listener of choices) listener();
+    },
     close: () => closing.abort(),
   };
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-/** An end whose browser gave none of its start events and that never said it heard nothing. */
-const NO_EVENTS = { resumed: false, finals: 0, rollovers: 0, resumes: 0, startEventMs: null, audioStartMs: null, soundStartMs: null, noResultMs: null, held: 'none', heldAgeMs: null, recAgeMs: null, notable: false, trace: '' } as const;
+/** An end the mic button asked for, not one to diagnose. */
+const END = { reason: 'stopped', cause: 'stop', ms: 1, sinceResultMs: null, finals: 0, detail: '', notable: false, trace: '' } as const;
 
 describe("the page's dictation log", () => {
   it('sends one line for each end, with the page and browser around it and no words', () => {
     const { voice, sent } = start();
 
-    voice.report('hold', { cause: 'error:network', resumed: true, ms: 61_234.4, sinceResultMs: 800, results: 0, finals: 3, rollovers: 1, resumes: 2, startEventMs: 36.6, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000, held: 'reused', heldAgeMs: 12_345.6, recAgeMs: 4_000.4, notable: false, trace: '+0 start' });
+    voice.report('hold', { reason: 'failed', cause: 'error:network', ms: 61_234.4, sinceResultMs: 800, finals: 3, detail: 'held=reused "x"', notable: false, trace: '+0 start' });
     expect(sent.map((one) => one.line)).toEqual([
-      { mic: 'hold', cause: 'error:network', resumed: true, ms: 61_234, sinceResultMs: 800, results: 0, finals: 3, rollovers: 1, resumes: 2, startEventMs: 37, audioStartMs: 40, soundStartMs: null, noResultMs: 8_000, held: 'reused', heldAgeMs: 12_346, recAgeMs: 4_000, browser: 'Mozilla/5.0 Test', online: true, visible: true, focused: false, installed: true, connection: 'live', lateMs: 0 },
+      { mic: 'hold', plugin: 'fake', reason: 'failed', cause: 'error:network', ms: 61_234, sinceResultMs: 800, finals: 3, detail: 'held=reused -x-', browser: 'Mozilla/5.0 Test', online: true, visible: true, focused: false, installed: true, connection: 'live', lateMs: 0 },
     ]);
+    expect(DICTATION_END.input.parse(sent[0]!.line)).toHaveProperty('value');
   });
 
   it("adds a notable end's trace, its newest part where it is too long, and sends a mic's problem with its trace", async () => {
-    const { voice, sent, releases } = start();
+    const { voice, sent, problems } = start();
     const long = `+0 start ${'+1 res i=0 n=1 new=0 live=4 '.repeat(100)}+9 end:stop-wait`;
 
-    voice.report('composer', { ...NO_EVENTS, cause: 'stop-wait', ms: 3_000, sinceResultMs: null, results: 1, notable: true, trace: '+0 start +5 "x"\n' });
-    voice.report('composer', { ...NO_EVENTS, cause: 'stop-wait', ms: 3_000, sinceResultMs: null, results: 1, notable: true, trace: long });
+    voice.report('composer', { ...END, cause: 'stop-wait', notable: true, trace: '+0 start +5 "x"\n' });
+    voice.report('composer', { ...END, cause: 'stop-wait', notable: true, trace: long });
     voice.problem('card', 'stuck', '+0 start +40 state:listening');
     sent[0]!.answer({ value: { logged: true } });
     await flush();
@@ -83,14 +91,14 @@ describe("the page's dictation log", () => {
     expect(sent[1]!.line.trace).toHaveLength(DICTATION_TRACE_CHARS);
     expect(sent[1]!.line.trace!.startsWith('…') && sent[1]!.line.trace!.endsWith('+9 end:stop-wait')).toBe(true);
     for (const one of sent) expect(DICTATION_END.input.parse(one.line)).toHaveProperty('value');
-    expect(releases.map((one) => one.line)).toEqual([{ mic: 'card', problem: 'stuck', trace: '+0 start +40 state:listening', browser: 'Mozilla/5.0 Test', installed: true, lateMs: 0 }]);
-    expect(DICTATION_PROBLEM.input.parse(releases[0]!.line)).toHaveProperty('value');
+    expect(problems.map((one) => one.line)).toEqual([{ mic: 'card', problem: 'stuck', trace: '+0 start +40 state:listening', browser: 'Mozilla/5.0 Test', installed: true, lateMs: 0 }]);
+    expect(DICTATION_PROBLEM.input.parse(problems[0]!.line)).toHaveProperty('value');
   });
 
   it('adds the hold-to-talk press that ended a dictation, in whole milliseconds and pixels', () => {
     const { voice, sent } = start();
 
-    voice.report('hold', { cause: 'cancel', ms: 900, sinceResultMs: null, results: 0, ...NO_EVENTS }, { ms: 940.6, movedPx: 111.7, offPx: 63.6 });
+    voice.report('hold', { ...END, cause: 'cancel' }, { ms: 940.6, movedPx: 111.7, offPx: 63.6 });
     expect(sent.map((one) => [one.line.pressMs, one.line.movedPx, one.line.offPx])).toEqual([[941, 112, 64]]);
   });
 
@@ -98,7 +106,7 @@ describe("the page's dictation log", () => {
     const { voice, sent, clock, connect } = start();
 
     connect(false);
-    for (let i = 0; i < DICTATION_LOG_WAITING + 2; i++) voice.report('composer', { cause: `cause-${i}`, ms: 1_000, sinceResultMs: null, results: 0, ...NO_EVENTS });
+    for (let i = 0; i < DICTATION_LOG_WAITING + 2; i++) voice.report('composer', { ...END, cause: `cause-${i}` });
     expect(sent).toEqual([]);
     clock.at += 7_000;
     connect(true);
@@ -122,7 +130,7 @@ describe("the page's dictation log", () => {
     const { voice, sent, connect, close } = start();
 
     connect(false);
-    voice.report('card', { cause: 'stop', ms: 1, sinceResultMs: null, results: 0, ...NO_EVENTS });
+    voice.report('card', { ...END, cause: 'stop' });
     close();
     connect(true);
     expect(sent).toEqual([]);
@@ -138,8 +146,8 @@ describe("the page's dictation log", () => {
 
     const { voice, sent } = start();
 
-    voice.report('composer', { cause: 'error:some odd/code', ms: 1, sinceResultMs: null, results: 0, ...NO_EVENTS });
-    voice.report('composer', { cause: '9-lives', ms: 1, sinceResultMs: null, results: 0, ...NO_EVENTS });
+    voice.report('composer', { ...END, cause: 'error:some odd/code' });
+    voice.report('composer', { ...END, cause: '9-lives' });
     expect(sent[0]!.line.cause).toBe('error:some-odd-code');
     sent[0]!.answer({ value: { logged: true } });
     await flush();
@@ -147,29 +155,24 @@ describe("the page's dictation log", () => {
     for (const one of sent) expect(DICTATION_END.input.parse(one.line)).toHaveProperty('value');
   });
 
-  it('holds no microphone where it is not asked to, as off iPhone and iPad', () => {
-    expect(start().voice.microphone).toBeNull();
-  });
+  it('finishes the mic listening when another provider is chosen, logs it with the plugin it ran on, and lets the last provider go of what it holds', () => {
+    const { voice, sent, choose } = start();
+    const provider = (): DictationProvider & { release: Mock } => ({ available: () => true, start: vi.fn(), release: vi.fn() });
+    const [first, second] = [provider(), provider()];
+    const seen: Array<DictationProvider | null> = [];
 
-  it('logs each release of the held microphone, with why, how long it was held and how many dictations took it, in the same queue', async () => {
-    const track = { readyState: 'live', stop: () => void (track.readyState = 'ended') };
-    const { voice, sent, releases, doc, clock, connect } = start({ userAgent: 'Mozilla/5.0 (iPhone) Mobile Safari/604.1', onLine: true }, { getUserMedia: async () => ({ getTracks: () => [track] }) satisfies HeldStream, window: new EventTarget() });
-    const taken = voice.microphone!.take();
+    choose('first', first);
+    voice.subscribe(() => void seen.push(voice.provider()));
+    voice.mics.join(() => voice.report('composer', { ...END, cause: 'other-mic' }));
+    // The same provider again changes nothing.
+    choose('first', first);
+    expect([sent.length, first.release.mock.calls.length, seen.length]).toEqual([0, 0, 0]);
 
-    expect(taken.held).toBe('opened');
-    await (taken.held === 'opened' ? taken.ready : null);
-    voice.microphone!.done();
-    connect(false);
-    voice.report('composer', { cause: 'stop', ms: 1, sinceResultMs: null, results: 0, ...NO_EVENTS });
-    clock.at += 90_400;
-    doc.visibilityState = 'hidden';
-    doc.dispatchEvent(new Event('visibilitychange'));
-    expect(track.readyState).toBe('ended');
-    clock.at += 2_000;
-    connect(true);
-    sent[0]!.answer({ value: { logged: true } });
-    await flush();
-    expect(releases.map((one) => one.line)).toEqual([{ reason: 'hidden', heldMs: 90_400, dictations: 1, browser: 'Mozilla/5.0 (iPhone) Mobile Safari/604.1', installed: true, lateMs: 2_000 }]);
-    expect(MIC_RELEASED.input.parse(releases[0]!.line)).toHaveProperty('value');
+    choose('second', second);
+    expect(sent.map((one) => one.line.plugin)).toEqual(['first']);
+    expect(first.release).toHaveBeenCalledOnce();
+    choose('off', null);
+    expect(second.release).toHaveBeenCalledOnce();
+    expect(seen).toEqual([second, null]);
   });
 });

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
 import { listGroup, listRow, message, questionsOf, sendAnswer, reply, session, scope, FakeSource, serverAnswer } from './pageFixtures.js';
-import { FakeRecognition } from './fakeRecognition.js';
+import { FakeDictation, importFakeDictation } from './fakeDictation.js';
 import { LINK_KINDS } from './linkKinds.js';
 import type { MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
@@ -23,9 +23,9 @@ describe('the page against late answers', () => {
 
   /** Gives the page the browser's speech recognition, a fake a test drives. */
   const speech = (): void => {
-    FakeRecognition.made.length = 0;
-    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
-    onTestFinished(() => void vi.unstubAllGlobals());
+    FakeDictation.made.length = 0;
+    FakeDictation.on = true;
+    onTestFinished(() => void (FakeDictation.on = false));
   };
   const start = (held: RegExp) => {
     const fetch = vi.fn((url: string, init?: { body?: string }) => {
@@ -35,7 +35,7 @@ describe('the page against late answers', () => {
 
       return held.test(url) ? new Promise<Response>((resolve) => pending.push({ url, resolve: (answer) => resolve(reply(answer)) })) : Promise.resolve(reply({ status: 200, body: serverAnswer(url, init) }));
     });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000 });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, importPlugin: importFakeDictation, now: () => 10_000 });
 
     return { page, source: FakeSource.last! };
   };
@@ -440,10 +440,9 @@ describe('the page against late answers', () => {
     await helloFor(source, 1, 3);
     mic().click();
     await rendered();
-    const recognition = FakeRecognition.last!;
+    const recognition = FakeDictation.last!;
 
-    // Continuous, with words that may still change, in the browser's language.
-    expect([recognition.started, recognition.continuous, recognition.interimResults, recognition.lang]).toEqual([true, true, true, navigator.language]);
+    expect(recognition.options.language).toBe(navigator.language);
     expect(mic().classList.contains('starting')).toBe(true);
     recognition.listen();
     expect(mic().classList.contains('listening')).toBe(true);
@@ -467,14 +466,14 @@ describe('the page against late answers', () => {
     // A microphone the browser refuses says why, and so does silence.
     mic().click();
     await rendered();
-    FakeRecognition.last!.fail('not-allowed');
-    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('Dictation needs the microphone. Allow it for this page in the browser.');
+    FakeDictation.last!.fail('not-allowed');
+    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('Dictation needs the microphone.');
     expect(mic().getAttribute('aria-pressed')).toBe('false');
     mic().click();
     await rendered();
     expect(root.querySelector('.toast.toast-danger')).toBeNull();
-    FakeRecognition.last!.fail('no-speech');
-    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('Dictation stopped: the browser heard no speech.');
+    FakeDictation.last!.fail('no-speech');
+    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('Dictation stopped: no speech was heard.');
     expect(mic().getAttribute('aria-pressed')).toBe('false');
     page.close();
   });
@@ -487,15 +486,15 @@ describe('the page against late answers', () => {
     await helloFor(source, 1, 3);
     mic().click();
     await rendered();
-    FakeRecognition.last!.hear(['fix it', true]);
+    FakeDictation.last!.hear(['fix it', true]);
     await key('Enter');
     await flush();
-    const made = FakeRecognition.made.length;
+    const made = FakeDictation.made.length;
 
     // The mic's click while the send waits starts nothing.
     mic().click();
     await rendered();
-    expect(FakeRecognition.made).toHaveLength(made);
+    expect(FakeDictation.made).toHaveLength(made);
     expect(mic().getAttribute('aria-pressed')).toBe('false');
     pending.shift()!.resolve({ status: 200, body: sendAnswer('m5') });
     await flush();
@@ -504,10 +503,35 @@ describe('the page against late answers', () => {
     // Once it is answered, the mic starts again.
     mic().click();
     await rendered();
-    expect(FakeRecognition.made).toHaveLength(made + 1);
+    expect(FakeDictation.made).toHaveLength(made + 1);
     page.close();
   });
-  it('offers no mic button where the browser has no speech recognition', async () => {
+  it('finishes dictation, its words kept, and shows no mic once Settings turns dictation off or its plugin stops, and shows it again once both are back', async () => {
+    speech();
+    const { page, source } = start(/send/);
+    const input = root.querySelector('textarea')!;
+    const mic = () => root.querySelector<HTMLElement>('button.mic');
+
+    await helloFor(source, 1, 3);
+    mic()!.click();
+    await rendered();
+    FakeDictation.last!.hear(['fix the login', false]);
+    source.emit('settings', { settings: { dictation: 'off' } });
+    await rendered();
+    expect([FakeDictation.last!.aborted, input.value, mic()]).toEqual([true, 'fix the login', null]);
+    source.emit('settings', { settings: { dictation: 'fake-dictation' } });
+    await rendered();
+    expect(mic()).not.toBeNull();
+
+    source.emit('plugins', { plugins: [{ id: 'fake-dictation', name: 'Fake dictation', native: { hash: null, off: true } }] });
+    await rendered();
+    expect(mic()).toBeNull();
+    source.emit('plugins', { plugins: [{ id: 'fake-dictation', name: 'Fake dictation', native: { hash: 'f2' } }] });
+    await rendered();
+    expect(mic()).not.toBeNull();
+    page.close();
+  });
+  it('offers no mic button where no dictation plugin runs', async () => {
     const { page, source } = start(/send/);
 
     await helloFor(source, 1, 3);

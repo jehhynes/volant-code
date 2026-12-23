@@ -1,5 +1,5 @@
 // The server log's page routes: a fixed log's tail, read by the page's sign-in alone, with no page key; and the lines the page writes to the
-// server log: each dictation end, each release of the microphone stream it holds open, and each error the page did not catch.
+// server log: each dictation end and problem, and each error the page did not catch.
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, stringSchema, textUpTo } from './schema.js';
@@ -56,8 +56,8 @@ export const SERVER_LOG: Route<{ lines: number; name: LogName }, LogTail> = {
 /** The page's mics: the composer's, a question card's and the hold-to-talk button. */
 export const DICTATION_MICS = ['composer', 'card', 'hold'] as const;
 
-/** How a dictation had the held microphone stream. */
-export const HELD_USES = ['reused', 'opened', 'none'] as const;
+/** How a dictation ended. */
+export const DICTATION_REASONS = ['stopped', 'paused', 'failed'] as const;
 
 /** The longest browser name and version the log takes. */
 export const DICTATION_BROWSER_CHARS = 120;
@@ -65,44 +65,18 @@ export const DICTATION_BROWSER_CHARS = 120;
 /** How a dictation ended on the page, without its words, for the server log. */
 export type DictationEndLine = {
   mic: (typeof DICTATION_MICS)[number];
-  /**
-   * `error:<the browser's code>`, `browser-end` for an end the browser chose, `rollover` for one the page ended at a pause to start another, or
-   * the page's action, such as `stop` or `hidden`.
-   */
+  /** The dictation plugin's ID. */
+  plugin: string;
+  /** `stopped` by the operator or the page, `paused` when it stopped listening by itself, or `failed`. */
+  reason: (typeof DICTATION_REASONS)[number];
+  /** The plugin's cause, as `error:network`, or the page's action, such as `stop` or `hidden`. */
   cause: string;
-  /** Whether a new recognition resumed the dictation after this one dropped; left out by a page from before resumes. */
-  resumed?: boolean;
-  /** How long it ran, and how long since its last result, null with none, in milliseconds; and how many results it gave. */
+  /** How long it ran, and how long since its last words, null with none, in milliseconds; and how many times it gave words that will not change. */
   ms: number;
   sinceResultMs: number | null;
-  results: number;
-  /**
-   * How many of the results were final, and how many rollovers and resumes the dictation had so far, this one's included; left out by a page
-   * from before they were logged.
-   */
-  finals?: number;
-  rollovers?: number;
-  resumes?: number;
-  /**
-   * How long after its start the browser said it started, opened the mic (`audiostart`) and heard sound (`soundstart`), and the page said it
-   * heard no words yet, each null where it did not; left out by a page from before they were logged.
-   */
-  startEventMs?: number | null;
-  audioStartMs?: number | null;
-  soundStartMs?: number | null;
-  noResultMs?: number | null;
-  /**
-   * How the dictation had the microphone stream the page holds open on iPhone and iPad: `reused` one already open, `opened` a new one, `none`
-   * where the page holds none; and how old the stream was when the recognition started, null where none was open. Left out by a page from
-   * before the stream was held.
-   */
-  held?: (typeof HELD_USES)[number];
-  heldAgeMs?: number | null;
-  /**
-   * How long the recognition the page keeps running between dictations on iPhone and iPad had run when this one's started: 0 for a new one,
-   * null where the page keeps none. Left out by a page from before it kept one.
-   */
-  recAgeMs?: number | null;
+  finals: number;
+  /** What the plugin adds, as `held=reused`, without words. */
+  detail?: string;
   /**
    * For a hold-to-talk press that ended its dictation without a release that sends (a slide-off cancel, or the browser taking the touch): how
    * long the finger was down, how far it moved from where it pressed and how far it was from the button's edge, 0 on the button, in pixels.
@@ -111,8 +85,8 @@ export type DictationEndLine = {
   movedPx?: number;
   offPx?: number;
   /**
-   * Whether the end is one to diagnose (it said why dictation stopped, a duplicate check fired, or the browser did not end a stopped
-   * recognition or start one), and then the dictation's trace of events, without words; left out by a page from before traces.
+   * Whether the end is one to diagnose (it said why dictation stopped, repeated words, or the plugin asked), and then the dictation's trace of
+   * events, without words.
    */
   notable?: boolean;
   trace?: string;
@@ -137,10 +111,14 @@ const countSchema: Schema<number> = { parse: (value) => (Number.isSafeInteger(va
 /** The longest dictation trace the log takes. */
 export const DICTATION_TRACE_CHARS = 2_000;
 
-/** A dictation's trace: printable characters and `…`, without line breaks or quotes. */
-const traceSchema: Schema<string> = {
-  parse: (value) => (typeof value === 'string' && value.length <= DICTATION_TRACE_CHARS && /^[ !#-~…]*$/.test(value) ? { value } : { error: 'Expected a dictation trace.' }),
-};
+/** The longest detail of a plugin's the log takes. */
+export const DICTATION_DETAIL_CHARS = 300;
+
+/** A dictation's trace or detail: printable characters and `…`, without line breaks or quotes. */
+const printableUpTo = (chars: number): Schema<string> => ({
+  parse: (value) => (typeof value === 'string' && value.length <= chars && /^[ !#-~…]*$/.test(value) ? { value } : { error: 'Expected printable text.' }),
+});
+const traceSchema = printableUpTo(DICTATION_TRACE_CHARS);
 
 /** A short word or code, as a cause or a connection state. */
 const codeSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && /^[A-Za-z][A-Za-z0-9:-]{0,39}$/.test(value) ? { value } : { error: 'Expected a short code.' }) };
@@ -150,24 +128,16 @@ export const DICTATION_END: Route<DictationEndLine, { logged: boolean }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-dictation-end`,
   input: expecting(
-    'Expected {pageKey, mic, cause, ms, sinceResultMs, results, browser, online, visible, focused, installed, connection, lateMs}.',
+    'Expected {pageKey, mic, plugin, reason, cause, ms, sinceResultMs, finals, browser, online, visible, focused, installed, connection, lateMs}.',
     objectOf<DictationEndLine>({
       mic: oneOf(...DICTATION_MICS),
+      plugin: codeSchema,
+      reason: oneOf(...DICTATION_REASONS),
       cause: codeSchema,
       ms: msSchema,
       sinceResultMs: nullOr(msSchema),
-      resumed: absentOr(booleanSchema),
-      results: countSchema,
-      finals: absentOr(countSchema),
-      rollovers: absentOr(countSchema),
-      resumes: absentOr(countSchema),
-      startEventMs: absentOr(nullOr(msSchema)),
-      audioStartMs: absentOr(nullOr(msSchema)),
-      soundStartMs: absentOr(nullOr(msSchema)),
-      noResultMs: absentOr(nullOr(msSchema)),
-      held: absentOr(oneOf(...HELD_USES)),
-      heldAgeMs: absentOr(nullOr(msSchema)),
-      recAgeMs: absentOr(nullOr(msSchema)),
+      finals: countSchema,
+      detail: absentOr(printableUpTo(DICTATION_DETAIL_CHARS)),
       pressMs: absentOr(msSchema),
       movedPx: absentOr(pxSchema),
       offPx: absentOr(pxSchema),
@@ -188,8 +158,8 @@ export const DICTATION_END: Route<DictationEndLine, { logged: boolean }> = {
 };
 
 /**
- * Something went wrong with a mic that ended no recognition, without words: `stuck` when the mic showed on with nothing running, `lost-release`
- * when a press came while one whose release never came was still held, `no-result` when the page said no words were heard yet; with the
+ * Something went wrong with a mic that ended nothing, without words: `stuck` when the mic showed on with nothing running, `lost-release` when a
+ * press came while one whose release never came was still held, `notice` when the plugin said something while dictation went on; with the
  * dictation's trace. Also a tap on the composer's Send or mic that did nothing (`send-dead`, `mic-dead`, composerTaps.ts), with mic `composer`
  * and a trace of what the tap hit and why the button did not act.
  */
@@ -213,40 +183,6 @@ export const DICTATION_PROBLEM: Route<DictationProblemLine, { logged: boolean }>
       mic: oneOf(...DICTATION_MICS),
       problem: codeSchema,
       trace: traceSchema,
-      browser: textUpTo(DICTATION_BROWSER_CHARS),
-      installed: booleanSchema,
-      lateMs: msSchema,
-    }),
-  ),
-  response: objectOf<{ logged: boolean }>({ logged: booleanSchema }),
-  access: { localOnly: false, scope: 'page', project: 'machine' },
-  timeoutMs: COMMAND_MS,
-};
-
-/** The page released the microphone stream it held open between dictations, without words. */
-export type MicReleasedLine = {
-  /** `idle` after the wait without dictation, `hidden` or `pagehide` when the page was hidden, `track-ended` when the browser ended it. */
-  reason: string;
-  /** How long the stream was open, in milliseconds, and how many dictations took it. */
-  heldMs: number;
-  dictations: number;
-  /** The browser's brand and version, as `Chrome 131`, or its user agent; whether it ran as the installed app. */
-  browser: string;
-  installed: boolean;
-  /** How long after the release the page sent the line, as when it waited for the connection. */
-  lateMs: number;
-};
-
-/** Writes one line to the server log for a held microphone stream the page released; `logged` false when the page sent too many lately. */
-export const MIC_RELEASED: Route<MicReleasedLine, { logged: boolean }> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}page-mic-released`,
-  input: expecting(
-    'Expected {pageKey, reason, heldMs, dictations, browser, installed, lateMs}.',
-    objectOf<MicReleasedLine>({
-      reason: codeSchema,
-      heldMs: msSchema,
-      dictations: countSchema,
       browser: textUpTo(DICTATION_BROWSER_CHARS),
       installed: booleanSchema,
       lateMs: msSchema,
