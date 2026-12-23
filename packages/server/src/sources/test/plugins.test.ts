@@ -378,7 +378,7 @@ describe('sourcePlugin', () => {
     // A harness's kinds too: a path, and a select with its options.
     expect(withFields([{ key: 'bin', label: 'Program', type: 'path', default: 'forum' }, { key: 'mode', label: 'Mode', type: 'select', default: 'quiet', options: ['quiet', 'loud'] }])).toBeNull();
     const mistyped = [{ type: 'path', default: false }, { type: 'select', default: 'quiet' }, { type: 'select', options: ['quiet', 2] }, { type: 'select', default: 1, options: ['quiet'] }, { type: 'text', default: 5 }, { type: 'integer', default: '5' }, { type: 'integer', default: 1.5 }, { type: 'boolean', default: 'true' }, { type: 'list', default: [1] }, { type: 'map', default: {} }, { type: 'text', hint: 3 }];
-    for (const fields of [undefined, {}, [{ key: 7, label: 'User', type: 'text' }], [{ key: 'a', label: 'A', type: 'date' }], [{ key: 'a', label: 'A', type: 'text', advanced: 'yes' }], [null], ...mistyped.map((field) => [{ key: 'a', label: 'A', ...field }])]) {
+    for (const fields of [undefined, {}, [{ key: 7, label: 'User', type: 'text' }], [{ key: 'a', label: 'A', type: 'date' }], [{ key: 'a', label: 'A', type: 'secret' }], [{ key: 'a', label: 'A', type: 'text', advanced: 'yes' }], [null], ...mistyped.map((field) => [{ key: 'a', label: 'A', ...field }])]) {
       expect(withFields(fields)).toMatch(/^its settings.fields must list fields, each with a key/);
     }
     // A key every source has, such as repository, is read before the plugin sees its keys.

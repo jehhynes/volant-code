@@ -48,7 +48,7 @@ function parsePlugin(value: unknown): Result<SourcePlugin> {
     return { error: 'its keyLabel must be text without spaces.' };
   }
 
-  if (!Array.isArray(plugin.settings.fields) || !plugin.settings.fields.every(isField)) {
+  if (!Array.isArray(plugin.settings.fields) || !plugin.settings.fields.every((field) => isField(field))) {
     return { error: 'its settings.fields must list fields, each with a key, a label, a type of text, integer, boolean, list, map, path or select, and optional string help and hint, a default of the field\'s type, boolean advanced, and for a select its options as strings.' };
   }
 
@@ -100,7 +100,8 @@ function isDefault(type: unknown, value: unknown): boolean {
   }
 }
 
-function isField(value: unknown): boolean {
+/** Whether `value` declares a field: of a source kind, or with `secrets`, of a plugin, which alone may take a secret. */
+function isField(value: unknown, secrets = false): boolean {
   const field = value as Record<string, unknown> | null;
 
   return (
@@ -109,7 +110,7 @@ function isField(value: unknown): boolean {
     typeof field['key'] === 'string' &&
     field['key'] !== '' &&
     typeof field['label'] === 'string' &&
-    FIELD_TYPES.has(field['type'] as string) &&
+    (FIELD_TYPES.has(field['type'] as string) || (secrets && field['type'] === 'secret')) &&
     ['help', 'hint'].every((key) => field[key] === undefined || typeof field[key] === 'string') &&
     (field['default'] === undefined || isDefault(field['type'], field['default'])) &&
     (field['advanced'] === undefined || typeof field['advanced'] === 'boolean') &&
@@ -274,7 +275,7 @@ export function parseManifest(value: unknown, folder: string): Result<PluginMani
     return { error: `${MANIFEST}'s server and page must name files inside the plugin's folder, its page a .mjs file.` };
   }
 
-  if (manifest.fields !== undefined && (!Array.isArray(manifest.fields) || !manifest.fields.every(isField) || manifest.fields.some((field) => PLUGIN_RESERVED_KEYS.includes(field.key) || field.key.includes('.')))) {
+  if (manifest.fields !== undefined && (!Array.isArray(manifest.fields) || !manifest.fields.every((field) => isField(field, true)) || manifest.fields.some((field) => PLUGIN_RESERVED_KEYS.includes(field.key) || field.key.includes('.')))) {
     return { error: `${MANIFEST}'s fields must list fields as a source kind's do, each keyed by one plain key other than ${PLUGIN_RESERVED_KEYS.join(', ')}.` };
   }
 
@@ -316,6 +317,9 @@ function parseModule(value: unknown): Result<PluginModule> {
   return { value: module as PluginModule };
 }
 
+/** The keys of a manifest's secrets, which settings.json never holds. */
+export const secretKeys = (manifest: PluginManifest | null): string[] => (manifest?.fields ?? []).filter((field) => field.type === 'secret').map((field) => field.key);
+
 /** What a field's type takes, in words. */
 const TYPE_WORDS: Readonly<Record<string, string>> = { integer: 'a whole number in its range', boolean: 'true or false', list: 'a list of text', map: 'a map of text' };
 
@@ -345,6 +349,7 @@ function pluginSettings(entry: PluginEntry, manifest: PluginManifest, module: Pl
     const field = fields.find((one) => one.key === key);
 
     if (field === undefined) return [{ path: `${path}.${key}`, message: `${path}.${key} is not a setting of ${manifest.name}.`, scope: 'warning' }];
+    if (field.type === 'secret') return [{ path: `${path}.${key}`, message: `${path}.${key} is not read from settings.json, which other computers may share. Remove it there and enter it in Settings › Plugins.`, scope: 'warning' }];
 
     return ofType(field, value) ? [] : [{ path: `${path}.${key}`, message: `${path}.${key} must be ${field.type === 'select' ? `one of ${(field.options ?? []).join(', ')}` : (TYPE_WORDS[field.type] ?? 'text')}.`, scope: 'warning' }];
   });

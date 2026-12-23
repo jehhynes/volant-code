@@ -8,9 +8,11 @@ export interface Field {
   label: string;
   /**
    * `path` is text that cannot be empty, such as an executable; `key` a key combination, such as `Ctrl+Space`, which Settings records from a key
-   * press; `model` a model reference: a pinned ID, `{ "follow": family }` or `"default"` (`modelRefOf`), empty for the inherited one.
+   * press; `model` a model reference: a pinned ID, `{ "follow": family }` or `"default"` (`modelRefOf`), empty for the inherited one;
+   * `secret`, in a plugin's manifest alone, such as an API key, which Settings takes and never shows again: it is kept in the environment's
+   * store, never in settings.json.
    */
-  type: 'text' | 'integer' | 'boolean' | 'list' | 'map' | 'path' | 'select' | 'key' | 'model';
+  type: 'text' | 'integer' | 'boolean' | 'list' | 'map' | 'path' | 'select' | 'key' | 'model' | 'secret';
   help?: string;
   /** The value when the key is unset: shown as `Default: <value>` in an empty field, a checkbox's state, or a list's lines. */
   default?: string | number | boolean | readonly string[];

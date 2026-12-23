@@ -216,14 +216,14 @@ describe('settingsRoutes with a draft that adds a plugin', () => {
   });
 
   /** A home with the Week log plugin's folder, which declares a `days` field and a key a later Volant Code reads, and the routes over a real registry. */
-  function setup() {
+  function setup(fields: unknown[] = [{ key: 'days', label: 'Days', type: 'integer' }]) {
     const home = mkdtempSync(join(tmpdir(), 'volant-plugin-home-'));
     const configDir = join(home, 'config');
 
     dirs.push(home);
     mkdirSync(join(home, 'volant-plugins', 'week-log'), { recursive: true });
     mkdirSync(configDir);
-    writeFileSync(join(home, 'volant-plugins', 'week-log', 'volant-plugin.json'), JSON.stringify({ id: 'week-log', name: 'Week log', version: '1.0.0', server: 'server.mjs', fields: [{ key: 'days', label: 'Days', type: 'integer' }], hooks: {} }));
+    writeFileSync(join(home, 'volant-plugins', 'week-log', 'volant-plugin.json'), JSON.stringify({ id: 'week-log', name: 'Week log', version: '1.0.0', server: 'server.mjs', fields, hooks: {} }));
     writeFileSync(join(home, 'volant-plugins', 'week-log', 'server.mjs'), 'export default { sources: [] };\n');
     writeFileSync(join(configDir, 'settings.json'), '{}');
 
@@ -244,7 +244,7 @@ describe('settingsRoutes with a draft that adds a plugin', () => {
       activate,
     });
 
-    return { configDir, importModule, activate, check: pageRoute(routes, SETTINGS_CHECK.path), save: pageRoute(routes, SETTINGS_SAVE.path), read: pageRoute(routes, SETTINGS_READ.path) };
+    return { configDir, plugins, importModule, activate, check: pageRoute(routes, SETTINGS_CHECK.path), save: pageRoute(routes, SETTINGS_SAVE.path), read: pageRoute(routes, SETTINGS_READ.path) };
   }
 
   const draft = { plugins: { 'week-log': { path: '~/volant-plugins/week-log', days: 'seven' } }, projects: { acme: { name: 'ACME' } }, sources: { forum: { kind: 'forum', projectKey: 'acme' } } };
@@ -258,6 +258,46 @@ describe('settingsRoutes with a draft that adds a plugin', () => {
     expect(issues).toContainEqual({ path: 'plugins.week-log.days', message: 'plugins.week-log.days must be a whole number in its range.', scope: 'warning' });
     expect(issues).toContainEqual({ path: 'plugins.week-log', message: 'plugins.week-log: volant-plugin.json has hooks, which this Volant Code does not know; update Volant Code.', scope: 'warning' });
     expect(issues).toContainEqual(expect.objectContaining({ path: 'sources.forum', scope: 'warning', message: expect.stringContaining('The Week log plugin loads when settings are saved.') }));
+  });
+
+  it("keeps a plugin's secret someone wrote into settings.json from every page, and takes it out at the next save", async () => {
+    const { configDir, plugins, read, check, save } = setup([{ key: 'days', label: 'Days', type: 'integer' }, { key: 'key', label: 'API key', type: 'secret' }]);
+    const file = join(configDir, 'settings.json');
+    const onDisk = { plugins: { 'week-log': { path: '~/volant-plugins/week-log', days: 2, key: 'SYNTHETIC-KEY' } } };
+
+    writeFileSync(file, JSON.stringify(onDisk));
+    const loaded = await plugins.use([{ id: 'week-log', path: '~/volant-plugins/week-log', options: { days: 2, key: 'SYNTHETIC-KEY' } }]);
+
+    expect(loaded.errors.map((one) => one.message)).toContain('plugins.week-log.key is not read from settings.json, which other computers may share. Remove it there and enter it in Settings › Plugins.');
+
+    for (const remote of [false, true]) {
+      const page = { key: 'p1', remote };
+      const answer = await read.answer({ shape: SETTINGS_SHAPE }, page);
+
+      expect(answer).toMatchObject({ status: 200, body: { settings: { value: { plugins: { 'week-log': { days: 2 } } } } } });
+      expect(JSON.stringify(answer)).not.toContain('SYNTHETIC-KEY');
+    }
+
+    // What a page read is saved without it, and a draft that holds it is refused by name, on a paired device as any key it may not set.
+    const page = { key: 'p1', remote: false };
+    const seen = ((await read.answer({ shape: SETTINGS_SHAPE }, page)).body as { settings: { version: string; value: unknown } }).settings;
+    const refused = await save.answer({ value: onDisk, version: seen.version, shape: SETTINGS_SHAPE }, page);
+
+    expect(refused).toEqual({ status: 409, body: { errors: ["plugins.week-log.key is a secret, which settings.json does not hold. Enter it on the plugin's page."] } });
+    // Also where the draft moves the plugin to a folder with no manifest.
+    expect(await save.answer({ value: { plugins: { 'week-log': { path: '~/gone', key: 'SYNTHETIC-KEY' } } }, version: seen.version, shape: SETTINGS_SHAPE }, page)).toEqual(refused);
+    expect(await save.answer({ value: { plugins: { 'week-log': { key: 'SYNTHETIC-KEY' } } }, version: seen.version, shape: SETTINGS_SHAPE }, { key: 'p2', remote: true })).toMatchObject({ status: 403 });
+    expect(JSON.stringify(await check.answer({ settings: onDisk, shape: SETTINGS_SHAPE }, page))).not.toContain('SYNTHETIC-KEY');
+    expect(await save.answer({ value: seen.value, version: seen.version, shape: SETTINGS_SHAPE }, page)).toMatchObject({ status: 200 });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ plugins: { 'week-log': { path: '~/volant-plugins/week-log', days: 2 } } });
+  });
+
+  it("refuses a secret in a draft that adds its plugin, whose manifest is not in force yet", async () => {
+    const { configDir, read, save } = setup([{ key: 'key', label: 'API key', type: 'secret' }]);
+    const { version } = ((await read.answer({ shape: SETTINGS_SHAPE }, { key: 'p1', remote: false })).body as { settings: { version: string } }).settings;
+
+    expect(await save.answer({ value: { plugins: { 'week-log': { path: '~/volant-plugins/week-log', key: 'SYNTHETIC-KEY' } } }, version, shape: SETTINGS_SHAPE }, { key: 'p1', remote: false })).toMatchObject({ status: 409 });
+    expect(readFileSync(join(configDir, 'settings.json'), 'utf8')).toBe('{}');
   });
 
   it('imports nothing for a refused save, and puts a saved one in force before it answers', async () => {

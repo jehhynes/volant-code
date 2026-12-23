@@ -2376,6 +2376,51 @@ describe('Settings on the web page', () => {
       expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { nodePath: 'node' }, web: { dictation: 'off' } });
     });
 
+    it("takes a plugin's secret at once, outside the draft, on a paired device too, and never shows it", async () => {
+      const vault = { ...meter, id: 'vault', name: 'Vault', off: false, fields: [{ key: 'key', label: 'API key', type: 'secret', help: 'From your account.' }], secrets: [] as string[] };
+      const row = () => host.querySelector<HTMLElement>('[data-path="plugins.vault.key"], [data-key="settings-field-plugins_vault_key"]')!;
+      const press = (label: string) => [...row().querySelectorAll('button')].find((one) => one.textContent === label)!.click();
+      const type = async (text: string) => {
+        const input = row().querySelector('input')!;
+
+        input.value = text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await settle();
+      };
+
+      answers['page-settings-read'] = { status: 200, body: config({}, { plugins: [vault] }) };
+      await opened(false, 'plugin:vault');
+      expect([row().querySelector('input')!.type, row().querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled]).toEqual(['password', true]);
+
+      answers['plugin-secret'] = { status: 409, body: { error: 'Not kept.' } };
+      await type('SYNTHETIC-KEY');
+      press('Save');
+      await settle();
+      expect([row().querySelector('.settings-field-error')?.textContent, row().querySelector('input')!.value]).toEqual(['Not kept.', 'SYNTHETIC-KEY']);
+
+      answers['plugin-secret'] = { status: 200, body: { plugins: [{ ...vault, secrets: ['key'] }] } };
+      press('Save');
+      await settle(CHECK_DELAY_MS);
+      expect(named('plugin-secret').at(-1)!.body).toEqual({ id: 'vault', key: 'key', value: 'SYNTHETIC-KEY' });
+      expect([row().querySelector('input'), row().querySelector('.settings-value-text')?.textContent]).toEqual([null, 'Set']);
+      expect(host.innerHTML).not.toContain('SYNTHETIC-KEY');
+      // Focus stays in Settings as the row changes, so Esc still closes it.
+      expect(document.activeElement?.textContent).toBe('Replace…');
+      expect(JSON.stringify(named('page-settings-check'))).not.toContain('SYNTHETIC-KEY');
+
+      press('Replace…');
+      await settle();
+      expect(row().querySelector('input')!.value).toBe('');
+      expect(document.activeElement).toBe(row().querySelector('input'));
+      press('Cancel');
+      await settle();
+      answers['plugin-secret'] = { status: 200, body: { plugins: [vault] } };
+      press('Remove');
+      await settle();
+      expect(named('plugin-secret').at(-1)!.body).toEqual({ id: 'vault', key: 'key', value: null });
+      expect(row().querySelector('input')).not.toBeNull();
+    });
+
     it("links a plugin's setup guide from its card", async () => {
       answers['page-settings-read'] = { status: 200, body: config({}, { plugins: [{ ...meter, guide: 'https://example.com/setup' }, { ...meter, id: 'other' }] }) };
       await opened(true, 'plugins');

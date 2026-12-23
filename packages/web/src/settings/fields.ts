@@ -3,7 +3,7 @@ import { clone, type Field as Declared, type Json, type JsonObject } from '@vola
 import type { EditorState } from './settingsModel.js';
 
 /** `color` is a tile color's swatches, its placeholder the color that applies while unset; `letter` a tile's one or two characters. */
-type FieldKind = 'text' | 'integer' | 'boolean' | 'select' | 'list' | 'prompt' | 'key' | 'model' | 'color' | 'letter';
+type FieldKind = 'text' | 'integer' | 'boolean' | 'select' | 'list' | 'prompt' | 'key' | 'model' | 'color' | 'letter' | 'secret';
 
 export interface FieldOption {
   value: string;
@@ -30,6 +30,8 @@ export interface Field {
   options?: readonly FieldOption[];
   fallback?: boolean;
   listDefault?: readonly string[];
+  /** Whether a `secret` field holds a value, which the page never reads. */
+  isSet?: boolean;
   /** Drawn off and not changeable, its stored value kept, as a playbook's Auto-start while `sessions.autoStart` is off. */
   disabled?: boolean;
   /** A `model` field's companions, the paths of the harness, effort and speed it edits with it as one Model and harness selector. */

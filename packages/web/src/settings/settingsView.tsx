@@ -92,6 +92,8 @@ export interface Handlers {
   openGroup(key: string): void;
   close(): void;
   edit(field: Field, input: string, checked?: boolean): void;
+  /** Keeps what was typed for a plugin's `secret` field, or removes it with null, at once, outside the draft; answers why not, or null. */
+  secret(field: Field, value: string | null): Promise<string | null>;
   toggleSection(key: string): void;
   button(button: PageButton): void;
   addSource(kind: string): void;

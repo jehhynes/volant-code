@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { PLUGIN_CALL } from '@volant/shared/routes/pluginRoutes';
-import { PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
+import { PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SECRET, PLUGIN_SOURCE, PLUGIN_UPDATES, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import { closers, noCli, routeOf, start, temp, useAppHome, writeSettings } from '../../test/appFixtures.js';
 import { fakeGh, indexEntry, pluginRelease } from './ghRelease.js';
+import { pluginSecrets } from '../pluginSecrets.js';
 import { inspectFolder, linkFolder, pluginWorkItems } from '../pluginRoutes.js';
 
 useAppHome();
@@ -338,4 +339,43 @@ it("runs an included plugin only once this environment turns it on, with setting
   const checked = (await post(SETTINGS_CHECK.path, { settings: { ...read.body.settings.value, plugins: { meter: { scale: 99 } } }, shape: SETTINGS_SHAPE }, true)) as { body: { issues: Array<{ path: string }> } };
 
   expect(checked.body.issues.map((issue) => issue.path)).toContain('plugins.meter.scale');
+});
+
+it("keeps a plugin's secret typed on any page for the plugin alone, says only that it is set, and removes it", async () => {
+  const folder = join(temp.home, 'plugins', 'vault');
+
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'volant-plugin.json'), JSON.stringify({ id: 'vault', name: 'Vault', version: '1.0.0', server: 'server.mjs', fields: [{ key: 'key', label: 'API key', type: 'secret' }, { key: 'size', label: 'Size', type: 'integer' }] }));
+  writeFileSync(join(folder, 'server.mjs'), "export default { create: (settings, { secret }) => ({ routes: { length: async () => ({ settings, length: secret('key')?.length ?? null }) } }) };\n");
+  writeSettings({ plugins: { vault: { path: '~/plugins/vault' } } });
+
+  const logs: string[] = [];
+  const app = await start((line) => logs.push(line));
+  const key = app.page!.opened();
+  const post = (path: string, body: unknown, remote = false) => routeOf(app, path)(body, { key, remote });
+  const length = () => post(PLUGIN_CALL.path, { plugin: 'vault', route: 'length', input: {} });
+
+  expect(await length()).toEqual({ status: 200, body: { value: { settings: {}, length: null } } });
+
+  const answers = [await post(PLUGIN_SECRET.path, { id: 'vault', key: 'key', value: ' SYNTHETIC-KEY ' }, true), await post(SETTINGS_READ.path, { shape: SETTINGS_SHAPE }), await post(SETTINGS_READ.path, { shape: SETTINGS_SHAPE }, true)];
+
+  for (const answer of answers) expect(answer).toMatchObject({ status: 200, body: { plugins: [{ id: 'vault', secrets: ['key'] }] } });
+  // In use at once, without its spaces, and in nothing a page reads, the log or settings.json.
+  expect(await length()).toEqual({ status: 200, body: { value: { settings: {}, length: 13 } } });
+  expect([JSON.stringify(answers), logs.join('\n'), readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')].filter((text) => text.includes('SYNTHETIC-KEY'))).toEqual([]);
+
+  expect(await post(PLUGIN_SECRET.path, { id: 'vault', key: 'size', value: 'SYNTHETIC-KEY' })).toEqual({ status: 409, body: { error: 'The plugin vault takes no secret size.' } });
+  expect(await post(PLUGIN_SECRET.path, { id: 'gone', key: 'key', value: 'SYNTHETIC-KEY' })).toEqual({ status: 409, body: { error: 'The plugin gone takes no secret key.' } });
+  expect(await post(PLUGIN_SECRET.path, { id: 'vault', key: 'key', value: '  ' })).toMatchObject({ status: 400 });
+
+  expect(await post(PLUGIN_SECRET.path, { id: 'vault', key: 'key', value: null })).toMatchObject({ status: 200, body: { plugins: [{ id: 'vault', secrets: [] }] } });
+  expect(await length()).toEqual({ status: 200, body: { value: { settings: {}, length: null } } });
+});
+
+it('holds no secret in an environment copied from another', () => {
+  const rows = new Map<string, string>();
+  const store = { pagePref: (name: string) => rows.get(name) ?? null, setPagePref: (name: string, value: string) => void rows.set(name, value), dropPagePref: (name: string) => void rows.delete(name) };
+
+  pluginSecrets(store, 'env-a').set('vault', 'key', 'kept');
+  expect([pluginSecrets(store, 'env-a').get('vault', 'key'), pluginSecrets(store, 'env-b').get('vault', 'key')]).toEqual(['kept', null]);
 });

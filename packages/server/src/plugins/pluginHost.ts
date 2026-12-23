@@ -17,6 +17,8 @@ export interface PluginHostDeps {
   /** The pages' streams, which instances send their page events on; none in a host without pages. */
   events?: Pick<PageEvents, 'pages' | 'notify'>;
   usage?: PluginPorts['usage'];
+  /** The secret kept for plugin `id`'s field `key`; null for none. */
+  secret?(id: string, key: string): string | null;
 }
 
 interface Running {
@@ -181,7 +183,7 @@ export class PluginHost implements HelloPart {
     const usage = this.deps.usage ?? { holder: () => null, sessions: () => ({ bytes: 0, count: 0 }) };
 
     try {
-      const made = plugin.module!.create!(plugin.settings!, { log: { info: log('info'), warn: log('warn'), error: log('error') }, pages, usage }) as PluginInstance | null;
+      const made = plugin.module!.create!(plugin.settings!, { log: { info: log('info'), warn: log('warn'), error: log('error') }, pages, usage, secret: (key) => this.deps.secret?.(id, key) ?? null }) as PluginInstance | null;
 
       instance = typeof made === 'object' && made !== null ? made : {};
     } catch (thrown) {

@@ -83,6 +83,8 @@ export interface PluginPorts {
   };
   /** Volant Code's own memory, which only the server knows: the terminal host's (null before it was read) and its live sessions'. */
   usage: { holder(): number | null; sessions(): { bytes: number; count: number } };
+  /** The value the operator gave the manifest's `secret` field `key` in this environment, read at each use since it may change; null for none. */
+  secret(key: string): string | null;
 }
 
 /** The server module's default export. */

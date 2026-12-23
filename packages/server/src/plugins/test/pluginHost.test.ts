@@ -36,6 +36,16 @@ const PAGE = { projects: ['acme'], local: true };
 
 afterEach(() => vi.useRealTimers());
 
+it("reads a plugin its own secret as it is at each use", async () => {
+  const kept = new Map([['week-log.key', 'first'], ['notes.key', 'another plugin’s']]);
+  const made = new PluginHost({ log: () => {}, workItems: () => [], secret: (id, key) => kept.get(`${id}.${key}`) ?? null });
+
+  await made.sync(pluginSet([loaded({ create: (_settings, { secret }) => ({ routes: { read: async () => [secret('key'), secret('other')] } }) })]));
+  expect(await made.call('week-log', 'read', null, PAGE)).toEqual({ value: ['first', null] });
+  kept.set('week-log.key', 'second');
+  expect(await made.call('week-log', 'read', null, PAGE)).toEqual({ value: ['second', null] });
+});
+
 describe('PluginHost', () => {
   it("runs a declared route with the page's projects' work items, filtered by group and time", async () => {
     const { made, asked } = host();

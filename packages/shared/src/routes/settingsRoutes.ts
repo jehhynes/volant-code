@@ -92,6 +92,8 @@ export interface PluginInfo {
   dictation?: true;
   problem: string | null;
   fields: readonly Field[];
+  /** The keys of its `secret` fields that hold a value in this environment; the values are never sent. */
+  secrets?: readonly string[];
   /** For a plugin settings.json pins to a GitHub release, that release and what this computer runs. */
   release?: PluginRelease;
 }
@@ -170,7 +172,7 @@ export function clone<T extends Json | undefined>(value: T): T {
 }
 
 /** The field types the editor draws: all but `map`. */
-const DRAWN_TYPES = ['text', 'integer', 'boolean', 'list', 'path', 'select', 'key', 'model'];
+const DRAWN_TYPES = ['text', 'integer', 'boolean', 'list', 'path', 'select', 'key', 'model', 'secret'];
 
 /** The declared fields as the server sent them, leaving out one the editor cannot draw, such as a map. */
 /** Each plugin in `value` that names an ID and a name, as Settings › Plugins lists it. */
@@ -178,7 +180,7 @@ const pluginInfos = (value: unknown): PluginInfo[] =>
   Array.isArray(value)
     ? value.flatMap((entry) =>
         isObject(entry) && typeof entry['id'] === 'string' && typeof entry['name'] === 'string'
-          ? [{ id: entry['id'], name: entry['name'], version: text(entry['version']) ?? '', off: entry['off'] === true, adds: strings(entry['adds']), problem: text(entry['problem']), fields: drawnFields(entry['fields']), ...(entry['included'] === true ? { included: true } : {}), ...(typeof entry['description'] === 'string' ? { description: entry['description'] } : {}), ...(iconOf(entry['icon']) === null ? {} : { icon: iconOf(entry['icon'])! }), ...(text(entry['guide'])?.startsWith('https://') === true ? { guide: text(entry['guide'])! } : {}), ...(entry['dictation'] === true ? { dictation: true as const } : {}), ...pluginRelease(entry['release']) }]
+          ? [{ id: entry['id'], name: entry['name'], version: text(entry['version']) ?? '', off: entry['off'] === true, adds: strings(entry['adds']), problem: text(entry['problem']), fields: drawnFields(entry['fields']), ...(Array.isArray(entry['secrets']) ? { secrets: strings(entry['secrets']) } : {}), ...(entry['included'] === true ? { included: true } : {}), ...(typeof entry['description'] === 'string' ? { description: entry['description'] } : {}), ...(iconOf(entry['icon']) === null ? {} : { icon: iconOf(entry['icon'])! }), ...(text(entry['guide'])?.startsWith('https://') === true ? { guide: text(entry['guide'])! } : {}), ...(entry['dictation'] === true ? { dictation: true as const } : {}), ...pluginRelease(entry['release']) }]
           : [],
       )
     : [];
@@ -437,6 +439,27 @@ export const PLUGIN_ENABLE: Route<{ id: string; on: boolean }, { plugins: Plugin
   input: object('Expected {id, on}.', (body) => (typeof body['id'] === 'string' && typeof body['on'] === 'boolean' ? { id: body['id'], on: body['on'] } : null)),
   response: PLUGIN_RELOAD.response,
   access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** The longest secret a plugin's setting takes, in characters. */
+const SECRET_MAX = 10_000;
+
+/**
+ * Keeps the value typed for plugin `id`'s `secret` field `key` in this environment, or removes it with null, at once, and answers the plugins as
+ * Settings › Plugins lists them, which say only that it is set. A paired device may set one, as it may a plugin's other fields.
+ */
+export const PLUGIN_SECRET: Route<{ id: string; key: string; value: string | null }, { plugins: PluginInfo[] }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}plugin-secret`,
+  input: object('Expected {id, key, value}, value as text or null.', (body) => {
+    const { id, key, value } = body;
+    const given = typeof value === 'string' ? value.trim() : value;
+
+    return typeof id === 'string' && typeof key === 'string' && (given === null || (typeof given === 'string' && given !== '' && given.length <= SECRET_MAX)) ? { id, key, value: given } : null;
+  }),
+  response: object('Expected {plugins}.', (body) => (Array.isArray(body['plugins']) ? { plugins: pluginInfos(body['plugins']) } : null)),
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 

@@ -747,6 +747,8 @@ function fieldValue(read: Reader, section: Json, key: string, path: string, fiel
       return read.string(section, key, path, fallback as string);
     case 'model':
       return read.modelRef(section, key, path, (fallback as string | undefined) ?? '');
+    case 'secret':
+      throw new Error(`${path}: only a plugin's manifest declares a secret.`);
   }
 }
 

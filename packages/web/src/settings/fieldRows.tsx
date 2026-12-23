@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { formatKeyCombo, keyComboOf } from '@volant/shared/settings/keyCombo';
 import { isTileColor, tileLetter } from '@volant/shared/list/workLook';
 import { ColorSwatches } from '../list/workIcon.js';
@@ -98,6 +98,10 @@ export function FieldRow({ field: shown, view, on }: { field: FieldView; view: V
     );
   }
 
+  if (field.kind === 'secret') {
+    return <SecretRow field={field} id={id} errors={shown.errors} on={on} />;
+  }
+
   // The swatches are a radio group its caption names, with no one control for a label.
   return (
     <div class={`settings-row ${field.kind}`} data-path={field.path}>
@@ -108,6 +112,85 @@ export function FieldRow({ field: shown, view, on }: { field: FieldView; view: V
       {shown.errors.length === 0 ? null : (
         <div class="settings-row-errors">
           <Errors errors={shown.errors} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A plugin's secret: typed and saved here at once, apart from the page's Save, and never shown again, so one that is set offers Replace and Remove. */
+function SecretRow({ field, id, errors, on }: { field: Field; id: string; errors: readonly string[]; on: Handlers }) {
+  const [text, setText] = useState('');
+  const [replacing, setReplacing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const shown = failed === null ? errors : [...errors, failed];
+  const held = field.isSet === true && !replacing;
+  // The control pressed goes as the row turns from one form into the other, so the first control of the new one takes the focus, which Esc and
+  // Tab need in Settings.
+  const first = useRef<HTMLElement | null>(null);
+  const drawn = useRef(held);
+  /** The control leaving is let go after the one coming is given, so only the latter counts. */
+  const keep = (one: HTMLElement | null): void => {
+    if (one !== null) first.current = one;
+  };
+
+  useLayoutEffect(() => {
+    if (drawn.current !== held) first.current?.focus();
+    drawn.current = held;
+  }, [held]);
+
+  const turn = (replace: boolean): void => {
+    setText('');
+    setFailed(null);
+    setReplacing(replace);
+  };
+
+  const send = async (value: string | null): Promise<void> => {
+    setBusy(true);
+    const why = await on.secret(field, value);
+
+    setBusy(false);
+    if (why === null) turn(false);
+    else setFailed(why);
+  };
+
+  if (held) {
+    return (
+      <ValueRow id={id} label={field.label} help={field.help} value="Set" errors={shown}>
+        <button ref={keep} type="button" class="dialog-button" onClick={() => turn(true)}>
+          Replace…
+        </button>
+        <button type="button" class="dialog-button" disabled={busy} onClick={() => void send(null)}>
+          Remove
+        </button>
+      </ValueRow>
+    );
+  }
+
+  return (
+    <div class="settings-row secret" data-path={field.path}>
+      <Caption id={id} label={field.label} help={field.help} labelFor={id} />
+      <form
+        class="settings-input settings-value"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (text.trim() !== '' && !busy) void send(text);
+        }}
+      >
+        <input ref={keep} type="password" id={id} class="settings-text" autocomplete="off" aria-describedby={field.help === '' ? undefined : `${id}-help`} placeholder={hintOf(field)} value={text} onInput={(event) => setText((event.currentTarget as HTMLInputElement).value)} />
+        <button type="submit" class="dialog-button primary" disabled={busy || text.trim() === ''}>
+          Save
+        </button>
+        {replacing ? (
+          <button type="button" class="dialog-button" disabled={busy} onClick={() => turn(false)}>
+            Cancel
+          </button>
+        ) : null}
+      </form>
+      {shown.length === 0 ? null : (
+        <div class="settings-row-errors">
+          <Errors errors={shown} />
         </div>
       )}
     </div>

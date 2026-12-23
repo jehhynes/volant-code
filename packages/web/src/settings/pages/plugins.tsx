@@ -42,7 +42,7 @@ const pluginSaved = (state: EditorState, id: string): boolean => {
 /** A plugin's own fields, under `plugins.<id>`, its rarely changed ones under Advanced; its load problem's path, which its page shows. */
 function pluginFields(state: EditorState, id: string): Section[] {
   const plugin = pluginsOf(state).find((one) => one.id === id);
-  const fields = (plugin?.fields ?? []).map((entry) => ({ field: declaredField(entry, `plugins.${id}.${entry.key}`), advanced: entry.advanced === true }));
+  const fields = (plugin?.fields ?? []).map((entry) => ({ field: { ...declaredField(entry, `plugins.${id}.${entry.key}`), ...(entry.type === 'secret' ? { isSet: plugin?.secrets?.includes(entry.key) === true } : {}) }, advanced: entry.advanced === true }));
   const plain = fields.filter((one) => !one.advanced).map((one) => one.field);
   const advanced = fields.filter((one) => one.advanced).map((one) => one.field);
 

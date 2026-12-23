@@ -5,7 +5,7 @@ import type { Pairing } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { THEME_IMPORT, THEME_REMOVE, THEME_SOURCES } from '@volant/shared/routes/themeRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
-import { clone, type Json, type JsonObject, PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import { clone, type Json, type JsonObject, PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SECRET, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { Machine } from '../connection/machineIcon.js';
@@ -1030,6 +1030,21 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     draw();
   };
 
+  /** A plugin's secret, kept or removed at once: why it was not, or null. */
+  const pluginSecret = async (field: Field, value: string | null): Promise<string | null> => {
+    const current = state;
+    const [, id = '', key = ''] = field.path.split('.');
+    const answer = await call(deps.post, PLUGIN_SECRET, { id, key, value });
+
+    if ('failed' in answer) return String(answer.failed.body['error'] ?? `${field.label} was not ${value === null ? 'removed' : 'saved'}.`);
+
+    if (state === current && current !== null) {
+      takePlugins(current, answer.value.plugins);
+      draw();
+    }
+    return null;
+  };
+
   /** Reload on a plugin's page: the server reads settings.json again, imports each changed server module, and answers the plugins as they run. */
   const reloadPlugins = async (): Promise<void> => {
     const current = state;
@@ -1860,6 +1875,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     pluginInstall: (action) => void pluginInstall(action),
     pluginBrowse,
     pluginRepositoryAdd: (action) => void pluginRepositoryAdd(action),
+    secret: pluginSecret,
     pluginOn: (id, on) => {
       const value = state?.value ?? null;
 

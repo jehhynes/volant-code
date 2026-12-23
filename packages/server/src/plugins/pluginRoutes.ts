@@ -6,17 +6,18 @@ import type { PluginManifest, PluginModule, PluginWorkItem } from '@volant/domai
 import { PLUGIN_ID, REPOSITORY_NAME } from '@volant/domain/settings/settings';
 import { groupOf } from '@volant/domain/list/group';
 import { shownTitle } from '@volant/domain/model';
-import { PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES } from '@volant/shared/routes/settingsRoutes';
+import { PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SECRET, PLUGIN_SOURCE, PLUGIN_UPDATES } from '@volant/shared/routes/settingsRoutes';
 import type { PluginInfo, PluginRelease } from '@volant/shared/routes/settingsRoutes';
 import { PLUGIN_CALL } from '@volant/shared/routes/pluginRoutes';
 import type { PluginSlots } from '@volant/shared/routes/pluginRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { includedRefusal, readManifest } from '../sources/plugins.js';
+import { includedRefusal, readManifest, secretKeys } from '../sources/plugins.js';
 import type { LoadedPlugin, PluginSet } from '../sources/plugins.js';
 import type { PluginHost } from './pluginHost.js';
 import type { PluginIndex } from './pluginIndex.js';
+import type { PluginSecrets } from './pluginSecrets.js';
 import type { PluginReleases } from './releases.js';
 import { installedScanLine, scanDetails, scanLine } from './scans.js';
 
@@ -117,9 +118,10 @@ const manifestInfo = (manifest: PluginManifest, warnings: readonly string[]): Pl
 });
 
 /** What Settings › Plugins lists of each plugin settings.json names. */
-export function pluginInfos(set: PluginSet, host: Pick<PluginHost, 'error'>): PluginInfo[] {
+export function pluginInfos(set: PluginSet, host: Pick<PluginHost, 'error'>, secrets: Pick<PluginSecrets, 'get'>): PluginInfo[] {
   return set.plugins.map((plugin) => {
     const manifest = plugin.manifest;
+    const asked = secretKeys(manifest);
     const issues = set.errors.filter((issue) => issue.path === `plugins.${plugin.id}`).map((issue) => issue.message.replace(`plugins.${plugin.id}: `, ''));
 
     return {
@@ -132,6 +134,7 @@ export function pluginInfos(set: PluginSet, host: Pick<PluginHost, 'error'>): Pl
       adds: addsOf(manifest, plugin.module),
       problem: [...issues, ...[host.error(plugin.id) ?? []].flat()].join(' ') || null,
       fields: manifest?.fields ?? [],
+      ...(asked.length === 0 ? {} : { secrets: asked.filter((key) => secrets.get(plugin.id, key) !== null) }),
       ...cardOf(manifest),
     };
   });
@@ -250,11 +253,12 @@ export interface PluginRoutesDeps {
   includes(id: string): boolean;
   /** Whether included plugin `id` is on in this environment, and turning it on or off (the store's per-environment choice). */
   enabled: { get(id: string): boolean | null; set(id: string, on: boolean | null): void };
+  secrets: PluginSecrets;
   /** settings.json's `pluginRepositories` as the file holds them, and changing them from the list the file holds as it is written. */
   repositories: { get(): readonly string[]; set(change: (names: string[]) => string[] | string): Promise<string | null> };
 }
 
-export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate, releases, index, environments, includes, enabled, repositories }: PluginRoutesDeps): RouteHandler[] {
+export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate, releases, index, environments, includes, enabled, secrets, repositories }: PluginRoutesDeps): RouteHandler[] {
   const added = async (names: readonly string[]) => ({ plugins: await Promise.all(names.map((name) => releases.added(name))) });
 
   return [
@@ -290,6 +294,14 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate
 
       return failed === null ? { status: 200, body: await added(next) } : { status: 409, body: { error: failed } };
     }),
+    handleRoute(PLUGIN_SECRET, async ({ id, key, value }) => {
+      const plugin = plugins().plugins.find((one) => one.id === id);
+
+      if (!secretKeys(plugin?.manifest ?? null).includes(key)) return { status: 409, body: { error: `The plugin ${id} takes no secret ${key}.` } };
+
+      secrets.set(id, key, value);
+      return { status: 200, body: { plugins: pluginInfos(plugins(), host, secrets) } };
+    }),
     handleRoute(PLUGIN_ENABLE, async ({ id, on }) => {
       if (!includes(id)) return { status: 409, body: { error: `Volant Code includes no plugin ${id}.` } };
 
@@ -301,7 +313,7 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate
       const refused = await activate();
 
       if (refused !== null) enabled.set(id, before);
-      return { status: 200, body: { plugins: pluginInfos(plugins(), host), problem: refused === null ? null : `settings.json did not take effect: ${refused}` } };
+      return { status: 200, body: { plugins: pluginInfos(plugins(), host, secrets), problem: refused === null ? null : `settings.json did not take effect: ${refused}` } };
     }),
     handleRoute(PLUGIN_RELEASE_INSPECT, async ({ repository, tag }) => {
       const staged = await releases.inspect(repository, tag);
@@ -348,7 +360,7 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate
     handleRoute(PLUGIN_SOURCE, async ({ id, source }) => {
       const problem = await releases.use(id, source);
 
-      return { status: 200, body: { plugins: pluginInfos(plugins(), host), problem } };
+      return { status: 200, body: { plugins: pluginInfos(plugins(), host, secrets), problem } };
     }),
     handleRoute(PLUGIN_INSPECT, async ({ folder }) => {
       const found = inspectFolder(home, folder, includes);
@@ -363,7 +375,7 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate
     handleRoute(PLUGIN_RELOAD, async () => {
       const refused = await reload();
 
-      return { status: 200, body: { plugins: pluginInfos(plugins(), host), problem: refused === null ? null : `settings.json did not take effect: ${refused}` } };
+      return { status: 200, body: { plugins: pluginInfos(plugins(), host, secrets), problem: refused === null ? null : `settings.json did not take effect: ${refused}` } };
     }),
     handleRoute(PLUGIN_CALL, async ({ plugin, route, input }, { key, remote }) => {
       const answer = await host.call(plugin, route, input, { projects: projectsOf(key), local: !remote });

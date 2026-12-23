@@ -136,6 +136,7 @@ import type { HarnessModels } from '@volant/shared/models';
 import { projectPreflight } from './settings/preflight.js';
 import { PluginRegistry } from './sources/plugins.js';
 import { PluginHost } from './plugins/pluginHost.js';
+import { pluginSecrets } from './plugins/pluginSecrets.js';
 import { pluginFailure, pluginInfos, pluginPageFile, pluginRoutes, pluginSlots, pluginWorkItems } from './plugins/pluginRoutes.js';
 import { PluginIndex } from './plugins/pluginIndex.js';
 import { PluginReleases } from './plugins/releases.js';
@@ -517,6 +518,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const exec = options.deps?.exec ?? spawnExec;
   const windows = windowsDir(options.home);
   const environment = environmentIdentity({ store: store.environment, machineId: await readMachineId(exec), now: now(), log });
+  const secrets = pluginSecrets(store.pageState, environment.id);
   let services: Services;
   const results = new ChildResults({
     results: store.results,
@@ -910,7 +912,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       return { bytes: live.reduce((sum, one) => sum + one.memoryBytes!, 0), count: new Set(live.map((one) => one.session)).size };
     },
   };
-  const pluginHost = new PluginHost({ log, workItems: (projects) => pluginWorkItems(views().snapshot, projects), events: pageEvents, usage });
+  const pluginHost = new PluginHost({ log, workItems: (projects) => pluginWorkItems(views().snapshot, projects), events: pageEvents, usage, secret: secrets.get });
   // Settings › Plugins' Save and Reload answer once the plugins the file names are imported and running.
   // settings.json's `plugins` as the file holds it, so an entry the parser leaves out for a typo is not taken for a removal.
   const pluginsNamed = (): unknown => {
@@ -1010,12 +1012,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       environment: () => ({ id: environment.id, address: remote.ownAddress(), copiedFrom: environment.copiedFrom, os: `${hostPlatform() === 'win32' ? version() : type()} ${release()} · ${arch()}`, ...(updates === null ? {} : { update: updates.info() }) }),
       setIcon: (icon) => store.environment.setIcon(icon),
       rename: { store, loadNow: () => config.loadNow(), environment: () => environment.id },
-      pluginInfos: () => pluginInfos(plugins.current, pluginHost),
+      pluginInfos: () => pluginInfos(plugins.current, pluginHost, secrets),
       themes: () => ({ themes: appearance.list(), themesFolder: appearance.folder }),
       activate: () => activatePlugins(),
     }),
     ...themeRoutes(appearance, () => pageSettings.fileChanged(), () => findVsCodeThemes(homedir(), process.env)),
-    ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true), activate: () => activatePlugins(), includes: (id) => plugins.includes(id), enabled: pluginOn, repositories: { get: () => pluginRepositoriesOf(configDir), set: pluginRepositoriesWriter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }) }, releases, index: pluginIndex, environments: () => linkSender.paired().map(({ machine }) => shortName(machine)) }),
+    ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true), activate: () => activatePlugins(), includes: (id) => plugins.includes(id), enabled: pluginOn, secrets, repositories: { get: () => pluginRepositoriesOf(configDir), set: pluginRepositoriesWriter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }) }, releases, index: pluginIndex, environments: () => linkSender.paired().map(({ machine }) => shortName(machine)) }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),
     ...harnessStatusRoutes(services.detection),

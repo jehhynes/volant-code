@@ -10,6 +10,7 @@ import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
+import { secretKeys } from '../sources/plugins.js';
 import type { PluginRegistry, PluginSet } from '../sources/plugins.js';
 import { checkIssues, pluginEntries, readSettingsFile, saveSettings } from './config.js';
 import { repoBaseIssues, repoBranches } from './repoBases.js';
@@ -61,6 +62,7 @@ const LOCAL_ONLY_REPLY = {
 export function settingsRoutes({ configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, setIcon, git, rename, pluginInfos, themes, activate }: SettingsRoutesDeps): RouteHandler[] {
   // A plugin's fields come with the plugins in force, so the tree is built for each request.
   const remoteAllow = () => buildRemoteAllowTree(harnesses, plugins.current);
+  const cleared = (value: unknown): unknown => withoutSecrets(value, plugins.current);
 
   /** A save's answer once the file is in force, with why it did not take effect where it was refused. */
   const saved = async (version: string): Promise<{ saved: true; version: string; problem?: string }> => {
@@ -79,7 +81,8 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
         return OLDER_SHAPE_REPLY;
       }
 
-      const file = readSettingsFile(configDir);
+      const read = readSettingsFile(configDir);
+      const file = { ...read, value: cleared(read.value) as typeof read.value };
       const settings = context.remote && isPlainObject(file.value) ? { ...file, value: projectRemote(file.value, remoteAllow()) } : file;
 
       return {
@@ -116,7 +119,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
           return LOCAL_ONLY_REPLY;
         }
 
-        const onDisk = readSettingsFile(configDir).value;
+        const onDisk = cleared(readSettingsFile(configDir).value);
         const merged = isPlainObject(settings) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, settings, remoteAllow()) : settings;
         // A paired device's draft never names a plugin's folder, release or off, which the merge keeps from the file; its plugin keys are checked.
         const draft = await plugins.check(pluginEntries(merged, harnesses) ?? []);
@@ -145,7 +148,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
           return LOCAL_ONLY_REPLY;
         }
 
-        const onDisk = readSettingsFile(configDir).value;
+        const onDisk = cleared(readSettingsFile(configDir).value);
         const merged = isPlainObject(value) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, value, remoteAllow()) : value;
         const draft = await plugins.check(pluginEntries(merged, harnesses) ?? []);
         const result = saveSettings(configDir, merged, version, harnesses, enabled(), recorded(), draft);
@@ -158,6 +161,13 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
       }
 
       const draft = await plugins.check(pluginEntries(value, harnesses) ?? []);
+      // By the draft's manifests, for a plugin it adds, and by those in force, for one whose folder it moves or takes out.
+      const secrets = [...secretsIn(value, draft), ...secretsIn(value, plugins.current)];
+
+      if (secrets.length > 0) {
+        return { status: 409, body: { errors: [...new Set(secrets.map(({ id, key }) => `plugins.${id}.${key} is a secret, which settings.json does not hold. Enter it on the plugin's page.`))] } };
+      }
+
       const result = saveSettings(configDir, value, version, harnesses, enabled(), recorded(), draft);
 
       if (result.version === null) {
@@ -317,6 +327,29 @@ function settingsWriter({ configDir, harnesses, plugins, enabled, recorded }: Pi
   };
 }
 
+/** The plugins' secrets that `value`, settings.json or a draft of it, holds, which only a hand edit or another program puts there. */
+function secretsIn(value: unknown, set: PluginSet): Array<{ id: string; key: string }> {
+  const entries = isPlainObject(value) && isPlainObject(value['plugins']) ? value['plugins'] : {};
+
+  return set.plugins.flatMap(({ id, manifest }) => {
+    const entry = Object.hasOwn(entries, id) ? entries[id] : undefined;
+
+    return isPlainObject(entry) ? secretKeys(manifest).filter((key) => Object.hasOwn(entry, key)).map((key) => ({ id, key })) : [];
+  });
+}
+
+/** `value`, settings.json as the file holds it, without the plugins' secrets, so no page reads one, and a save from what a page read takes them out. */
+function withoutSecrets(value: unknown, set: PluginSet): unknown {
+  const secrets = secretsIn(value, set);
+
+  if (secrets.length === 0) return value;
+
+  const copy = clone(value as { plugins: Record<string, Record<string, Json>> });
+
+  for (const { id, key } of secrets) delete copy.plugins[id]![key];
+  return copy;
+}
+
 /** Recursive allowlist for settings keys visible and editable on linked/paired devices (`true` allows the whole subtree). */
 type AllowTree = true | { [key: string]: AllowTree };
 
@@ -333,7 +366,7 @@ function buildRemoteAllowTree(harnesses: HarnessDeclarations, plugins: PluginSet
   // A harness's advanced fields, such as its program's path, stay local.
   const own = Object.fromEntries(harnesses.map(([id, decl]) => [id, Object.fromEntries(decl.settings.fields.filter((field) => field.advanced !== true).map((field): [string, AllowTree] => [field.key, true]))]));
   // A plugin's own fields, never its folder, which chooses the code the server runs.
-  const pluginFields = Object.fromEntries(plugins.plugins.map((plugin) => [plugin.id, Object.fromEntries((plugin.manifest?.fields ?? []).map((field): [string, AllowTree] => [field.key, true]))]));
+  const pluginFields = Object.fromEntries(plugins.plugins.map((plugin) => [plugin.id, Object.fromEntries((plugin.manifest?.fields ?? []).filter((field) => field.type !== 'secret').map((field): [string, AllowTree] => [field.key, true]))]));
 
   return {
     sessions,
