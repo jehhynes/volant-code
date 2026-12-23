@@ -100,13 +100,18 @@ const TEXTS = ['.timeline > .reply > .body', '.timeline > .note', 'p.notice'];
 /** Dividers: a centered label between two rules that reach the column's edges. */
 const DIVIDERS = ['.still-open-title', '.timeline > .day'];
 /** Controls whose box starts at the column's left edge: their chevron comes first. */
-const EDGE_CONTROLS = ['.earlier-items', '.questions-fold > summary'];
+const EDGE_CONTROLS = ['.questions-fold > summary'];
 const CARDS = ['.question-card.qc', '.artifact-open', '.request'];
 
 describe('the conversation column', () => {
   it('starts every item at the composer box and ends cards and bubbles at its right edge on a desktop', async () => {
     const page = await open(1280, 900, '?end=permission&reason=Reconnecting');
     const [box] = await edges(page, '#composer .composer');
+
+    const [earlier] = await edges(page, '.earlier-items');
+
+    expect(Math.abs(earlier!.left + earlier!.right - box!.left - box!.right)).toBeLessThanOrEqual(2);
+    expect(earlier!.right - earlier!.left).toBeLessThan(250);
 
     for (const selector of [...TEXTS, ...EDGE_CONTROLS]) {
       const found = await edges(page, selector, TEXTS.includes(selector));
@@ -599,7 +604,6 @@ describe('the conversation column', () => {
       expect(marks.every((mark, index) => mark.left >= labels[index]!.right && mark.right <= box!.right), fold).toBe(true);
     }
 
-    expect((await edges(page, '.earlier-items > .codicon'))[0]!.left).toBe(box!.left);
     expect((await edges(page, '.working > :first-child'))[0]!.left).toBe(box!.left);
     // Closed, the chevron points right; opened, down, and the text and its actions start under the sender's name.
     const turned = () => page.locator('.from-fold > summary > .fold-chevron').first().evaluate((chevron) => getComputedStyle(chevron).transform);

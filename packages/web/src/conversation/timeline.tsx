@@ -994,7 +994,6 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       {stillOpen.length === 0 ? null : <StillOpen keys={stillOpen} questions={links} data={state} canAnswer={canAnswer} />}
       {state.more ? (
         <button class="earlier-items" type="button" onClick={actions.earlier}>
-          <span class="codicon codicon-chevron-up" aria-hidden="true"></span>
           Show earlier messages
         </button>
       ) : null}

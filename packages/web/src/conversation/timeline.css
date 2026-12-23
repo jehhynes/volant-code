@@ -5,7 +5,7 @@
    at its left edge. It reaches into the scroller's padding by equal negative margins, so its margin box stays the scroller's content box and the
    conversation never pans sideways. Where the composer is as wide as the screen, the column stops at the scroller's gutters, text keeps
    the scroller's padding (--vc-text-pad) and cards reach across it. */
-.timeline, .still-open, .request, .earlier-items, .pane-box > p.notice { --vc-column: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad)); --vc-text-pad: max(0px, var(--vc-scroll-pad) - var(--vc-composer-pad)); box-sizing: border-box; width: var(--vc-column); max-width: none; margin-left: calc((100% - var(--vc-column)) / 2); margin-right: calc((100% - var(--vc-column)) / 2); }
+.timeline, .still-open, .request, .pane-box > p.notice { --vc-column: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad)); --vc-text-pad: max(0px, var(--vc-scroll-pad) - var(--vc-composer-pad)); box-sizing: border-box; width: var(--vc-column); max-width: none; margin-left: calc((100% - var(--vc-column)) / 2); margin-right: calc((100% - var(--vc-column)) / 2); }
 .timeline, .still-open, .pane-box > p.notice { padding: 0 var(--vc-text-pad); }
 /* The gap above an item (--vc-row-gap): 12 px, 6 px above a reply, whose room the meta line before it adds to (8 px on a touch screen, which keeps
    none for that line; operator decision 2026-12-22), 24 px where a turn or a day starts, 2 px inside a run of progress replies, turn folds or session
@@ -226,9 +226,8 @@
   &:focus-visible { outline: 1px solid var(--vc-focus); }
 }
 .calls-earlier { display: block; }
-/* Show earlier messages: a link at the column's left edge, its chevron pointing up to where they come. */
-.earlier-items { display: flex; align-items: center; gap: var(--vc-gap-icon); margin-top: 0; margin-bottom: var(--vc-gap-stack); border: none; background: transparent; color: var(--vc-link); padding: 0 var(--vc-text-pad); font: inherit; font-size: var(--vc-em-detail); text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
-  & .codicon { flex: none; color: var(--vc-muted); font-size: var(--vc-icon); }
+/* Show earlier messages: a link centered over the conversation. */
+.earlier-items { display: block; margin: 0 auto var(--vc-gap-stack); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; font-size: var(--vc-em-detail); cursor: pointer; min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover { text-decoration: underline; } }
 }
 /* Questions carried past retention, at the top of the conversation with no reply above them, under a divider of their own. */
