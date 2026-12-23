@@ -73,7 +73,7 @@ describe('a subagent on the page', () => {
 
     expect(posted(SUBAGENT_CONVERSATION.path).map((one) => one.body)).toEqual([expect.objectContaining({ of: 's', id: 'a1', after: null, workItemId: 1 })]);
     expect(root.classList.contains('subagent-shown')).toBe(true);
-    expect(root.querySelector('.subagent-note .session-note-text')!.textContent).toBe('Subagent of Fix it. View-only: a subagent takes no messages.');
+    expect(root.querySelector('.subagent-note')!.textContent).toBe('Back to parent session');
     expect([...root.querySelectorAll('#panel .note-text, #panel .reply .body')].map((one) => one.textContent?.trim())).toEqual(['Read: header.tsx', 'The dropdown is in header.tsx.']);
     expect(root.querySelector('button.picker .picker-detail')!.textContent).toBe('Subagent · Map the header');
     expect(root.querySelector('#panel .question-card, #panel .request')).toBeNull();

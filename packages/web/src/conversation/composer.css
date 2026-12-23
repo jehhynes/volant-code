@@ -90,6 +90,10 @@
 #note { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--vc-pane-padding); }
 .session-note { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; margin: 0 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); background: var(--vc-input); }
 .session-note-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* The way back from a subagent, in the composer's place: one muted line. */
+.subagent-link { display: flex; align-items: center; gap: var(--vc-gap-icon); min-height: var(--vc-target, var(--vc-control-height)); margin: 0 auto calc(var(--vc-space) * 1.5); padding: 0 var(--vc-button-padding-x-compact); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer;
+  @media (hover: hover) { &:hover { background: var(--vc-hover); color: var(--vc-foreground); } }
+}
 /* A draft's chips (New session, a start, Continue) in a row of their own above the composer, which so stays one row as a reply's does, and
    Cancel at its end, a plain text button, as the chips' borders mean "opens a menu". The chips wrap; on a phone they scroll sideways under
    a fade at the right edge, Cancel staying in view. A row with neither shows nothing. */

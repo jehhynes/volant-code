@@ -365,8 +365,6 @@ export function subagents(ports: SubagentPorts, session: Pick<SessionSlice, 'sco
     },
     /** The page leaves what it shows for another work item, session or draft: the shown subagent and a pending one go. */
     navigated: clear,
-    /** The subagent or session the shown subagent ran under, by name; null while none shows. */
-    parentName,
     /** Shows what the shown subagent ran under: the subagent above it, or its session. */
     back(): void {
       const shown = slice.get().shown;

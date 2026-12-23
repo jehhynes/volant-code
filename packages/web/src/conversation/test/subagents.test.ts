@@ -406,13 +406,13 @@ describe('a subagent shown', () => {
     t.answers.push(() => read(sub('a2', { parent: 'a1' }), 'r', []));
     t.feature.choose('s', 'a2');
     await vi.advanceTimersByTimeAsync(0);
-    expect(t.feature.parentName()).toBe('a1 agent');
+    expect(t.feature.shown()?.subagent?.parent).toBe('a1');
 
     t.answers.push(() => read(sub('a1'), 'r', []));
     t.feature.back();
     await vi.advanceTimersByTimeAsync(0);
     expect(t.feature.shown()?.key.id).toBe('a1');
-    expect(t.feature.parentName()).toBe('Fix it');
+    expect(t.feature.shown()?.subagent?.parent ?? null).toBeNull();
 
     t.feature.back();
     expect(t.feature.shown()).toBeNull();

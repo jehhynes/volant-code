@@ -139,7 +139,7 @@ export interface PageTreeOwners {
   /** The plugins' page modules: an app's view, and the gauge on the icon strip, Server's load line and its picker's notes. */
   readonly plugins: PluginPages;
   /** The shown work item's subagents: the dropdown's lists and the subagent shown in its session's place. */
-  readonly subagents: Pick<Subagents, 'capable' | 'get' | 'shown' | 'readLists' | 'choose' | 'close' | 'back' | 'parentName' | 'retry' | 'navigated'>;
+  readonly subagents: Pick<Subagents, 'capable' | 'get' | 'shown' | 'readLists' | 'choose' | 'close' | 'back' | 'retry' | 'navigated'>;
 }
 
 /** What the tree reads of the page's environment. */
@@ -325,10 +325,10 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     // The note sits just above the composer, so it shows only where the composer does.
     const subagent = owners.subagents.shown();
 
-    // A subagent shown takes no message: its note stands in the composer's place, with the way back to its session.
+    // A subagent shown takes no message: the way back to its session stands in the composer's place.
     if (subagent !== null) {
       return createPortal(
-        renderSubagentNote(session.session(), owners.subagents.parentName() ?? 'its session', { back: () => owners.subagents.back(), session: () => owners.subagents.close(), retry: () => owners.subagents.retry() }, subagent.error),
+        renderSubagentNote(session.session(), (subagent.subagent?.parent ?? null) !== null, { back: () => owners.subagents.back(), session: () => owners.subagents.close(), retry: () => owners.subagents.retry() }, subagent.error),
         hosts.note,
       );
     }

@@ -8,7 +8,6 @@ import { useRef } from 'preact/hooks';
 import { FileIcon } from '../files/fileIcons.js';
 import { ModelPicker } from '../models/modelPicker.js';
 import { handlersContext } from '../shell/handlersContext.js';
-import { SubagentMark } from '../shell/childSessionMark.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
 import { AttachedFiles } from './attachments.js';
@@ -304,35 +303,34 @@ const ISSUE_ICONS: Record<IconTone, string> = {
 };
 
 /**
- * The note in the composer's place while a subagent shows: it takes no message, and Back shows what it ran under. While its session waits on
- * the operator, the note says so and goes to the session, where the request is.
+ * What stands in the composer's place while a subagent shows, which takes no message: a link back to its parent, a subagent where it is
+ * `nested`, else its session. While its session waits on the operator, a note says so and goes to the session, where the request is; a read
+ * that failed says why, with Retry, as what the pane shows is not the subagent's latest.
  */
-export function renderSubagentNote(owner: SessionView | null, parent: string, actions: { back(): void; session(): void; retry(): void }, error: string | null = null): VNode {
+export function renderSubagentNote(owner: SessionView | null, nested: boolean, actions: { back(): void; session(): void; retry(): void }, error: string | null = null): VNode {
   const waits = owner !== null && (owner.waitingFor !== null || (owner.permissions?.length ?? 0) > 0 || owner.interactions.length > 0);
+  const back = `Back to parent ${nested ? 'subagent' : 'session'}`;
 
-  // A read that failed says why, with Retry, before anything else: what the pane shows is not the subagent's latest. While the session waits on
-  // the operator, the note still says so and goes to it, so the wait stays in reach.
-  if (error !== null) {
+  if (error === null && !waits) {
     return (
-      <div class="session-note subagent-note earlier-warning" role="status">
-        <span class={`codicon codicon-${waits ? 'shield' : 'warning'} state-icon tone-attention`} aria-hidden="true"></span>
-        <span class="session-note-text">{waits ? `${error} ${owner.title} waits on you.` : error}</span>
-        <button type="button" class="session-resume emphasis" data-action="subagent-retry" onClick={actions.retry}>
-          Retry
-        </button>
-        <button type="button" class="session-resume" data-action="subagent-back" onClick={waits ? actions.session : actions.back}>
-          {waits ? `Go to ${owner.title}` : `Back to ${parent}`}
-        </button>
-      </div>
+      <button type="button" class="subagent-note subagent-link" data-action="subagent-back" onClick={actions.back}>
+        <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+        {back}
+      </button>
     );
   }
 
   return (
-    <div class={`session-note subagent-note${waits ? ' earlier-warning' : ''}`} role="status">
-      {waits ? <span class="codicon codicon-shield state-icon tone-attention" aria-hidden="true"></span> : <SubagentMark class="state-icon tone-muted" />}
-      <span class="session-note-text">{waits ? `${owner.title} waits on you.` : `Subagent of ${parent}. View-only: a subagent takes no messages.`}</span>
-      <button type="button" class={`session-resume${waits ? ' emphasis' : ''}`} data-action="subagent-back" onClick={waits ? actions.session : actions.back}>
-        {waits ? `Go to ${owner.title}` : `Back to ${parent}`}
+    <div class="session-note subagent-note earlier-warning" role="status">
+      <span class={`codicon codicon-${waits ? 'shield' : 'warning'} state-icon tone-attention`} aria-hidden="true"></span>
+      <span class="session-note-text">{[error, waits ? `${owner.title} waits on you.` : null].filter((one) => one !== null).join(' ')}</span>
+      {error === null ? null : (
+        <button type="button" class="session-resume emphasis" data-action="subagent-retry" onClick={actions.retry}>
+          Retry
+        </button>
+      )}
+      <button type="button" class={`session-resume${error === null ? ' emphasis' : ''}`} data-action="subagent-back" data-tip={waits ? `Go to ${owner.title}` : back} onClick={waits ? actions.session : actions.back}>
+        {waits ? 'Go to it' : 'Back'}
       </button>
     </div>
   );

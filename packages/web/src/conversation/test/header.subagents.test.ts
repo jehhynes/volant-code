@@ -223,25 +223,30 @@ describe("the session dropdown's subagents", () => {
     const host = document.createElement('div');
     const actions = { back: vi.fn(), session: vi.fn(), retry: vi.fn() };
 
-    render(renderSubagentNote(session({ title: 'Plan it', waitingFor: 'permission' }), 'a1 agent', actions), host);
+    render(renderSubagentNote(session({ title: 'Plan it', waitingFor: 'permission' }), false, actions), host);
     expect(host.querySelector('.session-note-text')!.textContent).toBe('Plan it waits on you.');
     act(() => host.querySelector<HTMLElement>('[data-action="subagent-back"]')!.click());
     expect([actions.session.mock.calls.length, actions.back.mock.calls.length]).toEqual([1, 0]);
 
-    render(renderSubagentNote(session({ title: 'Plan it' }), 'a1 agent', actions), host);
-    expect(host.querySelector('[data-action="subagent-back"]')!.textContent).toBe('Back to a1 agent');
+    render(renderSubagentNote(session({ title: 'Plan it' }), false, actions), host);
+    expect(host.querySelector('[data-action="subagent-back"]')!.textContent).toBe('Back to parent session');
+    act(() => host.querySelector<HTMLElement>('[data-action="subagent-back"]')!.click());
+    expect(actions.back).toHaveBeenCalledOnce();
+
+    render(renderSubagentNote(session({ title: 'Plan it' }), true, actions), host);
+    expect(host.querySelector('[data-action="subagent-back"]')!.textContent).toBe('Back to parent subagent');
 
     // A read that failed says why, with Retry.
-    render(renderSubagentNote(session({ title: 'Plan it' }), 'a1 agent', actions, 'Claude Code has no transcript.'), host);
+    render(renderSubagentNote(session({ title: 'Plan it' }), false, actions, 'Claude Code has no transcript.'), host);
     expect(host.querySelector('.session-note-text')!.textContent).toBe('Claude Code has no transcript.');
     act(() => host.querySelector<HTMLElement>('[data-action="subagent-retry"]')!.click());
     expect(actions.retry).toHaveBeenCalledOnce();
 
     // A read that failed while the session waits still says it waits, and goes to that session beside Retry.
-    render(renderSubagentNote(session({ title: 'Plan it', waitingFor: 'permission' }), 'a1 agent', actions, 'Claude Code has no transcript.'), host);
+    render(renderSubagentNote(session({ title: 'Plan it', waitingFor: 'permission' }), false, actions, 'Claude Code has no transcript.'), host);
     expect(host.querySelector('.session-note-text')!.textContent).toBe('Claude Code has no transcript. Plan it waits on you.');
     expect(host.querySelector('[data-action="subagent-retry"]')).not.toBeNull();
     act(() => host.querySelector<HTMLElement>('[data-action="subagent-back"]')!.click());
-    expect([actions.session.mock.calls.length, actions.back.mock.calls.length]).toEqual([2, 0]);
+    expect([actions.session.mock.calls.length, actions.back.mock.calls.length]).toEqual([2, 1]);
   });
 });
