@@ -11,6 +11,7 @@ export const TRANSCRIPT_READ: ReadonlySet<string> = new Set([
   'queue-operation/popAll',
   'attachment/queued_command',
   'attachment/skill_listing',
+  'attachment/hook_non_blocking_error',
   'system/compact_boundary',
   'system/api_error',
   'system/stop_hook_summary',

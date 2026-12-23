@@ -29,6 +29,8 @@ export interface SessionConversationDeps {
   /** What the reader saw of a message the server sent to this session, from which the server settles its delivery and tells the windows. */
   delivery(messageIds: readonly string[], evidence: DeliveryEvidence): void;
   log(line: string, level?: LogLevel): void;
+  /** The session's current launch, whose failures are noted once each. */
+  launch?(): string | null;
   hold?: HoldOptions;
   /** The platform whose file names the transcript paths are, which decides whether case tells two apart; this one's by default. */
   platform?: string;
@@ -122,6 +124,11 @@ export function liveBlocks(confirmed: readonly ReplyBlock[], blocks: readonly st
   const last = blocks.reduce((found, block, index) => (block.trim() !== '' && held(block) ? index : found), -1);
 
   return blocks.slice(last + 1);
+}
+
+/** The key of a note written once per launch about `subject`, such as a hook or an MCP server that failed. */
+export function launchKey(sessionId: string, launch: string | null, subject: string): string {
+  return `${sessionId}-${launch ?? ''}-${createHash('sha256').update(subject).digest('hex').slice(0, 16)}`;
 }
 
 /** Where the session's transcript is now: its file, or null while it has none. */
@@ -297,7 +304,7 @@ export class SessionConversation {
       if (parsed.note !== undefined && uuid !== null && !(parsed.note.retry === true && this.#retrying)) {
         const call = parsed.note.call === undefined ? undefined : this.#calls.get(parsed.note.call);
 
-        this.#log.note(call === undefined ? parsed.note.text : `${parsed.note.text}: ${call}`, null, `${this.sessionId}-${uuid}`);
+        this.#log.note(call === undefined ? parsed.note.text : `${parsed.note.text}: ${call}`, null, parsed.note.perLaunch === undefined ? `${this.sessionId}-${uuid}` : launchKey(this.sessionId, this.deps.launch?.() ?? null, parsed.note.perLaunch));
       }
 
       if (parsed.note?.retry === true || (line.json?.['isSidechain'] !== true && (line.json?.['type'] === 'user' || line.json?.['type'] === 'assistant'))) {
@@ -414,12 +421,13 @@ export class SessionConversation {
   /**
    * A note of Volant Code's own in the conversation, such as that a turn was interrupted. With `after`, the UUID of the transcript line it
    * follows, a note heard before the transcript reached that line moves after it once read, so it follows the replies written before it. The
-   * line must be no entry of the conversation, such as an interrupt marker, since its UUID is kept as the note's own until then.
+   * line must be no entry of the conversation, such as an interrupt marker, since its UUID is kept as the note's own until then. With `key`, a
+   * note already written under it is not written again.
    */
-  note(text: string, after: string | null = null): void {
+  note(text: string, after: string | null = null, key?: string): void {
     // The line is kept as the note's `transcriptUuid` until it is read, so a restart before then still places the note.
     const pending = after !== null && !this.#parents.has(after) ? after : null;
-    const id = this.#log.note(text, pending);
+    const id = this.#log.note(text, pending, key);
 
     if (pending !== null) {
       this.#placeAfter.set(pending, id);

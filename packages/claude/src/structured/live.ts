@@ -35,6 +35,8 @@ export interface StreamListener {
   requests(): void;
   /** `after`: the UUID of the transcript line the note follows, an interrupted turn's marker line; null to place it last. */
   note(sessionId: string, text: string, after: string | null): void;
+  /** An MCP server of the launch failed, which each of its turns says again. */
+  mcpFailed(sessionId: string, launch: string, server: string): void;
   /**
    * The text Claude has written so far of the API message `messageId`, each text block's, at most every `LIVE_TEXT_MS` for the launch; `command`:
    * the command its turn runs for.
@@ -484,6 +486,9 @@ export class StructuredSessions {
           for (const listener of this.#listeners) listener.note(live.sessionId, 'Interrupted.', change.marker);
         }
 
+        break;
+      case 'mcp-failed':
+        for (const listener of this.#listeners) listener.mcpFailed(live.sessionId, live.launch, change.server);
         break;
       case 'block':
         for (const listener of this.#listeners) listener.finished(live.sessionId, change.messageId, change.text);

@@ -20,7 +20,7 @@ import { SessionCommands } from '../transcript/commands.js';
 import { isInterruption } from '../transcript/transcript.js';
 import { TranscriptContext, transcriptDetails } from '../transcript/context.js';
 import type { ClaudeTranscripts, TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';
-import { SessionConversation } from './conversation.js';
+import { launchKey, SessionConversation } from './conversation.js';
 import { isHeld, isStructured } from '../sessions/record.js';
 import type { StructuredSessions } from '../structured/live.js';
 import { CHECKING } from '../structured/live.js';
@@ -161,6 +161,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       text: (sessionId, messageId, blocks, command) => this.#withReader(sessionId, (reader) => reader.conversation.stream(messageId, blocks, command)),
       finished: (sessionId, _messageId, text) => this.#withReader(sessionId, (reader) => reader.conversation.finished(text)),
       note: (sessionId, text, after) => this.#withReader(sessionId, (reader) => reader.conversation.note(text, after)),
+      mcpFailed: (sessionId, launch, server) => this.#withReader(sessionId, (reader) => reader.conversation.note(`Claude Code could not start the MCP server ${server}.`, null, launchKey(sessionId, launch, `mcp ${server}`))),
       permissionEnded: (sessionId, launch, request, end) => {
         if (!this.#closed) ended?.(sessionId, this.#card(sessionId, launch, request, null), end);
       },
@@ -537,6 +538,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
           onChange: (change) => this.changed(session.id, change),
           delivery: (messageIds, evidence) => this.deps.delivery(session.id, messageIds, evidence),
           log: this.deps.log,
+          launch: () => this.deps.store.sessions.session(session.id)?.launchId ?? null,
         }),
         workItemId: session.workItemId,
         lastBusy: 0,

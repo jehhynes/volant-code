@@ -76,6 +76,7 @@ function setup(store = new MemoryConversations(), holder = new ReplayHolder('mul
     dropped: () => {},
     requests: () => {},
     note: (_session, text, after) => conversation.note(text, after),
+    mcpFailed: () => {},
     text: (_session, messageId, blocks, command) => conversation.stream(messageId, blocks, command),
     activity: () => {},
     finished: (_session, _messageId, text) => conversation.finished(text),

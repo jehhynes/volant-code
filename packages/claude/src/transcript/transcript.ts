@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from 'node:util';
 import { stripMessageTags } from '@volant/shared/conversation/messageTags';
+import { redactCredentials } from '@volant/domain/reports/credential';
 import type { SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { TranscriptLine } from './file.js';
 
@@ -253,6 +254,8 @@ export interface LineNote {
   retry?: true;
   /** The `tool_use` ID of the call the note is about, whose label follows its text. */
   call?: string;
+  /** What the note is about, such as a hook, which gets one note per launch. */
+  perLaunch?: string;
 }
 
 /** How Claude Code answers a call auto mode could not check, whose line marks it only as refused by a rule. */
@@ -266,7 +269,8 @@ const OUTPUT_CHARS = 10_000;
 /**
  * The note a main-thread line makes: Claude Code's retry after an API error (`system` `api_error`), an API error that ended a turn other than
  * a rate limit, which the session's limit shows (`isApiErrorMessage`), a warning (`system` `informational` at level `warning`), a
- * compaction, a slash command's output (`system` `local_command`), or a call auto mode refused; null for any other line.
+ * compaction, a slash command's output (`system` `local_command`), a hook
+ * that failed, or a call auto mode refused; null for any other line.
  */
 function noteOf(raw: Json, message: Json | null): LineNote | null {
   if (raw['type'] === 'system' && raw['subtype'] === 'api_error') {
@@ -297,7 +301,22 @@ function noteOf(raw: Json, message: Json | null): LineNote | null {
     return text === '' ? null : { text: text.slice(0, OUTPUT_CHARS) };
   }
 
+  if (raw['type'] === 'attachment' && isObject(raw['attachment']) && raw['attachment']['type'] === 'hook_non_blocking_error') {
+    return hookNote(raw['attachment']);
+  }
+
   return raw['type'] === 'user' ? refusalNote(raw['toolDenialKind'], message) : null;
+}
+
+/** The note of a hook that failed without stopping Claude: its name, exit code and error output, else its command. */
+function hookNote(hook: Json): LineNote {
+  const name = String(hook['hookName'] ?? hook['hookEvent'] ?? '');
+  const command = String(hook['command'] ?? '');
+  // Claude Code's own words, before the hook's error output or in place of it.
+  const said = String(hook['stderr'] ?? '').replace(/^Failed with non-blocking status code: /, '').replace(/^No stderr output$/, '').trim();
+  const code = typeof hook['exitCode'] === 'number' ? ` (exit code ${hook['exitCode']})` : '';
+
+  return { text: redactCredentials(`Claude Code's ${name} hook failed${code}: ${said || command}`).slice(0, NOTE_CHARS), perLaunch: `hook ${name} ${command}` };
 }
 
 /**

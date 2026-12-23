@@ -11,6 +11,7 @@ import { PERMISSION_PROMPT } from '../../view.js';
 import { CHECKING, MISSED, PROCESS_ENDED } from '../../structured/live.js';
 import { MAY_COVER } from '../../structured/requests.js';
 import { WITHDRAWN } from '../../structured/stream.js';
+import { ReplayHolder } from '../../structured/test/replay.js';
 import { message, recordedUuid, setup, tick } from '../../structured/test/leg.js';
 import { MemoryConversations, RecordingLog, settling } from './fakes.js';
 import { HolderError } from '@volant/holder';
@@ -72,7 +73,7 @@ async function asking(answering?: (line: Record<string, unknown>, holder: Return
 
   const responses = () => leg.holder.writes.filter((one) => one['type'] === 'control_response').map((one) => (one['response'] as Record<string, unknown>)['response']);
 
-  return { ...leg, adapter, permissions: adapter.permissions!, live, ended, responses };
+  return { ...leg, adapter, conversations, permissions: adapter.permissions!, live, ended, responses };
 }
 
 describe("a structured leg's permission requests as permission cards (design §6.1)", () => {
@@ -239,6 +240,30 @@ describe("a structured leg's permission requests as permission cards (design §6
     await expect(permissions.answer(stored(), a!.id, { decision: 'allow' }, 'Phone', { ...guard, check: () => 'This session has ended.' })).rejects.toThrow('This session has ended.');
     await expect(permissions.answer(stored(), 'L0:e29d7b10-4c2a-4f3e-9d1b-2a3c4d5e6f70', { decision: 'allow' }, 'Phone', guard)).rejects.toThrow('This prompt has changed; answer the card again.');
     expect(responses()).toEqual([]);
+  });
+});
+
+describe("a structured leg's MCP servers that failed", () => {
+  it('get one stored note each per launch, though every turn names them again', async () => {
+    const t = await asking();
+    // As Claude Code 2.1.356 writes it with a server whose command exits, each turn.
+    const init = { type: 'system', subtype: 'init', mcp_servers: [{ name: 'broken', status: 'failed', source: 'dynamic' }, { name: 'docs', status: 'connected' }, { name: 'mail', status: 'needs-auth' }] };
+    const notes = () => t.conversations.items('s1').flatMap((item) => (item.type === 'reply' && item.kind === 'note' ? [item.opening] : []));
+    const note = 'Claude Code could not start the MCP server broken.';
+
+    t.holder.emit(init);
+    t.holder.emit(init);
+    expect(notes()).toEqual([note]);
+
+    const next = new ReplayHolder('multiturn', 's1', 'L2');
+
+    t.setStored({ launchId: 'L2' });
+    await t.sessions.follow('s1', 'L2', next.access(), true);
+    next.emit(init);
+    next.emit(init);
+    expect(notes()).toEqual([note, note]);
+    t.adapter.close();
+    t.sessions.close();
   });
 });
 

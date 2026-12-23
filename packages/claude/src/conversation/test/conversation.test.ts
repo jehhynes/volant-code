@@ -785,6 +785,28 @@ it('confirms messages typed as one by their shared line, each in order with its 
     ]);
   });
 
+  it('notes a hook that failed once per launch, whatever its error output', () => {
+    const store = new MemoryConversations();
+    const path = join(dir, 'native-1.jsonl');
+    let launch = 'L1';
+    const { conversation } = reader(store, 's1', 7, { now: () => T0, newId: () => 'x', onChange: () => {}, log: () => {}, launch: () => launch });
+    // A run of Claude Code 2.1.356 whose SessionStart hook exits with 1, scrubbed.
+    const recorded = JSON.parse(readFileSync(join(fixtures, 'transcripts', 'hook-failure.jsonl'), 'utf8')) as { attachment: object };
+    const failed = (uuid: string, hook: object) => JSON.stringify({ ...recorded, uuid, attachment: { ...recorded.attachment, ...hook } });
+    const read = (...lines: string[]) => {
+      appendFileSync(path, lines.map((line) => `${line}\n`).join(''));
+      conversation.readTranscript(fileOf(path));
+      return store.items('s1').flatMap((item) => (item.type === 'reply' ? [item.opening] : []));
+    };
+    const boom = "Claude Code's SessionStart:startup hook failed (exit code 1): boom";
+    const silent = "Claude Code's PreToolUse:Bash hook failed (exit code 66): node guard.mjs";
+    const guard = { hookName: 'PreToolUse:Bash', command: 'node guard.mjs', exitCode: 66, stderr: 'Failed with non-blocking status code: No stderr output' };
+
+    expect(read(JSON.stringify(recorded), failed('h2', { stderr: 'Failed with non-blocking status code: boom at 12:01' }), failed('h3', guard), failed('h4', guard))).toEqual([boom, silent]);
+    launch = 'L2';
+    expect(read(failed('h5', {}))).toEqual([boom, silent, boom]);
+  });
+
   it('notes each compaction once, with what started it and the sizes its line has', () => {
     const { store, conversation, path, append, items } = setup();
     const boundary = (uuid: string, compactMetadata?: object, more = {}) => JSON.stringify({ type: 'system', subtype: 'compact_boundary', content: 'Conversation compacted', uuid, timestamp: iso(T0 + 5), compactMetadata, ...more });

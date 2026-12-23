@@ -46,7 +46,7 @@ export const STREAM_IGNORED: Ignored = {
   'system/task_notification': 'Not shown yet: a background task’s summary.',
   'system/hook_started': 'Hook progress, which the conversation does not show.',
   'system/hook_progress': 'Hook progress, which the conversation does not show.',
-  'system/hook_response': 'Not shown yet: a hook’s failure.',
+  'system/hook_response': 'The conversation notes a hook’s failure from the transcript’s copy.',
   'system/thinking_tokens': 'An estimate the page does not show.',
   'system/local_command_output': 'The conversation notes a slash command’s output from the transcript’s copy.',
   'system/files_persisted': 'File bookkeeping.',
@@ -137,6 +137,8 @@ export type StreamChange =
   | { type: 'text'; messageId: string; blocks: string[]; command: string | null }
   /** A text block of an API message ended with this text. */
   | { type: 'block'; messageId: string; text: string }
+  /** An MCP server did not start or connect; each turn's `system/init` says so again. */
+  | { type: 'mcp-failed'; server: string }
   /** The running tool changed (`activity`). */
   | { type: 'activity' }
   /** A permission request ended by Claude's own evidence: canceled, its result read without an answer, or answered unseen (design §3.3). */
@@ -638,6 +640,11 @@ export class StreamReader {
           commands: Array.isArray(line['slash_commands']) ? line['slash_commands'].filter((one): one is string => typeof one === 'string') : [],
           skills: Array.isArray(line['skills']) ? line['skills'].filter((one): one is string => typeof one === 'string') : [],
         };
+
+        for (const server of Array.isArray(line['mcp_servers']) ? line['mcp_servers'].map(object) : []) {
+          if (server['status'] === 'failed' && typeof server['name'] === 'string') changes.push({ type: 'mcp-failed', server: server['name'] });
+        }
+
         break;
       case 'task_started':
         this.#agent(line);
