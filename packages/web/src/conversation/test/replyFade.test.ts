@@ -24,15 +24,10 @@ afterEach(() => {
 });
 
 describe("Focus mode's reply fade", () => {
-  it('cuts details after two whole lines with the third fading, only when it hides 1.5 lines or more', () => {
-    // Two or three lines, or a fourth just under the cut: nothing worth a click is hidden.
-    expect(fadeCut(lines(2), 20)).toBeNull();
-    expect(fadeCut(lines(3), 20)).toBeNull();
-    expect(fadeCut(lines(4), 20)).toBeNull();
-    // Two lines below the third are worth it: two whole lines, and the third fading to the cut.
-    expect(fadeCut(lines(5), 20)).toEqual({ height: 56, solid: 36 });
-    // A fourth line after a wide margin, as after a list, hides as much as two lines.
-    expect(fadeCut([...lines(3), { top: 70, bottom: 86 }], 20)).toEqual({ height: 56, solid: 36 });
+  it('cuts details of more than ten lines after two whole lines, with the third fading', () => {
+    expect(fadeCut(lines(2))).toBeNull();
+    expect(fadeCut(lines(10))).toBeNull();
+    expect(fadeCut(lines(11))).toEqual({ height: 56, solid: 36 });
   });
 
   it('reads the lines a box draws, a bold label and the text beside it as one line, from its top, skipping white space', () => {
@@ -61,7 +56,7 @@ describe("Focus mode's reply fade", () => {
 
   it("sets a fade's height and solid part from its details, answers false for details too short to fade, and leaves an undrawn fade as it was", () => {
     const fade = document.createElement('div');
-    const count = { lines: 6 };
+    const count = { lines: 11 };
 
     fade.innerHTML = '<div class="reply-more-text"><div class="reply-details"><p>text</p></div></div>';
     (fade.firstElementChild as HTMLElement).getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
@@ -70,7 +65,7 @@ describe("Focus mode's reply fade", () => {
     expect(fitFade(fade)).toBe(true);
     expect([fade.style.getPropertyValue('--vc-fade-height'), fade.style.getPropertyValue('--vc-fade-solid')]).toEqual(['56px', '36px']);
 
-    count.lines = 3;
+    count.lines = 10;
     expect(fitFade(fade)).toBe(false);
     // Nothing drawn, as in a hidden tab: no decision yet.
     count.lines = 0;

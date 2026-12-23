@@ -1520,7 +1520,7 @@ describe('the page in use', () => {
     const paragraphs = (count: number) => Array.from({ length: count }, (_, index) => `Line ${index + 1}.`).join('\n\n');
 
     // The newest reply shows whole, with no fade to fit, until a newer one comes.
-    await hello(source, { items: [reply('r1', 2, { opening: `Short.\n\n${paragraphs(3)}`, primaryResponse: 'Short.' }), reply('r2', 3, { opening: `Long.\n\n${paragraphs(6)}`, primaryResponse: 'Long.' }), reply('n1', 4, { opening: 'Next.' })], settings: { focusMode: true } });
+    await hello(source, { items: [reply('r1', 2, { opening: `Short.\n\n${paragraphs(3)}`, primaryResponse: 'Short.' }), reply('r2', 3, { opening: `Long.\n\n${paragraphs(12)}`, primaryResponse: 'Long.' }), reply('n1', 4, { opening: 'Next.' })], settings: { focusMode: true } });
     expect(observed.map((text) => text.closest<HTMLElement>('li.reply')!.dataset['id'])).toEqual(['r1', 'r2']);
     fit!(observed.map((target) => ({ target })));
     await rendered();
@@ -1530,7 +1530,7 @@ describe('the page in use', () => {
     expect(short.classList.contains('folded')).toBe(false);
     expect(short.querySelector('.reply-fade')).toBeNull();
     expect(short.querySelector('.reply-more .reply-details')!.textContent).toContain('Line 3.');
-    // Six lines fold after two whole lines and a third fading out.
+    // Twelve lines fold after two whole lines and a third fading out.
     const fade = root.querySelector<HTMLElement>('li[data-id="r2"] .reply-fade')!;
     expect(root.querySelector('li[data-id="r2"]')!.classList.contains('folded')).toBe(true);
     expect([fade.style.getPropertyValue('--vc-fade-height'), fade.style.getPropertyValue('--vc-fade-solid')]).toEqual(['56px', '36px']);
@@ -1540,7 +1540,7 @@ describe('the page in use', () => {
     expect(observed).toEqual([]);
 
     // A focused Show more that a wider page makes too short to fade gives the focus to its reply as it opens.
-    source.emit('reply', { reply: reply('r3', 5, { opening: `Wide.\n\n${paragraphs(5)}`, primaryResponse: 'Wide.' }) });
+    source.emit('reply', { reply: reply('r3', 5, { opening: `Wide.\n\n${paragraphs(11)}`, primaryResponse: 'Wide.' }) });
     await rendered();
     expect(observed).toEqual([]);
     source.emit('reply', { reply: reply('n2', 6, { opening: 'Next.' }) });
@@ -1551,15 +1551,14 @@ describe('the page in use', () => {
     expect(root.querySelector('li[data-id="r3"]')!.classList.contains('folded')).toBe(true);
     root.querySelector<HTMLElement>('li[data-id="r3"] .reply-toggle')!.focus();
     await rendered();
-    wide.querySelectorAll('p')[4]!.remove();
-    wide.querySelectorAll('p')[3]!.remove();
+    wide.querySelectorAll('p')[10]!.remove();
     fit!(observed.map((target) => ({ target })));
     await rendered();
     expect(root.querySelector('li[data-id="r3"]')!.classList.contains('folded')).toBe(false);
     expect(document.activeElement).toBe(root.querySelector('li.reply[data-id="r3"]'));
 
     // Closing the page lets go of the fades still folded.
-    source.emit('reply', { reply: reply('r4', 7, { opening: `Last.\n\n${paragraphs(6)}`, primaryResponse: 'Last.' }) });
+    source.emit('reply', { reply: reply('r4', 7, { opening: `Last.\n\n${paragraphs(12)}`, primaryResponse: 'Last.' }) });
     await rendered();
     source.emit('reply', { reply: reply('n3', 8, { opening: 'Next.' }) });
     await rendered();

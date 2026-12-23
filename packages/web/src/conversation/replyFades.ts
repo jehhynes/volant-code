@@ -1,6 +1,6 @@
 // Focus mode's reply fades (replyFade.ts), fitted to the lines their details draw before the page paints them, and again as their width
-// changes. Each observes its details' box, which the fade's own height does not resize, so fitting one never asks for another. Details that
-// would hide less than 1.5 lines open for good instead, with no fade and nothing to click.
+// changes. Each observes its details' box, which the fade's own height does not resize, so fitting one never asks for another. Details too
+// short to fold (`fadeCut`) open for good instead, with no fade and nothing to click.
 import { fitFade } from './replyFade.js';
 import type { TimelineView } from './timelineView.js';
 

@@ -13,18 +13,12 @@ export interface FadeCut {
   solid: number;
 }
 
-/**
- * The cut for details drawn as `lines`: the first two lines whole, the third fading out below them. Null when the fade would hide less than
- * 1.5 lines (`lineHeight`) below it, or nothing, so the details show in full; a cut that hid less would only make the operator click for it.
- */
-export function fadeCut(lines: TextLine[], lineHeight: number): FadeCut | null {
-  if (lines.length < 3) {
-    return null;
-  }
+/** The most lines of details that show in full: a fold of fewer would save little room for its click. */
+const WHOLE_LINES = 10;
 
-  const height = Math.ceil(lines[2]!.bottom);
-
-  return lines.at(-1)!.bottom - height < 1.5 * lineHeight ? null : { height, solid: Math.round(lines[1]!.bottom) };
+/** The cut for details drawn as `lines`: the first two lines whole, the third fading out below them. Null for up to `WHOLE_LINES`, which show in full. */
+export function fadeCut(lines: TextLine[]): FadeCut | null {
+  return lines.length <= WHOLE_LINES ? null : { height: Math.ceil(lines[2]!.bottom), solid: Math.round(lines[1]!.bottom) };
 }
 
 /** The lines of text `box` draws, top down, from its top: the text boxes that share a row are one line, whatever blocks they are in. */
@@ -83,9 +77,7 @@ export function fitFade(fade: HTMLElement): boolean {
     return true;
   }
 
-  const style = getComputedStyle(text.firstElementChild ?? text);
-  const lineHeight = parseFloat(style.lineHeight) || lines[0]!.bottom - lines[0]!.top;
-  const cut = fadeCut(lines, lineHeight);
+  const cut = fadeCut(lines);
 
   if (cut === null) {
     return false;
