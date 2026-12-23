@@ -58,8 +58,8 @@ export interface RepositoryPaneProps {
   view: TabView;
   commands: TabCommands;
   ports: PanePorts;
-  /** The bar's controls, with the layout the view shows with and the worktree chip, which shows and hides the tree. */
-  bar(shown: Shown, chip: VNode): ComponentChildren;
+  /** The bar's controls, with the layout the view shows with and the worktree chip, which shows and hides the tree; null while the tree is pinned, as its head names the worktree. */
+  bar(shown: Shown, chip: VNode | null): ComponentChildren;
   /** The tree, pinned or as a flyout, and whether it can pin. */
   tree(pinned: boolean, canPin: boolean): VNode;
   /** What the tab shows under its bar, a `.diff-host` element, with the layout the view shows with. */
@@ -119,6 +119,12 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     commands.flyout(flyoutNow);
     // A tree hidden while it had the focus hands it to the bar's chip, so the keys still have a place.
     focusChip.current = focused && !pinnedIn(pane) && !flyoutNow;
+
+    // Pinning removes the chip: its focus goes to the view, so the tab's keys still work.
+    if (pinnedIn(pane) && document.activeElement === chipRef.current) {
+      element.current?.focus();
+    }
+
     redraw(undefined);
   };
 
@@ -241,17 +247,12 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     commands.flyout(false);
     redraw(undefined);
   };
-  /** The bar's chip scrolls a pinned tree to its top, REPOSITORIES, leaving it pinned (the pin and Ctrl+B unpin it), else opens the flyout there or closes it. */
+  /** The bar's chip opens the flyout at its top, REPOSITORIES, or closes it. */
   const chipClick = (): void => {
-    if (pinnedIn(pane)) {
-      scrollTreeTop.current = true;
-    } else {
-      const open = !commands.view().flyout;
+    const open = !commands.view().flyout;
 
-      commands.flyout(open);
-      scrollTreeTop.current = open;
-    }
-
+    commands.flyout(open);
+    scrollTreeTop.current = open;
     redraw(undefined);
   };
   const treeHandlers: TreeHandlers = {
@@ -401,7 +402,7 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
           },
         };
   const repository = commands.repository.get();
-  const chip = <WorktreeChip choice={choice} folder={repository.wt ?? repository.reads.stack?.root ?? ''} canPin={canPin} pressed={pinned || view.flyout} onClick={chipClick} buttonRef={chipRef} />;
+  const chip = pinned ? null : <WorktreeChip choice={choice} folder={repository.wt ?? repository.reads.stack?.root ?? ''} canPin={canPin} pressed={view.flyout} onClick={chipClick} buttonRef={chipRef} />;
 
   return (
     <div

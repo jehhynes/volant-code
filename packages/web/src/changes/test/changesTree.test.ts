@@ -1039,10 +1039,10 @@ describe('the Changes tree', () => {
     const back = () => fixture.root.querySelector<HTMLElement>('.changes-bar [data-action="changes-back"]');
 
     expect(back()!.getAttribute('aria-label')).toBe('Back to the diffs');
-    // The worktree chip, then Back, start the bar for a file shown, the tree pinned or not.
+    // Back starts the bar for a file shown while the tree is pinned; unpinned, the worktree chip comes before it.
     const actions = () => [...fixture.root.querySelectorAll<HTMLElement>('.changes-bar [data-action]')].map((one) => one.dataset['action']);
 
-    expect(actions().slice(0, 2)).toEqual(['tree-flyout', 'changes-back']);
+    expect(actions()[0]).toBe('changes-back');
     fixture.tree().querySelector<HTMLElement>('[data-action="tree-pin"]')!.click();
     await rendered();
     expect(actions().slice(0, 2)).toEqual(['tree-flyout', 'changes-back']);

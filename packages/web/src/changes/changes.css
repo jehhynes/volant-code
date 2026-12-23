@@ -408,8 +408,8 @@
 .tree-item.upstream .tree-sub .warn { color: var(--vc-warning); }
 .tree-note.outgoing-note { color: var(--vc-muted); }
 
-/* The worktree chip, first in every repository bar (Changes, Files and the worktree browser's), a bar dropdown (menu.css) that shows and
-   hides the tree, pressed while the tree is open or pinned. */
+/* The worktree chip, first in every repository bar (Changes, Files and the worktree browser's) while the tree is not pinned, a bar
+   dropdown (menu.css) that shows and hides the tree, pressed while the tree is open. */
 .worktree-chip { & .worktree-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
 /* What only a phone shows: the flyout's scrim. */
 .tree-scrim { display: none; }

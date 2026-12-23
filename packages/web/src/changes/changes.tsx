@@ -367,7 +367,7 @@ function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTr
 
 /** What the bar shows beside the list: the worktree chip, which shows and hides the tree, the file shown over the diffs, the Compare picker's points while it is open, and this device's choices. */
 export interface BarTree {
-  /** The worktree chip, which shows and hides the tree. */
+  /** The worktree chip, which shows and hides the tree; null while the tree is pinned. */
   chip: ComponentChildren;
   /** A file shows over the diffs, which the bar's back closes. */
   fileOpen: boolean;

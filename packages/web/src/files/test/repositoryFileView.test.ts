@@ -477,7 +477,7 @@ describe('the Changes file view', () => {
     expect(overlay()!.querySelector('.empty')!.textContent).toBe('This page now shows another work item or session, so that was not done.');
     expect(root.querySelector('.changes-bar [data-action="changes-back"]')).not.toBeNull();
     // The diffs' controls leave the bar while a file shows; Diff and Copy path stay, as they still apply to the file, and Wrap waits for its code. A phone's ⋯ holds them there.
-    expect([...root.querySelectorAll<HTMLElement>('.changes-bar [data-action]')].map((one) => one.dataset['action'])).toEqual(['tree-flyout', 'changes-back', 'file-diff', 'viewer-copy-path', 'file-more']);
+    expect([...root.querySelectorAll<HTMLElement>('.changes-bar [data-action]')].map((one) => one.dataset['action'])).toEqual(['changes-back', 'file-diff', 'viewer-copy-path', 'file-more']);
 
     root.querySelector<HTMLElement>('.changes-bar [data-action="changes-back"]')!.click();
     await rendered();

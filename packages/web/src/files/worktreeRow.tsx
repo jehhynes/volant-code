@@ -168,8 +168,8 @@ export function RepositoriesSection({ state }: { state: TreeChoices }): VNode | 
 }
 
 /**
- * The bar's worktree chip, the one way to the tree in every repository bar (operator decision 2026-12-12): the folder shown, the dot when
- * another worktree has changes not seen, and a chevron. It shows and hides the tree, pressed while the tree is open or pinned. It names the
+ * The bar's worktree chip, the one way to an unpinned tree in every repository bar (operator decision 2026-12-12): the folder shown, the dot when
+ * another worktree has changes not seen, and a chevron. It shows and hides the tree, pressed while the tree is open. It names the
  * folder the tab shows (`folder`), which lags the choice while a chosen worktree is read, and names that folder alone before the worktrees are
  * read. `canPin` says whether Ctrl+B pins the tree here or shows and hides it.
  */

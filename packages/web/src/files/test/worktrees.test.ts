@@ -188,6 +188,8 @@ describe("a work item's worktrees", () => {
     });
 
     it('moves the choice at once and keeps showing the worktree before until the chosen one is read, then shows it in one change', async () => {
+      // Unpinned, so the bar has the chip.
+      localStorage.setItem('volant.changesTreePinned', '0');
       await start();
 
       const before = shown();
@@ -365,22 +367,30 @@ describe("a work item's worktrees", () => {
     expect(chip.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('keeps a pinned tree pinned from the chip, scrolled to its top, and starts the Files tree with REPOSITORIES, whose rows choose a worktree', async () => {
+  it('has no chip in the bar while the tree is pinned, keeps the focus in the view as Ctrl+B unpins and pins it, and starts the Files tree with REPOSITORIES, whose rows choose a worktree', async () => {
     const { source } = await start();
     const view = () => fixture.root.querySelector<HTMLElement>('.diff-view')!;
     const chip = () => fixture.root.querySelector<HTMLElement>('.changes-bar .worktree-chip')!;
 
     expect(view().classList.contains('tree-pinned')).toBe(true);
-    expect(chip().getAttribute('aria-pressed')).toBe('true');
-    expect(chip().dataset['tip']).toBe('/wt/web\nweb\nShow or hide the tree (Ctrl+B pins it)');
-    const scroller = () => view().querySelector<HTMLElement>('.changes-tree .tree-scroll')!;
+    expect(chip()).toBeNull();
 
-    scroller().scrollTop = 40;
-    act(() => chip().click());
-    await rendered();
-    // The chip leaves the tree pinned and scrolls it to REPOSITORIES; the pin unpins it.
+    const ctrlB = async () => {
+      act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true, cancelable: true })));
+      await rendered();
+    };
+
+    // Unpinned from the tree, the chip takes the focus; pinned again, the chip goes and the view takes it.
+    view().querySelector<HTMLElement>('[data-tree-search]')!.focus();
+    await ctrlB();
+    expect(view().classList.contains('tree-pinned')).toBe(false);
+    expect(chip().dataset['tip']).toBe('/wt/web\nweb\nShow or hide the tree (Ctrl+B pins it)');
+    expect(document.activeElement).toBe(chip());
+    await ctrlB();
     expect(view().classList.contains('tree-pinned')).toBe(true);
-    expect(scroller().scrollTop).toBe(0);
+    expect(chip()).toBeNull();
+    expect(document.activeElement).toBe(view());
+
     act(() => view().querySelector<HTMLElement>('[data-action="tree-pin"]')!.click());
     await rendered();
     expect(localStorage.getItem('volant.changesTreePinned')).toBe('0');

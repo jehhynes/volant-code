@@ -42,7 +42,7 @@ export function ChangesPane({ changes, ticks, ports, intents }: { changes: Chang
   const groups = intents !== undefined && sameRange(repository.range, ALL_CHANGES);
   const byIntent = groups && grouping.groupBy === 'intent';
 
-  const bar = (shown: Shown, chip: VNode) => {
+  const bar = (shown: Shown, chip: VNode | null) => {
     const handlers: ChangesBarHandlers = {
       back: changes.back,
       // Grouped by intent, Go to scrolls to the file's part in the first intent that holds it.

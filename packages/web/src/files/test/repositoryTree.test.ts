@@ -525,8 +525,8 @@ describe('the repository tree', () => {
 
     expect(view.classList.contains('tree-pinned')).toBe(true);
     expect(view.classList.contains('tree-open')).toBe(false);
-    // The chip stays, pressed, while the tree is pinned.
-    expect(view.querySelector('[data-action="tree-flyout"]')!.getAttribute('aria-pressed')).toBe('true');
+    // The pinned tree names the worktree, so the bar has no chip.
+    expect(view.querySelector('[data-action="tree-flyout"]')).toBeNull();
 
     // A file chosen there leaves no flyout to open over it once the page narrows and the tree unpins.
     fixture.row('README.md').querySelector<HTMLElement>('.tree-row')!.click();
