@@ -30,7 +30,17 @@ describe('the timeline model', () => {
     const update = (id: string, at: number, extra: Parameters<typeof reply>[2] = {}) => reply(id, at, { kind: 'aside', ...extra });
     /** The rows drawn, a fold as `[<turn ID>: <updates it holds>]`. */
     const rows = (items: Parameters<typeof timeline>[0], turns: Parameters<typeof turnRows>[1], artifacts: Parameters<typeof timeline>[1] = []) =>
-      turnRows(timeline(items, artifacts), turns).map((row) => (row.type === 'turn' ? `[${row.fold.turn.id}:${[...row.fold.updates.keys()].join(' ')}]` : row.type === 'stage' ? `<${row.chapter.id}>` : row.entry.type === 'artifact' ? row.entry.artifact.path : row.entry.item.id));
+      turnRows(timeline(items, artifacts), turns).map((row) => (row.type === 'turn' ? `[${row.fold.turn.id}:${[...row.fold.updates.keys()].join(' ')}]` : row.type === 'stage' ? `<${row.chapter.id}>` : row.type === 'calls' ? `{${row.chapter.id} ${row.chapter.count}}` : row.entry.type === 'artifact' ? row.entry.artifact.path : row.entry.item.id));
+
+    it("puts a running turn's calls right after its message, update or stage report, and in the fold once it ends", () => {
+      const chapters = [startChapter('m1', 1), updateChapter('a1', 2), stageChapter('st1', 'testing', 3, 1_003), updateChapter('a2', 0)];
+      const items = [message('m1', 1), update('a1', 2), reply('n1', 2, { kind: 'note' }), update('a2', 4)];
+
+      expect(rows(items, [turnView('m1', chapters, { finished: false, live: 4 })])).toEqual(['m1', '{chapter:m1:start 1}', 'a1', '{chapter:a1 2}', 'n1', '<chapter:st1>', '{chapter:st1 3}', 'a2']);
+      // On a page that starts mid-turn, only those of what it shows.
+      expect(rows(items.slice(3), [turnView('m1', chapters, { finished: false, live: 4 })])).toEqual(['a2']);
+      expect(rows(items, [turnView('m1', chapters)])).toEqual(['m1', '[m1:a1 a2]', 'n1']);
+    });
 
     it("places a finished turn's fold right after its message, holding its updates, with its final reply after it", () => {
       const turn = turnView('m1', [startChapter('m1', 3), updateChapter('a1', 4), updateChapter('a2', 0)], { finalReplyId: 'r1' });

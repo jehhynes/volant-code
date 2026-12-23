@@ -12,7 +12,7 @@ import { declaredAnswers, historyVia, toolCallsVia } from './sessionRouteCalls.j
 import { migrated } from '../../test/migrated.js';
 import { claudeService } from '../../test/claudeService.js';
 import { pageEventsOf } from './conversationFixtures.js';
-import { TURN_CHAPTERS_MS } from '../conversation.js';
+import { LIVE_CALLS_MS, TURN_CHAPTERS_MS } from '../conversation.js';
 
 type Frame = Record<string, unknown>;
 const closes: Array<() => void> = [];
@@ -51,7 +51,7 @@ function setup(read: ((record: RecordCall[]) => Promise<RecordCall[] | null>) | 
   scopes.select(other, 2);
 
   const record: RecordCall[] = [];
-  const reads = vi.fn(async () => read!(record));
+  const reads = vi.fn(async () => read!([...record]));
   const unexpected = () => {
     throw new Error('Unexpected call');
   };
@@ -258,7 +258,7 @@ describe("a session's turn chapters", () => {
     expect(p.frames[0]!['chapters']).toEqual([expect.objectContaining({ id: 'm1', finished: false, finalReplyId: null })]);
   });
 
-  it('sends one turn-chapters event per session for a burst of changes, shows a running turn without counts, and counts it once it ends', async () => {
+  it('sends one turn-chapters event per session for a burst of changes, and counts a turn for good once it ends', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
     const p = setup();
@@ -289,8 +289,7 @@ describe("a session's turn chapters", () => {
     ]);
     // The other page shows another session.
     expect(p.turns(p.others)).toEqual([]);
-    expect(p.reads).not.toHaveBeenCalled();
-
+    p.reads.mockClear();
     p.store.sessions.updateSession('s1', { state: 'idle' });
     p.service.sessionsChanged();
     await vi.advanceTimersByTimeAsync(TURN_CHAPTERS_MS);
@@ -312,6 +311,146 @@ describe("a session's turn chapters", () => {
     p.service.sessionsChanged();
     await vi.advanceTimersByTimeAsync(TURN_CHAPTERS_MS);
     expect([p.turns().length, p.reads.mock.calls.length]).toEqual([sent, 1]);
+  });
+
+  it("counts a running turn's calls as they come, at most once a second, only when they changed and a page shows the session", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const p = setup();
+    const counts = () => p.turns().at(-1)?.at(-1)?.chapters.map((one) => [one.id, one.count]);
+
+    /** How often the session was read; the other page shows another one. */
+    const reads = () => (p.reads.mock.calls as unknown[][]).filter(([one]) => (one as { id: string }).id === 's1').length;
+
+    p.message('m1', 1_000);
+    p.calls('m1', 1, 1);
+    p.service.sessionsChanged('s1');
+    await vi.advanceTimersByTimeAsync(LIVE_CALLS_MS);
+    expect(reads()).toBe(0);
+
+    // A page opened mid-turn gets the calls made so far.
+    p.open();
+    await vi.advanceTimersByTimeAsync(TURN_CHAPTERS_MS);
+    expect(counts()).toEqual([['chapter:m1:start', 1]]);
+    expect(p.turns().at(-1)).toMatchObject([{ finished: false, live: 1 }]);
+    p.reply('u1', 1_100, 'aside');
+    p.calls('u1', 10, 2);
+    p.service.sessionsChanged('s1');
+    p.service.sessionsChanged('s1');
+    await vi.advanceTimersByTimeAsync(TURN_CHAPTERS_MS);
+    expect(reads()).toBe(1);
+    await vi.advanceTimersByTimeAsync(LIVE_CALLS_MS);
+    expect(reads()).toBe(2);
+    expect(counts()).toEqual([['chapter:m1:start', 1], ['chapter:u1', 2]]);
+    expect((await toolCallsVia(p.service, p.body('chapter:u1'))).body).toEqual({ calls: ['Shell: n-u1 10', 'Shell: n-u1 11'], more: 0 });
+
+    // Another session's calls, or a change that names none, read nothing.
+    p.reads.mockClear();
+    p.service.sessionsChanged('s2');
+    p.service.sessionsChanged();
+    await vi.advanceTimersByTimeAsync(5 * LIVE_CALLS_MS);
+    expect(reads()).toBe(0);
+
+    // A failed read keeps the counts, and the next change reads again.
+    p.reads.mockRejectedValueOnce(new Error('busy'));
+    p.calls('u1', 12, 1);
+    p.service.sessionsChanged('s1');
+    await vi.advanceTimersByTimeAsync(2 * LIVE_CALLS_MS);
+    expect(counts()).toEqual([['chapter:m1:start', 1], ['chapter:u1', 2]]);
+    p.service.sessionsChanged('s1');
+    await vi.advanceTimersByTimeAsync(2 * LIVE_CALLS_MS);
+    expect(counts()).toEqual([['chapter:m1:start', 1], ['chapter:u1', 3]]);
+  });
+
+  it('keeps no calls of a session whose turn ended while no page showed it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const p = setup();
+
+    p.message('m1', 1_000);
+    p.calls('m1', 1, 2);
+    p.open();
+    await vi.advanceTimersByTimeAsync(TURN_CHAPTERS_MS);
+    expect(p.turns().at(-1)).toMatchObject([{ chapters: [{ id: 'chapter:m1:start', count: 2 }] }]);
+
+    // Shown again, the turn has only what is stored until it is counted.
+    p.scopes.select(p.key, 2);
+    p.store.sessions.updateSession('s1', { state: 'idle' });
+    p.service.sessionsChanged();
+    await vi.advanceTimersByTimeAsync(TURN_CHAPTERS_MS);
+    p.scopes.select(p.key, 1);
+    p.frames.length = 0;
+    p.open();
+    expect(p.frames[0]!['chapters']).toMatchObject([{ id: 'm1', chapters: [] }]);
+  });
+
+  it('keeps the calls of a turn that ended until its last read, moved with an update that became its final reply', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const p = setup();
+
+    p.message('m1', 1_000);
+    p.calls('m1', 1, 1);
+    p.reply('u1', 1_100, 'aside');
+    p.calls('u1', 10, 2);
+    p.open();
+    await vi.advanceTimersByTimeAsync(TURN_CHAPTERS_MS);
+    // The operator joined the turn, so its first message's last update ends that message's turn; the record is slow to read.
+    p.reads.mockImplementation(() => new Promise(() => {}));
+    p.message('m2', 1_200);
+    p.reply('r1', 1_300);
+    p.store.sessions.updateSession('s1', { state: 'idle' });
+    p.service.sessionsChanged();
+    await vi.advanceTimersByTimeAsync(TURN_CHAPTERS_MS);
+    expect(p.turns().at(-1)!.find((turn) => turn.id === 'm1')).toMatchObject({ finished: true, finalReplyId: 'u1', chapters: [{ id: 'chapter:m1:start', count: 3 }] });
+    expect(p.store.conversations.turnCalls('s1').size).toBe(0);
+  });
+
+  it('corrects the counts of earlier turns as it counts one, where the record still holds their calls', async () => {
+    const p = setup();
+
+    p.message('m0', 800);
+    p.reply('r0', 900);
+    p.message('m1', 1_000);
+    p.reply('r1', 1_100);
+    p.message('m2', 1_200);
+    p.reply('r2', 1_300);
+    p.calls('m1', 1, 4);
+    p.store.conversations.setTurnCalls('s1', 'm0', [{ id: 'chapter:m0:start', count: 5, lastAt: 850 }]);
+    p.store.conversations.setTurnCalls('s1', 'm1', [{ id: 'chapter:m1:start', count: 3, lastAt: 1_050 }]);
+    p.store.sessions.updateSession('s1', { state: 'idle' });
+    p.open();
+    await vi.waitFor(() => expect(p.store.conversations.turnCalls('s1').size).toBe(3));
+    expect([...p.store.conversations.turnCalls('s1')].map(([id, own]) => [id, own[0]?.count])).toEqual(expect.arrayContaining([['m0', 5], ['m1', 4], ['m2', undefined]]));
+  });
+
+  it.each([['paused for background work', false], ['that finished as the record was read', true]] as const)('counts none but the turns it set out to count: not one %s', async (_, finishes) => {
+    let answer = () => {};
+    // Each read has the calls recorded as it began.
+    const p = setup((record) => new Promise((done) => (answer = () => done(record))));
+    const kept = () => [...p.store.conversations.turnCalls('s1')].map(([id, own]) => [id, own[0]?.count]);
+
+    p.message('m1', 1_000);
+    p.calls('m1', 1, 2);
+    p.reply('r1', 1_100);
+    p.message('m2', 1_200);
+    p.calls('m2', 3, 1);
+    p.reply('r2', 1_300);
+    p.store.sessions.updateSession('s1', { state: 'running', stateDetail: backgroundDetail({ agents: 1, shells: 0, other: 0 }) });
+    p.open();
+    await vi.waitFor(() => expect(p.reads).toHaveBeenCalledTimes(1));
+    // The read has m2's first call only.
+    p.calls('m2', 4, 2);
+    if (finishes) p.store.sessions.updateSession('s1', { state: 'idle', stateDetail: null });
+    answer();
+    await vi.waitFor(() => expect(p.store.conversations.turnCalls('s1').size).toBeGreaterThan(0));
+    expect(kept()).toEqual([['m1', 2]]);
+
+    p.store.sessions.updateSession('s1', { state: 'idle', stateDetail: null });
+    p.open();
+    await vi.waitFor(() => expect(p.reads).toHaveBeenCalledTimes(2));
+    answer();
+    await vi.waitFor(() => expect(kept()).toEqual([['m1', 2], ['m2', 3]]));
   });
 
   it('sends a page a turn that finished after its hello, also when an older page read it first', async () => {

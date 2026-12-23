@@ -99,7 +99,19 @@ export function turnChapters(items: readonly ChapterEntry[], stages: readonly St
     const turnItems = shown.slice(start, end);
     const message = turnItems[0]!.type === 'message' ? turnItems[0]! : null;
     const last = lastIndex(turnItems, visibleReply);
-    const finished = last === -1 ? turn < starts.length - 1 || !inTurn : settled(start + last, turnItems[last]!.at);
+    const id = message?.id ?? turnItems[0]!.id;
+    const stored = new Map((counts.get(id) ?? []).map((one) => [one.id, one]));
+    const startId = `chapter:${id}:start`;
+    const first = stored.get(startId);
+    // A stage report stored after its turn's final reply, as one an agent made once it replied, is still its turn's.
+    const stageMarkers: Placed[] = stages.flatMap((stage, order) => {
+      const place = stagePlaces[order]!;
+
+      return place > 0 && turnOf(Math.floor(place)) === turn ? [{ place, order: order + 1, marker: { kind: 'stage' as const, stateId: stage.id, headline: stage.headline }, at: stage.at }] : [];
+    });
+    // With no reply yet, a message that joins the running turn settles only work from before that turn.
+    const work = last === -1 ? (stageMarkers.at(-1) ?? { place: start, at: first?.lastAt ?? turnItems[0]!.at }) : { place: start + last, at: turnItems[last]!.at };
+    const finished = !inTurn || ((last !== -1 || turn < starts.length - 1) && settled(work.place, work.at));
     const lastVisible = finished ? turnItems[last] : undefined;
     const final = lastVisible !== undefined && !asks(lastVisible.opening ?? '') ? lastVisible : null;
     const finalAt = final === null ? end : start + turnItems.indexOf(final);
@@ -108,16 +120,6 @@ export function turnChapters(items: readonly ChapterEntry[], stages: readonly St
         ? [{ place: start + offset, order: 0, marker: { kind: 'update' as const, replyId: item.id }, at: item.at }]
         : [],
     );
-    // A stage report stored after its turn's final reply, as one an agent made once it replied, is still its turn's.
-    const stageMarkers: Placed[] = stages.flatMap((stage, order) => {
-      const place = stagePlaces[order]!;
-
-      return place > 0 && turnOf(Math.floor(place)) === turn ? [{ place, order: order + 1, marker: { kind: 'stage' as const, stateId: stage.id, headline: stage.headline }, at: stage.at }] : [];
-    });
-    const id = message?.id ?? turnItems[0]!.id;
-    const stored = new Map((counts.get(id) ?? []).map((one) => [one.id, one]));
-    const startId = `chapter:${id}:start`;
-    const first = stored.get(startId);
     const markers = [...updates, ...stageMarkers].sort((a, b) => a.place - b.place || a.order - b.order);
     const chapters: ChapterView[] = [
       ...(first === undefined ? [] : [{ id: startId, marker: { kind: 'start' as const }, count: first.count, from: turnItems[0]!.at, to: first.lastAt }]),
@@ -128,7 +130,9 @@ export function turnChapters(items: readonly ChapterEntry[], stages: readonly St
         return { id: chapterId, marker, count: own?.count ?? 0, from: at, to: own?.lastAt ?? at };
       }),
     ];
-    const live = finished ? 0 : markers.length - 1 - lastIndex(markers, ({ place, at }) => settled(place, at));
+    const open = markers.length - 1 - lastIndex(markers, ({ place, at }) => settled(place, at));
+    // With every marker in place, so are the calls before the first.
+    const live = finished ? 0 : open === markers.length ? chapters.length : open;
     const from = turnItems[0]!.at;
     const lastWork = Math.max(...updates.map((update) => update.at), ...chapters.filter((chapter) => chapter.count > 0).map((chapter) => chapter.to));
     const to = final?.at ?? (Number.isFinite(lastWork) ? Math.max(from, lastWork) : from);
@@ -179,4 +183,9 @@ export function chapterCalls(turn: TurnChapters, calls: readonly RecordCall[]): 
   }
 
   return byChapter;
+}
+
+/** A turn's calls (`chapterCalls`) as each chapter's count and its last call's time. */
+export function chapterCounts(turn: TurnChapters, calls: readonly RecordCall[]): ChapterCount[] {
+  return [...chapterCalls(turn, calls)].map(([id, own]) => ({ id, count: own.length, lastAt: own.at(-1)!.at }));
 }

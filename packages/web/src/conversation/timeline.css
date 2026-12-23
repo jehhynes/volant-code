@@ -21,6 +21,14 @@
       @media (hover: none), (pointer: coarse) { padding-bottom: var(--vc-space); }
     }
     &:is(.message, .day, .continued) { --vc-row-gap: var(--vc-gap-turn); }
+    /* A running turn's calls line: under its update's Copy and time, or 6 px under its text on a touch screen, and 10 px before the next text. */
+    &:not(.message) + .live-calls { --vc-row-gap: 0px;
+      @media (hover: none), (pointer: coarse) { --vc-row-gap: calc(var(--vc-space) * 1.5); }
+    }
+    &.live-calls + .working { --vc-row-gap: calc(var(--vc-space) * 2); }
+    &.live-calls { padding-bottom: var(--vc-space);
+      @media (hover: none), (pointer: coarse) { padding-bottom: calc(var(--vc-space) * 0.5); }
+    }
     &.message + .message { --vc-row-gap: var(--vc-gap-stack); }
     &:is(.aside, .from-session, .turn, .stage-line) + :is(.aside, .from-session, .turn, .stage-line) { --vc-row-gap: var(--vc-gap-tight); }
     &:first-child { --vc-row-gap: 0px; }

@@ -173,6 +173,15 @@ describe('turnChapters', () => {
     ]);
   });
 
+  it('keeps the calls before the first update in place too, until something before them settles', () => {
+    const start = new Map([['m1', [{ id: 'chapter:m1:start', count: 2, lastAt: 110 }]]]);
+    const live = (items: readonly ChapterEntry[], turnAt: number) => turnChapters(items, [], start, true, false, turnAt).map((turn) => [turn.chapters.length, turn.live]);
+
+    expect(live([message('m1', 100)], 100)).toEqual([[1, 1]]);
+    expect(live([message('m1', 100), update('u1', 120)], 100)).toEqual([[2, 2]]);
+    expect(live([message('m1', 100), update('u1', 120), update('u2', 140)], 130)).toEqual([[3, 1]]);
+  });
+
   it("keeps a running turn's work live past a message that joins it, and settles what came before the turn or before a reply that ended one", () => {
     const run = (items: readonly ChapterEntry[], turnAt: number | null, stages: readonly StageReport[] = [], inTurn = true) => turnChapters(items, stages, new Map(), inTurn, false, turnAt).map((turn) => [turn.id, turn.finished, turn.live, turn.finalReplyId]);
     const joined = [message('m1', 100), update('u1', 110), message('m2', 120), update('u2', 130)];
@@ -180,6 +189,13 @@ describe('turnChapters', () => {
     // m2 came mid-turn: nothing folds until the turn ends, then each display turn does.
     expect(run(joined, 101, [stage('st1', 115)])).toEqual([['m1', false, 2, null], ['m2', false, 1, null]]);
     expect(run(joined, 101, [], false)).toEqual([['m1', true, 0, 'u1'], ['m2', true, 0, 'u2']]);
+    // Nor does work that no reply preceded: a stage report, or calls alone.
+    const wordless = [message('m1', 100), message('m2', 120)];
+    const calls = new Map([['m1', [{ id: 'chapter:m1:start', count: 2, lastAt: 110 }]]]);
+
+    expect(run(wordless, 101, [stage('st1', 115)])).toEqual([['m1', false, 1, null], ['m2', false, 0, null]]);
+    expect(run(wordless, 119, [stage('st1', 115)])).toEqual([['m1', true, 0, null], ['m2', false, 0, null]]);
+    for (const [turnAt, live] of [[101, 1], [119, 0]] as const) expect(turnChapters(wordless, [], calls, true, false, turnAt)[0]).toMatchObject({ finished: live === 0, live });
     // The turn m1 started was interrupted, and m2 started another, before and after its line confirms it.
     expect(run(joined, 119)).toEqual([['m1', true, 0, 'u1'], ['m2', false, 1, null]]);
     expect(run([message('m1', 100), update('u1', 110), { ...message('m2', 120), pending: true }], 119)).toEqual([['m1', true, 0, 'u1']]);

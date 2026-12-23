@@ -72,6 +72,8 @@ interface Read {
   file: TranscriptFile;
   cursor: TranscriptCursor;
   calls: RunningCalls;
+  /** Whether a line was read since `read` last answered. */
+  changed: boolean;
 }
 
 /** The running calls of terminal launches, each read incrementally from its tools log; a session's new launch starts again from its own log. */
@@ -80,8 +82,17 @@ export class TerminalTools {
 
   constructor(private readonly volantFolder: string) {}
 
-  /** Reads what the session's launch's tools log added; whether its label changed. */
+  /** Reads what the session's launch's tools log added; whether it added a line, so a call that started and ended since counts too. */
   read(sessionId: string, launch: string): boolean {
+    const read = this.#advance(sessionId, launch);
+    const { changed } = read;
+
+    read.changed = false;
+
+    return changed;
+  }
+
+  #advance(sessionId: string, launch: string): Read {
     let read = this.#reads.get(sessionId);
 
     if (read?.launch !== launch) {
@@ -89,26 +100,24 @@ export class TerminalTools {
       const calls = new RunningCalls();
       const cursor = file.cursor({ at: 0 }, (lines) => {
         for (const line of lines) if (line.json !== null) calls.apply(line.json);
+        if (lines.length > 0) own.changed = true;
       });
+      const own: Read = { launch, file, cursor, calls, changed: false };
 
-      read = { launch, file, cursor, calls };
+      read = own;
       this.#reads.set(sessionId, read);
     }
-
-    const before = read.calls.label();
 
     while (read.file.readBatch(read.cursor)) {
       // Each batch is bounded; a launch's log is small.
     }
 
-    return read.calls.label() !== before;
+    return read;
   }
 
   /** The session's running calls as the turn row shows them, after reading what its launch's log added; null for none. */
   activity(sessionId: string, launch: string): string | null {
-    this.read(sessionId, launch);
-
-    return this.#reads.get(sessionId)?.calls.label() ?? null;
+    return this.#advance(sessionId, launch).calls.label();
   }
 
   /** Forgets a session's reads. */

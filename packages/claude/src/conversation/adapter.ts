@@ -93,7 +93,7 @@ export interface ClaudeConversationDeps {
   /** What a session's readers saw of a message the server sent, from which the server settles its delivery. */
   delivery: ConversationPorts['delivery'];
   /** What the page shows of a session from the adapter changed: its native requests or its activity. */
-  viewChanged?(): void;
+  viewChanged?(calls?: string): void;
   /** Structured legs: their streams and what writes to them. */
   structured?: { sessions: StructuredSessions; input: StructuredInput };
   /** Terminal launches' permission requests (design §5), whose ends it notes through `permissionEnded`. */
@@ -157,7 +157,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
         if (message !== null && message.sessionId === sessionId && message.transcriptUuid === null) deps.undelivered?.(message.id, DROPPED);
       },
       requests: () => deps.viewChanged?.(),
-      activity: () => deps.viewChanged?.(),
+      activity: (sessionId) => deps.viewChanged?.(sessionId),
       text: (sessionId, messageId, blocks, command) => this.#withReader(sessionId, (reader) => reader.conversation.stream(messageId, blocks, command)),
       finished: (sessionId, _messageId, text) => this.#withReader(sessionId, (reader) => reader.conversation.finished(text)),
       note: (sessionId, text, after) => this.#withReader(sessionId, (reader) => reader.conversation.note(text, after)),
@@ -711,7 +711,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     await this.#readAll(reader, session);
     if (this.#closed || this.#readers.get(session.id) !== reader) return;
     reader.conversation.tick(busy);
-    if (!isStructured(session) && session.launchId != null && this.deps.terminalTools?.read(session.id, session.launchId) === true) this.deps.viewChanged?.();
+    if (!isStructured(session) && session.launchId != null && this.deps.terminalTools?.read(session.id, session.launchId) === true) this.deps.viewChanged?.(session.id);
   }
 
   #input(session: Session): SessionInput {

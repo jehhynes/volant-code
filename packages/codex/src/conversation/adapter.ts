@@ -130,7 +130,7 @@ export interface CodexConversationDeps {
   sink(session: Session): ConversationSink;
   now(): number;
   log(line: string, level?: LogLevel): void;
-  viewChanged(): void;
+  viewChanged(calls?: string): void;
   /** An approval ended (design §3.3): the server notes it and releases the messages it held. */
   permissionEnded?(sessionId: string, request: PermissionRequest, end: PermissionEnd): void;
   /** A switch of the session's model, effort or speed went with its message's `turn/start`: the server records it. */
@@ -396,7 +396,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
     if (label !== null) running.calls.set(item['id'], label);
     else if (!running.calls.delete(item['id'])) return;
-    this.deps.viewChanged();
+    this.deps.viewChanged(session.id);
   }
 
   #item(session: Session, item: Json, at: number): void {

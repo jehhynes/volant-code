@@ -202,7 +202,7 @@ describe('the conversation column', () => {
       const at = Date.now() + 1000;
       const item = (id: string, ord: number, text: string, extra: Record<string, unknown> = {}) => ({ type: 'reply', id, sessionId: 's', at: at + ord, ord: 900 + ord, provisional: false, kind: 'reply', answers: null, opening: text, withdrawn: false, unread: false, primaryResponse: null, ...extra });
       const said = (id: string, ord: number, text: string) => ({ type: 'message', id, sessionId: 's', workItemId: 1, at: at + ord, ord: 900 + ord, provisional: false, withdrawn: false, origin: 'typed', text, delivery: 'sent', error: null });
-      const heads = (id: string, ord: number, marker: unknown) => ({ id: `chapter:${id}`, marker, count: 0, from: at + ord, to: at + ord });
+      const heads = (id: string, ord: number, marker: unknown, count = 0) => ({ id: `chapter:${id}`, marker, count, from: at + ord, to: at + ord });
       const turn = (id: string, ord: number, chapters: unknown[], finalReplyId: string | null, finished: boolean) => ({ id, messageId: id, chapters, totals: { updates: chapters.length, calls: 0, from: at + ord, to: at + ord + 1 }, finished, finalReplyId, live: finished ? 0 : chapters.length });
       const text = 'Reading the export module and its tests, to see where the date column is built. '.repeat(6);
       // Taller than the pane, so a reader at its top is not at the conversation's end.
@@ -214,7 +214,7 @@ describe('the conversation column', () => {
 
         return [row.dataset['id']!, `${Math.round(part.getBoundingClientRect().top - document.querySelector('.timeline')!.getBoundingClientRect().top)} ${style.fontSize} ${style.color}`];
       })));
-      const u = (id: string, ord: number) => heads(id, ord, { kind: 'update', replyId: id });
+      const u = (id: string, ord: number, count = 0) => heads(id, ord, { kind: 'update', replyId: id }, count);
       const steps: Array<[string, Record<string, unknown>]> = [
         ['message', { message: said('n1', 0, 'Check the importer too.') }],
         ['turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [], null, false)] }],
@@ -223,11 +223,14 @@ describe('the conversation column', () => {
         ['reply', { reply: item('w1', 1, text, { provisional: true }) }],
         ['reply', { reply: item('w1', 1, text, { kind: 'aside' }) }],
         ['turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1)], null, false)] }],
-        ['turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1), heads('sx', 2, { kind: 'stage', stateId: 'sx', headline: 'checking the importer' })], null, false)] }],
+        // Its calls are counted as they come.
+        ['turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1, 1)], null, false)] }],
+        ['turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1, 13)], null, false)] }],
+        ['turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1, 13), heads('sx', 2, { kind: 'stage', stateId: 'sx', headline: 'checking the importer' })], null, false)] }],
         ['reply', { reply: item('w2', 3, text, { kind: 'aside' }) }],
         // The operator writes mid-turn, which starts a display turn and ends none.
         ['message', { message: said('n2', 4, 'And the audit log?') }],
-        ['turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1), heads('sx', 2, { kind: 'stage', stateId: 'sx', headline: 'checking the importer' }), u('w2', 3)], null, false), turn('n2', 4, [], null, false)] }],
+        ['turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1, 13), heads('sx', 2, { kind: 'stage', stateId: 'sx', headline: 'checking the importer' }), u('w2', 3)], null, false), turn('n2', 4, [], null, false)] }],
         ['reply', { reply: item('w3', 5, text, { kind: 'aside' }) }],
         ['turn-chapters', { sessionId: 's', turns: [turn('n2', 4, [u('w3', 5)], null, false)] }],
         ['reply', { reply: item('w4', 6, final, { provisional: true }) }],
@@ -245,7 +248,7 @@ describe('the conversation column', () => {
 
       // A stage reads as the replies beside it do.
       expect(before['chapter:sx']!.split(' ').slice(1)).toEqual(before['w2']!.split(' ').slice(1));
-      expect(Object.keys(before).slice(-7)).toEqual(['n1', 'w1', 'chapter:sx', 'w2', 'n2', 'w3', 'w4']);
+      expect(Object.keys(before).slice(-8)).toEqual(['n1', 'w1', 'calls:chapter:w1', 'chapter:sx', 'w2', 'n2', 'w3', 'w4']);
 
       const row = page.locator(`.timeline li[data-id="${read === 'final' ? 'w4' : 'w3'}"]`);
       const top = () => page.evaluate(() => Math.round(document.querySelector('.scroll')!.getBoundingClientRect().top));
@@ -262,7 +265,7 @@ describe('the conversation column', () => {
       const from = await row.evaluate((one) => Math.round(one.getBoundingClientRect().top));
 
       await emit('reply', { reply: item('w4', 6, final) });
-      await emit('turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1), heads('sx', 2, { kind: 'stage', stateId: 'sx', headline: 'checking the importer' })], 'w2', true), turn('n2', 4, [u('w3', 5)], 'w4', true)] });
+      await emit('turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1, 13), heads('sx', 2, { kind: 'stage', stateId: 'sx', headline: 'checking the importer' })], 'w2', true), turn('n2', 4, [u('w3', 5)], 'w4', true)] });
       await page.waitForTimeout(150);
       expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.timeline > li[data-id]')].slice(-6).map((one) => one.dataset['id']))).toEqual(['n1', 'turn:n1', 'w2', 'n2', 'turn:n2', 'w4']);
       if (read === 'end') {
@@ -712,7 +715,7 @@ describe('the conversation column', () => {
     const page = await open(1280, 900, '?updates=1&tail=2');
     // The gap between two items as drawn: from the end of what the one above draws to the start of what this one draws.
     const gaps = await page.evaluate(() => {
-      const kind = (item: Element | null): string => (item === null ? 'start' : (['day', 'continued', 'message', 'from-session', 'aside', 'turn', 'note', 'artifact', 'working'].find((name) => item.classList.contains(name)) ?? 'reply'));
+      const kind = (item: Element | null): string => (item === null ? 'start' : (['day', 'continued', 'message', 'live-calls', 'from-session', 'aside', 'turn', 'note', 'artifact', 'working'].find((name) => item.classList.contains(name)) ?? 'reply'));
       const drawn = (item: Element): { top: number; bottom: number } => {
         const boxes = [...item.querySelectorAll('*')].filter((one) => one.checkVisibility()).map((one) => one.getBoundingClientRect()).filter((box) => box.height > 0);
         const own = item.getBoundingClientRect();
@@ -730,7 +733,7 @@ describe('the conversation column', () => {
 
     expect(gaps.length).toBeGreaterThan(8);
     for (const pair of gaps) {
-      expect(within(pair, pair.startsWith('start >') ? 0 : pair.startsWith('message > message') ? 8 : wide(pair) ? 24 : tight(pair) ? 2 : /^turn > reply: /.test(pair) ? 12 : /> reply: /.test(pair) ? 6 : 12), pair).toBe(true);
+      expect(within(pair, pair.startsWith('start >') ? 0 : pair.startsWith('message > message') ? 8 : wide(pair) ? 24 : tight(pair) ? 2 : /^turn > reply: /.test(pair) ? 12 : /> live-calls: /.test(pair) ? (pair.startsWith('message') ? 12 : 0) : /^live-calls > reply: /.test(pair) ? 10 : /> reply: /.test(pair) ? 6 : 12), pair).toBe(true);
     }
 
     expect(gaps.filter(tight).length).toBeGreaterThan(0);

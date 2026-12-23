@@ -819,7 +819,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       new Map(
         registered.all().map(([id, kind]) => [
           id,
-          kind.conversation({ store, changed, sink, sessionLog, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, harnessTitle: titles.harnessTitle, viewChanged: () => conversation.sessionsChanged(), permissionEnded: (sessionId, request, end) => conversation.permissionEnded(sessionId, request, end), delivery, undelivered: (id, error) => conversation.undelivered(id, error), modelSwitched: (sessionId, launchId, to, resolved) => { flow.send({ type: 'model-switched', sessionId, launchId, to, resolved }); conversation.sessionsChanged(); }, log }),
+          kind.conversation({ store, changed, sink, sessionLog, screen: (session, scrollback) => held.screen(session, scrollback), input, now, newId: randomUUID, harnessTitle: titles.harnessTitle, viewChanged: (calls) => conversation.sessionsChanged(calls), permissionEnded: (sessionId, request, end) => conversation.permissionEnded(sessionId, request, end), delivery, undelivered: (id, error) => conversation.undelivered(id, error), modelSwitched: (sessionId, launchId, to, resolved) => { flow.send({ type: 'model-switched', sessionId, launchId, to, resolved }); conversation.sessionsChanged(); }, log }),
         ]),
       ),
     conversations: store.conversations,

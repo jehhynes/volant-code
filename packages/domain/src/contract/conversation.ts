@@ -57,7 +57,8 @@ export type ConversationChange =
 
 /**
  * A tool call a harness read from its record, in source order: the native ID of the message or reply before it (`after`), when it ran and its
- * label; `stage` for a `stage` report's own command, which heads the turn's next chapter and is not counted.
+ * label; `stage` for a `stage` report, which heads the turn's next chapter and is not counted; a
+ * command that also does something else is a call of its own before it.
  */
 export interface RecordCall {
   after: string;
@@ -355,7 +356,7 @@ export interface ConversationPorts {
   /** Hears a name the operator gave session `sessionId` in its harness's CLI. */
   harnessTitle(workItemId: number, title: string, sessionId: string): void;
   /** What the page shows of a session from its adapter changed: its native requests or its activity. */
-  viewChanged(): void;
+  viewChanged(calls?: string): void;
   /** A permission request of the session ended (design §3.3): the server releases the messages it held and notes the end in the conversation. */
   permissionEnded(sessionId: string, request: PermissionRequest, end: PermissionEnd): void;
   /**

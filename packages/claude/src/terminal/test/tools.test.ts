@@ -64,12 +64,16 @@ describe('TerminalTools', () => {
   const append = (launch: string, ...lines: Array<Record<string, unknown> | string>) =>
     appendFileSync(toolsLogPath(dir, launch), lines.map((line) => (typeof line === 'string' ? line : `${JSON.stringify(line)}\n`)).join(''));
 
-  it('reads what the log added, says when the label changed, and waits for a line still being written', () => {
+  it('reads what the log added, says when it added lines, and waits for a line still being written', () => {
     const tools = new TerminalTools(dir);
 
     append('L1', { e: 'turn' }, start('a', 'npm test'));
     expect(tools.read('s1', 'L1')).toBe(true);
     expect(tools.read('s1', 'L1')).toBe(false);
+    // A call that started and ended since leaves the label, and still counts, also when a view read its lines first.
+    append('L1', start('quick', 'ls'), end('quick'));
+    expect(tools.activity('s1', 'L1')).toBe('Bash: npm test');
+    expect(tools.read('s1', 'L1')).toBe(true);
     append('L1', '{"e":"start","id":"b","tool":"Grep","input":{"pattern":"TO');
     expect(tools.activity('s1', 'L1')).toBe('Bash: npm test');
     append('L1', 'DO"}}\n');

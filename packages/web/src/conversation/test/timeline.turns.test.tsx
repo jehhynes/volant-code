@@ -1,4 +1,5 @@
 import { render } from 'preact';
+import { act } from 'preact/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import type { TurnView } from '@volant/shared/routes/conversationRoutes';
 import type { PageEvent } from '@volant/shared/routes/pageEvents';
@@ -8,7 +9,7 @@ import { pageKey } from '../../test/pageKeys.js';
 import { webSettings } from '../../settings/webSettings.js';
 import { Store } from '../../shell/store.js';
 import { NO_SESSION } from '../sessionSlice.js';
-import { callText, renderTimeline } from '../timeline.js';
+import { callText, joined, renderTimeline } from '../timeline.js';
 import type { TimelineActions, TimelineData } from '../timeline.js';
 import { timelineView } from '../timelineView.js';
 import type { ToolCallsRead } from '../toolCalls.js';
@@ -130,6 +131,31 @@ describe("a turn's fold", () => {
     expect(rows(drawn({ items: items.slice(5), chapters: [turn] }).host)).toEqual(['day', '> Worked for 32m · 2 updates · 3 tool calls', 'r1']);
   });
 
+  it("counts a running turn's calls under each update as they come, in a line that opens and stays open in the fold", () => {
+    const running = session({ state: 'running', activity: 'Bash: npm test' });
+    const items = [message('m1', 1), update('a1', 2)];
+    const draw = (count: number, host?: HTMLDivElement) => drawn({ session: running, items, chapters: [turnView('m1', [updateChapter('a1', count)], { finished: false, live: 1 })], open: new Set(['chapter:a1']) }, timelineHandlers(), host);
+    const { host } = draw(1);
+    const line = () => host.querySelector('.timeline > .live-calls')!;
+
+    expect(rows(host)).toEqual(['day', 'm1', 'a1', 'calls:chapter:a1', 'working']);
+    expect(line().querySelector('.calls-label')!.textContent).toMatch(/^1 tool call · /);
+    expect(line().querySelector('summary > .codicon-terminal')).not.toBeNull();
+    // Its update keeps Copy and the time while the turn runs.
+    expect(host.querySelector('li[data-id="a1"] .meta .copy')).not.toBeNull();
+
+    const kept = line();
+
+    draw(3, host);
+    expect(line()).toBe(kept);
+    expect(line().querySelector('.calls-label')!.textContent).toMatch(/^3 tool calls · /);
+
+    const ended = drawn({ focusMode: false, items: [...items, reply('r1', 4)], chapters: [turnView('m1', [updateChapter('a1', 3)], { finalReplyId: 'r1' })], open: new Set(['chapter:a1']) });
+
+    expect(ended.host.querySelector('.timeline > .live-calls')).toBeNull();
+    expect(ended.host.querySelector<HTMLDetailsElement>('.turn-chapters .calls-fold')!.open).toBe(true);
+  });
+
   it('leaves a running turn in place with every text as a reply, then folds its work once, muted, as it ends', () => {
     const running = session({ state: 'running', activity: 'Bash: npm test and 1 more' });
     const items = [message('m1', 1), update('a1', 2), update('a2', 3)];
@@ -201,7 +227,7 @@ describe("a chapter's calls", () => {
     expect(host.querySelector('.calls-earlier')).toBeNull();
   });
 
-  it('keeps the newest read when an earlier page asked before the chapter changed answers after it', async () => {
+  it('adds new calls under those shown, and an earlier page above them, whichever answers first', async () => {
     const actions = timelineHandlers();
     const read = vi.mocked(actions.toolCalls);
     const answers: Array<(answer: ToolCallsRead) => void> = [];
@@ -218,11 +244,44 @@ describe("a chapter's calls", () => {
     draw(31);
     await vi.waitFor(() => expect(answers).toHaveLength(3));
     answers[2]!({ calls: labels(11, 31), more: 11 });
-    await vi.waitFor(() => expect(lines(host)).toEqual(labels(11, 31)));
+    await vi.waitFor(() => expect(lines(host)).toEqual(labels(10, 31)));
     answers[1]!({ calls: labels(0, 10), more: 0 });
-    await settled();
-    expect(lines(host)).toEqual(labels(11, 31));
-    expect(host.querySelector('.calls-earlier')!.textContent).toBe('Show 11 earlier');
+    await vi.waitFor(() => expect(lines(host)).toEqual(labels(0, 31)));
+    expect(host.querySelector('.calls-earlier')).toBeNull();
+  });
+
+  it.each([['in order', [0, 1]], ['out of order', [1, 0]]] as const)('keeps the newest calls when two reads of them answer %s', async (_, order) => {
+    const actions = timelineHandlers();
+    const answers: Array<(answer: ToolCallsRead) => void> = [];
+    const host = document.body.appendChild(document.createElement('div'));
+    const draw = (count: number) => drawn({ items: [message('m1', 1), reply('r1', 2)], chapters: [turnView('m1', [startChapter('m1', count)], { finalReplyId: 'r1' })], open: new Set(['chapter:m1:start']) }, actions, host);
+    const settle = async () => {
+      for (const at of order) {
+        const from = answers.length - 2 + at;
+
+        answers[from]!({ calls: labels(9 + from, 29 + from), more: 9 + from });
+        await act(async () => {});
+      }
+    };
+
+    vi.mocked(actions.toolCalls).mockImplementation(() => new Promise((done) => answers.push(done)));
+    draw(29);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    draw(30);
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    await settle();
+    expect(lines(host).at(-1)).toBe('Bash: echo 29');
+    expect(host.querySelector('.calls-note')).toBeNull();
+  });
+
+  it('joins a page by its place: the newest replaces calls it does not reach or that are gone, and an earlier one that does not touch is dropped', () => {
+    const page = (from: number, to: number) => ({ calls: labels(from, to), more: from });
+
+    expect(joined(page(5, 30), page(12, 32), false)).toEqual(page(5, 32));
+    expect(joined(page(5, 30), page(40, 60), false)).toEqual(page(40, 60));
+    expect(joined(page(5, 30), page(0, 12), false)).toEqual(page(0, 12));
+    expect(joined(page(5, 30), page(0, 5), true)).toEqual(page(0, 30));
+    expect(joined(page(40, 60), page(0, 5), true)).toEqual(page(40, 60));
   });
 
   it('says when the list is gone, and offers Retry when the read failed', async () => {

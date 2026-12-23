@@ -265,7 +265,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
 
       if ((this.#shown.get(session.id) ?? null) !== activity) {
         this.#shown.set(session.id, activity);
-        this.ports.viewChanged();
+        this.ports.viewChanged(session.id);
       }
 
       const hooks = structured(session) || session.launchId == null || agyOf(session, ANTIGRAVITY_ID)?.restarting !== undefined ? null : this.deps.observer.hooks(session.launchId);

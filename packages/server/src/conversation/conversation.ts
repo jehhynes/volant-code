@@ -30,8 +30,8 @@ import type { ArtifactChange, Hello } from '@volant/shared/routes/pageEvents';
 import type { PageEvents, Send } from '../page/pageEvents.js';
 import { TOOL_CALLS_FIRST, TOOL_CALLS_MORE } from '@volant/shared/routes/conversationRoutes';
 import type { ConversationHistoryRequest, MessageHold, MessageSender as ShownSender, Send as SendInput, ToolCallsRequest, TurnView, CONVERSATION_HISTORY, CONVERSATION_TOOL_CALLS, SEND } from '@volant/shared/routes/conversationRoutes';
-import { chapterCalls, turnChapters } from '@volant/domain/conversation/chapters';
-import type { TurnChapters } from '@volant/domain/conversation/chapters';
+import { chapterCalls, chapterCounts, turnChapters } from '@volant/domain/conversation/chapters';
+import type { ChapterCount, TurnChapters } from '@volant/domain/conversation/chapters';
 import type { CurrentSpan, Seen, SEEN } from '@volant/shared/routes/selectionRoutes';
 import type { RequestAnswer, Restart, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { ReplyTo } from '../routes/routeHandler.js';
@@ -66,6 +66,8 @@ export const CONVERSATION_POLL_MS = 300;
 export const PAGE_ITEMS = 100;
 /** The least time between two `turn-chapters` events of one session, so a burst of changes sends one. */
 export const TURN_CHAPTERS_MS = 250;
+/** The least time between two reads of a running session's tool calls. */
+export const LIVE_CALLS_MS = 1_000;
 /** Why an answer from a page of an older build to a prompt that is now a permission card is refused. */
 export const RELOAD_TO_ANSWER = 'Reload the page to answer.';
 /** How soon messages a harness held, as on a menu in the terminal, are tried again. */
@@ -404,6 +406,12 @@ export class ConversationService {
   readonly #chapterTimers = new Map<string, NodeJS.Timeout>();
   /** The sessions whose finished turns' counts are being read from their harnesses' records. */
   readonly #counting = new Set<string>();
+  /** The tool calls of each session in a turn, as last read while it runs, for its turns with no counts stored yet. */
+  readonly #liveCalls = new Map<string, RecordCall[]>();
+  /** The sessions whose tool calls may have changed since they were last read. */
+  readonly #callsDue = new Set<string>();
+  /** The sessions whose tool calls are being read or were just read, each with the timer that lets the next read start (`LIVE_CALLS_MS`). */
+  readonly #callsPaced = new Map<string, NodeJS.Timeout | null>();
 
   constructor(private readonly deps: ConversationServiceDeps) {
     this.#titles = new SessionTitles({ readers: deps.titles });
@@ -585,6 +593,7 @@ export class ConversationService {
     this.#retry = null;
     for (const timer of this.#chapterTimers.values()) clearTimeout(timer);
     this.#chapterTimers.clear();
+    for (const timer of this.#callsPaced.values()) if (timer !== null) clearTimeout(timer);
     // Messages still queued stay open in the store, marked `queued`, which the next server puts back in its queue.
     this.#waiting.clear();
     this.#starts.clear();
@@ -1073,7 +1082,7 @@ export class ConversationService {
   /** Sends a change to the windows showing its session, and to `also`, a window that must hear it wherever its scope moved, with `extra` fields. */
   #changed(sessionId: string, change: ConversationChange, also?: string, extra: { giveBack?: true } = {}): void {
     if (this.#closed) return;
-    this.#chaptersChanged(sessionId);
+    this.#chaptersChanged(sessionId, true);
     if (change.type === 'state') {
       // History pins the work item's state, so every page on the work item hears it, whichever of its sessions shows.
       this.#stateChanged(change.state.workItemId === null ? [] : this.deps.pageScopes.listing(change.state.workItemId));
@@ -1558,16 +1567,19 @@ export class ConversationService {
   /** The window each open typed message came from, which hears that it was not sent even after its scope moved to another session. */
   readonly #senders = new Map<string, string>();
 
-  /** Sends each window its current session again when its state changed, which the header's icon shows. */
-  sessionsChanged(): void {
+  /** Sends each window its current session again when its state changed, which the header's icon shows; `calls` names one whose tool calls
+   *  changed. */
+  sessionsChanged(calls?: string): void {
     this.deps.results?.check();
     this.#sendSessions();
     // A session's state ends its turn, and a stage report heads a chapter.
     for (const key of this.deps.pageEvents.keys()) {
       const id = this.deps.pageScopes.scope(key)?.sessionId;
 
-      if (id != null) this.#chaptersChanged(id);
+      if (id != null) this.#chaptersChanged(id, id === calls);
     }
+    // The next page to show a session whose turn ended counts that turn for good, so the calls last read are not kept for it.
+    for (const id of this.#liveCalls.keys()) if (!this.#inTurn(id) && this.#openPages(id).length === 0) this.#liveCalls.delete(id);
     // A permission request that ended, or a view that changed, may let held messages go.
     this.#pumpAll();
 
@@ -2404,7 +2416,7 @@ export class ConversationService {
 
   /**
    * The display turns of a session's kept items, each with its chapters (`turnChapters`): from its messages and replies, its stage reports and
-   * the counts stored for its finished turns. A session running only background work is not in a
+   * the counts stored for its finished turns, or else its calls as last read while it runs. A session running only background work is not in a
    * turn (`inTurn`), as the page's turn row has it; a message not in the transcript yet, such as one held or queued, or one sent that no
    * transcript line confirmed (`unconfirmed`, which may never have reached the harness), starts no turn (`pending`) until a line confirms it.
    * Finished turns with no counts stored that a later turn followed or whose session is idle, as one that just ended or ended while the server was down,
@@ -2421,7 +2433,12 @@ export class ConversationService {
         : { id: item.id, type: item.type, at: item.at, native: native.get(item.id) ?? [], withdrawn: item.withdrawn, provisional: !inTranscript(item), kind: item.kind, opening: item.opening },
     );
     const counted = this.deps.conversations.turnCalls(sessionId);
-    const turns = turnChapters(items, this.deps.conversations.stageReports(sessionId), counted, inTurn(session.state, backgroundCounts(session) !== null), session.kind === 'child', session.turnAt ?? null);
+    const chaptersWith = (counts: ReadonlyMap<string, readonly ChapterCount[]>): TurnChapters[] =>
+      turnChapters(items, this.deps.conversations.stageReports(sessionId), counts, inTurn(session.state, backgroundCounts(session) !== null), session.kind === 'child', session.turnAt ?? null);
+    const stored = chaptersWith(counted);
+    const live = this.#liveCalls.get(sessionId);
+    // The calls go to the chapters the turns have now, so those of an update that became its turn's final reply move with it.
+    const turns = live === undefined ? stored : chaptersWith(new Map([...stored.filter((turn) => !counted.has(turn.id)).map((turn) => [turn.id, chapterCounts(turn, live)] as const), ...counted]));
 
     const uncounted = (inTurn(session.state, false) ? turns.slice(0, -1) : turns).filter((turn) => turn.finished && turn.messageId !== null && !counted.has(turn.messageId));
 
@@ -2439,6 +2456,7 @@ export class ConversationService {
 
     if (read === undefined || this.#counting.has(session.id)) return;
     this.#counting.add(session.id);
+    const earlier = this.deps.conversations.turnCalls(session.id);
 
     try {
       const calls = await read.call(this.#adapters.get(session.harness), session);
@@ -2446,10 +2464,16 @@ export class ConversationService {
       if (this.#closed) return;
 
       for (const turn of turns) {
-        const chapters = calls === null ? [] : [...chapterCalls(turn, calls)].map(([id, own]) => ({ id, count: own.length, lastAt: own.at(-1)!.at }));
-
-        this.deps.conversations.setTurnCalls(session.id, turn.messageId!, chapters);
+        this.deps.conversations.setTurnCalls(session.id, turn.messageId!, calls === null ? [] : chapterCounts(turn, calls));
       }
+      // Turns counted by an older build, which left out calls that also reported to Volant Code; a record may no longer hold the oldest. Only those
+      // with stored counts: this read may miss calls of a turn that finished during it, or that is paused for background work.
+      for (const turn of calls === null ? [] : this.#turns(session.id)) {
+        const counts = turn.finished && turn.messageId !== null && earlier.has(turn.messageId) ? chapterCounts(turn, calls!) : [];
+
+        if (counts.length > 0) this.deps.conversations.setTurnCalls(session.id, turn.messageId!, counts);
+      }
+      if (!this.#inTurn(session.id)) this.#liveCalls.delete(session.id);
       this.#repeated.recovered(`tool calls ${session.id}`, `session ${session.id}: its tool calls were read`);
       this.#chaptersChanged(session.id);
     } catch (error) {
@@ -2469,26 +2493,82 @@ export class ConversationService {
 
     if (key !== undefined) {
       for (const turn of turns) this.deps.pageEvents.remember(key, chapterSlot(sessionId, turn.id), turn);
+      // A page opened while a turn runs gets its calls.
+      this.#chaptersChanged(sessionId, true);
     }
 
     return turns;
   }
 
-  /** The session's turns may have changed: sends its pages the changed ones once `TURN_CHAPTERS_MS` passed, so a burst of writes sends one event. */
-  #chaptersChanged(sessionId: string): void {
-    if (this.#closed || this.#chapterTimers.has(sessionId)) return;
+  /**
+   * The session's turns may have changed, and its tool calls too with `calls`: sends its pages the changed ones once `TURN_CHAPTERS_MS` passed,
+   * so a burst of writes sends one event.
+   */
+  #chaptersChanged(sessionId: string, calls = false): void {
+    if (this.#closed) return;
+    if (calls) this.#callsDue.add(sessionId);
+    if (this.#chapterTimers.has(sessionId)) return;
     const timer = setTimeout(() => {
       this.#chapterTimers.delete(sessionId);
       this.#sendChapters(sessionId);
+      void this.#readCalls(sessionId);
     }, TURN_CHAPTERS_MS);
 
     timer.unref();
     this.#chapterTimers.set(sessionId, timer);
   }
 
+  /**
+   * Reads the calls of a session in a turn that a page shows, when they may have changed, so each chapter's count rises while the turn runs. The
+   * whole record is read, so the next read waits ten times as long as this one took, at least `LIVE_CALLS_MS`, and then reads what changed
+   * meanwhile. A read that fails keeps the calls last read.
+   */
+  async #readCalls(sessionId: string): Promise<void> {
+    const session = this.deps.sessions.session(sessionId);
+    const read = session === null ? undefined : this.#adapters.get(session.harness)?.toolCalls;
+
+    if (this.#closed || !this.#callsDue.has(sessionId) || this.#callsPaced.has(sessionId)) return;
+    if (session === null || read === undefined || !inTurn(session.state, backgroundCounts(session) !== null) || this.#openPages(sessionId).length === 0) return;
+    const started = performance.now();
+
+    this.#callsDue.delete(sessionId);
+    this.#callsPaced.set(sessionId, null);
+
+    try {
+      const calls = await read.call(this.#adapters.get(session.harness), session);
+
+      if (this.#closed) return;
+      // Of a turn that ended meanwhile, the count for good has them (`#count`).
+      if (this.#inTurn(sessionId)) this.#liveCalls.set(sessionId, calls ?? []);
+      this.#repeated.recovered(`tool calls ${sessionId}`, `session ${sessionId}: its tool calls were read`);
+      this.#sendChapters(sessionId);
+    } catch (error) {
+      this.#repeated.warn(`tool calls ${sessionId}`, `session ${sessionId}: its tool calls could not be read: ${plainError(error)}`);
+    }
+
+    if (this.#closed) return;
+    const timer = setTimeout(() => {
+      this.#callsPaced.delete(sessionId);
+      void this.#readCalls(sessionId);
+    }, Math.max(LIVE_CALLS_MS, 10 * (performance.now() - started)));
+
+    timer.unref();
+    this.#callsPaced.set(sessionId, timer);
+  }
+
+  /** Whether the session is in a turn, or runs its background work. */
+  #inTurn(sessionId: string): boolean {
+    return inTurn(this.deps.sessions.session(sessionId)?.state ?? 'ended', false);
+  }
+
+  /** The pages open now that show the session. */
+  #openPages(sessionId: string): string[] {
+    return this.deps.pageScopes.showing(sessionId).filter((key) => this.deps.pageEvents.isOpen(key));
+  }
+
   /** Sends each page showing the session the turns whose chapters differ from those it was last sent. */
   #sendChapters(sessionId: string): void {
-    const keys = this.deps.pageScopes.showing(sessionId).filter((key) => this.deps.pageEvents.isOpen(key));
+    const keys = this.#openPages(sessionId);
 
     if (this.#closed || keys.length === 0) return;
     const turns = this.#turns(sessionId).map(turnView);

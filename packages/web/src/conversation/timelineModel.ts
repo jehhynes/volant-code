@@ -123,8 +123,8 @@ export interface TurnFold {
 /** Whether a fold's only chapter is Start, so its line is that chapter's calls line. */
 export const callsOnly = (fold: TurnFold): boolean => fold.chapters.length === 1 && fold.chapters[0]!.marker.kind === 'start';
 
-/** A row of the timeline as drawn: an entry, a stage report in place while its turn runs, or a turn's fold, which holds its turn's updates. */
-export type Row = { type: 'entry'; entry: Entry } | { type: 'stage'; chapter: ChapterView } | { type: 'turn'; fold: TurnFold };
+/** A row of the timeline as drawn: an entry, a stage report or a chapter's tool calls in place while its turn runs, or a turn's fold, which holds its turn's updates. */
+export type Row = { type: 'entry'; entry: Entry } | { type: 'stage'; chapter: ChapterView } | { type: 'calls'; chapter: ChapterView } | { type: 'turn'; fold: TurnFold };
 
 /** Where a turn's chapters that stay in place begin; an older server names none, so all of a running turn's do. */
 const liveFrom = (turn: TurnView): number => turn.chapters.length - (turn.live ?? (turn.finished ? 0 : turn.chapters.length));
@@ -133,8 +133,9 @@ const liveFrom = (turn: TurnView): number => turn.chapters.length - (turn.live ?
  * The timeline's rows with each turn folded (`turnChapters`): a turn's fold right after its message, or, for a turn whose message is on an
  * earlier page, before its first entry here; the updates in a fold leave the rows, as does a finished turn's work between agents (`foldsAway`),
  * the message that started it included. Its other rows, such as its final reply, questions, notes and
- * artifacts, and what stays in place while it runs follow the fold in their order, a stage report before the first entry later than it; of a turn
- * begun on an earlier page, only the stage reports from its first entry here on. A turn the server sent no chapters
+ * artifacts, and what stays in place while it runs follow the fold in their order, a stage report before the first entry later than it, and a
+ * chapter's tool calls right after its update or stage report, or after the turn's message; of a turn begun on an earlier page, only those from
+ * its first entry here on. A turn the server sent no chapters
  * for folds nothing, and a message it sent no turn for, as one just sent or unconfirmed, stays in the turn before it.
  */
 export function turnRows(entries: readonly Entry[], turns: readonly TurnView[]): Row[] {
@@ -153,9 +154,13 @@ export function turnRows(entries: readonly Entry[], turns: readonly TurnView[]):
   const rows: Row[] = [];
   // The fold of the turn the walk is in, the chapter the walk is in (-1 before the first), the updates it hides, and its stage reports still to
   // draw in place.
-  let shown: { fold: TurnFold | null; chapter: number; hidden: Set<string>; stages: ChapterView[] } = { fold: null, chapter: -1, hidden: new Set(), stages: [] };
+  let shown: { fold: TurnFold | null; chapter: number; hidden: Set<string>; stages: ChapterView[]; live: ChapterView[] } = { fold: null, chapter: -1, hidden: new Set(), stages: [], live: [] };
+  const calls = (chapter: ChapterView | undefined): void => {
+    if (chapter !== undefined && chapter.count > 0) rows.push({ type: 'calls', chapter });
+  };
   const enter = (turn: TurnView, headed: boolean): void => {
     const chapters = turn.chapters.slice(0, liveFrom(turn));
+    const live = turn.chapters.slice(liveFrom(turn));
     const fold: TurnFold = { turn, chapters, updates: new Map(), activity: new Map(), headed };
 
     rows.push({ type: 'turn', fold });
@@ -163,11 +168,17 @@ export function turnRows(entries: readonly Entry[], turns: readonly TurnView[]):
       fold,
       chapter: chapters[0]?.marker.kind === 'start' ? 0 : -1,
       hidden: new Set(chapters.flatMap((chapter) => (chapter.marker.kind === 'update' ? [chapter.marker.replyId] : []))),
-      stages: turn.chapters.slice(liveFrom(turn)).filter((chapter) => chapter.marker.kind === 'stage'),
+      stages: live.filter((chapter) => chapter.marker.kind === 'stage'),
+      live,
     };
   };
   const stagesBefore = (at: number): void => {
-    while (shown.stages[0] !== undefined && shown.stages[0].from <= at) rows.push({ type: 'stage', chapter: shown.stages.shift()! });
+    while (shown.stages[0] !== undefined && shown.stages[0].from <= at) {
+      const chapter = shown.stages.shift()!;
+
+      rows.push({ type: 'stage', chapter });
+      calls(chapter);
+    }
   };
   /** Puts work between agents in the chapter it came in: the walk's, past the stage reports made by then, or a Start chapter with no calls. */
   const keep = (fold: TurnFold, entry: Entry): void => {
@@ -204,6 +215,7 @@ export function turnRows(entries: readonly Entry[], turns: readonly TurnView[]):
       // A message with no turn of its own, such as an unconfirmed one, is part of the turn it was sent in, as the server counts it.
       if (headed) rows.push({ type: 'entry', entry });
       enter(own, headed);
+      calls(shown.live.find((chapter) => chapter.marker.kind === 'start'));
       if (headed) continue;
     }
 
@@ -214,6 +226,7 @@ export function turnRows(entries: readonly Entry[], turns: readonly TurnView[]):
       keep(shown.fold, entry);
     } else {
       rows.push({ type: 'entry', entry });
+      if (entry.type === 'reply') calls(shown.live.find((chapter) => chapter.marker.kind === 'update' && chapter.marker.replyId === entry.item.id));
     }
   }
 

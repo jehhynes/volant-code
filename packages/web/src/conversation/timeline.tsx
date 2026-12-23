@@ -307,6 +307,20 @@ export function callText(label: string): string {
 type CallsShown = { reading: true } | { gone: true } | { error: string } | { calls: string[]; more: number };
 
 /**
+ * A page of calls joined to those shown, by their places in the chapter (`more` is the first one's): the newest page adds the calls made since,
+ * and keeps the earlier ones the operator read; an `earlier` page goes before them. The newest page replaces calls it does not reach, or that the
+ * chapter no longer has.
+ */
+export function joined(shown: { calls: string[]; more: number }, page: { calls: string[]; more: number }, earlier: boolean): { calls: string[]; more: number } {
+  const [first, last] = earlier ? [page, shown] : [shown, page];
+  const end = first.more + first.calls.length;
+
+  if (first.more > last.more || end < last.more || end > last.more + last.calls.length) return earlier ? shown : page;
+
+  return { calls: [...first.calls, ...last.calls.slice(end - last.more)], more: first.more };
+}
+
+/**
  * A chapter's calls, read from its harness's record as its line opens: "Reading…", then its newest calls, one muted line each, cut with an
  * ellipsis and whole in the tooltip, under "Show N earlier", which reads up to `TOOL_CALLS_MORE` more each time; or that the list is no
  * longer available, or why it was not read, with Retry. A chapter that gained calls is read again from its newest.
@@ -315,21 +329,22 @@ function CallList({ chapter }: { chapter: ChapterView }) {
   const actions = TimelineActionsContext.use();
   const [shown, setShown] = useState<CallsShown>({ reading: true });
   const alive = useRef(true);
+  // An earlier page is being read.
   const busy = useRef(false);
-  // The latest read's number: an answer to an earlier one, such as an earlier page asked before the chapter changed, is no longer current.
-  const latest = useRef(0);
+  // The reads of the newest page: how many were made, and the newest of them that answered, after which an older one's answer is out of date.
+  const asked = useRef(0);
+  const answered = useRef(0);
   const read = (held: Extract<CallsShown, { calls: string[] }> | null): void => {
-    const request = ++latest.current;
+    const own = held === null ? ++asked.current : null;
 
-    busy.current = true;
+    if (held !== null) busy.current = true;
     void actions.toolCalls(chapter.id, held?.more ?? null).then((answer) => {
-      if (request !== latest.current) return;
-      busy.current = false;
-
-      if (!alive.current || answer === null) return;
-
-      // An earlier page joins the calls shown.
-      setShown(held !== null && 'calls' in answer ? { ...answer, calls: [...answer.calls, ...held.calls] } : answer);
+      if (held !== null) busy.current = false;
+      if (own !== null) {
+        if (own < answered.current) return;
+        answered.current = own;
+      }
+      if (alive.current && answer !== null) setShown((now) => ('calls' in now && 'calls' in answer ? joined(now, answer, held !== null) : answer));
     });
   };
 
@@ -903,20 +918,19 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   };
   const betweenAgents = (some: readonly Entry[] | undefined): VNode | null =>
     some === undefined ? null : <ol class="agent-lines">{some.map((entry) => (entry.type === 'artifact' ? null : agentLine(entry.item)))}</ol>;
+  /** A chapter's calls line, in its turn's fold with the `messages` between agents that came in it, or `live` in place while the turn runs. */
+  const callsRow = (chapter: ChapterView, messages: readonly Entry[] | undefined, live = false): VNode => (
+    <li class={live ? 'chapter-calls live-calls' : 'chapter-calls'} key={`calls:${chapter.id}`} data-id={`calls:${chapter.id}`}>
+      <CallsFold chapter={chapter} label={callsLabel(chapter, messages?.length ?? 0)} icon={chapter.count > 0 ? 'terminal' : 'chat-import'} open={open.has(chapter.id)}>
+        {betweenAgents(messages)}
+      </CallsFold>
+    </li>
+  );
   // A turn's fold holds its chapters: each update's reply where the page holds it, or a stage report's line, then its calls line.
   const chapterRows = ({ chapters, updates, activity }: TurnFold): VNode[] =>
     chapters.flatMap((chapter) => {
       const messages = activity.get(chapter.id);
-      const calls =
-        chapter.count === 0 && messages === undefined
-          ? []
-          : [
-              <li class="chapter-calls" key={`calls:${chapter.id}`} data-id={`calls:${chapter.id}`}>
-                <CallsFold chapter={chapter} label={callsLabel(chapter, messages?.length ?? 0)} icon={chapter.count > 0 ? 'terminal' : 'chat-import'} open={open.has(chapter.id)}>
-                  {betweenAgents(messages)}
-                </CallsFold>
-              </li>,
-            ];
+      const calls = chapter.count === 0 && messages === undefined ? [] : [callsRow(chapter, messages)];
       const marker = chapter.marker;
       const update = marker.kind === 'update' ? updates.get(marker.replyId) : undefined;
 
@@ -934,6 +948,10 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       );
 
       return divider === null ? [line] : [divider, line];
+    }
+
+    if (row.type === 'calls') {
+      return [callsRow(row.chapter, undefined, true)];
     }
 
     if (row.type === 'stage') {
