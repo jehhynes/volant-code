@@ -52,6 +52,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-gtk-3.0 xvfb dbus-daemon libglib2.0-bin
       - run: npm ci
       - run: ${{ matrix.command }}
+      # The browser tests again with every animation frame drawn late, which fails a check that races the page's redraw (docs/testing.md).
+      # The delays add up to 30 s to a test, so the limit is higher.
+      - if: matrix.tests == 'all'
+        run: npx vitest run --coverage.enabled=false --testTimeout 120000 --project '@volant/web (int)'
+        env:
+          VOLANT_LATE_FRAMES: 250
 
   # The server runs on Node.js 24 too, the oldest the npm package takes.
   node-24:

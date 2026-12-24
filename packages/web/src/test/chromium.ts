@@ -22,6 +22,50 @@ function downloaded(root: string, name: RegExp): string[] {
 }
 
 /**
+ * With VOLANT_LATE_FRAMES=<ms>, every page of `browser` draws each animation frame that much late, as a slow machine does, so a check that reads
+ * the page before its redraw fails every time (docs/testing.md).
+ */
+function withLateFrames(browser: Browser): Browser {
+  const late = Number(process.env['VOLANT_LATE_FRAMES'] ?? 0);
+
+  if (late === 0) return browser;
+
+  const newContext = browser.newContext.bind(browser);
+
+  browser.newContext = async (options) => {
+    const context = await newContext(options);
+
+    await context.addInitScript((late) => {
+      const request = window.requestAnimationFrame.bind(window);
+      const cancel = window.cancelAnimationFrame.bind(window);
+      const cancels = new Map<number, () => void>();
+      let last = 0;
+
+      window.requestAnimationFrame = (run) => {
+        const id = ++last;
+        const timer = setTimeout(() => {
+          const frame = request((at) => {
+            cancels.delete(id);
+            run(at);
+          });
+
+          cancels.set(id, () => cancel(frame));
+        }, late);
+
+        cancels.set(id, () => clearTimeout(timer));
+        return id;
+      };
+      window.cancelAnimationFrame = (id) => {
+        cancels.get(id)?.();
+        cancels.delete(id);
+      };
+    }, late);
+    return context;
+  };
+  return browser;
+}
+
+/**
  * Playwright's headless shell, else its full Chromium (its pinned revision or another it downloaded), else the Chrome or Edge installed, as
  * GitHub's runners have. The shell comes first: the full browser runs more processes and writes about four times as many profile files, and closed
  * about three times slower (120 against 40 ms idle; the eight browser files took 14 against 10.5 s). `check` names the test in the error.
@@ -48,7 +92,7 @@ export async function launchChromium(check: string): Promise<Browser> {
 
   for (const options of [...[...files].map((executablePath) => ({ executablePath })), { channel: 'chrome' }, { channel: 'msedge' }]) {
     try {
-      return await chromium.launch({ ...options, headless: true });
+      return withLateFrames(await chromium.launch({ ...options, headless: true }));
     } catch (error) {
       tried.push(`${JSON.stringify(options)}: ${(error as Error).message.split('\n')[0]}`);
     }

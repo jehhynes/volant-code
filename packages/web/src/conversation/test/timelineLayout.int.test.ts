@@ -187,7 +187,7 @@ describe('the conversation column', () => {
     // A click on the folded reply opens it; Show less and the Copy before it show without hover.
     await page.locator(`li[data-id="${id}"] .reply-fade`).click({ position: { x: 5, y: 5 } });
     await page.mouse.move(0, 0);
-    expect(await toggle.evaluate((element) => [element.textContent, element.getAttribute('aria-expanded'), element.previousElementSibling!.matches('.meta-marks:has(> .copy)'), getComputedStyle(element.previousElementSibling!).opacity])).toEqual(['Show less', 'true', true, '1']);
+    await expect.poll(() => toggle.evaluate((element) => [element.textContent, element.getAttribute('aria-expanded'), element.previousElementSibling!.matches('.meta-marks:has(> .copy)'), getComputedStyle(element.previousElementSibling!).opacity])).toEqual(['Show less', 'true', true, '1']);
     expect((await edges(page, `li[data-id="${id}"] > .meta .copy`))[0]!.left).toBe(box!.left);
     await page.context().close();
   });
@@ -261,7 +261,8 @@ describe('the conversation column', () => {
 
       for (const [at, [type, event]] of steps.entries()) {
         await emit(type, event);
-        await page.waitForTimeout(60);
+        // The page asked for its frame as the event came, so two asked for now come after its draw.
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
         const now = await seen();
 
         for (const [id, one] of Object.entries(before)) expect(now[id], `step ${at} ${type}: ${id}`).toBe(one);
@@ -306,9 +307,10 @@ describe('the conversation column', () => {
 
       await page.context().close();
     }
-  }, 60_000);
+  });
 
-  it.each([['a desktop', 1000, false], ['a phone', 390, true]] as const)('keeps every line drawn in its place as replies and tool calls stream on %s', async (_, width, mobile) => {
+  // Each of its many steps waits for its redraw, so late frames (chromium.ts) would only slow it, past its limit.
+  it.skipIf(process.env['VOLANT_LATE_FRAMES']).each([['a desktop', 1000, false], ['a phone', 390, true]] as const)('keeps every line drawn in its place as replies and tool calls stream on %s', async (_, width, mobile) => {
     const page = await open(width, 900, '?end=working&calm=1', mobile);
     const at = Date.now() + 1000;
     const item = (id: string, ord: number, text: string, extra: Record<string, unknown> = {}) => ['reply', { reply: { type: 'reply', id, sessionId: 's', at: at + ord, ord: 900 + ord, provisional: false, kind: 'reply', answers: null, opening: text, withdrawn: false, unread: false, primaryResponse: null, ...extra } }];
@@ -421,7 +423,7 @@ describe('the conversation column', () => {
     await reply.locator('.reply-fade').click({ position: { x: 5, y: 5 } });
     await page.mouse.move(0, 0);
     expect(await page.evaluate((id) => document.activeElement?.getAttribute('data-id'), id)).toBe(id);
-    expect(await line()).toBe(`${id}: time false, copy true`);
+    await expect.poll(line).toBe(`${id}: time false, copy true`);
     // With message details on, every line shows, Dictated included.
     const detailed = await open(1280, 900, '?end=idle&times=1');
 
@@ -519,7 +521,7 @@ describe('the conversation column', () => {
       await settle();
       expect((await at('.timeline')).gap).toBeLessThanOrEqual(1);
       await page.context().close();
-    }, 30_000);
+    });
   }
 
   it('follows the end of a conversation that fit its pane when a fold closed there and a reply then overflows it', async () => {
