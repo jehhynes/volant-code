@@ -10,8 +10,17 @@ describe('claudeModel', () => {
     // The suffix does not lengthen a model with no long window.
     expect(claudeModel('claude-opus-4-1[1m]')?.window).toBe(200_000);
     expect(claudeModel('gpt-5')).toBeNull();
-    expect(claudeModel('opus')).toBeNull();
     expect(claudeModel(null)).toBeNull();
+  });
+});
+
+describe('a model the table does not list', () => {
+  it("takes the window of its family's newest listed model", () => {
+    expect(['claude-opus-5-6', 'claude-sonnet-6', 'claude-haiku-7-1-20270301', 'us.anthropic.claude-opus-6-v1:0', 'claude-opus-6[1m]'].map((id) => claudeWindow(id))).toEqual(Array(5).fill(1_000_000));
+  });
+
+  it('leaves a listed older model its own window', () => {
+    expect(['claude-opus-4-5', 'claude-haiku-4-5'].map((id) => claudeWindow(id))).toEqual([200_000, 200_000]);
   });
 });
 
@@ -24,7 +33,7 @@ describe('claudeWindow', () => {
     expect(['opus', 'sonnet', 'haiku', 'opus[1m]'].map(claudeWindow)).toEqual([1_000_000, 1_000_000, 1_000_000, 1_000_000]);
   });
 
-  it('knows no window of a model the table does not list', () => {
-    expect([claudeWindow('claude-unknown-9'), claudeWindow('gpt-6-luna'), claudeWindow('opus-max')]).toEqual([null, null, null]);
+  it('knows no window of a family the table does not list', () => {
+    expect([claudeWindow('claude-unknown-9'), claudeWindow('gpt-6-luna'), claudeWindow('opus-max'), claudeWindow('claude-opus-next')]).toEqual([null, null, null, null]);
   });
 });

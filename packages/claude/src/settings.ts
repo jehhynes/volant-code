@@ -45,9 +45,6 @@ export function claudeMode(values: HarnessValues): SessionMode {
 /** The families Claude Code has an alias for, in its order; each alias follows its family's newest model. */
 export const CLAUDE_ALIAS_FAMILIES = ['fable', 'opus', 'sonnet', 'haiku'];
 
-/** Claude Code's stable model aliases, with the 1M-context ones. */
-export const CLAUDE_ALIASES = [...CLAUDE_ALIAS_FAMILIES, 'opus[1m]', 'sonnet[1m]'];
-
 const OWNED = new RegExp(`^(claude(?:-|$)|(?:${CLAUDE_ALIAS_FAMILIES.join('|')})(?:\\[|$))`);
 
 /** Whether a model name is Claude's: a full Claude model name or one of Claude Code's aliases, with or without a context suffix such as `[1m]`. */

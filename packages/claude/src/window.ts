@@ -1,5 +1,3 @@
-import { CLAUDE_ALIASES } from './settings.js';
-
 /** A Claude model's context window, as Claude Code's model table gives it. */
 interface ClaudeModel {
   window: number;
@@ -9,6 +7,7 @@ interface ClaudeModel {
 
 const K200 = 200_000;
 const M1 = 1_000_000;
+/** The known models, oldest first within each family. */
 const CLAUDE_MODELS: Record<string, ClaudeModel> = {
   'claude-3-5-haiku': { window: K200, long: K200 },
   'claude-3-7-sonnet': { window: K200, long: M1 },
@@ -37,14 +36,10 @@ const CLAUDE_MODELS: Record<string, ClaudeModel> = {
   'claude-mythos-5-2': { window: M1, long: M1 },
 };
 
-/** The model IDs the table knows, oldest first within each family. */
-export function claudeModelIds(): string[] {
-  return Object.keys(CLAUDE_MODELS);
-}
-
 /**
  * A Claude model's entry: its ID without a harness prefix (`anthropic.`, `us.anthropic.`), a date suffix or a `[1m]` suffix; with the suffix,
- * its long window. Null for a model Volant Code does not know.
+ * its long window. A family's alias (`opus`), and a model newer than the table, take the entry of the family's newest listed model. Null for a
+ * family the table does not list.
  */
 export function claudeModel(model: string | null | undefined): ClaudeModel | null {
   if (typeof model !== 'string') {
@@ -53,29 +48,14 @@ export function claudeModel(model: string | null | undefined): ClaudeModel | nul
 
   const long = /\[1m\]\s*$/i.test(model);
   const id = model.trim().toLowerCase().replace(/\[1m\]$/, '').replace(/^(?:[a-z]{2}\.)?anthropic\./, '').replace(/[-@]\d{8}(?:-v\d+(?::\d+)?)?$/, '').replace(/-v\d+(?::\d+)?$/, '');
-  const known = CLAUDE_MODELS[id];
+  const family = /^(?:claude-([a-z]+)-\d+(?:-\d+)?|([a-z]+))$/.exec(id);
+  const newest = family === null ? undefined : Object.keys(CLAUDE_MODELS).filter((one) => one.startsWith(`claude-${family[1] ?? family[2]}-`)).at(-1);
+  const known = CLAUDE_MODELS[id] ?? (newest === undefined ? undefined : CLAUDE_MODELS[newest]);
 
   return known === undefined ? null : long ? { ...known, window: known.long } : known;
 }
 
-/**
- * A Claude model's context window, from the model table: a model ID's own, or an alias's, which follows its family's
- * newest model; null for a model the table does not know.
- */
+/** A Claude model's context window, or null for a model of a family the table does not list. */
 export function claudeWindow(model: string): number | null {
-  const known = claudeModel(model);
-
-  if (known !== null) {
-    return known.window;
-  }
-
-  const alias = /^(\w+)(\[1m\])?$/i.exec(model.trim());
-
-  if (alias === null || !CLAUDE_ALIASES.includes(model.trim().toLowerCase())) {
-    return null;
-  }
-
-  const newest = claudeModelIds().filter((id) => id.startsWith(`claude-${alias[1]!.toLowerCase()}-`)).at(-1);
-
-  return newest === undefined ? null : claudeModel(`${newest}${alias[2] ?? ''}`)!.window;
+  return claudeModel(model)?.window ?? null;
 }
