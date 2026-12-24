@@ -33,7 +33,7 @@ export const HOLD_KEPT = 'Hold to talk sent nothing: the conversation changed du
 export const HOLD_BELOW = 'What you said is below the draft.';
 /** Why the button cannot take a hold now, which its tooltip and a press's toast say. */
 export const HOLD_WHY = {
-  opening: 'Wait for the work item to open.',
+  opening: 'Wait for the conversation to open.',
   offline: 'The page is offline. Hold to talk works again once it reconnects.',
   noSession: 'This work item has no session to talk to yet.',
   noMessage: 'This session does not take messages.',

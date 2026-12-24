@@ -18,7 +18,7 @@ import { showWorking } from '../shell/working.js';
 import type { CardDraft, SentAnswers } from './cardDraft.js';
 import type { ComposerFeature } from './composerFeature.js';
 import type { ComposerServer } from './composerServer.js';
-import { keepCardDraft, keepOpenCardDrafts, keptCardDraft } from './drafts.js';
+import { keepCardDraft, keepOpenCardDrafts, keptCardDraft, sameDraft } from './drafts.js';
 import { SEND_RETRY_MS } from './messageSends.js';
 import { cardKeyAction } from './questionCard.js';
 import { draftAnswers, moveStep, needsAnswer, pickLetter, setComment } from './questionDisplay.js';
@@ -160,7 +160,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     const held = questions?.drafts[key];
 
     if (questions != null && held !== undefined) {
-      keepOnDevice(owner, questions.sessionId, key, held);
+      keepOnDevice(owner, questions.sessionId, key, held, false);
     }
 
     return true;
@@ -184,17 +184,17 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
    * Keeps a card's draft of the session whose questions the page holds on this device, so a server restart or a reload does not lose it; a
    * draft of another environment's session of the same ID is not kept.
    */
-  const keepOnDevice = (owner: string, sessionId: string, key: string, draft: SharedDraft): void => {
+  const keepOnDevice = (owner: string, sessionId: string, key: string, draft: SharedDraft, edited = true): void => {
     const card = cardNow(key);
 
     if (card !== null && session.get().questions?.sessionId === sessionId && keyOf(sessionId) === owner) {
-      keepCardDraft(owner, card, draft);
+      keepCardDraft(owner, card, draft, edited ? session.get().questions?.drafts[key] : undefined);
     }
   };
   /**
    * Follows the server's drafts on this device: keeps each open card's draft the server holds and this page has not changed, drops those of
    * cards with nothing open and no answer still being sent, which could come back not sent, and gives the server back the draft kept here of an
-   * open card it holds none of, as after a server restart.
+   * open card it holds none of, as after a server restart, or whose edit it never took.
    */
   const followKept = (questions: QuestionsView): void => {
     const open = new Set<string>();
@@ -206,9 +206,9 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
 
       const local = shownCard(slot).local;
       const held = questions.drafts[card.key];
-      const kept = held === undefined ? keptCardDraft(keyOf(questions.sessionId), card) : undefined;
+      const kept = keptCardDraft(keyOf(questions.sessionId), card, held);
 
-      if (cardSteps(card, local ?? held ?? kept).length === 0) {
+      if (cardSteps(card, local ?? kept ?? held).length === 0) {
         if (card.questions.some((one) => one.answer?.sending === true)) {
           open.add(card.key);
         }
@@ -222,7 +222,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
         continue;
       }
 
-      if (held !== undefined) {
+      if (held !== undefined && kept === undefined) {
         keepCardDraft(keyOf(questions.sessionId), card, held);
       } else if (questions.sessionId === shownId && kept !== undefined) {
         void setDraft(card.key, kept);
@@ -231,8 +231,6 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
 
     keepOpenCardDrafts(keyOf(questions.sessionId), open);
   };
-  /** A draft as text whatever its keys' order, to tell whether the server's draft is the one this page sent. */
-  const sameDraft = (draft: unknown): string => JSON.stringify(draft, (_key, value: unknown) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : value));
   /** The conversation a card command goes to: the session shown, its owner, and the scope generation it is shown at. */
   type CardTarget = { owner: string; sessionId: string; scopeGen: number };
   const cardTarget = (): CardTarget | null => {
@@ -283,8 +281,8 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
 
       // Only the newest draft's answer counts; an older one's is overtaken by it.
       if (gen === sent.gen) {
-        if ('failed' in answer && answer.failed.status === 0) {
-          // No answer came: unless an event already carried it back, it stays this page's, to go with the next change; newer typing stays too.
+        if ('failed' in answer && (answer.failed.status === 0 || answer.failed.body['code'] !== undefined)) {
+          // No answer came, or the server did not show this page the session then, as after a reconnect (`RefusalCode`): unless an event already carried it back, it stays this page's, to go with the next change; newer typing stays too.
           sent.unsent = sent.unsent === true || sent.awaiting !== undefined;
         } else if ('failed' in answer) {
           // The server refused it: the server's draft shows.
@@ -549,7 +547,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     const shown = slice.get().prompt;
 
     if (JSON.stringify(prompt) !== JSON.stringify(shown?.prompt ?? null) || shown?.owner !== owner) {
-      setPrompt({ owner, sessionId, prompt, sending: shown?.sending === true && shown.owner === owner });
+      setPrompt({ owner, sessionId, prompt, sending: shown?.sending === true && shown.owner === owner && shown.prompt?.id === prompt?.id });
     }
   };
   const promptTimer = setInterval(() => void readPrompt(), PROMPT_POLL_MS);
@@ -820,7 +818,10 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
      * sent before or typed meanwhile; null when none is.
      */
     leave(): Promise<unknown> | null {
-      if (flushing === null && (commentTimers.size > 0 || draftsSent.size > 0)) {
+      // At once, while the page still reaches the environment they were typed in, also while earlier ones are on their way.
+      void flushComments();
+
+      if (flushing === null && draftsSent.size > 0) {
         const all = (async () => {
           for (;;) {
             // setDraft counts each draft it sends at once, so what is left is what is on its way.

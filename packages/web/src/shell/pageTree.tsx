@@ -59,6 +59,7 @@ import type { PageLayers } from './layers.js';
 import { PlaceMenus } from './menu.js';
 import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs } from './opening.js';
 import type { Opening, OpeningActions } from './opening.js';
+import type { Target } from './selection.js';
 import type { PageLayoutSlice } from './pageLayout.js';
 import { Panes } from './panes.js';
 import { scrollScope } from './route.js';
@@ -131,6 +132,8 @@ export interface PageTreeOwners {
   readonly focus: Pick<FocusSlot, 'after' | 'Take'>;
   /** The opening the page draws; null with none. */
   opening(): Opening | null;
+  /** The session of the shown work item opening in the conversation's place (selection.ts); null with none. */
+  sessionOpening(): Target | null;
   /** A failed open's controls. */
   readonly openingActions: OpeningActions;
   /** Mermaid's diagrams in Markdown output, none without Mermaid, and what a link in Markdown output opens. */
@@ -354,11 +357,13 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     // A draft in the conversation's place has no column beside it either.
     const covering = owners.cover.shown() && poolRow === null;
 
-    return { view, scope, pool: poolRow, pending, covering, side: view === null && wide() && poolRow === null && !covering && (scope !== null || pending !== null) };
+    const switching = pending === null && poolRow === null && !covering ? owners.sessionOpening() : null;
+
+    return { view, scope, pool: poolRow, pending, switching, covering, side: view === null && wide() && poolRow === null && !covering && (scope !== null || pending !== null) };
   };
   /** What the page draws into its hosts for the state. Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
   const regions = (): ComponentChild[] => {
-    const { view, scope, pool: poolRow, pending, covering, side } = shownNow();
+    const { view, scope, pool: poolRow, pending, switching, covering, side } = shownNow();
     const dot = link.dot();
     /** The regions with this head, column head and panes; the note goes before the panes, so the conversation is scrolled against its final height. */
     const tree = (headTree: ComponentChild, sideHead: ComponentChild, main: PaneShown | null, sidePane: PaneShown | null): ComponentChild[] => [
@@ -443,11 +448,19 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     const strip = { fit: tabFit.fit, row: rowKey({ workItemId: scope.workItemId, ticketId: null }), kinds, pick: tabs.pickNamed };
 
+    // A session of the work item opening: the head names it at once, and the placeholder takes the conversation's place alone.
+    const { earlier: _shown, ...current } = scope;
+    const headed =
+      switching === null
+        ? { scope, session: session.session() }
+        : { scope: switching.sessionId === null ? { ...current, sessionId: scope.workItem?.sessionId ?? null } : { ...current, sessionId: switching.sessionId, earlier: true as const }, session: null };
+    const main = choice.main();
+
     return [
       ...tree(
-        [headControls(barFrame(renderHeader({ scope, session: session.session(), header: listed.shownHeader(), row: listed.row(), dot, subagents: subagentMenu() }, ports.now(), drafting()))), side ? null : renderTabs(choice.main().id, strip)],
+        [headControls(barFrame(renderHeader({ ...headed, header: listed.shownHeader(), row: listed.row(), dot, subagents: subagentMenu() }, ports.now(), drafting()))), side ? null : renderTabs(main.id, strip)],
         renderSideSwitch(choice.side().id, strip, renderMaximize(layout.maximized(), () => maximizePanel(!layout.maximized()))),
-        kindShown(choice.main(), scope.workItemId),
+        switching !== null && main.id === 'conversation' ? { id: 'opening', classes: [], content: renderOpening({ workItemId: switching.workItemId, title: scope.title, error: null }, owners.openingActions) } : kindShown(main, scope.workItemId),
         side ? kindShown(choice.side(), scope.workItemId) : null,
       ),
       // What is seen, whether the newest card is in view, and the card a link wants.
@@ -481,14 +494,14 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    * it, takes the bottom bar's place (`work-item-open`).
    */
   const RootClasses = (): null => {
-    const { view, pending, side } = shownNow();
+    const { view, pending, switching, side } = shownNow();
     const listing = view === 'settings' ? header.settings.drill() === 'nav' : view === 'task-manager' ? header.held.get().drill === 'nav' : view === 'worktrees' ? header.worktrees.get().selected === null : !layout.workItemOpen() && view === null;
     const classes: ReadonlyArray<[string, boolean]> = [
       ['listing', listing],
       ['settings-open', view === 'settings'],
       ['server-open', view === 'task-manager'],
       ['wide', side],
-      ['item-opening', pending !== null],
+      ['item-opening', pending !== null || switching !== null],
       ['dictating', composer.dictating()],
       ['worktrees-open', view === 'worktrees'],
       ['app-open', appOf(view) !== null],
@@ -506,8 +519,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     }, classes.flat());
     return null;
   };
-  /** Why the hold-to-talk button is dimmed while another work item opening covers the work item shown; null with none. */
-  const holdCovered = (): string | null => (owners.opening() !== null ? HOLD_WHY.opening : null);
+  /** Why the hold-to-talk button is dimmed while a work item or session opening covers the conversation shown; null with none. */
+  const holdCovered = (): string | null => (owners.opening() !== null || owners.sessionOpening() !== null ? HOLD_WHY.opening : null);
   /** The mobile sticky bottom navigation bar, drawn into its host by the page's tree. */
   const PhoneBar = (): ComponentChild => {
     const { views } = list;

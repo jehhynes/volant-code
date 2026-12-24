@@ -347,7 +347,7 @@ function ConversationRow({ face, state, startedAt = null, now, count, shown, chi
 
 /** An earlier or child session, by its latest stage, else its state in words, as the page has it while it is the one shown. */
 function sessionFace(one: SessionRow, shown: boolean, state: HeaderShown): Face {
-  const look = shown ? stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit) : listedState(one.state);
+  const look = shown && state.session !== null ? stateIcon(state.session.state, state.session.waitingFor, state.session.limit) : listedState(one.state);
 
   return { harness: one.harness, look, name: one.title, detail: `${one.parentId === undefined ? '' : 'Child · '}${one.stage ?? look.text}` };
 }
@@ -395,7 +395,7 @@ const showsCurrent = (entry: Entry, state: HeaderShown): boolean => entry.workIt
 const listedState = (state: SessionView['state'] | null): StateLook => (state === 'waiting' ? { ...stateIcon(state), text: 'Waiting on you' } : stateIcon(state));
 
 /** A conversation's state: the page's session's while it shows it, else the entry's. */
-const conversationIcon = (entry: Entry, state: HeaderShown) => (showsCurrent(entry, state) ? stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit) : listedState(entry.state));
+const conversationIcon = (entry: Entry, state: HeaderShown) => (showsCurrent(entry, state) && state.session !== null ? stateIcon(state.session.state, state.session.waitingFor, state.session.limit) : listedState(entry.state));
 
 /** A conversation's harness: the page's session's while it shows it, else the entry's. */
 const conversationHarness = (entry: Entry, state: HeaderShown): string | undefined => (showsCurrent(entry, state) ? (state.session?.harness ?? entry.harness) : entry.harness);

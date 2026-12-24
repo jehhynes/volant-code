@@ -49,7 +49,7 @@ export interface SelectingPorts {
  * layout, whose phone list stays or gives way to the conversation; and the parts built after the commands.
  */
 export interface SelectingOwners {
-  readonly selection: Pick<SelectionSlice, 'choose' | 'chooseSession' | 'ask' | 'settle' | 'wantedEnvironment'>;
+  readonly selection: Pick<SelectionSlice, 'asking' | 'choose' | 'chooseSession' | 'settle' | 'wantedEnvironment'>;
   readonly session: { scope(): ScopeView | null };
   readonly rowControl: Pick<RowControlSlice, 'take'>;
   readonly tabs: Pick<TabCommands, 'fold' | 'clearChoices'>;
@@ -118,7 +118,9 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       // A session of the shown work item opens under the same head.
       // Behind a phone's list or a drawer it opens as under the shown head, so a refusal shows in the toast rather than in the conversation the
       // list hides.
-      const placeholder = !behind && !same;
+      // So does the shown one while the server was last asked for another, which may show first.
+      const asking = selection.asking();
+      const placeholder = !behind && (!same || (asking !== null && asking !== workItemId));
 
       selection.choose({ workItemId, sessionId, ...(at === null ? {} : { environment: at }) }, placeholder);
       // The maximized column restores for the placeholder, so the opening, or why it failed, shows.
@@ -153,9 +155,17 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
     },
     /**
      * Shows one session of the shown work item from its dropdown or the earlier session's note: an earlier one, or with null its current
-     * one, through the same requests as `select`, keeping the tab, the artifact and the places shown.
+     * one, through the same requests as `select`, keeping the tab, the artifact and the places shown. A session of another work item opens as
+     * that work item does.
      */
     openSession(workItemId: number, sessionId: string | null, chosen?: () => void): void {
+      const scope = session.scope();
+
+      if (scope?.workItemId !== workItemId) {
+        commands.select(workItemId, sessionId);
+        return;
+      }
+
       if (!parts().composer.mayLeave(() => void commands.openSession(workItemId, sessionId, chosen))) {
         return;
       }
@@ -175,8 +185,8 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       chosen?.();
       const environment = selection.wantedEnvironment();
 
-      selection.chooseSession({ workItemId, sessionId, ...(environment === null ? {} : { environment }) });
-      selection.ask();
+      selection.chooseSession({ workItemId, sessionId: sessionId === scope.workItem?.sessionId ? null : sessionId, ...(environment === null ? {} : { environment }) });
+      selection.settle();
     },
   };
 

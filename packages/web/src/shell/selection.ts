@@ -1,6 +1,7 @@
 // The selection slice: opening a work item. One operation holds the page's latest choice,
 // the select request that asks the server for it, and how the choice shows until the server shows it. Only this module writes the slice.
 import type { Store } from './store.js';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { PageKey } from '../connection/environment.js';
 
 /**
@@ -20,9 +21,8 @@ export interface Placeholder {
 }
 
 /**
- * How the latest choice shows until the server shows it: as what the page shows; under the shown head (a conversation of its group, the
- * shown one again or one of its sessions), until a scope comes while no select is outstanding, or a refusal; or opening under its own head
- * and a placeholder until its `hello`, or with why it could not be opened.
+ * How the latest choice shows until its `hello`: as what the page shows; under the shown head (a session of the shown work item, or one chosen
+ * behind a list), or until a refusal; or opening under its own head and a placeholder, or with why it could not be opened.
  */
 type Shows = { readonly as: 'shown' } | { readonly as: 'under-head' } | { readonly as: 'opening'; readonly error: string | null };
 
@@ -46,6 +46,8 @@ interface Selection {
 }
 
 const SHOWN: Shows = { as: 'shown' };
+/** Whether a choice waits for its `hello`. */
+const isPending = (chosen: Chosen | null): boolean => chosen?.shows.as === 'under-head' || (chosen?.shows.as === 'opening' && chosen.shows.error === null);
 
 /**
  * How a select's answer ended: taken; refused, the placeholder showing why; the server refused the work item shown, asked again on a new
@@ -74,6 +76,10 @@ export interface SelectionDeps {
 /** The environment a target names, null for the page's own. */
 const environmentOf = (target: Target | null): string | null => target?.environment ?? null;
 const same = (a: Target | null, b: Target | null): boolean => a === b || (a !== null && b !== null && a.workItemId === b.workItemId && a.sessionId === b.sessionId && environmentOf(a) === environmentOf(b));
+
+/** Whether the server's scope shows the session asked for: the one named, or with null the work item's current one. */
+export const showsSession = (scope: ScopeView | null | undefined, asked: Pick<Target, 'workItemId' | 'sessionId'>): boolean =>
+  scope?.workItemId === asked.workItemId && (asked.sessionId === null ? scope.earlier !== true : scope.sessionId === asked.sessionId);
 
 /** Adds the selection slice to the store and gives its operations and selectors. One select at a time; the latest target wins, whatever order answers and scopes come in. */
 export function selection(store: Store, deps: SelectionDeps) {
@@ -145,12 +151,30 @@ export function selection(store: Store, deps: SelectionDeps) {
         outcome = 'refused';
         update({ request: null, chosen: shownChoice(shown), bound: shown });
       } else {
-        update({ request: null });
+        // A replaced choice's: with no answer the server may show it yet, so the latest is asked for again.
+        update({ request: null, ...(answer.status === 0 ? { bound: null } : {}) });
       }
 
       deps.answered(asked, outcome, answer.error);
-      ask();
+      // A select taken, or that may have been, ends with its `hello`; a refused one sends none.
+      if (outcome === 'late' && answer.status !== 0) settle();
+      else ask();
     });
+  };
+  /**
+   * Settles the choice: nothing is asked while the page shows what the server last took, or what it shows with nothing taken since; an answer
+   * whose scope has not come yet is corrected by asking again. A conversation kept from an earlier stream is asked for, as this one shows none yet.
+   */
+  const settle = (): void => {
+    const now = slice.get();
+    const asked = target();
+
+    if (asked !== null && !deps.kept() && same(deps.shown(), asked) && now.request === null && (now.bound === null || same(now.bound, asked))) {
+      // A choice of what the server shows needs no scope to show, so a later refusal of it reads as the shown one's.
+      update({ bound: asked, ...(isPending(now.chosen) ? { chosen: { target: asked, shows: SHOWN } } : {}) });
+    } else {
+      ask();
+    }
   };
 
   return {
@@ -167,6 +191,8 @@ export function selection(store: Store, deps: SelectionDeps) {
 
       return asked === null ? null : { workItemId: asked.workItemId, sessionId: asked.sessionId };
     },
+    /** The work item the server shows or is about to: of the select on its way, else of the last it took; null while unknown. */
+    asking: (): number | null => (slice.get().request?.target ?? slice.get().bound)?.workItemId ?? null,
     /** The address of the environment whose work item the page asks to show: the shown environment; null for the page's own. */
     wantedEnvironment: (): string | null => environmentOf(target()),
     /** The work item opening under its own head, with why it could not be opened; null with none. */
@@ -174,6 +200,12 @@ export function selection(store: Store, deps: SelectionDeps) {
       const chosen = slice.get().chosen;
 
       return chosen?.shows.as === 'opening' ? { workItemId: chosen.target.workItemId, error: chosen.shows.error } : null;
+    },
+    /** The session of the shown work item opening under its head, its ID null for the current one; null with none. */
+    sessionOpening: (): Target | null => {
+      const chosen = slice.get().chosen;
+
+      return chosen?.shows.as === 'under-head' && deps.shown()?.workItemId === chosen.target.workItemId ? chosen.target : null;
     },
     /** The work item the list draws selected while its choice is pending: the one opening, or the latest choice under the shown head. */
     pending: (): number | null => {
@@ -203,21 +235,7 @@ export function selection(store: Store, deps: SelectionDeps) {
     },
     /** Chooses a session of the shown work item, under the shown head. */
     chooseSession: (target: Target): void => update({ choice: slice.get().choice + 1, chosen: { target, shows: { as: 'under-head' } } }),
-    /**
-     * Settles the choice: nothing is asked while the page shows what the server last took, or what it shows with nothing taken since; an answer
-     * whose scope has not come yet is corrected by asking again. A conversation kept from an earlier stream is asked for, as this one shows none yet.
-     */
-    settle: (): void => {
-      const now = slice.get();
-      const asked = target();
-
-      if (asked !== null && !deps.kept() && same(deps.shown(), asked) && now.request === null && (now.bound === null || same(now.bound, asked))) {
-        // A choice of what the server shows needs no scope to show, so a later refusal of it reads as the shown one's.
-        update({ bound: asked, ...(now.chosen?.shows.as === 'under-head' ? { chosen: { target: asked, shows: SHOWN } } : {}) });
-      } else {
-        ask();
-      }
-    },
+    settle,
     ask,
     /** The route's work item at the start, in its environment (null for the page's own), opening under its own head once the stream opens. */
     start: (workItemId: number, environment: string | null = null): void => update({ chosen: { target: { workItemId, sessionId: null, environment }, shows: { as: 'opening', error: null } } }),
@@ -246,19 +264,11 @@ export function selection(store: Store, deps: SelectionDeps) {
 
       update({ chosen: now.chosen && { ...now.chosen, target: { ...now.chosen.target, sessionId: null } }, bound: now.bound && { ...now.bound, sessionId: null } });
     },
-    /** A new scope came: a pending choice ends with one that comes while no select is outstanding, its own or one the server showed itself. */
-    scoped: (): void => {
-      const now = slice.get();
-
-      if (now.chosen?.shows.as === 'under-head' && now.request === null && same(now.bound, now.chosen.target)) {
-        update({ chosen: { target: now.chosen.target, shows: SHOWN } });
-      }
-    },
-    /** A `hello` came: the work item being opened has come once it shows it. */
-    hello: (workItemId: number | null): void => {
+    /** A `hello` came with this scope: the pending choice has come once it shows it; a late one of an earlier choice leaves it. */
+    hello: (scope: ScopeView | null | undefined): void => {
       const chosen = slice.get().chosen;
 
-      if (chosen?.shows.as === 'opening' && chosen.shows.error === null && workItemId === chosen.target.workItemId) {
+      if (chosen !== null && isPending(chosen) && showsSession(scope, chosen.target)) {
         update({ chosen: { target: chosen.target, shows: SHOWN } });
       }
     },

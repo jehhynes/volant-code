@@ -52,7 +52,7 @@ export interface StreamOwners {
   readonly session: Pick<SessionSlice, 'apply' | 'scope' | 'state'>;
   readonly tabs: Pick<TabCommands, 'apply'>;
   readonly documents: Pick<Documents, 'apply'>;
-  readonly selection: Pick<SelectionSlice, 'wanted' | 'scoped' | 'hello' | 'rebind' | 'ask'>;
+  readonly selection: Pick<SelectionSlice, 'wanted' | 'hello' | 'rebind' | 'ask'>;
   readonly rowControl: Pick<RowControlSlice, 'take' | 'waitsFor'>;
   readonly seen: Pick<SeenMarks, 'check'>;
   readonly settings: Pick<Settings, 'reload' | 'paired' | 'environmentPaired'>;
@@ -213,9 +213,6 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     if (!keep) tabs.apply(data, scopeBefore);
     documents.apply(data, keep);
     const scope = session.scope();
-    // A pending choice ends with a scope that comes while no select is outstanding, its own or one the server showed itself; a late scope of an
-    // earlier choice, a reconnect's hello with none, or any other event leaves it.
-    if (scope != null && scope !== scopeBefore) selection.scoped();
     // The server shows nothing once the work item shown is deleted, here or on another device: the page leaves it, as Back to the list does.
     if (scopeBefore?.workItemId != null && scopeBefore.workItemId === wanted() && (scope?.workItemId ?? null) === null && link.key() === keyBefore) owners.answers.gone(scopeBefore.workItemId);
     if (link.key() !== keyBefore) rowControl.take();
@@ -235,9 +232,9 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       rebound = false;
     }
 
-    // The work item being opened has come: its conversation replaces the placeholder.
-    if (type === 'hello') {
-      selection.hello(scope?.workItemId ?? null);
+    // The work item or session being opened has come: its conversation replaces the placeholder. A conversation kept has not.
+    if (data.type === 'hello') {
+      selection.hello(data.scope);
     }
 
     if (type === 'hello') {

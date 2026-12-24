@@ -4,6 +4,7 @@
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { useLayoutEffect } from 'preact/hooks';
 import { useAfterDraw } from '../shell/frame.js';
+import { showsSession } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
@@ -113,10 +114,9 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
    */
   const showWanted = (): void => {
     const state = session.get();
-    const scope = state.scope;
 
-    // Its conversation has not come yet, or an earlier page is being read, which refreshes the deadline when it comes.
-    if (wanted === null || wanted.reading || scope?.workItemId !== wanted.workItemId || (wanted.sessionId === null ? scope.earlier === true : scope.sessionId !== wanted.sessionId)) {
+    // Its conversation has not come yet, its scope alone included, or an earlier page is being read, which refreshes the deadline when it comes.
+    if (wanted === null || wanted.reading || !showsSession(state.scope, wanted) || state.session?.id !== state.scope?.sessionId) {
       return;
     }
 

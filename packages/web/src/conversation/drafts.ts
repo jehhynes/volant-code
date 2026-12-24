@@ -203,12 +203,19 @@ const CARD_DRAFTS = 'volant.cardDrafts';
 /** How many card drafts the page keeps; the oldest go first. */
 const CARD_DRAFTS_KEPT = 50;
 
-/** A card's draft as kept: its session, its key, what its questions ask (`cardAsks`) and the draft. */
+/** A draft as text whatever its keys' order, to tell whether the server's draft is the one this page sent. */
+export const sameDraft = (draft: unknown): string => JSON.stringify(draft, (_key, value: unknown) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : value));
+
+/**
+ * A card's draft as kept: its session, its key, what its questions ask (`cardAsks`) and the draft; `over`, the server's draft (`sameDraft`) an edit
+ * was made on, until the server holds the edit.
+ */
 interface KeptCard {
   sessionId: string;
   card: string;
   asks: string;
   draft: CardDraft;
+  over?: string;
 }
 
 /** What a card's questions ask, word for word, so a draft kept for one card is never given to another that reuses its key or slugs. */
@@ -230,12 +237,13 @@ const keptCards = (): KeptCard[] => {
 
 /**
  * The draft kept for a card of a session, with only the picks of the questions it still asks (`cardSteps`), each letter one of their options, and its step one of them;
- * undefined for none, one kept for a card that asks something else, or one with nothing left.
+ * undefined for none, one kept for a card that asks something else, or one with nothing left. The draft the server `held` wins, as another
+ * device's, unless the one kept is an edit of it the server never took.
  */
-export function keptCardDraft(sessionId: string, card: LedgerCard): CardDraft | undefined {
+export function keptCardDraft(sessionId: string, card: LedgerCard, held?: CardDraft): CardDraft | undefined {
   const kept = keptCards().find((one) => one.sessionId === sessionId && one.card === card.key);
 
-  if (kept === undefined || kept.asks !== cardAsks(card)) {
+  if (kept === undefined || kept.asks !== cardAsks(card) || (held !== undefined && kept.over !== sameDraft(held))) {
     return undefined;
   }
 
@@ -260,11 +268,11 @@ export function keptCardDraft(sessionId: string, card: LedgerCard): CardDraft | 
   return Object.keys(picks).length === 0 && step === null && !reopened ? undefined : { step, picks, ...(reopened ? { reopened } : {}) };
 }
 
-/** Keeps a card's draft for a session, or with null drops it. */
-export function keepCardDraft(sessionId: string, card: LedgerCard, draft: CardDraft | null): void {
+/** Keeps a card's draft for a session, or with null drops it; `over` is the server's draft an edit was made on. */
+export function keepCardDraft(sessionId: string, card: LedgerCard, draft: CardDraft | null, over?: CardDraft): void {
   const others = keptCards().filter((one) => one.sessionId !== sessionId || one.card !== card.key);
 
-  device.writeJson(CARD_DRAFTS, draft === null ? others : [...others, { sessionId, card: card.key, asks: cardAsks(card), draft }].slice(-CARD_DRAFTS_KEPT));
+  device.writeJson(CARD_DRAFTS, draft === null ? others : [...others, { sessionId, card: card.key, asks: cardAsks(card), draft, ...(over === undefined ? {} : { over: sameDraft(over) }) }].slice(-CARD_DRAFTS_KEPT));
 }
 
 /** Drops the card drafts kept for a session but those of the cards `open` names. */

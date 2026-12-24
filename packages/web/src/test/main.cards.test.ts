@@ -160,6 +160,32 @@ describe('the page in use', () => {
     }
   });
 
+  it("goes to the card waiting in an earlier session of the work item shown, not taking the session left's questions for its own", async () => {
+    const { page, source } = start();
+    const scrolled: string[] = [];
+    const groups = [listGroup('progress', [listRow(1, { questions: 1, questionSession: 's0', harness: { id: 'claude', live: true } })])];
+    const target = { ...scope, scopeGen: 4, sessionId: 's0', earlier: true };
+
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.dataset['cardKey'] ?? '');
+    };
+
+    try {
+      await hello(source, { groups, items: [reply('r1', 2, { opening: 'Done.' })], questions: { sessionId: 's', open: 0, oldest: null } });
+      await click('[data-work-item="1"] .questions');
+      // Its scope comes first, the session left's conversation still held.
+      source.emit('scope', { scope: target });
+      await rendered();
+      await flush();
+      await hello(source, { groups, scope: target, sessions: [session({ id: 's0' })], items: [reply('r9', 2, { opening: '1. Port? {#port}\n   - A) 1\n   - B) 2' })], questions: { sessionId: 's0', open: 1, oldest: 'reply:r9' } });
+      await flush();
+      expect(scrolled).toEqual(['reply:r9']);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+      page.close();
+    }
+  });
+
   it("goes to the oldest open card a waiting-questions press asked for once its questions come, though another tab was chosen while they were coming", async () => {
     window.innerWidth = 700;
 
@@ -1213,6 +1239,44 @@ describe('the page in use', () => {
     }
   });
 
+  it.each([
+    ['gives it back after a reload while the server still holds the draft it was made on', false],
+    ['gives way after a reload to a draft another device sent since', true],
+  ])('keeps an edit the server did not take: %s', async (_name, moved) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let { page, source } = start();
+
+    try {
+      const items = [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })];
+      const draft = (other: string): CardDraft => ({ step: 'port-choice', picks: { 'port-choice': { letters: [], other } } });
+      const questions = (other: string) => ({ sessionId: 's', open: 1, oldest: 'reply:r1', drafts: { 'reply:r1': draft(other) } });
+      const field = () => root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
+
+      await hello(source, { items, questions: questions('older') });
+      await vi.advanceTimersByTimeAsync(0);
+      await rendered();
+      answers['/card-draft'] = { status: 403, body: { error: 'Not shown.', code: 'out-of-scope' } };
+      field().value = 'newer';
+      field().dispatchEvent(new Event('input', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(COMMENT_SETTLE_MS);
+      await rendered();
+      expect(field().value).toBe('newer');
+
+      page.close();
+      posts = [];
+      delete answers['/card-draft'];
+      ({ page, source } = start());
+      await hello(source, { items, questions: questions(moved ? 'theirs' : 'older') });
+      await vi.advanceTimersByTimeAsync(0);
+      await rendered();
+      expect(field().value).toBe(moved ? 'theirs' : 'newer');
+      expect(posts.filter((post) => post.url.endsWith('/card-draft')).map((post) => post.body['draft'])).toEqual(moved ? [] : [draft('newer')]);
+    } finally {
+      page.close();
+      vi.useRealTimers();
+    }
+  });
+
   it("never gives a kept draft to another card, even one with the same slugs, and forgets it once its card is answered", async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     let { page, source } = start();
@@ -1393,6 +1457,31 @@ describe('the page in use', () => {
       expect(sent()).toEqual(['on its way', 1]);
     });
 
+    it('keeps the text through a refusal that the page did not show the session, as after a reconnect', async () => {
+      const { release } = await typing();
+
+      answers['/card-draft']!.status = 403;
+      answers['/card-draft']!.body = { error: 'Not shown.', code: 'out-of-scope' };
+      await vi.advanceTimersByTimeAsync(COMMENT_SETTLE_MS);
+      await release();
+      expect(root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!.value).toBe('on its way');
+      expect(JSON.stringify(localStorage)).toContain('on its way');
+    });
+
+    it('sends text typed after coming back at once on leaving again, while the first is still on its way', async () => {
+      await typing();
+      await click('#list [data-work-item="2"]');
+      await click('#list [data-work-item="1"]');
+
+      const field = root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
+
+      field.value = 'typed again';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      await rendered();
+      await click('#list [data-work-item="3"]');
+      expect(sent()).toEqual(['on its way', 'typed again']);
+    });
+
     it('opens the work item once the text gets no answer, and keeps the text on this device', async () => {
       await typing();
       await click('#list [data-work-item="2"]');
@@ -1422,7 +1511,9 @@ describe('the page in use', () => {
       expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => [post.body['workItemId'], post.body['sessionId']])).toEqual([[3, questionSession]]);
       expect(scrolled).toEqual([]);
 
-      await hello(source, { groups: rows, scope: { ...scope, workItemId: 3, scopeGen: 9, sessionId: id, ...(questionSession === undefined ? {} : { earlier: true }), workItem: { ...scope.workItem!, id: 3 } }, sessions: [session({ id })], items: [reply('r9', 2, { opening })], questions: { sessionId: id, open: 1, oldest: 'reply:r9', drafts: {} } });
+      const target = { ...scope, workItemId: 3, scopeGen: 9, sessionId: id, ...(questionSession === undefined ? {} : { earlier: true }), workItem: { ...scope.workItem!, id: 3 } };
+
+      await hello(source, { groups: rows, scope: target, sessions: [session({ id })], items: [reply('r9', 2, { opening })], questions: { sessionId: id, open: 1, oldest: 'reply:r9', drafts: {} } });
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
       expect(scrolled).toEqual(['reply:r9']);
@@ -1549,7 +1640,7 @@ describe('the page in use', () => {
     }
   });
 
-  it('waits for a draft already on its way and for Other text typed while it waits before it shows an earlier session', async () => {
+  it('opens an earlier session at once and asks the server for it only after a draft already on its way', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { page, source } = start();
     let release = () => {};
@@ -1579,16 +1670,14 @@ describe('the page in use', () => {
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
       expect(names()).toEqual([]);
-      // Typed while the choice waits: it goes too, before the select.
-      await type('typed meanwhile');
-      answers['/card-draft'] = { status: 200, body: { done: true } };
+      // The session chosen is named and opening at once, the card gone with its conversation.
+      expect([root.querySelector('button.picker .title')?.textContent, root.querySelector('#panel .opening') !== null, root.querySelector('.question-card')]).toEqual(['Task session s1', true, null]);
       release();
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
-      expect(names()).toEqual(['card-draft', 'select']);
-      expect((posts.find((post) => post.url.endsWith('/card-draft'))!.body['draft'] as { picks: Record<string, { other: string }> }).picks['port-choice']!.other).toBe('typed meanwhile');
+      expect(names()).toEqual(['select']);
       expect(posts.at(-1)!.body).toMatchObject({ workItemId: 1, sessionId: 's1' });
     } finally {
       release();

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import { Store } from '../store.js';
 import { selection as selectionSlice } from '../selection.js';
 import type { Target } from '../selection.js';
+import { scope } from '../../test/pageFixtures.js';
 import { OTHER, pageKey } from '../../test/pageKeys.js';
 
 describe('the selection across environments', () => {
@@ -62,7 +64,7 @@ describe('the selection across environments', () => {
     selection.ask();
     sent[0]!(200);
     await vi.waitFor(() => expect(answered).toEqual(['taken']));
-    selection.hello(1);
+    selection.hello(scope);
 
     // The row shown, chosen again, needs no select.
     selection.choose(shown, false);
@@ -101,7 +103,7 @@ describe('the selection across environments', () => {
     selection.ask();
     sent[0]!(200);
     await vi.waitFor(() => expect(answered).toEqual(['taken']));
-    selection.hello(1);
+    selection.hello(scope);
 
     // The stream closed before the answer: the conversation stays for the next stream, which selects it again.
     newStream('k2');
@@ -121,7 +123,7 @@ describe('the selection across environments', () => {
     // A later stream asks again, the failed open waiting for it; the server sends its hello before the select's answer, which opens it.
     newStream('k4');
     expect(selection.placeholder()).toEqual({ workItemId: 1, error: null });
-    selection.hello(1);
+    selection.hello(scope);
     expect(selection.placeholder()).toBeNull();
     sent[3]!(200);
     await vi.waitFor(() => expect(answered).toEqual(['taken', 'refused', 'lost', 'taken']));
@@ -135,5 +137,99 @@ describe('the selection across environments', () => {
     sent[4]!(403);
     await vi.waitFor(() => expect(answered).toEqual(['taken', 'refused', 'lost', 'taken', 'lost']));
     expect(selection.placeholder()).toEqual({ workItemId: 1, error: 'The server did not answer.' });
+  });
+});
+
+describe('a session of the shown work item', () => {
+  const current: Target = { workItemId: 1, sessionId: null };
+  const first: Target = { workItemId: 1, sessionId: 's1' };
+  /** The page shows work item 1's current session `s`, and the server's answers and scopes come as the test gives them. */
+  const setup = async () => {
+    const sent: Array<{ target: Target; answer(status: number): void }> = [];
+    const answered: string[] = [];
+    let shown: ScopeView = scope;
+    const selection = selectionSlice(new Store(), {
+      key: () => pageKey('k'),
+      shown: () => ({ workItemId: 1, sessionId: shown.earlier === true ? shown.sessionId : null }),
+      kept: () => false,
+      saving: () => null,
+      send: (target) => new Promise((resolve) => sent.push({ target, answer: (status) => resolve({ status, error: status === 200 ? '' : 'No.' }) })),
+      answered: (_target, outcome) => void answered.push(outcome),
+    });
+    const hello = (sessionId: string): void => {
+      shown = sessionId === 's' ? scope : { ...scope, sessionId, earlier: true };
+      selection.hello(shown);
+    };
+
+    selection.choose(current, false);
+    selection.settle();
+
+    const answer = async (index: number, status: number): Promise<void> => {
+      sent[index]!.answer(status);
+      await vi.waitFor(() => expect(answered).toHaveLength(index + 1));
+    };
+    const choose = (target: Target): void => {
+      selection.chooseSession(target);
+      selection.settle();
+    };
+
+    return { selection, sent, answered, hello, answer, choose, targets: () => sent.map((one) => one.target.sessionId) };
+  };
+
+  it('opens until its own hello, whether that comes before the answer or after it, and through a hello of another session', async () => {
+    for (const helloFirst of [true, false]) {
+      const { selection, hello, answer, choose } = await setup();
+
+      expect(selection.sessionOpening()).toBeNull();
+      choose(first);
+      expect(selection.sessionOpening()).toEqual(first);
+      hello('s2');
+      expect(selection.sessionOpening()).toEqual(first);
+      if (!helloFirst) await answer(0, 200);
+      expect(selection.sessionOpening()).toEqual(first);
+      hello('s1');
+      expect([selection.sessionOpening(), selection.pending()]).toEqual([null, null]);
+      if (helloFirst) await answer(0, 200);
+      expect([selection.sessionOpening(), selection.pending(), selection.target()]).toEqual([null, null, first]);
+    }
+  });
+
+  it('takes a session named by its ID that is the current one', async () => {
+    const { selection, choose } = await setup();
+
+    choose({ workItemId: 1, sessionId: 's' });
+    selection.hello({ ...scope, sessionId: 's' });
+    expect(selection.sessionOpening()).toBeNull();
+  });
+
+  it('goes back to the session shown when it is refused', async () => {
+    const { selection, answered, answer, choose } = await setup();
+
+    choose(first);
+    await answer(0, 403);
+    expect([selection.sessionOpening(), selection.pending(), selection.target(), answered]).toEqual([null, null, current, ['refused']]);
+  });
+
+  it('ends at the session left and chosen again once the one replaced is refused, asking for nothing more', async () => {
+    const { selection, targets, answer, choose } = await setup();
+
+    choose(first);
+    choose(current);
+    await answer(0, 403);
+    expect([selection.sessionOpening(), selection.pending(), selection.target(), targets()]).toEqual([null, null, current, ['s1']]);
+  });
+
+  it.each([true, false])('asks again for the session left and chosen again once the one replaced gets no answer, its hello come before: %s', async (came) => {
+    const { selection, targets, hello, answer, choose } = await setup();
+
+    choose(first);
+    choose(current);
+    if (came) hello('s1');
+    await answer(0, 0);
+    expect(targets()).toEqual(['s1', null]);
+    expect(selection.sessionOpening()).toEqual(current);
+    hello('s');
+    await answer(1, 200);
+    expect([selection.sessionOpening(), selection.pending()]).toEqual([null, null]);
   });
 });

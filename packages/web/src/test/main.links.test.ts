@@ -560,15 +560,19 @@ describe('the page in use', () => {
     await flush();
 
     const pressed = one();
+    let release = (): void => {};
 
+    // The screen moves on, as the poll reads, before the first press is answered.
+    answers['/prompt-key'] = { status: 200, body: { done: true }, wait: new Promise<void>((done) => (release = done)) };
     answers['/prompt'] = { status: 200, body: { prompt: { ...prompt, id: 'p9' } } };
     await click('.prompt-card [data-prompt-key="1"]');
-    await flush();
-    await flush();
-    expect(one()).not.toBe(pressed);
+    expect(one().disabled).toBe(true);
+    await vi.waitFor(() => expect(one()).not.toBe(pressed), 3_000);
+    expect(one().disabled).toBe(false);
     await click('.prompt-card [data-prompt-key="1"]');
     await flush();
     expect(posts.filter((post) => post.url.endsWith('/prompt-key')).map((post) => post.body['prompt'])).toEqual(['p1', 'p9']);
+    release();
     page.close();
   });
 
@@ -670,6 +674,9 @@ describe('the page in use', () => {
     expect(root.querySelector('.composer[data-draft-kind="new-session"]')).toBeNull();
     expect(draftPosts()).toEqual([]);
     await click('#list [data-work-item="1"]');
+    await flush();
+    // The server shows it again, as it was last asked for the other.
+    await hello(source, { sessions: [session({ harness: 'claude' })] });
     await flush();
 
     // Sent: the server starts the session with the message and shows it; the draft goes and the work item's own draft comes back.

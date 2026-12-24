@@ -1043,7 +1043,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     { store, signal, now: () => deps.now(), panel },
     { session, connection: link, settings: settingsShown, list: listed, asked, console: { shows: consoles.available, open: consoles.open }, composer, cards, earlier, calls, documents, dictation: cardMic,
       // A message's sender: a session of the shown work item shows in place, another work item's is selected.
-      sessions: { open: (workItemId, sessionId) => void (session.get().scope?.workItemId === workItemId ? selecting.openSession(workItemId, sessionId) : selecting.select(workItemId, sessionId)) },
+      sessions: { open: (workItemId, sessionId) => selecting.openSession(workItemId, sessionId) },
       // The background row opens the session dropdown, where the subagents are.
       subagents: { conversation: subagentView.conversation, capable: subagentView.capable, openSessions: () => root.querySelector<HTMLButtonElement>('.header button.picker[aria-expanded="false"]')?.click() } },
   );

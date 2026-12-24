@@ -1593,6 +1593,9 @@ describe('the Console tab', () => {
 
     document.body.replaceChildren(root);
 
+    // The address asks for no work item, which would be its current session.
+    history.replaceState(null, '', '#');
+
     const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, loadConsole });
     const earlier = { ...scope, scopeGen: 4, sessionId: 's0', earlier: true };
 

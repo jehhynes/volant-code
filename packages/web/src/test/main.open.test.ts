@@ -119,6 +119,157 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it.each([true, false])('never shows a work item replaced by the one left, its select already on its way, its answer before the last hello: %s', async (answered) => {
+    const { page, source } = start();
+    const groups = [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])];
+    const other = { ...scope, workItemId: 3, title: 'Other work', scopeGen: 4, workItem: { ...scope.workItem!, workItemId: 3, title: 'Other work' } };
+    const view = () => [root.querySelector('#head .title')?.textContent, root.querySelector('#panel ol.timeline') !== null, root.querySelector('#panel .opening') !== null];
+    let release = (): void => {};
+
+    await hello(source, { groups });
+    answers['/select'] = { status: 200, body: { scopeGen: 4 }, wait: new Promise<void>((done) => (release = done)) };
+    await click('#list [data-work-item="3"]');
+    await vi.waitFor(() => expect(posts.some((post) => post.url.endsWith('/select'))).toBe(true));
+    await click('#list [data-work-item="1"]');
+    expect(view()).toEqual(['Fix it', false, true]);
+    await hello(source, { groups, scope: other });
+    expect(view()).toEqual(['Fix it', false, true]);
+    if (answered) {
+      release();
+      await vi.waitFor(() => expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId'])).toEqual([3, 1]));
+      await rendered();
+      expect(view()).toEqual(['Fix it', false, true]);
+    }
+    await hello(source, { groups, scope: { ...scope, scopeGen: 5 } });
+    expect(view()).toEqual(['Fix it', true, false]);
+    release();
+    page.close();
+  });
+
+  it('never shows the work item replaced when its answer came before its conversation', async () => {
+    const { page, source } = start();
+    const groups = [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])];
+    const other = { ...scope, workItemId: 3, title: 'Other work', scopeGen: 4, workItem: { ...scope.workItem!, workItemId: 3, title: 'Other work' } };
+    const view = () => [root.querySelector('#head .title')?.textContent, root.querySelector('#panel ol.timeline') !== null, root.querySelector('#panel .opening') !== null];
+    const answered = async () => {
+      await new Promise((done) => setTimeout(done, 20));
+      await rendered();
+    };
+
+    await hello(source, { groups });
+    await click('#list [data-work-item="3"]');
+    await answered();
+    await click('#list [data-work-item="1"]');
+    await answered();
+    await hello(source, { groups, scope: other });
+    expect(view()).toEqual(['Fix it', false, true]);
+    await hello(source, { groups, scope: { ...scope, scopeGen: 5 } });
+    expect(view()).toEqual(['Fix it', true, false]);
+    page.close();
+  });
+
+  it.each([
+    ['another work item', 3, undefined],
+    ['another session', 1, 's1'],
+  ])('keeps the placeholder of %s through its scope and then its answer, until its hello', async (_name, workItemId, sessionId) => {
+    const { page, source } = start();
+    const sessions = [{ sessionId: 's1', title: 'Earlier work', state: 'idle' as const, startedAt: 1_000, harness: 'claude', spans: [{ from: 1_000, to: 2_000 }] }];
+    const groups = [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])];
+    const target = { ...scope, workItemId, scopeGen: 4, ...(sessionId === undefined ? {} : { sessionId, earlier: true }), workItem: { ...scope.workItem!, workItemId, sessions } };
+    let release = (): void => {};
+
+    await hello(source, { groups, scope: { ...scope, workItem: { ...scope.workItem!, sessions } } });
+    answers['/select'] = { status: 200, body: { scopeGen: 4 }, wait: new Promise<void>((done) => (release = done)) };
+    if (sessionId === undefined) await click('#list [data-work-item="3"]');
+    else {
+      await click('button.picker');
+      await click('.session-row[data-session="s1"]');
+    }
+    await vi.waitFor(() => expect(posts.some((post) => post.url.endsWith('/select'))).toBe(true));
+    source.emit('scope', { scope: target });
+    await rendered();
+    release();
+    await new Promise((done) => setTimeout(done, 20));
+    await rendered();
+    expect([root.querySelector('#panel .opening') !== null, root.querySelector('#panel ol.timeline')]).toEqual([true, null]);
+    await hello(source, { groups, scope: target, sessions: [session({ id: target.sessionId })] });
+    expect(root.querySelector('#panel .opening')).toBeNull();
+    page.close();
+  });
+
+  describe('a session of the shown work item', () => {
+    const sessions = [{ sessionId: 's1', title: 'Earlier work', state: 'idle' as const, startedAt: 1_000, harness: 'claude', spans: [{ from: 1_000, to: 2_000 }] }];
+    const listed = { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Current work', sessionSpans: [{ from: 2_000 }], sessions } };
+    const shown = { ...listed, scopeGen: 4, sessionId: 's1', earlier: true };
+    const pick = async () => {
+      await click('button.picker');
+      await click('.session-row[data-session="s1"]');
+    };
+    /** The session the head names, and whether its conversation or the placeholder takes the pane. */
+    const view = () => [root.querySelector('button.picker .title')?.textContent, root.querySelector('#panel ol.timeline') !== null, root.querySelector('#panel .opening') !== null, root.classList.contains('item-opening')];
+
+    it('is named in the head at once with a placeholder for its conversation alone, until its own hello', async () => {
+      const width = window.innerWidth;
+
+      window.innerWidth = 1920;
+
+      const { page, source } = start();
+
+      try {
+        await hello(source, { scope: listed });
+        answers['/select'] = { status: 200, body: { scopeGen: 4 }, wait: new Promise(() => {}) };
+
+        const kept = ['.header', '#detail .detail-head .tabs', '#detail .detail-body > *'].map((selector) => root.querySelector(selector));
+
+        expect(kept).not.toContain(null);
+        expect(view()).toEqual(['Current work', true, false, false]);
+        await pick();
+        expect(view()).toEqual(['Earlier work', false, true, true]);
+        expect(root.querySelector('button.picker .session-ring')?.getAttribute('aria-label') ?? 'Idle').toContain('Idle');
+        // The head, the tabs and the column beside the conversation are the same work item's, so they stay.
+        expect(['.header', '#detail .detail-head .tabs', '#detail .detail-body > *'].map((selector) => root.querySelector(selector))).toEqual(kept);
+        // Its scope alone brings none of its conversation.
+        source.emit('scope', { scope: shown });
+        await rendered();
+        expect(view()).toEqual(['Earlier work', false, true, true]);
+        await hello(source, { scope: shown, sessions: [session({ id: 's1', earlier: 'resumes' })] });
+        expect(view()).toEqual(['Earlier work', true, false, false]);
+      } finally {
+        window.innerWidth = width;
+        page.close();
+      }
+    });
+
+    it('gives way to the session shown before when it is refused, with why in the toast', async () => {
+      const { page, source } = start();
+
+      await hello(source, { scope: listed });
+      answers['/select'] = { status: 403, body: { error: 'That session is gone.' } };
+      await pick();
+      await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('That session is gone.'));
+      await rendered();
+      expect(view()).toEqual(['Current work', true, false, false]);
+      page.close();
+    });
+
+    it('keeps opening through a new stream until that shows it', async () => {
+      const { page, source } = start();
+      let release = (): void => {};
+
+      await hello(source, { scope: listed });
+      answers['/select'] = { status: 200, body: { scopeGen: 4 }, wait: new Promise<void>((done) => (release = done)) };
+      await pick();
+      await hello(source, { key: 'pk2', scope: null, sessions: [], items: [] });
+      expect(view()).toEqual(['Earlier work', false, true, true]);
+      // The select on the stream before ends with it, and the new one is asked.
+      release();
+      await vi.waitFor(() => expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['sessionId'])).toEqual(['s1', 's1']));
+      await hello(source, { key: 'pk2', scope: { ...shown, key: 'pk2' }, sessions: [session({ id: 's1', earlier: 'resumes' })] });
+      expect(view()).toEqual(['Earlier work', true, false, false]);
+      page.close();
+    });
+  });
+
   it('opens the work item the route asked for at the start as a row click does, its refusal in its place', async () => {
     history.replaceState(null, '', '#w=3');
     answers['/select'] = { status: 409, body: { error: 'Its worktree is missing.' } };

@@ -173,4 +173,11 @@ describe('the selection commands', () => {
     expect([selection.wanted(), selection.pending(), selection.placeholder(), sent]).toEqual([1, 1, null, [{ workItemId: 1, sessionId: 's0' }]]);
     expect(done).toEqual(expect.arrayContaining(['endPool', 'leave', 'clear danger']));
   });
+
+  it("open another work item's session as that work item opens, under its own head", () => {
+    const { commands, selection, sent, entries } = setup();
+
+    commands.openSession(2, 's9');
+    expect([selection.placeholder(), sent, entries.at(-1)?.url]).toEqual([{ workItemId: 2, error: null }, [{ workItemId: 2, sessionId: 's9' }], '#w=2']);
+  });
 });

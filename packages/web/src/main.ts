@@ -54,7 +54,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     {
       store, link, listed, list, header: page.header, session, selecting, layout, choice, kinds: page.tabKinds, tabFit: page.tabFit, tabs, composer, holdTalk: page.holdTalk,
       stopping: page.stopping, pool: links.pool, cover: page.cover, links, layers: page.layers, consoles: page.consoles, seen: page.seen,
-      cards: page.cards, workTabs, browsing, connection, focus, opening: page.opening, openingActions: answers.opening,
+      cards: page.cards, workTabs, browsing, connection, focus, opening: page.opening, sessionOpening: selection.sessionOpening, openingActions: answers.opening,
       diagrams: page.diagrams, markdownLinks: page.markdownLinks, plugins: page.plugins, subagents: page.subagents,
     },
     { now: () => deps.now(), fetch: deps.fetch, frame: deps.frame, signal },
