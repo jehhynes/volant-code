@@ -8,6 +8,7 @@ import { h } from 'preact';
 import { act } from 'preact/test-utils';
 import { mount } from '../../shell/island.js';
 import { pageLayout } from '../../shell/pageLayout.js';
+import { SENDING_DELAY_MS } from '../../shell/readDelay.js';
 import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
 import { quietVoice } from '../pageVoice.js';
@@ -647,20 +648,33 @@ describe('the composer', () => {
   });
 
   it("shows Send as Stop while the session's turn runs and the box is empty, which interrupts the turn, and as Send again once the box holds text", async () => {
-    const { type, send, page, calls, pending, error } = start({ session: session({ state: 'running' }) }, { hold: /^interrupt$/ });
+    const { type, send, page, calls, pending, error, composer } = start({ session: session({ state: 'running' }) }, { hold: /^interrupt$/ });
     const look = () => ({ label: send().getAttribute('aria-label'), tip: send().dataset['tip'], icon: send().querySelector('.codicon, .stop-square')!.className, disabled: send().disabled });
 
     expect(look()).toEqual({ label: 'Stop', tip: 'Stop', icon: 'stop-square', disabled: false });
     send().click();
     expect(pending.map((one) => [one.route, one.body])).toEqual([['interrupt', { scopeGen: 3, opId: 'op-1', sessionId: 's' }]]);
     // A second press while the first is on its way sends none.
-    expect(send().disabled).toBe(true);
+    const busy = () => [send().getAttribute('aria-busy'), send().disabled, send().querySelector('.stop-square') === null];
+
+    expect(busy()).toEqual(['true', false, true]);
     send().click();
     expect(pending).toHaveLength(1);
+    // The button waits for it whatever comes to the box or the session, so a second press sends nothing either.
+    composer.giveBack('1', 'returned', 'Why.');
+    page.show({ session: session({ state: 'idle' }) });
+    expect(busy()).toEqual(['true', false, true]);
+    send().click();
+    expect(calls).toHaveLength(1);
+    // Another session has a Stop of its own.
+    page.show({ session: session({ id: 's2', state: 'running' }) });
+    type('');
+    expect(busy()).toEqual([null, false, false]);
+    page.show({ session: session({ state: 'running' }) });
     pending[0]!.fail(409, 'No turn runs.');
     await flush();
     expect(error()).toBe('No turn runs.');
-    expect(send().disabled).toBe(false);
+    expect(busy()).toEqual([null, false, false]);
 
     // Text in the box makes it Send, which joins the turn as before.
     type('also check the docs');
@@ -1508,6 +1522,34 @@ describe('the box while a message is on its way', () => {
     pending.shift()!.answer(sendAnswer('m2'));
     await flush();
     expect([send().disabled, box.value]).toEqual([false, 'spoken']);
+  });
+
+  it.each([['taken', null], ['refused', 'The session ended.']])('says Sending… in the empty box from 1 second until a message is %s, only in its own work item', async (_name, refusal) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    onTestFinished(() => void vi.useRealTimers());
+
+    const { box, typeIn, key, pending, page } = start();
+    const settle = async () => {
+      for (let i = 0; i < 5; i++) await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
+    };
+
+    typeIn('first');
+    act(() => void key('Enter'));
+    act(() => void vi.advanceTimersByTime(SENDING_DELAY_MS - 1));
+    expect(box.placeholder).toBe('Message…');
+    act(() => void vi.advanceTimersByTime(1));
+    expect(box.placeholder).toBe('Sending…');
+    act(() => page.show({ scope: { ...scope, workItemId: 2, scopeGen: 4 }, session: session({ id: 's2' }) }));
+    act(() => void vi.advanceTimersByTime(SENDING_DELAY_MS));
+    expect(box.placeholder).toBe('Message…');
+    // Back in its work item, it says so at once.
+    act(() => page.show({ scope: { ...scope, scopeGen: 5 }, session: session() }));
+    expect(box.placeholder).toBe('Sending…');
+    if (refusal === null) pending.shift()!.answer(sendAnswer('m1'));
+    else pending.shift()!.fail(409, refusal);
+    await settle();
+    // A message the server took may wait in its queue: it is no longer sending.
+    expect(box.placeholder).toBe('Message…');
   });
 
   it('stays Send until the message is through, then turns into Stop', async () => {

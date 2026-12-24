@@ -10,6 +10,7 @@ import { ModelPicker } from '../models/modelPicker.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
+import { SENDING_DELAY_MS, useReadDelay } from '../shell/readDelay.js';
 import { AttachedFiles } from './attachments.js';
 import type { Attached } from './attachments.js';
 import { QuestionsChip } from './cardLinks.js';
@@ -47,6 +48,8 @@ export interface ComposerView {
   /** Dictated words that may still change; '' for none. */
   live: string;
   placeholder: string;
+  /** Whether the message on its way is from this box, whose placeholder says so once it takes long; null with none. */
+  sending: boolean | null;
   disabled: boolean;
   /** While a draft of another kind is on its way or got no answer. */
   readOnly: boolean;
@@ -56,6 +59,8 @@ export interface ComposerView {
   send: boolean;
   /** Send shows as Stop: the box is empty while the session's turn runs, which Stop interrupts. */
   stop: boolean;
+  /** A Stop is on its way: its spinner stays, whatever the box takes meanwhile, until it settles. */
+  stopping: boolean;
   /** Where a reply goes, after the paper clip: the shown work item's environment and project; null for a draft and while it would name nothing. */
   place: PlaceView | null;
   /** The model chip: the running session's, or a draft's (`DraftKindSpec.model`); null for none. */
@@ -153,6 +158,7 @@ function Box({ view }: { view: ComposerView }) {
   const actions = ComposerActionsContext.use();
   const mirror = useRef<HTMLDivElement>(null);
   const options = view.menu !== null && view.menu.list.items.length > 0;
+  const sending = useReadDelay(view.sending !== null, null, SENDING_DELAY_MS) && view.sending === true;
 
   useLiveWords(view.box, mirror, view.live, size);
 
@@ -167,7 +173,7 @@ function Box({ view }: { view: ComposerView }) {
         aria-autocomplete="list"
         aria-controls="composer-list"
         aria-activedescendant={options ? composerOptionId(view.menu!.active) : undefined}
-        placeholder={view.placeholder}
+        placeholder={sending ? 'Sending…' : view.placeholder}
         disabled={view.disabled}
         readOnly={view.readOnly}
         value={view.text}
@@ -261,11 +267,12 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
               type="button"
               data-tip={view.stop ? 'Stop' : (view.button?.title ?? view.sendLabel ?? 'Send (Enter)')}
               aria-label={view.stop ? 'Stop' : (view.button?.label ?? view.sendLabel ?? 'Send')}
+              aria-busy={view.stopping ? 'true' : undefined}
               disabled={!view.send}
               onMouseDown={(event) => document.activeElement === view.box.current && event.preventDefault()}
               onClick={view.stop ? actions.stop : actions.send}
             >
-              {view.button === null || view.button.arrow === true ? view.stop ? <span class="stop-square" aria-hidden="true"></span> : <span class="codicon codicon-arrow-up"></span> : view.button.label}
+              {view.button === null || view.button.arrow === true ? view.stopping ? null : view.stop ? <span class="stop-square" aria-hidden="true"></span> : <span class="codicon codicon-arrow-up"></span> : view.button.label}
             </button>}
           </div>
         </div>

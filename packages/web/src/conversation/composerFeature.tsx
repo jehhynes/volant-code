@@ -518,8 +518,10 @@ export function composerFeature(
       ? (!takesDraftFiles() || shownDraftFiles().every(({ encoded }) => encoded !== null)) && kinds.ready(joinWords(text(), slice.get().live), showsDraftFiles() ? shownDraftFiles().length : 0)
       : !shownFiles().some((one) => one.path === null) &&
         (models.ahead()?.performs === true || (session.session()?.conversation === 'full' && (text().trim() !== '' || slice.get().live.trim() !== '' || shownFiles().length > 0))));
-  /** An interrupt is on its way: Stop takes no press until it settles. */
-  let interrupting = false;
+  /** The sessions an interrupt is on its way for, whose Stop takes no press until it settles. */
+  const interrupting = new Set<string>();
+  /** Whether the reply's session shown is being stopped. */
+  const stopping = (): boolean => other() === null && interrupting.has(session.session()?.id ?? '');
   /**
    * Whether Send is Stop: the reply's box holds no text, live words or files while the current session shown is in a turn, waiting on the
    * operator or running with no background work alone after it, and none of its messages is on its way. An earlier session still running is
@@ -540,15 +542,15 @@ export function composerFeature(
       shownFiles().length === 0
     );
   };
-  /** Stop: ends the turn of the session shown, keeping the session and its queued messages; a refusal shows as a toast. */
+  /** Stop: ends the turn of the session shown, keeping the session; its waiting messages come back to the box, and a refusal shows as a toast. */
   const stop = async (): Promise<void> => {
     const current = session.session();
 
-    if (current == null || interrupting || !connection.connected()) {
+    if (current == null || interrupting.has(current.id) || !connection.connected()) {
       return;
     }
 
-    interrupting = true;
+    interrupting.add(current.id);
     draw();
 
     try {
@@ -558,7 +560,7 @@ export function composerFeature(
         showToast(String(reply.failed.body['error'] ?? 'The session did not confirm the interrupt.'));
       }
     } finally {
-      interrupting = false;
+      interrupting.delete(current.id);
       draw();
     }
   };
@@ -629,11 +631,13 @@ export function composerFeature(
           text: off === null && !shut ? typed : '',
           live,
           placeholder: off ?? placeholder(full),
+          sending: going === null ? null : spec === null && full && going.from === shown(),
           disabled: !full || off !== null,
           readOnly: spec !== null && kinds.frozen(),
           attach: canAttach(),
-          send: stops() ? connection.connected() && !interrupting : canSend(),
-          stop: stops(),
+          send: stops() || stopping() ? connection.connected() : canSend(),
+          stop: stops() || stopping(),
+          stopping: stopping(),
           place: spec === null ? place() : null,
           model: spec === null ? models.chip() : (spec.model?.(draft!) ?? null),
           ahead: ahead === null ? null : { icon: ahead.icon, text: ahead.text, undo: ahead.undo, disabled: sending || models.busy() },
