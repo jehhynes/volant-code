@@ -100,7 +100,6 @@ export interface IframeBrowserDeps {
 export class IframeBrowser {
   #enabled = false;
   #generation = 0;
-  #checking = false;
   #requestedSites = '';
   #sites(): string { return JSON.stringify([...new Set(this.tabs.map((link) => new URL(link.url).host))].sort()); }
   #sync(): void {
@@ -159,8 +158,8 @@ export class IframeBrowser {
     else void this.deps.send({ type: 'iframe-disable' }).catch(() => undefined);
   }
   async renew(): Promise<void> {
-    if (!this.#enabled || this.#checking) return;
-    this.#checking = true;
+    if (!this.#enabled || this.deps.tabs.asking()) return;
+    this.deps.tabs.asks(true);
     const generation = this.#generation;
     const sites = this.#sites();
     const urls = this.tabs.map((link) => link.url);
@@ -170,7 +169,7 @@ export class IframeBrowser {
     } catch {
       /* Extension absent or reloading. */
     }
-    this.#checking = false;
+    this.deps.tabs.asks(false);
     if (generation !== this.#generation) {
       if (this.#enabled) void this.renew();
       return;

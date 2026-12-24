@@ -55,6 +55,8 @@ interface Links {
   /** Each work item's link tabs as left, for when it is followed again; the latest {@link LINK_SETS_KEPT}, oldest first. */
   readonly kept: ReadonlyMap<number, LinkSet>;
   readonly extension: Extension;
+  /** Whether the extension is being asked now, on Retry or by the page itself. */
+  readonly asking: boolean;
   /** Whether the extension embedded the link tabs when it last answered or closed a tab. */
   readonly embedded: boolean;
   /** Whether this browser's extension answered that it opens the page's links in its Volant Code tab group. */
@@ -106,6 +108,7 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     followed: NONE,
     kept: new Map(),
     extension: { ready: false, available: false, note: CONNECTING, reload: false },
+    asking: false,
     embedded: false,
     tabGroup: false,
     hostLaunch: false,
@@ -160,6 +163,8 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     note: (): string => slice.get().extension.note,
     /** Whether the Browser tab setting changed since the page loaded, which takes a reload. */
     reload: (): boolean => slice.get().extension.reload,
+    /** Whether the extension is being asked now. */
+    asking: (): boolean => slice.get().asking,
     /** Whether the extension embedded the link tabs when it last answered or closed a tab. */
     embedded: (): boolean => slice.get().embedded,
     /** Whether the extension opens the page's links in its Volant Code tab group. */
@@ -291,6 +296,8 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     newSites: (): void => update({ extension: answer({ ready: false }) }),
     /** A tab was closed: whether the extension embeds the link tabs is taken as it is now, after any new site rules were asked for. */
     closed: (): void => update({ embedded: slice.get().extension.ready }),
+    /** The extension is asked, or its answer or failure came. */
+    asks: (asking: boolean): void => update({ asking }),
     /** The extension answered: it embeds the tabs, or why not. */
     answered: (ok: boolean, note: string): void => update({ extension: answer({ ready: ok, available: ok, note }), embedded: ok }),
     /** The Browser tab setting changed since the page loaded. */

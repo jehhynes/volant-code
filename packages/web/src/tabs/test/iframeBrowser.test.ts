@@ -193,6 +193,37 @@ describe('embedded browser tabs', () => {
   });
 });
 
+describe("the Browser pane's Retry", () => {
+  it('is busy while the extension is asked, until it answers, refuses or cannot be reached, or the setting is off', async () => {
+    const r = await rig(null);
+    const retry = () => [...r.host.querySelectorAll('button')].find((button) => button.textContent === 'Retry')!;
+    const busy = (): string | null => (r.draw(row(), false), retry().getAttribute('aria-busy'));
+
+    expect(busy()).toBeNull();
+
+    for (const settle of ['refuses', 'fails', 'is turned off'] as const) {
+      let answer = (_: unknown): void => undefined;
+      let fail = (): void => undefined;
+
+      r.send.mockImplementationOnce(() => new Promise((done, failed) => { answer = done; fail = () => failed(new Error('gone')); }));
+      retry().click();
+      expect(busy()).toBe('true');
+      // Pressed again, it asks nothing more.
+      const asked = r.send.mock.calls.length;
+      retry().click();
+      expect(r.send.mock.calls).toHaveLength(asked);
+
+      if (settle === 'is turned off') r.browser.configure(false);
+      if (settle === 'fails') fail();
+      else answer({ ok: false, error: 'No.' });
+
+      await vi.waitFor(() => expect(busy()).toBeNull());
+    }
+
+    r.browser.dispose(); r.host.remove();
+  });
+});
+
 describe('the address bar', () => {
   const link = 'https://git.acme.example/acme/rocket/issues/18';
   const acme = (id = 18): PageRow => ({ workItemId: id, ticket: `gh ${id}`, sourceKind: 'github', url: `https://git.acme.example/acme/rocket/issues/${id}`, links: [{ label: 'Docs', url: 'https://docs.contoso.example/launch' }] }) as PageRow;

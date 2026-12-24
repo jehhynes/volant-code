@@ -14,7 +14,7 @@ import { copyText } from '../shell/clipboard.js';
 /** What the Browser pane reads and does: the website frame, the links slice's extension answers, and the commands its buttons run. */
 export interface BrowserPaneProps {
   iframe: Pick<IframeBrowser, 'ready' | 'hosted' | 'tabs' | 'selected' | 'follow' | 'slot' | 'renew' | 'go'>;
-  links: Pick<LinksSlice, 'note' | 'reload' | 'drawn' | 'location'>;
+  links: Pick<LinksSlice, 'note' | 'reload' | 'asking' | 'drawn' | 'location'>;
   /** The row whose link tabs show: the work item's, or a pool ticket's; and whether its review links show. */
   row: PageRow | null;
   review: boolean;
@@ -61,6 +61,7 @@ export function BrowserPane({ iframe, links, row, review, external, getExtension
           )}
           <button
             type="button"
+            aria-busy={links.asking() ? 'true' : undefined}
             onClick={(event) => {
               if (!links.reload()) return void iframe.renew();
 
