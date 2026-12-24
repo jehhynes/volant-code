@@ -33,9 +33,15 @@ async function wheel(html: string, held = false) {
     const frame = page.frames()[1]!;
 
     await frame.evaluate(() => {
+      document.addEventListener('mousemove', () => (document.documentElement.dataset['reached'] = ''));
       document.addEventListener('wheel', () => (document.documentElement.dataset['wheeled'] = ''), { passive: true });
     });
-    await page.mouse.move(300, 200);
+
+    // Just after it loads, input over the frame can still go to the page around it, and a wheel sent then is lost.
+    for (let y = 200; !(await frame.evaluate(() => 'reached' in document.documentElement.dataset)); y = y === 200 ? 201 : 200) {
+      await page.mouse.move(300, y);
+    }
+
     await page.mouse.wheel(0, 700);
     await frame.waitForSelector('html[data-wheeled]');
 
