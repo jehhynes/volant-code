@@ -9,28 +9,29 @@ description: Integrate a Volant Code task into main only when the operator expli
 
 1. Identify the main checkout and the task checkout with `git worktree list --porcelain`. Enter the task checkout before checking HEAD. Match the requested branch and commit to the task plan and handover. Require a clean linked worktree on the task branch with no operation in progress.
 2. Run `git fetch origin`. Stop before pushing if the main checkout is dirty, off `main` or has commits absent from `origin/main`. Report the files or commits involved.
-3. Check `git log --format="%H %ae %s" origin/main..HEAD` against `git config user.email` and check remote branches containing each commit with `git branch -r --contains <sha>`. If any commit to replay is published or belongs to another author, stop and ask how to integrate without rewriting it. If the branch already landed, check its [CI results](#ci-results) and resume the remaining steps.
+3. Check `git log --format="%H %ae %s" origin/main..HEAD` against `git config user.email` and check remote branches containing each commit with `git branch -r --contains <sha>`. If any commit to replay is published or belongs to another author, stop and ask how to integrate without rewriting it. If the branch already landed, resume the remaining steps, its [CI](#ci-results) included.
 
 ## Integrate and push
 
 1. From the task checkout, run `git -c sequence.editor=: rebase -i --autosquash origin/main` before any merge or push. Confirm that no fixup or amend subjects remain in the outgoing commits.
 2. If resolving conflicts changes accepted behavior, retest it, invoke `volant-review` on the changed behavior and obtain renewed operator acceptance before pushing. Repeat autosquash for any new fixups.
 3. Run `npm ci` when manifests or the lockfile changed. For executable work, run `npm run verify` on the integrated tree so its cache checks the tree, installed packages and runtime. Check the task plan and evidence. Repeat any required browser, extension, plugin, transcript or live checks whose inputs changed or results are missing. Correct failures with fixups and repeat integration.
-4. Record `git rev-parse HEAD` in the evidence and push with `git push origin HEAD:main`. If main advanced, fetch and repeat the checks and integration against its new tip. Never force-push main. Report other failures and keep the worktree.
-5. Watch the pushed commit’s CI per [Verification](../../../AGENTS.md#verification). Apply the [macOS runner exception](#ci-results) before deciding whether repairs are needed. Keep the worktree through any repairs. Commit corrections to published work separately and check each new push.
+4. Record the verified base (`git merge-base origin/main HEAD`) and head (`git rev-parse HEAD`) in the evidence and push with `git push origin HEAD:main`. Never force-push main. Report other failures and keep the worktree. If main advanced, fetch and rebase again:
+   - Push without another full run when the rebase has no conflicts and `git log --no-renames --name-only --format= <verified base>..origin/main` lists none of the files in `git diff --no-renames --name-only <verified base> <verified head>`. CI covers the combination.
+   - Otherwise repeat the checks and record the new base and head.
+   - After another refused push, compare again from the recorded base.
+5. Once the push lands, record the shipped commit (`git rev-parse HEAD`), which a rebase after the checks makes another than the verified head. Start watching its [CI](#ci-results) in the background from the main checkout, so that the watches do not hold the worktree, and go on without waiting for them.
 
 ## CI results
 
-Wait for the run to finish. If a macOS job was skipped or canceled, inspect the annotations with `gh run view <id>` and the job steps with `gh run view <id> --json jobs`.
+Each push starts two runs, Tests and macOS. Watch both until they end, even if the install or the cleanup fails. A macOS run that ended `cancelled` had no runner for some jobs, which its warnings name: report which checks did not run. A run that ended `failure` is a defect. After a rerun, read the job results too, since GitHub can end a rerun `cancelled` although a job failed.
 
-Ignore a skipped or canceled macOS job only when no steps ran and GitHub confirms it could not assign a hosted runner. A queue delay warning alone is insufficient. If every other required job passed, continue shipping even if GitHub marked the run failed. Report which macOS checks did not run.
-
-Fix any other failure on `main` before other work.
+The session that pushed fixes it: check that no later commit on `main` already does, then make the fix as a new commit in a new worktree (`volant-init-worktree`) and ship it the same way. Report the work as done only when both runs have ended and no failure is left.
 
 ## Update the main checkout
 
 1. Fetch again and confirm the shipped commit is in `origin/main`. Recheck that the main checkout is clean on `main` with no local commits ahead of the remote.
-2. In the main checkout, record the old HEAD and run `git merge --ff-only origin/main`. If HEAD advanced beyond the shipment, check [CI results](#ci-results) for that exact revision before installing.
+2. In the main checkout, run `git merge --ff-only origin/main`.
 3. For executable changes to the server or packages it carries, read `git config --local --get volant.installAfterShip` in the main checkout. The preference applies to this clone and its linked worktrees.
 
 | Result | Action |
@@ -46,13 +47,15 @@ Fix any other failure on `main` before other work.
 
 Use the first answer for this build only. Save the second choice with `git config --local volant.installAfterShip <true|false|ask>`. If the operator declines to save a preference, leave it unset.
 
-When installing, confirm the main checkout is still clean at the verified revision. Run `npm ci` if dependencies are missing, changed or of unknown freshness. Run `npm run install-local` there and wait for success before cleanup.
+When installing, run `npm ci` in the main checkout if dependencies are missing, changed or of unknown freshness, then `npm run install-local`, and wait for it. Exit code 4 means installed, with the server restarting once it is quiet. On any other failure, report the error and keep the worktree.
 
 ## Clean up merged work
 
+Clean up without waiting for CI, and keep the CI watches running.
+
 1. [Free the worktree](#free-the-worktree) and confirm it is clean and its tip is an ancestor of local `main`. Inspect ignored files, including `node_modules`, for any work that would be lost.
 2. Copy the task's `.wip/<key>/` evidence to the main checkout's `.wip/shipped/<key>/` and verify the copy. Exclude credentials and disposable runtime data. Stop if the destination exists, unrelated work would be lost or any step fails.
-3. From the main checkout, delete the task's `node_modules` as [Free the worktree](#free-the-worktree) step 4 says and run `git worktree remove <task-path>`. Whatever Git's exit, handle a remaining folder as that section's step 5 says. Once Git no longer lists the worktree, run `git branch -d <task-branch>`. Report the shipped commits, CI, installation result, archive path and cleanup status.
+3. From the main checkout, delete the task's `node_modules` as [Free the worktree](#free-the-worktree) step 4 says and run `git worktree remove <task-path>`. Whatever Git's exit, handle a remaining folder as that section's step 5 says. Once Git no longer lists the worktree, run `git branch -d <task-branch>`. Report the shipped commits, installation result, CI so far, archive path and cleanup status.
 
 ## Free the worktree
 
