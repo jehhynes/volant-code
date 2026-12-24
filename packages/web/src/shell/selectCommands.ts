@@ -1,6 +1,6 @@
-// Opening a work item, or one session of the shown work item, from the page. Each command sends the comments
-// still waiting, then takes its steps while the page still shows what it leaves, its places and tabs kept before the selection slice
-// (selection.ts) takes the choice, and draws.
+// Opening a work item, or one session of the shown work item, from the page. Each command starts sending the comments
+// still waiting and takes its steps in the same task, while the page still shows what it leaves, its places and tabs kept before the
+// selection slice (selection.ts) takes the choice, and draws.
 import type { WorkItemTabs } from './workItemTabs.js';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { HeldSessions } from '../console/heldSessions.js';
@@ -49,7 +49,7 @@ export interface SelectingPorts {
  * layout, whose phone list stays or gives way to the conversation; and the parts built after the commands.
  */
 export interface SelectingOwners {
-  readonly selection: Pick<SelectionSlice, 'next' | 'latest' | 'choose' | 'chooseSession' | 'ask' | 'settle' | 'wantedEnvironment'>;
+  readonly selection: Pick<SelectionSlice, 'choose' | 'chooseSession' | 'ask' | 'settle' | 'wantedEnvironment'>;
   readonly session: { scope(): ScopeView | null };
   readonly rowControl: Pick<RowControlSlice, 'take'>;
   readonly tabs: Pick<TabCommands, 'fold' | 'clearChoices'>;
@@ -61,30 +61,21 @@ export interface SelectingOwners {
 
 /** The selection's commands. */
 export function selectCommands({ history, toast, routeId }: SelectingPorts, { selection, session, rowControl, tabs, layout, cover, parts }: SelectingOwners) {
-  /**
-   * Sends each comment still waiting to its conversation before the page moves on, while the server still takes it from this page. True when no later
-   * choice came meanwhile, which wins over this one.
-   */
-  const leaveComments = (): boolean | Promise<boolean> => {
-    const mine = selection.next();
-
+  /** Starts sending each comment still waiting to its conversation, while the page still shows it; the select waits for the answers (selection.ts). */
+  const leaveCards = (): void => {
     parts().cardMic.finish();
-
-    const flushing = parts().interactions.leave();
-
+    void parts().interactions.leave();
     parts().cards.drop();
-
-    // Nothing waiting: the choice goes on at once, in the same task.
-    return flushing === null || flushing.then(() => selection.latest(mine));
   };
 
   const commands = {
     /**
      * Opens a work item. `sessionId` names an earlier session of it to show read-only; null shows its current session. `behind` selects it for a
      * row menu's control that acts in place: a phone's list and a drawer stay shown, and a refusal shows in the toast. `environment` is the
-     * address of the environment that holds it, null for the page's own; left out, the shown one's.
+     * address of the environment that holds it, null for the page's own; left out, the shown one's. False when
+     * the composer asks first whether to discard a message, which chooses nothing yet.
      */
-    async select(workItemId: number, sessionId: string | null = null, behind = false, environment?: string | null): Promise<void> {
+    select(workItemId: number, sessionId: string | null = null, behind = false, environment?: string | null): boolean {
       const at = environment === undefined ? selection.wantedEnvironment() : environment;
       // The work item shown is this one, in this environment.
       const same = session.scope()?.workItemId === workItemId && at === selection.wantedEnvironment();
@@ -94,14 +85,10 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       // waiting for this choice is dropped meanwhile, so a later opening of its work item never runs it unasked.
       if (!parts().composer.mayLeave(() => void commands.select(workItemId, sessionId, behind, environment))) {
         rowControl.take();
-        return;
+        return false;
       }
 
-      const left = leaveComments();
-
-      if (left !== true && !(await left)) {
-        return;
-      }
+      leaveCards();
 
       const { list, links, composer } = parts();
 
@@ -162,21 +149,18 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       selection.settle();
       // The row control's form closes last, since closing an open one draws the page.
       list.cancelDialog();
+      return true;
     },
     /**
      * Shows one session of the shown work item from its dropdown or the earlier session's note: an earlier one, or with null its current
      * one, through the same requests as `select`, keeping the tab, the artifact and the places shown.
      */
-    async openSession(workItemId: number, sessionId: string | null, chosen?: () => void): Promise<void> {
+    openSession(workItemId: number, sessionId: string | null, chosen?: () => void): void {
       if (!parts().composer.mayLeave(() => void commands.openSession(workItemId, sessionId, chosen))) {
         return;
       }
 
-      const left = leaveComments();
-
-      if (left !== true && !(await left)) {
-        return;
-      }
+      leaveCards();
 
       const { list, links, composer } = parts();
 

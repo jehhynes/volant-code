@@ -926,7 +926,7 @@ describe('the page in use', () => {
     }
   });
 
-  it('runs only the latest row-menu opening action after a card comment is sent from the phone list', async () => {
+  it('runs a row-menu opening action at once from the phone list while a card comment is still being sent', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
     try {
@@ -950,8 +950,7 @@ describe('the page in use', () => {
       await rendered();
       expect(root.classList.contains('listing')).toBe(true);
 
-      // The comment's send waits; Open report and then History from the row's menu open the work item on its History tab once it is sent, and
-      // the report, chosen first, never opens.
+      // The comment's send waits; History from the row's menu brings the work item forward on its History tab at once.
       answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>((done) => (release = done)) };
       const menu = async () => {
   act(() => void root.querySelector('.row[data-row="item:1"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true })));
@@ -959,21 +958,15 @@ describe('the page in use', () => {
 };
 
       await menu();
-      await click('.row-menu [data-action="row-report"]');
-      await menu();
       await click('.row-menu [data-action="row-history"]');
-      await vi.advanceTimersByTimeAsync(0);
-      await rendered();
+      const onHistory = () => [root.classList.contains('listing'), root.querySelector('.tabs [data-tab="history"]')?.getAttribute('aria-selected')];
+
+      expect(posts.some((post) => post.url.endsWith('/card-draft'))).toBe(true);
+      expect(onHistory()).toEqual([false, 'true']);
       release();
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
-      await vi.advanceTimersByTimeAsync(0);
-      await rendered();
-      expect(posts.some((post) => post.url.endsWith('/card-draft'))).toBe(true);
-      expect(root.classList.contains('listing')).toBe(false);
-      // The report's artifact never became the work item's tab.
-      expect(posts.filter((post) => post.url.endsWith('/page-tabs')).map((post) => (post.body as { tab: string }).tab)).not.toContain('artifact:chat/report.md');
-      expect(root.querySelector('.tabs [data-tab="history"]')?.getAttribute('aria-selected')).toBe('true');
+      expect(onHistory()).toEqual([false, 'true']);
       page.close();
     } finally {
       vi.useRealTimers();
@@ -1306,46 +1299,137 @@ describe('the page in use', () => {
     }
   });
 
-  it('waits for every Other text still on its way before it opens another work item', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const { page, source } = start();
-    try {
-      const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} };
-      await hello(source, { items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
-      await vi.advanceTimersByTimeAsync(0);
-      await rendered();
-      const type = async (text: string) => {
-        const field = root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
-        field.value = text;
-        field.dispatchEvent(new Event('input', { bubbles: true }));
-        await rendered();
-      };
-      let first = () => {};
-      let second = () => {};
-      answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>(done => first = done) };
-      await type('first');
-      await click('#list [data-work-item="2"]');
-      answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>(done => second = done) };
-      await type('second');
-      await click('#list [data-work-item="1"]');
-      first();
-      await vi.advanceTimersByTimeAsync(0);
+  describe('while Other text is on its way', () => {
+    const opening = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2';
+    const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} };
+    /** The work items' rows, a hello of work item 1 with an open card, and Other text typed in it whose send waits for `release`. */
+    const typing = async (status = 200) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+
+      const { page, source } = start();
+      const patch = { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' }), listRow(3, { title: 'Third', questions: 1, harness: { id: 'claude', live: true } })])], items: [reply('r1', 2, { opening })], questions };
+      let release = (): void => {};
+
+      onTestFinished(() => {
+        release();
+        page.close();
+      });
+      await hello(source, patch);
+      answers['/card-draft'] = { status, body: status === 200 ? { done: true } : { error: 'No.' }, wait: new Promise<void>((done) => (release = done)) };
+
+      const field = root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
+
+      field.value = 'on its way';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
       await rendered();
       posts = [];
+
+      return {
+        source,
+        patch,
+        release: async () => {
+          release();
+          await vi.advanceTimersByTimeAsync(0);
+          await rendered();
+        },
+      };
+    };
+    /** The posts that matter here, in order: each draft's text and each work item selected. */
+    const sent = () =>
+      posts.flatMap((post) => {
+        const path = post.url.split('/').at(-1);
+
+        return path === 'card-draft' ? [(post.body['draft'] as CardDraft).picks['port-choice']!.other] : path === 'select' ? [post.body['workItemId']] : [];
+      });
+    /** The row drawn selected, the head's title and whether the conversation's cards show. */
+    const shows = () => [root.querySelector('#list .row.selected')?.getAttribute('data-work-item'), root.querySelector('.header .title')?.textContent, root.querySelector('.question-card') !== null];
+
+    it('opens the work item chosen at once and asks the server for it only after the text', async () => {
+      const { release } = await typing();
+
       await click('#list [data-work-item="2"]');
+      expect(shows()).toEqual(['2', 'Side', false]);
+      expect(root.classList.contains('item-opening')).toBe(true);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await rendered();
+      expect(sent()).toEqual(['on its way']);
+      await release();
+      expect(sent()).toEqual(['on its way', 2]);
+    });
+
+    it('asks only for the last work item chosen', async () => {
+      const { release } = await typing();
+
+      await click('#list [data-work-item="2"]');
+      await click('#list [data-work-item="3"]');
+      expect(shows()).toEqual(['3', 'Third', false]);
+      await release();
+      expect(sent()).toEqual(['on its way', 3]);
+    });
+
+    it('shows the work item left again at once, its text kept, and asks for none', async () => {
+      const { release } = await typing();
+
+      await click('#list [data-work-item="2"]');
+      await click('#list [data-work-item="1"]');
+      expect(shows()).toEqual(['1', 'Fix it', true]);
+      expect(root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!.value).toBe('on its way');
+      await release();
+      expect(sent()).toEqual(['on its way']);
+      expect(shows()).toEqual(['1', 'Fix it', true]);
+    });
+
+    it('asks a stream that opens meanwhile only for the last work item chosen, after the text', async () => {
+      const { source, release } = await typing();
+
+      await click('#list [data-work-item="2"]');
+      source.emit('hello', { key: 'pk2', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: null });
+      await rendered();
+      expect(sent()).toEqual(['on its way']);
+      // The new stream shows nothing yet, so the work item left is asked for too, and the one replaced never is.
+      await click('#list [data-work-item="1"]');
+      expect(sent()).toEqual(['on its way']);
+      await release();
+      expect(sent()).toEqual(['on its way', 1]);
+    });
+
+    it('opens the work item once the text gets no answer, and keeps the text on this device', async () => {
+      await typing();
+      await click('#list [data-work-item="2"]');
+      await vi.advanceTimersByTimeAsync(20_000);
+      await rendered();
+      expect(sent()).toEqual(['on its way', 2]);
+      expect(JSON.stringify(localStorage)).toContain('on its way');
+    });
+
+    it.each([
+      ['its current session', undefined],
+      ['an earlier session', 's0'],
+    ])("goes to the card of a row's waiting questions in %s, however long the text took", async (_name, questionSession) => {
+      const scrolled: string[] = [];
+      const { source, patch, release } = await typing();
+      const id = questionSession ?? 's3';
+      const rows = [listGroup('progress', [listRow(1), listRow(3, { questions: 1, harness: { id: 'claude', live: true }, ...(questionSession === undefined ? {} : { questionSession }) })])];
+
+      HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+        scrolled.push(this.dataset['cardKey'] ?? '');
+      };
+      onTestFinished(() => void delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView);
+      await hello(source, { ...patch, groups: rows });
+      await click('#list [data-work-item="3"] .questions');
+      await vi.advanceTimersByTimeAsync(8_000);
+      await release();
+      expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => [post.body['workItemId'], post.body['sessionId']])).toEqual([[3, questionSession]]);
+      expect(scrolled).toEqual([]);
+
+      await hello(source, { groups: rows, scope: { ...scope, workItemId: 3, scopeGen: 9, sessionId: id, ...(questionSession === undefined ? {} : { earlier: true }), workItem: { ...scope.workItem!, id: 3 } }, sessions: [session({ id })], items: [reply('r9', 2, { opening })], questions: { sessionId: id, open: 1, oldest: 'reply:r9', drafts: {} } });
       await vi.advanceTimersByTimeAsync(0);
       await rendered();
-      expect(posts.filter(post => post.url.endsWith('/select'))).toEqual([]);
-      second();
-      await vi.advanceTimersByTimeAsync(0);
-      await rendered();
-    } finally {
-      page.close();
-      vi.useRealTimers();
-    }
+      expect(scrolled).toEqual(['reply:r9']);
+    });
   });
 
-  it("lets a phone's forward to another work item win over History chosen on the shown row's menu while Other text is on its way", async () => {
+  it("opens the work item a phone's forward goes to at once while Other text is on its way", async () => {
     const popped = () => new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
     const { page, source } = start();
     let release = () => {};
@@ -1378,10 +1462,8 @@ describe('the page in use', () => {
       history.forward();
       await pop;
       await rendered();
-      // While it waits, the list still shows: History from the shown work item's row menu opens behind it, choosing no work item.
-      act(() => void root.querySelector<HTMLElement>('#list .row[data-work-item="1"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
-      await rendered();
-      await click('.row-menu [data-action="row-history"]');
+      expect([root.classList.contains('listing'), root.classList.contains('item-opening'), location.hash]).toEqual([false, true, '#w=2']);
+      expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
       release();
       await flush();
       await flush();
@@ -1408,8 +1490,8 @@ describe('the page in use', () => {
       field.dispatchEvent(new Event('input', { bubbles: true }));
       await rendered();
       posts = [];
-      await click('#list [data-work-item="1"]');
       await click('#list [data-work-item="2"]');
+      await click('#list [data-work-item="1"]');
       await click('button.picker');
       await click('.session-row[data-session="s1"]');
       await vi.advanceTimersByTimeAsync(0);
@@ -1448,6 +1530,7 @@ describe('the page in use', () => {
       await rendered();
       posts = [];
       await click('#list [data-work-item="2"]');
+      await click('#list [data-work-item="1"]');
       await click('button.picker');
       await click('.session-row[data-session="s1"]');
       release();

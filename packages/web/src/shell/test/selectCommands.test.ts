@@ -22,6 +22,7 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
     key: () => pageKey('k'),
     shown: () => (shown?.workItemId == null ? null : { workItemId: shown.workItemId, sessionId: null }),
     kept: () => true,
+    saving: () => options.flushing ?? null,
     send: (target) => {
       sent.push(target);
       return new Promise(() => undefined);
@@ -77,10 +78,10 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
 };
 
 describe('the selection commands', () => {
-  it("keep the work item left's tabs before the selection takes another, and open it under its own head with the row control's form closed last", async () => {
+  it("keep the work item left's tabs before the selection takes another, and open it under its own head with the row control's form closed last", () => {
     const other = setup({ wide: true });
 
-    await other.commands.select(2);
+    other.commands.select(2);
     // The tabs kept are the work item left's.
     expect(other.done.filter((one) => one.startsWith('rememberTabs'))).toEqual(['rememberTabs 1']);
     expect([other.selection.wanted(), other.selection.placeholder(), other.sent]).toEqual([2, { workItemId: 2, error: null }, [{ workItemId: 2, sessionId: null }]]);
@@ -91,23 +92,23 @@ describe('the selection commands', () => {
     expect(other.entries).toEqual([{ how: 'replace', state: null, url: '#w=2' }]);
   });
 
-  it('show the shown work item under its own head, on its Agent tab again where the tabs fold', async () => {
+  it('show the shown work item under its own head, on its Agent tab again where the tabs fold', () => {
     const same = setup({ wanted: 3 });
 
-    await same.commands.select(1);
+    same.commands.select(1);
     expect([same.selection.wanted(), same.selection.placeholder()]).toEqual([1, null]);
     expect(same.done).toContain('fold');
 
     const wide = setup({ wanted: 3, wide: true });
 
-    await wide.commands.select(1);
+    wide.commands.select(1);
     expect(wide.done).not.toContain('fold');
   });
 
-  it("adds a phone's conversation as a history entry over the list's, and keeps a control's select behind the phone's list there", async () => {
+  it("adds a phone's conversation as a history entry over the list's, and keeps a control's select behind the phone's list there", () => {
     const phone = setup({ phone: true, list: true });
 
-    await phone.commands.select(2);
+    phone.commands.select(2);
     expect(phone.entries).toEqual([
       { how: 'replace', state: null, url: '#list' },
       { how: 'push', state: { volantConversation: true }, url: '#w=2' },
@@ -116,7 +117,7 @@ describe('the selection commands', () => {
 
     const behind = setup({ phone: true, list: true });
 
-    await behind.commands.select(2, null, true);
+    behind.commands.select(2, null, true);
     expect(behind.entries).toEqual([]);
     expect([behind.layout.listChosen(), behind.layout.listing(), behind.selection.wanted()]).toEqual([true, true, 2]);
     // In place: the drawer stays and the placeholder does not cover the list.
@@ -126,35 +127,34 @@ describe('the selection commands', () => {
     // A phone's list shown before any work item was asked for gives way the same way.
     const first = setup({ phone: true, wanted: null });
 
-    await first.commands.select(2);
+    first.commands.select(2);
     expect(first.entries.map((one) => one.how)).toEqual(['replace', 'push']);
   });
 
-  it('send the comments still waiting first, and leave the choice to a later one made meanwhile', async () => {
+  it('choose at once while the comments are on their way, and ask the server only then, for the last choice alone', async () => {
     let sent = (): void => undefined;
-    const flushing = new Promise<void>((resolve) => (sent = resolve));
-    const waited = setup({ flushing });
-    const first = waited.commands.select(2);
+    const waiting: { flushing: Promise<void> | null } = { flushing: null };
 
-    // Nothing moves while the comments are on their way.
-    await Promise.resolve();
-    expect([waited.selection.wanted(), waited.entries]).toEqual([1, []]);
+    waiting.flushing = new Promise<void>((resolve) => (sent = resolve)).then(() => void (waiting.flushing = null));
 
-    const later = waited.commands.select(3);
+    const waited = setup(waiting);
+
+    expect(waited.commands.select(2)).toBe(true);
+    expect([waited.selection.wanted(), waited.selection.placeholder(), waited.entries.at(-1)?.url]).toEqual([2, { workItemId: 2, error: null }, '#w=2']);
+    waited.commands.select(3);
+    expect(waited.done.filter((one) => one.startsWith('selected'))).toEqual(['selected 2', 'selected 3']);
+    expect(waited.sent).toEqual([]);
 
     sent();
-    await Promise.all([first, later]);
-    expect(waited.selection.wanted()).toBe(3);
-    expect(waited.entries).toEqual([{ how: 'replace', state: null, url: '#w=3' }]);
-    expect(waited.done.filter((one) => one.startsWith('selected'))).toEqual(['selected 3']);
+    await vi.waitFor(() => expect(waited.sent).toEqual([{ workItemId: 3, sessionId: null }]));
   });
 
-  it("wait while the composer asks whether to discard its draft's message, and make the choice once it is discarded", async () => {
+  it("wait while the composer asks whether to discard its draft's message, and make the choice once it is discarded", () => {
     const asks = { on: true, held: [] as Array<() => void> };
     const asked = setup({ asks });
 
-    await asked.commands.select(2);
-    await asked.commands.openSession(1, 's0');
+    expect(asked.commands.select(2)).toBe(false);
+    asked.commands.openSession(1, 's0');
     // A row's control waiting for the choice is dropped.
     expect([asked.selection.wanted(), asked.sent, asked.done]).toEqual([1, [], ['take']]);
     expect(asks.held).toHaveLength(2);
@@ -162,14 +162,14 @@ describe('the selection commands', () => {
     // Discard leaves the draft and makes the choice again, which goes now that nothing is asked.
     asks.on = false;
     asks.held[0]!();
-    await vi.waitFor(() => expect(asked.selection.wanted()).toBe(2));
+    expect(asked.selection.wanted()).toBe(2);
     expect(asked.done).toContain('leave');
   });
 
-  it('show a session of the shown work item under its head, keeping its tabs and places', async () => {
+  it('show a session of the shown work item under its head, keeping its tabs and places', () => {
     const { commands, selection, done, sent } = setup();
 
-    await commands.openSession(1, 's0');
+    commands.openSession(1, 's0');
     expect([selection.wanted(), selection.pending(), selection.placeholder(), sent]).toEqual([1, 1, null, [{ workItemId: 1, sessionId: 's0' }]]);
     expect(done).toEqual(expect.arrayContaining(['endPool', 'leave', 'clear danger']));
   });

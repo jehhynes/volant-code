@@ -4,7 +4,7 @@ import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
-import { FakeSource, listGroup, listRow, message, scope, serverAnswer, session } from './pageFixtures.js';
+import { FakeSource, listGroup, listRow, message, questionsOf, reply, scope, serverAnswer, session } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 /** Another environment this device added, with the ID it paired with. */
@@ -173,6 +173,33 @@ describe('a page that reaches two environments', () => {
     await shows(own, 'Desktop work');
     expect(box().value).toBe('For the desktop');
     expect(JSON.parse(localStorage.getItem('volant.drafts')!)).toEqual({ 'env-a/1': 'For the desktop', 'env-b/1': 'For the laptop' });
+    page.close();
+  });
+
+  it("opens another environment's work item at once, and asks for it there only once a card's text has reached the environment it was typed in", async () => {
+    const { page, own, laptop } = await start();
+    const shown = { ...scope, title: 'Desktop work', workItem: { ...scope.workItem, title: 'Desktop work' } };
+    const items = [reply('r1', 2, { opening: '1. Port? {#port}\n   - A) 1\n   - B) 2' })];
+    let release = (): void => {};
+
+    await hellos(own, laptop);
+    await click('#list .row[data-row="item:1"]');
+    act(() => own.emit('scope', { scope: shown }));
+    act(() => own.emit('hello', { key: 'k', scope: shown, sessions: [session()], items, questions: questionsOf(items), more: false, state: null, artifacts: [] }));
+    await rendered();
+    answer = (url) => (url.endsWith('/card-draft') ? new Promise((resolve) => (release = () => resolve({ status: 200, body: { done: true } }))) : undefined);
+
+    const field = root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
+
+    field.value = 'For the desktop';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    await rendered();
+    posts = [];
+    await click('#list .row[data-row="item:env-b/1"]');
+    expect(root.querySelector('.header .title')?.textContent).toBe('Laptop work');
+    expect([posted('/card-draft'), posted('/select')]).toEqual([['/v1/conversation/card-draft'], []]);
+    release();
+    await vi.waitFor(() => expect(posted('/select')).toEqual([`${LAPTOP}/v1/conversation/select`]));
     page.close();
   });
 

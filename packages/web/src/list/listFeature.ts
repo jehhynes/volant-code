@@ -80,7 +80,7 @@ export interface ListOwners {
   layout: Pick<PageLayoutSlice, 'listChosen' | 'workItemOpen' | 'pinned' | 'pin'>;
   /** The link tabs: a pool ticket shown in the work item's place, and a row's link opened in its tab. */
   links: Pick<Links, 'pool' | 'openRowLink'>;
-  selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean, environment?: string | null): Promise<void> };
+  selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean, environment?: string | null): boolean };
   /** The drafts a row's menu opens. */
   documents: Pick<Documents, 'artifacts' | 'openArtifact' | 'openFile'>;
   /** The work item opened last, whose `hello` brings its artifacts and kept tabs, after which Open report's draft opens. */
@@ -217,17 +217,9 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     // The environment that holds the row: its work item is the one shown only in the shown environment.
     const at = row.environment ?? null;
     if (row.workItemId === null || (row.workItemId === session.scope()?.workItemId && at === selection.wantedEnvironment() && (wanted === null || wanted === row.workItemId))) {
-      // The shown work item behind a phone's list comes forward for a control that shows it, which runs once select has drawn it, after any
-      // card comment it sends first, unless another choice came meanwhile. The list chosen now, not as last drawn: a forward to another work item
-      // waiting for a comment has chosen the conversation already, and a select here would win over it.
+      // The shown work item behind a phone's list comes forward for a control that shows it. The list chosen now, not as last drawn.
       if (opens && row.workItemId !== null && isPhone() && layout.listChosen()) {
-        const id = row.workItemId;
-        // select() takes the next token at once; a later select takes another.
-        const token = selection.choice() + 1;
-
-        void selecting.select(id, null, false, at).then(() => {
-          if (selection.latest(token) && selection.wanted() === id && selection.wantedEnvironment() === at && session.scope()?.workItemId === id) run();
-        });
+        if (selecting.select(row.workItemId, null, false, at)) run();
         return;
       }
       return run();
@@ -486,9 +478,9 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     questions: (key, workItemId) => {
       listFocus = key;
       const row = rowOf(key);
-      const background = row?.questionSession;
+      const background = row?.questionSession ?? null;
 
-      cards.forRow(workItemId, selecting.select(workItemId, background ?? null, false, row?.environment ?? null));
+      if (selecting.select(workItemId, background, false, row?.environment ?? null)) cards.forRow(workItemId, background);
     },
     // Where the page embeds links, the click shows the ticket (`pool.show`), and the row's menu opens with a right-click or the keyboard.
     poolRow: (key) => showPool(key),

@@ -36,13 +36,16 @@ interface Chip {
   readonly hidden: boolean;
 }
 
-/** A card wanted, until it shows or `until` passes; `pages` read to reach it, `reading` while one is read, `selected` once its work item is. */
+/**
+ * A card wanted in a work item's session, null for its current one, until it shows or `until` passes, which is set once that conversation has
+ * come; `pages` read to reach it, `reading` while one is read.
+ */
 interface Wanted {
   workItemId: number;
-  until: number;
+  sessionId: string | null;
+  until: number | null;
   pages: number;
   reading: boolean;
-  selected: boolean;
   card?: string;
 }
 
@@ -105,26 +108,28 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
   /** Shows a card a link or the chip found, giving it the focus; a card whose questions are all answered is not drawn, so its reply shows. */
   const reach = (key: string): void => show(() => cardPlace(key), () => cardNamed(key, '.question-card.qc'));
   /**
-   * Shows the card wanted: the oldest open card of the work item whose row's waiting questions were pressed, once its current session's questions
+   * Shows the card wanted: the oldest open card of the work item whose row's waiting questions were pressed, once its session's questions
    * have come, or the card a link goes to, reading earlier pages while the page does not hold its reply.
    */
   const showWanted = (): void => {
-    // Its selection has not finished, or an earlier page is being read, which refreshes the deadline when it comes.
-    if (wanted === null || !wanted.selected || wanted.reading) {
+    const state = session.get();
+    const scope = state.scope;
+
+    // Its conversation has not come yet, or an earlier page is being read, which refreshes the deadline when it comes.
+    if (wanted === null || wanted.reading || scope?.workItemId !== wanted.workItemId || (wanted.sessionId === null ? scope.earlier === true : scope.sessionId !== wanted.sessionId)) {
       return;
     }
+
+    wanted.until ??= Date.now() + CARD_WAIT_MS;
 
     if (Date.now() > wanted.until) {
       wanted = null;
       return;
     }
 
-    const state = session.get();
-    const scope = state.scope;
-    const current = scope?.workItemId === wanted.workItemId && scope.earlier !== true ? state.session : null;
-    const key = wanted.card ?? (current != null && state.questions?.sessionId === current.id ? state.questions.oldest : undefined);
+    const key = wanted.card ?? (state.session !== null && state.questions?.sessionId === state.session.id ? state.questions.oldest : undefined);
 
-    // Its current session, or its questions, have not come yet.
+    // Its questions have not come yet.
     if (key === undefined) {
       return;
     }
@@ -183,10 +188,10 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
   /** Shows a card a link goes to; one whose reply is older than the items the page holds is read back to, as a row's waiting questions are. */
   const goto = (key: string): void => {
     const state = session.get();
-    const workItemId = state.scope?.workItemId ?? null;
+    const scope = state.scope;
 
-    if (workItemId !== null && state.more && cardPlace(key) === null) {
-      wanted = { workItemId, card: key, until: Date.now() + CARD_WAIT_MS, pages: 0, reading: false, selected: true };
+    if (scope?.workItemId != null && state.more && cardPlace(key) === null) {
+      wanted = { workItemId: scope.workItemId, sessionId: scope.earlier === true ? scope.sessionId : null, card: key, until: null, pages: 0, reading: false };
       showWanted();
       return;
     }
@@ -262,16 +267,12 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
 
       if (shown !== null) bring(shown.find, shown.focus);
     },
-    /** A row's waiting questions were pressed: its work item's oldest open card shows within a few seconds of its conversation coming. */
-    forRow: (workItemId: number, selection: Promise<unknown>): void => {
-      const wanting: Wanted = { workItemId, until: Date.now() + CARD_WAIT_MS, pages: 0, reading: false, selected: false };
-
-      wanted = wanting;
-      void selection.then(() => {
-        wanting.selected = true;
-        wanting.until = Date.now() + CARD_WAIT_MS;
-        showWanted();
-      });
+    /**
+     * A row's waiting questions were pressed and its work item chosen, in the session they wait in, null for its current one: its oldest open card
+     * shows within a few seconds of that conversation coming, from the page's next draw (`Wanted`).
+     */
+    forRow: (workItemId: number, sessionId: string | null): void => {
+      wanted = { workItemId, sessionId, until: null, pages: 0, reading: false };
     },
     /** A new selection drops the card wanted. */
     drop: (): void => {

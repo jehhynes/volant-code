@@ -60,6 +60,11 @@ export interface SelectionDeps {
   shown(): Target | null;
   /** Whether the work item shown is kept from an earlier stream's key while this stream is live, so no new stream selects it again. */
   kept(): boolean;
+  /**
+   * The saves of the question cards' drafts not answered yet, once each comment still waiting is sent; null with none. The server takes a draft
+   * only from a page that shows its session, so the page moves on at once and its select waits.
+   */
+  saving(): Promise<unknown> | null;
   /** Sends `select` for the target, answering its status and the server's reason for a refusal. */
   send(target: Target): Promise<{ status: number; error: string }>;
   /** Runs after each answer for the current stream has changed the slice, before the next select is asked. */
@@ -84,7 +89,10 @@ export function selection(store: Store, deps: SelectionDeps) {
    * select it takes, so a select to an environment waits for the one before to answer, and one left behind cannot overtake a newer one.
    */
   const flying = new Map<string, Promise<unknown>>();
-  /** Asks the server for the target, unless it took it already or a select is on its way; the answer asks again for a target chosen meanwhile. */
+  /**
+   * Asks the server for the target, unless it took it already or a select is on its way; the answer asks again for a target chosen meanwhile.
+   * After a wait it asks for the target of that moment, so a choice replaced meanwhile is never sent.
+   */
   const ask = (): void => {
     const now = slice.get();
     const key = deps.key();
@@ -95,9 +103,10 @@ export function selection(store: Store, deps: SelectionDeps) {
     }
 
     const at = environmentOf(asked) ?? '';
-    const before = flying.get(at);
+    // What the page shows, asked for again on a new stream, leaves nothing: its comments still being typed wait for their pause.
+    const before = flying.get(at) ?? (same(deps.shown(), asked) ? null : deps.saving());
 
-    if (before !== undefined) {
+    if (before !== null) {
       void before.then(() => ask());
       return;
     }
@@ -175,38 +184,34 @@ export function selection(store: Store, deps: SelectionDeps) {
     subscribe: slice.subscribe,
 
     // ---- Operations ----
-    /** Takes the next choice's identity, before the page waits to send what the last work item still owes. */
-    next: (): number => {
-      update({ choice: slice.get().choice + 1 });
-      return slice.get().choice;
-    },
     /** Chooses a work item and session; with `placeholder` it opens under its own head (opening.tsx), else under the shown head. */
     choose: (target: Target, placeholder: boolean): void => {
       const now = slice.get();
 
       // Another environment's work item: nothing the page asked of the one it leaves counts for it.
       if (environmentOf(target) !== environmentOf(now.chosen?.target ?? null)) {
-        update({ chosen: { target, shows: { as: 'opening', error: null } }, bound: null, request: null, binding: now.binding + 1 });
+        update({ choice: now.choice + 1, chosen: { target, shows: { as: 'opening', error: null } }, bound: null, request: null, binding: now.binding + 1 });
         return;
       }
 
       update({
+        choice: now.choice + 1,
         chosen: { target, shows: placeholder ? { as: 'opening', error: null } : { as: 'under-head' } },
         // Asked again after its open failed.
         bound: now.bound?.workItemId === target.workItemId && !same(deps.shown(), target) ? null : now.bound,
       });
     },
     /** Chooses a session of the shown work item, under the shown head. */
-    chooseSession: (target: Target): void => update({ chosen: { target, shows: { as: 'under-head' } } }),
+    chooseSession: (target: Target): void => update({ choice: slice.get().choice + 1, chosen: { target, shows: { as: 'under-head' } } }),
     /**
      * Settles the choice: nothing is asked while the page shows what the server last took, or what it shows with nothing taken since; an answer
-     * whose scope has not come yet is corrected by asking again.
+     * whose scope has not come yet is corrected by asking again. A conversation kept from an earlier stream is asked for, as this one shows none yet.
      */
     settle: (): void => {
       const now = slice.get();
       const asked = target();
 
-      if (asked !== null && same(deps.shown(), asked) && now.request === null && (now.bound === null || same(now.bound, asked))) {
+      if (asked !== null && !deps.kept() && same(deps.shown(), asked) && now.request === null && (now.bound === null || same(now.bound, asked))) {
         // A choice of what the server shows needs no scope to show, so a later refusal of it reads as the shown one's.
         update({ bound: asked, ...(now.chosen?.shows.as === 'under-head' ? { chosen: { target: asked, shows: SHOWN } } : {}) });
       } else {

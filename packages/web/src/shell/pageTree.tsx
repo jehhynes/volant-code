@@ -108,7 +108,7 @@ export interface PageTreeOwners {
   readonly list: Pick<List, 'drawer' | 'views' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers' | 'showProjectBadges' | 'toggleProjectBadges'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
-  readonly selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean, environment?: string | null): Promise<void>; openSession(workItemId: number, sessionId: string | null): Promise<void> };
+  readonly selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean, environment?: string | null): boolean; openSession(workItemId: number, sessionId: string | null): void };
   readonly layout: Pick<PageLayoutSlice, 'wide' | 'listing' | 'workItemOpen' | 'maximized' | 'maximize'>;
   readonly choice: Pick<TabChoice, 'main' | 'side' | 'showHome'>;
   readonly kinds: readonly TabKind[];

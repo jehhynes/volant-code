@@ -15,6 +15,7 @@ describe('the selection across environments', () => {
       key: () => (shownEnvironment === null ? pageKey('k') : pageKey('k', OTHER)),
       shown: () => null,
       kept: () => true,
+      saving: () => null,
       send: (target) => new Promise((resolve) => sent.push({ target, answer: (status) => resolve({ status, error: status === 200 ? '' : 'No.' }) })),
       answered: (target, outcome) => void answered.push([target, outcome]),
     });
@@ -52,6 +53,7 @@ describe('the selection across environments', () => {
       key: () => key,
       shown: () => shown,
       kept: () => true,
+      saving: () => null,
       send: () => new Promise((resolve) => sent.push((status) => resolve({ status, error: status === 200 ? '' : 'Unknown work item 1.' }))),
       answered: (_target, outcome) => void answered.push(outcome),
     });
@@ -85,6 +87,7 @@ describe('the selection across environments', () => {
       key: () => key,
       shown: () => shown,
       kept: () => kept,
+      saving: () => null,
       send: () => new Promise((resolve) => sent.push((status) => resolve({ status, error: status === 200 ? '' : 'The server did not answer.' }))),
       answered: (_target, outcome) => void answered.push(outcome),
     });
