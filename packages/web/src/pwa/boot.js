@@ -8,6 +8,8 @@
       if (bars !== null) bars.setAttribute('media', scheme === 'light' ? 'all' : 'not all');
     }
   } catch (error) {}
+  // iOS applies :active, a pressed button's dim, only where the body listens for touches.
+  document.body.addEventListener('touchstart', function () {}, { passive: true });
   var boot = document.getElementById('boot');
   var timer = setTimeout(fail, 8000);
   function fail() {

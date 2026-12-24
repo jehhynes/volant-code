@@ -28,6 +28,15 @@ function page(scheme?: string) {
   return { doc, sheet, fail, sheets };
 }
 
+it("dims the start screen's own pressed buttons, before any stylesheet loads", () => {
+  expect(PAGE_ASSETS['index.html']!.body).toContain('#boot button:active, #incomplete button:active { opacity: 0.7; }');
+});
+
+it('listens for touches on the body, without which iOS applies no :active style', () => {
+  // The listener does nothing a test could see, so this reads the script.
+  expect(PAGE_ASSETS['index.html']!.body).toContain("document.body.addEventListener('touchstart', function () {}, { passive: true });");
+});
+
 describe('a stylesheet that fails to load', () => {
   it('is loaded once more in its place, ahead of the stylesheets after it, with nothing said', () => {
     const { doc, sheet, fail, sheets } = page();

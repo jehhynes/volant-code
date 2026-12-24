@@ -4,6 +4,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
+import { stylesheet } from '../../test/css.js';
 import { Menu, MenuButton, placeStripCard } from '../menu.js';
 
 describe('Menu', () => {
@@ -113,9 +114,17 @@ describe('MenuButton', () => {
     expect(PAGE_ASSETS['page.css']!.body).toContain(`:is(button, [role="button"])[aria-haspopup][aria-expanded="true"]:not(.menu-row) > .codicon-chevron-down::before { content: "${up}"; }`);
   });
 
-  it("draws no tap highlight on a menu button, a tab strip's cell button or the phone header's main control, whose press fill is inset", () => {
+  it("draws no tap highlight on a menu button, a tab strip's cell button or the phone header's main control, whose fill is inset", () => {
     const css = PAGE_ASSETS['page.css']!.body;
 
     expect(css).toContain(':is(button, [role="button"])[aria-haspopup], .tab:is(.tab-more-button, .panel-max), :where(html.phone) .header > button.row-main { -webkit-tap-highlight-color: transparent; }');
+  });
+
+  it('dims every pressed button with one rule, the only press style but the scrollbar and the Settings switch row', () => {
+    const pressed = [...stylesheet(PAGE_ASSETS['page.css']!.body).replace(/\/\*[^]*?\*\//g, '').matchAll(/[^{}]*:active[^{}]*\{[^{}]*\}/g)].map((rule) => rule[0].trim());
+
+    expect(pressed.filter((rule) => !/^(::-webkit-scrollbar-thumb|\.settings-switch-row):active/.test(rule))).toEqual([
+      ':is(button, [role="button"], a.menu-row, .mp-row, a.icon, a.dialog-button, a.conn-primary, .background-choose):active:not(:disabled, .disabled, [aria-disabled="true"], [aria-disabled="true"] *, .held, .cancel) { opacity: 0.7 !important; }',
+    ]);
   });
 });

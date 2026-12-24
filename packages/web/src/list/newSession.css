@@ -57,7 +57,6 @@
 .new-project-card { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); min-width: 0; min-height: var(--vc-target, var(--vc-choice-height)); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-container); background: var(--vc-composer-background); color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
   @media (hover: hover) { &:hover:not(:disabled) { border-color: var(--vc-selected); background: var(--vc-selected-background); } }
-  &:active:not(:disabled) { border-color: var(--vc-selected); background: var(--vc-selected-background); }
   &:disabled { opacity: 0.5; cursor: default; }
 }
 .new-project-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-medium); }

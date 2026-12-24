@@ -154,7 +154,7 @@ describe('the theme copy', () => {
         // Gray: no hue of its own, and visible on the surface without matching a label's weight.
         expect(Math.max(r!, g!, b!) - Math.min(r!, g!, b!), `${scheme} border on ${surface}`).toBeLessThanOrEqual(2);
         expect(contrast(border, surface), `${scheme} border on ${surface}`).toBeGreaterThan(1.5);
-        for (const [state, fill] of [['rest', surface], ['hover', get('--vc-button-secondary-hover')], ['pressed', get('--vc-selection')]] as const) {
+        for (const [state, fill] of [['rest', surface], ['hover', get('--vc-button-secondary-hover')]] as const) {
           expect(contrast(get('--vc-button-secondary-foreground'), fill, surface), `${scheme} label at ${state} on ${surface}`).toBeGreaterThanOrEqual(4.5);
         }
         expect(contrast(get('--vc-error'), get('--vc-error-background'), surface), `${scheme} danger label on ${surface}`).toBeGreaterThanOrEqual(4.5);
@@ -174,16 +174,15 @@ describe('the theme copy', () => {
         expect(rule[2]!.split(';').filter((one) => one.trim() !== '' && !one.trim().startsWith('--')), modifier).toEqual([]);
       }
     }
-    // A danger button turns red when hovered, focused or pressed: its border, its label and, but for focus, its fill.
+    // A danger button turns red when hovered or focused: its border, its label and, but for focus, its fill.
     const danger = (state: string) => /\{([^{}]*)\}/.exec(css.slice(css.indexOf(`:where(.danger):where(${state})`)))![1]!;
 
     expect(css).toMatch(/@media \(hover: hover\) \{\s*:where\(\.danger\):where\(:hover:not\(:disabled\)\)/);
-    for (const state of [':hover:not(:disabled)', ':focus-visible', ':active:not(:disabled)']) {
+    for (const state of [':hover:not(:disabled)', ':focus-visible']) {
       expect(danger(state), state).toContain('--vc-button-border: var(--vc-error);');
       expect(danger(state), state).toContain('--vc-button-secondary-foreground: var(--vc-error);');
     }
     expect(danger(':hover:not(:disabled)')).toContain('--vc-button-secondary-hover: var(--vc-error-background);');
-    expect(danger(':active:not(:disabled)')).toContain('--vc-button-secondary: var(--vc-error-background);');
   });
 
   it('keeps muted text readable on each translucent pane over a bright or a dark background image at the default Dim, in both schemes', () => {

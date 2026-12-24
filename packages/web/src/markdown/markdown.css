@@ -99,7 +99,6 @@
   &:has(> img:focus-visible) { outline: 2px solid var(--vc-focus); outline-offset: 2px;
     &::after { opacity: 1; }
   }
-  &:active { transform: scale(0.985); }
 }
 /* A document's picture outside a link opens the picture viewer, as a reply's thumbnail does. */
 .md-doc .picture.thumb:not(.broken) > img { cursor: zoom-in; }

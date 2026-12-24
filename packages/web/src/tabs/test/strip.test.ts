@@ -312,11 +312,11 @@ describe('the tab strip on a narrow screen', () => {
     expect(changes).not.toContain('.changes-bar > button[data-action="changes-wrap"]');
   });
 
-  it('keeps the strip background on a focused, pressed or open maximize and More button, filling only an inset round its icon', () => {
-    expect(css).toContain('.tab:is(.tab-more-button, .panel-max), .tab:is(.tab-more-button, .panel-max):is(:focus, :active) { background: transparent; }');
+  it('keeps the strip background on a focused or open maximize and More button, filling only an inset round its icon', () => {
+    expect(css).toContain('.tab:is(.tab-more-button, .panel-max), .tab:is(.tab-more-button, .panel-max):focus { background: transparent; }');
     expect(css).toContain('@media (hover: hover) { .tab:is(.tab-more-button, .panel-max):hover { background: transparent; } }');
     expect(css).toContain('@media (hover: hover) { .tab:is(.tab-more-button, .panel-max):hover::before { background: var(--vc-toolbar-hover); } }');
-    expect(css).toContain('.tab:is(.tab-more-button, .panel-max):is(:active, [aria-expanded="true"])::before { background: var(--vc-toolbar-hover); }');
+    expect(css).toContain('.tab:is(.tab-more-button, .panel-max)[aria-expanded="true"]::before { background: var(--vc-toolbar-hover); }');
     // The keyboard's focus shows as the outline every tab has.
     expect(css).toContain('.tab:focus-visible { outline: 1px solid var(--vc-focus);');
   });

@@ -339,9 +339,8 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 .icon-strip-button { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: var(--vc-radius-container); background: transparent; color: var(--vc-muted); cursor: pointer;
   & > .codicon { font-size: calc(var(--vc-font-size) * 24 / 13); line-height: 1; }
   @media (hover: hover) { &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); } }
-  &.empty { opacity: 0.45;
-    @media (hover: hover) { &:hover { opacity: 0.85; } }
-  }
+  &.empty > .codicon { opacity: 0.45; }
+  @media (hover: hover) { &.empty:hover > .codicon { opacity: 0.85; } }
   &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) var(--vc-tint), var(--vc-bar-background)); }
 }
 .icon-strip-badge { position: absolute; right: 3px; bottom: 3px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 16 / 13); text-align: center; pointer-events: none; background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 20 / 14), var(--vc-bar-background)); color: var(--vc-foreground);

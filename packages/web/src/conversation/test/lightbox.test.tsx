@@ -490,11 +490,10 @@ describe("a reply's thumbnails and lightbox, as styled", () => {
     expect(block('.reply .body .picture:not(.broken)')).toContain('background: var(--vc-code-block);');
   });
 
-  it('marks a thumbnail button with a zoom-in cursor, a hover border and shadow, a focus outline and a press', () => {
+  it('marks a thumbnail button with a zoom-in cursor, a hover border and shadow, a focus outline', () => {
     expect(block('.reply .body .picture.thumb:not(.broken)')).toContain('cursor: zoom-in;');
     expect(css).toMatch(/&:hover \{ border-color: var\(--vc-muted\); box-shadow: var\(--vc-shadow-popover\);/);
     expect(css).toMatch(/&:has\(> img:focus-visible\) \{ outline: 2px solid var\(--vc-focus\);/);
-    expect(css).toContain('&:active { transform: scale(0.985); }');
   });
 
   it("puts the lightbox at the dialogs' layer, darker on a phone, where it has no arrows", () => {

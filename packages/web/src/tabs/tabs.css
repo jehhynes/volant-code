@@ -89,17 +89,17 @@
   }
 }
 .tab.panel-max { flex: none; min-width: var(--vc-target, 0); max-width: none; justify-content: center; margin-left: auto; padding: 0 var(--vc-button-padding-x-compact); border-right: none; cursor: pointer; }
-/* More and the maximize button are no tabs but icon buttons in a tab's cell: the cell keeps the strip's color whether focused, pressed or open,
-   so it never looks chosen, and the icon takes an icon button's rounded fill inset in the cell while hovered, pressed or open (operator report
+/* More and the maximize button are no tabs but icon buttons in a tab's cell: the cell keeps the strip's color whether focused or open,
+   so it never looks chosen, and the icon takes an icon button's rounded fill inset in the cell while hovered or open (operator report
    2026-12-13), 24 px with a mouse and 34 px on touch, as a bar's controls are drawn (its tap highlight is off, shell.css). */
 .tab:is(.tab-more-button, .panel-max) { isolation: isolate;
-  &, &:is(:focus, :active) { background: transparent; }
+  &, &:focus { background: transparent; }
   @media (hover: hover) { &:hover { background: transparent; } }
   &::before { content: ''; position: absolute; z-index: -1; top: 50%; left: 50%; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); border-radius: var(--vc-radius-control); transform: translate(-50%, -50%);
     @media (hover: none), (pointer: coarse) { width: calc(var(--vc-space) * 8.5); height: calc(var(--vc-space) * 8.5); }
   }
   @media (hover: hover) { &:hover::before { background: var(--vc-toolbar-hover); } }
-  &:is(:active, [aria-expanded="true"]) { color: var(--vc-foreground);
+  &[aria-expanded="true"] { color: var(--vc-foreground);
     &::before { background: var(--vc-toolbar-hover); }
   }
 }

@@ -173,28 +173,29 @@ body:has([data-menu][data-open], .dialog-backdrop) .sash { pointer-events: none;
 @media (hover: hover) { button.icon:hover, a.icon:hover { background: var(--vc-toolbar-hover); } }
 /* A row's controls, kept together: beside the row's text while they fit, else wrapped below it as one group, never split. */
 .control-group { display: inline-flex; flex: none; align-items: center; gap: inherit; }
+/* Every button dims while pressed, over any opacity of its own, but for one that is unavailable and a mic held to talk, which stays lit. iOS
+   applies :active only with boot.js's touchstart listener. */
+:is(button, [role="button"], a.menu-row, .mp-row, a.icon, a.dialog-button, a.conn-primary, .background-choose):active:not(:disabled, .disabled, [aria-disabled="true"], [aria-disabled="true"] *, .held, .cancel) { opacity: 0.7 !important; }
 /* A touch draws no tap highlight on a button whose fill is inset in its target, since the browser paints that over the whole box: a menu button,
-   whose press takes the open fill (menu.css), a tab strip's More and maximize, whose fill is inset in the cell (tabs.css), and the phone
-   header's main control, a fill inside a 44 px target (header.css). Each one's press draws its own fill. */
+   a tab strip's More and maximize, whose fill is inset in the cell (tabs.css), and the phone header's main control, a fill inside a 44 px
+   target (header.css). */
 :is(button, [role="button"])[aria-haspopup], .tab:is(.tab-more-button, .panel-max), :where(html.phone) .header > button.row-main { -webkit-tap-highlight-color: transparent; }
 button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--vc-muted); padding: var(--vc-space); border-radius: var(--vc-radius-control); cursor: pointer; }
 /* Button classes (docs/product.md, Design rules): none is the quiet default, a gray outline; primary is the blue fill; emphasis the blue
-   outline; danger turns red on hover, focus or press; emphasis danger is red at rest; primary danger is the red fill. Each base rule reads
+   outline; danger turns red on hover or focus; emphasis danger is red at rest; primary danger is the red fill. Each base rule reads
    the variables, so these set only variables, at no specificity. A filled button's border takes its fill's color. */
 :where(.primary, .qc-primary, .row-main, .ended .console-reconnect) { --vc-button-border: var(--vc-button); }
-:where(button, label):where(:active:not(:disabled)) { --vc-button-secondary: var(--vc-selection); --vc-button-secondary-hover: var(--vc-selection); }
 :where(.emphasis) { --vc-button-border: var(--vc-button-emphasis-border); }
 :where(.danger):where(:focus-visible) { --vc-button-border: var(--vc-error); --vc-button-secondary-foreground: var(--vc-error); }
 @media (hover: hover) {
   :where(.danger):where(:hover:not(:disabled)) { --vc-button-border: var(--vc-error); --vc-button-secondary-foreground: var(--vc-error); --vc-button-secondary-hover: var(--vc-error-background); }
 }
-:where(.danger):where(:active:not(:disabled)) { --vc-button-border: var(--vc-error); --vc-button-secondary-foreground: var(--vc-error); --vc-button-secondary: var(--vc-error-background); --vc-button-secondary-hover: var(--vc-error-background); }
 :where(.emphasis.danger) { --vc-button-border: var(--vc-error); --vc-button-secondary-foreground: var(--vc-error); --vc-button-secondary-hover: var(--vc-error-background); }
 /* Several bases paint their hover fill without :not(:disabled). */
 :where(:disabled, .disabled) { --vc-button-secondary-hover: var(--vc-button-secondary); }
 /* A toggle that is on, the composer's mic's look: the selected tint and a 1 px ring in the selected color, an inset shadow, or the control's
    own border where it has one all round, so no toggle changes size. The first rule weighs as its heaviest selector, above each control's own
-   hover, focus and press rules, so an on toggle keeps its look while hovered or pressed; the Changes bar's hover and focus rules, as heavy,
+   hover and focus rules, so an on toggle keeps its look while hovered; the Changes bar's hover and focus rules, as heavy,
    skip an on toggle. */
 :is(:is(.harness-option, .console-key, .file-toggle button, .tree-pin, .diff-wrap, .changes-bar button.icon, .file-tools button.icon, button.search-toggle)[aria-pressed="true"], .tree-options-button.active) { color: var(--vc-foreground); background: var(--vc-selected-background); box-shadow: var(--toggle-ring, inset 0 0 0 1px var(--vc-selected)); }
 :is(.console-key[aria-pressed="true"], .tree-options-button.active) { --toggle-ring: none; border-color: var(--vc-selected); }
