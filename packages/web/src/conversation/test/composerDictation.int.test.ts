@@ -99,7 +99,8 @@ describe('dictation into a box as tall as it grows', () => {
   ])('keeps the newest words in view in %s, as phrases finish and as the page draws again', async (_name, host, width, mobile) => {
     const page = await open(width, 800, '', mobile);
 
-    await dictate(page, host, 16);
+    // Enough to scroll the widest box in the narrowest system font.
+    await dictate(page, host, 40);
 
     const steps = await page.evaluate(async (selector) => {
       const field = document.querySelector<HTMLElement>(`${selector}:has(button.mic)`)!;
