@@ -135,15 +135,13 @@ describe("the question card's mic", () => {
     expect(live()!.hidden).toBe(true);
     expect(keptComments()).toEqual({ 'port-choice': 'only for new sources and the ones I edit' });
 
-    // Words heard next join after a space; the field stays editable, and the server hears the comment once it settles.
+    // Words heard next join after a space; typing goes on after them and turns the mic off, and the server hears the comment once it settles.
     await heard((recognition) => recognition.hear(['and the ones I edit', true], ['too', true]));
     await type(`${field().value}, maybe`);
     await vi.advanceTimersByTimeAsync(COMMENT_SETTLE_MS);
     await rendered();
     expect(drafts().at(-1)).toEqual({ step: 'port-choice', picks: { 'port-choice': { letters: [], other: 'only for new sources and the ones I edit too, maybe' } } });
-
-    await click('.question-card button.mic');
-    expect(FakeDictation.last!.stopped).toBe(true);
+    expect(FakeDictation.last!.aborted).toBe(true);
     expect(cardMic()!.getAttribute('aria-pressed')).toBe('false');
     expect(posts.some((post) => post.url.endsWith('/send'))).toBe(false);
   });

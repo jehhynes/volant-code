@@ -1107,9 +1107,9 @@ describe("the composer's sends", () => {
     const { host, box, typeIn, key, sends, pending, composer, page, close } = start();
     const mic = () => host.querySelector<HTMLElement>('button.mic')!;
 
+    typeIn('Also,');
     mic().click();
     FakeDictation.last!.listen();
-    typeIn('Also,');
     FakeDictation.last!.hear(['fix it', true]);
     expect(box.value).toBe('Also, fix it');
     key('Enter');
@@ -1181,9 +1181,9 @@ describe("the composer's sends", () => {
     const { host, box, typeIn, key, send, sends, pending, mic, error, close } = start();
     const live = () => host.querySelector<HTMLElement>('.live-words')!;
 
+    typeIn('Please');
     mic()!.click();
     FakeDictation.last!.listen();
-    typeIn('Please');
     FakeDictation.last!.hear(['fix the', true], ['login', false]);
     expect([send().disabled, send().dataset['tip'], send().getAttribute('aria-label')]).toEqual([false, 'Send (Enter)', 'Send']);
 
@@ -1694,8 +1694,8 @@ describe('the composer list', () => {
     expect(menu().hidden).toBe(true);
 
     // Dictated words change the text the answer was for.
-    mic()!.click();
     typeIn('/co');
+    mic()!.click();
     FakeDictation.last!.hear(['now', true]);
     expect(box.value).toBe('/co now');
     pending.shift()!.answer(commands.value);
@@ -1707,6 +1707,7 @@ describe('the composer list', () => {
     pending.shift()!.answer(commands.value);
     await flush();
     expect(menu().hidden).toBe(false);
+    mic()!.click();
     FakeDictation.last!.hear(['more', true]);
     expect(menu().hidden).toBe(true);
     expect(box.value).toBe('/co more');

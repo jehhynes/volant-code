@@ -54,7 +54,7 @@ export interface TimelineOwners {
   /** Reads a chapter's tool calls as its calls line opens. */
   readonly calls: Pick<ToolCalls, 'read'>;
   readonly documents: Pick<Documents, 'openArtifact' | 'artifacts'>;
-  readonly dictation: Pick<CardDictation, 'view' | 'start' | 'stop'>;
+  readonly dictation: Pick<CardDictation, 'view' | 'start' | 'stop' | 'typeOver'>;
   /** Shows a session of a work item, as a message from it names it. */
   readonly sessions: { open(workItemId: number, sessionId: string): void };
   /** The subagent shown in its session's place, read-only (subagents.ts), and opening the session dropdown. */
@@ -123,6 +123,7 @@ export function timelineView(
     ...asked.cards,
     dictate: (key, slug) => dictation.start(key, slug),
     stopDictation: (key, slug) => dictation.stop(key, slug),
+    typeOver: (key, slug) => dictation.typeOver(key, slug),
     gotoCard: (key) => cards.goto(key),
     gotoMessage: (id) => cards.gotoMessage(id),
   };

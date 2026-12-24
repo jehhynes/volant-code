@@ -88,6 +88,8 @@ export interface ComposerView {
 export interface ComposerActions {
   /** The box's text changed by typing, a paste or an input method. */
   input(box: HTMLTextAreaElement): void;
+  /** Typing, a paste or a deletion is about to change the box's text. */
+  beforeInput(): void;
   key(event: KeyboardEvent, box: HTMLTextAreaElement): void;
   paste(event: ClipboardEvent): void;
   /** An option of the list chosen with the pointer. */
@@ -178,6 +180,7 @@ function Box({ view }: { view: ComposerView }) {
         disabled={view.disabled}
         readOnly={view.readOnly}
         value={view.text}
+        onBeforeInput={actions.beforeInput}
         onInput={(event) => actions.input(event.currentTarget)}
         onKeyDown={(event) => actions.key(event, event.currentTarget)}
         onPaste={(event) => actions.paste(event)}

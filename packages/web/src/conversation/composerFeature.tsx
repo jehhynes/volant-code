@@ -805,7 +805,7 @@ export function composerFeature(
    * Dictation stops, and the words still being heard join the box as they are, so they go with what is sent and stay in the box if it is not
    * sent; words heard after the send are not part of it. A hold whose dictation the browser already ended is told the box was sent, too.
    */
-  const finishForSend = (): void => {
+  const finishWords = (): void => {
     const hold = holding;
 
     dictation.finish();
@@ -814,6 +814,13 @@ export function composerFeature(
       holding = null;
       hold.ended('stopped');
     }
+  };
+  /**
+   * Typing takes over from the mic: dictation and a hold's press end, the words still being heard joining the box. One already stopped, as by a
+   * Send, still gives its last words.
+   */
+  const typeOver = (): void => {
+    if (slice.get().dictation !== 'off' || !dictation.running) finishWords();
   };
   /**
    * A message starts on its way, and Send waits for its answer. One that leaves the box (`message`, as sent) empties it for the next, its files
@@ -958,7 +965,7 @@ export function composerFeature(
       const from = shown();
 
       if (spec.dictates) {
-        finishForSend();
+        finishWords();
       }
 
       // The box takes the work item's own draft once the draft went, while the composer still shows its work item and no other draft.
@@ -983,7 +990,7 @@ export function composerFeature(
       return;
     }
 
-    finishForSend();
+    finishWords();
 
     // Attached files go as mentions after the text.
     const attached = shownFiles().slice();
@@ -1297,7 +1304,11 @@ export function composerFeature(
     keep();
   };
   const actions: ComposerActions = {
+    beforeInput: typeOver,
     input: (element) => {
+      // Some input methods change the text with no `beforeinput`; the text is kept first, since the end of dictation draws the box from it.
+      set({ text: element.value });
+      typeOver();
       editing.changed(element.value);
       set({ text: element.value });
       keep();

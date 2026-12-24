@@ -159,6 +159,8 @@ const answer = (url: string, body: { before?: number | null }): unknown => {
   }
 };
 FakeDictation.on = true;
+// A browser test speaks through it.
+Object.assign(window, { FakeDictation });
 startPage(document.getElementById('root')!, {
   fetch: (async (url: string, init?: RequestInit) => new Response(JSON.stringify(answer(url, typeof init?.body === 'string' ? JSON.parse(init.body) : {})), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch,
   linkKinds: LINK_KINDS, EventSource: Source as unknown as typeof EventSource, importPlugin: importFakeDictation, now: Date.now, reload: () => {},

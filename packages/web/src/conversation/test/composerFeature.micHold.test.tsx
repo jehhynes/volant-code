@@ -599,6 +599,23 @@ describe('Send while dictated words trail the speech', () => {
     close();
   });
 
+  it.each([
+    ['listens', false],
+    ['paused by itself', true],
+  ])('ends a hold whose dictation %s when an input method changes the text with no beforeinput, so its release sends nothing', async (_name, paused) => {
+    const { hold, pointer, sends, box, mic, type, close } = trailing();
+
+    hold();
+    FakeDictation.last!.hear(['fix the', true], ['login', false]);
+    if (paused) FakeDictation.last!.end();
+    type(`${box.value}, please`);
+    pointer('pointerup');
+    await flush();
+    expect(mic().className).toBe('mic off');
+    expect([sends, box.value]).toEqual([[], paused ? 'fix the login, please' : 'fix the, please login']);
+    close();
+  });
+
   it('leaves a dictation started while a released hold waited on, and says the edited box was not sent', async () => {
     const { hold, pointer, click, sends, box, mic, type, error, close } = trailing();
 

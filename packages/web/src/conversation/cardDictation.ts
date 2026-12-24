@@ -100,6 +100,10 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
       dictation.stop();
     }
   };
+  /** Typing in the question's comment takes over from its mic: dictation ends, the words still being heard joining the comment; one already stopped still gives its last words. */
+  const typeOver = (card: string, slug: string): void => {
+    if (target?.card === card && target.slug === slug && slice.get().mic !== 'off') finish();
+  };
   /** Starts dictation into a question's comment, once the composer's dictation and any card's have finished. */
   const start = (card: string, slug: string): void => {
     const shown = session.session();
@@ -170,6 +174,7 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
     // ---- Commands ----
     start,
     stop,
+    typeOver,
     /** Stops at once, the words still being heard added, as when the page leaves the conversation. */
     finish,
   };

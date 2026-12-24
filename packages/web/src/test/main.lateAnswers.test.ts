@@ -482,6 +482,7 @@ describe('the page against late answers', () => {
     const mic = () => root.querySelector<HTMLElement>('button.mic')!;
 
     await helloFor(source, 1, 3);
+    await typeIn('Please');
     mic().click();
     await rendered();
     const recognition = FakeDictation.last!;
@@ -490,7 +491,6 @@ describe('the page against late answers', () => {
     expect(mic().classList.contains('starting')).toBe(true);
     recognition.listen();
     expect(mic().classList.contains('listening')).toBe(true);
-    await typeIn('Please');
     // The caret stays where it was while words join the end.
     input.setSelectionRange(2, 2);
     recognition.hear(['fix the', false]);

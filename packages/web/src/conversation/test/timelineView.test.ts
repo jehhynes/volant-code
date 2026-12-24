@@ -34,7 +34,7 @@ describe('the timeline view (timelineView.ts)', () => {
         earlier: { read: vi.fn(async () => false) },
         calls: { read: vi.fn(async () => null) },
         documents: { openArtifact: vi.fn(), artifacts: () => [] },
-        dictation: { view: () => null, start: vi.fn(), stop: vi.fn() },
+        dictation: { view: () => null, start: vi.fn(), stop: vi.fn(), typeOver: vi.fn() },
         sessions: { open: vi.fn() },
       },
     );

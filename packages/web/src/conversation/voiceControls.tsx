@@ -95,15 +95,17 @@ export function joinWords(text: string, words: string): string {
 }
 
 /**
- * Joins dictated words to the end of a box's text (`joinWords`), leaving its caret and selection where they were; setRangeText keeps a
- * selection's ends but not its direction. Gives the box's new text.
+ * Joins dictated words to the end of a box's text (`joinWords`) and scrolls them into view. A caret at the end stays at the end, so what is typed
+ * next goes after them; another caret or selection stays where it was, its direction set again, which setRangeText drops. Gives the box's new text.
  */
 export function appendWords(box: HTMLTextAreaElement, words: string): string {
   const { selectionStart, selectionEnd, selectionDirection } = box;
   const end = box.value.length;
 
   box.setRangeText(joinWords(box.value, words).slice(end), end, end, 'preserve');
-  box.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
+  if (selectionStart === end) box.setSelectionRange(box.value.length, box.value.length);
+  else box.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
+  box.scrollTop = box.scrollHeight;
   return box.value;
 }
 
@@ -128,9 +130,13 @@ export function LiveWords({ text, live, mirror }: { text: string; live: string; 
 
 /**
  * Sizes a box with `size` to its text, and while live words show, to them too: live words that wrap past the text add their height to its
- * bottom padding, so the box's scroll range and the copy's match at any height.
+ * bottom padding, so the box's scroll range and the copy's match at any height. The box keeps its scroll, or its end in view, which the browser
+ * would change as the padding goes and comes back.
  */
 export function fitLive(box: HTMLTextAreaElement, mirror: HTMLElement, live: boolean, size: (box: HTMLTextAreaElement) => void): void {
+  const top = box.scrollTop;
+  const atEnd = box.scrollHeight - box.clientHeight - top < 2;
+
   box.style.paddingBottom = '';
   size(box);
 
@@ -141,6 +147,7 @@ export function fitLive(box: HTMLTextAreaElement, mirror: HTMLElement, live: boo
     size(box);
   }
 
+  box.scrollTop = atEnd ? box.scrollHeight : top;
   mirror.scrollTop = box.scrollTop;
 }
 

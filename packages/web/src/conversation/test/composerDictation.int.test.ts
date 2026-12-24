@@ -1,0 +1,163 @@
+// @vitest-environment node
+// Dictation into the composer in a real browser, over the whole page (fixtures/timelinePage.ts): jsdom neither scrolls a box nor types into it.
+import { join } from 'node:path';
+import esbuild from 'esbuild';
+import type { Browser, Page } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PAGE_ASSETS } from '@volant/web';
+import { BROWSER_HOOK_MS, launchChromium } from '../../test/chromium.js';
+import type { FakeDictation } from '../../test/fakeDictation.js';
+
+declare global {
+  interface Window {
+    /** The page's dictation (fixtures/timelinePage.ts). */
+    FakeDictation: typeof FakeDictation;
+  }
+}
+
+let browser: Browser;
+let html: string;
+
+beforeAll(async () => {
+  const script = (
+    await esbuild.build({
+      entryPoints: [join(import.meta.dirname, 'fixtures/timelinePage.ts')],
+      bundle: true,
+      format: 'iife',
+      platform: 'browser',
+      target: 'es2022',
+      write: false,
+      jsx: 'automatic',
+      jsxImportSource: 'preact',
+      logLevel: 'silent',
+    })
+  ).outputFiles[0]!.text;
+  const css = ['codicon.css', 'theme.css', 'page.css'].map((name) => PAGE_ASSETS[name]!.body).join('\n');
+
+  html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>html, body { height: 100%; margin: 0; }</style><style>${css}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`;
+  browser = await launchChromium('dictation check');
+}, BROWSER_HOOK_MS);
+
+afterAll(async () => {
+  await browser?.close();
+}, BROWSER_HOOK_MS);
+
+/**
+ * The page at `width` by `height`, as a phone with `mobile`, once its conversation shows; `search` is the fixture's options. `touch` gives a
+ * touch screen, which a phone has, so a desktop's page can have one too.
+ */
+async function open(width: number, height: number, search = '', mobile = false, touch = mobile): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: mobile });
+  const page = await context.newPage();
+  const errors: string[] = [];
+
+  page.on('pageerror', (error) => errors.push(error.message));
+  // The icon fonts, which give a chevron and an icon their widths, are served under their hashed names.
+  await page.route('http://localhost/**', (route) => {
+    const font = /\/(codicon|volant-icons)[^/]*\.ttf$/.exec(new URL(route.request().url()).pathname);
+
+    return font === null ? route.fulfill({ contentType: 'text/html', body: html }) : route.fulfill({ contentType: 'font/ttf', body: Buffer.from(PAGE_ASSETS[`${font[1]}.ttf`]!.body, 'base64') });
+  });
+  // An attached picture, 600 by 200.
+  await page.route(/pasted-/, (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200"><rect width="600" height="200" fill="#4a7"/></svg>' }));
+  await page.goto(`http://localhost/page/${search}`);
+
+  if (mobile) {
+    await page.getByText('Fix CSV export dates').first().click();
+  }
+
+  // On a phone the conversation's screen, composer included, shows only once the tap has opened it.
+  await page.waitForFunction(() => document.querySelector('#root .timeline > li')?.checkVisibility() === true && document.querySelector('#composer .composer')?.checkVisibility() === true, null, { timeout: 15_000 }).catch(() => {
+    throw new Error(`The page did not draw the conversation.\n${errors.join('\n')}`);
+  });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  return page;
+}
+
+
+/** The two boxes that take dictation: the composer's, and the Comment field of a question card. */
+const BOXES = { composer: '#composer .composer', card: '.question-card .qc-comment-field' } as const;
+
+/** Starts the mic of the box in `host` and dictates `phrases` finished phrases. */
+async function dictate(page: Page, host: string, phrases: number): Promise<void> {
+  await page.locator(`${host} button.mic`).first().click();
+  await page.waitForFunction(() => window.FakeDictation.last !== undefined);
+  await page.evaluate((count) => {
+    const { events } = window.FakeDictation.last!;
+
+    events.listening();
+    for (let i = 0; i < count; i++) events.final(`Phrase ${i} goes on with quite a few more words than fit on one line of the box.`);
+  }, phrases);
+}
+
+describe('dictation into a box as tall as it grows', () => {
+  it.each([
+    ['the composer on a desktop', BOXES.composer, 1300, false],
+    ['the composer on a phone', BOXES.composer, 390, true],
+    ['a question card on a desktop', BOXES.card, 1300, false],
+    ['a question card on a phone', BOXES.card, 390, true],
+  ])('keeps the newest words in view in %s, as phrases finish and as the page draws again', async (_name, host, width, mobile) => {
+    const page = await open(width, 800, '', mobile);
+
+    await dictate(page, host, 16);
+
+    const steps = await page.evaluate(async (selector) => {
+      const field = document.querySelector<HTMLElement>(`${selector}:has(button.mic)`)!;
+      const box = field.querySelector('textarea')!;
+      const { events } = window.FakeDictation.last!;
+      const live = 'these words are still being heard and wrap onto more lines of the box '.repeat(5);
+      const drawn = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+      /** How far the text's end is below the view, in pixels. */
+      const gap = (): number => Math.round(box.scrollHeight - box.clientHeight - box.scrollTop);
+      /** Whether the last of the live words is drawn inside the box. */
+      const liveShows = (): boolean => {
+        const words = field.querySelector('.live-words')!.getBoundingClientRect();
+        const view = box.getBoundingClientRect();
+
+        return words.height > 0 && words.bottom <= view.bottom + 1;
+      };
+      const seen: Record<string, unknown> = {};
+
+      await drawn();
+      seen['scrolls'] = box.scrollHeight > box.clientHeight;
+      seen['finished'] = gap();
+      events.interim(live);
+      await drawn();
+      seen['live'] = [gap(), liveShows()];
+      // The mic's other state draws the box again with the same words.
+      field.querySelector<HTMLElement>('button.mic')!.click();
+      await drawn();
+      seen['redrawn'] = [gap(), liveShows()];
+      events.final(live);
+      events.interim('');
+      await drawn();
+      seen['last'] = gap();
+      return seen;
+    }, host);
+
+    expect(steps).toEqual({ scrolls: true, finished: 0, live: [0, true], redrawn: [0, true], last: 0 });
+    await page.context().close();
+  });
+
+  it.each([
+    ['the composer', BOXES.composer],
+    ['a question card', BOXES.card],
+  ])('ends in %s at the first key typed, which goes after the words heard', async (_name, host) => {
+    const page = await open(1300, 800);
+    const field = page.locator(`${host}:has(button.mic)`).first();
+    const box = field.locator('textarea');
+
+    await box.fill('Please');
+    await dictate(page, host, 0);
+    await page.evaluate(() => {
+      const { events } = window.FakeDictation.last!;
+
+      events.final('fix the');
+      events.interim('login');
+    });
+    await box.press('!');
+    expect(await box.inputValue()).toBe('Please fix the login!');
+    expect(await field.locator('button.mic').getAttribute('aria-pressed')).toBe('false');
+    await page.context().close();
+  });
+});

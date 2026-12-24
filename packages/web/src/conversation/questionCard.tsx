@@ -38,6 +38,8 @@ export interface CardActions {
   /** The Comment field's mic: starts dictation into the question's comment, or stops it (cardDictation.ts). */
   dictate(card: string, slug: string): void;
   stopDictation(card: string, slug: string): void;
+  /** Typing is about to change the Comment field, or did, which ends dictation into it. */
+  typeOver(card: string, slug: string): void;
   /** A key pressed while the card has the focus (`cardKeyAction`). */
   key(card: string, event: KeyboardEvent): void;
   /** Shows a card, or the message that answered one. */
@@ -262,7 +264,12 @@ function CommentField({ card, slug, value, locked, mic }: { card: string; slug: 
         aria-label="Comment, or your own answer"
         disabled={locked && !dictating}
         value={value}
-        onInput={(event) => actions.comment(card, slug, event.currentTarget.value, event.currentTarget)}
+        onBeforeInput={() => actions.typeOver(card, slug)}
+        onInput={(event) => {
+          actions.comment(card, slug, event.currentTarget.value, event.currentTarget);
+          // Some input methods change the text with no `beforeinput`; the comment is kept first, since the end of dictation draws the field from it.
+          actions.typeOver(card, slug);
+        }}
         onScroll={(event) => {
           if (mirror.current !== null) mirror.current.scrollTop = event.currentTarget.scrollTop;
         }}
