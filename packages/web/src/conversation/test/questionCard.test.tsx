@@ -417,6 +417,33 @@ describe('a multi-choice question', () => {
     expect(view.querySelector('.qc-sr')?.textContent).toBe('Question 1 of 1: Which pages need the header? Select all that apply.');
   });
 
+  it('counts a quick second click on a question that takes several, but not one that lands on it from another question', () => {
+    const several = questionLedger([reply('r1', '1. Port? Select all that apply. {#port}\n   - A) 1\n   - B) 2\n2. Pages? Select all that apply. {#pages}\n   - A) List\n   - B) Settings')]).cards.get('reply:r1')!;
+    const div = document.createElement('div');
+    const actions = noActions();
+    const draw = (step: string): void =>
+      render(
+        <MarkdownLinksContext.Provider value={markdownHandlers()}>
+          <CardActionsContext.Provider value={actions}>
+            <QuestionCard card={several} draft={{ step, picks: {} }} render={{ canAnswer: true }} />
+          </CardActionsContext.Provider>
+        </MarkdownLinksContext.Provider>,
+        div,
+      );
+    const click = (detail: number): boolean => div.querySelector('.qc-option')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+
+    draw('port');
+    click(1);
+    click(2);
+    expect(actions.pick).toHaveBeenCalledTimes(2);
+    draw('pages');
+    click(2);
+    expect(actions.pick).toHaveBeenCalledTimes(2);
+    click(1);
+    click(2);
+    expect(actions.pick).toHaveBeenCalledTimes(4);
+  });
+
   it('shows the hint for a question an older phrase made multi-choice, keeping its text', () => {
     const multi = questionLedger([reply('r1', '1. Where? Pick one or more. {#where-shown}\n   - A) Web\n   - B) Dock')]);
     const view = drawCard(multi.cards.get('reply:r1')!, undefined, { canAnswer: true });

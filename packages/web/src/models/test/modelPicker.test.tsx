@@ -538,7 +538,7 @@ describe("ModelPicker's permission modes", () => {
     expect([modeButton().classList.contains('warn'), modeButton().querySelector('.mp-shield') !== null, modeButton().textContent]).toEqual([true, true, 'Bypass permissions']);
   });
 
-  it('closes the flyout before the list on Esc, and on a press elsewhere in the list', async () => {
+  it('closes the flyout before the list on Esc, and on a press elsewhere, which still acts on what it pressed', async () => {
     show({ ...chip, permission: section('auto') });
     open();
     click(modeButton());
@@ -560,20 +560,45 @@ describe("ModelPicker's permission modes", () => {
     press(host.querySelector('.mp-title')!);
     await new Promise((done) => setTimeout(done));
     expect([flyout(), menu() !== null]).toEqual([null, true]);
-    // A press on a model row under the open flyout closes the flyout and picks nothing.
+    // A press on a model row under the open flyout closes the flyout and picks the model.
     click(modeButton());
     const row = host.querySelector<HTMLElement>('.mp-row[data-model="claude-sonnet-5"]')!;
     press(row, () => click(row));
-    expect([flyout(), changes]).toEqual([null, []]);
-    click(row);
-    expect(changes).toHaveLength(1);
-    // A press outside the whole list closes the flyout only; the list stays open.
+    expect([flyout(), changes.length]).toEqual([null, 1]);
+    // A press outside the whole list closes both.
+    if (menu() === null) open();
     click(modeButton());
     press(document.body, () => click(document.body));
     await new Promise((done) => setTimeout(done));
-    expect([flyout(), menu() !== null]).toEqual([null, true]);
+    expect([flyout(), menu()]).toEqual([null, null]);
+    open();
     key(modeButton(), 'Escape');
     expect(menu()).toBeNull();
+  });
+
+  it('acts on a tap beside the open flyout in the phone\'s sheet: a row picks, and × and the backdrop close the sheet', () => {
+    vi.stubGlobal('screen', { width: 390, height: 844 });
+    window.innerWidth = 390;
+    show({ ...chip, permission: section('auto') });
+    const tap = (target: Element): void => {
+      act(() => void target.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+      act(() => void target.dispatchEvent(new Event('pointerup', { bubbles: true })));
+      click(target as HTMLElement);
+    };
+
+    open();
+    click(modeButton());
+    expect(flyout()).not.toBeNull();
+    tap(host.querySelector('.mp-row[data-model="claude-sonnet-5"]')!);
+    expect([flyout(), changes.length]).toEqual([null, 1]);
+
+    for (const target of ['.mp-sheet .dialog-close', '.dialog-backdrop']) {
+      if (host.querySelector('.mp-sheet') === null) open();
+      click(modeButton());
+      expect(flyout(), target).not.toBeNull();
+      tap(host.querySelector(target)!);
+      expect(host.querySelector('.mp-sheet'), target).toBeNull();
+    }
   });
 
   it('shows why no mode can be picked in the flyout, its rows taking no pick', () => {

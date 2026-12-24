@@ -306,24 +306,6 @@ function ModeIcon({ choice }: { choice: PermissionChoice }) {
   return choice.bypass === true ? <BypassShield /> : <span class={`codicon codicon-${choice.icon}`} aria-hidden="true"></span>;
 }
 
-/** Drops the click that ends the press under way, so a press that closed the flyout activates nothing under it. */
-function swallowClick(): void {
-  const drop = (event: Event): void => {
-    event.stopPropagation();
-    event.preventDefault();
-  };
-  // The click follows the press's end in the same task; a press that ends with none, as a drag, leaves no listener for a later click.
-  const ended = (): void => {
-    document.removeEventListener('pointerup', ended, { capture: true });
-    document.removeEventListener('pointercancel', ended, { capture: true });
-    setTimeout(() => document.removeEventListener('click', drop, { capture: true }));
-  };
-
-  document.addEventListener('click', drop, { capture: true, once: true });
-  document.addEventListener('pointerup', ended, { capture: true });
-  document.addEventListener('pointercancel', ended, { capture: true });
-}
-
 /**
  * The list: a rail with a button per harness, then the shown harness's name, its shown models and Effort, and a bar under both with Speed at
  * its left and the permission mode's button at its right, which opens the modes in a flyout above it. Pressing another harness selects
@@ -357,16 +339,13 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
     shutFlyout();
     setTab(home());
   }, [blocked]);
-  // A press outside the flyout and its button closes the flyout, and only that, before the list hears it: what it pressed takes no click, and
-  // a press outside the list leaves the list open.
+  // A press outside the flyout and its button closes the flyout, and still acts on what it pressed.
   useEffect(() => {
     if (flyout === null) return;
 
     const outside = (event: Event): void => {
       if (event.target instanceof Node && (flyoutBox.current?.contains(event.target) === true || opener()?.contains(event.target) === true)) return;
-      event.stopPropagation();
       shutFlyout();
-      swallowClick();
     };
 
     (flyoutBox.current?.querySelector<HTMLElement>('.mp-row[aria-checked="true"]') ?? flyoutBox.current?.querySelector<HTMLElement>('.mp-row[tabindex]'))?.focus();

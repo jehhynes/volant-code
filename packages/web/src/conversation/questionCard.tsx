@@ -274,6 +274,8 @@ function CommentField({ card, slug, value, locked, mic }: { card: string; slug: 
 
 /** A question card: the open stepper over its closed questions, or one line that opens to the questions once none is open (`ClosedQuestions`). */
 export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft: CardDraft | undefined; render: CardRender }) {
+  /** The question whose option was clicked last. */
+  const lastClicked = useRef<string | null>(null);
   const actions = CardActionsContext.use();
   const key = card.key;
   const steps = cardSteps(card, draft);
@@ -363,12 +365,17 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
         </div>
       ) : null}
       <div class="qc-options" role={question.multi ? 'group' : 'radiogroup'} aria-label={plain(shown)} aria-describedby={question.multi ? hintId : undefined}>
-        {/* A double click's second click would land on the next question, so it picks nothing. The letters stay in the data only: an option shows a radio or check mark, and the keys 1 to 8 pick by position. */}
+        {/* A double click's second click may land on the next question, or drop a lone pick just made, so it picks nothing there; on a question that takes several it counts. The letters stay in the data only: an option shows a radio or check mark, and the keys 1 to 8 pick by position. */}
         {question.options.map((option) => {
           const on = pick?.letters.includes(option.letter) === true;
 
           return (
-            <button type="button" class={`qc-option${on ? ' qc-selected' : ''}`} role={role} aria-checked={on ? 'true' : 'false'} data-slug={slug} data-letter={option.letter} disabled={locked} onClick={(event) => event.detail < 2 && actions.pick(key, slug, option.letter)}>
+            <button type="button" class={`qc-option${on ? ' qc-selected' : ''}`} role={role} aria-checked={on ? 'true' : 'false'} data-slug={slug} data-letter={option.letter} disabled={locked} onClick={(event) => {
+              const repeat = event.detail > 1 && !(question.multi && lastClicked.current === slug);
+
+              lastClicked.current = slug;
+              if (!repeat) actions.pick(key, slug, option.letter);
+            }}>
               <span class={`qc-mark qc-mark-${role}`} aria-hidden="true"></span>
               <OptionText option={option} />
             </button>
