@@ -5,7 +5,7 @@
    phone's layout or a touch screen with Hold to talk on (`mobile-alerts`, pageTree.tsx), the screen's bottom holds the composer, the
    hold-to-talk button and the cards being answered, so the toast drops from the top, newest at the top, as a phone's own banners do: across
    the page on a phone, centered at 380 px on a tablet, where a full-width card would stretch across a landscape screen (operator decisions
-   2026-12-19). Above every dialog and Settings, so a failure shows whatever is open. The menus' raised surface; a primary or danger card adds
+   2026-12-19). Above every dialog and Settings, so a failure shows whatever is open. The menus' raised surface with a stronger border; a primary or danger card adds
    a 4 px edge in its button's fill and tints its icon (operator decision 2026-12-14). A card slides in from the right (down from the top on
    mobile) and fades out; with reduced motion it only fades. The website frame's holes follow it
    (layers.ts). */
@@ -20,7 +20,7 @@
 :where(html.phone) #toast { right: 8px; left: 8px; width: auto; }
 :where(html:not(.phone)) #root.mobile-alerts > #toast { right: auto; left: 50%; translate: -50% 0; width: min(380px, calc(100vw - 32px)); }
 :where(html:not(.phone)) #root.wide:not(.maximized.dictating) > #toast { --toast-under: var(--vc-bottom-bars); }
-.toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2.5); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-popover); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-body); line-height: 1.45; box-shadow: var(--vc-shadow-notice); pointer-events: auto; transition: opacity 0.2s ease-out; animation: vc-toast-in 0.2s ease-out;
+.toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2.5); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: 1px solid var(--vc-toast-border); border-radius: var(--vc-radius-popover); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-body); line-height: 1.45; box-shadow: var(--vc-shadow-notice); pointer-events: auto; transition: opacity 0.2s ease-out; animation: vc-toast-in 0.2s ease-out;
   &.leaving { opacity: 0; pointer-events: none; }
   & .codicon.toast-icon { flex: none; padding: var(--vc-space) 0; font-size: var(--vc-icon-bar); color: var(--vc-muted);
     &.tone-attention { color: var(--vc-warning); }

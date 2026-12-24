@@ -231,6 +231,9 @@
    is #CBCCD1, 1.42:1 on the conversation's strip, more than dark's 1.31:1. */
 :root { --vc-tab-divider: light-dark(#CBCCD1, var(--vc-border)); }
 
+/* The page's own border for a toast: Windows 11's surface stroke, the same translucent gray in both schemes, since the menu border is under 1.25:1 on the toast; this is about 1.6:1. */
+:root { --vc-toast-border: rgba(117, 117, 117, 0.4); }
+
 
 /*
  * The page's own translucent panes over the scheme's background image (Settings' Appearance, pageBackground.tsx), under the page while it has one: faded toward the overlay, the scheme's
