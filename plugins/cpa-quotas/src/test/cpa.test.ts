@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { CpaClient, parseAntigravityTier, parseAntigravityUsage, parseClaudeProfileTier, parseClaudeUsage, parseCodexUsage, parseCredentials, QuotaPoller, readManagementKey, REFRESH_COOLDOWN_MS, TIER_TTL_MS } from '../cpa.js';
 import type { CpaSettings, FetchLike, PollerPages } from '../cpa.js';
+import { accountLevel, weightedPool } from '../types.js';
 
 const SETTINGS: CpaSettings = { cpaUrl: 'http://127.0.0.1:8317', keyFile: '~/.volant/cpa-management-key', pollSeconds: 60, pips: 'always', weights: {} };
 
@@ -42,6 +43,8 @@ describe('CPA parsers and key loading', () => {
           { modelId: 'claude-opus-5-5-high', remainingFraction: 1, resetTime: null, window: '5h' },
           { modelId: 'claude-sonnet-5-5-low', remainingFraction: 1, resetTime: '2026-12-16T22:00:00Z', window: '5h' },
           { modelId: 'gemini-3-flash', remainingFraction: 0.9, resetTime: '2026-12-16T21:00:00Z', window: '5h' },
+          { modelId: 'claude-sonnet-4-6', remainingFraction: 1, resetTime: '2026-12-16T22:00:00Z', window: '5h' },
+          { modelId: 'claude-sonnet-4-6', remainingFraction: 0.4, resetTime: '2026-12-21T16:00:00Z', window: 'weekly' },
           { modelId: 'gemini-3.5-flash-lite', remainingFraction: 0.55, resetTime: '2026-12-16T22:00:00Z', window: '5h' },
           { modelId: 'gemini-2.5-pro', remainingFraction: 0.8, resetTime: '2026-12-16T23:00:00Z', window: '5h' },
           { modelId: 'gemini-2.5-pro', remainingFraction: 0.4, resetTime: '2026-12-20T00:00:00Z', window: 'weekly' },
@@ -57,8 +60,9 @@ describe('CPA parsers and key loading', () => {
         { kind: 'five_hour', label: 'Gemini Pro', usedPercent: 20, resetsAt: Date.parse('2026-12-16T23:00:00Z') },
         { kind: 'weekly', label: 'Gemini Pro', usedPercent: 60, resetsAt: Date.parse('2026-12-20T00:00:00Z') },
         { kind: 'five_hour', label: 'Gemini Flash', usedPercent: 45, resetsAt: Date.parse('2026-12-16T22:00:00Z') },
-        { kind: 'five_hour', label: 'Claude', usedPercent: 0, resetsAt: Date.parse('2026-12-16T22:00:00Z') },
-        { kind: 'five_hour', label: 'Other', usedPercent: 25, resetsAt: null },
+        { kind: 'other', label: 'Claude', usedPercent: 0, resetsAt: Date.parse('2026-12-16T22:00:00Z') },
+        { kind: 'other', label: 'Claude', usedPercent: 60, resetsAt: Date.parse('2026-12-21T16:00:00Z') },
+        { kind: 'other', label: 'Other', usedPercent: 25, resetsAt: null },
       ],
     });
 
@@ -103,12 +107,15 @@ describe('CPA parsers and key loading', () => {
       windows: [
         { kind: 'five_hour', label: 'Gemini 5h', usedPercent: 100, resetsAt: Date.parse('2026-12-16T22:00:00Z') },
         { kind: 'weekly', label: 'Gemini wk', usedPercent: 5, resetsAt: Date.parse('2026-12-21T16:00:00Z') },
-        { kind: 'five_hour', label: 'Claude 5h', usedPercent: 0, resetsAt: null },
-        { kind: 'weekly', label: 'Claude wk', usedPercent: 20, resetsAt: Date.parse('2026-12-21T16:00:00Z') },
+        { kind: 'other', label: 'Claude 5h', usedPercent: 0, resetsAt: null },
+        { kind: 'other', label: 'Claude wk', usedPercent: 20, resetsAt: Date.parse('2026-12-21T16:00:00Z') },
       ],
     });
     expect(parseAntigravityUsage({ quota_groups: [{ display_name: 'Gemini Models', buckets: [{ bucket_id: 'gemini-weekly', reset_time: '2026-12-21T16:00:00Z' }] }] }, now)).toEqual({
       windows: [{ kind: 'weekly', label: 'Gemini wk', usedPercent: 100, resetsAt: Date.parse('2026-12-21T16:00:00Z') }],
+    });
+    expect(parseAntigravityUsage({ groups: [{ displayName: 'Claude and GPT models', buckets: [{ window: 'weekly', remainingFraction: 0.4 }] }] }, now)).toEqual({
+      windows: [{ kind: 'weekly', label: 'Claude wk', usedPercent: 60, resetsAt: null }],
     });
   });
 
@@ -336,6 +343,57 @@ describe('CpaClient and QuotaPoller', () => {
       'https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary',
       'https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist',
     ]);
+  });
+
+  it('does not mark an Antigravity account capped or turn primary pools red when only a non-primary bucket is at 100%', async () => {
+    const client = new CpaClient(
+      'http://127.0.0.1:8317',
+      'secret',
+      async (url, init) => {
+        if (url.endsWith('/v8/management/credentials')) {
+          return jsonResponse(200, { credentials: [{ auth_index: 'ag1', provider: 'antigravity', label: 'Main', plan: 'Pro' }] });
+        }
+        const body = JSON.parse(String(init?.body)) as { url: string };
+
+        if (body.url.endsWith(':retrieveUserQuotaSummary')) {
+          return jsonResponse(200, {
+            status_code: 200,
+            body: {
+              groups: [
+                {
+                  displayName: 'Claude and GPT models',
+                  buckets: [
+                    { window: 'weekly', remainingFraction: 0 },
+                    { window: '5h', remainingFraction: 0.5 },
+                  ],
+                },
+                {
+                  displayName: 'Gemini Models',
+                  buckets: [
+                    { window: 'weekly', remainingFraction: 0.65 },
+                    { window: '5h', remainingFraction: 0.88 },
+                  ],
+                },
+              ],
+            },
+          });
+        }
+        return jsonResponse(500, {});
+      },
+      () => 1_000,
+    );
+
+    const polled = await client.poll(SETTINGS);
+
+    expect('providers' in polled).toBe(true);
+    if (!('providers' in polled)) return;
+    const accounts = polled.providers[0]!.accounts;
+    const account = accounts[0]!;
+
+    expect(account.status).toBe('ok');
+    expect(weightedPool(accounts, 'five_hour')).toEqual({ percent: 12, level: 'normal' });
+    expect(weightedPool(accounts, 'weekly')).toEqual({ percent: 35, level: 'normal' });
+    expect(accountLevel(account)).toBe('error');
   });
 
   it('polls only while pages are open, keeps stale data on CPA failure, and enforces manual refresh cooldown', async () => {

@@ -3,6 +3,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentChoice } from '../../../../packages/web/src/connection/dialogEnvironment.js';
 import type { PluginSlice } from '../../../../packages/web/src/plugins/pluginPages.js';
+import { parseAntigravityUsage } from '../cpa.js';
 import { quotaMeter } from '../quotaMeter.js';
 import type { Kept } from '../quotaMeter.js';
 import { defaultTierWeight } from '../types.js';
@@ -260,5 +261,68 @@ describe('quotaMeter', () => {
     meter.clear('https://cpa.ts.net');
     act(() => render(<meter.Strip />, root));
     expect(root.innerHTML).toBe('');
+  });
+
+  it('uses primary Gemini stats for the Antigravity tooltip, rings, and section header while listing all rows in the card', () => {
+    const parsed = parseAntigravityUsage(
+      {
+        groups: [
+          {
+            displayName: 'Claude and GPT models',
+            buckets: [
+              { window: 'weekly', remainingFraction: 0.43, resetTime: '2026-12-24T19:00:00Z' },
+              { window: '5h', remainingFraction: 0.56 },
+            ],
+          },
+          {
+            displayName: 'Gemini Models',
+            buckets: [
+              { window: 'weekly', remainingFraction: 0.65, resetTime: '2026-12-28T16:00:00Z' },
+              { window: '5h', remainingFraction: 0.88, resetTime: '2026-12-24T16:00:00Z' },
+            ],
+          },
+        ],
+      },
+      Date.parse('2026-12-24T11:00:00Z'),
+    );
+
+    expect('windows' in parsed).toBe(true);
+    if (!('windows' in parsed)) return;
+
+    const meter = quotaMeter(makeSlice<ReadonlyMap<string, Kept>>(new Map()), {
+      choices: () => CHOICES,
+      connected: () => true,
+      state: () => 'on',
+      refresh: vi.fn(),
+      now: () => Date.parse('2026-12-24T11:00:00Z'),
+    });
+
+    meter.hello('https://cpa.ts.net', { key: 'k1', host: 'mac-mini' });
+    meter.reading('https://cpa.ts.net', {
+      ...SNAPSHOT,
+      providers: [
+        {
+          id: 'antigravity',
+          name: 'Antigravity',
+          accounts: [{ id: 'ag1', label: 'alex@example.test', tier: 'Pro', weight: 1, status: 'ok', windows: parsed.windows }],
+        },
+      ],
+    });
+
+    const root = document.createElement('div');
+
+    roots.push(root);
+    act(() => render(<meter.Strip />, root));
+
+    const btn = root.querySelector<HTMLButtonElement>('[data-action="quota-meter"][data-provider="antigravity"]')!;
+
+    expect(btn.getAttribute('data-tip')).toBe('Antigravity: 5-hour ~12% · Weekly ~35% (1 subscription)');
+    expect(btn.querySelector('.quota-outer')?.getAttribute('data-value')).toBe('12');
+    expect(btn.querySelector('.quota-inner')?.getAttribute('data-value')).toBe('35');
+
+    act(() => btn.click());
+    expect([...root.querySelectorAll('.quota-section-pct')].map((el) => el.textContent)).toEqual(['12%', '35%']);
+    expect([...root.querySelectorAll('.quota-win-label')].map((el) => el.textContent)).toEqual(['Claude 5h', 'Claude wk', 'Gemini 5h', 'Gemini wk']);
+    expect([...root.querySelectorAll('.quota-win-val')].map((el) => el.textContent)).toEqual(['44%', '57%', '12%', '35%']);
   });
 });

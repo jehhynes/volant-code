@@ -247,6 +247,13 @@ function antigravitySummaryGroup(raw: string): string {
   return raw;
 }
 
+// Non-Gemini groups (e.g. Claude / 3P) stay in the card breakdown without overriding Antigravity's primary Gemini summary.
+function demoteNonGemini(windows: QuotaWindow[]): QuotaWindow[] {
+  return windows.some((w) => w.label.startsWith('Gemini '))
+    ? windows.map((w) => (w.label.startsWith('Gemini ') ? w : { ...w, kind: 'other' as const }))
+    : windows;
+}
+
 /** Parses Google Code Assist `retrieveUserQuotaSummary`, `retrieveUserQuota`, or `fetchAvailableModels` JSON. */
 export function parseAntigravityUsage(body: unknown, now: number): { windows: QuotaWindow[]; tier?: string } | { error: string } {
   if (!isRecord(body)) return { error: 'Antigravity usage returned an unexpected shape.' };
@@ -294,7 +301,7 @@ export function parseAntigravityUsage(body: unknown, now: number): { windows: Qu
       summaryWindows.push(...groupRows);
     }
 
-    if (summaryWindows.length > 0) return { windows: summaryWindows };
+    if (summaryWindows.length > 0) return { windows: demoteNonGemini(summaryWindows) };
   }
 
   const raw: QuotaWindow[] = [];
@@ -347,7 +354,7 @@ export function parseAntigravityUsage(body: unknown, now: number): { windows: Qu
   const windows = [...merged.values()].sort((a, b) => (order.indexOf(a.label) + 1 || 99) - (order.indexOf(b.label) + 1 || 99));
 
   if (windows.length === 0) return { error: 'Antigravity usage returned no quota buckets.' };
-  return { windows };
+  return { windows: demoteNonGemini(windows) };
 }
 
 /** Unwraps CPA's `api-call` response envelope (`{ status_code, body }` or direct JSON). */
@@ -606,7 +613,8 @@ export class CpaClient {
     if (tier === null) tier = await this.#fetchTier(version, cred);
 
     const resolvedWeight = accountWeight(cred.provider, cred.authIndex, cred.label, tier, weights);
-    const capped = parsed.windows.some((w) => w.usedPercent >= CAPPED_PERCENT);
+    const primary = parsed.windows.filter((w) => w.kind !== 'other');
+    const capped = (primary.length > 0 ? primary : parsed.windows).some((w) => w.usedPercent >= CAPPED_PERCENT);
 
     return {
       id: cred.authIndex,
