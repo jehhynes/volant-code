@@ -17,20 +17,13 @@ export interface SharedRecognition {
   retire(): void;
 }
 
-export interface SharedRecognitionPorts {
-  now(): number;
-  /** The browser recognition ended by itself, `reason` `recognition-end` or `recognition-<error>`, after the lease using it heard of it. */
-  ended(reason: string): void;
-}
-
 type Result = { readonly isFinal: boolean; readonly transcript: string };
 
-export function sharedRecognition(Class: RecognitionClass, ports: SharedRecognitionPorts): SharedRecognition {
+/** `ended` hears that the browser recognition ended by itself, after the lease using it did. */
+export function sharedRecognition(Class: RecognitionClass, ended: () => void): SharedRecognition {
   let browser: Recognition | null = null;
-  let startedAt = 0;
-  /** Whether the browser said it started, and opened the mic. */
+  /** Whether the browser said it started. */
   let started = false;
-  let audio = false;
   /** The browser recognition's results at its last event. */
   let results: Result[] = [];
   /** How many results the last lease to end could have taken: the next lease starts after them. */
@@ -52,12 +45,11 @@ export function sharedRecognition(Class: RecognitionClass, ports: SharedRecognit
     browser = null;
     active = null;
     started = false;
-    audio = false;
     results = [];
     reach = 0;
 
     if (was !== null) {
-      was.onstart = was.onaudiostart = was.onsoundstart = was.onresult = was.onerror = was.onend = null;
+      was.onstart = was.onresult = was.onerror = was.onend = null;
 
       try {
         was.abort();
@@ -82,13 +74,6 @@ export function sharedRecognition(Class: RecognitionClass, ports: SharedRecognit
         active?.onstart?.();
       }
     };
-    recognition.onaudiostart = () => {
-      if (mine()) {
-        audio = true;
-        active?.onaudiostart?.();
-      }
-    };
-    recognition.onsoundstart = () => void (mine() && active?.onsoundstart?.());
     recognition.onresult = (event) => {
       if (mine()) {
         results = Array.from(event.results, (result) => ({ isFinal: result.isFinal, transcript: result[0].transcript }));
@@ -102,18 +87,17 @@ export function sharedRecognition(Class: RecognitionClass, ports: SharedRecognit
         const lease = retireBrowser();
 
         lease?.failed(event.error);
-        ports.ended(`recognition-${event.error}`);
+        ended();
       }
     };
     recognition.onend = () => {
       if (mine()) {
         retireBrowser()?.close();
-        ports.ended('recognition-end');
+        ended();
       }
     };
 
     browser = recognition;
-    startedAt = ports.now();
 
     try {
       recognition.start();
@@ -128,13 +112,9 @@ export function sharedRecognition(Class: RecognitionClass, ports: SharedRecognit
     interimResults = true;
     lang = '';
     onstart: (() => void) | null = null;
-    onaudiostart: (() => void) | null = null;
-    onsoundstart: (() => void) | null = null;
     onresult: ((event: RecognitionResults) => void) | null = null;
     onerror: ((event: { error: string }) => void) | null = null;
     onend: (() => void) | null = null;
-    /** How long the browser recognition had run when this lease started: 0 for one it started; null before it starts. */
-    ageMs: number | null = null;
     /**
      * The first result the lease takes; whether it passed on any words; how many results from the first a stop admits, counted from the first
      * so they stay the same phrases when WebKit withdraws one before them; whether it ended.
@@ -153,7 +133,6 @@ export function sharedRecognition(Class: RecognitionClass, ports: SharedRecognit
       if (browser === null) {
         this.#from = 0;
         this.#finals = 0;
-        this.ageMs = 0;
         active = this;
 
         try {
@@ -168,16 +147,12 @@ export function sharedRecognition(Class: RecognitionClass, ports: SharedRecognit
 
       this.#finals = finals();
       this.#from = Math.max(this.#finals, reach);
-      this.ageMs = ports.now() - startedAt;
       active = this;
 
-      // The browser started already, so it sends no start events for this lease; one still starting sends them to it.
+      // The browser started already, so it sends no start event for this lease; one still starting sends it.
       if (started) {
         setTimeout(() => {
-          if (active === this) {
-            this.onstart?.();
-            if (audio) this.onaudiostart?.();
-          }
+          if (active === this) this.onstart?.();
         }, 0);
       }
     }

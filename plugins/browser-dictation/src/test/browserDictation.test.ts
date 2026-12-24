@@ -1,11 +1,10 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Dictation, HIDDEN_STOP } from '../../../../packages/web/src/conversation/dictation.js';
 import type { DictationDeps } from '../../../../packages/web/src/conversation/dictation.js';
+import type { DictationStop } from '../../../../packages/web/src/plugins/dictationProvider.js';
 import type { MicState } from '../../../../packages/web/src/conversation/voiceControls.js';
 import { browserDictation, browserRun } from '../browserDictation.js';
 import type { DictationWindow } from '../browserDictation.js';
-import { DictationLog } from '../dictationLog.js';
-import type { DictationLogPorts, LoggedEnd } from '../dictationLog.js';
 import { heldMicrophone } from '../heldMicrophone.js';
 import type { HeldMicrophone, HeldStream, HeldTake } from '../heldMicrophone.js';
 import { browserEnd, dictationError, dictationRecognition, MAX_RESUMES, MIC_STOPPED, NO_RESULT, NO_RESULT_MS, onIos, PAUSE_MS, PAUSE_STOP, RELISTEN_FAILED, restartsFor, ROLLOVER_MS, speechRecognition, STOP_WAIT_MS } from '../recognition.js';
@@ -14,13 +13,12 @@ import { sharedRecognition } from '../sharedRecognition.js';
 import { FakeRecognition } from './fakeRecognition.js';
 
 /** The page's own dictation (packages/web/src/conversation/dictation.ts) on `Class`, going on in new recognitions as `restarts` say, none by default. */
-const dictationOf = (Class: RecognitionClass, one: Omit<DictationDeps, 'provider' | 'ended'> & DictationLogPorts & { restarts?: Restarts; microphone?: HeldMicrophone }): Dictation =>
+const dictationOf = (Class: RecognitionClass, one: Omit<DictationDeps, 'provider'> & { now(): number; restarts?: Restarts; microphone?: HeldMicrophone }): Dictation =>
   new Dictation({
     ...one,
-    ended: () => {},
     provider: () => ({
       available: () => true,
-      start: (options, events) => browserRun({ Class, now: one.now, restarts: one.restarts ?? { rollover: false, resume: false, relisten: false }, microphone: one.microphone ?? null }, options, events, one),
+      start: (options, events) => browserRun({ Class, now: one.now, restarts: one.restarts ?? { rollover: false, resume: false, relisten: false }, microphone: one.microphone ?? null }, options, events),
     }),
   });
 
@@ -37,21 +35,11 @@ const deps = () => {
     set: (next: MicState) => void (mic = next),
     failed: vi.fn<(error: string) => void>(),
     notice: vi.fn<(message: string) => void>(),
-    noticed: vi.fn<(trace: string) => void>(),
-    ended: vi.fn<(end: LoggedEnd) => void>(),
+    ended: vi.fn<(reason: DictationStop['reason']) => void>(),
     now: () => clock.at,
     clock,
   };
 };
-
-/** Every event traced so far. */
-const noted = vi.spyOn(DictationLog.prototype, 'note');
-const trace = (): string => noted.mock.calls.map(([code]) => code).join(' ');
-
-/** An end whose provider's detail holds each of `parts`. */
-const saying = (...parts: string[]) => ({ detail: expect.stringMatching(new RegExp(parts.map((part) => `(?=.*\\b${part}\\b)`).join(''))) as unknown as string });
-/** An end to diagnose, with its trace. */
-const NOTABLE = { notable: true, trace: expect.stringMatching(/^\+0 start .* end:[a-z:-]+$/) as unknown as string };
 
 describe('dictation with the browser speech recognition', () => {
   it("finds the standard or the webkit-prefixed recognition, and none in a browser without it, as Firefox", () => {
@@ -80,7 +68,7 @@ describe('dictation with the browser speech recognition', () => {
     class Lease {}
     const iPhone = { webkitSpeechRecognition: Prefixed, navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)', maxTouchPoints: 5 } };
     const recognition = vi.fn(() => Lease as unknown as RecognitionClass);
-    const microphone = { take: () => ({ held: 'reused' }) as const, done: () => {}, age: () => null, drop: () => {}, recognition };
+    const microphone = { take: () => ({ held: 'reused' }) as const, done: () => {}, drop: () => {}, recognition };
 
     expect(dictationRecognition(microphone, iPhone)).toBe(Lease);
     expect(recognition).toHaveBeenCalledWith(Prefixed);
@@ -104,7 +92,7 @@ describe('dictation with the browser speech recognition', () => {
     expect(browserEnd(5 * 60_000 + 10_000, 300)).toBe('Dictation stopped: the browser ended dictation after 5 minutes.');
   });
 
-  it('says why each end the operator did not ask for, and gives each end its cause, length, time since the last result and result count', () => {
+  it('says why each end the operator did not ask for, and gives each end its reason', () => {
     const one = deps();
     const dictation = dictationOf(FakeRecognition, one);
     const run = (ms: number, ...heard: number[]): void => {
@@ -120,19 +108,19 @@ describe('dictation with the browser speech recognition', () => {
     run(PAUSE_MS, 1_000, 2_000);
     FakeRecognition.last!.end();
     expect(one.failed).toHaveBeenLastCalledWith('Dictation stopped: the browser stopped listening after a pause.');
-    expect(one.ended).toHaveBeenLastCalledWith({ reason: 'paused', cause: 'browser-end', ms: 3_000 + PAUSE_MS, sinceResultMs: PAUSE_MS, finals: 0, detail: 'results=2', ...NOTABLE });
+    expect(one.ended).toHaveBeenLastCalledWith('paused');
 
     // Mid-speech, as at a session cap.
     run(500, 59_000, 60_000);
     FakeRecognition.last!.end();
     expect(one.failed).toHaveBeenLastCalledWith('Dictation stopped: the browser ended dictation after 2 minutes.');
-    expect(one.ended).toHaveBeenLastCalledWith({ reason: 'paused', cause: 'browser-end', ms: 119_500, sinceResultMs: 500, finals: 0, detail: 'results=2', ...NOTABLE });
+    expect(one.ended).toHaveBeenLastCalledWith('paused');
 
     // Silence from the start, which some browsers end with no-speech; the end that follows the error changes nothing.
     run(8_000);
     FakeRecognition.last!.fail('no-speech');
     expect(one.failed).toHaveBeenLastCalledWith('Dictation stopped: the browser heard no speech.');
-    expect(one.ended).toHaveBeenLastCalledWith({ reason: 'failed', cause: 'error:no-speech', ms: 8_000, sinceResultMs: null, finals: 0, detail: 'results=0', ...NOTABLE });
+    expect(one.ended).toHaveBeenLastCalledWith('failed');
     expect(one.ended).toHaveBeenCalledTimes(3);
 
     // The mic button's stop says nothing, nor do the errors that only say it ended.
@@ -140,26 +128,26 @@ describe('dictation with the browser speech recognition', () => {
     run(1_000, 100);
     dictation.stop();
     FakeRecognition.last!.fail('aborted');
-    expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ reason: 'stopped', cause: 'stop', detail: 'results=1' }));
+    expect(one.ended).toHaveBeenLastCalledWith('stopped');
     run(1_000);
     dictation.stop();
     FakeRecognition.last!.end();
-    expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop' }));
+    expect(one.ended).toHaveBeenLastCalledWith('stopped');
     expect(one.failed).not.toHaveBeenCalled();
 
-    // The page's own end: its cause, and what it says, if anything.
+    // The page's own end, and what it says, if anything.
     run(1_000, 100);
     dictation.finish('Dictation stopped: the page went into the background.');
     expect(one.failed).toHaveBeenLastCalledWith('Dictation stopped: the page went into the background.');
     expect(one.final).toHaveBeenLastCalledWith('words');
-    expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'page' }));
+    expect(one.ended).toHaveBeenLastCalledWith('stopped');
     run(1_000);
     dictation.finish();
     expect(one.failed).toHaveBeenCalledTimes(1);
-    expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'page' }));
+    expect(one.ended).toHaveBeenLastCalledWith('stopped');
   });
 
-  it('says when the browser started, opened the mic and heard sound, and says a recognition heard no words yet without stopping it', () => {
+  it('says once that a recognition heard no words yet, without stopping it', () => {
     vi.useFakeTimers();
 
     const one = deps();
@@ -167,32 +155,26 @@ describe('dictation with the browser speech recognition', () => {
 
     // Listening and the mic open, but no word comes, as Safari on iOS after an earlier dictation was stopped.
     dictation.start();
-    one.clock.at += 37;
     FakeRecognition.last!.listen();
-    one.clock.at += 10;
-    FakeRecognition.last!.openMic();
-    one.clock.at += NO_RESULT_MS - 47;
     vi.advanceTimersByTime(NO_RESULT_MS - 1);
     expect(one.notice).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(one.notice).toHaveBeenCalledWith(NO_RESULT);
+    vi.advanceTimersByTime(NO_RESULT_MS * 2);
+    expect(one.notice).toHaveBeenCalledExactlyOnceWith(NO_RESULT);
     expect(one.state()).toBe('listening');
     expect(FakeRecognition.last!.stopped || FakeRecognition.last!.aborted).toBe(false);
-    one.clock.at += 2_000;
     dictation.stop();
     FakeRecognition.last!.end();
-    expect(one.ended).toHaveBeenLastCalledWith({ reason: 'stopped', cause: 'stop', ms: NO_RESULT_MS + 2_000, sinceResultMs: null, finals: 0, detail: `results=0 startEvent=37ms audioStart=47ms noResultAfter=${NO_RESULT_MS}ms`, notable: false, trace: '' });
+    expect(one.ended).toHaveBeenLastCalledWith('stopped');
     expect(one.failed).not.toHaveBeenCalled();
 
     // Words before the wait, or a stop, say nothing more.
     one.notice.mockClear();
     dictation.start();
-    FakeRecognition.last!.sound();
     FakeRecognition.last!.hear(['hello', false]);
     vi.advanceTimersByTime(NO_RESULT_MS);
     dictation.stop();
     vi.advanceTimersByTime(STOP_WAIT_MS);
-    expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop-wait', detail: 'results=1 soundStart=0ms' }));
+    expect(one.ended).toHaveBeenLastCalledWith('stopped');
     dictation.start();
     dictation.stop();
     vi.advanceTimersByTime(NO_RESULT_MS);
@@ -518,7 +500,6 @@ describe('dictation with the browser speech recognition', () => {
 
         expect(second.started).toBe(true);
         expect([second.continuous, second.interimResults, second.lang]).toEqual([true, true, 'en-GB']);
-        expect(trace()).toContain('go-on:rollover rollover');
         expect(one.state()).toBe('listening');
         expect(one.ended).not.toHaveBeenCalled();
         expect(one.failed).not.toHaveBeenCalled();
@@ -536,7 +517,7 @@ describe('dictation with the browser speech recognition', () => {
         second.end();
         expect(words(one)).toEqual(['one', 'two', 'three', 'four']);
         expect(one.ended).toHaveBeenCalledOnce();
-        expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', finals: 4, detail: 'results=1 rollovers=1 startEvent=0ms' }));
+        expect(one.ended).toHaveBeenLastCalledWith('stopped');
         expect(one.failed).not.toHaveBeenCalled();
       } finally {
         vi.useRealTimers();
@@ -566,7 +547,6 @@ describe('dictation with the browser speech recognition', () => {
       one.clock.at += 38_000;
       first.fail('network');
       expect(FakeRecognition.made).toHaveLength(2);
-      expect(trace()).toContain('go-on:resume error:network');
       expect(one.failed).not.toHaveBeenCalled();
       expect(one.ended).not.toHaveBeenCalled();
       expect(one.state()).toBe('listening');
@@ -577,13 +557,12 @@ describe('dictation with the browser speech recognition', () => {
       one.clock.at += 1_000;
       FakeRecognition.last!.end();
       expect(FakeRecognition.made).toHaveLength(3);
-      expect(trace()).toContain('go-on:resume browser-end');
 
       FakeRecognition.last!.hear(['now', true]);
       dictation.stop();
       FakeRecognition.last!.end();
       expect(words(one)).toEqual(['fix the', 'login', 'page', 'now']);
-      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', ...saying('resumes=2') }));
+      expect(one.ended).toHaveBeenLastCalledWith('stopped');
       expect(one.failed).not.toHaveBeenCalled();
     });
 
@@ -602,7 +581,7 @@ describe('dictation with the browser speech recognition', () => {
       FakeRecognition.last!.fail('network');
       expect(FakeRecognition.made).toHaveLength(MAX_RESUMES + 2);
       expect(one.failed).toHaveBeenCalledWith('Dictation stopped: the browser could not reach its speech service.');
-      expect(one.ended).toHaveBeenCalledWith(expect.objectContaining({ reason: 'failed', cause: 'error:network', ...saying(`resumes=${MAX_RESUMES + 1}`) }));
+      expect(one.ended).toHaveBeenCalledWith('failed');
       expect(one.state()).toBe('off');
       expect(words(one)).toEqual(['hello', 'again']);
     });
@@ -670,7 +649,7 @@ describe('dictation with the browser speech recognition', () => {
       FakeRecognition.last!.fail('network');
       expect(one.failed).toHaveBeenCalledWith('Dictation stopped: the browser could not reach its speech service.');
       expect(one.ended).toHaveBeenCalledOnce();
-      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ reason: 'failed', cause: 'error:network' }));
+      expect(one.ended).toHaveBeenLastCalledWith('failed');
       expect(one.state()).toBe('off');
       expect(words(one)).toEqual(['kept']);
 
@@ -685,7 +664,7 @@ describe('dictation with the browser speech recognition', () => {
       expect(FakeRecognition.made).toHaveLength(1);
       expect(FakeRecognition.last!.aborted).toBe(true);
       expect(dictation.running).toBe(false);
-      expect(two.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'page' }));
+      expect(two.ended).toHaveBeenLastCalledWith('stopped');
 
       // The mic button stops it while the words of the dropped recognition are added.
       FakeRecognition.made.length = 0;
@@ -698,7 +677,7 @@ describe('dictation with the browser speech recognition', () => {
       expect(FakeRecognition.made).toHaveLength(1);
       expect(stopped.running).toBe(false);
       expect(three.state()).toBe('off');
-      expect(three.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop' }));
+      expect(three.ended).toHaveBeenLastCalledWith('stopped');
       expect(words(three)).toEqual(['last']);
     });
 
@@ -753,7 +732,6 @@ describe('dictation with the browser speech recognition', () => {
       const second = FakeRecognition.last!;
 
       expect([second.started, second.continuous, second.interimResults]).toEqual([true, true, true]);
-      expect(trace()).toContain('go-on:relisten browser-end');
       expect(one.state()).toBe('listening');
       expect(one.failed).not.toHaveBeenCalled();
       expect(one.ended).not.toHaveBeenCalled();
@@ -766,7 +744,6 @@ describe('dictation with the browser speech recognition', () => {
       FakeRecognition.last!.hear(['now', true]);
       FakeRecognition.last!.fail('no-speech');
       expect(FakeRecognition.made).toHaveLength(4);
-      expect(trace()).toContain('go-on:relisten error:no-speech');
       expect(one.state()).toBe('listening');
 
       dictation.stop();
@@ -774,7 +751,7 @@ describe('dictation with the browser speech recognition', () => {
       expect(FakeRecognition.made).toHaveLength(4);
       expect(words(one)).toEqual(['fix the', 'login', 'page', 'now']);
       expect(one.ended).toHaveBeenCalledOnce();
-      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', ...saying('rollovers=3') }));
+      expect(one.ended).toHaveBeenLastCalledWith('stopped');
       expect(one.failed).not.toHaveBeenCalled();
     });
 
@@ -793,7 +770,7 @@ describe('dictation with the browser speech recognition', () => {
       FakeRecognition.last!.end();
       expect(FakeRecognition.made).toHaveLength(MAX_RESUMES + 3);
       expect(one.failed).toHaveBeenCalledWith(PAUSE_STOP);
-      expect(one.ended).toHaveBeenCalledWith(expect.objectContaining({ cause: 'browser-end' }));
+      expect(one.ended).toHaveBeenCalledWith('paused');
       expect(one.state()).toBe('off');
       expect(words(one)).toEqual(['hello', 'again']);
 
@@ -805,7 +782,7 @@ describe('dictation with the browser speech recognition', () => {
       FakeRecognition.last!.fail('no-speech');
       expect(FakeRecognition.made).toHaveLength(MAX_RESUMES + 1);
       expect(two.one.failed).toHaveBeenCalledWith('Dictation stopped: the browser heard no speech.');
-      expect(two.one.ended).toHaveBeenCalledWith(expect.objectContaining({ cause: 'error:no-speech' }));
+      expect(two.one.ended).toHaveBeenCalledWith('failed');
       expect(two.one.state()).toBe('off');
 
       // After words, no speech that stops dictation is an end at a pause, which leaves a hold held.
@@ -817,7 +794,7 @@ describe('dictation with the browser speech recognition', () => {
       FakeRecognition.last!.fail('no-speech');
       expect(FakeRecognition.made).toHaveLength(MAX_RESUMES + 1);
       expect(three.one.failed).toHaveBeenCalledWith(PAUSE_STOP);
-      expect(three.one.ended).toHaveBeenCalledWith(expect.objectContaining({ reason: 'paused', cause: 'browser-end' }));
+      expect(three.one.ended).toHaveBeenCalledWith('paused');
 
       // Results without words do not show the microphone works, so they do not start the count again.
       const four = dictating();
@@ -844,7 +821,7 @@ describe('dictation with the browser speech recognition', () => {
       FakeRecognition.last!.hear(['kept', true]);
       FakeRecognition.last!.end();
       expect(one.failed).toHaveBeenCalledWith(RELISTEN_FAILED);
-      expect(one.ended).toHaveBeenCalledWith(expect.objectContaining({ cause: 'browser-end' }));
+      expect(one.ended).toHaveBeenCalledWith('failed');
       expect(one.state()).toBe('off');
     });
 
@@ -861,7 +838,7 @@ describe('dictation with the browser speech recognition', () => {
           FakeRecognition.last!.hear(['words', false]);
           dictation.stop();
           FakeRecognition.last!.end();
-          expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop' }));
+          expect(one.ended).toHaveBeenLastCalledWith('stopped');
           expect(words(one)).toEqual(['words']);
         }),
       ).toBe(1);
@@ -897,8 +874,8 @@ describe('dictation with the browser speech recognition', () => {
   });
 
   describe('with the microphone held open between dictations (iPhone and iPad)', () => {
-    /** A held microphone that gives `taken`, whose stream is `age` old, and counts the dictations that gave it back. */
-    const held = (taken: HeldTake, age: () => number | null = () => 0) => ({ take: vi.fn(() => taken), done: vi.fn(), age, drop: vi.fn<(reason: string) => void>(), recognition: (Class: RecognitionClass) => Class });
+    /** A held microphone that gives `taken` and counts the dictations that gave it back. */
+    const held = (taken: HeldTake) => ({ take: vi.fn(() => taken), done: vi.fn(), drop: vi.fn<() => void>(), recognition: (Class: RecognitionClass) => Class });
     /** A stream still opening, which the test opens or fails. */
     const opening = () => {
       let open!: () => void;
@@ -911,10 +888,10 @@ describe('dictation with the browser speech recognition', () => {
       return { taken: { held: 'opened', ready } as const, open, fail };
     };
 
-    it('starts the recognition in the tap on a stream already open, and logs its use and age', () => {
+    it('starts the recognition in the tap on a stream already open', () => {
       FakeRecognition.made.length = 0;
       const one = deps();
-      const microphone = held({ held: 'reused' }, () => 42_000);
+      const microphone = held({ held: 'reused' });
       const dictation = dictationOf(FakeRecognition, { ...one, microphone });
 
       dictation.start();
@@ -923,7 +900,7 @@ describe('dictation with the browser speech recognition', () => {
       one.clock.at += 3_000;
       dictation.stop();
       FakeRecognition.last!.end();
-      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', ...saying('held=reused', 'heldAge=42000ms') }));
+      expect(one.ended).toHaveBeenLastCalledWith('stopped');
       expect(microphone.take).toHaveBeenCalledOnce();
       expect(microphone.done).toHaveBeenCalledOnce();
     });
@@ -951,16 +928,16 @@ describe('dictation with the browser speech recognition', () => {
       dictation.stop();
       FakeRecognition.last!.end();
       expect(one.final).toHaveBeenCalledWith('hello');
-      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', ...saying('results=1', 'held=opened', 'heldAge=0ms') }));
+      expect(one.ended).toHaveBeenLastCalledWith('stopped');
       expect(microphone.done).toHaveBeenCalledOnce();
     });
 
-    it('logs how long the shared recognition had run: 0 for a new one, its age for the next, none for one whose stream did not open', async () => {
+    it('hears each dictation on the shared recognition, giving the second only its own words', async () => {
       vi.useFakeTimers();
       onTestFinished(() => void vi.useRealTimers());
       FakeRecognition.made.length = 0;
       const one = deps();
-      const { Lease } = sharedRecognition(FakeRecognition, { now: () => one.clock.at, ended: () => {} });
+      const { Lease } = sharedRecognition(FakeRecognition, () => {});
       const reused = dictationOf(Lease, { ...one, microphone: held({ held: 'reused' }) });
 
       reused.start();
@@ -968,8 +945,7 @@ describe('dictation with the browser speech recognition', () => {
       FakeRecognition.last!.hear(['first', true]);
       reused.stop();
       await vi.advanceTimersByTimeAsync(0);
-      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', ...saying('recAge=0ms') }));
-      one.clock.at += 6_000;
+      expect(one.ended).toHaveBeenLastCalledWith('stopped');
       reused.start();
       await vi.advanceTimersByTimeAsync(0);
       expect(one.state()).toBe('listening');
@@ -977,20 +953,12 @@ describe('dictation with the browser speech recognition', () => {
       reused.stop();
       await vi.advanceTimersByTimeAsync(0);
       expect(one.final).toHaveBeenLastCalledWith('second');
-      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', ...saying('recAge=6000ms') }));
+      expect(one.ended).toHaveBeenLastCalledWith('stopped');
       expect(FakeRecognition.made).toHaveLength(1);
-
-      const stream = opening();
-      const refused = dictationOf(Lease, { ...one, microphone: held(stream.taken) });
-
-      refused.start();
-      stream.fail(new DOMException('Permission denied', 'NotAllowedError'));
-      await vi.advanceTimersByTimeAsync(0);
-      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'error:not-allowed', detail: 'results=0' }));
     });
 
     it('ends at once, starting no recognition, when stopped, finished or aborted while the stream opens', async () => {
-      for (const [end, cause] of [[(dictation: Dictation) => dictation.stop(), 'stop'], [(dictation: Dictation) => dictation.finish(HIDDEN_STOP), 'page'], [(dictation: Dictation) => dictation.abort(), 'page']] as const) {
+      for (const end of [(dictation: Dictation) => dictation.stop(), (dictation: Dictation) => dictation.finish(HIDDEN_STOP), (dictation: Dictation) => dictation.abort()]) {
         FakeRecognition.made.length = 0;
         const one = deps();
         const stream = opening();
@@ -1001,7 +969,7 @@ describe('dictation with the browser speech recognition', () => {
         end(dictation);
         expect(one.state()).toBe('off');
         expect(dictation.running).toBe(false);
-        expect(one.ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause, detail: 'results=0' }));
+        expect(one.ended).toHaveBeenCalledExactlyOnceWith('stopped');
         expect(microphone.done).toHaveBeenCalledOnce();
         stream.open();
         await stream.taken.ready;
@@ -1011,10 +979,10 @@ describe('dictation with the browser speech recognition', () => {
     });
 
     it('says the microphone is needed when the browser refuses it, and why when the stream fails otherwise', async () => {
-      for (const [error, cause, said] of [
-        [new DOMException('Permission denied', 'NotAllowedError'), 'error:not-allowed', 'Dictation needs the microphone. Allow it for this page in the browser.'],
-        [new DOMException('Requested device not found', 'NotFoundError'), 'error:audio-capture', 'Dictation stopped: no microphone was found.'],
-        [new DOMException('Could not start audio source', 'NotReadableError'), 'start-failed', 'Dictation did not start: Could not start audio source'],
+      for (const [error, said] of [
+        [new DOMException('Permission denied', 'NotAllowedError'), 'Dictation needs the microphone. Allow it for this page in the browser.'],
+        [new DOMException('Requested device not found', 'NotFoundError'), 'Dictation stopped: no microphone was found.'],
+        [new DOMException('Could not start audio source', 'NotReadableError'), 'Dictation did not start: Could not start audio source'],
       ] as const) {
         FakeRecognition.made.length = 0;
         const one = deps();
@@ -1027,7 +995,7 @@ describe('dictation with the browser speech recognition', () => {
         await stream.taken.ready.catch(() => {});
         expect(FakeRecognition.made).toHaveLength(0);
         expect(one.failed).toHaveBeenCalledExactlyOnceWith(said);
-        expect(one.ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause, detail: 'results=0' }));
+        expect(one.ended).toHaveBeenCalledExactlyOnceWith('failed');
         expect(one.state()).toBe('off');
         expect(microphone.done).toHaveBeenCalledOnce();
       }
@@ -1035,41 +1003,8 @@ describe('dictation with the browser speech recognition', () => {
   });
 });
 
-describe("a dictation's trace, for the log", () => {
-  const WORDS = /hello|world|please|call|invoice/i;
-
-  it('traces browser events, results as lengths, and the end, with no words, and gives it only with an end to diagnose', () => {
-    vi.useFakeTimers();
-
-    const one = deps();
-    const dictation = dictationOf(FakeRecognition, one);
-
-    dictation.start();
-    one.clock.at += 40;
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['hello', false]);
-    one.clock.at += 500;
-    FakeRecognition.last!.hear(['hello world', true]);
-    dictation.stop();
-    FakeRecognition.last!.end();
-
-    expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', notable: false, trace: '' }));
-    expect(trace()).toBe('start rec onstart res i=0 n=1 new=0 live=5 res i=0 n=1 new=11 live=0 stop onend end:stop');
-
-    // The browser not ending a stopped recognition is an end to diagnose.
-    dictation.start();
-    FakeRecognition.last!.hear(['please call', false]);
-    dictation.stop();
-    vi.advanceTimersByTime(STOP_WAIT_MS);
-    const end = one.ended.mock.lastCall![0];
-
-    expect(end).toMatchObject({ cause: 'stop-wait', notable: true });
-    expect(end.trace).toMatch(/^\+0 start .* stop \+0 stop-wait .* end:stop-wait$/);
-    expect(end.trace).not.toMatch(WORDS);
-    vi.useRealTimers();
-  });
-
-  it('notes final words that repeat earlier ones, and live words at the end that repeat the last final, keeping the words', () => {
+describe('words that repeat earlier ones', () => {
+  it('are kept, as new final results and as live words at the end', () => {
     const one = deps();
     const dictation = dictationOf(FakeRecognition, one);
 
@@ -1080,7 +1015,6 @@ describe("a dictation's trace, for the log", () => {
     dictation.stop();
     FakeRecognition.last!.end();
     expect(one.final.mock.calls).toEqual([['please call the office'], ['please call the office']]);
-    expect(one.ended.mock.lastCall![0]).toMatchObject({ cause: 'stop', notable: true, trace: expect.stringContaining('dup:final len=22') });
 
     // The live words at the end repeat the final words given.
     one.final.mockClear();
@@ -1089,30 +1023,6 @@ describe("a dictation's trace, for the log", () => {
     FakeRecognition.last!.heardFrom(1, ['please call the office', true], ['please call the office', false]);
     dictation.finish();
     expect(one.final.mock.calls).toEqual([['please call the office'], ['please call the office']]);
-    expect(one.ended.mock.lastCall![0]).toMatchObject({ cause: 'page', notable: true, trace: expect.stringContaining('dup:live len=22') });
-    expect(one.ended.mock.lastCall![0].trace).not.toMatch(WORDS);
-
-    // A short word said again is speech, not a duplicate.
-    dictation.start();
-    FakeRecognition.last!.hear(['go', true]);
-    FakeRecognition.last!.heardFrom(1, ['go', true], ['go home', true]);
-    dictation.stop();
-    FakeRecognition.last!.end();
-    expect(one.ended.mock.lastCall![0]).toMatchObject({ notable: false, trace: '' });
-  });
-
-  it('logs the no-words warning once with the trace, while the recognition goes on without an end', () => {
-    vi.useFakeTimers();
-
-    const one = deps();
-    const dictation = dictationOf(FakeRecognition, one);
-
-    dictation.start();
-    FakeRecognition.last!.listen();
-    vi.advanceTimersByTime(NO_RESULT_MS * 3);
-    expect(one.noticed).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\+0 start .* no-result$/));
-    expect(one.ended).not.toHaveBeenCalled();
-    vi.useRealTimers();
   });
 });
 
@@ -1128,12 +1038,9 @@ describe('dictation that recovers', () => {
       }
     }
 
-    const released: string[] = [];
     const track = { readyState: 'live', stop: vi.fn() };
     const ports = {
       getUserMedia: async (): Promise<HeldStream> => ({ getTracks: () => [track] }),
-      now: () => 0,
-      released: (reason: string) => void released.push(reason),
       window: new EventTarget() as unknown as Window,
       document: Object.assign(new EventTarget(), { visibilityState: 'visible' }) as unknown as Document,
     };
@@ -1146,7 +1053,7 @@ describe('dictation that recovers', () => {
     expect(one.state()).toBe('off');
     expect(dictation.running).toBe(false);
     expect(one.failed).toHaveBeenCalledExactlyOnceWith('Dictation did not start: recognition unavailable');
-    expect(one.ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: 'start-failed', notable: true }));
+    expect(one.ended).toHaveBeenCalledExactlyOnceWith('failed');
 
     throwing = false;
     dictation.start();
@@ -1155,7 +1062,7 @@ describe('dictation that recovers', () => {
     FakeRecognition.last!.end();
     expect(one.final).toHaveBeenCalledWith('hello');
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(released).toEqual(['idle']);
+    expect(track.stop).toHaveBeenCalledOnce();
     vi.useRealTimers();
   });
 
@@ -1173,31 +1080,7 @@ describe('dictation that recovers', () => {
     dictation.start();
     expect([one.state(), dictation.running]).toEqual(['off', false]);
     expect(one.failed).toHaveBeenCalledExactlyOnceWith('Dictation did not start: recognition unavailable');
-    expect(one.ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: 'start-failed', notable: true }));
-  });
-
-  it("logs a failed start's own attempt, not the last dictation's results", () => {
-    let throwing = false;
-
-    class Sometimes extends FakeRecognition {
-      constructor() {
-        super();
-        if (throwing) throw new Error('recognition unavailable');
-      }
-    }
-
-    const one = deps();
-    const dictation = dictationOf(Sometimes, one);
-
-    dictation.start();
-    FakeRecognition.last!.listen();
-    FakeRecognition.last!.hear(['hello', true]);
-    dictation.stop();
-    FakeRecognition.last!.end();
-    one.clock.at += 30_000;
-    throwing = true;
-    dictation.start();
-    expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'start-failed', ms: 0, finals: 0, detail: 'results=0' }));
+    expect(one.ended).toHaveBeenCalledExactlyOnceWith('failed');
   });
 
   it('ends at once with its words when the browser throws on stop', () => {
@@ -1212,10 +1095,10 @@ describe('dictation that recovers', () => {
     dictation.stop();
     expect(dictation.running).toBe(false);
     expect(one.final).toHaveBeenCalledWith('hello');
-    expect(one.ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: 'stop-failed', notable: true }));
+    expect(one.ended).toHaveBeenCalledExactlyOnceWith('stopped');
   });
 
-  it('adds a final result sent again at the same index once, and traces it', () => {
+  it('adds a final result sent again at the same index once', () => {
     const one = deps();
     const dictation = dictationOf(FakeRecognition, one);
 
@@ -1226,14 +1109,12 @@ describe('dictation that recovers', () => {
     dictation.stop();
     FakeRecognition.last!.end();
     expect(one.final.mock.calls).toEqual([['hello there'], ['and more']]);
-    expect(one.ended.mock.lastCall![0]).toMatchObject({ notable: true, trace: expect.stringContaining('dup:index i=0') });
   });
 
   it('releases the held stream when the recognition loses its sound, reused or newly opened, so the next dictation opens a new one', async () => {
     for (const reuse of [true, false]) {
       vi.useFakeTimers();
       const opened: Array<{ readyState: string; stop(): void }> = [];
-      const released: string[] = [];
       const ports = {
         getUserMedia: async (): Promise<HeldStream> => {
           const track = { readyState: 'live', stop: vi.fn() };
@@ -1241,8 +1122,6 @@ describe('dictation that recovers', () => {
           opened.push(track);
           return { getTracks: () => [track] };
         },
-        now: () => 0,
-        released: (reason: string) => void released.push(reason),
         window: new EventTarget() as unknown as Window,
         document: Object.assign(new EventTarget(), { visibilityState: 'visible' }) as unknown as Document,
       };
@@ -1257,13 +1136,11 @@ describe('dictation that recovers', () => {
         dictation.stop();
         FakeRecognition.last!.end();
         dictation.start();
-        expect(one.ended.mock.lastCall![0]).toMatchObject(saying('held=opened'));
       }
 
       FakeRecognition.last!.hear(['hello', true]);
       FakeRecognition.last!.fail('audio-capture');
       expect(one.failed).toHaveBeenLastCalledWith(MIC_STOPPED);
-      expect(released).toEqual(['audio-capture']);
       expect(opened[0]!.stop).toHaveBeenCalled();
 
       dictation.start();
@@ -1310,14 +1187,13 @@ describe('the provider for a page', () => {
     return { window, opened };
   };
   const events = () => ({ listening: vi.fn(), interim: vi.fn(), final: vi.fn(), notice: vi.fn(), ended: vi.fn() });
-  const quiet: DictationLogPorts = { now: Date.now, ended: () => {}, noticed: () => {} };
   const settle = () => new Promise((done) => setTimeout(done, 0));
 
   it('can dictate where the browser has speech recognition, and says why where it is asked without one', () => {
     const signal = new AbortController().signal;
 
-    expect(browserDictation(windowOf('Mozilla/5.0 (Linux; Android 15)').window, signal, quiet).available()).toBe(true);
-    const none = browserDictation(windowOf('Mozilla/5.0 Firefox/140.0', false).window, signal, quiet);
+    expect(browserDictation(windowOf('Mozilla/5.0 (Linux; Android 15)').window, signal).available()).toBe(true);
+    const none = browserDictation(windowOf('Mozilla/5.0 Firefox/140.0', false).window, signal);
 
     expect(none.available()).toBe(false);
     expect(() => none.start({ language: 'en' }, events())).toThrow('this browser has no speech recognition');
@@ -1326,8 +1202,7 @@ describe('the provider for a page', () => {
   it('lets go of the microphone and the recognition kept between iPhone dictations when another provider is chosen, one still opening too', async () => {
     FakeRecognition.made.length = 0;
     const { window, opened } = windowOf(IPHONE);
-    const ends: LoggedEnd[] = [];
-    const provider = browserDictation(window, new AbortController().signal, { ...quiet, ended: (end) => void ends.push(end) });
+    const provider = browserDictation(window, new AbortController().signal);
     const run = provider.start({ language: 'en' }, events());
 
     opened[0]!.open();
@@ -1344,11 +1219,5 @@ describe('the provider for a page', () => {
     await settle();
     expect(opened[1]!.track.readyState).toBe('ended');
     expect(FakeRecognition.made).toHaveLength(1);
-
-    // The next dictation's line says how the last held microphone was released.
-    const next = provider.start({ language: 'en' }, events());
-
-    next.cancel();
-    expect(ends.at(-1)!.detail).toMatch(/lastRelease=unselected\/\d+s\/1$/);
   });
 });

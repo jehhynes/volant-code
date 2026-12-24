@@ -8,17 +8,12 @@ export interface Recognition {
   interimResults: boolean;
   lang: string;
   onstart: (() => void) | null;
-  /** The browser opened the microphone, and heard sound; where it gives them. */
-  onaudiostart?: (() => void) | null;
-  onsoundstart?: (() => void) | null;
   onresult: ((event: RecognitionResults) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
   start(): void;
   stop(): void;
   abort(): void;
-  /** On iPhone and iPad (sharedRecognition.ts), how long the shared recognition had run when this one started: 0 for a new one. */
-  readonly ageMs?: number | null;
 }
 
 /** A `SpeechRecognitionEvent`: the results from `resultIndex` on are new or changed. */

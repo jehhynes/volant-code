@@ -9,7 +9,6 @@ const watch = (lease: Recognition) => {
   const results: RecognitionResults[] = [];
 
   lease.onstart = () => void seen.push('start');
-  lease.onaudiostart = () => void seen.push('audio');
   lease.onresult = (event) => {
     results.push(event);
     seen.push(`result:${event.resultIndex}:${Array.from(event.results, (one) => `${one[0].transcript}${one.isFinal ? '.' : ''}`).join('|')}`);
@@ -20,16 +19,14 @@ const watch = (lease: Recognition) => {
 };
 
 describe('one recognition shared by iPhone dictations', () => {
-  let clock = 0;
-  const ended = vi.fn<(reason: string) => void>();
-  const shared = () => sharedRecognition(FakeRecognition, { now: () => clock, ended });
+  const ended = vi.fn<() => void>();
+  const shared = () => sharedRecognition(FakeRecognition, ended);
   const browser = () => FakeRecognition.last!;
   const settle = () => vi.advanceTimersByTimeAsync(0);
 
   beforeEach(() => {
     vi.useFakeTimers();
     FakeRecognition.made.length = 0;
-    clock = 1_000;
     ended.mockClear();
   });
   afterEach(() => void vi.useRealTimers());
@@ -43,26 +40,22 @@ describe('one recognition shared by iPhone dictations', () => {
     first.start();
     expect(FakeRecognition.made).toHaveLength(1);
     expect(browser()).toMatchObject({ started: true, continuous: true, interimResults: true, lang: 'en-GB' });
-    expect(first.ageMs).toBe(0);
     browser().listen();
-    browser().openMic();
     browser().hear(['port two', true]);
     first.stop();
     await settle();
-    expect(one.seen).toEqual(['start', 'audio', 'result:0:port two.', 'end']);
+    expect(one.seen).toEqual(['start', 'result:0:port two.', 'end']);
 
-    clock += 4_000;
     const second = new Lease();
     const two = watch(second);
 
     second.start();
     await settle();
-    expect(second.ageMs).toBe(4_000);
-    expect(two.seen).toEqual(['start', 'audio']);
+    expect(two.seen).toEqual(['start']);
     browser().heardFrom(1, ['port two', true], ['ship it', true]);
     second.stop();
     await settle();
-    expect(two.seen).toEqual(['start', 'audio', 'result:0:ship it.', 'end']);
+    expect(two.seen).toEqual(['start', 'result:0:ship it.', 'end']);
     expect(FakeRecognition.made).toHaveLength(1);
     expect(browser()).toMatchObject({ stopped: false, aborted: false });
   });
@@ -112,7 +105,6 @@ describe('one recognition shared by iPhone dictations', () => {
 
     lease.start();
     browser().listen();
-    clock += 2_000;
     browser().hear(['late', false]);
     expect(seen).toEqual(['start', 'result:0:late']);
   });
@@ -318,7 +310,7 @@ describe('one recognition shared by iPhone dictations', () => {
     failing.fail('audio-capture');
     expect(seen).toEqual(['error:audio-capture']);
     expect(failing.aborted).toBe(true);
-    expect(ended.mock.calls).toEqual([['recognition-audio-capture']]);
+    expect(ended).toHaveBeenCalledOnce();
     await settle();
     expect(seen).toEqual(['error:audio-capture', 'end']);
     // Late events from the ended recognition change nothing.
@@ -335,16 +327,15 @@ describe('one recognition shared by iPhone dictations', () => {
     first.start();
     first.abort();
     browser().end();
-    expect(ended.mock.calls).toEqual([['recognition-end']]);
+    expect(ended).toHaveBeenCalledOnce();
 
     const second = new Lease();
 
     second.start();
     expect(FakeRecognition.made).toHaveLength(2);
-    expect(second.ageMs).toBe(0);
     second.abort();
     browser().fail('no-speech');
-    expect(ended.mock.calls).toEqual([['recognition-end'], ['recognition-no-speech']]);
+    expect(ended).toHaveBeenCalledTimes(2);
   });
 
   it('ends the recognition and the lease using it when retired, as when the stream is released, and starts a new one after', async () => {
@@ -380,6 +371,5 @@ describe('one recognition shared by iPhone dictations', () => {
 
     next.start();
     expect(FakeRecognition.made).toHaveLength(2);
-    expect(next.ageMs).toBe(0);
   });
 });
