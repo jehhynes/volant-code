@@ -611,8 +611,8 @@ export function composerFeature(
       dictation.finish();
     }
 
-    // The mic went away under a hold whose dictation already ended, so no end of it comes to end the hold.
-    if (!micShown() && (slice.get().micHold !== null || micPressed !== null)) {
+    // The mic went away under a hold whose dictation already ended, so no end of it comes to end the hold; a disabled one may get no release.
+    if ((!micShown() || kinds.frozen()) && (slice.get().micHold !== null || micPressed !== null)) {
       dropMicHold();
     }
 
@@ -642,7 +642,7 @@ export function composerFeature(
           model: spec === null ? models.chip() : (spec.model?.(draft!) ?? null),
           ahead: ahead === null ? null : { icon: ahead.icon, text: ahead.text, undo: ahead.undo, disabled: sending || models.busy() },
           sendLabel: ahead === null ? null : empty ? ahead.empty : ahead.label,
-          mic: micShown() ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
+          mic: micShown() ? { state: slice.get().dictation, disabled: kinds.frozen(), start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
           kind: spec?.kind ?? 'reply',
           label: spec === null ? 'Message' : typeof spec.label === 'string' ? spec.label : spec.label(draft!),
           button: spec === null ? null : spec.button(draft!),
@@ -1573,6 +1573,8 @@ export function composerFeature(
      */
     micHandlers: micPress.handlers,
     micShown,
+    /** Whether the draft shown is on its way or got no answer, so its box and mic take nothing. */
+    frozen: kinds.frozen,
     /** Starts dictation into the box, as a tap of the mic does. */
     dictate: (): void => startDictation(),
     /** Whether the session shown takes a reply: Send's condition for a reply, which the hold-to-talk button shares. */

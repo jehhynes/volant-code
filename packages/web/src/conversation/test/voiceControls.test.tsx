@@ -50,6 +50,15 @@ describe('MicButton', () => {
     expect([clicks('off'), clicks('starting'), clicks('listening')]).toEqual([[1, 0], [0, 1], [0, 1]]);
   });
 
+  it('is a disabled button while it takes nothing', () => {
+    const host = document.createElement('div');
+    const start = vi.fn();
+
+    render(<MicButton state="off" start={start} stop={() => undefined} disabled />, host);
+    host.querySelector('button')!.click();
+    expect([host.querySelector('button')!.disabled, start.mock.calls.length]).toEqual([true, 0]);
+  });
+
   it('names the actors: you dictate and Volant Code takes dictation, and never a voice process or a send on a pause', () => {
     expect(MIC_LISTENING_TIP).toContain('Volant Code is taking dictation');
     expect(MIC_OFF_TIP).toContain('you send it');

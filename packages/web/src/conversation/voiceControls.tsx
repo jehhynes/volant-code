@@ -52,7 +52,7 @@ export interface MicHold {
  * accessible name. With `hold`, the press is its own: a tap turns dictation on or off; a hold shows no line, slid away a line with a close mark,
  * and the hold-to-talk key's hold a line with what its release does.
  */
-export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS, hold }: { state: MicState; start(): void; stop(): void; tips?: MicTips; hold?: MicHold }) {
+export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS, hold, disabled = false }: { state: MicState; start(): void; stop(): void; tips?: MicTips; hold?: MicHold; disabled?: boolean }) {
   const tip = tips[state];
   const look = hold?.look ?? null;
 
@@ -67,6 +67,7 @@ export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS, hold }
       <button
         class={`mic ${state}${look === null ? '' : look === 'away' ? ' cancel' : ' held'}`}
         type="button"
+        disabled={disabled}
         data-tip={tip}
         aria-label={`${NAME[state]}. ${tip}`}
         aria-pressed={state === 'off' && look === null ? 'false' : 'true'}

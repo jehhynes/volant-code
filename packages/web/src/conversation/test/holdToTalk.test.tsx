@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
+import { act } from 'preact/test-utils';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { failureOf } from '../../connection/request.js';
 import { mount } from '../../shell/island.js';
 import { pageLayout } from '../../shell/pageLayout.js';
+import { SENDING_DELAY_MS } from '../../shell/readDelay.js';
 import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
 import { FAKE_PAUSED, FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
@@ -589,7 +591,7 @@ describe('the hold-to-talk button', () => {
   });
 
   it('starts no hold until the last one was answered, so the same words twice are two messages', async () => {
-    const { pointer, sends, answer, button, close } = start({}, { send: 'held' });
+    const { pointer, sends, answer, button, error, close } = start({}, { send: 'held' });
     const say = async (): Promise<void> => {
       pointer('pointerdown');
       FakeDictation.last?.hear(['continue', true]);
@@ -599,11 +601,11 @@ describe('the hold-to-talk button', () => {
     };
 
     await say();
-    expect(button()!.getAttribute('aria-busy')).toBe('true');
+    expect([button()!.getAttribute('aria-busy'), button()!.className, button()!.dataset['tip']]).toEqual(['true', 'hold-talk unavailable off', HOLD_WHY.sending]);
     const made = FakeDictation.made.length;
 
     pointer('pointerdown');
-    expect(FakeDictation.made).toHaveLength(made);
+    expect([FakeDictation.made.length, error()]).toEqual([made, HOLD_WHY.sending]);
     pointer('pointerup');
     answer();
     await flush();
@@ -615,6 +617,36 @@ describe('the hold-to-talk button', () => {
       ['continue', 'op-1'],
       ['continue', 'op-2'],
     ]);
+    close();
+  });
+
+  it.each(['button', 'key'])('says Sending… on the line of a hold by the %s once its send lasts 1 second, until the answer', async (by) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const { pointer, answer, line, error, close } = start({}, { send: 'held' });
+    const settle = async () => {
+      for (let i = 0; i < 5; i++) await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
+    };
+    const down = () => key('keydown', CTRL_SPACE, 0);
+
+    if (by === 'button') pointer('pointerdown');
+    else down();
+    FakeDictation.last!.hear(['continue', true]);
+    if (by === 'button') pointer('pointerup');
+    else key('keyup', CTRL_SPACE, HOLD_PRESS_MS);
+    FakeDictation.last!.end();
+    await settle();
+    act(() => void vi.advanceTimersByTime(SENDING_DELAY_MS - 1));
+    expect(line()).toBeNull();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(line()!.textContent).toBe('Sending…');
+    if (by === 'key') {
+      down();
+      expect(error()).toBe(HOLD_WHY.sending);
+    }
+    answer();
+    await settle();
+    expect(line()).toBeNull();
     close();
   });
 
@@ -895,6 +927,25 @@ describe('the hold-to-talk button', () => {
       expect(button()?.getAttribute('aria-label') ?? null, `phone ${phone}`).toBe(withComposer[0]);
       close();
     }
+  });
+
+  it("looks unavailable, and says why at a press, while the composer's draft is on its way", async () => {
+    const row = listRow(1, { actions: [{ id: 'start', label: 'Start', icon: 'play', group: 'main', form: null }], main: 'start' });
+    const { composer, button, box, pointer, error, type, close } = start({ session: null }, { composerShown: true, phone: false, row });
+
+    // In place of the start draft's own spec, whose Start reads the server first.
+    composer.drafts.register(
+      { kind: 'start', label: 'First message', placeholder: () => '', button: () => null, note: () => null, chips: () => null, cancel: () => null, dictates: true, ready: () => true, send: () => new Promise(() => {}), dropsOnLeave: false, opened: () => {}, fields: () => ({}), closed: () => {} },
+      () => () => {},
+    );
+    type('the first message');
+    expect(button()!.className).toBe('hold-talk idle off');
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await flush();
+    expect([button()!.className, button()!.getAttribute('aria-disabled'), button()!.dataset['tip']]).toEqual(['hold-talk unavailable off', 'true', HOLD_WHY.frozen]);
+    pointer('pointerdown');
+    expect([FakeDictation.made, error()]).toEqual([[], HOLD_WHY.frozen]);
+    close();
   });
 
   it("shows to hold the composer's mic only on a touch screen with the setting on, and not while no session takes a message", async () => {

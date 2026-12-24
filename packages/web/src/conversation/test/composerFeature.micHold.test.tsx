@@ -275,6 +275,34 @@ describe("the composer's mic, tapped or held", () => {
     close();
   });
 
+  it('turns the mic off with a draft on its way, and forgets a press of it whose release never comes', async () => {
+    const { composer, mic, hold, type, box, cover, close } = start();
+    let answer = (_outcome: { refused: string }): void => {};
+
+    composer.drafts.register(
+      { kind: 'new-work-item', label: 'First message', placeholder: () => '', button: () => null, note: () => null, chips: () => null, cancel: () => null, dictates: true, ready: () => true, send: () => new Promise((resolve) => {
+          answer = resolve;
+        }), dropsOnLeave: false, opened: () => {}, fields: () => ({}), closed: () => {} },
+      () => () => {},
+    );
+    cover('new:p');
+    await flush();
+    type('the first message');
+    expect(mic().disabled).toBe(false);
+    hold();
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    FakeDictation.last!.end();
+    await flush();
+    expect([mic().disabled, composer.frozen(), composer.micHeld()]).toEqual([true, true, false]);
+
+    // The disabled mic got no release; once the draft can be edited again, the hold-to-talk key takes a press.
+    answer({ refused: 'No.' });
+    await flush();
+    expect(mic().disabled).toBe(false);
+    expect(composer.micKey.down()).toBe(true);
+    close();
+  });
+
   it('shows the cancel look slid clearly away, and released there sends nothing, keeps the words in the box', async () => {
     const { mic, hold, pointer, type, box, sends, line, close } = start();
 

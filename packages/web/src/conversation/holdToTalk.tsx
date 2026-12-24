@@ -7,6 +7,7 @@ import type { VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
+import { SENDING_DELAY_MS, useReadDelay } from '../shell/readDelay.js';
 import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
@@ -37,6 +38,8 @@ export const HOLD_WHY = {
   noSession: 'This work item has no session to talk to yet.',
   noMessage: 'This session does not take messages.',
   newSession: "Send the new session's first message from the box.",
+  frozen: 'This draft is locked. The note above the box says why.',
+  sending: 'Wait until your last message is sent.',
   composerMic: "Stop the composer's mic to hold to talk.",
   composerWords: "Wait for the composer's dictation to finish.",
   moved: 'The work item or session changed.',
@@ -81,7 +84,7 @@ export interface HoldPorts {
 export interface HoldOwners {
   readonly settings: Pick<WebSettingsSlice, 'holdToTalk' | 'holdToTalkKey'>;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
-  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'micHeld' | 'get' | 'hidden' | 'sendWords' | 'giveBack' | 'keyOf' | 'voice' | 'micKey' | 'micHandlers' | 'micShown' | 'dictate'> & {
+  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'micHeld' | 'get' | 'hidden' | 'sendWords' | 'giveBack' | 'keyOf' | 'voice' | 'micKey' | 'micHandlers' | 'micShown' | 'frozen' | 'dictate'> & {
     readonly start: Pick<ComposerFeature['start'], 'holds' | 'words'>;
   };
   readonly layout: Pick<PageLayoutSlice, 'listing' | 'phone'>;
@@ -161,7 +164,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
    * words are two messages, not one send tried again.
    */
   const finish = (): void => {
-    const words = slice.get().words;
+    const { words, key } = slice.get();
     const to = target;
 
     if (to === null || words === '') {
@@ -189,7 +192,8 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
       return;
     }
 
-    set({ phase: 'sending' });
+    // The key's own send keeps its line.
+    set({ phase: 'sending', key });
     conversation.toEnd();
     void composer.sendWords(to.workItemId, to.sessionId, words).finally(() => slice.get().phase === 'sending' && set(IDLE));
   };
@@ -268,6 +272,8 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
       ? cover
       : !connection.connected()
         ? HOLD_WHY.offline
+        : composer.frozen()
+          ? HOLD_WHY.frozen
         : starting
           ? composer.dictating() || composer.micHeld()
             ? HOLD_WHY.composerMic
@@ -330,6 +336,11 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     disc: (zone) => zone.querySelector('.hold-talk-disc') ?? zone,
     down: (event) => {
       if (slice.get().phase !== 'idle') {
+        if (slice.get().phase === 'sending') {
+          event.preventDefault();
+          showToast(HOLD_WHY.sending, 'default');
+        }
+
         return false;
       }
 
@@ -370,13 +381,16 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
    * The button's press while the composer shows: the composer's mic's own press, a tap turning dictation on or off and a hold sending the box;
    * it looks held while the press it took lasts (`boxPress`, its pointer and button).
    */
+  const boxWhy = (): string | null => cover ?? (composer.frozen() ? HOLD_WHY.frozen : null);
   let boxPress: { pointerId: number; zone: Element } | null = null;
   const boxHandlers = {
     ...composer.micHandlers,
     onPointerDown: (event: PointerEvent): void => {
-      if (cover !== null) {
+      const why = boxWhy();
+
+      if (why !== null) {
         event.preventDefault();
-        showToast(cover, 'default');
+        showToast(why, 'default');
         return;
       }
 
@@ -458,6 +472,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
       // A send under way, or a hold of the button, keeps the key from starting another.
       if (slice.get().phase !== 'idle') {
         event.preventDefault();
+        if (slice.get().phase === 'sending') showToast(HOLD_WHY.sending, 'default');
         return null;
       }
 
@@ -499,6 +514,8 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     /** A hold of the key, which shows its line with the button absent too. */
     const keyed = state.key && state.phase !== 'idle';
     const why = shown || keyed ? reason() : null;
+    const sending = state.phase === 'sending';
+    const slow = useReadDelay(sending, null, SENDING_DELAY_MS);
     const line = useRef<HTMLDivElement>(null);
 
     // The work item, its session or its state changed under a hold, the work item left the view or the composer came to show, the page went
@@ -522,12 +539,13 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     });
 
     if (!shown && !keyed) {
-      return boxed() ? <BoxButton held={state.boxHeld} why={covered} /> : null;
+      return boxed() ? <BoxButton held={state.boxHeld} why={boxWhy()} /> : null;
     }
 
     const heard = state.words !== '' || state.live !== '';
-    const look = state.outside ? 'cancel' : state.phase === 'idle' ? (why === null ? 'idle' : 'unavailable') : 'held';
-    const lined = state.phase === 'holding' || (state.phase === 'finishing' && heard);
+    const look = state.outside ? 'cancel' : sending || (state.phase === 'idle' && why !== null) ? 'unavailable' : state.phase === 'idle' ? 'idle' : 'held';
+    const said = sending ? HOLD_WHY.sending : why;
+    const lined = slow || state.phase === 'holding' || (state.phase === 'finishing' && heard);
 
     const lineShown = lined ? (
       <div class={`hold-talk-line ${look}${shown ? '' : ' alone'}`} ref={line}>
@@ -542,7 +560,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
             {state.live === '' ? null : <span class="hold-talk-live">{state.words === '' ? state.live : ` ${state.live}`}</span>}
           </span>
         ) : (
-          <span class="hold-talk-note">{HOLD_LISTENING}</span>
+          <span class="hold-talk-note">{sending ? 'Sending…' : HOLD_LISTENING}</span>
         )}
         {state.key && state.phase === 'holding' ? <span class="hold-talk-hint">{KEY_CANCEL_HINT}</span> : null}
       </div>
@@ -559,10 +577,10 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
         <button
           type="button"
           class={`hold-talk ${look} ${state.mic}`}
-          data-tip={why ?? HOLD_NAME}
+          data-tip={said ?? HOLD_NAME}
           aria-label={HOLD_NAME}
-          aria-disabled={why === null ? undefined : 'true'}
-          aria-description={why ?? undefined}
+          aria-disabled={said === null ? undefined : 'true'}
+          aria-description={said ?? undefined}
           aria-pressed={state.phase === 'holding' ? 'true' : 'false'}
           aria-busy={state.phase === 'finishing' || state.phase === 'sending' ? 'true' : undefined}
           tabIndex={-1}
@@ -570,7 +588,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
         >
           <span class="hold-talk-disc">
             <span class="mic-glyph">
-              <span class={`codicon codicon-${state.outside ? 'close' : state.phase === 'idle' ? 'mic' : 'mic-filled'}`} aria-hidden="true"></span>
+              <span class={`codicon codicon-${state.outside ? 'close' : look === 'held' ? 'mic-filled' : 'mic'}`} aria-hidden="true"></span>
               {state.mic === 'starting' && !state.outside ? <span class="mic-ring" aria-hidden="true"></span> : null}
             </span>
           </span>
