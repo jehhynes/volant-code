@@ -236,7 +236,7 @@ export const LINK_FORGET = {
   timeoutMs: LINK_TIMEOUT_MS,
 } satisfies Route<LinkForgetInput, { forgotten: boolean }, 'POST'>;
 
-/** `POST /v1/link/session-list`: the paired environment asks for the live sessions of project `project` here that its sessions may message. */
+/** `POST /v1/link/session-list`: the paired environment asks for the live sessions here that its sessions of project `project` may message. */
 export interface LinkSessionListInput {
   token: string;
   project: string;

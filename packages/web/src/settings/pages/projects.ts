@@ -65,9 +65,10 @@ export const JOINED_SOURCES = "Add this project's sources here by hand, with the
 
 const LEDE = 'A project groups the sources, repositories, playbooks and schedules whose work shows together.';
 
-/** The project's General page: its name, tile and auto-start, then its key and managing environment, which its block draws as rows. */
+/** The project's General page: its name, tile, auto-start and the projects that may message it, then its key and managing environment, which its block draws as rows. */
 function projectFields(state: EditorState, key: string): Section[] {
   const name = getAt(state.value ?? undefined, `projects.${key}.name`);
+  const others = state.catalog().filter((one) => one.key !== key).map((one) => (one.name === one.key ? one.key : `${one.key} (${one.name})`));
 
   return [
     {
@@ -86,6 +87,13 @@ function projectFields(state: EditorState, key: string): Section[] {
           // Unset, the project's work starts by itself while `sessions.autoStart` is on (domain `autoStartOf`).
           fallback: true,
           ...(autoStartAllowed(state) ? {} : { disabled: true }),
+        },
+        {
+          path: `projects.${key}.messagesFrom`,
+          label: 'Takes messages from',
+          kind: 'list',
+          help: `The keys of other projects whose sessions on paired environments may message this project's sessions, one per line; this environment need not run them. Settings › Devices must also let that environment's sessions message here.${others.length === 0 ? '' : ` Projects on the environments this page reaches: ${others.join(', ')}.`}`,
+          hint: 'Only this project',
         },
       ],
     },

@@ -97,6 +97,8 @@ export interface ProjectSettings {
   color?: TileColor;
   /** Its tile's one or two characters, in capitals; left out, the page takes the name's initials. */
   abbreviation?: string;
+  /** The keys of the other projects whose sessions on paired environments may message its sessions; this environment need not run them. */
+  messagesFrom?: string[];
 }
 
 /** The settings the web page reads, in a stream's `hello` and its `settings` event. */
@@ -941,7 +943,7 @@ export function environmentAddress(text: string): string | null {
   return REMOTE_HOST.test(host) ? `https://${host}` : null;
 }
 
-/** `projects`: each project's name, the environment that manages it, and its tile's color and abbreviation. */
+/** `projects`: each project's name, the environment that manages it, its tile's color and abbreviation, and the projects that may message it. */
 function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSettings> {
   const projects: Record<string, ProjectSettings> = {};
 
@@ -954,7 +956,7 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
       continue;
     }
 
-    read.unknown(entry, ['name', 'managedBy', 'autoStart', 'color', 'abbreviation'], path);
+    read.unknown(entry, ['name', 'managedBy', 'autoStart', 'color', 'abbreviation', 'messagesFrom'], path);
 
     const name = read.string(entry, 'name', path, '').trim();
 
@@ -980,12 +982,20 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
       read.fail(`${path}.abbreviation`, `${path}.abbreviation must be one or two characters, without spaces.`);
     }
 
+    const messagesFrom = read.strings(entry, 'messagesFrom', path, []);
+    const notKey = messagesFrom.find((one) => !NAME.test(one));
+
+    if (notKey !== undefined) {
+      read.fail(`${path}.messagesFrom`, `${path}.messagesFrom: "${notKey}" is not a project's key, which is lowercase letters, digits and hyphens.`);
+    }
+
     projects[key] = {
       name,
       managedBy: isObject(managedBy) ? parseManagedBy(read, managedBy, `${path}.managedBy`) : null,
       ...(entry['autoStart'] === undefined ? {} : { autoStart: read.boolean(entry, 'autoStart', path, true) }),
       ...(color !== null && isTileColor(color) ? { color } : {}),
       ...(abbreviation === null || tileLetter(abbreviation) === '' ? {} : { abbreviation: tileLetter(abbreviation) }),
+      ...(messagesFrom.length === 0 ? {} : { messagesFrom }),
     };
   }
 

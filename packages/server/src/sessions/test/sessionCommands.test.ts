@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { registry } from '@volant/shared/registry';
 import type { HarnessKind } from '@volant/domain/contract/harness';
 import { CHILD_COMMANDS, CHILD_START_STATUS, NOT_CURRENT } from '@volant/domain/transitions/sessionCommands';
+import type { ProjectSettings } from '@volant/domain/settings/settings';
 import { Store } from '../../db/store.js';
 import type { FlowEvent } from '../../flow/flow.js';
 import { migrated } from '../../test/migrated.js';
@@ -72,6 +73,8 @@ function commanding(store: Store = migrated.open()) {
     delay: 0,
   };
   const peerCalls: unknown[][] = [];
+  /** Settings' projects: p, which the work items are in, and q. */
+  const projects: Record<string, ProjectSettings> = { p: { name: 'P', managedBy: null }, q: { name: 'Q', managedBy: null } };
   let clock = 0;
   const peers = {
     named: (name: string) =>
@@ -112,7 +115,9 @@ function commanding(store: Store = migrated.open()) {
     stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null,
     peers,
     mayReply: (sessionId, environment, peerSession) => store.conversations.mayReply(sessionId, environment, peerSession),
-    addReplyGrant: (sessionId, environment, peerSession) => store.conversations.addReplyGrant(sessionId, environment, peerSession, clock),
+    addReplyGrant: (sessionId, environment, peerSession, started) => store.conversations.addReplyGrant(sessionId, environment, peerSession, clock, started),
+    startedWith: (sessionId, environment, peerSession) => store.conversations.startedWith(sessionId, environment, peerSession),
+    projects: () => projects,
     harnessIds: () => ['claude', 'codex'],
     remoteFolder: (_project, typed) => ({ folder: typed ?? 'C:/r' }),
     approvals: store.approvals,
@@ -124,7 +129,7 @@ function commanding(store: Store = migrated.open()) {
   const commands = make();
   const caller = (sessionId: string, as = sessionId) => ({ sessionId, credential: credential[as] ?? null, environment: {} });
 
-  return { store, commands, make, caller, sent, notes, messages, unready, opened, stopped, added, during, peer, peerCalls, harnesses, background, changes };
+  return { store, commands, make, caller, sent, notes, messages, unready, opened, stopped, added, during, peer, peerCalls, harnesses, background, changes, projects };
 }
 
 describe('SessionCommands.list', () => {
@@ -390,7 +395,17 @@ describe('SessionCommands.peerList', () => {
       ],
     });
     expect(commands.peerList('q')).toEqual({ sessions: [{ id: 's4', harness: 'Claude', state: 'running', title: 'Other' }] });
-    expect(commands.peerList('r')).toEqual({ sessions: [] });
+    expect(commands.peerList('r')).toEqual({ refused: expect.stringMatching(/^This environment does not run project r, and no project here takes messages from it/) });
+  });
+
+  it("lists a project's sessions for a project it names that this environment does not run, until it is taken out", () => {
+    const { commands, projects } = commanding();
+
+    projects['p'] = { name: 'P', managedBy: null, messagesFrom: ['r'] };
+    expect(commands.peerList('r')).toMatchObject({ sessions: [{ id: 's2' }, { id: 's1' }] });
+    expect(commands.peerList('q')).toEqual({ sessions: [] });
+    projects['p'] = { name: 'P', managedBy: null };
+    expect(commands.peerList('r')).toMatchObject({ refused: expect.any(String) });
   });
 });
 
@@ -412,23 +427,58 @@ describe('SessionCommands.peerMessage', () => {
     const { store, commands, messages, unready } = commanding();
     const send = (target: string, project = 'p') => commands.peerMessage('env-laptop', 'laptop', { project, from: FROM, target, text: 'Hi.' });
 
-    expect(send('s9')).toEqual({ refused: 'This environment has no session s9 in project p.' });
+    expect(send('s9')).toEqual({ refused: 'This environment has no session s9 that project p may message.' });
     expect(send('c1')).toEqual({ refused: 'c1 is a child session; only its parent can message it.' });
     expect(send('s3')).toEqual({ refused: expect.stringMatching(/^s3's work item is done/) });
-    expect(send('s1', 'q')).toEqual({ refused: 'This environment has no session s1 in project q.' });
+    expect(send('s1', 'q')).toEqual({ refused: 'This environment has no session s1 that project q may message.' });
 
     store.sessions.insertSession({ ...store.sessions.session('s1')!, id: 's5', shortId: 'short-s5', state: 'starting', currentAt: undefined as never, currents: undefined as never });
     expect(send('s1')).toEqual({ refused: 's1 is not current; its work item\'s current session is s5.' });
     expect(send('s5')).toEqual({ refused: 's5 is still starting; send again once `list` shows it running.' });
 
     // From another project, a child, a replaced session and a done work item's say nothing of the session.
-    for (const target of ['c1', 's1', 's3', 'short-s1']) expect(send(target, 'q')).toEqual({ refused: `This environment has no session ${target} in project q.` });
+    for (const target of ['c1', 's1', 's3', 'short-s1']) expect(send(target, 'q')).toEqual({ refused: `This environment has no session ${target} that project q may message.` });
 
     unready.set('codex', 'Codex is signed out.');
     expect(send('s2')).toEqual({ refused: 'Codex is signed out.' });
     expect(messages).toEqual([]);
   });
 });
+
+describe('messages between projects that run on different environments', () => {
+  const message = (project: string, session: string) => ({ project, from: { session, harness: 'Codex', title: 'Port the importer' }, target: 's1', text: 'Hi.' });
+  const REFUSED = { refused: 'This environment has no session s1 that project r may message.' };
+
+  it('takes one from a project the target\'s project names, and none once it is taken out, though the session answered it under an Allow', async () => {
+    const { store, commands, caller, projects } = commanding();
+
+    expect(commands.peerMessage('env-laptop', 'laptop', message('r', 's-50'))).toEqual(REFUSED);
+    projects['p'] = { name: 'P', managedBy: null, messagesFrom: ['r'] };
+    expect(commands.peerMessage('env-laptop', 'laptop', message('r', 's-50'))).toMatchObject({ session: 's1' });
+    // The conversation records a received message, which lets s1 reply; its work item may also message any session there.
+    store.conversations.addReplyGrant('s1', 'env-laptop', 's-50', 1);
+    store.approvals.grant(1, 'env-laptop', 'message', 1);
+    expect(await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: 'Done.' })).toEqual({ outcome: 'sent' });
+    projects['p'] = { name: 'P', managedBy: null };
+    expect(commands.peerMessage('env-laptop', 'laptop', message('r', 's-50'))).toEqual(REFUSED);
+  });
+
+  it('takes the reply of the session an allowed message reached, and no other session\'s there or elsewhere', async () => {
+    const { store, commands, caller, peer } = commanding();
+
+    store.approvals.grant(1, 'env-laptop', 'message', 1);
+    peer.answer = { notSent: 'laptop could not be reached' };
+    await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: 'Hi.' });
+    expect(commands.peerMessage('env-laptop', 'laptop', message('r', 's-50'))).toEqual(REFUSED);
+
+    peer.answer = { outcome: 'sent', session: 's-50', harness: 'Codex', title: 'Port the importer' };
+    await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: 'Hi.' });
+    expect(commands.peerMessage('env-laptop', 'laptop', message('r', 's-50'))).toMatchObject({ session: 's1' });
+    expect(commands.peerMessage('env-laptop', 'laptop', message('r', 's-51'))).toEqual(REFUSED);
+    expect(commands.peerMessage('env-desk', 'desk', message('r', 's-50'))).toEqual(REFUSED);
+  });
+});
+
 describe('SessionCommands on a paired environment', () => {
   /** Session s2 on laptop messaged s1, which may now answer it. */
   const replied = (store: Store) => store.conversations.addReplyGrant('s1', 'env-laptop', 's-50', 1);
@@ -697,7 +747,7 @@ describe('SessionCommands.newItem on a paired environment', () => {
   });
 
   it('on Allow, grants new work items there and no messages, asks once, records the made session, lets the two message each other and tells the outcome', async () => {
-    const { store, commands, caller, peerCalls, sent, notes, messages, background } = commanding();
+    const { store, commands, caller, peerCalls, sent, notes, messages, background, peer } = commanding();
 
     await commands.newItem({ ...caller('s1'), ...NEW });
     const id = store.approvals.forSession('s1')!.id;
@@ -712,6 +762,7 @@ describe('SessionCommands.newItem on a paired environment', () => {
     expect(messages).toEqual([[{ server: true }, 's1', '[from Volant Code]\nYour work item on laptop started; its session is laptop:s-60.']]);
     expect(store.conversations.mayReply('s1', 'env-laptop', 's-60')).toBe(true);
 
+    peer.answer = { outcome: 'sent', session: 's-60', harness: 'Codex', title: 'Run the Linux build' };
     // The made session takes messages without a card; another session there still needs one.
     expect(await commands.send({ ...caller('s1'), target: 'laptop:s-60', text: 'Status?' })).toEqual({ outcome: 'sent' });
     expect(await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: 'Hi.' })).toEqual({ outcome: 'waiting' });

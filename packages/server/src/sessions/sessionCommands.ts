@@ -1,4 +1,5 @@
 import type { Session } from '@volant/domain/model';
+import type { ProjectSettings } from '@volant/domain/settings/settings';
 import { shownTitle } from '@volant/domain/model';
 import { waitsOnCard } from '@volant/domain/list/group';
 import { callerRefusal, itemRefusal } from '@volant/domain/transitions/sessionCommands';
@@ -63,10 +64,14 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   stoppedByParent(childId: string): void;
   /** The paired environments, which list and take messages for their sessions (`LinkSender`). */
   peers: Pick<LinkSender, 'named' | 'sessionList' | 'sessionMessage' | 'sessionNew'>;
-  /** Whether session `sessionId` received a message from session `peerSession` of the paired environment `environment` (`ConversationQueries.mayReply`). */
+  /** Whether session `sessionId` exchanged a message with session `peerSession` of the paired environment `environment` (`ConversationQueries.mayReply`). */
   mayReply(sessionId: string, environment: string, peerSession: string): boolean;
   /** Lets session `sessionId` message session `peerSession` of the paired environment `environment` without the operator's Allow (`ConversationQueries.addReplyGrant`). */
-  addReplyGrant(sessionId: string, environment: string, peerSession: string): void;
+  addReplyGrant(sessionId: string, environment: string, peerSession: string, started?: boolean): void;
+  /** Whether session `sessionId` messaged that session first (`ConversationQueries.startedWith`). */
+  startedWith(sessionId: string, environment: string, peerSession: string): boolean;
+  /** The projects in settings. */
+  projects(): Record<string, ProjectSettings>;
   /** The harnesses registered here, by ID. */
   harnessIds(): string[];
   /** The folder a paired environment's `session new` in project `project` runs in, `typed` or the project's first repository here (`remoteNewFolder`), or why not. */
@@ -356,15 +361,27 @@ export class SessionCommands {
     return itemRefusal(this.deps.work.workItem(target.workItemId)!) === null ? target : { refused: `${target.id}'s work item is done, or Volant Code is triaging, queueing or setting it up.` };
   }
 
+  /** Whether sessions of project `from` on a paired environment may message those of project `project` here: the same project, or one its settings name (`messagesFrom`). */
+  #takesFrom(project: string, from: string): boolean {
+    const settings = this.deps.projects()[project];
+
+    return settings !== undefined && (project === from || settings.messagesFrom?.includes(from) === true);
+  }
+
   /**
-   * The sessions of project `project` a paired environment's session may message, as `list` reads them: each work item's current session that is
-   * not done and started; never a child.
+   * The sessions a session of project `project` on a paired environment may message, as `list` reads them: each work item's current session that
+   * is not done and started; never a child. Refused when no project here takes messages from that project.
    */
-  peerList(project: string): { sessions: LinkSessionLine[] } {
+  peerList(project: string): { sessions: LinkSessionLine[] } | { refused: string } {
     const { sessions, work } = this.deps;
+
+    if (!Object.keys(this.deps.projects()).some((key) => this.#takesFrom(key, project))) {
+      return { refused: `This environment does not run project ${project}, and no project here takes messages from it. Name it on a project's General page in Settings here.` };
+    }
+
     const listed = work
       .workItems(Number.MAX_SAFE_INTEGER)
-      .filter((item) => item.status !== 'done' && work.ticket(item.ticketId)?.project === project)
+      .filter((item) => item.status !== 'done' && this.#takesFrom(work.ticket(item.ticketId)!.project, project))
       .flatMap((item) => {
         const session = sessions.sessionsFor(item.id).at(-1);
 
@@ -375,16 +392,17 @@ export class SessionCommands {
   }
 
   /**
-   * A message from session `input.from` of the paired environment `peer` on `machine` to session `input.target` here, which must be in project
-   * `input.project` and take a message from another work item's session. It goes on the message path under the line that names the sender with its
-   * machine, and the receiving work item's History records it.
+   * A message from session `input.from` of the paired environment `peer` on `machine` to session `input.target` here, which must take a
+   * message from another work item's session and be in a project that takes messages from `input.project`, or have messaged that session
+   * first, so its reply arrives though no project here names its project. It goes on the message path under the line that names the sender with
+   * its machine, and the receiving work item's History records it.
    */
   peerMessage(peer: string, machine: string, input: Omit<LinkSessionMessageInput, 'token' | 'protocol'>): LinkSessionMessageAnswer | { refused: string } {
     const found = this.deps.sessions.session(input.target) ?? this.deps.sessions.sessionByShortId(input.target);
 
-    // Nothing is said of a session outside the sender's project, not even that it exists.
-    if (found === null || this.deps.work.ticket(this.deps.work.workItem(found.workItemId)!.ticketId)?.project !== input.project) {
-      return { refused: `This environment has no session ${input.target} in project ${input.project}.` };
+    // Nothing is said of a session the sender may not message, not even that it exists.
+    if (found === null || !(this.#takesFrom(this.#project(found), input.project) || this.deps.startedWith(found.id, peer, input.from.session))) {
+      return { refused: `This environment has no session ${input.target} that project ${input.project} may message.` };
     }
 
     const target = this.#messageable(found);
@@ -537,7 +555,7 @@ export class SessionCommands {
     return Math.min(this.deps.now() + PEER_COMMAND_MS, (input.answerBy ?? Infinity) - ANSWER_MARGIN_MS);
   }
 
-  /** `list --environment <name>`: the caller's project's sessions on the paired environment `name` names, as `<machine>:<id>` lines. */
+  /** `list --environment <name>`: the sessions on the paired environment `name` names that the caller's project may message, as `<machine>:<id>` lines. */
   async #peerList(caller: SessionCaller & SessionList, name: string): Promise<{ lines: string[] } | { refused: string }> {
     const deadline = this.#deadline(caller);
     const refused = await this.#refused(caller, 'list', deadline);
@@ -624,6 +642,8 @@ export class SessionCommands {
 
     const other = `${sent.harness} session ${sent.session} on ${peer.machine}`;
 
+    // `peerMessage` takes that session's reply by this record.
+    this.deps.addReplyGrant(caller.id, peer.environment, sent.session, true);
     this.deps.send({ type: 'session-messaged', sessionId: caller.id, sent: true, other, title: sent.title });
     this.deps.note(caller.id, activityNote(`Sent a message to the ${other} · ${sent.title}`, text));
     return { outcome: sent.outcome };

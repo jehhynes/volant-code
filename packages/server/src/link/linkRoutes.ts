@@ -58,7 +58,7 @@ export interface LinkRoutesDeps {
   paired(environment: string): void;
   /** Installs pin `release` of plugin `id` where this environment's settings.json pins it from that repository (`PluginReleases.installPin`). */
   installPlugin(id: string, release: LinkReleasePin): Promise<{ done: boolean; message: string }>;
-  /** The live sessions of project `project` here that another environment's session may message (`SessionCommands.peerList`), or why none. */
+  /** The live sessions here that a session of project `project` on another environment may message (`SessionCommands.peerList`), or why none. */
   sessionList(project: string): { sessions: LinkSessionLine[] } | { refused: string };
   /** Delivers a message from session `input.from` of the paired environment `peer` on `machine` (`SessionCommands.peerMessage`), or why not. */
   sessionMessage(peer: string, machine: string, input: Omit<LinkSessionMessageInput, 'token' | 'protocol'>): LinkSessionMessageAnswer | { refused: string };

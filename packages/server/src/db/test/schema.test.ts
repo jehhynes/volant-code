@@ -61,7 +61,7 @@ describe('the current schema', () => {
     const current = schemaOf(SCHEMA);
 
     try {
-      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 162]);
+      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 163]);
       expect(shape(current)).toEqual(shape(recorded));
     } finally {
       current.close();

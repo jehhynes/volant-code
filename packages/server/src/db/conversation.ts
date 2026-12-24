@@ -491,14 +491,20 @@ export class ConversationQueries implements ConversationStore {
   }
 
   /**
-   * Records that session `sessionId` received a message from session `peerSession` of the paired environment `environment`, which lets it message
-   * that session back without the operator's approval. Kept apart from the conversation, so pruning its messages keeps it.
+   * Records that session `sessionId` received a message from session `peerSession` of the paired environment `environment`, sent it one, or was
+   * made by it or made it, which lets it message that session without the operator's approval. Kept apart from the conversation, so pruning its messages keeps it. The first record stays, so `started`,
+   * whether `sessionId` messaged first, does not change when it replies.
    */
-  addReplyGrant(sessionId: string, environment: string, peerSession: string, at: number): void {
-    this.#run('INSERT OR IGNORE INTO messageReplies (sessionId, environment, peerSession, at) VALUES (?, ?, ?, ?)', sessionId, environment, peerSession, at);
+  addReplyGrant(sessionId: string, environment: string, peerSession: string, at: number, started = false): void {
+    this.#run('INSERT OR IGNORE INTO messageReplies (sessionId, environment, peerSession, at, started) VALUES (?, ?, ?, ?, ?)', sessionId, environment, peerSession, at, started ? 1 : 0);
   }
 
-  /** Whether session `sessionId` received a message from session `peerSession` of the paired environment `environment`. */
+  /** Whether session `sessionId` messaged session `peerSession` of the paired environment `environment` before that one messaged it. */
+  startedWith(sessionId: string, environment: string, peerSession: string): boolean {
+    return this.#get('SELECT 1 FROM messageReplies WHERE sessionId = ? AND environment = ? AND peerSession = ? AND started = 1', sessionId, environment, peerSession) !== undefined;
+  }
+
+  /** Whether `addReplyGrant` recorded session `sessionId` with session `peerSession` of the paired environment `environment`. */
   mayReply(sessionId: string, environment: string, peerSession: string): boolean {
     return this.#get('SELECT 1 FROM messageReplies WHERE sessionId = ? AND environment = ? AND peerSession = ?', sessionId, environment, peerSession) !== undefined;
   }

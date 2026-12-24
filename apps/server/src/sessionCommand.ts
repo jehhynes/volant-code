@@ -62,7 +62,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
   list: {
     flags: ['environment'],
     text: false,
-    usage: 'list [--environment <machine>]    List the other live sessions on this environment, and your child sessions; with --environment, the sessions of your project on that paired environment',
+    usage: 'list [--environment <machine>]    List the other live sessions on this environment, and your child sessions; with --environment, the sessions on that paired environment your project may message',
     print: (body) => `${(body as { lines: string[] }).lines.join('\n')}\n`,
   },
 };

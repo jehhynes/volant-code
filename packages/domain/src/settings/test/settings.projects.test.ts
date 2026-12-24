@@ -29,6 +29,15 @@ describe("a project's tile", () => {
   });
 });
 
+describe('the projects that may message a project', () => {
+  it('reads their keys, which settings need not define, and refuses a value that is no key', () => {
+    const read = (messagesFrom: unknown) => parse({ projects: { 'acme-shop': { name: 'ACME Shop', messagesFrom } } });
+
+    expect(read(['home-lab'])).toMatchObject({ projects: { 'acme-shop': { messagesFrom: ['home-lab'] } } });
+    expect(read(['Home lab'])).toEqual({ errors: ['projects.acme-shop.messagesFrom: "Home lab" is not a project\'s key, which is lowercase letters, digits and hyphens.'] });
+  });
+});
+
 describe("each settings entry's project", () => {
   it('reads the project of each source and schedule, and accepts one on each repository and playbook', () => {
     const settings = parse({

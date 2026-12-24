@@ -257,6 +257,22 @@ describe("Settings › a project's General page", () => {
     expect(checked().projects?.['blue-harbor']).toEqual({ name: 'BlueHarbor' });
   });
 
+  it("saves the projects that may message it, naming in its help the other environments' projects by key", async () => {
+    const join = (key: string, name: string) => ({ key, name, managedBy: { id: OTHER.id }, machine: 'laptop' });
+
+    await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: HERE } } }, HERE, true, [], { catalog: () => [join('acme-storefront', 'ACME Storefront'), join('harbor', 'BlueHarbor')] });
+    await projectPage('acme-storefront');
+
+    const row = host.querySelector<HTMLElement>('[data-path="projects.acme-storefront.messagesFrom"]')!;
+    const box = row.querySelector('textarea')!;
+
+    expect(row.textContent).toContain('Projects on the environments this page reaches: harbor (BlueHarbor).');
+    box.value = 'harbor\nhome-lab';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().projects?.['acme-storefront']).toMatchObject({ messagesFrom: ['harbor', 'home-lab'] });
+  });
+
   it('shows a project managed elsewhere, and Use this environment names this one', async () => {
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } }, { id: HERE.id, address: null, copiedFrom: OTHER.id });
     await projectPage('acme-storefront');
@@ -267,7 +283,7 @@ describe("Settings › a project's General page", () => {
     // With no source here, the one warning asks for them; that the folder was copied is in This environment's Environment ID help.
     expect(texts('.settings-note')).toEqual(["Add this project's sources here by hand, with the same names and kinds, so this environment can take its tickets."]);
     // The key is a row of its own, not a field.
-    expect([...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['projects.acme-storefront.name', 'projects.acme-storefront.color', 'projects.acme-storefront.abbreviation', 'projects.acme-storefront.autoStart']);
+    expect([...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['projects.acme-storefront.name', 'projects.acme-storefront.color', 'projects.acme-storefront.abbreviation', 'projects.acme-storefront.autoStart', 'projects.acme-storefront.messagesFrom']);
 
     // Use this environment sits in its row, a quiet button.
     expect(host.querySelector('[data-key="settings-project-manager"] [data-command="manage-here"]')?.classList.contains('primary')).toBe(false);

@@ -583,6 +583,8 @@ export const MIGRATIONS: readonly string[] = [
   );`,
   // 162: a message waiting in its session's queue keeps what its send needs, so the next server puts it back in the queue.
   'ALTER TABLE messages ADD COLUMN queued TEXT;',
+  // 163: whether the session messaged the paired environment's session first, whose replies it then takes from any project.
+  'ALTER TABLE messageReplies ADD COLUMN started INTEGER NOT NULL DEFAULT 0;',
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -1069,6 +1071,7 @@ export const SCHEMA = `
     environment TEXT NOT NULL,
     peerSession TEXT NOT NULL,
     at INTEGER NOT NULL,
+    started INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (sessionId, environment, peerSession)
   );
 
