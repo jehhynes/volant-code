@@ -5,9 +5,10 @@ import type { ComponentChild, ComponentChildren, VNode } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { handlersContext } from '../shell/handlersContext.js';
 import { LaunchStage } from '../shell/launchStage.js';
+import { showWorking } from '../shell/working.js';
 import { CopyButton } from '../shell/copyButton.js';
 import { deliveryMark, HoverTime, MetaLine, StampTime, stamped, voiceMark } from './messageMeta.js';
-import { Going, PermissionCardView, ServerRequestView } from './permissionCard.js';
+import { PermissionCardView, ServerRequestView } from './permissionCard.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
 import { withQuestionIds, withoutEndingQuestions, withoutSlugs } from './questionDisplay.js';
 import { TOOL_CALLS_MORE } from '@volant/shared/routes/conversationRoutes';
@@ -54,11 +55,11 @@ export interface TimelineActions {
   /** Folds an opened reply again. */
   closeReply(id: string): void;
   /** Reads the page of items before the oldest the page holds. */
-  earlier(): void;
+  earlier(): Promise<unknown> | void;
   /** Reads a page of a chapter's tool calls (toolCalls.ts); null once the page shows another session. */
   toolCalls(chapterId: string, before: number | null): Promise<ToolCallsRead | null>;
   /** Presses one key of the prompt a session waits on in its terminal. */
-  promptKey(key: string): void;
+  promptKey(key: string): Promise<void> | void;
   /** A request's option chosen, or its field typed in, by `<request ID>:<question ID>`. */
   requestValue(field: string, value: string, draw: boolean): void;
   /** Answers a request: a permission with its decision, questions (null) with every answer given; resolves once the server answered. */
@@ -334,17 +335,13 @@ function CallList({ chapter }: { chapter: ChapterView }) {
   const actions = TimelineActionsContext.use();
   const [shown, setShown] = useState<CallsShown>({ reading: true });
   const alive = useRef(true);
-  // An earlier page is being read.
-  const busy = useRef(false);
   // The reads of the newest page: how many were made, and the newest of them that answered, after which an older one's answer is out of date.
   const asked = useRef(0);
   const answered = useRef(0);
-  const read = (held: Extract<CallsShown, { calls: string[] }> | null): void => {
+  const read = (held: Extract<CallsShown, { calls: string[] }> | null): Promise<void> => {
     const own = held === null ? ++asked.current : null;
 
-    if (held !== null) busy.current = true;
-    void actions.toolCalls(chapter.id, held?.more ?? null).then((answer) => {
-      if (held !== null) busy.current = false;
+    return actions.toolCalls(chapter.id, held?.more ?? null).then((answer) => {
       if (own !== null) {
         if (own < answered.current) return;
         answered.current = own;
@@ -354,7 +351,7 @@ function CallList({ chapter }: { chapter: ChapterView }) {
   };
 
   useEffect(() => () => void (alive.current = false), []);
-  useEffect(() => read(null), [chapter.id, chapter.count]);
+  useEffect(() => void read(null), [chapter.id, chapter.count]);
 
   if ('reading' in shown) {
     return <p class="calls-note">Reading…</p>;
@@ -368,7 +365,7 @@ function CallList({ chapter }: { chapter: ChapterView }) {
     return (
       <p class="calls-note">
         {shown.error}{' '}
-        <button type="button" class="calls-link" onClick={() => { setShown({ reading: true }); read(null); }}>
+        <button type="button" class="calls-link" onClick={() => { setShown({ reading: true }); void read(null); }}>
           Retry
         </button>
       </p>
@@ -378,7 +375,7 @@ function CallList({ chapter }: { chapter: ChapterView }) {
   return (
     <>
       {shown.more === 0 ? null : (
-        <button type="button" class="calls-link calls-earlier" onClick={() => busy.current || read(shown)}>
+        <button type="button" class="calls-link calls-earlier" onClick={(event) => showWorking(event.currentTarget, () => read(shown))}>
           Show {Math.min(shown.more, TOOL_CALLS_MORE)} earlier
         </button>
       )}
@@ -999,7 +996,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       {state.session.reason === null || state.session.state === 'ended' ? null : <p class="notice">{state.session.reason}</p>}
       {stillOpen.length === 0 ? null : <StillOpen keys={stillOpen} questions={links} data={state} canAnswer={canAnswer} />}
       {state.more ? (
-        <button class="earlier-items" type="button" onClick={actions.earlier}>
+        <button key={`earlier ${state.owner ?? ''}`} class="earlier-items" type="button" onClick={(event) => showWorking(event.currentTarget, actions.earlier)}>
           Show earlier messages
         </button>
       ) : null}
@@ -1119,6 +1116,7 @@ function ConsoleLink(): VNode {
  */
 export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenPrompt; title: string; waitingFor: string | null; sending: boolean }): VNode {
   const actions = TimelineActionsContext.use();
+  const press = (event: MouseEvent, key: string): void => showWorking(event.currentTarget as Element, () => actions.promptKey(key));
 
   return (
     <div class="request question-card prompt-card" data-key="prompt" key="prompt" role="group" aria-label={title}>
@@ -1127,9 +1125,9 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
       </div>
       <pre class="prompt-screen">{prompt.lines.join('\n')}</pre>
       {/* An option is a question card's row, pressed at once: its key in the mark's place, the terminal's current one outlined. */}
-      <div class="qc-options">
+      <div class="qc-options" key={`options ${prompt.id}`}>
         {prompt.options.map((option) => (
-          <button type="button" class={`qc-option${option.selected ? ' current' : ''}`} data-prompt-key={option.key} disabled={sending} onClick={() => actions.promptKey(option.key)}>
+          <button type="button" class={`qc-option${option.selected ? ' current' : ''}`} data-prompt-key={option.key} disabled={sending} onClick={(event) => press(event, option.key)}>
             <span class="prompt-key">{option.key}</span>{' '}
             <span class="qc-option-body">
               <span class="qc-label">{option.label}</span>
@@ -1137,13 +1135,13 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
           </button>
         ))}
       </div>
-      <div class="qc-footer">
+      <div class="qc-footer" key={`footer ${prompt.id}`}>
         {prompt.next ? (
-          <button type="button" class="qc-secondary" data-prompt-key="next" disabled={sending} onClick={() => actions.promptKey('next')}>
+          <button type="button" class="qc-secondary" data-prompt-key="next" disabled={sending} onClick={(event) => press(event, 'next')}>
             Next →
           </button>
         ) : null}
-        <button type="button" class="qc-secondary" data-prompt-key="escape" disabled={sending} onClick={() => actions.promptKey('escape')}>
+        <button type="button" class="qc-secondary" data-prompt-key="escape" disabled={sending} onClick={(event) => press(event, 'escape')}>
           Cancel (Esc)
         </button>
         {prompt.options.length > 0 ? null : <ConsoleLink />}
@@ -1159,16 +1157,13 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
  */
 function Request({ request, values }: { request: NativeRequest; values: ReadonlyMap<string, string> }): VNode {
   const actions = TimelineActionsContext.use();
-  // The decision pressed, or Submit (null), from the press until the server answers: the request takes no other press meanwhile.
-  const [pressed, setPressed] = useState<{ id: string | null } | null>(null);
-  const sending = pressed !== null;
-  const answer = (id: string | null): void => {
-    if (sending) return;
-
-    setPressed({ id });
-    void Promise.resolve(actions.answerRequest(request.id, id)).finally(() => setPressed(null));
-  };
-  const going = (id: string | null): boolean => sending && pressed!.id === id;
+  // From a press of a decision, or of Submit (null), until the server answers: the request takes no other press meanwhile.
+  const [sending, setSending] = useState(false);
+  const answer = (event: MouseEvent, id: string | null): void =>
+    showWorking(event.currentTarget as Element, () => {
+      setSending(true);
+      return Promise.resolve(actions.answerRequest(request.id, id)).finally(() => setSending(false));
+    });
   const head = (
     <div class="request-title">
       <span class={`codicon codicon-${request.kind === 'permission' ? 'shield' : 'question'}`} aria-hidden="true"></span> {request.title}
@@ -1207,8 +1202,7 @@ function Request({ request, values }: { request: NativeRequest; values: Readonly
         )}
         <div class="request-actions">
           {request.decisions.map((decision) => (
-            <button type="button" class={`request-button${going(decision.id) ? ' going' : ''}`} data-decision={decision.id} disabled={sending} onClick={() => answer(decision.id)}>
-              {going(decision.id) ? <Going /> : null}
+            <button type="button" class="request-button" data-decision={decision.id} disabled={sending} onClick={(event) => answer(event, decision.id)}>
               {decision.label}
             </button>
           ))}
@@ -1255,7 +1249,7 @@ function Request({ request, values }: { request: NativeRequest; values: Readonly
         );
       })}
       <div class="qc-footer">
-        <button type="button" class="qc-primary" disabled={sending} aria-busy={sending ? 'true' : undefined} onClick={() => answer(null)}>
+        <button type="button" class="qc-primary" disabled={sending} onClick={(event) => answer(event, null)}>
           Submit
         </button>
       </div>

@@ -17,6 +17,7 @@ import type { CardDraft, LedgerCard, LedgerQuestion } from '@volant/shared/route
 import { renderCardText, renderInline } from '../markdown/markdown.js';
 import { trusted } from '../markdown/trusted.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
+import { showWorking } from '../shell/working.js';
 import { CARD_MIC_TIPS, LiveWords, MicButton, useLiveWords } from './voiceControls.js';
 
 /** What a card's controls do, given by the conversation that draws it. */
@@ -25,11 +26,11 @@ export interface CardActions {
   pick(card: string, slug: string, letter: string): void;
   /** Moves to the step before or after, or to a question by its slug. */
   step(card: string, to: 'back' | 'next' | string): void;
-  send(card: string): void;
+  send(card: string): Promise<void> | void;
   /**
    * Dismisses every open question of a card at once, those after the first ones too; the session is told with the next answers. Folds back
    * skipped questions opened again. */
-  dismissAll(card: string): void;
+  dismissAll(card: string): Promise<void> | void;
   /** Opens a card's skipped questions again, to answer them. */
   reopen(card: string): void;
   /** The Comment field of a question was typed in. */
@@ -319,7 +320,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
   const reopened = current.state === 'dismissed';
   const dismissTip = reopened ? 'Close; the questions stay skipped' : `Dismiss ${card.questions.length - closed.length === 1 ? 'this question' : 'all these questions'}; the session is told with your next answers`;
   const dismiss = render.canAnswer ? (
-    <button type="button" class="icon qc-dismiss" data-tip={dismissTip} aria-label={reopened ? 'Close' : 'Dismiss'} disabled={locked} onClick={() => actions.dismissAll(key)}>
+    <button type="button" class="icon qc-dismiss" data-tip={dismissTip} aria-label={reopened ? 'Close' : 'Dismiss'} disabled={locked} onClick={(event) => showWorking(event.currentTarget, () => actions.dismissAll(key))}>
       <span class="codicon codicon-close" aria-hidden="true"></span>
     </button>
   ) : null;
@@ -401,8 +402,8 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
             </span>
           )}
           {sends ? (
-            <button type="button" class="qc-primary qc-send" disabled={locked || empty} onClick={() => actions.send(key)}>
-              {render.sending === true ? 'Sending…' : sendLabel(count, empty ? 1 : steps.length)}
+            <button key="send" type="button" class="qc-primary qc-send" disabled={locked || empty} onClick={(event) => showWorking(event.currentTarget, () => actions.send(key))}>
+              {sendLabel(count, empty ? 1 : steps.length)}
             </button>
           ) : (
             <button type="button" class="qc-primary qc-next" disabled={locked || (!picked(pick) && heard !== slug)} onClick={() => actions.step(key, 'next')}>

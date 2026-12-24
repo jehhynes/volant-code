@@ -367,7 +367,25 @@ describe('the page against late answers', () => {
     expect(posts.filter((post) => post.url.endsWith('/answer')).at(-1)?.body).toMatchObject({ requestId: 'q1', answer: { port: '8799', key: 'abc' } });
     page.close();
   });
-  it("marks a request's decision pressed as sending and takes no other press until the server answers", async () => {
+  it('shows each button pressed as working while its answer is out, and never on the next conversation', async () => {
+    const { page, source } = start(/(history|answer|stop|dismiss)$/);
+    const interactions: NativeRequest[] = [{ shape: 'request', id: 'p1', title: 'Run npm test?', kind: 'permission', questions: [], decisions: [{ id: 'accept', label: 'Run it this once' }, { id: 'decline', label: 'Refuse' }] }];
+    const items = [reply('r1', 1, { opening: 'Pick: {#pick}\n- A) x\n- B) y' })];
+    const pressed = ['.earlier-items', '[data-decision="accept"]', '[data-action="stop-earlier"]', '.qc-dismiss'];
+    const working = () => [...root.querySelectorAll('button[aria-busy="true"]')].length;
+
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: { ...scopeOf(1, 3, 's1'), earlier: true }, sessions: [session({ id: 's1', harness: 'codex', state: 'waiting', earlier: 'running', waitingFor: 'permission', interactions })], items, questions: questionsOf(items, { sessionId: 's1' }), more: true, state: null, artifacts: [] });
+    await rendered();
+    for (const one of pressed) root.querySelector<HTMLElement>(one)!.click();
+    await flush();
+    expect([pending.length, working()]).toEqual([4, 0]);
+    await vi.waitFor(() => expect(pressed.map((one) => root.querySelector(one)!.ariaBusy)).toEqual(['true', 'true', 'true', 'true']), { timeout: 3_000 });
+    expect(working()).toBe(4);
+    await helloFor(source, 2, 4, [message('b1', 1, { workItemId: 2 })]);
+    expect([root.querySelector('.earlier-items')!.ariaBusy, working()]).toEqual([null, 0]);
+    page.close();
+  });
+  it("takes no other press of a request's decisions until the server answers", async () => {
     const { page, source } = start(/\/answer$/);
     const interactions: NativeRequest[] = [{ shape: 'request', id: 'p1', title: 'Run npm test?', kind: 'permission', questions: [], decisions: [{ id: 'accept', label: 'Run it this once' }, { id: 'decline', label: 'Refuse' }] }];
     const button = (id: string) => root.querySelector<HTMLButtonElement>(`.request-button[data-decision="${id}"]`)!;
@@ -376,14 +394,14 @@ describe('the page against late answers', () => {
     await rendered();
     button('accept').click();
     await rendered();
-    expect([button('accept').classList.contains('going'), button('accept').disabled, button('decline').disabled]).toEqual([true, true, true]);
+    expect([button('accept').disabled, button('decline').disabled]).toEqual([true, true]);
     button('decline').click();
     await flush();
     expect(pending).toHaveLength(1);
     pending.shift()!.resolve({ status: 409, body: { error: 'That request is no longer pending.' } });
     await flush();
     await rendered();
-    expect([button('accept').classList.contains('going'), button('accept').disabled]).toEqual([false, false]);
+    expect(button('accept').disabled).toBe(false);
     page.close();
   });
   const click = async (selector: string) => {

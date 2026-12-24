@@ -315,7 +315,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return composer.drafts.drafting(shown === null ? null : composer.keyOf(shown), 'new-session');
   };
   /** The earlier session's note's Show current session and Stop session. */
-  const noteActions: SessionNoteActions = { showCurrent: (workItemId) => openWorkItem(workItemId), stop: (sessionId) => void stopping.stop(sessionId) };
+  const noteActions: SessionNoteActions = { showCurrent: (workItemId) => openWorkItem(workItemId), stop: (sessionId) => stopping.stop(sessionId) };
   /** The note above the composer: New session in this work item…'s draft, or the work item's issue or earlier session's note. */
   const noteTree = (): ComponentChild => {
     const scope = session.scope();

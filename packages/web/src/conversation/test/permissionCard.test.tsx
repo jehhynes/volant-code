@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionCard } from '@volant/shared/conversation/permission';
@@ -7,7 +7,7 @@ import { askerText, codeSpans, PermissionCardView, ServerRequestView, timeLeft }
 import type { ServerRequest } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionCardActions } from '../permissionCard.js';
 import { html } from '../../test/html.js';
-import { READ_DELAY_MS } from '../../shell/readDelay.js';
+import { READ_DELAY_MS, WORKING_MS } from '../../shell/readDelay.js';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -90,21 +90,44 @@ describe('the permission card', () => {
     expect(actions.answerPermission).toHaveBeenLastCalledWith('L:3', 'always');
   });
 
-  it('marks the decision pressed as sending and takes no other press until the server answers', async () => {
+  it('shows only the decision pressed as working, after a second and under its own label, and takes no other press until the server answers', async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+
     const { host, actions, button } = drawn();
     let answer!: (why: string | null) => void;
 
     actions.answerPermission.mockImplementation(() => new Promise<string | null>((resolve) => (answer = resolve)));
     await act(async () => button('once').click());
-    expect([button('once').classList.contains('going'), button('once').textContent]).toEqual([true, 'Sending… Allow once']);
+    expect([button('once').ariaBusy, button('once').textContent]).toEqual([null, 'Allow once']);
+    await vi.advanceTimersByTimeAsync(WORKING_MS);
+    expect([button('once'), button('no')].map((one) => [one.ariaBusy, one.textContent])).toEqual([['true', 'Allow once'], [null, 'Deny']]);
     expect([...host.querySelectorAll<HTMLButtonElement>('.request-button')].every((one) => one.disabled)).toBe(true);
     await act(async () => button('no').click());
     expect(actions.answerPermission).toHaveBeenCalledTimes(1);
 
     await act(async () => answer('This prompt has changed; answer the card again.'));
-    expect(button('once').classList.contains('going')).toBe(false);
+    expect(button('once').ariaBusy).toBeNull();
     expect(button('once').disabled).toBe(false);
     expect(host.querySelector('.permission-refused')!.textContent).toBe('This prompt has changed; answer the card again.');
+  });
+
+  it('keeps "Press again" on an armed decision while its answer is out, whatever else is pressed, and drops it once refused', async () => {
+    let view!: ReturnType<typeof drawn>;
+
+    // The effects of the first draw run before the first press.
+    await act(async () => void (view = drawn()));
+
+    const { host, actions, button } = view;
+    let answer!: (why: string | null) => void;
+
+    actions.answerPermission.mockImplementation(() => new Promise<string | null>((resolve) => (answer = resolve)));
+    await act(async () => button('always').click());
+    await act(async () => button('always').click());
+    await act(() => void host.querySelector('.permission-summary')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    expect([button('always').textContent, host.querySelector('.permission-armed') !== null]).toEqual(['Press again: Allow npm test * in this project', true]);
+    await act(async () => answer('No.'));
+    expect([button('always').textContent, host.querySelector('.permission-armed')]).toEqual(['Allow npm test * in this project', null]);
   });
 
   it('never takes a press as the confirmation once the card changed under the same decision, or after the focus moved away', async () => {

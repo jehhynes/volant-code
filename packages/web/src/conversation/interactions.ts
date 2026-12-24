@@ -14,6 +14,7 @@ import { answerMessage, cardSteps, currentStep, picked } from '@volant/shared/co
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Store } from '../shell/store.js';
 import { clearToast, showToast } from '../shell/toast.js';
+import { showWorking } from '../shell/working.js';
 import type { CardDraft, SentAnswers } from './cardDraft.js';
 import type { ComposerFeature } from './composerFeature.js';
 import type { ComposerServer } from './composerServer.js';
@@ -704,16 +705,12 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     cards: {
       pick: pickCard,
       step: stepCard,
-      send: (key: string): void => void sendCard(key),
-      dismissAll: (key: string): void => {
+      send: sendCard,
+      dismissAll: (key: string): Promise<void> | void => {
         const open = cardNow(key)?.questions.filter((one) => one.state === 'open').map((one) => one.question.slug) ?? [];
 
         // With none open, the card shows skipped questions opened again.
-        if (open.length === 0) {
-          reopenCard(key, false);
-        } else {
-          void dismissQuestions(key, open);
-        }
+        return open.length === 0 ? reopenCard(key, false) : dismissQuestions(key, open);
       },
       reopen: (key: string): void => reopenCard(key, true),
       /** Typing in a card's Comment field: the server hears it once the typing pauses. */
@@ -767,7 +764,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
 
           if (steps.indexOf(step) === steps.length - 1 || draftAnswers(card!, cardDraftOf(key)).length === steps.length) {
             setDraft(key, cardDraftOf(key) ?? { step: step.question.slug, picks: {} }, true);
-            void sendCard(key);
+            showWorking(cardEl.querySelector('.qc-send'), () => sendCard(key));
           } else if ((cardDraftOf(key)?.picks[step.question.slug]?.letters.length ?? 0) > 0 || (cardDraftOf(key)?.picks[step.question.slug]?.other ?? '').trim() !== '') {
             stepCard(key, 'next');
           }
@@ -787,7 +784,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       beforeSends.add(listener);
       return () => void beforeSends.delete(listener);
     },
-    pressPromptKey: (key: string): void => void pressPromptKey(key),
+    pressPromptKey,
     /** A request's option chosen, drawn at once, or its field typed in, which the field already shows. */
     requestValue: (field: string, value: string, redraw: boolean): void => {
       const owner = shownOwner();

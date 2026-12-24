@@ -132,7 +132,7 @@ export function timelineView(
     copyReply: (reply) => copyText(reply.opening),
     openReply,
     closeReply,
-    earlier: () => void earlier.read(),
+    earlier: () => earlier.read(),
     toolCalls: (chapterId, before) => calls.read(chapterId, before),
     promptKey: (key) => asked.pressPromptKey(key),
     requestValue: (field, value, redraw) => asked.requestValue(field, value, redraw),

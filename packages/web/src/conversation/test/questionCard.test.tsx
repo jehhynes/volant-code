@@ -147,7 +147,7 @@ describe('the question card (design § 6)', () => {
 
     const sending = drawCard(card, { step: 'design-first', picks: { 'design-first': { letters: ['A'], other: null } } }, { canAnswer: true, sending: true });
 
-    expect(sending.querySelector('.qc-send')?.textContent).toBe('Sending…');
+    expect(sending.querySelector('.qc-send')?.textContent).toBe('Send 1, skip 2');
     expect([...sending.querySelectorAll('.qc-option')].every((one) => one.hasAttribute('disabled'))).toBe(true);
   });
 

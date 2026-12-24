@@ -3,8 +3,8 @@ import type { ComponentChildren, VNode } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
 export const READ_DELAY_MS = 300;
-/** How long a message is on its way before the page says "Sending…", so an ordinary send shows nothing. */
-export const SENDING_DELAY_MS = 1_000;
+/** How long an action runs before the page shows it, as a button's spinner or "Sending…", so a quick one shows nothing. */
+export const WORKING_MS = 1_000;
 
 /**
  * True once `reading` has stayed true for `delayMs` under the same `key`, and false at once when `reading` ends or `key` changes.

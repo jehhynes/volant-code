@@ -1,7 +1,8 @@
 import { render } from 'preact';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { NativeRequest, SessionView } from '@volant/shared/routes/sessionRoutes';
 import { cardHandlers, NOTHING, scope, session, timelineHandlers, timelineUi } from '../../test/pageFixtures.js';
+import { WORKING_MS } from '../../shell/readDelay.js';
 import { renderTimeline } from '../timeline.js';
 
 const STRUCTURED = { active: ['structured'] } as const;
@@ -55,7 +56,10 @@ describe("a structured session's timeline", () => {
     expect([...host.querySelectorAll('.request .qc-footer button')].map((button) => `${button.className} ${button.textContent}`)).toEqual(['qc-primary Submit']);
   });
 
-  it('keeps Submit busy under its own label until the server answers', async () => {
+  it('shows Submit working under its own label after a second, until the server answers', async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+
     const request: NativeRequest = { shape: 'request', id: 'L1:r6', title: 'Codex asks', kind: 'question', questions: [{ id: 'q0', question: 'Which port?', options: ['8765'] }], decisions: [] };
     const { host, actions } = drawn(session({ state: 'waiting', interactions: [request], modes: STRUCTURED }), new Map([['L1:r6:q0', '8765']]));
     const submit = host.querySelector<HTMLButtonElement>('.request .qc-primary')!;
@@ -65,9 +69,13 @@ describe("a structured session's timeline", () => {
     vi.mocked(actions.answerRequest).mockReturnValue(new Promise<void>((done) => (answered = done)));
     expect(look()).toEqual(['Submit', null, false]);
     submit.click();
-    await vi.waitFor(() => expect(look()).toEqual(['Submit', 'true', true]));
+    await vi.advanceTimersByTimeAsync(WORKING_MS - 1);
+    expect(look()).toEqual(['Submit', null, true]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(look()).toEqual(['Submit', 'true', true]);
     answered();
-    await vi.waitFor(() => expect(look()).toEqual(['Submit', null, false]));
+    await vi.advanceTimersByTimeAsync(20);
+    expect(look()).toEqual(['Submit', null, false]);
   });
 
   it('shows what the running turn does in place of Thinking, and Thinking without it', () => {

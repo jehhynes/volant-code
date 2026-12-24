@@ -10,7 +10,8 @@ import { ModelPicker } from '../models/modelPicker.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
-import { SENDING_DELAY_MS, useReadDelay } from '../shell/readDelay.js';
+import { WORKING_MS, useReadDelay } from '../shell/readDelay.js';
+import { showWorking } from '../shell/working.js';
 import { AttachedFiles } from './attachments.js';
 import type { Attached } from './attachments.js';
 import { QuestionsChip } from './cardLinks.js';
@@ -158,7 +159,7 @@ function Box({ view }: { view: ComposerView }) {
   const actions = ComposerActionsContext.use();
   const mirror = useRef<HTMLDivElement>(null);
   const options = view.menu !== null && view.menu.list.items.length > 0;
-  const sending = useReadDelay(view.sending !== null, null, SENDING_DELAY_MS) && view.sending === true;
+  const sending = useReadDelay(view.sending !== null, null, WORKING_MS) && view.sending === true;
 
   useLiveWords(view.box, mirror, view.live, size);
 
@@ -284,7 +285,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
 /** What the note above the composer offers: the current session from an earlier one, and Stop session for an earlier one still running. */
 export interface SessionNoteActions {
   showCurrent(workItemId: number): void;
-  stop(sessionId: string): void;
+  stop(sessionId: string): Promise<unknown> | void;
 }
 
 /** The earlier session's note, by what a reply in it does (`SessionView.earlier`), and the box's placeholder, which says what a reply does. */
@@ -353,7 +354,7 @@ export function renderSessionNote(session: SessionView | null, actions: SessionN
         <span class={`codicon codicon-history state-icon tone-${reply === 'read-only' ? 'muted' : 'attention'}`} aria-hidden="true"></span>
         <span class="session-note-text">{text}</span>
         {reply === 'running' ? (
-          <button type="button" class="session-resume emphasis danger" data-action="stop-earlier" onClick={() => actions.stop(session.id)}>
+          <button key={session.id} type="button" class="session-resume emphasis danger" data-action="stop-earlier" onClick={(event) => showWorking(event.currentTarget, () => actions.stop(session.id))}>
             Stop session
           </button>
         ) : null}

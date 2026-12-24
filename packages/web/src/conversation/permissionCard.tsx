@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PermissionCard, PermissionDecision } from '@volant/shared/conversation/permission';
 import type { ServerRequest } from '@volant/shared/routes/sessionRoutes';
 import { DelayedRead } from '../shell/readDelay.js';
+import { showWorking } from '../shell/working.js';
 
 /** What a permission card does: answer it, keep its reason as typed, and open the Console. */
 export interface PermissionCardActions {
@@ -21,16 +22,6 @@ export interface PermissionCardActions {
 /** Text with `code` spans, as a harness's labels and summaries write commands and rules. */
 export function codeSpans(text: string): (string | VNode)[] {
   return text.split('`').map((part, index) => (index % 2 === 1 ? <code key={index}>{part}</code> : part));
-}
-
-/** A pressed button's mark while its answer is on its way. */
-export function Going(): VNode {
-  return (
-    <>
-      <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span>
-      <span class="qc-sr">Sending… </span>
-    </>
-  );
 }
 
 /** Who asks, as the card's title says it: the session's agent by its harness's name, or one of its agents. */
@@ -74,9 +65,8 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
   // The decision armed, with the card as it was then, so a card that changed since never takes the second press as a confirmation.
   const [armedAt, setArmed] = useState<{ id: string; shape: string } | null>(null);
   const armed = armedAt !== null && armedAt.shape === shape ? armedAt.id : null;
-  // The decision pressed, from the press until the server answers: the card takes no other press meanwhile.
-  const [pressed, setPressed] = useState<string | null>(null);
-  const sending = pressed !== null;
+  // From a decision's press until the server answers: the card takes no other press meanwhile, and the armed one keeps its words.
+  const [sending, setSending] = useState(false);
   // Why the server refused this card's last answer, shown in the card while it shows the same request.
   const [refused, setRefused] = useState<{ why: string; shape: string } | null>(null);
   const armedButton = useRef<HTMLButtonElement | null>(null);
@@ -88,7 +78,7 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
 
   // A press, or a focus moved by the keyboard, anywhere but the armed button disarms it.
   useEffect(() => {
-    if (armed === null) return undefined;
+    if (armed === null || sending) return undefined;
 
     const away = (event: Event): void => {
       if (!(event.target instanceof Node) || armedButton.current?.contains(event.target) !== true) setArmed(null);
@@ -100,26 +90,27 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
       document.removeEventListener('pointerdown', away, true);
       document.removeEventListener('focusin', away, true);
     };
-  }, [armed]);
+  }, [armed, sending]);
 
-  const press = (decision: PermissionDecision): void => {
-    if (sending) return;
-
+  const press = (event: MouseEvent, decision: PermissionDecision): void => {
     if (decision.kind === 'allow-always' && armed !== decision.id) {
       setArmed({ id: decision.id, shape });
       return;
     }
 
-    setArmed(null);
-    setRefused(null);
-    setPressed(decision.id);
-    void actions.answerPermission(card.id, decision.id).then(
-      (why) => {
-        setPressed(null);
+    showWorking(event.currentTarget as Element, async () => {
+      setRefused(null);
+      setSending(true);
+
+      try {
+        const why = await actions.answerPermission(card.id, decision.id);
+
         if (why !== null) setRefused({ why, shape });
-      },
-      () => setPressed(null),
-    );
+      } finally {
+        setSending(false);
+        setArmed(null);
+      }
+    });
   };
   const more = card.more && card.notNow === null;
   const links = [
@@ -154,18 +145,16 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
               .sort((a, b) => ORDER[a.kind] - ORDER[b.kind])
               .map((decision) => {
                 const isArmed = armed === decision.id;
-                const going = pressed === decision.id;
 
                 return (
                   <button
                     type="button"
-                    class={`request-button${decision.kind === 'allow-once' ? ' primary' : decision.kind === 'allow-always' ? ' emphasis' : ''}${isArmed ? ' armed' : ''}${going ? ' going' : ''}`}
+                    class={`request-button${decision.kind === 'allow-once' ? ' primary' : decision.kind === 'allow-always' ? ' emphasis' : ''}${isArmed ? ' armed' : ''}`}
                     data-decision={decision.id}
                     disabled={sending}
                     {...(isArmed ? { ref: armedButton } : {})}
-                    onClick={() => press(decision)}
+                    onClick={(event) => press(event, decision)}
                   >
-                    {going ? <Going /> : null}
                     {isArmed ? <>Press again: {codeSpans(decision.label)}</> : codeSpans(decision.label)}
                   </button>
                 );
@@ -183,8 +172,7 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
                 maxLength={2000}
                 onInput={(event) => actions.requestValue(field, event.currentTarget.value, false)}
               />
-              <button type="button" class={`request-button${pressed === reasoned.id ? ' going' : ''}`} data-decision={reasoned.id} disabled={sending} onClick={() => press(reasoned)}>
-                {pressed === reasoned.id ? <Going /> : null}
+              <button type="button" class="request-button" data-decision={reasoned.id} disabled={sending} onClick={(event) => press(event, reasoned)}>
                 {codeSpans(reasoned.label)}
               </button>
             </div>

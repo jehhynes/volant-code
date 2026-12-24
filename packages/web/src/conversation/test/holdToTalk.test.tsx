@@ -5,7 +5,7 @@ import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { failureOf } from '../../connection/request.js';
 import { mount } from '../../shell/island.js';
 import { pageLayout } from '../../shell/pageLayout.js';
-import { SENDING_DELAY_MS } from '../../shell/readDelay.js';
+import { WORKING_MS } from '../../shell/readDelay.js';
 import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
 import { FAKE_PAUSED, FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
@@ -636,7 +636,7 @@ describe('the hold-to-talk button', () => {
     else key('keyup', CTRL_SPACE, HOLD_PRESS_MS);
     FakeDictation.last!.end();
     await settle();
-    act(() => void vi.advanceTimersByTime(SENDING_DELAY_MS - 1));
+    act(() => void vi.advanceTimersByTime(WORKING_MS - 1));
     expect(line()).toBeNull();
     act(() => void vi.advanceTimersByTime(1));
     expect(line()!.textContent).toBe('Sending…');

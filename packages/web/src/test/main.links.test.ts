@@ -548,6 +548,30 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it("gives a prompt that replaces the one answered buttons of its own, which show nothing and take a press", async () => {
+    const { page, source } = start();
+    const prompt = { id: 'p1', lines: ['Proceed?'], options: [{ key: '1', label: 'Yes', selected: true }, { key: '2', label: 'No', selected: false }], next: false };
+    const one = () => root.querySelector<HTMLButtonElement>('.prompt-card [data-prompt-key="1"]')!;
+
+    answers['/prompt-key'] = { status: 200, body: { done: true } };
+    answers['/prompt'] = { status: 200, body: { prompt } };
+    await hello(source, { sessions: [session({ harness: 'claude', state: 'waiting', waitingFor: 'permission', interactions: [{ shape: 'terminal-prompt', title: 'Claude wants to run a command' }] })] });
+    await flush();
+    await flush();
+
+    const pressed = one();
+
+    answers['/prompt'] = { status: 200, body: { prompt: { ...prompt, id: 'p9' } } };
+    await click('.prompt-card [data-prompt-key="1"]');
+    await flush();
+    await flush();
+    expect(one()).not.toBe(pressed);
+    await click('.prompt-card [data-prompt-key="1"]');
+    await flush();
+    expect(posts.filter((post) => post.url.endsWith('/prompt-key')).map((post) => post.body['prompt'])).toEqual(['p1', 'p9']);
+    page.close();
+  });
+
   it("shows a start prompt, such as folder trust, from the screen with a button per option", async () => {
     const { page, source } = start();
     const prompt = { id: 'p2', lines: [' Accessing workspace:', ' ❯ No, exit', '   Yes, I trust this folder', ' Enter to confirm · Esc to cancel'], options: [{ key: '1', label: 'No, exit', selected: true }, { key: '2', label: 'Yes, I trust this folder', selected: false }], next: false };

@@ -7,7 +7,7 @@ import type { VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
-import { SENDING_DELAY_MS, useReadDelay } from '../shell/readDelay.js';
+import { WORKING_MS, useReadDelay } from '../shell/readDelay.js';
 import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
@@ -515,7 +515,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     const keyed = state.key && state.phase !== 'idle';
     const why = shown || keyed ? reason() : null;
     const sending = state.phase === 'sending';
-    const slow = useReadDelay(sending, null, SENDING_DELAY_MS);
+    const slow = useReadDelay(sending, null, WORKING_MS);
     const line = useRef<HTMLDivElement>(null);
 
     // The work item, its session or its state changed under a hold, the work item left the view or the composer came to show, the page went

@@ -8,7 +8,7 @@ import { h } from 'preact';
 import { act } from 'preact/test-utils';
 import { mount } from '../../shell/island.js';
 import { pageLayout } from '../../shell/pageLayout.js';
-import { SENDING_DELAY_MS } from '../../shell/readDelay.js';
+import { WORKING_MS } from '../../shell/readDelay.js';
 import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
 import { quietVoice } from '../pageVoice.js';
@@ -1535,12 +1535,12 @@ describe('the box while a message is on its way', () => {
 
     typeIn('first');
     act(() => void key('Enter'));
-    act(() => void vi.advanceTimersByTime(SENDING_DELAY_MS - 1));
+    act(() => void vi.advanceTimersByTime(WORKING_MS - 1));
     expect(box.placeholder).toBe('Message…');
     act(() => void vi.advanceTimersByTime(1));
     expect(box.placeholder).toBe('Sending…');
     act(() => page.show({ scope: { ...scope, workItemId: 2, scopeGen: 4 }, session: session({ id: 's2' }) }));
-    act(() => void vi.advanceTimersByTime(SENDING_DELAY_MS));
+    act(() => void vi.advanceTimersByTime(WORKING_MS));
     expect(box.placeholder).toBe('Message…');
     // Back in its work item, it says so at once.
     act(() => page.show({ scope: { ...scope, scopeGen: 5 }, session: session() }));
