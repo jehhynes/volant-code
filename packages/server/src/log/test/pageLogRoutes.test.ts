@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEAD_SEND, PAGE_ERROR } from '@volant/shared/routes/logRoutes';
+import { PAGE_ERROR } from '@volant/shared/routes/logRoutes';
 import { declared } from '../../routes/test/declared.js';
 import { PAGE_LINES, PAGE_LINES_MS, pageLogRoutes } from '../pageLogRoutes.js';
 
@@ -7,26 +7,11 @@ function start() {
   const logged: string[] = [];
   const levels: string[] = [];
   const clock = { at: 1_000 };
-  const [tapped, errored] = pageLogRoutes((one, level = 'info') => void (logged.push(one), levels.push(level)), () => clock.at);
-  const tap = async (body: Record<string, unknown>, key = 'page-1') => declared(DEAD_SEND, await tapped!.answer({ pageKey: key, opId: 'o1', ...body }, { key, remote: false }));
+  const [errored] = pageLogRoutes((one, level = 'info') => void (logged.push(one), levels.push(level)), () => clock.at);
   const error = async (body: Record<string, unknown>, key = 'page-1') => declared(PAGE_ERROR, await errored!.answer({ pageKey: key, opId: 'o1', ...body }, { key, remote: false }));
 
-  return { logged, levels, clock, tap, error };
+  return { logged, levels, clock, error };
 }
-
-const TAP = { trace: 'ptr=touch mode=send disabled=0 why=none', browser: 'Mozilla/5.0 (iPhone)', installed: true, lateMs: 2_000 };
-
-describe('the page-dead-send route', () => {
-  it('writes one warning for a tap on Send that did nothing, and refuses text that could forge a line', async () => {
-    const { logged, levels, tap } = start();
-
-    expect(await tap(TAP)).toEqual({ status: 200, body: { logged: true } });
-    expect(logged).toEqual(['Send tap did nothing: browser="Mozilla/5.0 (iPhone)" app=installed sentLate=2.0s ptr=touch mode=send disabled=0 why=none']);
-    expect(levels).toEqual(['warn']);
-
-    for (const trace of ['a"b', 'a\nPage error: forged', 'x'.repeat(1_001)]) expect(await tap({ ...TAP, trace })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
-  });
-});
 
 describe('the page-error route', () => {
   const failure = { kind: 'error', name: 'TypeError', frames: ['startDictation@index-3f2a.js:12:4410', '?@index-3f2a.js:9:88'], browser: 'Mozilla/5.0 (iPhone)', installed: true, lateMs: 0 };
@@ -62,16 +47,15 @@ describe('the page-error route', () => {
     expect(logged).toEqual([]);
   });
 
-  it(`logs at most ${PAGE_LINES} errors a minute from one page, apart from its dead taps`, async () => {
-    const { logged, levels, clock, error, tap } = start();
+  it(`logs at most ${PAGE_LINES} errors a minute from one page`, async () => {
+    const { logged, levels, clock, error } = start();
 
     for (let i = 0; i < PAGE_LINES + 2; i++) await error(failure);
     expect(await error(failure)).toEqual({ status: 200, body: { logged: false } });
-    expect(await tap(TAP)).toEqual({ status: 200, body: { logged: true } });
-    expect(logged).toHaveLength(PAGE_LINES + 1);
+    expect(logged).toHaveLength(PAGE_LINES);
     clock.at += PAGE_LINES_MS;
     expect(await error(failure)).toEqual({ status: 200, body: { logged: true } });
-    expect(logged.slice(PAGE_LINES + 1)).toEqual(['Page error: 3 more errors from one page were not logged', expect.stringMatching(/^Page error: kind=error /)]);
+    expect(logged.slice(PAGE_LINES)).toEqual(['Page error: 3 more errors from one page were not logged', expect.stringMatching(/^Page error: kind=error /)]);
     expect(levels.at(-2)).toBe('warn');
   });
 });

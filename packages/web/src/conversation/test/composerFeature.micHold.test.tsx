@@ -9,8 +9,6 @@ import { composerFeature, HOLD_OFFLINE } from '../composerFeature.js';
 import { MicGroup, SEND_CHANGED } from '../dictation.js';
 import { HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
 import { pageKey } from '../../test/pageKeys.js';
-import { TAP_WAIT_MS } from '../composerTaps.js';
-import type { DraftKindSpec } from '../kindDrafts.js';
 
 // Immediates, not timer turns, which the tests' fake timers hold.
 const flush = async () => {
@@ -28,7 +26,7 @@ interface Shown {
  * A composer whose sends and dictation ends are recorded, with the session shown and the connection in the test's slice, and a draft shown in
  * the conversation's place while `cover` names its owner.
  */
-function start({ taps = false, hang = false }: { taps?: boolean; hang?: boolean } = {}) {
+function start() {
   FakeDictation.on = true;
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
@@ -40,8 +38,6 @@ function start({ taps = false, hang = false }: { taps?: boolean; hang?: boolean 
   const covered = store.own<'covered', string | null>('covered', null);
   const toastBox = toast(toastHost);
   const sends: Array<Record<string, unknown>> = [];
-  /** Each tap on Send that did nothing. */
-  const dead: string[] = [];
   let ops = 0;
   const route = (declared: { path: string }, body: Record<string, unknown>) => {
     const name = declared.path.slice(declared.path.lastIndexOf('/') + 1);
@@ -51,7 +47,6 @@ function start({ taps = false, hang = false }: { taps?: boolean; hang?: boolean 
     }
 
     sends.push(body);
-    if (hang) return new Promise(() => {});
     return Promise.resolve({ value: sendAnswer(`m${sends.length}`) });
   };
   const composer = composerFeature(
@@ -66,12 +61,6 @@ function start({ taps = false, hang = false }: { taps?: boolean; hang?: boolean 
       },
       signal: closing.signal,
       voice: { provider: () => fakeDictation, subscribe: () => () => {}, mics: new MicGroup() },
-      deadSend: (trace) => void dead.push(trace),
-      // With `taps`, Send's box is x 100 to 140 and y 0 to 40; without, it has none, so no tap is watched.
-      taps: {
-        box: () => (taps ? { left: 100, right: 140, top: 0, bottom: 40, width: 40, height: 40 } : { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }),
-        hit: () => host.querySelector('.send'),
-      },
     },
     {
       session: { scope: () => scope, session: () => shown.get().session, items: () => [], subscribe: shown.subscribe as never },
@@ -106,21 +95,7 @@ function start({ taps = false, hang = false }: { taps?: boolean; hang?: boolean 
     mic,
     pointer,
     sends,
-    dead,
-    /** A tap on Send at (120, 20): press, release and click, as a finger's. */
-    tapSend: (): void => {
-      const send = host.querySelector<HTMLButtonElement>('button.send')!;
-
-      for (const type of ['pointerdown', 'pointerup']) {
-        const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 120, clientY: 20, button: 0 });
-
-        Object.defineProperty(event, 'pointerId', { value: 7 });
-        Object.defineProperty(event, 'pointerType', { value: 'touch' });
-        send.dispatchEvent(event);
-      }
-
-      send.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
-    },
+    clickSend: (): void => host.querySelector<HTMLButtonElement>('button.send')!.click(),
     /** The click a browser fires after a pointer's release, or the keyboard's (`detail` 0). */
     click: (detail: number): boolean => mic().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail })),
     /** Presses the mic and keeps it down past the hold's threshold. */
@@ -456,70 +431,9 @@ describe("the composer's mic, tapped or held", () => {
   });
 });
 
-describe('a Send tap that did nothing', () => {
-  /** A draft in the conversation's place whose send `send` answers. */
-  const draftKind = (send: DraftKindSpec['send']): DraftKindSpec =>
-    ({ kind: 'new-work-item', label: 'First message', placeholder: () => '', button: () => ({ label: 'Start', title: 'Start' }), note: () => null, chips: () => null, cancel: () => null, dictates: true, ready: () => true, send, dropsOnLeave: false, opened: () => {}, fields: () => ({}), closed: () => {} }) as DraftKindSpec;
-
-  it('logs a Send tap while a send never answered, with its path, and nothing for the tap that sent', async () => {
-    const { type, tapSend, dead, close } = start({ taps: true, hang: true });
-
-    type('hello');
-    tapSend();
-    await flush();
-    vi.advanceTimersByTime(TAP_WAIT_MS);
-    expect(dead).toEqual([]);
-
-    tapSend();
-    vi.advanceTimersByTime(TAP_WAIT_MS);
-    expect(dead).toEqual([expect.stringMatching(/^ptr=touch mode=send disabled=1 why=sending:reply sendingMs=\d+ .*click=\d end=up /)]);
-    expect(dead[0]).not.toContain('hello');
-    close();
-  });
-
-  it('logs nothing for a Send that sends, nor for Stop', async () => {
-    const { show, type, tapSend, dead, close } = start({ taps: true });
-
-    type('hello');
-    tapSend();
-    await flush();
-    vi.advanceTimersByTime(TAP_WAIT_MS);
-    show({ session: session({ state: 'running' }) });
-    tapSend();
-    await flush();
-    vi.advanceTimersByTime(TAP_WAIT_MS);
-    expect(dead).toEqual([]);
-    close();
-  });
-
-  for (const [phase, send] of [
-    ['sending', () => new Promise(() => {})],
-    ['unknown', async () => ({ unknown: 'No answer.' })],
-  ] as const) {
-    it(`logs a tap on a draft's button while the draft is ${phase}`, async () => {
-      const { composer, cover, type, tapSend, dead, close } = start({ taps: true });
-
-      composer.drafts.register(draftKind(send as DraftKindSpec['send']), () => () => {});
-      cover('new:p');
-      await flush();
-      type('first');
-      tapSend();
-      await flush();
-      vi.advanceTimersByTime(TAP_WAIT_MS);
-      expect(dead).toEqual([]);
-
-      tapSend();
-      vi.advanceTimersByTime(TAP_WAIT_MS);
-      expect(dead).toHaveLength(1);
-      expect(dead[0]).toMatch(new RegExp(`mode=draft-new-work-item disabled=1 why=draft:${phase} sendingMs=- draftMs=\\d+ `));
-      close();
-    });
-  }
-});
-
 describe('Send while dictated words trail the speech', () => {
-  const trailing = (options: Parameters<typeof start>[0] = {}) => {
-    const all = start(options);
+  const trailing = () => {
+    const all = start();
 
     FakeDictation.trails = true;
     return all;
@@ -606,7 +520,7 @@ describe('Send while dictated words trail the speech', () => {
   });
 
   it('sends nothing when dictation fails before the last words, keeping those heard with why, and the next Send sends them', async () => {
-    const { hold, pointer, sends, box, error, tapSend, close } = trailing();
+    const { hold, pointer, sends, box, error, clickSend, close } = trailing();
 
     hold();
     FakeDictation.last!.hear(['fix the', false]);
@@ -615,7 +529,7 @@ describe('Send while dictated words trail the speech', () => {
     FakeDictation.last!.fail('network');
     await flush();
     expect([sends, box.value, error()]).toEqual([[], 'fix the', 'Dictation stopped: the speech service was lost.']);
-    tapSend();
+    clickSend();
     await flush();
     expect(sends.map((one) => one['text'])).toEqual(['fix the']);
     close();

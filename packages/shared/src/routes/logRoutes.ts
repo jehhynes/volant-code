@@ -1,5 +1,5 @@
-// The server log's page routes: a fixed log's tail, read by the page's sign-in alone, with no page key; and the lines the page writes to the
-// server log: each tap on Send that did nothing, and each error the page did not catch.
+// The server log's page routes: a fixed log's tail, read by the page's sign-in alone, with no page key; and the line the page writes to
+// the server log for each error it did not catch.
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, stringSchema, textUpTo } from './schema.js';
@@ -61,32 +61,6 @@ const msSchema: Schema<number> = { parse: (value) => (Number.isSafeInteger(value
 
 /** A short word or code, as an error's name. */
 const codeSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && /^[A-Za-z][A-Za-z0-9:-]{0,39}$/.test(value) ? { value } : { error: 'Expected a short code.' }) };
-
-/** The longest trace of a dead tap the log takes: printable characters without quotes. */
-export const DEAD_SEND_TRACE_CHARS = 1_000;
-
-const traceSchema: Schema<string> = {
-  parse: (value) => (typeof value === 'string' && value.length <= DEAD_SEND_TRACE_CHARS && /^[ !#-~]*$/.test(value) ? { value } : { error: 'Expected printable text.' }),
-};
-
-/** A tap on the composer's Send that did nothing (composerTaps.ts): what it hit and why Send did not act, without the page's words. */
-export type DeadSendLine = {
-  trace: string;
-  browser: string;
-  installed: boolean;
-  /** How long after the tap the page sent the line, as when it waited for the connection. */
-  lateMs: number;
-};
-
-/** Writes one warning line to the server log for a tap on Send that did nothing; `logged` false when the page sent too many lately. */
-export const DEAD_SEND: Route<DeadSendLine, { logged: boolean }> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}page-dead-send`,
-  input: expecting('Expected {pageKey, trace, browser, installed, lateMs}.', objectOf<DeadSendLine>({ trace: traceSchema, browser: textUpTo(PAGE_BROWSER_CHARS), installed: booleanSchema, lateMs: msSchema })),
-  response: objectOf<{ logged: boolean }>({ logged: booleanSchema }),
-  access: { localOnly: false, scope: 'page', project: 'machine' },
-  timeoutMs: COMMAND_MS,
-};
 
 /** How a page error reached the page: an exception nothing caught, or a promise rejected with no handler. */
 export const PAGE_ERROR_KINDS = ['error', 'rejection'] as const;

@@ -1,5 +1,5 @@
-// The lines the page writes to the server log (errors, pageErrors.ts; taps on Send that did nothing, composerTaps.ts), each queue
-// sent in order to the page's own environment. A line the page cannot send yet waits, up to the queue's limit, for the connection.
+// The lines the page writes to the server log (errors, pageErrors.ts), sent in order to the page's own environment. A line
+// the page cannot send yet waits, up to the queue's limit, for the connection.
 import { PAGE_BROWSER_CHARS } from '@volant/shared/routes/logRoutes';
 import type { Called } from '../connection/call.js';
 

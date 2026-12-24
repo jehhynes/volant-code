@@ -1046,7 +1046,7 @@ describe('the web page routes', () => {
     const handled = posted.length;
     const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
 
-    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-list', 'held-stop', 'page-holder-restart', 'page-dead-send', 'page-error']) {
+    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-list', 'held-stop', 'page-holder-restart', 'page-error']) {
       // From another origin, naming the phone's page, a page key no page holds or none.
       expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: 'http://localhost:1' }, local)).body)).toEqual({ error: 'The page posts only from its own origin.', code: 'wrong-origin' });
       expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, pageKey: 'page-2' })).body)).toEqual({ error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' });
