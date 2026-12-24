@@ -25,11 +25,11 @@ describe('Store', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  /** Writes a database file at `version` holding `schema`. */
+  /** Writes a database file at `version` holding `schema`, with no disk flush per statement, which took a test past 30 s on Windows in CI. */
   function databaseAt(path: string, version: number, schema = RECORDED_SCHEMA): void {
     const raw = new DatabaseSync(path);
 
-    raw.exec(`${schema}; PRAGMA user_version = ${version}`);
+    raw.exec(`PRAGMA synchronous = OFF; ${schema}; PRAGMA user_version = ${version}`);
     raw.close();
   }
 

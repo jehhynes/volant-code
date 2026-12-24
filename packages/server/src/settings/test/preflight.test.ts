@@ -34,7 +34,7 @@ describe('projectPreflight', () => {
   function databaseAt(version: 130 | 131): void {
     const db = new DatabaseSync(database());
 
-    db.exec(`PRAGMA journal_mode = WAL; ${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, version - 112).join(' ')} PRAGMA user_version = ${version};`);
+    db.exec(`PRAGMA journal_mode = WAL; PRAGMA synchronous = OFF; ${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, version - 112).join(' ')} PRAGMA user_version = ${version};`);
     db.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'board', '1', 'One', 'u1', 1, ''), (2, 'retired', '2', 'Two', 'u2', 0, '')`);
     db.close();
   }
