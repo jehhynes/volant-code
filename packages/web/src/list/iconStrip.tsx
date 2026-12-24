@@ -1,7 +1,6 @@
 // The left vertical icon strip (always visible outside the phone's layout): the pinned work items' icons, then one button per non-Done status group in sidebar order with count bubbles, and the main views' buttons pinned to the bottom.
 import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { ComponentChild, VNode } from 'preact';
-import { useRef } from 'preact/hooks';
 import { SourceLogo } from './listHeader.js';
 import { WorkTile } from './workIcon.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
@@ -66,12 +65,9 @@ export const pinnedLabel = ({ row, group }: PinnedEntry): string => `${row.title
 /** A badge's classes (list.css). */
 export const badgeClass = (tone: StripBadgeTone): string => `icon-strip-badge${tone === 'neutral' ? '' : ` ${tone}`}`;
 
-/** How long a touch holds a pinned icon before it opens Customize, as a right click does. */
-const HOLD_MS = 500;
-
 /**
  * A pinned work item's button: its tile, its source's logo on the tile while it has no icon or letter, and the needs-you dot while it needs
- * the operator; a press opens it, a right click or a held touch opens Customize. `active` while it is open.
+ * the operator; a press opens it, a right click opens Customize. `active` while it is open.
  */
 function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: PinnedEntry; active: boolean; icons: RowIcons; onOpen(key: string): void; onCustomize(key: string): void }): VNode {
   const { row } = entry;
@@ -80,11 +76,6 @@ function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: Pi
   const key = rowKey(row);
   const label = pinnedLabel(entry);
   const logo = (typeof icons === 'function' ? icons(row) : icons)[row.sourceKind];
-  const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; held: boolean }>({ timer: null, held: false });
-  const release = (): void => {
-    if (hold.current.timer !== null) clearTimeout(hold.current.timer);
-    hold.current.timer = null;
-  };
 
   return (
     <button
@@ -94,33 +85,11 @@ function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: Pi
       aria-label={label}
       data-tip={label}
       aria-current={active ? 'true' : undefined}
-      onClick={() => {
-        if (hold.current.held) {
-          hold.current.held = false;
-          return;
-        }
-
-        onOpen(key);
-      }}
+      onClick={() => onOpen(key)}
       onContextMenu={(event) => {
         event.preventDefault();
-        release();
         onCustomize(key);
       }}
-      onPointerDown={(event) => {
-        hold.current.held = false;
-
-        if (event.pointerType === 'touch') {
-          release();
-          hold.current.timer = setTimeout(() => {
-            hold.current = { timer: null, held: true };
-            onCustomize(key);
-          }, HOLD_MS);
-        }
-      }}
-      onPointerUp={release}
-      onPointerCancel={release}
-      onPointerLeave={release}
     >
       <WorkTile icon={row.tile?.icon ?? null} letter={row.tile?.letter ?? null} color={row.tile?.color ?? null} fallback={logo === undefined ? null : <SourceLogo enabled={true} icon={logo} />} class="strip-tile" />
       {pinnedNeedsYou(entry) ? <span class="needs-you needs-you-dot" aria-hidden="true"></span> : null}

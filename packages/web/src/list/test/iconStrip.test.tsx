@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { mount, unmount } from '../../shell/island.js';
 import { GITHUB_ICON, listGroup, listRow, ROCKET } from '../../test/pageFixtures.js';
@@ -264,8 +264,10 @@ describe('the status icon strip', () => {
     expect(onOpenPinned).toHaveBeenCalledTimes(1);
   });
 
-  it('opens Customize from a pinned icon held for half a second by touch, and not the work item on its release', () => {
+  it('opens the work item, not Customize, from a pinned icon however long a finger holds it', () => {
     vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+
     const onOpenPinned = vi.fn();
     const onCustomize = vi.fn();
     const host = document.createElement('div');
@@ -273,30 +275,11 @@ describe('the status icon strip', () => {
     hosts.push(host);
     mount(host, <StatusIconStrip groups={[listGroup('progress', [listRow(3, { pinnedAt: 1 })])]} onOpenPinned={onOpenPinned} onCustomize={onCustomize} onOpen={vi.fn()} />);
     const pin = host.querySelector<HTMLButtonElement>('[data-pinned="3"]')!;
-    const touch = (type: string) => {
-      const event = new MouseEvent(type, { bubbles: true });
 
-      Object.defineProperty(event, 'pointerType', { value: 'touch' });
-      act(() => void pin.dispatchEvent(event));
-    };
-
-    try {
-      // A short tap opens the work item.
-      touch('pointerdown');
-      vi.advanceTimersByTime(200);
-      touch('pointerup');
-      pin.click();
-      expect([onOpenPinned.mock.calls, onCustomize.mock.calls]).toEqual([[['item:3']], []]);
-
-      touch('pointerdown');
-      vi.advanceTimersByTime(500);
-      expect(onCustomize).toHaveBeenLastCalledWith('item:3');
-      touch('pointerup');
-      pin.click();
-      expect(onOpenPinned).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
+    act(() => void pin.dispatchEvent(Object.defineProperty(new MouseEvent('pointerdown', { bubbles: true }), 'pointerType', { value: 'touch' })));
+    vi.advanceTimersByTime(1_000);
+    pin.click();
+    expect([onOpenPinned.mock.calls, onCustomize.mock.calls]).toEqual([[['item:3']], []]);
   });
 
   it('draws the pinned icons and their rule', () => {
