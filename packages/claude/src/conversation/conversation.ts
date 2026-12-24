@@ -31,6 +31,8 @@ export interface SessionConversationDeps {
   log(line: string, level?: LogLevel): void;
   /** The session's current launch, whose failures are noted once each. */
   launch?(): string | null;
+  /** Whether the session is a structured leg, which only the server sends messages to. */
+  structured?(): boolean;
   hold?: HoldOptions;
   /** The platform whose file names the transcript paths are, which decides whether case tells two apart; this one's by default. */
   platform?: string;
@@ -231,7 +233,7 @@ export class SessionConversation {
 
       if (checkpoint.offset > 0) {
         for (const line of file.lines(checkpoint.offset - INDEX_TAIL_BYTES, checkpoint.offset)) {
-          this.#index(parseLine(line), line);
+          this.#index(this.#parse(line), line);
         }
       }
     }
@@ -267,7 +269,7 @@ export class SessionConversation {
 
     // Line order is the conversation's order; the lines' timestamps are not in order.
     for (const line of lines) {
-      const parsed = parseLine(line);
+      const parsed = this.#parse(line);
       const { entry, assistantAt, uuid, parent, at, received } = parsed;
 
       if (line.json !== null) auditShape(this.deps.log, 'claude', transcriptShape(line.json), TRANSCRIPT_READ, TRANSCRIPT_IGNORED, typeof line.json['version'] === 'string' ? line.json['version'] : null);
@@ -377,7 +379,7 @@ export class SessionConversation {
 
     if (offset > 0) {
       for (const line of file.lines(offset - INDEX_TAIL_BYTES, offset)) {
-        this.#index(parseLine(line), line);
+        this.#index(this.#parse(line), line);
       }
     }
 
@@ -631,6 +633,16 @@ export class SessionConversation {
     this.#openEnds.clear();
   }
 
+  /**
+   * A line as `parseLine` reads it, without a structured leg's queue lines: its stream says what Claude queued, and the line of a message a Stop
+   * gave back may be read after the server deleted it, or match the same text sent again.
+   */
+  #parse(line: TranscriptLine): ReturnType<typeof parseLine> {
+    const parsed = parseLine(line);
+
+    return parsed.entry?.kind === 'sent' && this.deps.structured?.() === true ? { ...parsed, entry: null } : parsed;
+  }
+
   /** Adds a line to the index `#answered` follows; a message line already stored names its message. A queue line names the typed messages it queued. */
   #index({ entry, uuid, parent }: ReturnType<typeof parseLine>, line: TranscriptLine): void {
     for (const [id, label] of callLabels(line.json)) this.#calls.set(id, label);
@@ -802,6 +814,7 @@ export class SessionConversation {
       const exact = entry.uuid === null ? null : this.deps.store.message(`m-${entry.uuid}`);
 
       if (exact !== null && exact.sessionId === this.sessionId && exact.origin !== 'terminal') {
+        this.#withdrawPassed(exact.ord);
         this.#lastMessage = exact.id;
         this.#messageLine(entry.uuid!, exact.id);
         this.deps.delivery([exact.id], { kind: 'transcript', at: entry.at, transcriptUuid: entry.uuid });

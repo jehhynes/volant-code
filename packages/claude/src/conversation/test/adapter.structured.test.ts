@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -301,5 +301,20 @@ describe("Claude's adapter sending a dictated message to a structured leg", () =
     expect(leg.holder.writes.filter((line) => line['type'] === 'user').map((line) => (line['message'] as { content: unknown }).content)).toEqual(['[voice] /compact\tthe plan']);
     adapter.close();
     leg.sessions.close();
+  });
+});
+
+describe("a structured leg's transcript", () => {
+  it('adds no message for a queue line none of its messages match, as one a Stop gave back leaves', async () => {
+    const t = await asking();
+    const folder = join(dir, 'projects', 'C--work-repo');
+
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'native-1.jsonl'), `${JSON.stringify({ type: 'queue-operation', operation: 'enqueue', timestamp: new Date(1_000).toISOString(), sessionId: 'native-1', content: 'Given back' })}\n`);
+    t.adapter.readNow(t.stored());
+    expect(t.conversations.checkpoint('s1')?.offset).toBeGreaterThan(0);
+    expect(t.conversations.items('s1')).toEqual([]);
+    t.adapter.close();
+    t.sessions.close();
   });
 });

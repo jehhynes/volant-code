@@ -71,8 +71,8 @@ const queued = (uuid: string, at: number, prompt: string, commandMode = 'prompt'
     attachment: { type: 'queued_command', prompt, source_uuid: 'c1', delivery_id: 'd1', commandMode, origin: { kind: commandMode === 'prompt' ? 'human' : 'task-notification' }, timestamp: iso(at), humanTurn: true },
   });
 
-/** A fake clock and timers for the screen hold, on `platform`'s file names. */
-function setup(platform?: string) {
+/** A fake clock and timers for the screen hold, on `platform`'s file names; `structured` says whether the session is a structured leg. */
+function setup(platform?: string, structured?: () => boolean) {
   const store = new MemoryConversations();
   const clock = { t: T0 };
   const timers: Array<{ run: () => void; at: number; cleared: boolean }> = [];
@@ -85,6 +85,7 @@ function setup(platform?: string) {
     onChange: (change) => changes.push(change),
     log: (line) => logs.push(line),
     ...(platform === undefined ? {} : { platform }),
+    ...(structured === undefined ? {} : { structured }),
     hold: {
       now: () => clock.t,
       setTimer: (run, ms) => {
@@ -934,6 +935,39 @@ it('confirms messages typed as one by their shared line, each in order with its 
     conversation.readTranscript(fileOf(path));
     expect(store.message('m-typed')).toMatchObject({ provisional: false, withdrawn: false });
     expect(shown().filter((line) => line.startsWith('Later') || line.startsWith('Typed after'))).toEqual(['Later (sent) (withdrawn)', 'Typed after (sent)']);
+  });
+
+  it("adds nothing for a structured leg's queue line, read after a Stop gave its message back, nor takes it for the message sent again", () => {
+    const { store, conversation, path, append, items } = setup(undefined, () => true);
+    const sent = { sessionId: 's1', workItemId: 7, origin: 'voice' as const, text: 'Check the logs.', transcriptUuid: null, provisional: true, withdrawn: false, error: null, delivery: 'open' as const };
+
+    // The server deleted the message Claude queued at T0; the operator sends it again before the queue line is read.
+    store.addMessage({ ...sent, id: 'm-again', at: T0 + 1000, opId: 'op2', pastedAt: T0 + 1000 });
+    append(enqueue(T0, '[voice] Check the logs.'));
+    conversation.readTranscript(fileOf(path));
+    expect(items()).toHaveLength(1);
+    expect(store.message('m-again')).toMatchObject({ delivery: 'open' });
+
+    append(enqueue(T0 + 1000, '[voice] Check the logs.'), user('again', T0 + 1001, '[voice] Check the logs.'));
+    conversation.readTranscript(fileOf(path));
+    expect(items()).toHaveLength(1);
+    expect(items()[0]).toMatchObject({ id: 'm-again', delivery: 'sent', provisional: false });
+  });
+
+  it("withdraws a terminal message still waiting once Claude receives a structured leg's message sent after it", () => {
+    let structured = false;
+    const { store, conversation, path, append } = setup(undefined, () => structured);
+
+    append(enqueue(T0, 'Left over'));
+    conversation.readTranscript(fileOf(path));
+    const [left] = store.provisionalMessages('s1');
+    expect(left).toMatchObject({ text: 'Left over', origin: 'terminal' });
+
+    structured = true;
+    store.addMessage({ id: 'm-next', sessionId: 's1', workItemId: 7, at: T0 + 1000, origin: 'typed', text: 'Next', transcriptUuid: null, provisional: true, withdrawn: false, error: null, delivery: 'sent', opId: 'op1', pastedAt: T0 + 1000 });
+    append(user('next', T0 + 1001, 'Next'));
+    conversation.readTranscript(fileOf(path));
+    expect(store.message(left!.id)).toMatchObject({ withdrawn: true });
   });
 
   it('passes over queued messages by the order of their queue lines, not their times, and not for a queued command no queue line matches', () => {

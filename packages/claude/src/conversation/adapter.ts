@@ -515,6 +515,11 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
           delivery: (messageIds, evidence) => this.deps.delivery(session.id, messageIds, evidence),
           log: this.deps.log,
           launch: () => this.deps.store.sessions.session(session.id)?.launchId ?? null,
+          structured: () => {
+            const stored = this.deps.store.sessions.session(session.id);
+
+            return stored !== null && isStructured(stored);
+          },
         }),
         workItemId: session.workItemId,
         lastBusy: 0,
