@@ -1,5 +1,5 @@
 // The page's toast: up to three cards at the page's bottom right, newest at the bottom, or on mobile at the screen's top, newest at the top
-// (toast.css). A card's tone follows a button kind: `default`, `primary` or `danger`. It goes with its ×, Escape, a swipe or a mouse drag sideways,
+// (toast.css). A card's tone follows a button kind: `default`, `primary` or `danger`. It goes with its ×, Escape
 // or once its time is up; a sticky card has no time.
 import type { IconTone } from '@volant/shared/list/marks';
 import type { VNode } from 'preact';
@@ -43,19 +43,12 @@ export const TOAST_LONG_MS = 10_000;
 const TOAST_TICK_MS = 1_000;
 /** The most cards shown; a new one drops the oldest. */
 const TOAST_MOST = 3;
-/** How far a drag goes before it is a drag, not a press, and how fast a flick that takes the card. */
-const DRAG_PX = 6;
-const FLICK_PX_PER_MS = 0.5;
-/** How long after its last move a release still counts that move's speed. */
-const FLICK_MS = 100;
-/** How long after a drag ends that its click still comes. */
-const CLICK_MS = 400;
 
 interface Card extends ToastMessage {
   id: number;
   /** How long it has shown, counted on a visible page with the pointer and the focus off the toast. */
   shown: number;
-  /** Going: fading, or sliding off the way it was swiped. */
+  /** Going: fading. */
   leaving: boolean;
 }
 
@@ -136,7 +129,7 @@ export function toast(host: HTMLElement): Toast {
       timer = null;
     }
   };
-  /** Takes a card off once its fade or slide ends: at once where nothing moves, as with reduced motion. */
+  /** Takes a card off once its fade ends: at once where nothing moves, as with reduced motion. */
   function leave(id: number): void {
     const card = cards.find((one) => one.id === id && !one.leaving);
 
@@ -186,68 +179,6 @@ export function toast(host: HTMLElement): Toast {
       event.preventDefault();
       leave(Number(card.dataset['toast']));
     }
-  });
-
-  // A swipe, or a mouse drag to the right, takes a card with it: past a third of its width, or on a flick, it goes that way; short of that it
-  // springs back. A finger may swipe either way.
-  on('pointerdown', (event) => {
-    const element = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-toast]') : null;
-
-    if (element === null || event.button !== 0) return;
-    const id = Number(element.dataset['toast']);
-    const touch = event.pointerType === 'touch';
-    const start = event.clientX;
-    let last = { x: start, t: event.timeStamp };
-    let speed = 0;
-    let dragged = 0;
-    let moved = false;
-    // The gesture ends with its pointer, wherever it is released, or with the toast.
-    const drag = new AbortController();
-    const signal = AbortSignal.any([drag.signal, listening.signal]);
-
-    window.addEventListener('pointermove', (move) => {
-      if (move.pointerId !== event.pointerId) return;
-      dragged = touch ? move.clientX - start : Math.max(0, move.clientX - start);
-      if (move.timeStamp > last.t) speed = (move.clientX - last.x) / (move.timeStamp - last.t);
-      last = { x: move.clientX, t: move.timeStamp };
-      if (!moved && Math.abs(dragged) < DRAG_PX) return;
-      moved = true;
-      element.setPointerCapture?.(event.pointerId);
-      element.classList.add('dragging');
-      element.style.transform = `translateX(${dragged}px)`;
-      element.style.opacity = String(Math.max(0.2, 1 - Math.abs(dragged) / element.offsetWidth));
-    }, { signal });
-
-    const end = (up: PointerEvent): void => {
-      if (up.pointerId !== event.pointerId) return;
-      drag.abort();
-      element.classList.remove('dragging');
-      if (!moved) return;
-
-      // The click a drag ends with is not a press of the button it started on.
-      const drop = (click: Event): void => {
-        click.preventDefault();
-        click.stopPropagation();
-      };
-
-      window.addEventListener('click', drop, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener('click', drop, { capture: true }), CLICK_MS);
-
-      // A flick is the speed of the last move, so a drag held still before the release is not one.
-      const flick = up.timeStamp - last.t < FLICK_MS && Math.abs(speed) > FLICK_PX_PER_MS && Math.sign(speed) === Math.sign(dragged);
-
-      if (up.type === 'pointerup' && dragged !== 0 && (Math.abs(dragged) > element.offsetWidth / 3 || flick)) {
-        element.style.transform = `translateX(${Math.sign(dragged) * (element.offsetWidth + 24)}px)`;
-        element.style.opacity = '0';
-        leave(id);
-      } else {
-        element.style.transform = '';
-        element.style.opacity = '';
-      }
-    };
-
-    window.addEventListener('pointerup', end, { signal });
-    window.addEventListener('pointercancel', end, { signal });
   });
 
   const box: Toast = {

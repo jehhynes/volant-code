@@ -173,63 +173,24 @@ describe("the page's toast (toast.tsx)", () => {
     box.close();
   });
 
-  it('follows a drag sideways and closes the card past a third of its width or on a flick, springs back short of that, and drops the click a drag ends with', () => {
+  it.each(['touch', 'mouse'])('runs its action from a %s press that drifts, and stays through a drag past its width', (pointerType) => {
     const box = toast(host);
-    const clicked = vi.fn();
+    const run = vi.fn();
 
-    box.show('Not sent.');
+    box.show('Update ready.', 'primary', { action: { label: 'Reload', run } });
     Object.defineProperty(card(), 'offsetWidth', { value: 300 });
-    const text = card().querySelector('.toast-text')!;
+    pointer(card(), 'pointerdown', 0, 0, pointerType);
+    pointer(card(), 'pointermove', 400, 40, pointerType);
+    pointer(card(), 'pointerup', 400, 40, pointerType);
+    expect(texts()).toEqual(['Update ready.']);
 
-    // A short, slow drag springs back, and its click does nothing.
-    host.addEventListener('click', clicked);
-    pointer(text, 'pointerdown', 100, 0);
-    pointer(text, 'pointermove', 150, 200);
-    expect([card().style.transform, card().classList.contains('dragging')]).toEqual(['translateX(50px)', true]);
-    pointer(text, 'pointermove', 160, 400);
-    pointer(text, 'pointerup', 160, 400);
-    expect([texts(), card().style.transform, card().classList.contains('dragging')]).toEqual([['Not sent.'], '', false]);
-    text.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(clicked).not.toHaveBeenCalled();
+    const button = card().querySelector<HTMLButtonElement>('[data-action="toast-action"]')!;
 
-    // A drag brought back near its start, or held still before a release outside the toast, springs back too, and its click does nothing.
-    pointer(text, 'pointerdown', 100, 500);
-    pointer(text, 'pointermove', 150, 520);
-    pointer(text, 'pointermove', 102, 540);
-    expect(card().style.transform).toBe('translateX(2px)');
-    pointer(document.body, 'pointerup', 102, 560);
-    expect([texts(), card().style.transform]).toEqual([['Not sent.'], '']);
-    pointer(text, 'pointerdown', 100, 600);
-    pointer(text, 'pointermove', 140, 640);
-    pointer(document.body, 'pointerup', 140, 2_640);
-    expect([texts(), card().style.transform]).toEqual([['Not sent.'], '']);
-    // The gesture ended: a later move does not drag it.
-    pointer(text, 'pointermove', 200, 2_700);
-    expect(card().style.transform).toBe('');
-    text.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(clicked).not.toHaveBeenCalled();
-
-    // A mouse drags it only to the right.
-    pointer(text, 'pointerdown', 100, 1_000);
-    pointer(text, 'pointermove', 0, 1_400);
-    expect(card().style.transform).toBe('');
-    pointer(text, 'pointerup', 0, 1_400);
-
-    // Past a third of its width it goes.
-    pointer(text, 'pointerdown', 100, 2_000);
-    pointer(text, 'pointermove', 220, 2_600);
-    pointer(text, 'pointerup', 220, 2_600);
-    expect(host.querySelector('.toast')).toBeNull();
-
-    // A finger's flick to the left takes it too.
-    box.show('Not sent.');
-    const touched = card().querySelector('.toast-text')!;
-
-    Object.defineProperty(card(), 'offsetWidth', { value: 300 });
-    pointer(touched, 'pointerdown', 200, 3_000, 'touch');
-    pointer(touched, 'pointermove', 170, 3_040, 'touch');
-    pointer(touched, 'pointerup', 170, 3_040, 'touch');
-    expect(host.querySelector('.toast')).toBeNull();
+    pointer(button, 'pointerdown', 100, 1_000, pointerType);
+    pointer(button, 'pointermove', 112, 1_040, pointerType);
+    pointer(button, 'pointerup', 112, 1_080, pointerType);
+    button.click();
+    expect(run).toHaveBeenCalledOnce();
     box.close();
   });
 
