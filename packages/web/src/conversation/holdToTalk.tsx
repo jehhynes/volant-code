@@ -319,12 +319,6 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
   const { handlers } = pressHold({
     disc: (zone) => zone.querySelector('.hold-talk-disc') ?? zone,
     down: (event) => {
-      // A new first finger's press while held means the hold's release never came (a second finger's is not primary): it ends unsent, its words
-      // below the draft, so the button answers again.
-      if (event.isPrimary === true && !slice.get().key && slice.get().phase === 'holding') {
-        lose((heard) => holdLost(HOLD_LOST.touch, heard));
-      }
-
       if (slice.get().phase !== 'idle') {
         return false;
       }

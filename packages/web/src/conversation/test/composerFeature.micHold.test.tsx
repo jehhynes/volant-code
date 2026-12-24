@@ -201,23 +201,19 @@ describe("the composer's mic, tapped or held", () => {
     close();
   });
 
-  it('ends a hold whose release never came at the next press, sending nothing and keeping its words, and the press works', async () => {
-    const { mic, hold, pointer, click, box, sends, close } = start();
+  it('leaves a hold alone when the mic is pressed again, and ends it unsent when the browser takes its touch, keeping its words', async () => {
+    const { mic, hold, pointer, box, sends, close } = start();
 
     hold();
     FakeDictation.last!.listen();
     FakeDictation.last!.hear(['fix the', true], ['login', false]);
     await flush();
-    // No pointerup: the browser lost the release. Before the fix every later press of the mic did nothing. A second finger changes nothing.
-    pointer('pointerdown', 0, 0, undefined, false);
-    expect(FakeDictation.made).toHaveLength(1);
-    pointer('pointerdown', 0, 0, undefined, true);
-    pointer('pointerup');
-    click(1);
+    for (const primary of [false, true]) pointer('pointerdown', 0, 0, undefined, primary);
     await flush();
-    expect(sends).toEqual([]);
-    expect(box.value).toBe('fix the login');
-    expect([FakeDictation.made.length, FakeDictation.last!.started, FakeDictation.last!.stopped, mic().className]).toEqual([2, true, false, 'mic starting']);
+    expect([FakeDictation.made.length, FakeDictation.last!.aborted, mic().className]).toEqual([1, false, 'mic listening held']);
+    pointer('pointercancel');
+    await flush();
+    expect([sends, box.value, FakeDictation.last!.aborted, mic().className]).toEqual([[], 'fix the login', true, 'mic off']);
     close();
   });
 
@@ -329,21 +325,14 @@ describe("the composer's mic, tapped or held", () => {
     close();
   });
 
-  it('keeps dictation on when the browser takes the touch before it is a hold, as iOS does as the microphone opens: a tap', async () => {
-    const { pointer, mic, error, sends, close } = start();
+  it('stops dictation a press started when the browser takes the touch before it is a hold, with why', async () => {
+    const { pointer, mic, box, error, sends, close } = start();
 
     pointer('pointerdown');
+    FakeDictation.last!.hear(['some words', false]);
     pointer('pointercancel');
-    vi.advanceTimersByTime(HOLD_PRESS_MS);
-    FakeDictation.last!.listen();
     await flush();
-    expect([mic().className, error(), sends, FakeDictation.last!.aborted || FakeDictation.last!.stopped]).toEqual(['mic listening', null, [], false]);
-
-    // The next tap turns it off.
-    pointer('pointerdown');
-    pointer('pointerup');
-    await flush();
-    expect(FakeDictation.last!.stopped).toBe(true);
+    expect([mic().className, box.value, error(), sends, FakeDictation.last!.aborted]).toEqual(['mic off', 'some words', holdLost(HOLD_LOST.touch, false), [], true]);
     close();
   });
 

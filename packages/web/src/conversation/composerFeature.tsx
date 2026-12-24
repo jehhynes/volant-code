@@ -1117,17 +1117,7 @@ export function composerFeature(
    * The mic's press began, by a pointer or by the hold-to-talk key (`key`): true takes it. A press of one never takes over the other's, so a
    * timer, release or cancel acts only on the press that started it (`ours`).
    */
-  const micDown = (key: boolean, primary = false): boolean => {
-    // A first finger's or the mouse's press during a pointer's hold means that hold's release never came (a second finger's is not primary):
-    // that hold ends as a lost press, sending nothing, so the mic answers again.
-    if (!key && primary && slice.get().micHold !== null && micPressed?.key !== true) {
-      if (micPressed !== null) {
-        micLost(HOLD_LOST.touch, false);
-      } else {
-        set({ micHold: null });
-      }
-    }
-
+  const micDown = (key: boolean): boolean => {
     // A second press during a hold changes nothing; a pointer's press whose release never came gives way to a new pointer's.
     if (slice.get().micHold !== null || (micPressed !== null && (key || micPressed.key))) {
       return false;
@@ -1221,9 +1211,7 @@ export function composerFeature(
       if (holding?.ended === micHoldEnded) holding = null;
     } else if (press.phase === 'hold') {
       holdFinish(holdLost(why, false));
-    } else if (key) {
-      // A touch the browser took before it was a hold is a tap, whose dictation stays on: iOS cancels the touch as the microphone opens, so
-      // stopping there stopped most taps.
+    } else {
       dictation.finish(holdLost(why, false));
     }
   };
@@ -1236,7 +1224,7 @@ export function composerFeature(
   const micPress = pressHold({
     // The hold-to-talk button makes the same press, measured from its round part.
     disc: (zone) => zone.querySelector('.hold-talk-disc') ?? zone,
-    down: (event) => micShown() && micDown(false, event.isPrimary === true),
+    down: () => micShown() && micDown(false),
     held: (away) => micHeld(away, false),
     slid: (away) => {
       if (ours(false) && micPressed?.phase === 'hold' && slice.get().micHold !== (away ? 'away' : 'held')) {

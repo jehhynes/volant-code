@@ -634,22 +634,17 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('ends a hold whose release never came at the next first-finger press, its words below the draft, and holds again', async () => {
+  it('leaves a hold alone when the button is pressed again, and ends it unsent when the browser takes its touch, its words below the draft', async () => {
     const { pointer, sends, box, close } = start();
 
     pointer('pointerdown', 0, 0, 1);
     FakeDictation.last!.hear(['lost', true]);
-    // The release never came; the next press is a new first finger's. Before the fix every later press did nothing.
     pointer('pointerdown', 0, 0, 2, undefined, true);
     await flush();
-    expect(sends).toEqual([]);
-    expect(box.value).toBe('lost');
-    expect(FakeDictation.made).toHaveLength(2);
-    FakeDictation.last!.hear(['again', true]);
-    pointer('pointerup', 0, 0, 2);
-    FakeDictation.last!.end();
+    expect([FakeDictation.made.length, FakeDictation.last!.aborted, box.value]).toEqual([1, false, '']);
+    pointer('pointercancel', 0, 0, 1);
     await flush();
-    expect(sends.map((one) => one['text'])).toEqual(['again']);
+    expect([sends, box.value, FakeDictation.last!.aborted]).toEqual([[], 'lost', true]);
     close();
   });
 
