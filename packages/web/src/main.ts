@@ -35,7 +35,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   // A select's answer and a failed open's controls (selectAnswers.ts).
   const answers = selectAnswers({ selection, links, rowControl, list, layout, toast, session, back: () => browsing.back(), deleted: (workItemId, environmentId) => browsing.deleted(workItemId, environmentId), routeId: (address) => page.environments.routeId(address) });
   // The address and the browser's history (browserHistory.ts), and a phone's Back.
-  const browsing = browserHistory(root, shell, { layout, selection, environments: page.environments, session, opened, routing, selecting, pool: links.pool, cover: page.cover, held: page.header.held, settings: page.settings, choice, worktrees: page.header.worktrees, apps: page.header.apps, opening: page.opening, routeTab: workTabs.routeTab, focusAfterDraw: focus.after }, signal);
+  const browsing = browserHistory(shell, { layout, selection, environments: page.environments, session, opened, routing, selecting, pool: links.pool, cover: page.cover, held: page.header.held, settings: page.settings, choice, worktrees: page.header.worktrees, apps: page.header.apps, opening: page.opening, routeTab: workTabs.routeTab, focusAfterDraw: focus.after }, signal);
   // Every event of the page's stream (streamEvents.ts).
   const onEvent = streamEvents(
     { environments: page.environments, shown: () => selection.wantedEnvironment(), list: listed, plugins: page.plugins, webSettings: page.webSettings, session, tabs, documents: page.documents, selection, rowControl, seen: page.seen, settings: page.settings, toast, selecting, answers, interactions: page.interactions, composer, opened, routing, choice, routeTab: workTabs.routeTab,

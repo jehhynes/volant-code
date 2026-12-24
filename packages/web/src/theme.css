@@ -136,7 +136,7 @@
  * - status-warning, status-error, status-turn: the row stripes' colors (the theme's head comment); the adapter places them for each VS Code
  *   theme (domain theme/adapter.ts).
  * - danger, danger-hover, danger-foreground: a destructive confirm's button (modalFrame.tsx): white text on it is 5.5:1, 6.6:1 hovered.
- * - shade: black, what a tab strip is darkened toward and the shade under a page swiped back.
+ * - shade: black, what a tab strip is darkened toward.
  * - backdrop, drawer-backdrop: the dimmed page under a dialog or Settings, and under the list's drawer, darker in dark, where the page is
  *   nearly black already.
  * - composer-shadow: the composer's resting shadow.
@@ -178,7 +178,7 @@
  * edge, which a shadow cast on a backdrop needs.
  * - popover: menus, the @ and / lists, the folder list, the context and notice panels, the Answer pill, hold-to-talk and its line.
  * - notice: a toast, the install invitation, the ended console's card.
- * - flyout: a full-height panel over the page: the list's drawer, Changes' tree flyout and the page swiped back; centered, so it falls on
+ * - flyout: a full-height panel over the page: the list's drawer and Changes' tree flyout; centered, so it falls on
  *   whichever edge is open.
  * - dialog: a dialog and Settings.
  */

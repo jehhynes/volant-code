@@ -1464,7 +1464,7 @@ export function composerFeature(
   if (starting !== undefined) signal.addEventListener('abort', starting.subscribe(() => start.follow(true)));
   // A draft's choices, such as New session in this work item…'s model, decide whether Send can go.
   for (const one of [slice, list, models, files, cards, newSession, start]) one.subscribe(() => draw());
-  // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) leaves the work item, so dictation stops, its words
+  // Leaving the conversation for the phone's list (Back or the browser's back) leaves the work item, so dictation stops, its words
   // kept, unless its Stop already turned the mic off and the last words are still to come.
   let listing = layout.listing();
   const followListing = (): void => {

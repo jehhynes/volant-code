@@ -134,7 +134,7 @@ export function cardDictation({ store, signal }: CardDictationPorts, { session, 
     }
   };
   const stopFollowing = session.subscribe(follow);
-  // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) hides the card without drawing it away, so the mic
+  // Leaving the conversation for the phone's list (Back or the browser's back) hides the card without drawing it away, so the mic
   // finishes then, its words kept, as the composer's stops.
   let listing = layout.listing();
   const followListing = (): void => {

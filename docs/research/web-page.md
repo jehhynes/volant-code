@@ -70,8 +70,8 @@ Current use: the console's resync after each fit ([architecture.md](../architect
 - **Environment:** the operator's iPhone Home Screen installation of the Volant Code page; iOS version and browser version were not recorded.
 - **Observation:** a slow right swipe beginning at the screen's left edge, while a work item was open, showed three layers in the operator's screenshot: the prior work-item list coming in from the left, another copy of the list under the conversation, and the conversation moving right. A quick swipe hid the overlap. The page had created a browser history entry for the conversation and ran its own touch-driven back animation on the same edge swipe. The W3C Web App Manifest [navigation-gesture report](https://github.com/w3c/manifest/issues/1041) documents the same native and JavaScript gesture overlap in installed iOS web apps.
 - **Inference:** the left copy was iOS's native history preview, and the middle copy was the page's own list. The screenshot establishes the overlapping layers, but no WebKit trace was captured to identify either compositor layer directly.
-- **Current use:** when browser history has more than one entry, the page leaves an iOS left-edge swipe to browser history, which returns through the same `popstate` path as Back; a swipe begun farther in still uses the page's animation (architecture.md § Web page).
-- **Not verified:** the fix on the iPhone, the width of iOS's native edge zone, a Safari or Chrome tab, a direct link with no earlier history entry, or whether the native preview's list is up to date.
+- **Current use:** the page has no swipe of its own. The browser's back gesture returns to the list through the same `popstate` path as Back.
+- **Not verified:** the width of iOS's native edge zone, a Safari or Chrome tab, a direct link with no earlier history entry, or whether the native preview's list is up to date.
 
 ## M134. Done list windowing, 2026-11-22
 

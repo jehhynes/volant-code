@@ -11,8 +11,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 /* The boxes that scroll only up and down: panes, lists, menus, trees, the Settings index and page, and dialog bodies. A box with
    overflow-y: auto alone also gets overflow-x: auto, which makes it scroll sideways to Chrome and Edge even when its content fits, and with
    touch-action: auto a sideways drag pans it, so on a touch screen with elastic overscroll (Windows) it stretches sideways and springs back.
-   overflow-x: hidden takes the sideways axis away, and touch-action: pan-y leaves a sideways drag to the page's own gestures, such as swipe
-   back (swipeBack.ts); a code block or table inside that scrolls sideways is a scroller of its own, so it can still pan. A feature's rule
+   overflow-x: hidden takes the sideways axis away, and touch-action: pan-y pans nothing for a sideways drag; a code block or table inside that
+   scrolls sideways is a scroller of its own, so it can still pan. A feature's rule
    that sets overflow on one of these boxes, as a pane that hosts a terminal does, overrides this one, which has no specificity. Stylelint's
    volant/scroll-axis (scripts/stylelint-scroll-axis.mjs) refuses a rule that scrolls up and down without these, so a new box is listed here. */
 :where(.scroll, .menu, .composer-menu, .folder-menu, .folder-browser, #list, .icon-strip, .dialog-body, .icon-grid.icon-matches, .artifact-doc, .hist-body, .settings-nav, .settings-page, .settings-bar-text, .changes-rows, .tree-scroll, .compare-list, .changes-more-menu, .range-menu, .wt-scroll) { overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
@@ -146,13 +146,6 @@ button { font: inherit; }
 button:focus-visible, a:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
 p.empty, p.notice { margin: calc(var(--vc-space) * 2) 0; color: var(--vc-muted); }
 .live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-:where(html.phone) #root.swiping { user-select: none; -webkit-user-select: none;
-  /* Swipe right to go back (swipeBack.ts): while the conversation is dragged right, the list shows under it across the screen, shaded and moved
-     left until the conversation leaves, as iOS's navigation shows the view below. swipeBack.ts sets the transforms and the shade's opacity. */
-  &:not(.listing) > .side { box-sizing: border-box; display: flex; position: fixed; inset: 0; z-index: 1; padding: var(--vc-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); will-change: transform; }
-  & > .main { position: relative; z-index: 3; will-change: transform; box-shadow: var(--vc-shadow-flyout); }
-}
-.swipe-shade { position: fixed; inset: 0; z-index: 2; background: var(--vc-shade); opacity: 0; pointer-events: none; }
 /* A sash resizes the pane before it (resizer in sashes.ts, which keeps the width in --side-width or --chat-width), drawn as VS Code's:
    invisible until hovered, dragged or focused, then a 4 px line in the sash color over the edge, taking no width of its own, the page's
    whole height and over the top bars. The work items' sash shows where the list is a column, the conversation's only beside the History and
@@ -273,8 +266,8 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
  * the screen, and faded toward the overlay color by Dim. One blurred layer, not a backdrop-filter on each pane, which is slow on phones.
  * While it shows (html.page-background) the panes take their surfaces' translucent copies (theme.css) and #root, which fills the gaps between
  * them, none. Stay opaque: every box over other content (inputs, menus, dialogs, cards, code blocks, bubbles, the list's drawer and the
- * maximized column), every heading and bar stuck over scrolling content, the console, artifact frames, and on a phone the top bars, from which
- * iOS colors its status bar (above), and a conversation swiped back over the list.
+ * maximized column), every heading and bar stuck over scrolling content, the console, artifact frames and on a phone the top bars, from which
+ * iOS colors its status bar (above).
  */
 #page-background { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--vc-page-background-overlay);
   & > img { position: absolute; inset: calc(var(--vc-page-background-blur) * -2); width: calc(100% + var(--vc-page-background-blur) * 4); height: calc(100% + var(--vc-page-background-blur) * 4); object-fit: cover; filter: blur(var(--vc-page-background-blur)); }
@@ -308,7 +301,6 @@ html.page-background {
 }
 :where(html.phone).page-background {
   & #root :is(.header, .list-header, .settings-head, .wt-list-head) { background: var(--vc-bar-background); }
-  & #root.swiping > .main { background: var(--vc-chat-background); }
 }
 /* A subagent shown takes no message (subagents.ts): its note stands in the composer's place, hidden rather than removed so the draft stays. */
 #root.subagent-shown :is(#composer, #hold-talk) { display: none; }

@@ -1,6 +1,6 @@
 // The address and the browser's history: the address follows what the page shows and this
-// device keeps it; the page shows what an address names at the start and on the browser's back and forward; and a phone's Back, its button or
-// a swipe right, goes back to the list, or out of the worktree browser's worktree.
+// device keeps it; the page shows what an address names at the start and on the browser's back and forward; and a phone's Back button
+// goes back to the list, or out of the worktree browser's worktree.
 import type { HeldSessions } from '../console/heldSessions.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { Settings } from '../settings/settings.js';
@@ -19,7 +19,6 @@ import type { SelectCommands } from './selectCommands.js';
 import type { SelectionSlice } from './selection.js';
 import type { Frame } from './shell.js';
 import type { WorktreeBrowser } from '../worktrees/worktreeBrowser.js';
-import { browserBackPreview, swipeBack } from './swipeBack.js';
 import { useLayoutEffect } from 'preact/hooks';
 import { soon } from './soon.js';
 
@@ -51,7 +50,7 @@ export interface BrowserHistoryOwners {
 }
 
 export interface BrowserHistory {
-  /** Back to the list on a phone, from the Back button or a swipe right, with the focus on the selected row. */
+  /** Back to the list on a phone, from the Back button, with the focus on the selected row. */
   back(): void;
   /** Switches to the work items list on a phone (from the bottom bar), closing Server and reconciling history entries. */
   showList(): void;
@@ -68,9 +67,9 @@ export interface BrowserHistory {
 
 /**
  * Starts the page on the route the address names, or the one this device kept for an installed app started again with no hash, and follows
- * the browser's history until `signal` aborts; `hosts` are where a swipe right goes back.
+ * the browser's history until `signal` aborts.
  */
-export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'main' | 'side'>, owners: BrowserHistoryOwners, signal: AbortSignal): BrowserHistory {
+export function browserHistory(hosts: Pick<Frame, 'list'>, owners: BrowserHistoryOwners, signal: AbortSignal): BrowserHistory {
   const { layout, selection, session, opened, routing, selecting, pool, held, settings, choice, worktrees, apps } = owners;
   const wanted = (): number | null => selection.wanted();
   /** The ID a route names the shown environment by, null for the page's own. */
@@ -635,20 +634,6 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   let unreached: Route | null = null;
 
   applyRoute(firstRoute, 'start');
-  // A swipe right over a phone's conversation goes back, while no menu, dialog or Settings lies over it. A menu's being open is its own
-  // component's state, in no slice, so the page reads what is drawn over the conversation.
-  signal.addEventListener(
-    'abort',
-    swipeBack({
-      root,
-      host: hosts.main,
-      under: hosts.side,
-      enabled: () => isPhone() && !settings.isOpen() && (!layout.listing() || held.isOpen() || apps.shown() !== null || (worktrees.isOpen() && worktrees.get().selected !== null)) && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
-      back,
-      reducedMotion: () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-      nativeEdgeBack: () => browserBackPreview(navigator.userAgent, navigator.platform, navigator.maxTouchPoints, history.length),
-    }),
-  );
 
   return {
     back,

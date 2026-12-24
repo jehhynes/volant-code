@@ -91,27 +91,6 @@ describe('the page', () => {
 
     const width = window.innerWidth;
     const groups = [listGroup('progress', [listRow(1), listRow(2)])];
-    let t = 0;
-    const swipe = async (target: Element): Promise<void> => {
-      // Fake timers fake performance too, so its clock is mocked after them.
-      vi.useFakeTimers();
-      vi.spyOn(performance, 'now').mockImplementation(() => t);
-      for (const [type, x] of [['touchstart', 150], ['touchmove', 165], ['touchmove', 330]] as const) {
-        const event = new Event(type, { bubbles: true, cancelable: true });
-
-        Object.defineProperty(event, 'touches', { value: [{ clientX: x, clientY: 200 }] });
-        t += 16;
-        target.dispatchEvent(event);
-        await rendered();
-      }
-
-      target.dispatchEvent(Object.defineProperty(new Event('touchend', { bubbles: true }), 'touches', { value: [] }));
-      await rendered();
-      vi.advanceTimersByTime(400);
-      await rendered();
-      vi.useRealTimers();
-    };
-
     onTestFinished(() => {
       window.innerWidth = width;
       vi.useRealTimers();
@@ -144,16 +123,10 @@ describe('the page', () => {
     await flush();
     expect(root.classList.contains('listing')).toBe(true);
     expect(FakeDictation.last!.aborted).toBe(true);
-    // A swipe right over the conversation goes back too.
-    root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
-    await rendered();
-    expect(root.classList.contains('listing')).toBe(false);
-    await swipe(root.querySelector('#panel .timeline')!);
-    expect(root.classList.contains('listing')).toBe(true);
     phone.page.close();
     expect(document.documentElement.classList.contains('phone')).toBe(false);
 
-    // An iPad Air on its side, 1180 px wide, gets the pinned list beside the conversation, and a swipe stays.
+    // An iPad Air on its side, 1180 px wide, gets the pinned list beside the conversation.
     vi.stubGlobal('screen', { width: 820, height: 1180 });
     window.innerWidth = 1180;
     history.replaceState(null, '', '#');
@@ -173,8 +146,6 @@ describe('the page', () => {
     expect(root.classList.contains('drawers')).toBe(false);
     expect(root.querySelector('.list-pin')).not.toBeNull();
     expect(history.state).not.toEqual({ volantConversation: true });
-    await swipe(root.querySelector('#panel .timeline')!);
-    expect(root.classList.contains('listing')).toBe(false);
 
     // Turned to portrait, 820 px wide, it keeps the tablet's layout; a window narrowed under 768 px gets the phone's.
     resizeTo(820);
@@ -264,7 +235,25 @@ describe('the page', () => {
     page.close();
   });
 
-  it("opens a pool ticket's start draft as a screen of its own, which Back discards", async () => {
+  it("shows a plugin's app as a screen of its own, which the browser's back leaves for the list", async () => {
+    history.replaceState(null, '', '#');
+    window.innerWidth = 375;
+
+    const { page, source } = start();
+    const app = () => root.querySelector('.plugin-app-title')?.textContent ?? null;
+
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], scope: null, plugins: [{ id: 'week-log', name: 'Week log', native: { hash: null, app: { icon: { codicon: 'calendar' } } } }] });
+    await rendered();
+    act(() => root.querySelector<HTMLElement>('[data-action="bottom-bar-app"]')!.click());
+    await flush();
+    expect([app(), location.hash]).toEqual(['Week log', '#app=week-log']);
+    history.back();
+    await vi.waitFor(() => expect(app()).toBeNull());
+    expect(root.querySelector('[data-action="bottom-bar-work"]')!.getAttribute('aria-current')).toBe('page');
+    page.close();
+  });
+
+  it.each(['its Back', "the browser's back"])("opens a pool ticket's start draft as a screen of its own, which %s discards", async (way) => {
     history.replaceState(null, '', '#');
     window.innerWidth = 375;
 
@@ -292,7 +281,8 @@ describe('the page', () => {
     });
     await rendered();
 
-    act(() => root.querySelector<HTMLElement>('.new-session-head [data-action="back"]')!.click());
+    if (way === 'its Back') act(() => root.querySelector<HTMLElement>('.new-session-head [data-action="back"]')!.click());
+    else history.back();
     await vi.waitFor(() => expect(listing()).toBe(true));
     // The draft went: its row is no longer drawn as the one shown.
     expect(root.querySelector('#list .row.selected')).toBeNull();
@@ -307,123 +297,26 @@ describe('the page', () => {
     expect(history.scrollRestoration).toBe('manual');
   });
 
-  it('goes back to the list on a phone with a swipe right over the conversation, as Back does, but not over a menu or from a wider page', async () => {
-    history.replaceState(null, '', '#');
-    vi.useFakeTimers();
-
-    const { page, source } = start();
-    const groups = [listGroup('progress', [listRow(1), listRow(2)])];
-    const main = root.querySelector<HTMLElement>('.main')!;
-    let t = 0;
-    const swipe = async (target: Element): Promise<void> => {
-      for (const [type, x] of [['touchstart', 150], ['touchmove', 165], ['touchmove', 330]] as const) {
-        const event = new Event(type, { bubbles: true, cancelable: true });
-
-        Object.defineProperty(event, 'touches', { value: [{ clientX: x, clientY: 400 }] });
-        t += 16;
-        target.dispatchEvent(event);
-        await rendered();
-      }
-
-      target.dispatchEvent(Object.defineProperty(new Event('touchend', { bubbles: true }), 'touches', { value: [] }));
-      await rendered();
-      vi.advanceTimersByTime(400);
-      await rendered();
-    };
-
-    vi.spyOn(performance, 'now').mockImplementation(() => t);
-    source.emit('hello', { key: 'pk', groups, scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
-    await rendered();
-    root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
-    await rendered();
-    source.emit('hello', { key: 'pk', groups, scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
-    await rendered();
-    expect(root.classList.contains('listing')).toBe(false);
-
-    // With the header's dropdown open the swipe is the menu's, and the conversation stays.
-    act(() => root.querySelector<HTMLElement>('.header .picker')!.click());
-    await rendered();
-    expect(root.querySelector('.menu, [role="menu"]')).not.toBeNull();
-    await swipe(root.querySelector('#panel .timeline')!);
-    expect(root.classList.contains('listing')).toBe(false);
-    act(() => root.querySelector<HTMLElement>('.header .picker')!.click());
-    await rendered();
-    expect(root.querySelector('.menu, [role="menu"]')).toBeNull();
-
-    await swipe(root.querySelector('#panel .timeline')!);
-    expect(root.classList.contains('listing')).toBe(true);
-    expect(root.classList.contains('swiping')).toBe(false);
-    expect(main.style.transform).toBe('');
-    expect(document.activeElement).toBe(root.querySelector('[data-work-item="1"]'));
-
-    // From tablet width the list is beside the conversation, and a swipe does nothing.
-    root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
-    await rendered();
-    resizeTo(1024);
-    await rendered();
-    await swipe(root.querySelector('#panel .timeline')!);
-    expect(root.classList.contains('listing')).toBe(false);
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-    page.close();
-  });
-
-  it('leaves an iOS edge swipe to browser history before and after the conversation marker is cleared', async () => {
-    history.replaceState(null, '', '#');
-    const userAgent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
-
-    Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1' });
-    onTestFinished(() => {
-      if (userAgent === undefined) {
-        Reflect.deleteProperty(navigator, 'userAgent');
-      } else {
-        Object.defineProperty(navigator, 'userAgent', userAgent);
-      }
-    });
-
-    const { page, source } = start();
-    const groups = [listGroup('progress', [listRow(1)])];
-
-    source.emit('hello', { key: 'pk', groups, scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
-    await rendered();
-    root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
-    await rendered();
-    source.emit('hello', { key: 'pk', groups, scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
-    await rendered();
-    expect(history.state).toEqual({ volantConversation: true });
-
-    const target = root.querySelector<HTMLElement>('#panel .timeline')!;
-
-    const drag = async (): Promise<void> => {
-      for (const [type, x] of [['touchstart', 5], ['touchmove', 25], ['touchmove', 190]] as const) {
-        const event = new Event(type, { bubbles: true, cancelable: true });
-
-        Object.defineProperty(event, 'touches', { value: [{ clientX: x, clientY: 400 }] });
-        target.dispatchEvent(event);
-        await rendered();
-        expect(event.defaultPrevented).toBe(false);
-        expect(root.classList.contains('swiping')).toBe(false);
-      }
-    };
-
-    await drag();
+  it.each(['the Back button', "the browser's back"])('goes to the list by %s from a conversation opened directly, with no earlier entry of the page', async (way) => {
     history.replaceState(null, '', '#w=1');
-    await drag();
-    history.replaceState({ volantConversation: true }, '', '#w=1');
 
-    expect(root.querySelector<HTMLElement>('.main')!.style.transform).toBe('');
+    const { page, source } = start();
+
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
+    await rendered();
+    expect(root.classList.contains('listing')).toBe(false);
+
     const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
 
-    history.back();
+    if (way === 'the Back button') root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
+    else history.back();
     await popped;
     await rendered();
     expect(root.classList.contains('listing')).toBe(true);
-    const returned = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
-
-    history.forward();
-    await returned;
-    await rendered();
+    expect(location.hash).toBe('#list');
     page.close();
+    // No entry ahead, which a later test's own would replace.
+    history.pushState(null, '', '#');
   });
 
 it("makes a phone's conversation a history entry, which the browser's back leaves as Back does and its forward opens again", async () => {
@@ -569,7 +462,7 @@ it('steps back through history once for Back, select and Back in quick successio
     page.close();
   });
 
-it("stops dictation through Back's path when a phone's conversation is left by a swipe or the browser's back", async () => {
+it("stops dictation through Back's path when a phone's conversation is left by the browser's back", async () => {
     history.replaceState(null, '', '#');
     window.innerWidth = 375;
     FakeDictation.on = true;
@@ -587,32 +480,8 @@ it("stops dictation through Back's path when a phone's conversation is left by a
       await rendered();
       FakeDictation.last!.listen();
     };
-    const swipe = async (): Promise<void> => {
-      const target = root.querySelector('#panel .timeline')!;
-
-      for (const [type, x] of [['touchstart', 150], ['touchmove', 165], ['touchmove', 330]] as const) {
-        target.dispatchEvent(Object.defineProperty(new Event(type, { bubbles: true, cancelable: true }), 'touches', { value: [{ clientX: x, clientY: 400 }] }));
-        await rendered();
-      }
-
-      // The swipe goes Back's path, whose step back through history lands as a popstate after the conversation slides away.
-      const landed = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
-
-      target.dispatchEvent(Object.defineProperty(new Event('touchend', { bubbles: true }), 'touches', { value: [] }));
-      await rendered();
-      await landed;
-      await rendered();
-      await vi.waitFor(() => expect(root.classList.contains('listing')).toBe(true), { timeout: 4_000 });
-    };
-
     source.emit('hello', { key: 'pk', groups, scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     await rendered();
-    await open();
-    await swipe();
-    expect(root.classList.contains('listing')).toBe(true);
-    expect(FakeDictation.last!.aborted).toBe(true);
-
-    // The browser's back, as Android's back button gives it.
     await open();
 
     const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
