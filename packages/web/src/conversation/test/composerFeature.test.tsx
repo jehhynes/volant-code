@@ -2033,6 +2033,62 @@ describe('attaching files from the composer', () => {
       expect([error(), uploads]).toEqual([said, []]);
     });
 
+    it.each([
+      ['once the focus is back, when Allow in the prompt left the page without it', 'granted', false],
+      ['at once, when the focus came back before the refusal was handled', 'granted', true],
+    ])('reads again %s', async (_case, state, focused) => {
+      const { fetch, waiting: uploads } = heldFetch();
+      const { host, error } = start({}, { fetch });
+      const read = vi.fn(async () => [item('image/png')]).mockRejectedValueOnce(new DOMException('Document is not focused.', 'NotAllowedError'));
+
+      holding(read);
+      Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state }) } });
+      onTestFinished(() => void Reflect.deleteProperty(navigator, 'permissions'));
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(focused);
+      onTestFinished(() => hasFocus.mockRestore());
+      await press(host);
+
+      if (!focused) {
+        expect([error(), uploads]).toEqual([null, []]);
+        window.dispatchEvent(new Event('focus'));
+        await flush();
+      }
+
+      expect([error(), uploads.map((call) => call.type)]).toEqual([null, ['image/png']]);
+    });
+
+    it('does not read again once the focus stays away, when the clipboard may hold something else', async () => {
+      const { fetch, waiting: uploads } = heldFetch();
+      const { host, error } = start({}, { fetch });
+      const read = vi.fn(async () => [item('image/png')]).mockRejectedValueOnce(new DOMException('Document is not focused.', 'NotAllowedError'));
+
+      holding(read);
+      Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'granted' }) } });
+      onTestFinished(() => void Reflect.deleteProperty(navigator, 'permissions'));
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+      onTestFinished(() => hasFocus.mockRestore());
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      onTestFinished(() => void vi.useRealTimers());
+      // `press` ends with a flush, which waits on the timers faked here.
+      void press(host);
+      await vi.advanceTimersByTimeAsync(60_000);
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect([error(), uploads, read.mock.calls.length]).toEqual(['Not pasted: NotAllowedError: Document is not focused.', [], 1]);
+    });
+
+    it('does not ask again when the operator blocks the clipboard', async () => {
+      const { fetch } = heldFetch();
+      const { host, error } = start({}, { fetch });
+      const read = vi.fn(() => Promise.reject(new DOMException('denied', 'NotAllowedError')));
+
+      holding(read);
+      Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'denied' }) } });
+      onTestFinished(() => void Reflect.deleteProperty(navigator, 'permissions'));
+      await press(host);
+      expect([error(), read.mock.calls.length]).toEqual(['Not pasted: NotAllowedError: denied', 1]);
+    });
+
     it('attaches nothing once another work item shows', async () => {
       const { fetch, waiting: uploads } = heldFetch();
       const { host, page, error } = start({}, { fetch });
