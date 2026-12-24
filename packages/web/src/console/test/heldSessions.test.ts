@@ -1,3 +1,4 @@
+import { expectWorking } from '../../test/working.js';
 import { rendered } from '../../test/rendered.js';
 import { describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
@@ -714,8 +715,11 @@ describe('heldSessions (Server)', () => {
     await vi.advanceTimersByTimeAsync(5000);
     await rendered();
     await askStop('s');
-    answers['/held-stop'] = { status: 200, body: { stopped: 's' } };
-    await click('[data-action="list-held-confirm"]');
+    let stopped: () => void = () => {};
+
+    answers['/held-stop'] = { status: 200, body: { stopped: 's' }, wait: new Promise<void>((resolve) => (stopped = resolve)) };
+    await expectWorking(root, '[data-action="list-held-confirm"]');
+    stopped();
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
     expect([root.querySelector('#toast .toast-default')?.textContent, root.querySelector('.hs-stop-dialog')]).toEqual([expect.stringContaining('Stopped open session s.'), null]);

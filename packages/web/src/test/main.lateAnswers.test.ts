@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
-import { listGroup, listRow, message, questionsOf, sendAnswer, reply, session, scope, FakeSource, serverAnswer } from './pageFixtures.js';
+import { expectWorking } from './working.js';
+import { listGroup, listRow, message, pageForm, questionsOf, sendAnswer, reply, session, scope, FakeSource, serverAnswer } from './pageFixtures.js';
 import { FakeDictation, importFakeDictation } from './fakeDictation.js';
 import { LINK_KINDS } from './linkKinds.js';
 import type { MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
@@ -383,6 +384,34 @@ describe('the page against late answers', () => {
     expect(working()).toBe(4);
     await helloFor(source, 2, 4, [message('b1', 1, { workItemId: 2 })]);
     expect([root.querySelector('.earlier-items')!.ariaBusy, working()]).toEqual([null, 0]);
+    page.close();
+  });
+  it("shows the header's main control and a dialog's action, pressed or by Ctrl+Enter, as working, and never on the next work item's", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    onTestFinished(() => void vi.useRealTimers());
+
+    const { page, source } = start(/row-action$/);
+    const approve = { id: 'approve' as const, label: 'Approve', icon: 'check', group: 'main' as const, form: null };
+    const note = { id: 'note' as const, label: 'Add note…', icon: 'edit', group: 'main' as const, form: pageForm('Add a note?', 'Add', { fields: [{ kind: 'text', key: 'text', text: 'Hi' }] }) } as unknown as typeof approve;
+    const show = async (workItemId: number, action: typeof approve) => {
+      source.emit('hello', { key: 'pk', groups: [listGroup('progress', [1, 2].map((id) => listRow(id, { actions: [action], main: action.label })))], scope: scopeOf(workItemId, 3 + workItemId, `s${workItemId}`), sessions: [session({ id: `s${workItemId}` })], items: [], more: false, state: null, artifacts: [] });
+      await rendered();
+    };
+
+    await show(1, approve);
+    await expectWorking(root, '.header .row-main');
+    await show(1, approve);
+    expect(root.querySelector('.header .row-main')!.ariaBusy).toBe('true');
+    await show(2, approve);
+    expect(root.querySelector('.header .row-main')!.ariaBusy).toBeNull();
+    pending.shift()!.resolve({ status: 200, body: { done: true } });
+    await flush();
+
+    await show(2, note);
+    await click('.header .row-main');
+    root.querySelector('.dialog-input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+    await vi.advanceTimersByTimeAsync(1_050);
+    expect([pending.length, root.querySelector('[data-action="dialog-go"]')!.ariaBusy]).toEqual([1, 'true']);
     page.close();
   });
   it("takes no other press of a request's decisions until the server answers", async () => {

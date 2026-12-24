@@ -83,7 +83,7 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
      * A control of a row's menu, the header's for the open work item or a pool ticket's in the list: one with a form opens it, any other runs at
      * once. A work item's controls run only on the open one, as the server checks.
      */
-    choose: (key: string, id: string): void => {
+    choose: (key: string, id: string): Promise<void> | void => {
       const row = list.rowByKey(key);
       const action = row?.actions.find((one) => one.id === id);
 
@@ -91,11 +91,8 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
         return;
       }
 
-      if (action.form === null) {
-        void run(key, action, {});
-      } else {
-        slice.set({ ...slice.get(), dialog: formDialog(key, action, action.form, ports.now()) });
-      }
+      if (action.form === null) return run(key, action, {});
+      slice.set({ ...slice.get(), dialog: formDialog(key, action, action.form, ports.now()) });
     },
     /** A row's VS Code control on the selected work item: the server opens its window in VS Code, or says why not. */
     runCommand: async (): Promise<void> => {
@@ -114,12 +111,10 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
       showError('value' in answer ? null : String(answer.failed.body['error'] ?? `Open in VS Code did not work (status ${answer.failed.status}).`));
     },
     /** Runs the dialog's control with what its form sends. */
-    go: (sent: RowControl): void => {
+    go: (sent: RowControl): Promise<void> | void => {
       const { dialog, acting } = slice.get();
 
-      if (dialog !== null && !acting) {
-        void run(dialog.row, dialog.action, sent);
-      }
+      if (dialog !== null && !acting) return run(dialog.row, dialog.action, sent);
     },
     /** Closes the dialog. */
     cancel: (): void => {

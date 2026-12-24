@@ -7,6 +7,7 @@ import { MachineIcon } from '../connection/machineIcon.js';
 import { device } from '../shell/deviceStorage.js';
 import { fullTime } from '../shell/formatTime.js';
 import { MenuButton } from '../shell/menu.js';
+import { showWorking } from '../shell/working.js';
 import type { BellNotice } from './listSlice.js';
 import type { Machine } from '../connection/machineIcon.js';
 import { allowNotifications, deviceAlerts, keepDeviceAlerts, notificationsRefused, notifying } from './alerts.js';
@@ -53,7 +54,7 @@ export interface NoticeBellProps {
   /** A notice's action, which this page offers, for the environment that sent it; the notices close first. */
   act(action: NoticeAction, address: string): void;
   /** × on a notice, or Dismiss all with null, which closes the notices. */
-  dismiss(notice: BellNotice | null): void;
+  dismiss(notice: BellNotice | null): Promise<unknown>;
 }
 
 /** This device's alert switches, as the bell's panel ends: each takes effect at once; turning Notifications on asks the browser first. */
@@ -115,7 +116,7 @@ export function NoticeBell({ notices, local = [], actLocal = () => {}, opened, n
               <button type="button" class="notice-link" data-action="list-notice-dismiss-all"
                 onClick={() => {
                   close();
-                  dismiss(null);
+                  void dismiss(null);
                 }}
               >
                 Dismiss all
@@ -185,7 +186,7 @@ export function NoticeBell({ notices, local = [], actLocal = () => {}, opened, n
                     </p>
                   </div>
                   {notice.dismissible ? (
-                    <button type="button" class="icon dismiss" data-action="list-notice-dismiss" data-id={notice.id} data-tip="Dismiss" aria-label="Dismiss" onClick={() => dismiss(entry)}>
+                    <button type="button" class="icon dismiss" data-action="list-notice-dismiss" data-id={notice.id} data-tip="Dismiss" aria-label="Dismiss" onClick={(event) => showWorking(event.currentTarget, () => dismiss(entry))}>
                       <span class="codicon codicon-close" aria-hidden="true"></span>
                     </button>
                   ) : null}

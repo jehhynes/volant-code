@@ -16,6 +16,7 @@ import type { PageAction } from '@volant/shared/routes/workItemActionRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { handlersContext } from '../shell/handlersContext.js';
+import { showWorking } from '../shell/working.js';
 import type { SubagentView } from '@volant/shared/routes/subagentRoutes';
 import type { SubagentList } from './subagents.js';
 
@@ -56,13 +57,12 @@ export const HeaderActionsContext = handlersContext<HeaderActions>('A header con
 
 /** What a row menu's items do, by the row's key (`rowKey`), in the list and in the header alike. */
 export interface RowMenuActions {
-  /** A row control by its id, with its form first where it has one; `list` for one chosen in the list's own row menu. */
-  act(row: string, id: string, list?: boolean): void;
-  /**
-   * Start's label on a row, in the list's own row menu with `list`: "Start", "Start…" where it shows the start draft instead, or null while a
-   * start of it is on its way.
-   */
-  startLabel(row: string, list?: boolean): string | null;
+  /** A row control by its id, with its form first where it has one; `list` for one chosen in the list's own row menu. Gives the promise of one that runs at once. */
+  act(row: string, id: string, list?: boolean): unknown;
+  /** Start's label on a row, in the list's own row menu with `list`: "Start", or "Start…" where it shows the start draft instead. */
+  startLabel(row: string, list?: boolean): string;
+  /** Whether a start of the row is on its way: its menus show no Start then, and the header's waits. */
+  startPending(row: string): boolean;
   /** Start with options…: the work item with its start draft, the composer focused. */
   startWithOptions(row: string): void;
   /** Open in VS Code. */
@@ -123,11 +123,11 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
     close();
     press(on, event);
   };
-  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id }, chosen((on) => on.act(key, action.id, list)), action.icon, action.id === 'start' ? (handlers.startLabel(key, list) ?? action.label) : action.label);
+  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id }, chosen((on) => on.act(key, action.id, list)), action.icon, action.id === 'start' ? handlers.startLabel(key, list) : action.label);
   // Start is followed by Start with options…, which opens its start draft, a pool ticket's in the conversation's place; no Start shows while a
   // start of it is on its way.
   const started = (one: PageAction): VNode[] =>
-    one.id !== 'start' ? [act(one)] : handlers.startLabel(key, list) === null ? [] : [act(one), item({ 'data-action': 'start-options' }, chosen((on) => on.startWithOptions(key)), 'settings', 'Start with options…')];
+    one.id !== 'start' ? [act(one)] : handlers.startPending(key) ? [] : [act(one), item({ 'data-action': 'start-options' }, chosen((on) => on.startWithOptions(key)), 'settings', 'Start with options…')];
   const grouped = (group: PageAction['group']): VNode[] => actions.filter((one) => one.group === group).flatMap(started);
   // A link's label can be free text a session reported, so a long one is cut, whole in its tooltip.
   const link = (which: string, label: string, icon: string | null, classes = ''): VNode =>
@@ -202,13 +202,23 @@ function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | nu
   }
 
   const main = row?.actions.find((one) => one.group === 'main');
-  // Start's label says whether it shows the start draft first; no Start shows while a start of the work item is on its way.
-  const label = main === undefined ? null : main.id === 'start' ? rowActions.startLabel(rowKey(row!)) : main.label;
+  // Start's label says whether it shows the start draft first.
+  const label = main === undefined ? null : main.id === 'start' ? rowActions.startLabel(rowKey(row)) : main.label;
 
   return (
     <>
       {main === undefined || label === null ? null : (
-        <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-id={main.id} disabled={waiting(menuState)} data-tip={offlineTitle(menuState) ?? label} onClick={() => rowActions.act(rowKey(row!), main.id)}>
+        <button
+          key={`${rowKey(row)} ${main.id}`}
+          type="button"
+          class="row-main"
+          data-action="row-action"
+          data-row={rowKey(row)}
+          data-id={main.id}
+          disabled={waiting(menuState) || (main.id === 'start' && rowActions.startPending(rowKey(row)))}
+          data-tip={offlineTitle(menuState) ?? label}
+          onClick={(event) => showWorking(event.currentTarget, () => rowActions.act(rowKey(row), main.id))}
+        >
           <span class={`codicon codicon-${main.icon}`} aria-hidden="true"></span>
           <span class="row-main-label">{label}</span>
         </button>

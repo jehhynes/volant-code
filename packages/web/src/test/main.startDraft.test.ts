@@ -4,6 +4,7 @@ import type { ShownModel } from '@volant/shared/models';
 import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
 import { FakeSource, listGroup, listRow, scope, serverAnswer } from './pageFixtures.js';
+import { expectWorking } from './working.js';
 import { LINK_KINDS } from './linkKinds.js';
 
 const START = { id: 'start', label: 'Start', icon: 'play', group: 'main' as const, form: null };
@@ -304,6 +305,34 @@ describe("a not-started work item's start draft", () => {
     page.close();
   });
 
+  it('shows the header Start as working while it waits for the reads and while its start is out', async () => {
+    let release!: () => void;
+
+    window.innerWidth = 1440;
+    history.replaceState(null, '', '#w=1');
+    draftWait = new Promise<void>((resolve) => (release = resolve));
+    const { page, source } = start();
+
+    await open(source);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      await expectWorking(root, '.row-main');
+      rowAnswers = [];
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+      await rendered();
+      expect([starts().length, root.querySelector('.row-main')?.getAttribute('aria-busy')]).toEqual([1, 'true']);
+      rowAnswers!.shift()!({ status: 200, body: { done: true } });
+      await vi.advanceTimersByTimeAsync(0);
+      await rendered();
+      expect(root.querySelector('.row-main[aria-busy]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+      page.close();
+    }
+  });
+
   it('sends the prompt a late answer fills, not the one kept before it, when Start was pressed before the answer', async () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
@@ -513,7 +542,7 @@ describe("a not-started work item's start draft", () => {
     expect(starts()).toEqual([]);
 
     await click('#composer .send');
-    expect([starts().length, root.querySelector('#composer .send'), root.querySelector('#note .start-note')?.textContent, root.querySelector('.row-main')]).toEqual([1, null, 'Starting…', null]);
+    expect([starts().length, root.querySelector('#composer .send'), root.querySelector('#note .start-note')?.textContent, root.querySelector<HTMLButtonElement>('.row-main')?.disabled]).toEqual([1, null, 'Starting…', true]);
     rowAnswers.shift()!({ status: 200, body: { done: true } });
     await flush();
     page.close();

@@ -20,6 +20,7 @@ import { SideNav, SideNavEntry } from '../shell/sideNav.js';
 import { showToast } from '../shell/toast.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
 import { ChildSessionMark } from '../shell/childSessionMark.js';
+import { showWorking } from '../shell/working.js';
 
 /** A row of Server's Sessions table, as its environment (`environment`) lists it. */
 export type HeldRow = Readonly<HeldView> & { readonly environment: EnvironmentChoice };
@@ -802,7 +803,7 @@ export function ServerPane({ held, load = () => null, fetch: read, onOpenWorkIte
                     <button type="button" class="dialog-button" data-action="list-held-cancel" disabled={state.busy} onClick={() => held.cancel()}>
                       Cancel
                     </button>
-                    <button type="button" class="dialog-button primary danger" data-action="list-held-confirm" disabled={state.busy} onClick={() => void held.stop()}>
+                    <button type="button" class="dialog-button primary danger" data-action="list-held-confirm" disabled={state.busy} onClick={(event) => showWorking(event.currentTarget, held.stop)}>
                       Stop
                     </button>
                   </>

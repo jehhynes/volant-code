@@ -7,6 +7,7 @@ import { html } from '../../test/html.js';
 import type { StateView } from '@volant/shared/routes/conversationRoutes';
 import type { HistoryCategory, HistoryEntry, HistoryView } from '@volant/shared/routes/historyRoutes';
 import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import { expectWorking } from '../../test/working.js';
 import { rendered } from '../../test/rendered.js';
 import { extensionHost, GITHUB_ICON, resizeTo, serverAnswer, withoutWt } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -301,7 +302,7 @@ describe("the page's History", () => {
 
 describe("the page's History tab in use", () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
-  let answers: Record<string, { status: number; body: unknown }>;
+  let answers: Record<string, { status: number; body: unknown; wait?: Promise<void> }>;
   let opened: string[];
   let root: HTMLElement;
 
@@ -327,6 +328,8 @@ describe("the page's History tab in use", () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const answer = Object.entries(answers).find(([name]) => url.endsWith(name))?.[1] ?? { status: 200, body: serverAnswer(url, init) };
+
+      await ('wait' in answer ? answer.wait : undefined);
 
       return { status: answer.status, ok: answer.status === 200, json: async () => answer.body, text: async () => '' } as unknown as Response;
     });
@@ -874,10 +877,14 @@ describe("the page's History tab in use", () => {
     await flush();
     expect(posts.filter((one) => one.url === '/v1/conversation/select').at(-1)?.body).toMatchObject({ workItemId: 1, sessionId: 's0' });
 
-    answers['/row-command'] = { status: 200, body: { done: true } };
-    root.querySelector<HTMLElement>('[data-entry="l"] [data-action="history-folder"]')!.click();
+    let opened!: () => void;
+
+    answers['/row-command'] = { status: 200, body: { done: true }, wait: new Promise<void>((done) => (opened = done)) };
+    await expectWorking(root, '[data-entry="l"] [data-action="history-folder"]');
+    opened();
     await rendered();
     await flush();
+    expect(root.querySelector('[data-action="history-folder"]')!.ariaBusy).toBeNull();
     expect(posts.filter((one) => one.url === '/v1/conversation/row-command').at(-1)?.body).toEqual({ pageKey: expect.any(String) as string, scopeGen: expect.any(Number) as number, opId: expect.any(String) as string, workItemId: 1 });
     expect(root.querySelector('.toast')).toBeNull();
     page.close();

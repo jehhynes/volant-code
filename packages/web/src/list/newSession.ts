@@ -660,7 +660,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       dialogs.open('new');
       void browse(form.folder.trim() !== '' && form.folderError === null ? form.folder.trim() : null);
     },
-    browse: (path: string | null): void => void browse(path),
+    browse,
     /** Back: the draft again. */
     closeBrowser: (): void => {
       update({ browser: null });

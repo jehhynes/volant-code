@@ -13,6 +13,7 @@ import { handlersContext } from '../shell/handlersContext.js';
 import { filtersLook, MenuButton, MenuRow, PopupButton } from '../shell/menu.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
 import { ChildSessionMark } from '../shell/childSessionMark.js';
+import { showWorking } from '../shell/working.js';
 
 /** What the operator set in a ticket's History while the page is open: hidden chips, the filter, opened or closed groups, and expanded runs. */
 export interface HistoryUi {
@@ -60,7 +61,7 @@ export interface HistoryActions {
   filter(query: string): void;
   /** A run of state changes the operator opened or closed. */
   run(key: string, open: boolean): void;
-  open(target: HistoryTarget): void;
+  open(target: HistoryTarget): Promise<void> | void;
 }
 
 export const HistoryActionsContext = handlersContext<HistoryActions>('History');
@@ -201,7 +202,7 @@ function Link({ link, local }: { link: HistoryLink; local: boolean }) {
       {link.label}
     </span>
   ) : (
-    <button type="button" class="hist-link" {...action} data-tip={title} onClick={() => actions.open(target)}>
+    <button type="button" class="hist-link" {...action} data-tip={title} onClick={(event) => showWorking(event.currentTarget, () => actions.open(target))}>
       <span class={`codicon codicon-${link.icon}`} aria-hidden="true"></span>
       {label}
     </button>

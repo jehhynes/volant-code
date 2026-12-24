@@ -297,8 +297,13 @@ describe('the worktree browser', () => {
     act(() => items()[2]!.click());
     await rendered();
     expect([...fixture.root.querySelectorAll('.wt-actions > [data-action]')].map((one) => one.getAttribute('data-action'))).toEqual(['worktree-open-code']);
+
+    const left = fixture.root.querySelector('[data-action="worktree-open-code"]');
+
     act(() => items()[1]!.click());
     await rendered();
+    // Another worktree's button is its own, so one still working for the worktree left does not show here.
+    expect(fixture.root.querySelector('[data-action="worktree-open-code"]')).not.toBe(left);
 
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktree-open-code"]')!.click());
     await vi.waitFor(() => expect(fixture.addresses.filter((one) => one.url === '/v1/conversation/browse/open-code').map((one) => one.body?.['wt'])).toEqual(['D:/src/orbit.worktrees/billing-export']));

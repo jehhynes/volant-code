@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { copyText } from '../shell/clipboard.js';
 import { filtersLook, MenuButton, MenuRow, PopupButton } from '../shell/menu.js';
+import { useReadDelay, WORKING_MS } from '../shell/readDelay.js';
 import { showToast } from '../shell/toast.js';
 
 export const LOG_POLL_MS = 2_000;
@@ -138,12 +139,18 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
   const [wrap, setWrap] = useState(false);
   const [paused, setPaused] = useState(false);
   const [scrolledUp, setScrolledUp] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checkedAt, setCheckedAt] = useState<number | null>(null);
   const [clock, setClock] = useState(() => Date.now());
   const output = useRef<HTMLDivElement>(null);
+  // Earlier lines are asked for, from the press until they come or their read fails: they may wait for a poll on its way first.
   const wantEarlier = useRef(false);
+  const [earlierAsked, setEarlierAsked] = useState(false);
+  const askEarlier = (on: boolean): void => {
+    wantEarlier.current = on;
+    setEarlierAsked(on);
+  };
+  const earlierWorking = useReadDelay(earlierAsked, null, WORKING_MS);
   const kick = useRef<() => void>(() => {});
   /** The output's height before earlier lines were drawn above, so the line in view stays put. */
   const anchor = useRef<number | null>(null);
@@ -235,22 +242,23 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
       const lines = earlier ? Math.min(LOG_MAX_LINES, model.current.latest.length + STEP) : LOG_POLL_LINES;
       const controller = new AbortController();
       pending = controller;
-      setBusy(true);
       try {
         const response = await read(`/v1/page/server-log?lines=${lines}${source === 'server' ? '' : `&log=${source}`}`, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
         const body = await response.json();
         if (closed || pending !== controller) return;
         if (!response.ok) throw new Error(body.error ?? 'The server log could not be read.');
-        if (earlier) wantEarlier.current = false;
+        if (earlier) askEarlier(false);
         apply(body as Tail, earlier);
         setError(null);
         setCheckedAt(Date.now());
       } catch (error) {
-        if (!closed && pending === controller) setError((error as Error).message);
+        if (!closed && pending === controller) {
+          if (earlier) askEarlier(false);
+          setError((error as Error).message);
+        }
       } finally {
         if (!closed && pending === controller) {
           pending = null;
-          setBusy(false);
           if (!document.hidden) timer = setTimeout(() => void load(), wantEarlier.current ? 0 : LOG_POLL_MS);
         }
       }
@@ -260,7 +268,6 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
       if (document.hidden) {
         pending?.abort();
         pending = null;
-        setBusy(false);
       } else void load();
     };
     kick.current = () => void load();
@@ -315,7 +322,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
   /** Shows another log, starting the view again. */
   const choose = (next: Source): void => {
     if (next === source) return;
-    wantEarlier.current = false;
+    askEarlier(false);
     anchor.current = null;
     model.current = EMPTY;
     setPaused(false);
@@ -485,8 +492,8 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
               ? <span class="dialog-detail">Showing the newest {LOG_MAX_LINES.toLocaleString()} lines.</span>
               : m.limited
                 ? <span class="dialog-detail" data-tip="Earlier and very long lines are left out.">Last 4 MiB only</span>
-                : <button type="button" class="dialog-button" disabled={busy && wantEarlier.current} onClick={() => {
-                wantEarlier.current = true;
+                : <button type="button" class="dialog-button" disabled={earlierAsked} aria-busy={earlierWorking ? 'true' : undefined} onClick={() => {
+                askEarlier(true);
                 kick.current();
               }}>Load earlier lines</button>}
           </div>

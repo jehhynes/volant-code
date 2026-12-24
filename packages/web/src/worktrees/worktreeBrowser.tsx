@@ -17,6 +17,7 @@ import { MenuButton, MenuRow } from '../shell/menu.js';
 import { useSlice } from '../shell/store.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
 import type { Store } from '../shell/store.js';
+import { showWorking } from '../shell/working.js';
 import { BROWSE_OPEN_CODE, BROWSE_REPOSITORIES, BROWSE_STATUS, STATUS_BATCH } from '@volant/shared/routes/worktreeRoutes';
 import type { BrowsedRepository, BrowsedWorktree, BrowseStatusRow } from '@volant/shared/routes/worktreeRoutes';
 import { browseTabs } from './browseTabs.js';
@@ -491,7 +492,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     return (
       <span class="wt-actions">
         {code ? (
-          <button class="wt-icon-button" type="button" data-action="worktree-open-code" data-tip="Open in VS Code" aria-label="Open in VS Code" onClick={() => void commands.openCode(worktree.path)}>
+          <button key={worktree.path} class="wt-icon-button" type="button" data-action="worktree-open-code" data-tip="Open in VS Code" aria-label="Open in VS Code" onClick={(event) => showWorking(event.currentTarget, () => commands.openCode(worktree.path))}>
             <span class="codicon codicon-vscode" aria-hidden="true"></span>
           </button>
         ) : null}

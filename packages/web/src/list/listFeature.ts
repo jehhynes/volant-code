@@ -208,9 +208,9 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   /**
    * Scope-bound menu controls select their row only when chosen, and wait for the server's matching scope before running, since the server runs a work
    * item's controls only on the page's selected one. `opens` for a control that shows the work item (History, Open report, a link in its Browser
-   * tab); any other acts in place, selecting the row behind a phone's list or a drawer, which stay shown.
+   * tab); any other acts in place, selecting the row behind a phone's list or a drawer, which stay shown. Gives what `run` gave where it ran at once.
    */
-  const forRow = (key: string, run: () => void, opens = false): void => {
+  const forRow = (key: string, run: () => unknown, opens = false): unknown => {
     const row = rowOf(key);
     if (row === null) return;
     const wanted = selection.wanted();
@@ -230,8 +230,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
         });
         return;
       }
-      run();
-      return;
+      return run();
     }
     rowControl.wait(key, run);
     void selecting.select(row.workItemId, null, !opens, at);
@@ -433,9 +432,9 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       } else if (id === 'start' && item !== null) {
         const opens = startOpens(row!, item, list);
 
-        forRow(key, () => (opens ? starting!.draft.show() : void starting!.draft.send()), opens);
+        return forRow(key, () => (opens ? starting!.draft.show() : starting!.draft.send()), opens);
       } else {
-        forRow(key, () => rowAction.choose(key, id));
+        return forRow(key, () => rowAction.choose(key, id));
       }
     },
     startLabel: (key, list = false) => {
@@ -443,12 +442,16 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       const item = draftKey(row);
 
       if (item === null) return 'Start';
-      if (starting!.draft.pending(item)) return null;
 
       // Start names the machine it starts in when that is not the row's own environment.
       const machine = starting!.draft.machine(item, row!);
 
       return `${machine === null ? 'Start' : `Start in ${machine}`}${startOpens(row!, item, list) ? '…' : ''}`;
+    },
+    startPending: (key) => {
+      const item = draftKey(rowOf(key));
+
+      return item !== null && starting!.draft.pending(item);
     },
     // A pool ticket's start draft shows in the conversation's place, as it has no work item to open.
     startWithOptions: (key) =>

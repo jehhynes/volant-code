@@ -3,6 +3,7 @@
 import { UPDATE_INSTALL } from '@volant/shared/routes/updateRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
+import { useReadDelay, WORKING_MS } from '../shell/readDelay.js';
 import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
@@ -57,6 +58,8 @@ export type UpdateDialog = ReturnType<typeof updateDialog>;
 
 export function UpdateDialogView({ update }: { update: UpdateDialog }) {
   const { version, busy, error } = update.get();
+  // From the install rather than the press, as the dialog can be closed and opened again while it runs.
+  const working = useReadDelay(busy, null, WORKING_MS);
 
   return (
     <Frame
@@ -66,10 +69,10 @@ export function UpdateDialogView({ update }: { update: UpdateDialog }) {
       buttons={
         <>
           <button type="button" class="dialog-button" data-action="list-dialog-cancel" data-dismiss onClick={update.close}>
-            {busy ? 'Close' : 'Cancel'}
+            Close
           </button>
-          <button type="button" class="dialog-button primary" data-action="list-dialog-go" disabled={busy} onClick={() => void update.go()}>
-            {busy ? 'Installing…' : 'Update'}
+          <button type="button" class="dialog-button primary" data-action="list-dialog-go" disabled={busy} aria-busy={working ? 'true' : undefined} onClick={() => void update.go()}>
+            Update
           </button>
         </>
       }

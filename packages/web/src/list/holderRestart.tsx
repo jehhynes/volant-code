@@ -5,6 +5,7 @@ import { HOLDER_RESTART } from '@volant/shared/routes/heldRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Store } from '../shell/store.js';
+import { showWorking } from '../shell/working.js';
 import type { HeaderDialog } from './headerDialog.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
 
@@ -84,7 +85,7 @@ export function RestartHolderDialog({ restart, header }: { restart: RestartHolde
           <button type="button" class="dialog-button" data-action="list-dialog-cancel" data-dismiss disabled={busy} onClick={dismiss}>
             Cancel
           </button>
-          <button type="button" class="dialog-button primary" data-action="list-dialog-go" disabled={busy} onClick={() => void restart.go(confirm.detail)}>
+          <button type="button" class="dialog-button primary" data-action="list-dialog-go" disabled={busy} onClick={(event) => showWorking(event.currentTarget, () => restart.go(confirm.detail))}>
             {confirm.action}
           </button>
         </>

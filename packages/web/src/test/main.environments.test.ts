@@ -310,7 +310,7 @@ describe('a page that reaches two environments', () => {
       expect(starts()[1]!.body['opId']).not.toBe(sent.body['opId']);
       answers[1]!(new Error('offline'));
       await vi.waitFor(() => expect(root.querySelector('.toast:last-child .toast-text')?.textContent).toBe('laptop did not answer; its list shows whether the work started.'));
-      expect([root.querySelector('.row-main'), root.querySelector('#note .start-note')?.textContent, starts()]).toEqual([null, expect.stringContaining('laptop did not answer'), [expect.anything(), expect.anything()]]);
+      expect([root.querySelector<HTMLButtonElement>('.row-main')?.disabled, root.querySelector('#note .start-note')?.textContent, starts()]).toEqual([true, expect.stringContaining('laptop did not answer'), [expect.anything(), expect.anything()]]);
       await click('#composer .draft-choices [data-action="draft-cancel"]');
       expect([root.querySelector('.row-main')?.textContent, starts().length]).toEqual(['Start in laptop', 2]);
       page.close();

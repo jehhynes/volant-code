@@ -13,6 +13,7 @@ import { environmentName, otherEnvironment } from '../connection/environment.js'
 import type { EnvironmentClient, PageEnvironments } from '../connection/environments.js';
 import type { RequestDeps } from '../connection/request.js';
 import type { Store } from '../shell/store.js';
+import { showWorking } from '../shell/working.js';
 import type { HeaderDialog } from './headerDialog.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import { cameraError, ScanIcon, ScanView } from './qrScan.js';
@@ -416,7 +417,7 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
               Close
             </button>
             {loopback ? null : (
-              <button type="button" class="dialog-button primary" data-action="environment-add" disabled={busy || address.trim() === '' || code.trim() === ''} onClick={() => void dialog.add()}>
+              <button type="button" class="dialog-button primary" data-action="environment-add" disabled={busy || address.trim() === '' || code.trim() === ''} onClick={(event) => showWorking(event.currentTarget, dialog.add)}>
                 Add
               </button>
             )}

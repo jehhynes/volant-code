@@ -246,7 +246,14 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
   /** The work item whose Playbook chip a reload restored to the playbook its edited prompt was filled for, until its first read answers. */
   let restored: string | null = null;
   /** The work item whose untouched start a press of Start asked for while its reads were out; it goes once they answer. */
-  let going: string | null = null;
+  let going: { readonly item: string; done(start?: Promise<void>): void } | null = null;
+  /** Ends the press waiting, with the start it becomes; with none it is dropped. */
+  const go = (start?: () => Promise<void>): void => {
+    const was = going;
+
+    going = null;
+    was?.done(start?.());
+  };
   /** Where a start of `item` goes, as `Filled.place`: `here`, or the ID of the environment that fills the prompt. */
   const placeKey = (item: string, row: ListRow | null): string => (elsewhere(item, row) === null ? HERE : placeOf(item, row)!.id);
   /** Whether the start draft of `item` shows, editable, so its box may be filled. */
@@ -381,8 +388,8 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
           choose(shown.item, { playbook: null });
           set({ replace: false });
           ask();
-        } else if (going === shown.item) {
-          going = null;
+        } else if (going?.item === shown.item) {
+          go();
         }
       } finally {
         settling = false;
@@ -708,7 +715,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     async send(shown, text, _dictated, files) {
       const row = rowOf(shown.target.item);
 
-      going = null;
+      go();
       if (row === null) return { refused: 'This work item is not in the list.' };
 
       const outcome = await (elsewhere(shown.target.item, row) === null ? startHere(shown, row, text, files) : startThere(shown, row, text));
@@ -727,12 +734,12 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     dropsOnLeave: false,
     // A file added or removed drops a press of Start waiting for its reads, as typing does.
     filesChanged: () => {
-      going = null;
+      go();
     },
     typed: (text) => {
       // Typing drops a Replace still waiting for its prompt, and a press of Start waiting for its reads.
       if (!filling) {
-        going = null;
+        go();
         if (slice.get().replace) set({ replace: false });
       }
       if (slice.get().blank !== (text.trim() === '')) set({ blank: text.trim() === '' });
@@ -757,7 +764,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     },
     fields: () => ((filled) => (filled === null ? {} : { filled }))(slice.get().filled),
     closed: () => {
-      going = null;
+      go();
       set({ shown: null, filled: null, replace: false, asking: null, open: false });
     },
   };
@@ -1126,12 +1133,14 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     Ask,
     /** Whether the start of `item` waits only for reads still out, so a press of Start can wait for them (`wait`). */
     reading: (item: string): boolean => problem(item, boxText()) !== null && problem(item, boxText(), true) === null,
-    /** Marks a press of Start that waits for `item`'s reads, or none; typing, a failed read and the draft going drop it. */
-    wait(item: string | null): void {
-      going = item;
+    /** A press of Start waits for `item`'s reads; typing, a failed read and the draft going drop it. Ends with the start it becomes, or once dropped. */
+    wait(item: string): Promise<void> {
+      go();
+      return new Promise((done) => (going = { item, done }));
     },
+    go,
     /** The work item whose press of Start waits for its reads; null with none, or while an answer is being taken in. */
-    waiting: (): string | null => (settling ? null : going),
+    waiting: (): string | null => (settling ? null : (going?.item ?? null)),
     /**
      * The kind of draft a work item's composer holds by itself: a start while its row offers Start or its start was sent with no answer; null for
      * the reply; undefined while its row is not known, which changes nothing.

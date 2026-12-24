@@ -9,13 +9,14 @@ import { defaultLetter, isTileColor } from '@volant/shared/list/workLook';
 import { ColorSwatches, IconPicker } from '../list/workIcon.js';
 import type { FormDialog } from './dialogModel.js';
 import { ModalFrame } from './modalFrame.js';
+import { showWorking } from '../shell/working.js';
 
 /** What a row dialog's controls do: Cancel, also its backdrop's, its action with what the form sends, and a field's entry. */
 export interface DialogActions {
   /** The form as its owner holds it now, and whether its control runs: what a press goes ahead with, which may be newer than what was drawn. */
   current(): { readonly dialog: FormDialog | null; readonly acting: boolean };
   cancel(): void;
-  go(sent: RowControl): void;
+  go(sent: RowControl): Promise<void> | void;
   /** The field at `index` holds `value`: a text, the chosen value, a wake field's day index or `date`, an icon or a color, or a check box's `true` or `false`. */
   enter(index: number, value: string): void;
   /** A wake field's date picked, as `yyyy-mm-dd`, or cleared with ''. */
@@ -38,6 +39,7 @@ export function renderDialog(dialog: FormDialog | null, acting: boolean, actions
 
 function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: boolean; actions: DialogActions }) {
   const cancelButton = useRef<HTMLButtonElement>(null);
+  const goButton = useRef<HTMLButtonElement>(null);
   const { form } = dialog;
 
   // A one-line box opens with its text selected, so typing replaces it.
@@ -59,14 +61,16 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
       return;
     }
 
-    actions.go(sent);
+    showWorking(goButton.current, () => actions.go(sent));
   };
   // Goes ahead with every field cleared but a check box and a pin's tile (`formCleared`).
-  const clear = (): void => {
+  const clear = (event: MouseEvent): void => {
     const now = actions.current();
 
     if (!now.acting && now.dialog !== null) {
-      actions.go(formCleared(now.dialog.form));
+      const cleared = formCleared(now.dialog.form);
+
+      showWorking(event.currentTarget as Element, () => actions.go(cleared));
     }
   };
   const cancel = (
@@ -82,7 +86,7 @@ function RowDialog({ dialog, acting, actions }: { dialog: FormDialog; acting: bo
         </button>
       )}
       {cancel}
-      <button type="button" class={`dialog-button primary${danger ? ' danger' : ''}`} data-action="dialog-go" disabled={disabled} onClick={go}>
+      <button type="button" ref={goButton} class={`dialog-button primary${danger ? ' danger' : ''}`} data-action="dialog-go" disabled={disabled} onClick={go}>
         {label}
       </button>
     </>

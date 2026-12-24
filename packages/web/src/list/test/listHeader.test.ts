@@ -6,6 +6,7 @@ import { bareKey, filterGroups, isKey, rangeSince, SEARCH_DELAY_MS } from '../se
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
 import { flatten } from '../../test/css.js';
 import { rendered } from '../../test/rendered.js';
+import { expectWorking } from '../../test/working.js';
 import { GITHUB_ICON, HARNESSES, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
 
 import { menuRows, FakeSource, listRow, listGroup, github, zoho, header, notice, orphans, posts, answers, root, reloads, start, flush, click, review, hello } from './listHeaderFixtures.js';
@@ -912,6 +913,59 @@ describe('the list header', () => {
     await go();
     expect(posts.filter((one) => one.url.endsWith('/page-update-install')).map((one) => one.body['version'])).toEqual(['1.3.0', '1.3.0']);
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
+    page.close();
+  });
+
+  it('shows a lone source, a notice dismissed, Update and Restart and resume as working while their answers are out', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const { page, source } = start();
+    const confirm = { question: 'Restart open sessions on the installed build?', detail: 'They resume.', action: 'Restart and resume' };
+    const notices = [notice('update:1.3.0', { dismissible: true, action: { kind: 'update', label: 'Update…', version: '1.3.0' } }), notice('holder-older:b1', { action: { kind: 'holder-restart', label: 'Restart and resume', confirm } }), orphans];
+    /** Holds the answer to `path` until the release this gives. */
+    const hold = (path: string, body: unknown): (() => Promise<void>) => {
+      let release!: () => void;
+
+      answers[path] = { status: 200, body, wait: new Promise<void>((done) => (release = done)) };
+      return async () => {
+        release();
+        await flush();
+        await flush();
+        expect(root.querySelector('button[aria-busy="true"]')).toBeNull();
+      };
+    };
+    const fromBell = async (kind: string) => {
+      await click('.notice-bell');
+      await click(`[data-action="list-notice-action"][data-kind="${kind}"]`);
+    };
+
+    await hello(source, { header: header({ notices }) });
+
+    let answered = hold('/page-source', { done: true });
+
+    await expectWorking(root, '[data-action="list-source"][data-kind="github"]');
+    await answered();
+
+    answered = hold('/page-notice-dismiss', { done: true });
+    await click('.notice-bell');
+    await expectWorking(root, '[data-action="list-notice-dismiss"][data-id="update:1.3.0"]');
+    await answered();
+    await click('.notice-bell');
+
+    // Update's follows the install, not the press: closed and opened again it still shows.
+    answered = hold('/page-update-install', { installed: '1.3.0' });
+    await fromBell('update');
+    await expectWorking(root, '#list-dialog [data-action="list-dialog-go"]');
+    await click('#list-dialog [data-action="list-dialog-cancel"]');
+    await fromBell('update');
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1_050)));
+    expect(root.querySelector('#list-dialog [data-action="list-dialog-go"]')?.ariaBusy).toBe('true');
+    await answered();
+
+    answered = hold('/page-holder-restart', { started: true });
+    await fromBell('holder-restart');
+    await expectWorking(root, '#list-dialog [data-action="list-dialog-go"]');
+    await answered();
     page.close();
   });
 

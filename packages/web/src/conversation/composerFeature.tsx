@@ -314,11 +314,9 @@ export function composerFeature(
     const item = start.waiting();
 
     if (item === null) return;
-    if (other()?.kind !== 'start' || shown() !== item || kinds.frozen()) return start.wait(null);
-    if (canSend()) {
-      start.wait(null);
-      void submit();
-    } else if (!start.reading(item)) start.wait(null);
+    if (other()?.kind !== 'start' || shown() !== item || kinds.frozen()) return start.go();
+    if (canSend()) start.go(submit);
+    else if (!start.reading(item)) start.go();
   };
 
   start.subscribe(startWhenRead);
@@ -1687,8 +1685,7 @@ export function composerFeature(
         if (shown() !== null && other() === null) followShown();
         if (other()?.kind !== 'start') return;
         // A press on a work item just opened waits for its start draft's reads, then starts once.
-        if (!canSend() && start.reading(shown()!)) start.wait(shown());
-        else await submit();
+        await (!canSend() && start.reading(shown()!) ? start.wait(shown()!) : submit());
       },
       show: showComposer,
       /**

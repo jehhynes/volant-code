@@ -5,6 +5,7 @@ import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { FOLDER_CHECK_MS, harnessChoice, type NewSessionApi, type NewSessionForm } from '../newSession.js';
 import { newSessionModel } from '../newSessionChips.js';
 import { READ_DELAY_MS } from '../../shell/readDelay.js';
+import { expectWorking } from '../../test/working.js';
 import { rendered } from '../../test/rendered.js';
 import { HARNESSES } from '../../test/pageFixtures.js';
 import { answers, FakeSource, header, listGroup, listRow, posts, root, start } from './listHeaderFixtures.js';
@@ -301,7 +302,14 @@ describe("the list header's New session draft", () => {
     await click('[data-action="new-folder-browse"]');
     // A folder the server refused opens the browser at its starting places.
     expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Choose a folder');
-    await click('[data-action="list-browse-open"][data-path="D:/git/support"]');
+    let listed!: () => void;
+
+    answers['/page-folders'].wait = new Promise<void>((done) => (listed = done));
+    await expectWorking(root, '[data-action="list-browse-open"][data-path="D:/git/support"]');
+    listed();
+    await flush();
+    // The rows of the folder opened are other buttons, none of them working.
+    expect(root.querySelector('#list-dialog button[aria-busy="true"]')).toBeNull();
     await click('[data-action="list-browse-use"]');
     act(() => void vi.advanceTimersByTime(FOLDER_CHECK_MS));
     await flush();

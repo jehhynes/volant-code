@@ -24,6 +24,7 @@ import { NoticeBell } from './noticeBell.js';
 import { ProjectsMenu, projectsHidden } from './projectsMenu.js';
 import type { ProjectsMenuProps } from './projectsMenu.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
+import { showWorking } from '../shell/working.js';
 import { RANGES } from './search.js';
 import type { ListSearch } from './search.js';
 
@@ -75,7 +76,7 @@ function SourceRow({ source, turn, lead, label }: { source: HeaderSource; turn(s
  * A source kind's header icon: its logo, gray while every source of the kind is off, and the server's tooltip. With one source a
  * click turns it on or off; with several it opens a menu with a check row per source, which stays open so several can change.
  */
-function SourceButton({ group, turn, named }: { group: SourceGroup; turn(source: HeaderSource): void; named(source: HeaderSource): string }) {
+function SourceButton({ group, turn, named }: { group: SourceGroup; turn(source: HeaderSource): unknown; named(source: HeaderSource): string }) {
   const attrs = { 'data-key': `source-${group.kind}` };
   const logo = <SourceLogo enabled={group.enabled} icon={group.icon} plug />;
 
@@ -84,7 +85,7 @@ function SourceButton({ group, turn, named }: { group: SourceGroup; turn(source:
 
     return (
       <div class="menu-anchor" {...attrs}>
-        <button type="button" class="icon source-toggle" data-action="list-source" data-kind={group.kind} aria-pressed={group.enabled} data-tip={group.title} aria-label={sourceName(group, one?.name ?? group.kind)} onClick={() => one !== undefined && turn(one)}>
+        <button type="button" class="icon source-toggle" data-action="list-source" data-kind={group.kind} aria-pressed={group.enabled} data-tip={group.title} aria-label={sourceName(group, one?.name ?? group.kind)} onClick={(event) => one !== undefined && showWorking(event.currentTarget, () => turn(one))}>
           {logo}
         </button>
       </div>
@@ -317,10 +318,10 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
   /** The managing environment of the first checked project, which a source of an earlier build's header, naming no project, belongs to. */
   const postFor = (project: string | undefined): Post => postOf(project ?? list.checked()[0] ?? '');
   /** Turns one source to the other of what the list holds for it now, at its project's managing environment; the server's next list shows the change. */
-  const turn = (source: HeaderSource): void => {
+  const turn = (source: HeaderSource): Promise<boolean> | void => {
     const held = list.get().header?.sources.flatMap((group) => group.sources).find((one) => one.name === source.name && one.project === source.project);
 
-    if (held !== undefined) void command(() => call(postFor(held.project), SOURCE_SET, { name: held.name, enabled: !held.enabled }), 'The source was not changed.');
+    if (held !== undefined) return command(() => call(postFor(held.project), SOURCE_SET, { name: held.name, enabled: !held.enabled }), 'The source was not changed.');
   };
   const named = (source: HeaderSource): string => (source.project === undefined || list.checked().length < 2 ? source.name : `${source.name} (${list.nameOf(source.project)})`);
   /**
@@ -351,12 +352,10 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
    * The bell's × on a notice, at the environment that sent it, or Dismiss all, at each environment with a notice to dismiss: each server keeps
    * it for every device and its next list leaves the notice out.
    */
-  const dismiss = (one: BellNotice | null): void => {
+  const dismiss = (one: BellNotice | null): Promise<unknown> => {
     const at = one === null ? [...new Set(list.notices().filter((entry) => entry.notice.dismissible).map((entry) => entry.address))] : [one.address];
 
-    for (const address of at) {
-      void command(() => call(postAt(address), NOTICE_DISMISS, one === null ? { all: true } : { id: one.notice.id }), 'The notice was not dismissed.');
-    }
+    return Promise.all(at.map((address) => command(() => call(postAt(address), NOTICE_DISMISS, one === null ? { all: true } : { id: one.notice.id }), 'The notice was not dismissed.')));
   };
   /** A notice's action, on the environment that sent it. */
   const act = (action: NoticeAction, address: string): void => {

@@ -102,8 +102,7 @@ export function historyFeature({ store, post, signal, now, sheetHost }: HistoryP
           owners.parts().documents.openFile(target.path);
           return;
         case 'folder':
-          void owners.parts().list.runCommand();
-          return;
+          return owners.parts().list.runCommand();
         case 'session':
           void owners.selecting.openSession(target.workItemId, target.sessionId);
       }

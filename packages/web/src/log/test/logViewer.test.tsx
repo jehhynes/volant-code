@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { render } from 'preact';
 import { earlierLines, LogViewer, LOG_POLL_MS, mergeTail, parseRows, splitLines } from '../logViewer.js';
+import { expectWorking } from '../../test/working.js';
 import { toast } from '../../shell/toast.js';
 import type { Toast } from '../../shell/toast.js';
 
@@ -282,6 +283,38 @@ describe('the server log sheet', () => {
     read.mockResolvedValue(reply(numbered(11, 21), true));
     await tick();
     expect(status()).toContain('Paused — 1 new line');
+  });
+
+  it('shows Load earlier lines as working from the press, while the poll on its way before it still runs, until they come', async () => {
+    const read = vi.fn().mockResolvedValueOnce(reply(numbered(11, 20), true));
+    const answers: Array<(response: Response) => void> = [];
+    await act(() => render(<LogViewer fetch={read} />, host));
+    await flush();
+    read.mockImplementation(() => new Promise<Response>((done) => answers.push(done)));
+    await tick();
+    expect(answers).toHaveLength(1);
+    await expectWorking(host, '.server-log-earlier button');
+    await act(async () => answers[0]!(reply(numbered(11, 20), true)));
+    await tick(0);
+    expect([read.mock.calls.at(-1)![0], button('Load earlier lines')!.ariaBusy]).toEqual(['/v1/page/server-log?lines=510', 'true']);
+    await act(async () => answers[1]!(reply(numbered(5, 20), true)));
+    await flush();
+    expect([lines()[0], button('Load earlier lines')!.ariaBusy, button('Load earlier lines')!.disabled]).toEqual([expect.stringContaining('line 5'), null, false]);
+  });
+
+  it('gives Load earlier lines back once its read fails, and polls on as usual', async () => {
+    const read = vi.fn().mockResolvedValue(reply(numbered(11, 20), true));
+    await act(() => render(<LogViewer fetch={read} />, host));
+    await flush();
+    read.mockRejectedValueOnce(new Error('Failed to fetch'));
+    await click('Load earlier lines');
+    await flush();
+    expect([button('Load earlier lines')!.disabled, host.textContent]).toEqual([false, expect.stringContaining('Failed to fetch')]);
+    const asked = read.mock.calls.length;
+    await tick(0);
+    expect(read).toHaveBeenCalledTimes(asked);
+    await tick();
+    expect(read.mock.calls.at(-1)![0]).toBe('/v1/page/server-log?lines=500');
   });
 
   it('says when earlier lines are gone because the file was replaced', async () => {

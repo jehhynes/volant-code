@@ -227,7 +227,7 @@ describe('the page on a phone', () => {
       const row = { workItemId: 1, ticketId: null, ticket: 'gh 1', url: '', links: [], actions: [{ id: 'stop', label: 'Stop session', icon: 'debug-stop', group: 'state' } as PageAction, main], opens: [], history: null } as unknown as PageRow;
       const host = document.createElement('ul');
 
-      host.innerHTML = html(menuRows(row, rowMenuState(false, null), { open: false, toggle: () => {} }, () => {}, { startLabel: () => 'Start' } as unknown as RowMenuActions, false));
+      host.innerHTML = html(menuRows(row, rowMenuState(false, null), { open: false, toggle: () => {} }, () => {}, { startLabel: () => 'Start', startPending: () => false } as unknown as RowMenuActions, false));
       expect(host.querySelector('[data-action="row-action"] .title')?.textContent).toBe(label);
     }
   });

@@ -1,6 +1,7 @@
 // The folder browser of New session's Folder chip (newSession.ts), as a dialog: the starting places, or a folder's subfolders, from `page-folders`.
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
+import { showWorking } from '../shell/working.js';
 import type { FolderBrowser as Browser, NewSession } from './newSession.js';
 
 /** A folder path's parts, as the folder browser's breadcrumb shows them. */
@@ -11,8 +12,8 @@ export function pathParts(path: string): string[] {
 /** The browser: Back returns to the draft, Use this folder sets its folder. `local`: whether the page is this computer's, which lists every folder. */
 export function FolderBrowser({ browser, places, local, session, dismiss }: { browser: Browser; places: Readonly<FolderPlaces> | null; local: boolean; session: Pick<NewSession, 'browse' | 'escape' | 'closeBrowser' | 'useBrowsed'>; dismiss: () => void }) {
   const row = (path: string, label: string, icon = 'folder') => (
-    <li role="none">
-      <button type="button" class="folder-row" role="option" data-action="list-browse-open" data-path={path} data-tip={path} onClick={() => session.browse(path)}>
+    <li key={path} role="none">
+      <button type="button" class="folder-row" role="option" data-action="list-browse-open" data-path={path} data-tip={path} onClick={(event) => showWorking(event.currentTarget, () => session.browse(path))}>
         <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
         <span class="folder-name">{label}</span>
       </button>
@@ -47,7 +48,7 @@ export function FolderBrowser({ browser, places, local, session, dismiss }: { br
     >
       {browser.path === null ? null : (
         <p class="folder-crumbs" data-tip={browser.path}>
-          <button type="button" class="icon folder-places" data-action="list-browse-places" data-tip="Folder shortcuts" aria-label="Folder shortcuts" onClick={() => session.browse(null)}>
+          <button type="button" class="icon folder-places" data-action="list-browse-places" data-tip="Folder shortcuts" aria-label="Folder shortcuts" onClick={(event) => showWorking(event.currentTarget, () => session.browse(null))}>
             <span class="codicon codicon-home" aria-hidden="true"></span>
           </button>
           {pathParts(browser.path).map((part, index) => (
