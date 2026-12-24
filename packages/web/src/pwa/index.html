@@ -33,6 +33,13 @@ html, body { height: 100%; margin: 0; }
 #boot button, #incomplete button { font: inherit; border: 0; border-radius: 2px; padding: 6px 14px; color: #ffffff; background: #2f5eea; }
 #boot button:active, #incomplete button:active { opacity: 0.7; }
 #incomplete button { margin-left: 8px; }
+/* Every button of the page that works (`aria-busy`), here so that the start screen has it too: a ring in the label's color takes the label's
+   place, and the hidden label keeps the size and the name. The paint containment holds the ring, as shell.css's spinners. The mics have a ring
+   of their own. It turns under reduced motion, as every spinner does. */
+button[aria-busy="true"]:not(.mic, .hold-talk) { contain: paint; -webkit-text-fill-color: transparent; }
+button[aria-busy="true"]:not(.mic, .hold-talk) svg { visibility: hidden; }
+button[aria-busy="true"]:not(.mic, .hold-talk)::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; width: 1em; height: 1em; margin: auto; border: 1.5px solid; border-right-color: transparent; border-radius: 50%; animation: busy 0.8s linear infinite; }
+@keyframes busy { to { transform: rotate(1turn); } }
 </style>
 </head>
 <body>

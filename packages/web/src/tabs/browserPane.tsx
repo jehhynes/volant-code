@@ -59,7 +59,15 @@ export function BrowserPane({ iframe, links, row, review, external, getExtension
               Get the browser extension
             </button>
           )}
-          <button type="button" onClick={() => (links.reload() ? location.reload() : void iframe.renew())}>
+          <button
+            type="button"
+            onClick={(event) => {
+              if (!links.reload()) return void iframe.renew();
+
+              event.currentTarget.setAttribute('aria-busy', 'true');
+              location.reload();
+            }}
+          >
             {reload ? 'Reload page' : 'Retry'}
           </button>
         </div>

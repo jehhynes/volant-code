@@ -18,6 +18,11 @@
       boot.className = 'failed';
     }
   }
+  // The button shows a spinner until the page is replaced.
+  function reloadPage(event) {
+    event.currentTarget.setAttribute('aria-busy', 'true');
+    location.reload();
+  }
   // A stylesheet that fails is loaded once more in its place, which keeps the cascade's order; a second failure says the page is incomplete.
   function retry(link) {
     if (link.hasAttribute('data-retried')) {
@@ -29,7 +34,7 @@
       var reload = document.createElement('button');
       reload.type = 'button';
       reload.textContent = 'Reload page';
-      reload.addEventListener('click', function () { location.reload(); });
+      reload.addEventListener('click', reloadPage);
       note.appendChild(reload);
       document.body.appendChild(note);
       return;
@@ -44,5 +49,5 @@
     if (target && target.tagName === 'SCRIPT') fail();
     if (target && target.tagName === 'LINK' && target.rel === 'stylesheet') retry(target);
   }, true);
-  boot.querySelector('button').addEventListener('click', function () { location.reload(); });
+  boot.querySelector('button').addEventListener('click', reloadPage);
 })();

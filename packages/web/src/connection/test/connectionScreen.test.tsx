@@ -7,14 +7,14 @@ import type { ConnectionView } from '../connectionView.js';
 import { DEVICE_OFF } from '@volant/shared/routes/deviceRoutes';
 
 /** The connection screen over a view and a clock the test sets, its hosts in the document. */
-const rig = (view: ConnectionView) => {
+const rig = (view: ConnectionView, local = true) => {
   const root = document.body.appendChild(document.createElement('div'));
   const host = (): HTMLElement => root.appendChild(document.createElement('div'));
   const hosts = { banners: [host(), host()], connection: host() };
   const clock = { now: 0, view };
   const reload = vi.fn();
   const cards = toast(host());
-  const screen = connectionScreen(root, hosts, { view: () => clock.view, local: () => true, reload, retryNow: () => undefined }, cards, () => clock.now);
+  const screen = connectionScreen(root, hosts, { view: () => clock.view, local: () => local, reload, retryNow: () => undefined }, cards, () => clock.now);
   const tree = document.createElement('div');
 
   mount(tree, h(screen.Screen, null));
@@ -58,21 +58,27 @@ describe('the connection screen (connectionScreen.ts)', () => {
     was.end();
   });
 
-  it('shows Turned off with why in the page\'s place for a device turned off, whose Try again reloads the page', () => {
-    const reload = vi.fn();
-    const root = document.body.appendChild(document.createElement('div'));
-    const host = (): HTMLElement => root.appendChild(document.createElement('div'));
-    const hosts = { banners: [host()], connection: host() };
-    const screen = connectionScreen(root, hosts, { view: () => ({ state: 'signedOut', since: 0, lastLiveAt: 0, nextAt: null, update: null, outdated: null, local: false, deviceOff: true }), local: () => false, reload, retryNow: () => undefined }, { show: () => undefined, clear: () => undefined }, () => 0);
-    const tree = document.createElement('div');
+  it("shows Turned off or Signed out in the page's place, whose button reloads the page and stays busy, and no button on this computer signed out", () => {
+    for (const [deviceOff, local, title, text, label] of [
+      [true, false, 'Turned off', `${DEVICE_OFF} Turn it on there, then try again.`, 'Try again'],
+      [false, false, 'Signed out', 'This device is signed out. Pair it again to continue.', 'Pair again'],
+      [false, true, 'Signed out', 'This browser is signed out. Run node ~/.volant/server.js web on this computer and open the link it prints.', undefined],
+    ] as const) {
+      const page = rig({ state: 'signedOut', since: 0, lastLiveAt: 0, nextAt: null, update: null, outdated: null, local, deviceOff }, local);
+      const button = page.hosts.connection.querySelector('button');
 
-    mount(tree, h(screen.Screen, null));
-    expect(hosts.connection.querySelector('h2')?.textContent).toBe('Turned off');
-    expect(hosts.connection.querySelector('p')?.textContent).toBe(`${DEVICE_OFF} Turn it on there, then try again.`);
-    expect(hosts.connection.querySelector('a')).toBeNull();
-    hosts.connection.querySelector<HTMLButtonElement>('button.conn-primary')!.click();
-    expect(reload).toHaveBeenCalledOnce();
-    unmount(tree);
+      expect([page.hosts.connection.querySelector('h2')?.textContent, page.hosts.connection.querySelector('p')?.textContent, button?.textContent]).toEqual([title, text, label]);
+
+      if (button !== null) {
+        expect(button.getAttribute('aria-busy')).toBeNull();
+        button.click();
+        page.redraw();
+        expect(page.reload).toHaveBeenCalledOnce();
+        expect(button.isConnected && button.getAttribute('aria-busy')).toBe('true');
+      }
+
+      page.end();
+    }
   });
 
   it('shows Update ready as a sticky primary card whose Reload reloads the page, once dismissed again only for a newer build, and none once signed out', () => {

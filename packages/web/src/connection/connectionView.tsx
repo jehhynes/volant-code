@@ -75,37 +75,31 @@ export function renderBanner(view: ConnectionView, now: number, retry: () => voi
 
 /**
  * In the page's place: Can't reach Volant Code while a page that never connected is offline, with Start Volant Code on this computer only, which
- * can start it; Signed out once the server says this browser's sign-in is gone; Turned off, with Try again, which reloads the page, once it says
- * Devices turned this device off. No work items show on any, since the page keeps none.
+ * can start it; Signed out once the server says this browser's sign-in is gone, with Pair again away from this computer; Turned off, with Try
+ * again, once it says Devices turned this device off, which keeps its sign-in. Both buttons reload the page, which the server answers with the
+ * pairing page or lets in, and show a spinner until then. No work items show on any, since the page keeps none.
  */
 export function renderScreen(view: ConnectionView, local: boolean, now: number, retry: () => void, reload: () => void): VNode | null {
-  // A device turned off keeps its sign-in: once it is turned on, loading the page again lets it in.
-  if (view.state === 'signedOut' && view.deviceOff === true) {
-    return (
-      <div class="conn-screen" role="alert">
-        <div class="conn-screen-body">
-          <img class="conn-screen-icon" src="icons/icon-48.png" srcset="icons/icon-96.png 2x, icons/icon-144.png 3x" alt="" width="48" height="48" />
-          <h2>Turned off</h2>
-          <p>{DEVICE_OFF} Turn it on there, then try again.</p>
-          <button type="button" class="conn-primary" onClick={reload}>
-            Try again
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   if (view.state === 'signedOut') {
+    const off = view.deviceOff === true;
+
     return (
       <div class="conn-screen" role="alert">
         <div class="conn-screen-body">
           <img class="conn-screen-icon" src="icons/icon-48.png" srcset="icons/icon-96.png 2x, icons/icon-144.png 3x" alt="" width="48" height="48" />
-          <h2>Signed out</h2>
-          <p>{local ? 'This browser is signed out. Run node ~/.volant/server.js web on this computer and open the link it prints.' : 'This device is signed out. Pair it again to continue.'}</p>
-          {local ? null : (
-            <a class="conn-primary" href="/page/">
-              Pair again
-            </a>
+          <h2>{off ? 'Turned off' : 'Signed out'}</h2>
+          <p>{off ? `${DEVICE_OFF} Turn it on there, then try again.` : local ? 'This browser is signed out. Run node ~/.volant/server.js web on this computer and open the link it prints.' : 'This device is signed out. Pair it again to continue.'}</p>
+          {local && !off ? null : (
+            <button
+              type="button"
+              class="conn-primary"
+              onClick={(event) => {
+                event.currentTarget.setAttribute('aria-busy', 'true');
+                reload();
+              }}
+            >
+              {off ? 'Try again' : 'Pair again'}
+            </button>
           )}
         </div>
       </div>

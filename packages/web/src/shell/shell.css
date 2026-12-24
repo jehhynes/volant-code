@@ -122,7 +122,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
 :is(.group-head, .hist-toolbar, .hs-head)::before { content: ''; position: absolute; inset: auto 0 100% 0; height: var(--vc-hairline); background: inherit; pointer-events: none; }
 /* A box stuck to a scroller's bottom (Settings' Save bar) paints it a hairline below itself, for the same reason. */
 :is(.settings-page-inner > .settings-bar)::after { content: ''; position: absolute; inset: 100% 0 auto 0; height: var(--vc-hairline); background: inherit; pointer-events: none; }
-/* A spinner (a codicon-modifier-spin codicon or the mic's starting ring): its box stands still and clips its paint, and only its::before turns,
+/* A spinner (a codicon-modifier-spin codicon or the mic's starting ring; a working button's is in pwa/index.html): its box stands still and clips its paint, and only its::before turns,
    smoothly, on its own compositor layer. Chrome takes a turning layer to overlap everything painted after it up to its nearest clip, and moves
    that content onto layers of its own, where text loses its subpixel antialiasing and may shift as the layers change;
    the box's clip ends the overlap at the box, 1 px out, so a turning glyph's antialiased corners are not cut. The turning::before is a whole 1em square with the glyph centered, so it turns about the glyph's
@@ -168,7 +168,7 @@ body:has([data-menu][data-open], .dialog-backdrop) .sash { pointer-events: none;
 .control-group { display: inline-flex; flex: none; align-items: center; gap: inherit; }
 /* Every button dims while pressed, over any opacity of its own, but for one that is unavailable and a mic held to talk, which stays lit. iOS
    applies :active only with boot.js's touchstart listener. */
-:is(button, [role="button"], a.menu-row, .mp-row, a.icon, a.dialog-button, a.conn-primary, .background-choose):active:not(:disabled, .disabled, [aria-disabled="true"], [aria-disabled="true"] *, .held, .cancel) { opacity: 0.7 !important; }
+:is(button, [role="button"], a.menu-row, .mp-row, a.icon, a.dialog-button, .background-choose):active:not(:disabled, .disabled, [aria-disabled="true"], [aria-disabled="true"] *, .held, .cancel) { opacity: 0.7 !important; }
 /* A touch draws no tap highlight on a button whose fill is inset in its target, since the browser paints that over the whole box: a menu button,
    a tab strip's More and maximize, whose fill is inset in the cell (tabs.css), and the phone header's main control, a fill inside a 44 px
    target (header.css). */

@@ -128,6 +128,23 @@ describe("the page's toast (toast.tsx)", () => {
     box.close();
   });
 
+  it('keeps a card whose action stays, its button busy through another draw, until its × closes it', () => {
+    const run = vi.fn();
+    const box = toast(host);
+    const action = () => host.querySelector<HTMLElement>('[data-action="toast-action"]')!;
+
+    box.show('Update ready', 'primary', { action: { label: 'Reload', run, stays: true }, sticky: true });
+    expect(action().getAttribute('aria-busy')).toBeNull();
+    action().click();
+    box.show('Sent.', 'default');
+    expect(run).toHaveBeenCalledOnce();
+    expect(texts()).toEqual(['Update ready', 'Sent.']);
+    expect([action().getAttribute('aria-busy'), action().textContent]).toEqual(['true', 'Reload']);
+    card().querySelector<HTMLElement>('[data-action="toast-dismiss"]')!.click();
+    expect(texts()).toEqual(['Sent.']);
+    box.close();
+  });
+
   it('keeps a sticky card until it is dismissed, drops older timed cards before it, and drops it only when every other card is sticky', () => {
     const run = vi.fn();
     const box = toast(host);

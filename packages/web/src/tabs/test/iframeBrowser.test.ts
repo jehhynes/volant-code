@@ -187,6 +187,8 @@ describe('embedded browser tabs', () => {
     expect(r.browser.tabs.map((link) => link.url)).toContain('https://github.com/o/r/pull/3');
     r.browser.requireReload(); r.draw(row(), false);
     expect(buttons().map((button) => button.textContent)).toEqual(['Reload page']);
+    buttons()[0]!.click(); r.draw(row(), false);
+    expect(buttons()[0]!.getAttribute('aria-busy')).toBe('true');
     r.browser.dispose(); r.host.remove();
   });
 });

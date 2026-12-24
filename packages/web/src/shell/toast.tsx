@@ -15,6 +15,8 @@ export type ToastTone = 'default' | 'primary' | 'danger';
 export interface ToastAction {
   label: string;
   run(): void;
+  /** The card stays and its button shows a spinner instead, as for a reload, which replaces the page. */
+  stays?: true;
 }
 
 export interface ToastOptions {
@@ -65,8 +67,9 @@ function ToastCard({ card, leave }: { card: Card; leave: (id: number) => void })
             type="button"
             class={`dialog-button toast-action${card.tone === 'primary' ? ' primary' : ''}`}
             data-action="toast-action"
-            onClick={() => {
-              leave(card.id);
+            onClick={(event) => {
+              if (card.action?.stays) event.currentTarget.setAttribute('aria-busy', 'true');
+              else leave(card.id);
               card.action?.run();
             }}
           >

@@ -1256,7 +1256,7 @@ function Request({ request, values }: { request: NativeRequest; values: Readonly
       })}
       <div class="qc-footer">
         <button type="button" class="qc-primary" disabled={sending} aria-busy={sending ? 'true' : undefined} onClick={() => answer(null)}>
-          {going(null) ? 'Sending…' : 'Submit'}
+          Submit
         </button>
       </div>
     </div>

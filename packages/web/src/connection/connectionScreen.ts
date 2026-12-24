@@ -39,7 +39,7 @@ export function connectionScreen(root: HTMLElement, hosts: Pick<Frame, 'banners'
       // stays until dismissed, and comes again only for a newer build; signed out, the screen in the page's place says what to do instead.
       useLayoutEffect(() => {
         if (signedOut) toast.clear('primary');
-        else if (shown.update !== null) toast.show('Update ready', 'primary', { action: { label: 'Reload', run: () => link.reload() }, icon: 'sync', sticky: true });
+        else if (shown.update !== null) toast.show('Update ready', 'primary', { action: { label: 'Reload', run: () => link.reload(), stays: true }, icon: 'sync', sticky: true });
       }, [shown.update, signedOut]);
       useLayoutEffect(() => {
         root.classList.toggle('stale', stale);

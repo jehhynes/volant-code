@@ -67,7 +67,11 @@ describe('a stylesheet that fails to load', () => {
     expect(notes).toHaveLength(1);
     expect(notes[0]!.getAttribute('role')).toBe('alert');
     expect(notes[0]!.textContent).toBe('The page did not load completely. Reload page');
-    expect(notes[0]!.querySelector('button')?.textContent).toBe('Reload page');
+    const reload = notes[0]!.querySelector('button')!;
+
+    expect(reload.textContent).toBe('Reload page');
+    reload.click();
+    expect(reload.getAttribute('aria-busy')).toBe('true');
     // index.html's own styles draw it, since the page's may be the ones missing.
     expect(/<style>([\s\S]*?)<\/style>/.exec(PAGE_ASSETS['index.html']!.body)![1]).toMatch(/#incomplete \{[^}]*position: fixed;/);
   });
@@ -78,6 +82,13 @@ describe('a stylesheet that fails to load', () => {
     fail(doc.querySelector('script[src]')!);
 
     expect(doc.getElementById('boot')!.className).toBe('failed');
+
+    // Try now shows that it works until the page is replaced.
+    const again = doc.querySelector<HTMLElement>('#boot button')!;
+
+    expect(again.getAttribute('aria-busy')).toBeNull();
+    again.click();
+    expect(again.getAttribute('aria-busy')).toBe('true');
   });
 });
 

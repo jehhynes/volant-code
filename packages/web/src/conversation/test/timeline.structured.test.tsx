@@ -55,6 +55,21 @@ describe("a structured session's timeline", () => {
     expect([...host.querySelectorAll('.request .qc-footer button')].map((button) => `${button.className} ${button.textContent}`)).toEqual(['qc-primary Submit']);
   });
 
+  it('keeps Submit busy under its own label until the server answers', async () => {
+    const request: NativeRequest = { shape: 'request', id: 'L1:r6', title: 'Codex asks', kind: 'question', questions: [{ id: 'q0', question: 'Which port?', options: ['8765'] }], decisions: [] };
+    const { host, actions } = drawn(session({ state: 'waiting', interactions: [request], modes: STRUCTURED }), new Map([['L1:r6:q0', '8765']]));
+    const submit = host.querySelector<HTMLButtonElement>('.request .qc-primary')!;
+    const look = () => [submit.textContent, submit.getAttribute('aria-busy'), submit.disabled];
+    let answered = (): void => undefined;
+
+    vi.mocked(actions.answerRequest).mockReturnValue(new Promise<void>((done) => (answered = done)));
+    expect(look()).toEqual(['Submit', null, false]);
+    submit.click();
+    await vi.waitFor(() => expect(look()).toEqual(['Submit', 'true', true]));
+    answered();
+    await vi.waitFor(() => expect(look()).toEqual(['Submit', null, false]));
+  });
+
   it('shows what the running turn does in place of Thinking, and Thinking without it', () => {
     expect(drawn(session({ state: 'running', modes: STRUCTURED, activity: 'Bash: npm test' })).host.querySelector('.working')?.textContent).toContain('Bash: npm test');
     expect(drawn(session({ state: 'running', modes: STRUCTURED, activity: 'Bash: npm test' })).host.querySelector('.working')?.textContent).not.toContain('Thinking');

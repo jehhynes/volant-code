@@ -33,7 +33,7 @@ export interface ConnectionSliceDeps extends Omit<ConnectionDeps, 'changed' | 'e
   open(environment: Environment): ReturnType<ConnectionDeps['open']>;
   /** Each event of an environment's stream; false for one the page could not read. */
   event(environment: Environment, type: string, data: string): boolean | void;
-  /** Reloads the page, for Update ready and an installed app with no browser reload. */
+  /** Reloads the page. */
   reload(): void;
   /** Ends the window listeners with the page. */
   readonly signal: AbortSignal;
@@ -140,7 +140,7 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
       retryNow: (): void => connection.retryNow(),
       /** Resolves true once the connection is live within `ms`, false otherwise. */
       whenLive: (ms: number): Promise<boolean> => connection.whenLive(ms),
-      /** Reloads the page, for Update ready's Reload and the More menu's on an installed app. */
+      /** Reloads the page, as Update ready's Reload, Try again and Pair again ask. */
       reload: (): void => deps.reload(),
       close: (): void => {
         listening.abort();

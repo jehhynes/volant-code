@@ -124,7 +124,7 @@ describe('MenuButton', () => {
     const pressed = [...stylesheet(PAGE_ASSETS['page.css']!.body).replace(/\/\*[^]*?\*\//g, '').matchAll(/[^{}]*:active[^{}]*\{[^{}]*\}/g)].map((rule) => rule[0].trim());
 
     expect(pressed.filter((rule) => !/^(::-webkit-scrollbar-thumb|\.settings-switch-row):active/.test(rule))).toEqual([
-      ':is(button, [role="button"], a.menu-row, .mp-row, a.icon, a.dialog-button, a.conn-primary, .background-choose):active:not(:disabled, .disabled, [aria-disabled="true"], [aria-disabled="true"] *, .held, .cancel) { opacity: 0.7 !important; }',
+      ':is(button, [role="button"], a.menu-row, .mp-row, a.icon, a.dialog-button, .background-choose):active:not(:disabled, .disabled, [aria-disabled="true"], [aria-disabled="true"] *, .held, .cancel) { opacity: 0.7 !important; }',
     ]);
   });
 });
