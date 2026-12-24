@@ -251,9 +251,10 @@ describe('the conversation column', () => {
         before = now;
       }
 
+      // The last step may be drawn later than its wait on a slow machine.
+      await expect.poll(async () => Object.keys((before = await seen())).slice(-8)).toEqual(['n1', 'w1', 'calls:chapter:w1', 'chapter:sx', 'w2', 'n2', 'w3', 'w4']);
       // A stage reads as the replies beside it do.
       expect(before['chapter:sx']!.split(' ').slice(1)).toEqual(before['w2']!.split(' ').slice(1));
-      expect(Object.keys(before).slice(-8)).toEqual(['n1', 'w1', 'calls:chapter:w1', 'chapter:sx', 'w2', 'n2', 'w3', 'w4']);
 
       const row = page.locator(`.timeline li[data-id="${read === 'final' ? 'w4' : 'w3'}"]`);
       const top = () => page.evaluate(() => Math.round(document.querySelector('.scroll')!.getBoundingClientRect().top));
@@ -271,8 +272,9 @@ describe('the conversation column', () => {
 
       await emit('reply', { reply: item('w4', 6, final) });
       await emit('turn-chapters', { sessionId: 's', turns: [turn('n1', 0, [u('w1', 1, 13), heads('sx', 2, { kind: 'stage', stateId: 'sx', headline: 'checking the importer' })], 'w2', true), turn('n2', 4, [u('w3', 5)], 'w4', true)] });
+      await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.timeline > li[data-id]')].slice(-6).map((one) => one.dataset['id']))).toEqual(['n1', 'turn:n1', 'w2', 'n2', 'turn:n2', 'w4']);
+      // The place read settles after the fold.
       await page.waitForTimeout(150);
-      expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.timeline > li[data-id]')].slice(-6).map((one) => one.dataset['id']))).toEqual(['n1', 'turn:n1', 'w2', 'n2', 'turn:n2', 'w4']);
       if (read === 'end') {
         expect(await page.evaluate(() => { const scroller = document.querySelector('.scroll')!; return Math.round(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight); })).toBeLessThanOrEqual(1);
       } else if (read === 'final') {
