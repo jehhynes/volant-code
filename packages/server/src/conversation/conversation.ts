@@ -293,6 +293,10 @@ const RESTARTED_CHOICE = 'The server restarted before sending the message; its c
 const UNCHECKED = 'Volant Code could not check this message after the server restarted.';
 /** The `opId` prefix of the usage-limit continue, Volant Code's own text, which never goes back to a composer. */
 const LIMIT_OP = 'limit-';
+/** Why a message still waiting when its session's turn was stopped was not sent. */
+const STOPPED_UNSENT = 'The session was stopped before this message was sent.';
+/** Whether a message not sent goes back to a composer: the operator's, not another session's, an approved prompt, which its Approve offers again, or Volant Code's own, as the usage-limit continue. */
+const toComposer = (message: ConversationMessage): boolean => !fromAnotherSession(message) && message.opId?.startsWith(LIMIT_OP) !== true && message.opId?.startsWith(APPROVED_PROMPT) !== true;
 /** Why a message a stopped server left waiting waits until its harness knows the session's requests again. */
 const RECONNECTING = 'Volant Code is reconnecting to the session';
 /** How long a restored message waits for its harness to know the session's requests before it is given back. */
@@ -990,7 +994,8 @@ export class ConversationService {
 
   /**
    * `interrupt` (`INTERRUPT`): ends the running turn of the page's session through its adapter, which holds the session's input like an answer;
-   * why not, or null once the interrupt settled.
+   * why not, or null once the interrupt settled. The operator's messages still waiting at the press go back to the composer, so none starts
+   * another turn; a Stop that failed leaves them waiting.
    */
   async interrupt(scope: SessionScope): Promise<string | null> {
     const { sessionId } = scope;
@@ -1000,11 +1005,41 @@ export class ConversationService {
     if (session === null || adapter?.interrupt === undefined) return 'This session has no turn to interrupt.';
     if (session.state !== 'running' && session.state !== 'waiting') return 'No turn runs.';
 
-    const launch = session.launchId ?? null;
-    const why = await adapter.interrupt(session, { check: () => scope.recheck() === null ? this.#check(sessionId, launch) : 'The page shows another conversation now.', reserve: () => this.deps.input.reserve(sessionId, launch, 'answer') });
+    if (this.#stopping.has(sessionId)) return 'A Stop is already on its way.';
 
-    this.sessionsChanged();
-    return why;
+    const launch = session.launchId ?? null;
+    const returns = (id: string): boolean => {
+      const message = this.deps.conversations.message(id);
+
+      return message?.sessionId === sessionId && toComposer(message);
+    };
+    const unwritten = [...this.#starts.keys()].filter(returns);
+
+    this.#stopping.add(sessionId);
+
+    try {
+      const why = await adapter.interrupt(session, { check: () => scope.recheck() === null ? this.#check(sessionId, launch) : 'The page shows another conversation now.', reserve: () => this.deps.input.reserve(sessionId, launch, 'answer'), returns });
+
+      if (why === null) {
+        for (const id of unwritten) {
+          const waiting = this.#waiting.get(sessionId) ?? [];
+
+          if (waiting.includes(id)) {
+            this.#waiting.set(sessionId, waiting.filter((one) => one !== id));
+            this.#delivered(id, { delivery: 'not-sent', error: STOPPED_UNSENT }, true);
+          } else if (this.#starts.has(id)) {
+            // Its harness has it and may still give it back unwritten.
+            this.#stopped.add(id);
+          }
+        }
+      }
+
+      return why;
+    } finally {
+      this.#stopping.delete(sessionId);
+      this.#pump(sessionId);
+      this.sessionsChanged();
+    }
   }
 
   /**
@@ -1836,7 +1871,7 @@ export class ConversationService {
       pasting: (at) => this.deps.conversations.updateMessage(message.id, { pastedAt: at }),
       command: options.command,
       steps: (steps) => this.#steps.set(message.id, steps),
-      blocked: () => this.#blocked(sessionId),
+      blocked: () => (this.#stopped.has(message.id) ? { on: 'queue' } : this.#blocked(sessionId)),
       // Messages for the same launch may be typed as one, the operator's apart from other sessions'; the usage limit's continue text has a guard
       // of its own, so it goes alone.
       ...(options.guard === undefined && options.choice === undefined ? { combine: `${another ? 'session ' : ''}${toLaunch ?? ''}` } : {}),
@@ -1959,8 +1994,9 @@ export class ConversationService {
     return message;
   }
 
-  /** What holds the session's messages back now: an open permission request of its harness, or one whose answer has not settled; null for none. */
+  /** What holds the session's messages back now: a Stop on its way, an open permission request of its harness, or one whose answer has not settled; null for none. */
   #blocked(sessionId: string): MessageHold | null {
+    if (this.#stopping.has(sessionId)) return { on: 'queue' };
     const session = this.deps.sessions.session(sessionId);
     let blocker: { requestId: string } | null;
 
@@ -2201,6 +2237,12 @@ export class ConversationService {
     if (this.#closed) return;
     const message = this.deps.conversations.message(id);
 
+    // Given back after the Stop it was sent before.
+    if (this.#stopped.delete(id) && outcome.delivery === 'held') {
+      outcome = { delivery: 'not-sent', error: STOPPED_UNSENT };
+      giveBack = true;
+    }
+
     // Its harness wrote nothing and gave it back: it waits in its session's queue again, before any message sent after it.
     if (outcome.delivery === 'held') {
       if (message !== null && message.delivery === 'open' && !message.withdrawn) {
@@ -2288,11 +2330,10 @@ export class ConversationService {
       // A refusal may come with the session's end, as when its process exited, so the windows see the ended session before the draft comes back.
       this.#sendSessions();
 
-      // Only the operator's message goes back to a composer; another session's or Volant Code's, as the usage-limit continue, never does.
-      giveBack &&= !fromAnotherSession(message) && message.opId?.startsWith(LIMIT_OP) !== true;
+      giveBack &&= toComposer(message);
 
-      // A window that closed while the message was settled gets it when a window shows the session again.
-      if (giveBack && this.deps.pageScopes.showing(message.sessionId).every((key) => !this.deps.pageEvents.isOpen(key))) {
+      // With the window that sent it and those showing its session closed, it waits for one that shows the session again.
+      if (giveBack && [...(sender === undefined ? [] : [sender]), ...this.deps.pageScopes.showing(message.sessionId)].every((key) => !this.deps.pageEvents.isOpen(key))) {
         this.#toGiveBack.set(message.sessionId, [...(this.#toGiveBack.get(message.sessionId) ?? []), gone]);
       }
 
@@ -2317,6 +2358,10 @@ export class ConversationService {
   readonly #chooses = new Map<string, string>();
   /** The message with a choice each session is applying and sending, by session; the session's other messages wait until it settles. */
   readonly #operating = new Map<string, string>();
+  /** The sessions a Stop is on its way for, whose queues wait for it. */
+  readonly #stopping = new Set<string>();
+  /** The messages a harness had not settled when a Stop did, which go back to the composer if it gives them back unwritten. */
+  readonly #stopped = new Set<string>();
   /** The messages waiting in each session's queue, by session ID, in the order they were sent (design §7). */
   readonly #waiting = new Map<string, string[]>();
   /** What holds each waiting message back, by message ID, as the windows show it. */

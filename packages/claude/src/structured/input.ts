@@ -1,6 +1,6 @@
 import { HolderError } from '@volant/holder';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
-import type { DeliveryOutcome, ModelSwitch, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import type { DeliveryOutcome, InterruptGuard, ModelSwitch, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
 import { endSentence } from '@volant/domain/sentence';
@@ -30,6 +30,9 @@ const RESTARTED_UNSENT = 'The server restarted before sending the message. Send 
 export function messageUuid(messageId: string): string {
   return messageId.replace(/^m-/, '');
 }
+
+/** The message a line's UUID names (`messageUuid`). */
+const messageId = (uuid: string): string => `m-${uuid}`;
 
 export interface StructuredInputPorts {
   sessions: StructuredSessions;
@@ -162,10 +165,11 @@ export class StructuredInput {
   }
 
   /**
-   * Interrupt (§6, D3): ends the running turn without `cancel_queued`, so a queued message still runs; resolves once the interrupt's answer, the
-   * turn's `result` and its command's `cancelled` have all arrived. Past a deadline the outcome is unknown and shown, never retried.
+   * Interrupt (§6, D3): ends the running turn. The operator's queued messages are canceled first, each alone, since `cancel_queued` would drop
+   * other sessions' too; one canceled is `dropped`, and one Claude cannot cancel still runs. Resolves once the interrupt's answer, the turn's
+   * `result` and its command's `cancelled` have all arrived. Past a deadline the outcome is unknown and shown, never retried.
    */
-  async interrupt(session: Session, guard: ResolveGuard): Promise<string | null> {
+  async interrupt(session: Session, guard: InterruptGuard): Promise<string | null> {
     const reservation = await guard.reserve();
 
     if ('refused' in reservation) {
@@ -190,8 +194,17 @@ export class StructuredInput {
       }
 
       try {
-        await this.ports.sessions.control(live, { subtype: 'interrupt' }, CONTROL_MS, (requestId) => live.reader.interrupting(requestId));
+        for (const [uuid, command] of live.reader.unfinished()) {
+          if (command.consumed || guard.returns?.(messageId(uuid)) !== true) continue;
+          await this.ports.sessions.control(live, { subtype: 'cancel_async_message', message_uuid: uuid }, CONTROL_MS).catch((error: Error) => this.ports.log(`session ${session.id}: a queued message was not canceled: ${error.message}`, 'warn'));
+        }
+
+        const answer = object((await this.ports.sessions.control(live, { subtype: 'interrupt' }, CONTROL_MS, (requestId) => live.reader.interrupting(requestId)))['response']);
         await this.ports.sessions.until(live, () => live.reader.settled(), SETTLE_MS, `The interrupt did not settle within ${SETTLE_MS / 1000} seconds; its outcome is unknown.`);
+
+        const queued = object(answer['response'])['still_queued'];
+
+        if (Array.isArray(queued) && queued.some((uuid) => guard.returns?.(messageId(String(uuid))) === true)) return 'The turn stopped, but Claude kept your waiting message and runs it now.';
       } catch (error) {
         return (error as Error).message;
       } finally {

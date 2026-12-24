@@ -6,7 +6,7 @@ import { isSessionName } from '@volant/domain/transitions/sessionStart';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session, Ticket, WorkItem } from '@volant/domain/model';
-import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, ModelSwitch, ModelSwitching, PermissionRequests, ReadHeldScreen, RecordCall, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, InterruptGuard, ModelSwitch, ModelSwitching, PermissionRequests, ReadHeldScreen, RecordCall, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { TerminalPermissions } from '../terminal/permissions.js';
 import type { TerminalTools } from '../terminal/tools.js';
 import { recordCalls } from '../transcript/tools.js';
@@ -107,7 +107,7 @@ export interface ClaudeConversationDeps {
 }
 
 /** Why a queued message a structured leg canceled before Claude took it was not sent (G-D). */
-export const DROPPED = 'Claude dropped this message before reading it, as a Stop does with queued messages. Send it again.';
+export const DROPPED = 'Claude was stopped before it read this message.';
 
 /** A sent message slower than this, from its queueing to its outcome, gets a warning in the server log. */
 export const SLOW_SEND_MS = 3_000;
@@ -240,7 +240,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     await this.deps.structured.input.answer(session, id, (request) => answerLine(request, answer));
   }
   /** A structured leg ends its turn with an `interrupt` control request; a terminal one with one Esc (`interruptTurn`). */
-  interrupt(session: Session, guard: ResolveGuard): Promise<string | null> {
+  interrupt(session: Session, guard: InterruptGuard): Promise<string | null> {
     if (isStructured(session)) return this.deps.structured === undefined ? Promise.resolve('This session has no turn to interrupt.') : this.deps.structured.input.interrupt(session, guard);
     return interruptTurn(this.#keys(session, guard));
   }

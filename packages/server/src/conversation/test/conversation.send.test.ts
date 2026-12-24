@@ -7,7 +7,7 @@ import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation
 import { Store } from '../../db/store.js';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { Session as StoredSession } from '@volant/domain/model';
-import type { ConversationAdapter, ConversationChanged, ConversationPorts, DeliveryOutcome } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationChanged, ConversationPorts, DeliveryOutcome, SendGuard } from '@volant/domain/contract/conversation';
 import { BACKGROUND_DETAIL, PERMISSION_PROMPT, projectSlug } from '@volant/claude';
 import { HolderError } from '@volant/holder';
 import { ConversationService, sessionView, typedText } from '../conversation.js';
@@ -18,7 +18,7 @@ import { readModel, pageList } from '../../read-model/readModel.js';
 import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
 import { PageScopes } from '../../access/pageScopes.js';
-import type { PageScope } from '../../access/pageScopes.js';
+import type { PageScope, SessionScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { questionIndex } from '../questions.js';
 import { questionCardOpen } from '../../flow/flowRunner.js';
@@ -27,7 +27,7 @@ import { SessionCommands } from '../../sessions/sessionCommands.js';
 import type { SessionCommandsDeps } from '../../sessions/sessionCommands.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
-import { useTempDir, dir, stored, pageOn, FakeHeld, settled, setupSend } from './conversationFixtures.js';
+import { useTempDir, dir, stored, pageOn, FakeHeld, settled, setupSend, select } from './conversationFixtures.js';
 import { busyWith } from '../../test/helpers.js';
 import { ServerRestart } from '../../lifecycle/restart.js';
 import { decodePageEvent, SETTINGS } from '@volant/shared/routes/pageEvents';
@@ -231,6 +231,133 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     // One the store no longer has changes nothing.
     service.undelivered('m-1', 'again');
   });
+  describe('a Stop with messages waiting', () => {
+    /** A Codex session whose adapter holds what the test says and whose interrupt waits for the test, with a request open while `asks`. */
+    const stopping = () => {
+      const state = { asks: true, received: [] as string[], settle: (_why: string | null): void => {}, late: null as (() => void) | null };
+      const adapter = {
+        poll: async () => undefined,
+        readEnded: () => undefined,
+        send: (_session: StoredSession, message: ConversationMessage, _text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard) => {
+          const go = (): void => {
+            const hold = guard.blocked?.() ?? null;
+
+            if (hold !== null) return done({ delivery: 'held', hold });
+            state.received.push(message.id);
+            done({ delivery: 'sent' });
+          };
+
+          if (message.text === 'Slow') state.late = go;
+          else go();
+        },
+        interrupt: () =>
+          new Promise<string | null>((resolve) => {
+            state.settle = (why) => {
+              state.asks = false;
+              resolve(why);
+            };
+          }),
+        permissions: { ready: () => true, open: () => [], blocker: () => (state.asks ? { requestId: 'c:1' } : null), answer: async () => {} },
+        commands: () => [],
+        cannotSend: () => null,
+        close: () => undefined,
+      } as unknown as ConversationAdapter;
+      const unsent: string[] = [];
+      const sent = setupSend(new FakeHeld(), { adapters: () => new Map([['codex', adapter]]), promptUnsent: (event) => void unsent.push(event.messageId) });
+
+      sent.store.sessions.updateSession('s2', { harness: 'codex', harnessRecord: threadRecord(null), state: 'running' });
+
+      const page = sent.open(2);
+      const scope = { key: page.key, sessionId: 's2', workItemId: 2, recheck: () => null } as unknown as SessionScope;
+      const back = () => page.frames.filter((frame) => frame['giveBack'] === true).map((frame) => (frame['message'] as { text: string }).text);
+
+      return { ...sent, state, page, unsent, back, stop: () => sent.service.interrupt(scope), message: (opId: string, text: string) => sendVia(sent.service, sent.body(page.key, { opId, text })) };
+    };
+    const extra = { sessionId: 's2', workItemId: 2, at: 1, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: null, launch: 'launch-1', answers: [] };
+
+    it("returns the operator's in order, while later ones, another session's and an approved prompt go on after it", async () => {
+      const t = stopping();
+
+      await t.message('op-1', 'First');
+      await t.message('op-2', 'Second');
+      t.store.conversations.addMessage({ ...extra, id: 'm-helper', text: 'Done.', opId: 'x', fromSession: 's3' });
+      t.store.conversations.addMessage({ ...extra, id: 'm-approve', text: '/ship', opId: 'approve-1' });
+      t.service.dispatch('m-helper');
+      t.service.dispatch('m-approve');
+
+      const stopped = t.stop();
+
+      expect(await t.stop()).toBe('A Stop is already on its way.');
+      await t.message('op-3', 'Later');
+      t.state.asks = false;
+      t.service.sessionsChanged();
+      expect(t.state.received).toEqual([]);
+      t.state.settle(null);
+      expect(await stopped).toBeNull();
+      expect(t.back()).toEqual(['First', 'Second']);
+      await settled(() => expect(t.state.received).toHaveLength(3));
+      expect(t.state.received.sort()).toEqual(['m-3', 'm-approve', 'm-helper']);
+      t.service.stop();
+    });
+
+    it('returns it once to the window that sent it, which shows another session by then', async () => {
+      const t = stopping();
+
+      await t.message('op-1', 'First');
+
+      const stopped = t.stop();
+
+      select(t.scopes, t.service, t.page.key, { workItemId: 1 });
+      t.state.settle(null);
+      await stopped;
+      select(t.scopes, t.service, t.page.key, { workItemId: 2 });
+      expect(t.back()).toEqual(['First']);
+      t.service.stop();
+    });
+
+    it('leaves them waiting, to go once nothing holds them, when it fails', async () => {
+      const t = stopping();
+
+      await t.message('op-1', 'First');
+
+      const stopped = t.stop();
+
+      t.state.settle('No turn runs.');
+      expect(await stopped).toBe('No turn runs.');
+      expect(t.back()).toEqual([]);
+      await settled(() => expect(t.state.received).toEqual(['m-1']));
+      t.service.stop();
+    });
+
+    it('returns one its harness had begun to send and gives back unwritten only after the Stop', async () => {
+      const t = stopping();
+
+      t.state.asks = false;
+      await t.message('op-1', 'Slow');
+      await settled(() => expect(t.state.late).not.toBeNull());
+
+      const stopped = t.stop();
+
+      t.state.settle(null);
+      await stopped;
+      t.state.late!();
+      expect([t.back(), t.state.received]).toEqual([['Slow'], []]);
+      t.service.stop();
+    });
+
+    it('never gives an approved prompt its agent dropped back to a composer, since Approve offers it again', async () => {
+      const t = stopping();
+
+      t.state.asks = false;
+      t.store.conversations.addMessage({ ...extra, id: 'm-approve', text: '/ship', opId: 'approve-1' });
+      t.service.dispatch('m-approve');
+      await settled(() => expect(t.state.received).toEqual(['m-approve']));
+      t.service.undelivered('m-approve', 'Claude was stopped before it read this message.');
+      expect([t.back(), t.unsent]).toEqual([[], ['m-approve']]);
+      t.service.stop();
+    });
+  });
+
   it("ends a running send when the service stops, so the server's stop does not wait for it", async () => {
     const held = new FakeHeld();
     // The typing never gets the input box, so the send runs until the stop.

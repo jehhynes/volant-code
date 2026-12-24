@@ -146,6 +146,39 @@ describe('an interrupt of a structured turn (§6, D3)', () => {
     expect(await first).toBe('Claude did not answer interrupt within 10 seconds; its outcome is unknown.');
     expect(one.live.reader.interrupt).toBeNull();
   });
+
+  /** A turn running with one message of the operator's queued and one of another session's. */
+  const queued = async (write?: Parameters<typeof followed>[1]) => {
+    const one = await followed('interrupt-queued', write);
+    const ids = [0, 1, 2].map((index) => `m-${recordedUuid('interrupt-queued', index)}`);
+
+    await one.send(ids[0]!, 'Run exactly `sleep 20` with Bash in the foreground, then say done.');
+    await one.send(ids[1]!, 'Say apple.');
+    await one.send(ids[2]!, 'Say banana.');
+    return { ...one, ids, stop: () => one.input.interrupt(one.stored(), { ...guard(), returns: (id) => id !== ids[2] }) };
+  };
+  const controls = (one: { holder: { writes: Array<Record<string, unknown>> } }) => one.holder.writes.filter((line) => line['type'] === 'control_request').slice(1).map((line) => line['request']);
+
+  it("cancels the operator's queued message first, which is dropped, while another session's still runs as its own turn", async () => {
+    const one = await queued();
+    const uuid = one.ids[1]!.slice(2);
+
+    expect(await one.stop()).toBeNull();
+    expect(controls(one)).toEqual([{ subtype: 'cancel_async_message', message_uuid: uuid }, { subtype: 'interrupt' }]);
+    expect(one.heard.filter((event) => event[0] === 'dropped')).toEqual([['dropped', 's1', uuid]]);
+    expect(one.heard).toContainEqual(['accepted', 's1', one.ids[2]!.slice(2), true]);
+  });
+
+  it('still ends the turn when a cancel fails, and says that Claude runs the message it kept', async () => {
+    const one = await queued((line) => {
+      if ((line['request'] as Record<string, unknown> | undefined)?.['message_uuid'] === recordedUuid('interrupt-queued', 2)) throw new HolderError('The terminal host refused it.', true);
+      return false;
+    });
+
+    // Claude's recorded answer to the interrupt names that message, the third, as still queued.
+    expect(await one.input.interrupt(one.stored(), { ...guard(), returns: () => true })).toBe('The turn stopped, but Claude kept your waiting message and runs it now.');
+    expect(one.heard.filter((event) => event[0] === 'dropped')).toEqual([['dropped', 's1', one.ids[1]!.slice(2)]]);
+  });
 });
 
 describe('a structured leg before its stop (§6 Stop)', () => {

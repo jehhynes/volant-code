@@ -7,7 +7,7 @@ export interface Recorded {
   e: Record<string, unknown>;
 }
 
-/** A recorded run from `fixtures/<name>.jsonl`, recorded with Claude Code 2.1.345/2.1.346 (`background-request`: 2.1.353) in a sandbox folder. */
+/** A recorded run from `fixtures/<name>.jsonl`, recorded with Claude Code 2.1.345/2.1.346 (`background-request`: 2.1.353; `interrupt-queued`: 2.1.356) in a sandbox folder. */
 export function recorded(name: string): Recorded[] {
   return readFileSync(join(import.meta.dirname, 'fixtures', `${name}.jsonl`), 'utf8')
     .split('\n')

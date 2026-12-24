@@ -125,6 +125,11 @@ export interface ResolveGuard {
   reserve(): Promise<Reservation>;
 }
 
+/** An interrupt's guard, with whether a message its harness queued goes back to the operator's composer. */
+export interface InterruptGuard extends ResolveGuard {
+  returns?(messageId: string): boolean;
+}
+
 /** The server's check before each write of a permission answer; the server holds the answer lane, which the harness neither takes nor releases. */
 export type AnswerGuard = Pick<ResolveGuard, 'check'>;
 
@@ -254,10 +259,11 @@ export interface ConversationAdapter {
   toolCalls?(session: Session): Promise<RecordCall[] | null>;
   answer?(session: Session, id: string, answer: unknown): Promise<void>;
   /**
-   * Ends the running turn and keeps the session and its queued messages, holding its input like an answer (`guard.reserve`); resolves once the
-   * interrupt is settled, with why not, or null. Required of every harness that runs structured sessions (`checkModes`).
+   * Ends the running turn and keeps the session, holding its input like an answer (`guard.reserve`); a harness that can takes the messages
+   * `guard.returns` names out of its own queue and reports each `undelivered`, so none starts a turn. Resolves once the interrupt is settled,
+   * with why not, or null. Required of every harness that runs structured sessions (`checkModes`).
    */
-  interrupt?(session: Session, guard: ResolveGuard): Promise<string | null>;
+  interrupt?(session: Session, guard: InterruptGuard): Promise<string | null>;
   /**
    * The text a message, or messages pasted together into one launch, were typed as, each with its tags (`messageTags`) and in its terminal's
    * escaping, which the server's recovery of messages a stopped server left open compares; without it each message is typed alone.
