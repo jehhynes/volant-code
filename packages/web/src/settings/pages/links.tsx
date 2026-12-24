@@ -2,6 +2,7 @@ import type { LinkCode, LinksView } from '@volant/shared/routes/linkRoutes';
 import { timeAt } from '@volant/shared/time';
 import { CopyValue, PairCode } from '../../dialogs/copyValue.js';
 import type { Handlers } from '../settingsView.js';
+import { showWorking } from '../../shell/working.js';
 
 /**
  * The pairings between environments as Settings shows them (docs/multi-environment.md § The link between servers): one list in Devices, Pair
@@ -39,9 +40,9 @@ export function ErrorLine({ error }: { error: string | null }) {
 }
 
 /** A code field and its button, which Enter presses; Escape runs `cancel` where given, as its Cancel does. */
-export function CodeEntry({ label, value, busy, go, type, press, cancel }: { label: string; value: string; busy: boolean; go: string; type(text: string): void; press(): void; cancel?: () => void }) {
+export function CodeEntry({ label, value, busy, go, type, press, cancel }: { label: string; value: string; busy: boolean; go: string; type(text: string): void; press(): Promise<unknown> | void; cancel?: () => void }) {
   return (
-    <span class="pair-code-entry" onKeyDown={(event) => (event.key === 'Enter' && value.trim() !== '' ? (event.preventDefault(), press()) : event.key === 'Escape' && cancel !== undefined ? (event.preventDefault(), event.stopPropagation(), cancel()) : undefined)}>
+    <span class="pair-code-entry" onKeyDown={(event) => (event.key === 'Enter' && value.trim() !== '' ? (event.preventDefault(), event.currentTarget.querySelector<HTMLButtonElement>('.emphasis')?.click()) : event.key === 'Escape' && cancel !== undefined ? (event.preventDefault(), event.stopPropagation(), cancel()) : undefined)}>
       <input class="settings-text" aria-label={label} data-tip={label} placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={value} onInput={(event) => type((event.currentTarget as HTMLInputElement).value)} />
       <span class="control-group">
         {cancel === undefined ? null : (
@@ -49,7 +50,7 @@ export function CodeEntry({ label, value, busy, go, type, press, cancel }: { lab
             Cancel
           </button>
         )}
-        <button type="button" class="dialog-button emphasis" disabled={busy || value.trim() === ''} onClick={press}>
+        <button type="button" class="dialog-button emphasis" disabled={busy || value.trim() === ''} onClick={(event) => showWorking(event.currentTarget, press)}>
           {go}
         </button>
       </span>
@@ -72,7 +73,7 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
         links.error === null ? (
           <p class="settings-help">Loading…</p>
         ) : (
-          <button type="button" class="dialog-button" disabled={links.busy} onClick={on.reloadLinks}>
+          <button type="button" class="dialog-button" disabled={links.busy} onClick={(event) => showWorking(event.currentTarget, on.reloadLinks)}>
             Try again
           </button>
         )
@@ -102,7 +103,7 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
                   Sessions on {one.machine.split('.')[0]} can start work items here
                 </label>
               </span>
-              <button type="button" class="dialog-button danger" data-tip="End this pairing on both environments" disabled={links.busy} onClick={() => on.forgetEnvironment(one.environment)}>
+              <button type="button" class="dialog-button danger" data-tip="End this pairing on both environments" disabled={links.busy} onClick={(event) => showWorking(event.currentTarget, () => on.forgetEnvironment(one.environment))}>
                 Forget
               </button>
             </li>
@@ -135,7 +136,7 @@ function PairPanel({ panel, busy, on }: { panel: NonNullable<LinkState['panel']>
             <PairCode code={code.code} />
             <p class="settings-help">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired.'}</p>
             {minutes > 0 ? null : (
-              <button type="button" class="dialog-button emphasis" disabled={busy} onClick={on.newLinkCode}>
+              <button type="button" class="dialog-button emphasis" disabled={busy} onClick={(event) => showWorking(event.currentTarget, on.newLinkCode)}>
                 New code
               </button>
             )}
@@ -146,7 +147,7 @@ function PairPanel({ panel, busy, on }: { panel: NonNullable<LinkState['panel']>
         <h4 class="settings-subheading">Or enter the other server's address and code</h4>
         <input class="settings-text" aria-label="Address of the other server" placeholder="https://laptop.example.ts.net" type="url" spellcheck={false} value={panel.address} onInput={(event) => on.typePair('address', (event.currentTarget as HTMLInputElement).value)} />
         <input class="settings-text" aria-label="Code from the other server" placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={panel.typed} onInput={(event) => on.typePair('code', (event.currentTarget as HTMLInputElement).value)} />
-        <button type="button" class="dialog-button emphasis" disabled={busy || panel.address.trim() === '' || panel.typed.trim() === ''} onClick={on.pairAt}>
+        <button type="button" class="dialog-button emphasis" disabled={busy || panel.address.trim() === '' || panel.typed.trim() === ''} onClick={(event) => showWorking(event.currentTarget, on.pairAt)}>
           Pair
         </button>
       </section>

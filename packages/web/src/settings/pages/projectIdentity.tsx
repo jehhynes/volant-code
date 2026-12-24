@@ -7,6 +7,7 @@ import type { Handlers } from '../settingsView.js';
 import { CodeEntry, codeFrom, ErrorLine, pairedWith } from './links.js';
 import type { LinkState } from './links.js';
 import { managerOf } from './projects.js';
+import { showWorking } from '../../shell/working.js';
 
 export function ProjectIdentityBlock({ state, links, project, on }: { state: EditorState; links: LinkState; project: string; on: Handlers }) {
   const manager = managerOf(state, project);
@@ -44,7 +45,7 @@ export function ProjectIdentityBlock({ state, links, project, on }: { state: Edi
         {unpaired && manager.address !== null ? <CodeEntry label={codeFrom(manager.value)} value={links.typed[project] ?? ''} busy={links.busy} go="Pair" type={(text) => on.typeLinkCode(project, text)} press={() => on.pairManager(project)} /> : null}
         {unpaired || (manager.other && links.view === null) ? <ErrorLine error={links.error} /> : null}
         {manager.other && links.view === null && links.error !== null ? (
-          <button type="button" class="dialog-button" disabled={links.busy} onClick={on.reloadLinks}>
+          <button type="button" class="dialog-button" disabled={links.busy} onClick={(event) => showWorking(event.currentTarget, on.reloadLinks)}>
             Try again
           </button>
         ) : null}

@@ -35,10 +35,11 @@ import { MenuButton, MenuRow } from '../shell/menu.js';
 import { bar, EditorState, nav, pageView, projectPage } from './settingsModel.js';
 import { HelpTip } from './helpTip.js';
 import { SideNav, SideNavEntry } from '../shell/sideNav.js';
+import { showWorking } from '../shell/working.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView, pageOf } from './settingsPage.js';
 
 /** The question Settings asks: before closing over unsaved changes, or before deleting a playbook. */
-type Ask = { kind: 'close' } | { kind: 'delete'; name: string; detail: string } | { kind: 'sign-out'; id: string; name: string; via: string } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'remove-project'; key: string; name: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'remove-plugin'; id: string; name: string; release: boolean };
+type Ask = { kind: 'close'; busy: boolean } | { kind: 'delete'; name: string; detail: string } | { kind: 'sign-out'; id: string; name: string; via: string; busy: boolean } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'remove-project'; key: string; name: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'remove-plugin'; id: string; name: string; release: boolean };
 
 /** What Settings shows besides the editor's state: whether it is open, which half a phone shows, and what the operator opened. */
 export interface View {
@@ -85,6 +86,7 @@ export interface View {
   build(): string | null;
 }
 
+/** What Settings' controls do; one that asks the server gives its promise, for the button pressed (`showWorking`). */
 export interface Handlers {
   navigate(page: string): void;
   back(): void;
@@ -95,12 +97,12 @@ export interface Handlers {
   /** Keeps what was typed for a plugin's `secret` field, or removes it with null, at once, outside the draft; answers why not, or null. */
   secret(field: Field, value: string | null): Promise<string | null>;
   toggleSection(key: string): void;
-  button(button: PageButton): void;
+  button(button: PageButton): Promise<unknown> | void;
   addSource(kind: string): void;
   editName(part: NamePart, text: string): void;
-  save(): void;
+  save(): Promise<unknown> | void;
   discard(): void;
-  answer(choice: 'save' | 'discard' | 'keep' | 'delete' | 'rename' | 'remove-project' | 'remove-plugin' | 'sign-out'): void;
+  answer(choice: 'save' | 'discard' | 'keep' | 'delete' | 'rename' | 'remove-project' | 'remove-plugin' | 'sign-out'): Promise<unknown> | void;
   /** The new key typed in Rename key's dialog. */
   renameTyped(text: string): void;
   /** Settings' project picker: Settings edits this project. */
@@ -108,10 +110,10 @@ export interface Handlers {
   editCell(name: string, path: string, checked: boolean): void;
   /** A `repos` entry's name or folder as typed. */
   editRepo(index: number, key: 'name' | 'folder' | 'base', text: string): void;
-  pair(): void;
+  pair(): Promise<unknown> | void;
   /** Closes the pairing dialog. */
   closePairing(): void;
-  signOut(id: string): void;
+  signOut(id: string): Promise<unknown> | void;
   /** Shows a device's name field, by its ID. */
   renameDevice(id: string): void;
   typeDeviceName(text: string): void;
@@ -123,29 +125,29 @@ export interface Handlers {
   /** Devices' Pair an environment…: shows its panel with a new link code, or hides it. */
   pairEnvironment(): void;
   /** A new link code in Pair an environment…'s panel, after the last expired. */
-  newLinkCode(): void;
+  newLinkCode(): Promise<unknown> | void;
   closePair(): void;
   typePair(field: 'address' | 'code', text: string): void;
   /** Pairs with the environment at the address typed in the panel, by the code typed. */
-  pairAt(): void;
+  pairAt(): Promise<unknown> | void;
   /** The code typed in a project's Managing environment row or Join row. */
   typeLinkCode(project: string, text: string): void;
   /** Pairs with the project's managing environment, at the address `managedBy` names, by the code typed. */
-  pairManager(project: string): void;
+  pairManager(project: string): Promise<unknown> | void;
   /** Pairs with a joinable project's managing environment by the code typed, then joins the project. */
-  pairAndJoin(project: string): void;
+  pairAndJoin(project: string): Promise<unknown> | void;
   cancelJoin(): void;
   /** Lists the pairings again, after a read that failed. */
-  reloadLinks(): void;
+  reloadLinks(): Promise<unknown> | void;
   /** Ends this environment's pairing with another, by its ID, on both sides. */
-  forgetEnvironment(environment: string): void;
+  forgetEnvironment(environment: string): Promise<unknown> | void;
   /** Lets the paired environment's sessions message sessions here, or stops them. */
   takeMessages(environment: string, on: boolean): void;
   /** Lets the paired environment's sessions start work items here, or stops them. */
   takeWork(environment: string, on: boolean): void;
   /** Makes a file a color scheme's background image, or removes it. */
   setBackground(scheme: BackgroundScheme, file: File): void;
-  removeBackground(scheme: BackgroundScheme): void;
+  removeBackground(scheme: BackgroundScheme): Promise<unknown> | void;
   /** Copies a bundled theme into the themes folder, from the select of `scheme`. */
   copyTheme(scheme: BackgroundScheme, id: string): void;
   /** Opens Import VS Code theme…. */
@@ -153,19 +155,19 @@ export interface Handlers {
   /** Asks before deleting a themes folder file, from the select of `scheme`. */
   removeTheme(scheme: BackgroundScheme, theme: ThemeView): void;
   /** A theme dialog's control. */
-  themeDialog(action: ThemeDialogAction): void;
+  themeDialog(action: ThemeDialogAction): Promise<unknown> | void;
   /** Add plugin folder…'s controls. */
-  pluginAdd(action: PluginAddAction): void;
+  pluginAdd(action: PluginAddAction): Promise<unknown> | void;
   /** Install from GitHub…'s controls. */
-  pluginInstall(action: PluginInstallAction): void;
+  pluginInstall(action: PluginInstallAction): Promise<unknown> | void;
   /** Settings › Plugins' tab or search. */
   pluginBrowse(change: Partial<EditorState['pluginBrowse']>): void;
   /** Add from GitHub…'s controls. */
-  pluginRepositoryAdd(action: PluginRepositoryAddAction): void;
+  pluginRepositoryAdd(action: PluginRepositoryAddAction): Promise<unknown> | void;
   /** A plugin's On switch, which sets `plugins.<id>.off` in the draft. */
   pluginOn(id: string, on: boolean): void;
   /** Detects every harness again, or only `harness`, and shows the result. */
-  checkHarnesses(harness?: string): void;
+  checkHarnesses(harness?: string): Promise<unknown> | void;
   /** Sets a Models shown switch in the draft, on a model (`models`) or a model provider (`providers`); null removes it. */
   setShown(harness: string, map: 'models' | 'providers', key: string, shown: 'shown' | 'hidden' | null): void;
   /** Sets each path in the draft, or removes it where undefined, as a Model and harness selector writes its keys together. */
@@ -250,7 +252,7 @@ function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers })
           <button type="button" class="dialog-button danger" data-tip="Drop every unsaved change" disabled={!shown.canDiscard} onClick={on.discard}>
             Discard
           </button>
-          <button type="button" class="dialog-button primary" data-tip="Save settings (Ctrl+S)" disabled={!shown.canSave} onClick={on.save}>
+          <button type="button" class="dialog-button primary" data-tip="Save settings (Ctrl+S)" disabled={!shown.canSave} onClick={(event) => showWorking(event.currentTarget, on.save)}>
             Save
           </button>
         </div>
@@ -613,7 +615,7 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
       {head.length === 0 ? null : (
         <div class="settings-buttons">
           {head.map((button) => (
-            <button type="button" class={`dialog-button${button.primary === true ? ' primary' : ''}`} data-tip={button.tip} disabled={button.disabled} data-command={button.command} onClick={() => on.button(button)}>
+            <button key={`${state.page} ${button.command}`} type="button" class={`dialog-button${button.primary === true ? ' primary' : ''}`} data-tip={button.tip} disabled={button.disabled} data-command={button.command} onClick={(event) => showWorking(event.currentTarget, () => on.button(button))}>
               {button.label}
             </button>
           ))}
@@ -636,7 +638,7 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
       {page.buttons.some((button) => button.danger === true) ? (
         <div class="settings-page-end">
           {page.buttons.filter((button) => button.danger === true).map((button) => (
-            <button type="button" class="dialog-button danger" data-tip={button.tip} disabled={button.disabled} data-command={button.command} onClick={() => on.button(button)}>
+            <button key={`${state.page} ${button.command}`} type="button" class="dialog-button danger" data-tip={button.tip} disabled={button.disabled} data-command={button.command} onClick={(event) => showWorking(event.currentTarget, () => on.button(button))}>
               {button.label}
             </button>
           ))}
@@ -804,7 +806,7 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
             <button type="button" class="dialog-button" data-dismiss onClick={() => on.answer('keep')}>
               Cancel
             </button>
-            <button type="button" class="dialog-button primary" data-action="rename-project-confirm" disabled={ask.busy || ask.to.trim() === ''} onClick={() => on.answer('rename')}>
+            <button type="button" class="dialog-button primary" data-action="rename-project-confirm" disabled={ask.busy || ask.to.trim() === ''} onClick={(event) => showWorking(event.currentTarget, () => on.answer('rename'))}>
               Rename
             </button>
           </>
@@ -828,7 +830,7 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
 
   if (ask.kind === 'sign-out') {
     return (
-      <Confirm title={`Sign out ${ask.name}?`} titleId="settings-ask-title" backdrop="settings-ask" go="Sign out" action="sign-out-confirm" danger onGo={() => on.answer('sign-out')} onKeep={() => on.answer('keep')}>
+      <Confirm title={`Sign out ${ask.name}?`} titleId="settings-ask-title" backdrop="settings-ask" go="Sign out" action="sign-out-confirm" danger busy={ask.busy} onGo={() => on.answer('sign-out')} onKeep={() => on.answer('keep')}>
         <p class="dialog-detail">
           Auto pairing is on, so its next page on {ask.via} pairs it here again. To keep it out, turn it off in {ask.via}'s Devices list.
         </p>
@@ -854,13 +856,13 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
       role="alertdialog"
       buttons={
         <>
-          <button type="button" class="dialog-button danger" onClick={() => on.answer('discard')}>
+          <button type="button" class="dialog-button danger" disabled={ask.busy} onClick={() => on.answer('discard')}>
             Discard
           </button>
-          <button type="button" class="dialog-button" data-dismiss onClick={() => on.answer('keep')}>
+          <button type="button" class="dialog-button" data-dismiss disabled={ask.busy} onClick={() => on.answer('keep')}>
             Keep editing
           </button>
-          <button type="button" class="dialog-button primary" onClick={() => on.answer('save')}>
+          <button type="button" class="dialog-button primary" disabled={ask.busy} onClick={(event) => showWorking(event.currentTarget, () => on.answer('save'))}>
             Save
           </button>
         </>

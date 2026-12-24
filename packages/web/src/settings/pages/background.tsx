@@ -6,6 +6,7 @@ import { declaredAt, getAt, type Field, type FieldView } from '../fields.js';
 import { Caption, Errors } from '../fieldRows.js';
 import type { EditorState } from '../settingsModel.js';
 import type { Handlers } from '../settingsView.js';
+import { showWorking } from '../../shell/working.js';
 
 /** A scheme's background image as Settings shows it: its version, null with none, whether an upload or removal is on its way, and why the last one failed. */
 export interface BackgroundSlot {
@@ -104,7 +105,7 @@ function BackgroundCard({ state, scheme, background, fields, on }: { state: Edit
             />
           </label>
           {background.image === null ? null : (
-            <button type="button" class="dialog-button danger" aria-label={`Remove the ${scheme} background image`} disabled={background.busy} onClick={() => on.removeBackground(scheme)}>
+            <button type="button" class="dialog-button danger" aria-label={`Remove the ${scheme} background image`} disabled={background.busy} onClick={(event) => showWorking(event.currentTarget, () => on.removeBackground(scheme))}>
               Remove
             </button>
           )}

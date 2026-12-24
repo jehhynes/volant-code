@@ -2,6 +2,7 @@
 // the action runs, both buttons wait and nothing closes it.
 import type { ComponentChildren, VNode } from 'preact';
 import { ModalFrame } from './modalFrame.js';
+import { showWorking } from '../shell/working.js';
 
 export interface ConfirmProps {
   title: string;
@@ -20,7 +21,7 @@ export interface ConfirmProps {
   keepAction?: string | undefined;
   /** The backdrop's class, as Settings' asks give theirs. */
   backdrop?: string | undefined;
-  onGo(): void;
+  onGo(): Promise<unknown> | void;
   onKeep(): void;
   children?: ComponentChildren;
 }
@@ -42,7 +43,7 @@ export function Confirm({ title, titleId, go, action, danger = false, busy = fal
           <button type="button" class="dialog-button" data-action={keepAction} data-dismiss disabled={busy} onClick={onKeep}>
             {keep}
           </button>
-          <button type="button" class={`dialog-button primary${danger ? ' danger' : ''}`} data-action={action} disabled={busy} onClick={onGo}>
+          <button type="button" class={`dialog-button primary${danger ? ' danger' : ''}`} data-action={action} disabled={busy} onClick={(event) => showWorking(event.currentTarget, onGo)}>
             {go}
           </button>
         </>

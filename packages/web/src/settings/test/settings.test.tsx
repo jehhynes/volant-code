@@ -7,6 +7,7 @@ import { type Answer, CHECK_DELAY_MS, settings } from '../settings.js';
 import { config, issue } from './settingsConfig.js';
 import { OUTSIDE_HOST_HELP } from '../pages/embeddedBrowser.js';
 import { COPIED_MS } from '../../shell/clipboard.js';
+import { expectWorking } from '../../test/working.js';
 
 /** Whether an SVG's dark squares are the modules of a QR code of `text`, at any error correction level and centered in any quiet zone. */
 const encodes = (svg: SVGElement, text: string): boolean => {
@@ -950,6 +951,88 @@ describe('Settings on the web page', () => {
     expect(field<HTMLInputElement>('sessions.artifactsFolder').value).toBe('');
     host.querySelector<HTMLButtonElement>('.settings-close')!.click();
     expect(pane.isOpen()).toBe(false);
+  });
+
+  describe('while an answer takes more than a second', () => {
+    /** Holds the answer to `name` until `answered`, which then checks no button still shows that it works. */
+    const hold = (name: string, answer: Answer) => {
+      let release!: (answer: Answer) => void;
+
+      answers[name] = () => new Promise<Answer>((done) => (release = done)) as never;
+      return async () => {
+        release(answer);
+        await settle();
+        expect(host.querySelector('button[aria-busy="true"]')).toBeNull();
+      };
+    };
+    const now = Date.now();
+    const relayed = { id: '0123abcd', label: 'Android · Chrome', host: 'laptop.tail.ts.net', login: 'alex@example.com', pageOrigin: 'https://desktop.tail.ts.net', via: 'desktop', createdAt: now, usedAt: now, current: false, name: null, enabled: true };
+
+    it('shows the button pressed as working: Pair a device, Check now and the bar\'s Save', async () => {
+      const update = { version: '1.2.0', latest: null, installed: null, checkedAt: null, error: null };
+
+      answers['page-settings-read'] = { status: 200, body: config({}, { environment: { id: 'e1', address: null, copiedFrom: null, os: 'Linux', update } }) };
+      await opened(true, 'devices');
+
+      let answered = hold('page-pair', { status: 409, body: { error: 'Remote access is off.' } });
+
+      await expectWorking(host, '.device-pair');
+      await answered();
+
+      await go('environment');
+      answered = hold('page-update-check', { status: 200, body: update });
+      await expectWorking(host, '[data-action="update-check"]');
+      await answered();
+
+      await go('sessions');
+      type('sessions.artifactsFolder', 'opus');
+      await settle(CHECK_DELAY_MS);
+      answered = hold('page-settings-save', { status: 409, body: { error: 'The disk is full.' } });
+      await expectWorking(host, '.settings-bar .primary');
+      await answered();
+    });
+
+    it('keeps the question of a sign-out open until it ended, taking nothing else meanwhile', async () => {
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, web: { autoPair: true } }) };
+      answers['page-devices'] = { status: 200, body: { devices: [relayed] } };
+      await opened(true, 'devices');
+      buttonIn('[data-key="device-0123abcd"]', 'Sign out').click();
+      await settle();
+
+      const answered = hold('page-device-revoke', { status: 200, body: { revoked: 1 } });
+
+      await expectWorking(host, '[data-action="sign-out-confirm"]');
+      host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle();
+      expect(buttonIn('.settings-ask', 'Cancel').disabled).toBe(true);
+      await answered();
+      expect(host.querySelector('.settings-ask')).toBeNull();
+    });
+
+    it('keeps the close question open while its Save runs, then closes Settings, or only the question where the save is refused', async () => {
+      const { pane } = await opened();
+      const save = '.settings-ask .dialog-button.primary';
+
+      type('sessions.artifactsFolder', 'opus');
+      await settle(CHECK_DELAY_MS);
+      host.querySelector<HTMLButtonElement>('.settings-close')!.click();
+      await settle();
+
+      let answered = hold('page-settings-save', { status: 409, body: { error: 'The disk is full.' } });
+
+      await expectWorking(host, save);
+      expect([...host.querySelectorAll<HTMLButtonElement>('.settings-ask button')].every((one) => one.disabled)).toBe(true);
+      await answered();
+      expect([host.querySelector('.settings-ask'), host.querySelector('.settings-bar .settings-error')?.textContent, pane.isOpen()]).toEqual([null, 'The disk is full.', true]);
+
+      host.querySelector<HTMLButtonElement>('.settings-close')!.click();
+      await settle();
+      answered = hold('page-settings-save', { status: 200, body: { saved: true, version: 'v2' } });
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node', artifactsFolder: 'opus' } }) };
+      await expectWorking(host, save);
+      await answered();
+      expect(pane.isOpen()).toBe(false);
+    });
   });
 
   it('stays open with an edit made while Save in the close question closes it', async () => {
@@ -2373,8 +2456,11 @@ describe('Settings on the web page', () => {
       expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ ...saved, plugins: { notes: { path: '~/volant-plugins/notes', off: true } } });
       expect(card('notes')?.querySelector('.plugin-card-off')?.textContent).toBe('Off');
 
-      answers['plugin-reload'] = { status: 200, body: { plugins: [{ ...notes, problem: 'its create failed: boom' }], problem: null } };
-      card('notes')!.querySelector<HTMLButtonElement>('.plugin-card-actions [data-command="reload-plugins"]')!.click();
+      let reloaded!: (answer: Answer) => void;
+
+      answers['plugin-reload'] = () => new Promise<Answer>((done) => (reloaded = done)) as never;
+      await expectWorking(host, '[data-plugin="notes"] .plugin-card-actions [data-command="reload-plugins"]');
+      reloaded({ status: 200, body: { plugins: [{ ...notes, problem: 'its create failed: boom' }], problem: null } });
       await settle();
       expect(named('plugin-reload')).toHaveLength(1);
       expect(card('notes')?.querySelector('.plugin-card-problem')?.textContent).toBe('Its create failed: boom');

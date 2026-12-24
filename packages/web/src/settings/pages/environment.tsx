@@ -8,6 +8,7 @@ import { CopyValue } from '../../dialogs/copyValue.js';
 import { MACHINE_ICON_CHOICES } from '../../connection/machineIcon.js';
 import type { Machine } from '../../connection/machineIcon.js';
 import { IconSelect } from '../../shell/iconGrid.js';
+import { showWorking } from '../../shell/working.js';
 import { Caption, ValueRow } from '../fieldRows.js';
 import { UPDATES_FIELDS } from '@volant/domain/settings/sections';
 import type { UpdateInfo } from '@volant/shared/routes/updateRoutes';
@@ -38,8 +39,8 @@ export function UpdatesBlock({ update, checking, on }: { update: UpdateInfo | un
 
   return (
     <ValueRow id="settings-version" label="Version" help="Check now asks the npm registry, also while Check for updates is off." value={`${version}${state}`} errors={error === null ? [] : [error]}>
-      <button type="button" class="dialog-button" data-action="update-check" disabled={checking} onClick={() => void on.checkUpdate()}>
-        {checking ? 'Checking…' : 'Check now'}
+      <button type="button" class="dialog-button" data-action="update-check" disabled={checking} onClick={(event) => showWorking(event.currentTarget, on.checkUpdate)}>
+        Check now
       </button>
       {latest === null ? null : (
         <button type="button" class="dialog-button primary" data-action="update-install" onClick={() => on.installUpdate(latest)}>

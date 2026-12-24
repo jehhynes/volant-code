@@ -1,9 +1,10 @@
 import type { ComponentChildren } from 'preact';
 import type { EnvironmentInstall, IndexPlugin, PluginInfo, PluginRelease, PluginUpdate, ReleaseInspection } from '@volant/shared/routes/settingsRoutes';
-import { ModalFrame } from '../../dialogs/modalFrame.js';
+import { ModalFrame, pressPrimary } from '../../dialogs/modalFrame.js';
 import { AppIcon } from '../../plugins/pluginApps.js';
 import { MenuButton, MenuRow } from '../../shell/menu.js';
 import { DelayedRead } from '../../shell/readDelay.js';
+import { showWorking } from '../../shell/working.js';
 import { tabKeys } from '../../tabs/strip.js';
 import { type Section, declaredField, getAt, isObject } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
@@ -312,7 +313,7 @@ function InstalledCard({ state, one, on }: { state: EditorState; one: PluginInfo
           {asked === null && more.length === 0 ? null : (
             <span class="plugin-card-actions">
               {asked === null ? null : (
-                <button type="button" class={asked.primary === true ? 'dialog-button primary' : 'dialog-button'} data-command={asked.command} data-tip={asked.tip} onClick={() => on.button(asked)}>
+                <button key={asked.command} type="button" class={asked.primary === true ? 'dialog-button primary' : 'dialog-button'} data-command={asked.command} data-tip={asked.tip} onClick={(event) => showWorking(event.currentTarget, () => on.button(asked))}>
                   {asked.label}
                 </button>
               )}
@@ -322,7 +323,7 @@ function InstalledCard({ state, one, on }: { state: EditorState; one: PluginInfo
                     more.map((action) => (
                       <>
                         {action.danger === true && more.length > 1 ? <div class="menu-separator" role="separator"></div> : null}
-                        <MenuRow action={action.command} icon={ACTION_ICONS[action.command]!} label={action.label} title={action.tip} onClick={() => (close(false), on.button(action))} />
+                        <MenuRow action={action.command} icon={ACTION_ICONS[action.command]!} label={action.label} title={action.tip} onClick={() => (close(false), void on.button(action))} />
                       </>
                     ))
                   }
@@ -371,7 +372,7 @@ function BrowseCard({ state, listing, on }: { state: EditorState; listing: Listi
         <LinkIcon href={listing.repository} icon="github" label="Repository" />
         {listing.latest === null ? null : <LinkIcon href={`${listing.repository}/releases/tag/${encodeURIComponent(listing.latest.tag)}`} icon="link-external" label={`Release ${listing.latest.tag}`} />}
         {listing.added ? (
-          <button type="button" class="icon plugin-card-link" aria-label="Remove from Browse" data-tip="Remove from Browse; an installed copy stays" data-command="remove-repository" onClick={() => on.button({ command: 'remove-repository', label: 'Remove from Browse', argument: listing.repo })}>
+          <button type="button" class="icon plugin-card-link" aria-label="Remove from Browse" data-tip="Remove from Browse; an installed copy stays" data-command="remove-repository" onClick={(event) => showWorking(event.currentTarget, () => on.button({ command: 'remove-repository', label: 'Remove from Browse', argument: listing.repo }))}>
             <span class="codicon codicon-close" aria-hidden="true"></span>
           </button>
         ) : null}
@@ -427,7 +428,7 @@ export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }
       ) : installed.length === 0 ? (
         <p class="settings-help">{`No installed plugin matches “${browse.search.trim()}”.`}</p>
       ) : (
-        <ul class="plugin-cards">{installed.map((one) => <InstalledCard state={state} one={one} on={on} />)}</ul>
+        <ul class="plugin-cards">{installed.map((one) => <InstalledCard key={one.id} state={state} one={one} on={on} />)}</ul>
       )
     ) : (
       <>
@@ -463,8 +464,8 @@ export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }
           <MenuButton as="span" anchor="menu-anchor plugin-more" look="icon" action="plugin-more" name="Plugin actions" title="Plugin actions" icon="ellipsis" menu="">
             {(close) => (
               <>
-                <MenuRow action="add-plugin" icon="folder-opened" label="Add plugin folder…" onClick={() => (close(false), on.button({ command: 'add-plugin', label: 'Add plugin folder…' }))} />
-                <MenuRow action="add-repository" icon="github" label="Add from GitHub…" onClick={() => (close(false), on.button({ command: 'add-repository', label: 'Add from GitHub…' }))} />
+                <MenuRow action="add-plugin" icon="folder-opened" label="Add plugin folder…" onClick={() => (close(false), void on.button({ command: 'add-plugin', label: 'Add plugin folder…' }))} />
+                <MenuRow action="add-repository" icon="github" label="Add from GitHub…" onClick={() => (close(false), void on.button({ command: 'add-repository', label: 'Add from GitHub…' }))} />
               </>
             )}
           </MenuButton>
@@ -580,8 +581,8 @@ export interface PluginAdd {
 export type PluginAddAction = { kind: 'close' } | { kind: 'folder'; text: string } | { kind: 'next' } | { kind: 'back' } | { kind: 'add' };
 
 /** Add plugin folder…'s two steps: the folder, then what it holds with the trust question, and Add. */
-export function PluginAddView({ dialog, on }: { dialog: PluginAdd; on: (action: PluginAddAction) => void }) {
-  const close = (): void => on({ kind: 'close' });
+export function PluginAddView({ dialog, on }: { dialog: PluginAdd; on: (action: PluginAddAction) => Promise<unknown> | void }) {
+  const close = (): void => void on({ kind: 'close' });
   const error =
     dialog.error === null ? null : (
       <p class="dialog-error" role="alert">
@@ -603,7 +604,7 @@ export function PluginAddView({ dialog, on }: { dialog: PluginAdd; on: (action: 
             <button type="button" class="dialog-button" data-dismiss disabled={dialog.busy} onClick={close}>
               Cancel
             </button>
-            <button type="button" class="dialog-button primary" data-action="plugin-add-next" disabled={dialog.busy || dialog.folder.trim() === ''} onClick={() => on({ kind: 'next' })}>
+            <button type="button" class="dialog-button primary" data-action="plugin-add-next" disabled={dialog.busy || dialog.folder.trim() === ''} onClick={(event) => showWorking(event.currentTarget, () => on({ kind: 'next' }))}>
               Next
             </button>
           </>
@@ -623,7 +624,7 @@ export function PluginAddView({ dialog, on }: { dialog: PluginAdd; on: (action: 
             spellcheck={false}
             disabled={dialog.busy}
             onInput={(event) => on({ kind: 'folder', text: event.currentTarget.value })}
-            onKeyDown={(event) => event.key === 'Enter' && on({ kind: 'next' })}
+            onKeyDown={(event) => event.key === 'Enter' && pressPrimary(event.currentTarget)}
           />
           <p class="settings-help">The folder on this computer that holds its volant-plugin.json. Nothing in it runs until you save.</p>
           {error}
@@ -648,7 +649,7 @@ export function PluginAddView({ dialog, on }: { dialog: PluginAdd; on: (action: 
           <button type="button" class="dialog-button" data-dismiss disabled={dialog.busy} onClick={() => on({ kind: 'back' })}>
             Back
           </button>
-          <button type="button" class="dialog-button primary" data-action="plugin-add-confirm" disabled={dialog.busy} onClick={() => on({ kind: 'add' })}>
+          <button type="button" class="dialog-button primary" data-action="plugin-add-confirm" disabled={dialog.busy} onClick={(event) => showWorking(event.currentTarget, () => on({ kind: 'add' }))}>
             Add
           </button>
         </>
@@ -707,8 +708,8 @@ export type PluginInstallAction =
   | { kind: 'install' };
 
 /** Install from GitHub…'s steps: the repository, the confirm of what the staged release holds, and the outcome, with Retry where it failed. */
-export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (action: PluginInstallAction) => void }) {
-  const close = (): void => on({ kind: 'close' });
+export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (action: PluginInstallAction) => Promise<unknown> | void }) {
+  const close = (): void => void on({ kind: 'close' });
   const error =
     dialog.error === null ? null : (
       <p class="dialog-error" role="alert">
@@ -736,7 +737,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
               <button type="button" class="dialog-button" data-dismiss disabled={dialog.busy} onClick={close}>
                 Close
               </button>
-              <button type="button" class="dialog-button primary" data-action="plugin-install-retry" disabled={dialog.busy} onClick={() => on({ kind: 'next' })}>
+              <button type="button" class="dialog-button primary" data-action="plugin-install-retry" disabled={dialog.busy} onClick={(event) => showWorking(event.currentTarget, () => on({ kind: 'next' }))}>
                 Retry
               </button>
             </>
@@ -774,7 +775,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
             <button type="button" class="dialog-button" data-dismiss disabled={dialog.busy} onClick={close}>
               Cancel
             </button>
-            <button type="button" class="dialog-button primary" data-action="plugin-install-next" disabled={dialog.busy || dialog.repository.trim() === ''} onClick={() => on({ kind: 'next' })}>
+            <button type="button" class="dialog-button primary" data-action="plugin-install-next" disabled={dialog.busy || dialog.repository.trim() === ''} onClick={(event) => showWorking(event.currentTarget, () => on({ kind: 'next' }))}>
               Next
             </button>
           </>
@@ -794,7 +795,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
             spellcheck={false}
             disabled={dialog.busy || (dialog.mode === 'install' && dialog.tag !== null)}
             onInput={(event) => on({ kind: 'repository', text: event.currentTarget.value })}
-            onKeyDown={(event) => event.key === 'Enter' && on({ kind: 'next' })}
+            onKeyDown={(event) => event.key === 'Enter' && pressPrimary(event.currentTarget)}
           />
           {dialog.mode === 'pin' ? (
             <>
@@ -811,7 +812,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
                 spellcheck={false}
                 disabled={dialog.busy}
                 onInput={(event) => on({ kind: 'tag', text: event.currentTarget.value })}
-                onKeyDown={(event) => event.key === 'Enter' && on({ kind: 'next' })}
+                onKeyDown={(event) => event.key === 'Enter' && pressPrimary(event.currentTarget)}
               />
             </>
           ) : null}
@@ -845,7 +846,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
           <button type="button" class="dialog-button" data-dismiss disabled={dialog.busy} onClick={() => on({ kind: 'back' })}>
             Back
           </button>
-          <button type="button" class="dialog-button primary" data-action="plugin-install-confirm" disabled={dialog.busy} onClick={() => on({ kind: 'install' })}>
+          <button type="button" class="dialog-button primary" data-action="plugin-install-confirm" disabled={dialog.busy} onClick={(event) => showWorking(event.currentTarget, () => on({ kind: 'install' }))}>
             {dialog.mode === 'pin' ? 'Set release pin' : 'Install and turn on'}
           </button>
         </>
@@ -962,8 +963,8 @@ export interface PluginRepositoryAdd {
 export type PluginRepositoryAddAction = { kind: 'close' } | { kind: 'repository'; text: string } | { kind: 'add' };
 
 /** Add from GitHub…'s dialog: the repository, then Add, which adds it to Browse and installs nothing. */
-export function PluginRepositoryAddView({ dialog, on }: { dialog: PluginRepositoryAdd; on: (action: PluginRepositoryAddAction) => void }) {
-  const close = (): void => on({ kind: 'close' });
+export function PluginRepositoryAddView({ dialog, on }: { dialog: PluginRepositoryAdd; on: (action: PluginRepositoryAddAction) => Promise<unknown> | void }) {
+  const close = (): void => void on({ kind: 'close' });
 
   return (
     <ModalFrame
@@ -978,7 +979,7 @@ export function PluginRepositoryAddView({ dialog, on }: { dialog: PluginReposito
           <button type="button" class="dialog-button" data-dismiss disabled={dialog.busy} onClick={close}>
             Cancel
           </button>
-          <button type="button" class="dialog-button primary" data-action="plugin-repository-add" disabled={dialog.busy || dialog.repository.trim() === ''} onClick={() => on({ kind: 'add' })}>
+          <button type="button" class="dialog-button primary" data-action="plugin-repository-add" disabled={dialog.busy || dialog.repository.trim() === ''} onClick={(event) => showWorking(event.currentTarget, () => on({ kind: 'add' }))}>
             Add
           </button>
         </>
@@ -998,7 +999,7 @@ export function PluginRepositoryAddView({ dialog, on }: { dialog: PluginReposito
           spellcheck={false}
           disabled={dialog.busy}
           onInput={(event) => on({ kind: 'repository', text: event.currentTarget.value })}
-          onKeyDown={(event) => event.key === 'Enter' && on({ kind: 'add' })}
+          onKeyDown={(event) => event.key === 'Enter' && pressPrimary(event.currentTarget)}
         />
         <p class="settings-help">{dialog.busy ? 'Checking the repository…' : 'Browse lists it beside the plugin index, for every environment that shares settings.json and whose gh can read it. Nothing is installed.'}</p>
         {dialog.error === null ? null : (

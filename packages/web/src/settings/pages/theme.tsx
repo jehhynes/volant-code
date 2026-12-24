@@ -3,8 +3,9 @@ import type { ThemeView, VsCodeThemeView } from '@volant/shared/routes/themeRout
 import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import { Confirm } from '../../dialogs/confirm.js';
-import { ModalFrame } from '../../dialogs/modalFrame.js';
+import { ModalFrame, pressPrimary } from '../../dialogs/modalFrame.js';
 import { MenuButton, MenuRow } from '../../shell/menu.js';
+import { showWorking } from '../../shell/working.js';
 import { declaredAt, getAt, type Field, type FieldView } from '../fields.js';
 import { Caption, Errors, FieldRow } from '../fieldRows.js';
 import type { EditorState } from '../settingsModel.js';
@@ -84,7 +85,7 @@ function FoundThemes({ dialog, on }: { dialog: ThemeImport; on: (action: ThemeDi
                 {GROUP_LABELS[group]}
               </div>
               {rows.map((theme) => (
-                <button type="button" role="option" class="settings-theme-found-row" aria-selected={theme.path === dialog.picked} disabled={dialog.busy} data-tip={theme.path} onClick={() => on({ kind: 'pick', path: theme.path })} onDblClick={() => on({ kind: 'import' })}>
+                <button type="button" role="option" class="settings-theme-found-row" aria-selected={theme.path === dialog.picked} disabled={dialog.busy} data-tip={theme.path} onClick={() => on({ kind: 'pick', path: theme.path })} onDblClick={(event) => pressPrimary(event.currentTarget)}>
                   <span class="settings-theme-found-label">{theme.label}</span>
                   <span class="settings-theme-found-meta">
                     {[theme.scheme === 'light' ? 'light' : '', theme.extension, products.length > 1 ? theme.product : ''].filter((part) => part !== '').join(' · ')}
@@ -136,8 +137,8 @@ function Imported({ result }: { result: NonNullable<ThemeImport['result']> }) {
 }
 
 /** Import VS Code theme… and Remove…'s question, over Settings. */
-export function ThemeDialogView({ dialog, on }: { dialog: ThemeDialog; on: (action: ThemeDialogAction) => void }) {
-  const close = (): void => on({ kind: 'close' });
+export function ThemeDialogView({ dialog, on }: { dialog: ThemeDialog; on: (action: ThemeDialogAction) => Promise<unknown> | void }) {
+  const close = (): void => void on({ kind: 'close' });
 
   if (dialog.kind === 'remove') {
     return (
@@ -189,13 +190,13 @@ export function ThemeDialogView({ dialog, on }: { dialog: ThemeDialog; on: (acti
       escape={close}
       backdrop="settings-ask"
       wide="settings-theme-import"
-      submit={() => on({ kind: 'import' })}
+      submit={() => document.querySelector<HTMLButtonElement>('[data-action="theme-import-go"]')?.click()}
       buttons={
         <>
           <button type="button" class="dialog-button" data-dismiss disabled={dialog.busy} onClick={close}>
             Cancel
           </button>
-          <button type="button" class={`dialog-button primary${dialog.replace ? ' danger' : ''}`} data-action="theme-import-go" disabled={dialog.busy || !ready} onClick={() => on({ kind: 'import' })}>
+          <button type="button" class={`dialog-button primary${dialog.replace ? ' danger' : ''}`} data-action="theme-import-go" disabled={dialog.busy || !ready} onClick={(event) => showWorking(event.currentTarget, () => on({ kind: 'import' }))}>
             {dialog.replace ? 'Replace' : 'Import'}
           </button>
         </>
@@ -222,7 +223,7 @@ export function ThemeDialogView({ dialog, on }: { dialog: ThemeDialog; on: (acti
             autocomplete="off"
             spellcheck={false}
             onInput={(event) => on({ kind: 'path', text: event.currentTarget.value })}
-            onKeyDown={(event) => event.key === 'Enter' && on({ kind: 'import' })}
+            onKeyDown={(event) => event.key === 'Enter' && pressPrimary(event.currentTarget)}
           />
           <p class="settings-help">A color theme's .json on this environment's computer. Themes it includes are read from beside it.</p>
         </div>

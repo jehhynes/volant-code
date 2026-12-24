@@ -30,6 +30,11 @@ export interface ModalFrameProps {
 }
 
 /** A dialog's frame: the title bar with its X where asked, the body, the footer, and a backdrop a press on which dismisses it. */
+/** Presses the primary button of the dialog that holds `from`, as Enter in its field does; a disabled one takes no press. */
+export function pressPrimary(from: Element): void {
+  from.closest('.dialog')?.querySelector<HTMLButtonElement>('.dialog-foot .primary')?.click();
+}
+
 export function ModalFrame({ title, subtitle, titleId, dismiss, buttons, close = false, wide, backdrop, role = 'dialog', focus, escape, submit, children }: ModalFrameProps) {
   const action = typeof dismiss === 'string' ? { 'data-action': dismiss } : {};
   const box = useRef<HTMLDivElement>(null);

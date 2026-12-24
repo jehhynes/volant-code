@@ -1314,8 +1314,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   };
 
   /** Pairs with the environment `manager` at `address` by the code typed for `key`, then runs `then`. */
-  const pairTyped = (key: string, address: string, manager: string, then?: () => void): void =>
-    void links(async () => {
+  const pairTyped = (key: string, address: string, manager: string, then?: () => void): Promise<void> =>
+    links(async () => {
       const paired = await call(deps.post, LINK_PAIR_AT, { address, code: (view.links.typed[key] ?? '').trim(), manager });
 
       if ('value' in paired) {
@@ -1327,7 +1327,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     });
 
   /** A page's header button: Create, or the remove of the page's own entry, which only changes the draft. */
-  const button = (pressed: PageButton): void => {
+  const button = (pressed: PageButton): Promise<void> | void => {
     const value = state?.value ?? null;
 
     if (value === null) {
@@ -1339,8 +1339,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         create();
         break;
       case 'delete':
-        void askDelete();
-        break;
+        return askDelete();
       case 'remove-schedule':
         // Its work items stay, and Discard restores it.
         change(setAt(value, `schedules.${pressed.argument!}`, undefined), generalPage(state!));
@@ -1416,8 +1415,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         break;
       }
       case 'remove-repository':
-        void removeRepository(pressed.argument!);
-        break;
+        return removeRepository(pressed.argument!);
       case 'set-release-pin':
         view.pluginInstall = { ...installDialog('pin', '', null), plugin: pressed.argument! };
         draw();
@@ -1439,12 +1437,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       case 'plugin-source': {
         const [id, source] = pressed.argument!.split(' ');
 
-        void pluginSource(id!, source === 'release' ? 'release' : 'development');
-        break;
+        return pluginSource(id!, source === 'release' ? 'release' : 'development');
       }
       case 'reload-plugins':
-        void reloadPlugins();
-        break;
+        return reloadPlugins();
       case 'remove-plugin': {
         const id = pressed.argument!;
         const plugin = state!.config.plugins?.find((one) => one.id === id);
@@ -1641,7 +1637,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (isDirty()) {
       pendingAfterClose = afterClose ?? null;
       askedFrom = document.activeElement instanceof HTMLElement && queryRoot.contains(document.activeElement) ? document.activeElement : homeControl();
-      view.ask = { kind: 'close' };
+      view.ask = { kind: 'close', busy: false };
       draw();
       host.querySelector<HTMLElement>('.settings-ask .dialog-button.primary')?.focus();
       return false;
@@ -1778,12 +1774,12 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     addSource,
     editName,
     // Save keeps the page; Settings closes only by leaving it.
-    save: () => void save(),
+    save,
     discard,
     editCell,
     editRepo,
     setBackground: (scheme, file) => void changeBackground(scheme, () => deps.background?.set(scheme, file) ?? Promise.resolve(null)),
-    checkHarnesses: (harness) => void harnessStatus('all', harness),
+    checkHarnesses: (harness) => harnessStatus('all', harness),
     // Model IDs hold dots, so the whole map is one value at its path.
     editPlaybookChoice: (choice) => {
       const current = state;
@@ -1852,7 +1848,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         draw();
       });
     },
-    removeBackground: (scheme) => void changeBackground(scheme, () => deps.background?.remove(scheme) ?? Promise.resolve(null)),
+    removeBackground: (scheme) => changeBackground(scheme, () => deps.background?.remove(scheme) ?? Promise.resolve(null)),
     importTheme: () => {
       const dialog: ThemeImport = { kind: 'import', tab: 'vscode', found: null, search: '', picked: null, path: '', busy: false, error: null, replace: false, result: null };
 
@@ -1872,11 +1868,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       view.themeDialog = { kind: 'remove', scheme, id: theme.id, label: theme.label, path: theme.path ?? theme.id, busy: false, error: null };
       draw();
     },
-    themeDialog: (action) => void themeDialog(action),
-    pluginAdd: (action) => void pluginAdd(action),
-    pluginInstall: (action) => void pluginInstall(action),
+    themeDialog,
+    pluginAdd,
+    pluginInstall,
     pluginBrowse,
-    pluginRepositoryAdd: (action) => void pluginRepositoryAdd(action),
+    pluginRepositoryAdd,
     secret: pluginSecret,
     pluginOn: (id, on) => {
       const value = state?.value ?? null;
@@ -1895,7 +1891,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         draw();
       });
     },
-    pair: () => void devices({ pair: true }),
+    pair: () => devices({ pair: true }),
     closePairing: () => {
       view.remote.pairing = null;
       draw();
@@ -1910,7 +1906,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       view.links.panel = { code: null, codeError: null, address: '', typed: '' };
       void links(() => call(deps.post, LINK_CODE, {}), true);
     },
-    newLinkCode: () => void links(() => call(deps.post, LINK_CODE, {}), true),
+    newLinkCode: () => links(() => call(deps.post, LINK_CODE, {}), true),
     closePair: () => {
       view.links.panel = null;
       draw();
@@ -1927,7 +1923,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       if (panel === null) return;
 
-      void links(async () => {
+      return links(async () => {
         const paired = await call(deps.post, LINK_PAIR_AT, { address: panel.address.trim(), code: panel.typed.trim() });
 
         if ('value' in paired) {
@@ -1944,14 +1940,14 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     pairManager: (project) => {
       const manager = state === null ? null : managerOf(state, project);
 
-      if (manager?.address != null) pairTyped(project, manager.address, manager.id);
+      if (manager?.address != null) return pairTyped(project, manager.address, manager.id);
     },
     pairAndJoin: (key) => {
       const join = state?.catalog().find((one) => one.key === key);
 
       if (join?.managedBy.address === undefined) return;
 
-      pairTyped(key, join.managedBy.address, join.managedBy.id, () => {
+      return pairTyped(key, join.managedBy.address, join.managedBy.id, () => {
         view.links.joining = null;
         joinProject(key);
       });
@@ -1964,8 +1960,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       draw();
       focusLater(() => host.querySelector<HTMLButtonElement>(`.join-row[data-key="${key ?? ''}"] [data-action="join-project"]`));
     },
-    reloadLinks: () => void links(),
-    forgetEnvironment: (environment) => void links(() => call(deps.post, LINK_FORGET_ENVIRONMENT, { environment })),
+    reloadLinks: () => links(),
+    forgetEnvironment: (environment) => links(() => call(deps.post, LINK_FORGET_ENVIRONMENT, { environment })),
     takeMessages: (environment, on) => void links(() => call(deps.post, LINK_TAKE_MESSAGES, { environment, on })),
     takeWork: (environment, on) => void links(() => call(deps.post, LINK_TAKE_WORK, { environment, on })),
     // A relayed device pairs here again through its environment while auto pairing is on, so its sign-out asks first.
@@ -1973,13 +1969,13 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       const device = view.remote.devices?.find((one) => one.id === id);
 
       if (device?.via != null && state !== null && getAt(state.config.settings.value, 'web.autoPair') === true) {
-        view.ask = { kind: 'sign-out', id, name: deviceName(device), via: device.via };
+        view.ask = { kind: 'sign-out', id, name: deviceName(device), via: device.via, busy: false };
         draw();
         focusLater(() => host.querySelector<HTMLElement>('.settings-ask [data-dismiss]'));
         return;
       }
 
-      void devices({ act: () => call(deps.post, DEVICE_REVOKE, { id }), failed: 'The device was not signed out.' });
+      return devices({ act: () => call(deps.post, DEVICE_REVOKE, { id }), failed: 'The device was not signed out.' });
     },
     renameDevice: (id) => {
       const device = view.remote.devices?.find((one) => one.id === id);
@@ -2061,15 +2057,37 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         return;
       }
 
+      // Sign out, and Save before closing, keep their question open until they end.
+      if (asked?.kind === 'sign-out' || asked?.kind === 'close') {
+        if (asked.busy) return;
+
+        if (choice === 'sign-out' || choice === 'save') {
+          const waiting = { ...asked, busy: true };
+
+          view.ask = waiting;
+          draw();
+
+          const done = waiting.kind === 'close' ? await save() : await devices({ act: () => call(deps.post, DEVICE_REVOKE, { id: waiting.id }), failed: 'The device was not signed out.' });
+
+          if (view.ask !== waiting) return;
+
+          if (done === true) {
+            closeNow();
+            return;
+          }
+
+          // A save refused, or a change made while it ran, stays open as unsaved.
+          pendingAfterClose = null;
+          view.ask = null;
+          draw();
+          return;
+        }
+      }
+
       view.ask = null;
 
       if (asked?.kind === 'sign-out') {
-        if (choice === 'sign-out') {
-          void devices({ act: () => call(deps.post, DEVICE_REVOKE, { id: asked.id }), failed: 'The device was not signed out.' });
-        } else {
-          draw();
-        }
-
+        draw();
         return;
       }
 
@@ -2099,17 +2117,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         } else {
           draw();
           focusLater(() => queryRoot.querySelector<HTMLButtonElement>('.settings-page-end button'));
-        }
-
-        return;
-      }
-
-      if (choice === 'save') {
-        // A change made while the save ran stays open as unsaved.
-        if ((await save()) && view.open) {
-          closeNow();
-        } else {
-          pendingAfterClose = null;
         }
 
         return;

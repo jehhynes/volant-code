@@ -7,6 +7,7 @@ import type { Field, FieldView } from './fields.js';
 import { HelpTip } from './helpTip.js';
 import type { NewNameView } from './settingsPage.js';
 import type { Handlers, View } from './settingsView.js';
+import { showWorking } from '../shell/working.js';
 
 export const inputId = (path: string): string => `settings-field-${path.replace(/[^A-Za-z0-9_-]/g, '_')}`;
 
@@ -161,7 +162,7 @@ function SecretRow({ field, id, errors, on }: { field: Field; id: string; errors
         <button ref={keep} type="button" class="dialog-button" onClick={() => turn(true)}>
           Replace…
         </button>
-        <button type="button" class="dialog-button" disabled={busy} onClick={() => void send(null)}>
+        <button type="button" class="dialog-button" disabled={busy} onClick={(event) => showWorking(event.currentTarget, () => send(null))}>
           Remove
         </button>
       </ValueRow>
@@ -175,7 +176,7 @@ function SecretRow({ field, id, errors, on }: { field: Field; id: string; errors
         class="settings-input settings-value"
         onSubmit={(event) => {
           event.preventDefault();
-          if (text.trim() !== '' && !busy) void send(text);
+          if (text.trim() !== '' && !busy) showWorking(event.currentTarget.querySelector('.primary'), () => send(text));
         }}
       >
         <input ref={keep} type="password" id={id} class="settings-text" autocomplete="off" aria-describedby={field.help === '' ? undefined : `${id}-help`} placeholder={hintOf(field)} value={text} onInput={(event) => setText((event.currentTarget as HTMLInputElement).value)} />

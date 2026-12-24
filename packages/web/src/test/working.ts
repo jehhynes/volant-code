@@ -13,8 +13,13 @@ export async function expectWorking(root: ParentNode, selector: string): Promise
   const working = () => [...root.querySelectorAll('[aria-busy="true"]')].filter((one) => one.localName === 'button');
 
   await act(async () => button.click());
-  await rendered();
-  await act(async () => void (await vi.advanceTimersByTimeAsync(WORKING_MS - 1)));
+
+  // A frame, faked or not.
+  const drawn = rendered();
+
+  await vi.advanceTimersByTimeAsync(20);
+  await drawn;
+  await act(async () => void (await vi.advanceTimersByTimeAsync(WORKING_MS - 21)));
   expect([selector, working()]).toEqual([selector, []]);
   // The timer of a button drawn from its feature's own state starts a frame later.
   await act(async () => void (await vi.advanceTimersByTimeAsync(50)));

@@ -10,6 +10,7 @@ import { timeAt } from '@volant/shared/time';
 import { CopyValue } from '../../dialogs/copyValue.js';
 import { device } from '../../shell/deviceStorage.js';
 import { HarnessMark } from '../../shell/harnessIcons.js';
+import { showWorking } from '../../shell/working.js';
 import { FieldRow, inputId } from '../fieldRows.js';
 import { HarnessChoiceRow, FieldRows } from '../modelRow.js';
 import { type Field, type FieldView, type Section, type SectionView, declaredAt, declaredField, defaultHarness, getAt, harnessName, isObject } from '../fields.js';
@@ -190,7 +191,7 @@ function Checked({ state, harness, on }: { state: EditorState; harness?: string;
         class="dialog-button"
         data-tip={harness === undefined ? "Look for every harness's program again" : `Look for ${harnessName(state, harness)} again`}
         disabled={shown.busy}
-        onClick={() => on.checkHarnesses(harness)}
+        onClick={(event) => showWorking(event.currentTarget, () => on.checkHarnesses(harness))}
       >
         Refresh
       </button>

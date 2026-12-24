@@ -8,6 +8,7 @@ import { fixedPage } from '../settingsPage.js';
 import { CopyValue, PairCode } from '../../dialogs/copyValue.js';
 import { ModalFrame } from '../../dialogs/modalFrame.js';
 import type { Handlers } from '../settingsView.js';
+import { showWorking } from '../../shell/working.js';
 
 /** The Devices page: the paired devices, which Settings draws, then remote access. */
 function devicesFields(): Section[] {
@@ -153,7 +154,7 @@ export function PairDialog({ remote, on }: { remote: RemoteView; on: Handlers })
       close
       buttons={
         <>
-          <button type="button" class="dialog-button emphasis" data-tip="Show a new one-time link and code" disabled={remote.busy} onClick={on.pair}>
+          <button type="button" class="dialog-button emphasis" data-tip="Show a new one-time link and code" disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, on.pair)}>
             New code
           </button>
           <button type="button" class="dialog-button primary" data-dismiss onClick={on.closePairing}>
@@ -224,7 +225,7 @@ export function DevicesBlock({ remote, relays = false, on }: { remote: RemoteVie
                     Rename
                   </button>
                 )}
-                <button type="button" class="dialog-button danger" data-tip="Sign this device out of Volant Code" disabled={remote.busy} onClick={() => on.signOut(one.id)}>
+                <button type="button" class="dialog-button danger" data-tip="Sign this device out of Volant Code" disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, () => on.signOut(one.id))}>
                   Sign out
                 </button>
               </span>
@@ -232,7 +233,7 @@ export function DevicesBlock({ remote, relays = false, on }: { remote: RemoteVie
           ))}
         </ul>
       )}
-      <button type="button" class="dialog-button emphasis device-pair" data-tip="Show a one-time link and code to sign in a browser or phone to this server." disabled={remote.busy} onClick={on.pair}>
+      <button type="button" class="dialog-button emphasis device-pair" data-tip="Show a one-time link and code to sign in a browser or phone to this server." disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, on.pair)}>
         Pair a device…
       </button>
       {remote.error === null || remote.pairing !== null ? null : (

@@ -1,6 +1,7 @@
 import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
 import { APP_SHORTCUT } from '@volant/shared/routes/pageRoutes';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { showWorking } from '../shell/working.js';
 
 /** Asks the extension to save Volant Code's icon in Downloads: the ICO a Windows shortcut takes, or the PNG a Linux launcher takes. */
 export async function shortcutIcon(format: 'ico' | 'png' = 'ico'): Promise<{ icon?: string; error?: string } | null> {
@@ -59,7 +60,7 @@ export function AppShortcut({ prepare = shortcutIcon, save = (url: string) => {
         ? <ol class="settings-help extension-steps"><li>Extract the zip and move volant.desktop to ~/.local/share/applications.</li><li>Keep the Volant Code icon folder in Downloads.</li><li>Open Volant Code from your apps and pin it to the dock.</li></ol>
         : <ol class="settings-help extension-steps"><li>Extract the zip and move Volant Code.lnk to your desktop.</li><li>Right-click the shortcut, choose Properties, select Unblock and choose OK, so it shows the Volant Code icon.</li><li>Keep the Volant Code icon folder in Downloads.</li><li>Pin the Volant Code shortcut to your taskbar.</li></ol>}
       <div class="settings-browser-actions">
-        <button type="button" class="dialog-button primary" disabled={!valid || busy} onClick={() => void download()}>{busy ? 'Preparing…' : 'Download shortcut'}</button>
+        <button type="button" class="dialog-button primary" disabled={!valid || busy} onClick={(event) => showWorking(event.currentTarget, download)}>Download shortcut</button>
       </div>
       {saved ? <p class="settings-help" role="status">Shortcut download started. Keep the icon in Downloads when moving or pinning the shortcut.</p> : null}
     </div>
