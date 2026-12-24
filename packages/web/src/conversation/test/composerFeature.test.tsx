@@ -13,7 +13,7 @@ import { toast } from '../../shell/toast.js';
 import { quietVoice } from '../pageVoice.js';
 import { FAKE_PAUSED, FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import { message, HARNESSES, scope, sendAnswer, session } from '../../test/pageFixtures.js';
-import { composerFeature, SENT_NOTE_MS } from '../composerFeature.js';
+import { composerFeature, HOLD_WAITS, SENT_NOTE_MS } from '../composerFeature.js';
 import { HIDDEN_STOP, SEND_CHANGED, SESSION_STOP } from '../dictation.js';
 import { draftOf, keepKindDraft, keepOpenKind } from '../drafts.js';
 import type { DraftKindSpec, DraftOutcome } from '../kindDrafts.js';
@@ -238,7 +238,7 @@ afterEach(() => {
 });
 
 describe('the composer', () => {
-  it('sends what was typed on Enter to the session shown, read-only until the server answers, then empties the box and drops its draft', async () => {
+  it('sends what was typed on Enter to the session shown, empties the box at once with Send off until the server answers, and drops its draft once taken', async () => {
     const { box, type, send, pending, host, close } = start();
 
     expect(send().disabled).toBe(true);
@@ -254,15 +254,13 @@ describe('the composer', () => {
     expect(pending).toHaveLength(0);
     box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
     expect(pending.map((one) => one.body)).toMatchObject([{ scopeGen: 3, opId: 'op-1', sessionId: 's', launch: 'L', text: 'fix the bug' }]);
-    expect(box.readOnly).toBe(true);
-    expect(host.classList.contains('sending')).toBe(true);
-    expect(send().disabled).toBe(true);
+    expect([box.value, box.readOnly, host.classList.contains('sending'), send().disabled]).toEqual(['', false, false, true]);
+    // A reload before the answer finds the message again.
+    expect(JSON.parse(localStorage.getItem('volant.drafts')!)).toEqual({ 1: 'fix the bug' });
 
     pending[0]!.answer({ message: message('m1', 1, { text: 'fix the bug' }) });
     await flush();
     expect(box.value).toBe('');
-    expect(box.readOnly).toBe(false);
-    expect(host.classList.contains('sending')).toBe(false);
     expect(localStorage.getItem('volant.drafts')).toBe('{}');
     close();
   });
@@ -292,7 +290,9 @@ describe('the composer', () => {
     await flush();
     // One operation: the message carries the choice, which the server applies before typing it.
     expect(sends()).toEqual([expect.objectContaining({ sessionId: 's', launch: 'L', text: 'Push it.', choice: { permissionMode: 'acceptEdits' } })]);
-    expect(box.readOnly).toBe(true);
+    expect([box.value, box.readOnly]).toEqual(['', false]);
+    // Undo comes too late.
+    expect(host.querySelector<HTMLButtonElement>('[data-action="held-undo"]')!.disabled).toBe(true);
     pending[0]!.answer({ message: message('m1', 1, { text: 'Push it.' }) });
     await flush();
     // The session relaunches on the change: the operation stays until the page shows its message delivered.
@@ -354,7 +354,7 @@ describe('the composer', () => {
     expect(sends()[2]!.opId).not.toBe(sends()[0]!.opId);
   });
 
-  it("gives a recovered Send's message back below the edited box on a definite refusal, by its answer or by a not-sent event before it", async () => {
+  it("gives a recovered Send's message back above the edited box on a definite refusal, by its answer or by a not-sent event before it", async () => {
     const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null };
     const modes = { current: 'auto', choices: ['acceptEdits', 'auto'], restart: false, refusal: null };
     const { pending, send, type, box, sends, composer, error } = start(
@@ -386,7 +386,7 @@ describe('the composer', () => {
     await recover('Push it.', 'Something else.');
     pending.at(-1)!.fail(409, 'Claude refused the mode.');
     await flush();
-    expect([box.value, error()]).toEqual(['Something else.\n\nPush it.', 'Claude refused the mode.']);
+    expect([box.value, error()]).toEqual(['Push it.\n\nSomething else.', 'Claude refused the mode.']);
 
     // Refused by a not-sent event that came before its answer.
     type('');
@@ -394,7 +394,7 @@ describe('the composer', () => {
     composer.notSent(message('m5', 5, { workItemId: 1, delivery: 'not-sent', error: 'The session ended.', text: 'Ship it.' }), 'The session ended.', false);
     pending.at(-1)!.answer({ message: message('m5', 5, { text: 'Ship it.' }) });
     await flush();
-    expect([box.value, error()]).toEqual(['Other words.\n\nShip it.', 'The session ended.']);
+    expect([box.value, error()]).toEqual(['Ship it.\n\nOther words.', 'The session ended.']);
   });
 
   it("keeps a refused message once in the draft of a work item left before the refusal came", async () => {
@@ -1182,7 +1182,7 @@ describe("the composer's sends", () => {
     expect([first.aborted, mic()!.getAttribute('aria-pressed'), live().hidden]).toEqual([true, 'false', true]);
     // Words heard after Send are not part of it.
     first.hear(['fix the', true], ['login page', true]);
-    expect(box.value).toBe('Please fix the login');
+    expect(box.value).toBe('');
     pending.shift()!.answer(sendAnswer('m1'));
     await flush();
     expect(box.value).toBe('');
@@ -1292,6 +1292,233 @@ describe("the composer's sends", () => {
     document.body.dispatchEvent(dropped);
     expect(showHome).not.toHaveBeenCalled();
     close();
+  });
+});
+
+describe('the box while a message is on its way', () => {
+  /** Chooses a permission mode in the chip, which the next message carries. */
+  const withChoice = async () => {
+    const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null };
+    const page = start(
+      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto'], restart: false, refusal: null } }) },
+      { hold: /^send$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
+    );
+
+    for (const selector of ['[data-action="model-picker"]', '[data-action="permission-menu"]', '[data-action="permission-mode"][data-mode="acceptEdits"]', '[data-action="model-picker"]']) {
+      act(() => document.querySelector<HTMLElement>(selector)!.click());
+      await flush();
+    }
+
+    return page;
+  };
+  const drafts = () => JSON.parse(localStorage.getItem('volant.drafts') ?? '{}') as Record<string, string>;
+
+  it('keeps what is typed, quoted and dictated meanwhile, and sends nothing more until the answer', async () => {
+    FakeDictation.on = true;
+
+    const { box, typeIn, key, sends, pending, composer, mic, send } = start();
+
+    typeIn('first');
+    key('Enter');
+    typeIn('second');
+    composer.quote('> a line');
+    mic()!.click();
+    FakeDictation.last!.hear(['and this', true]);
+    expect(box.value).toBe('second\n\n> a line and this');
+    key('Enter');
+    await flush();
+    expect([sends().length, send().disabled, FakeDictation.last!.aborted]).toEqual([1, true, false]);
+    pending.shift()!.answer(sendAnswer('m1'));
+    await flush();
+    expect([box.value, send().disabled, drafts()]).toEqual(['second\n\n> a line and this', false, { 1: 'second\n\n> a line and this' }]);
+    key('Enter');
+    await flush();
+    expect(sends()[1]).toMatchObject({ text: 'second\n\n> a line and this', dictated: true });
+  });
+
+  it.each([[409, 'The session ended.', 'The session ended.'], [503, 'Gone.', 'The server did not answer, so your message may have gone. Gone.']])('puts a message answered %i back above what was typed since, with why', async (status, error, said) => {
+    const page = start();
+
+    page.typeIn('first');
+    page.key('Enter');
+    page.typeIn('second');
+    page.pending.shift()!.fail(status, error);
+    await flush();
+    expect([page.box.value, page.error(), drafts()]).toEqual(['first\n\nsecond', said, { 1: 'first\n\nsecond' }]);
+  });
+
+  it('tells a new text from the one sent, though they are equal', async () => {
+    const { box, typeIn, key, pending, page } = start();
+
+    typeIn('again');
+    key('Enter');
+    typeIn('again');
+    page.show({ scope: { ...scope, workItemId: 2, scopeGen: 4 }, session: session({ id: 's2' }) });
+    pending.shift()!.answer(sendAnswer('m1'));
+    await flush();
+    page.show({ scope: { ...scope, scopeGen: 5 }, session: session() });
+    expect(box.value).toBe('again');
+  });
+
+  it('shows an empty box on coming back before the answer, and gives the message back wherever the page is', async () => {
+    const { box, typeIn, key, pending, page, composer } = start();
+    const leave = () => page.show({ scope: { ...scope, workItemId: 2, scopeGen: 4 }, session: session({ id: 's2' }) });
+    const back = () => page.show({ scope: { ...scope, scopeGen: 5 }, session: session() });
+
+    typeIn('first');
+    key('Enter');
+    leave();
+    back();
+    expect(box.value).toBe('');
+    leave();
+    // A message given back meanwhile joins the reply, not the message on its way.
+    composer.giveBack('1', 'spoken', 'Why.', true);
+    pending.shift()!.fail(409, 'The session ended.');
+    await flush();
+    back();
+    expect(box.value).toBe('first\n\nspoken');
+  });
+
+  it('keeps the message for a reload though New session opens, until something new takes its place', async () => {
+    FakeDictation.on = true;
+
+    const first = start();
+
+    first.mic()!.click();
+    FakeDictation.last!.hear(['spoken', true]);
+    first.key('Enter');
+    first.composer.newSession();
+    first.close();
+
+    const second = start();
+
+    // The draft open at the reload shows again; leaving it brings the reply back.
+    second.choose();
+    expect(second.box.value).toBe('spoken');
+    second.key('Enter');
+    await flush();
+    expect(second.sends().at(-1)).toMatchObject({ text: 'spoken', dictated: true });
+    second.typeIn('typed');
+    second.close();
+
+    const third = start();
+
+    expect(third.box.value).toBe('typed');
+    third.key('Enter');
+    await flush();
+    expect(third.sends().at(-1)).not.toHaveProperty('dictated');
+  });
+
+  it('sends files with their message, leaves the limit to the next one, and brings them back when it is not sent', async () => {
+    const { fetch, waiting } = heldFetch();
+    const first = start({}, { fetch });
+    const attach = async (page: typeof first, names: string[]) => {
+      const event = new Event('drop', { bubbles: true, cancelable: true });
+
+      Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'], files: names.map((name) => new File(['d'], name)) } });
+      document.body.dispatchEvent(event);
+      for (const [index, one] of waiting.splice(0).entries()) one.answer(200, { path: `/up/${names[index]}`, image: false });
+      await flush();
+    };
+    const names = (page: typeof first) => [...page.host.querySelectorAll('.attachment-name')].map((one) => one.textContent);
+
+    await attach(first, ['a.txt']);
+    first.typeIn('first');
+    first.key('Enter');
+    await flush();
+    expect([names(first), drafts()]).toEqual([[], { 1: 'first @/up/a.txt' }]);
+    const next = Array.from({ length: 9 }, (_, index) => `n${index}.txt`);
+
+    await attach(first, next);
+    expect(names(first)).toEqual(next);
+    // The new files alone replace the message kept for a reload.
+    expect(drafts()).toEqual({});
+    first.pending.shift()!.fail(409, 'The session ended.');
+    await flush();
+    expect([first.box.value, names(first), first.error()]).toEqual(['first', ['a.txt', ...next], 'The session ended.']);
+  });
+
+  it('keeps an open completion list across the answer, and sends a refused command as a command again', async () => {
+    const { typeIn, key, pending, sends, menu } = start({}, { hold: /^(send|commands)$/ });
+    const answer = async (route: string, value: unknown) => {
+      pending.splice(pending.findIndex((one) => one.route === route), 1)[0]!.answer(value);
+      await flush();
+    };
+    const commands = { commands: [{ name: 'compact', description: '' }] };
+
+    typeIn('/com');
+    await answer('commands', commands);
+    key('Enter');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: '/compact ', command: true });
+    pending.shift()!.fail(409, 'Busy.');
+    await flush();
+    key('Enter');
+    await flush();
+    expect(sends()).toHaveLength(2);
+    expect(sends().at(-1)).toMatchObject({ command: true });
+    typeIn('/co');
+    await answer('send', sendAnswer('m2'));
+    await answer('commands', commands);
+    expect(menu().hidden).toBe(false);
+  });
+
+  it('keeps a change with no answer to send again as itself, unless something new was written, which takes the message above it', async () => {
+    const alone = await withChoice();
+
+    alone.typeIn('Push it.');
+    alone.key('Enter');
+    alone.pending.shift()!.fail(503, 'Gone.');
+    await flush();
+    expect([alone.box.value, alone.send().dataset['tip']]).toEqual(['Push it.', 'Send again']);
+    alone.key('Enter');
+    await flush();
+    expect(alone.sends()[1]).toEqual(alone.sends()[0]);
+    expect(alone.box.value).toBe('');
+    alone.close();
+    localStorage.clear();
+
+    const written = await withChoice();
+
+    written.typeIn('Push it.');
+    written.key('Enter');
+    written.typeIn('Then this.');
+    written.pending.shift()!.fail(503, 'Gone.');
+    await flush();
+    expect([written.box.value, written.error()]).toEqual(['Push it.\n\nThen this.', 'The server did not answer, so your message may have gone. Gone.']);
+    written.key('Enter');
+    await flush();
+    expect(written.sends()[1]).toMatchObject({ text: 'Push it.\n\nThen this.', choice: { permissionMode: 'acceptEdits' } });
+    expect(written.sends()[1]!['opId']).not.toBe(written.sends()[0]!['opId']);
+  });
+
+  it('sends dictated words alone only while nothing else is on its way, and Send waits for them', async () => {
+    const { box, typeIn, key, sends, pending, composer, error, send } = start();
+
+    typeIn('typed');
+    key('Enter');
+    await composer.sendWords('1', 's', 'spoken');
+    expect([sends().length, box.value, error()]).toEqual([1, 'spoken', HOLD_WAITS]);
+    pending.shift()!.answer(sendAnswer('m1'));
+    await flush();
+    void composer.sendWords('1', 's', 'alone');
+    await flush();
+    expect([sends().length, send().disabled, box.value]).toEqual([2, true, 'spoken']);
+    pending.shift()!.answer(sendAnswer('m2'));
+    await flush();
+    expect([send().disabled, box.value]).toEqual([false, 'spoken']);
+  });
+
+  it('stays Send until the message is through, then turns into Stop', async () => {
+    const { typeIn, key, pending, send } = start({ session: session({ state: 'running' }) });
+
+    typeIn('first');
+    key('Enter');
+    expect([send().classList.contains('stop'), send().disabled]).toEqual([false, true]);
+    pending.shift()!.answer(sendAnswer('m1'));
+    await flush();
+    expect([send().classList.contains('stop'), send().disabled]).toEqual([true, false]);
   });
 });
 
@@ -1923,6 +2150,27 @@ describe('attaching files from the composer', () => {
     send.click();
     await flush();
     expect(sends().at(-1)).toMatchObject({ text: '@"C:/Temp/a.txt"' });
+    close();
+  });
+
+  it('ends a hold unsent when a message of files alone comes back into its box', async () => {
+    FakeDictation.on = true;
+
+    const { fetch, waiting: uploads } = heldFetch();
+    const { host, box, send, sends, pending, composer, close } = start({}, { fetch });
+
+    pick(host, [new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
+    uploads[0]!.answer(200, { path: '/up/a.txt', image: false });
+    await flush();
+    send().click();
+    expect(composer.micKey.down()).toBe(true);
+    composer.micKey.held!();
+    FakeDictation.last!.hear(['spoken', true]);
+    pending.shift()!.fail(409, 'The session ended.');
+    await flush();
+    composer.micKey.up(true);
+    await flush();
+    expect([sends().length, box.value, chipNames(host).length]).toEqual([1, 'spoken', 1]);
     close();
   });
 

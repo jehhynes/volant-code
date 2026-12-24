@@ -5,7 +5,7 @@ import { Store } from '../../shell/store.js';
 import { toast } from '../../shell/toast.js';
 import { FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import { scope, sendAnswer, session } from '../../test/pageFixtures.js';
-import { composerFeature, HOLD_OFFLINE } from '../composerFeature.js';
+import { composerFeature, HOLD_OFFLINE, HOLD_WAITS } from '../composerFeature.js';
 import { MicGroup, SEND_CHANGED } from '../dictation.js';
 import { HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
 import { pageKey } from '../../test/pageKeys.js';
@@ -24,9 +24,9 @@ interface Shown {
 
 /**
  * A composer whose sends and dictation ends are recorded, with the session shown and the connection in the test's slice, and a draft shown in
- * the conversation's place while `cover` names its owner.
+ * the conversation's place while `cover` names its owner. With `held`, a send waits for `answer`.
  */
-function start() {
+function start(held = false) {
   FakeDictation.on = true;
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
 
@@ -38,6 +38,7 @@ function start() {
   const covered = store.own<'covered', string | null>('covered', null);
   const toastBox = toast(toastHost);
   const sends: Array<Record<string, unknown>> = [];
+  const waiting: Array<(answer: unknown) => void> = [];
   let ops = 0;
   const route = (declared: { path: string }, body: Record<string, unknown>) => {
     const name = declared.path.slice(declared.path.lastIndexOf('/') + 1);
@@ -47,6 +48,7 @@ function start() {
     }
 
     sends.push(body);
+    if (held) return new Promise((resolve) => waiting.push(resolve));
     return Promise.resolve({ value: sendAnswer(`m${sends.length}`) });
   };
   const composer = composerFeature(
@@ -95,6 +97,11 @@ function start() {
     mic,
     pointer,
     sends,
+    /** Answers the oldest send held: taken, or refused with why. */
+    answer: async (error?: string): Promise<void> => {
+      waiting.shift()!(error === undefined ? { value: sendAnswer(`m${sends.length}`) } : { failed: { status: 409, body: { error }, failure: failureOf(409) } });
+      await flush();
+    },
     clickSend: (): void => host.querySelector<HTMLButtonElement>('button.send')!.click(),
     /** The click a browser fires after a pointer's release, or the keyboard's (`detail` 0). */
     click: (detail: number): boolean => mic().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail })),
@@ -288,6 +295,56 @@ describe("the composer's mic, tapped or held", () => {
     await flush();
     expect([box.value, sends, FakeDictation.last!.aborted, line(), mic().className]).toEqual(['draft scratch that too', [], true, null, 'mic off']);
     expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('draft scratch that too');
+    close();
+  });
+
+  it('keeps the words unsent, with why, when released while a message is on its way, however late the last ones come, and sends the next hold', async () => {
+    FakeDictation.trails = true;
+
+    const { box, type, clickSend, hold, pointer, sends, answer, error, close } = start(true);
+
+    type('typed');
+    clickSend();
+    hold();
+    pointer('pointerup');
+    await answer();
+    FakeDictation.last!.hear(['spoken', true]);
+    FakeDictation.last!.end();
+    await flush();
+    expect([sends.length, box.value, error()]).toEqual([1, 'spoken', HOLD_WAITS]);
+    hold();
+    FakeDictation.last!.hear(['more', true]);
+    pointer('pointerup');
+    FakeDictation.last!.end();
+    await flush();
+    expect(sends.at(-1)).toMatchObject({ text: 'spoken more' });
+    FakeDictation.trails = false;
+    close();
+  });
+
+  it('ends a hold unsent when a message comes back into its box, and leaves one in another box alone', async () => {
+    const { composer, box, type, clickSend, hold, pointer, line, sends, answer, close } = start(true);
+
+    type('typed');
+    clickSend();
+    hold();
+    FakeDictation.last!.hear(['spoken', true]);
+    composer.giveBack('2', 'other', 'Why.');
+    expect(line()).toBeNull();
+    expect(FakeDictation.last!.aborted).toBe(false);
+    await answer('The session ended.');
+    expect([box.value, FakeDictation.last!.aborted]).toEqual(['typed\n\nspoken', true]);
+    pointer('pointerup');
+    await flush();
+    expect([sends.length, box.value]).toEqual([1, 'typed\n\nspoken']);
+
+    // Esc has nothing left to put back, so the message stays.
+    composer.micKey.down();
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    composer.micKey.held!();
+    composer.giveBack('1', 'returned', 'Why.');
+    composer.micKey.cancel();
+    expect(box.value).toBe('typed\n\nspoken\n\nreturned');
     close();
   });
 

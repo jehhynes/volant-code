@@ -10,6 +10,7 @@ import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
+import { HOLD_WAITS } from './composerFeature.js';
 import type { ComposerFeature } from './composerFeature.js';
 import { Dictation } from './dictation.js';
 import { HOLD_LOST, holdLost, KEY_CANCEL_HINT, keyFree, keyHold, keyLostWhy, pressHold } from './pressHold.js';
@@ -103,6 +104,8 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
    * them unsent; null while idle.
    */
   let target: { workItemId: string; sessionId: string } | null = null;
+  /** Whether another message was on its way at the release, so the words are not sent however late the last ones come. */
+  let waits = false;
   /** Why the dictation stopped when the operator did not ask, until its end is handled. */
   let said: string | null = null;
   /** Why another work item opening keeps the button from a hold, as the page's tree last drew it; null with none. */
@@ -180,6 +183,12 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     }
 
     reset();
+
+    if (waits) {
+      composer.giveBack(to.workItemId, words, HOLD_WAITS, true);
+      return;
+    }
+
     set({ phase: 'sending' });
     conversation.toEnd();
     void composer.sendWords(to.workItemId, to.sessionId, words).finally(() => slice.get().phase === 'sending' && set(IDLE));
@@ -299,6 +308,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
   /** Released on the button: the words still being heard are finished, then sent. */
   const release = (): void => {
     set({ phase: 'finishing', outside: false });
+    waits = composer.get().sending;
 
     if (dictation.running) {
       dictation.stop();

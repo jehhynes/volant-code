@@ -63,17 +63,14 @@ import type { DictationStop } from '../plugins/dictationProvider.js';
 
 /** What a hold of the mic released while the page is offline says. */
 export const HOLD_OFFLINE = 'Hold to talk sent nothing: the page is offline. What you said stays in the box.';
+/** What a hold released while another message is on its way says. */
+export const HOLD_WAITS = 'Not sent: your last message is still on its way. What you said is in the box.';
 /** How long the composer says a message sent from the History or Artifacts tab went. */
 export const SENT_NOTE_MS = 4_000;
 const SENT = 'Sent.';
 
-/** A message's text given back while a send was on its way, put back once it answered. */
-interface Held {
-  readonly text: string;
-  readonly error: string;
-  readonly workItemId: string | null;
-  readonly dictated: boolean;
-}
+/** A message as it left the box, which a failed send gives back. */
+type Outgoing = Pick<ChoiceSend, 'from' | 'typed' | 'attached' | 'command' | 'dictated'>;
 
 /** A message on its way from the composer, with the work item whose box sent it. */
 export interface ComposerSent extends SentMessage {
@@ -87,7 +84,7 @@ export interface ComposerState {
   readonly text: string;
   /** Dictated words that may still change. */
   readonly live: string;
-  /** Whether a message is on its way: the box is read-only until the server answers, and taken, it empties. */
+  /** Whether a message is on its way: Send waits for the server's answer, while the box takes the next message. */
   readonly sending: boolean;
   /** The messages on their way, shown in the conversation from Send until the server shows its own (`withSent`). */
   readonly pending: readonly ComposerSent[];
@@ -96,8 +93,6 @@ export interface ComposerState {
   readonly dictation: MicState;
   /** Why a message of another work item was not sent, shown when the composer shows that work item again. */
   readonly errors: ReadonlyMap<string, string>;
-  /** Messages given back while the composer was sending. */
-  readonly held: readonly Held[];
   /**
    * A hold of the mic: `held`, its release sends the box; `away`, slid clearly away, its release keeps the words unsent; `key`, held with the
    * hold-to-talk key, its release sends the box and Esc cancels; null while none is.
@@ -166,7 +161,7 @@ export function composerFeature(
   { store, host, server, signal, voice = quietVoice() }: ComposerPorts,
   { session, connection, selection, layout, tabs, cards, parts, place, keyOf = String, harnesses, starting, cover, viewOnly }: ComposerOwners,
 ) {
-  const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], sent: false, dictation: 'off', errors: new Map(), held: [], micHold: null });
+  const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], sent: false, dictation: 'off', errors: new Map(), micHold: null });
   /** The choice of another work item or session waiting for the operator to discard the draft's message (`mayLeave`); null with none. */
   const asking = store.own<'leaveAsk', (() => void) | null>('leaveAsk', null);
   const set = (change: Partial<ComposerState>): void => slice.set({ ...slice.get(), ...change });
@@ -174,8 +169,28 @@ export function composerFeature(
   const text = (): string => slice.get().text;
   const box = createRef<HTMLTextAreaElement>();
   let sentTimer: ReturnType<typeof setTimeout> | undefined;
-  /** The work item of the message on its way from the box, null with none. */
-  let sendingFrom: string | null = null;
+  /** The work item of the message on its way, null with none; `saved` while the draft kept for it is still that message, so a reload shows it again. */
+  let going: { readonly from: string | null; saved: boolean } | null = null;
+  const goingSaved = (item: string): boolean => going?.saved === true && going.from === item;
+  /** A work item's reply, without the message on its way. */
+  const replyOf = (item: string): string => (goingSaved(item) ? '' : draftOf(item));
+  /** Drops the draft kept of the message on its way, once it went or something new takes its place. */
+  const dropSaved = (item: string): void => {
+    if (!goingSaved(item)) return;
+    going!.saved = false;
+    keepDraft(item, '');
+    keepDictated(item, false);
+  };
+  const keepReply = (item: string, typed: string): void => {
+    if (typed === '' && goingSaved(item)) return;
+    dropSaved(item);
+    keepDraft(item, typed);
+  };
+  const markReply = (item: string, on: boolean): void => {
+    if (!on && goingSaved(item)) return;
+    dropSaved(item);
+    keepDictated(item, on);
+  };
   const editing = composerInput();
   const withError = (workItemId: string, error: string | null): ReadonlyMap<string, string> => {
     const errors = new Map(slice.get().errors);
@@ -310,13 +325,13 @@ export function composerFeature(
   /** The spec of the kind of draft the box holds for the work item shown, other than the reply; null for the reply. */
   const other = (): DraftKindSpec | null => (kinds.drafting(shown()) ? kinds.spec() : null);
   /** Whether the box's draft holds dictated words: its kind's draft's, or the work item's reply's. */
-  const dictatedNow = (): boolean => (other() !== null ? kinds.dictated() : shown() !== null && isDictated(shown()!));
+  const dictatedNow = (): boolean => (other() !== null ? kinds.dictated() : shown() !== null && !goingSaved(shown()!) && isDictated(shown()!));
   /** Marks the box's draft as holding dictated words, or not. */
   const markDictated = (on: boolean): void => {
     if (other() !== null) {
       kinds.keepDictated(on);
     } else if (shown() !== null) {
-      keepDictated(shown()!, on);
+      markReply(shown()!, on);
     }
   };
   /** The kind of draft the work item shown holds by itself (`StartDraftFeature.base`) when it was last followed: undefined while not known. */
@@ -331,7 +346,7 @@ export function composerFeature(
     item === covered() ? kinds.open({ item, kind: cover!.kind()! }, text, false) : start.base(item) === 'start' ? kinds.open({ item, kind: 'start' }, text, false) : undefined;
   /** Puts the work item's own draft back in the box once a draft of another kind left: its start draft while it is not started, else its reply. */
   const restoreBox = (): void => {
-    set({ text: shown() === null ? '' : (showBase(shown()!) ?? draftOf(shown()!)) });
+    set({ text: shown() === null ? '' : (showBase(shown()!) ?? replyOf(shown()!)) });
     editing.reset();
     showError(null);
   };
@@ -417,12 +432,12 @@ export function composerFeature(
 
   /** Keeps the box's text as the shown work item's reply, or as the draft of another kind shown, which is kept apart. */
   const keep = (): void => {
-    const { workItemId, text: typed, sending } = slice.get();
+    const { workItemId, text: typed } = slice.get();
 
     if (other() !== null) {
       kinds.keep(typed);
-    } else if (workItemId !== null && !sending) {
-      keepDraft(workItemId, typed);
+    } else if (workItemId !== null) {
+      keepReply(workItemId, typed);
     }
   };
   /**
@@ -507,13 +522,15 @@ export function composerFeature(
   let interrupting = false;
   /**
    * Whether Send is Stop: the reply's box holds no text, live words or files while the current session shown is in a turn, waiting on the
-   * operator or running with no background work alone after it. An earlier session still running is stopped from its note.
+   * operator or running with no background work alone after it, and none of its messages is on its way. An earlier session still running is
+   * stopped from its note.
    */
   const stops = (): boolean => {
     const current = session.session();
 
     return (
       other() === null &&
+      going?.from !== shown() &&
       current != null &&
       (session.scope()?.earlier !== true || current.earlier === 'child') &&
       current.modes.active.length > 0 &&
@@ -575,7 +592,7 @@ export function composerFeature(
   const micShown = (): boolean => (talks() || (dictationGoing() && takesWords())) && dictation.supported;
   /** Draws the composer from the shown work item's state. */
   const draw = (): void => {
-    const { workItemId, text: typed, live, sending, sent } = slice.get();
+    const { text: typed, live, sending, sent } = slice.get();
     // The box takes dictation while the page is offline; Send waits for the connection.
     const full = talks() || (connection.connected() && other() !== null) || (dictationGoing() && takesWords());
     const spec = other();
@@ -598,9 +615,7 @@ export function composerFeature(
     }
 
     host.hidden = session.scope() === null && covered() === null;
-    host.classList.toggle('sending', sending || (spec !== null && kinds.frozen()));
-    // The message shows in the conversation from Send; the box keeps its text, hidden, for a send that fails.
-    host.classList.toggle('message-out', sending && sendingFrom === workItemId);
+    host.classList.toggle('sending', spec !== null && kinds.frozen());
     host.classList.toggle('live-showing', live !== '');
     mount(
       host,
@@ -615,13 +630,13 @@ export function composerFeature(
           live,
           placeholder: off ?? placeholder(full),
           disabled: !full || off !== null,
-          readOnly: sending || (spec !== null && kinds.frozen()),
+          readOnly: spec !== null && kinds.frozen(),
           attach: canAttach(),
           send: stops() ? connection.connected() && !interrupting : canSend(),
           stop: stops(),
           place: spec === null ? place() : null,
           model: spec === null ? models.chip() : (spec.model?.(draft!) ?? null),
-          ahead: ahead === null ? null : { icon: ahead.icon, text: ahead.text, undo: ahead.undo, disabled: sending },
+          ahead: ahead === null ? null : { icon: ahead.icon, text: ahead.text, undo: ahead.undo, disabled: sending || models.busy() },
           sendLabel: ahead === null ? null : empty ? ahead.empty : ahead.label,
           mic: micShown() ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
           kind: spec?.kind ?? 'reply',
@@ -688,6 +703,9 @@ export function composerFeature(
 
     const refused = files.add(shown()!, connection.key()!, session.scope()!.scopeGen, picked);
 
+    // The files sent left with their message, so any here are the next one's.
+    if (shownFiles().length > 0) dropSaved(shown()!);
+
     if (refused.length > 0) {
       showError(refused.join(' '));
     }
@@ -741,27 +759,25 @@ export function composerFeature(
     }
   };
   /**
-   * Puts a message's text that was not sent back in its own work item's draft, below what is there, with why; dictated text keeps the draft
-   * dictated. While a message of the work item is on its way, the text waits for its answer, which empties the draft once taken; New session in
-   * this work item…'s draft keeps its own text, so the work item's own draft takes it.
+   * Puts a message's text that was not sent back in its own work item's draft, below what is there or, with `above`, above it, with why;
+   * dictated text keeps the draft dictated. New session in this work item…'s draft keeps its own text, so the work item's own draft takes it.
    */
-  const giveBack = (workItemId: string | null, message: string, error: string, dictated = false): void => {
-    const below = (draft: string): string => (message === '' ? draft : draft.trim() === '' ? message : `${draft.replace(/\n+$/, '')}\n\n${message}`);
-    const { workItemId: current, sending } = slice.get();
+  const giveBack = (workItemId: string | null, message: string, error: string, dictated = false, above = false): void => {
+    const join = (first: string, second: string): string => `${first.replace(/\n+$/, '')}\n\n${second}`;
+    const joined = (draft: string): string => (message === '' ? draft : draft.trim() === '' ? message : above ? join(message, draft) : join(draft, message));
+    const current = shown();
     // A message of no work item goes back to the one shown now; to its reply, not to a draft of another kind shown in its box.
     const owner = workItemId ?? current;
 
-    if (sending && (owner === null || owner === current || owner === sendingFrom)) {
-      set({ held: [...slice.get().held, { text: message, error, workItemId: owner, dictated }] });
-      return;
-    }
-
     if (owner === null || (owner === current && other() === null)) {
+      // The release of a hold of the mic would send the message, or its files alone, again, and its Esc erase it.
+      if (micPressed !== null) endPress();
+
       if (dictated && message !== '' && current !== null) {
-        keepDictated(current, true);
+        markReply(current, true);
       }
 
-      const typed = below(text());
+      const typed = joined(text());
 
       editing.changed(typed);
       list.close();
@@ -771,21 +787,17 @@ export function composerFeature(
       return;
     }
 
-    const draft = below(draftOf(owner));
+    const draft = joined(replyOf(owner));
 
     if (draft !== '') {
-      keepDraft(owner, draft);
+      keepReply(owner, draft);
     }
 
     if (dictated && message !== '') {
-      keepDictated(owner, true);
+      markReply(owner, true);
     }
 
-    if (owner === current) {
-      showError(error);
-    } else {
-      set({ errors: withError(owner, error) });
-    }
+    refuse(owner, error);
   };
   /**
    * Dictation stops, and the words still being heard join the box as they are, so they go with what is sent and stay in the box if it is not
@@ -801,42 +813,69 @@ export function composerFeature(
       hold.ended('stopped');
     }
   };
-  /** A send settled: the messages given back while it went return to their boxes, and the composer draws again. */
-  const afterSend = (): void => {
-    const held = slice.get().held;
+  /**
+   * A message starts on its way, and Send waits for its answer. One that leaves the box (`message`, as sent) empties it for the next, its files
+   * with it; the draft kept stays the message, its files as their mentions, until something new takes its place.
+   */
+  const depart = ({ from, attached }: Outgoing, message: string | null): void => {
+    going = { from, saved: from !== null && message !== null };
 
-    set({ held: [] });
-
-    for (const one of held) {
-      giveBack(one.workItemId, one.text, one.error, one.dictated);
+    if (message === null) {
+      set({ sending: true });
+      return;
     }
 
-    editing.changed(text());
-    draw();
-  };
-  /**
-   * A refused send's text and files go back to its work item where its box lacks them, with why and which files the attachment limit kept out: a box or draft that still holds the text as it
-   * went keeps it as it is, by the same check as a send taken (`sentAs`); any other gets the text below what it holds, as after an edit since or
-   * once the box emptied. `words`: dictated words sent alone, which never were in the box.
-   */
-  const refusedBack = (from: string | null, typed: string, error: string, dictated: boolean, attached: readonly Attached[], words = false): void => {
-    const left = from === null ? null : files.restore(from, attached);
-    const why = left === null ? error : `${error} ${left}`;
-    const holds = !words && from !== null && (from === shown() && other() === null ? text() : draftOf(from)) === typed;
+    set({ sending: true, text: '' });
+    editing.changed('');
+    showError(null);
 
-    if (!holds) giveBack(from, typed, why, dictated);
-    else if (from === shown()) showError(why);
-    else set({ errors: withError(from!, why) });
+    if (from !== null && attached.length > 0) {
+      files.sent(from, attached);
+      keepDraft(from, message);
+    }
+  };
+  /** The message on its way was answered, so Send takes the next. */
+  const settled = (): void => {
+    if (going?.from != null) dropSaved(going.from);
+    going = null;
+    set({ sending: false });
   };
   /**
-   * Sends the model chip's operation (`ChoiceSend`) as it was planned: a message with its choice and consent, or a handoff. Taken, its box
-   * empties if it still holds what went; refused, the box keeps it, with why, and the next Send sends the box as it stands; with no answer, the
-   * chip keeps it for Send or Retry to send again as itself.
+   * A message not sent goes back to its work item, its files too, with why and which files the attachment limit kept out: above what was
+   * written since for a failed send, else below.
+   */
+  const returned = ({ from, typed, attached, command, dictated }: Outgoing, error: string, above: boolean): void => {
+    const left = from === null ? null : files.restore(from, attached);
+
+    giveBack(from, typed, left === null ? error : `${error} ${left}`, dictated, above);
+    // A slash command alone in the box again is still the one chosen from the list.
+    if (command && from === shown() && text() === typed) editing.choose(/^\/(\S*)/.exec(typed)?.[1] ?? '');
+  };
+  /** Sends a message with no choice to the session shown; `message` as `depart` takes it, or null for dictated words that never were in the box. */
+  const sendPlain = async (one: Outgoing, current: { id: string; launch: string | null }, message: string | null): Promise<void> => {
+    depart(one, message);
+
+    const answer = await sendShown(one.from, current, message ?? one.typed, one.command, one.dictated);
+
+    settled();
+
+    if (!('taken' in answer)) {
+      returned(one, 'refused' in answer ? answer.refused : answer.failed, message !== null);
+    } else if (one.from === shown()) {
+      confirmSent();
+    }
+  };
+  /**
+   * Sends the model chip's operation (`ChoiceSend`) as it was planned: a message with its choice and consent, or a handoff. Refused, its message
+   * goes back, and the next Send sends the box as it stands; with no answer, the chip keeps it for Send or Retry to send again as itself, unless
+   * something new was written, which goes back below it and never into it.
    */
   const sendChoice = async (op: ChoiceSend): Promise<void> => {
+    // One sent again leaves an edited box as it is.
+    const boxed = op.owns === 'box' && op.from === shown() && other() === null && text() === op.typed;
+
     models.begin(op);
-    sendingFrom = op.kind === 'message' ? op.from : null;
-    set({ sending: true });
+    depart(op, boxed ? op.text : null);
 
     let outcome: ChoiceOutcome | { taken: string };
 
@@ -848,44 +887,25 @@ export function composerFeature(
       outcome = await models.perform(op);
     }
 
-    sendingFrom = null;
-    set({ sending: false });
+    settled();
+
+    if ('lost' in outcome && boxed && op.from !== null) {
+      const written = op.from === shown() && other() === null ? text() + slice.get().live : replyOf(op.from);
+
+      if (written.trim() !== '' || files.of(op.from).length > 0) outcome = { refused: outcome.lost };
+    }
+
     models.settle(op, outcome);
 
-    if ('taken' in outcome || 'done' in outcome) {
-      sentAs(op);
-
-      if ('taken' in outcome && op.from === shown()) {
-        confirmSent();
-      }
-    } else if ('refused' in outcome) {
-      refusedBack(op.from, op.typed, outcome.refused, op.dictated, op.attached, op.owns === 'words');
+    if ('refused' in outcome) {
+      returned(op, outcome.refused, op.owns === 'box');
+    } else if ('lost' in outcome) {
+      if (boxed) returned(op, outcome.lost, true);
+      else refuse(op.from, outcome.lost);
+    } else {
+      if (op.from !== null && op.owns === 'box') files.sent(op.from, op.attached);
+      if ('taken' in outcome && op.from === shown()) confirmSent();
     }
-
-    afterSend();
-  };
-  /** A Send with a choice went: its box empties where it still holds what went, and the files it carried go; dictated words sent alone leave the box as it is. */
-  const sentAs = (op: ChoiceSend): void => {
-    if (op.from === null || op.owns === 'words') {
-      return;
-    }
-
-    const boxed = op.from === shown() && other() === null;
-
-    keepDictated(op.from, false);
-
-    if (boxed ? text() === op.typed : draftOf(op.from) === op.typed) {
-      if (boxed) {
-        set({ text: '' });
-        editing.changed('');
-        showError(null);
-      }
-
-      keepDraft(op.from, '');
-    }
-
-    files.sent(op.from, op.attached);
-    keep();
   };
   /**
    * Whether the box is empty and goes only from its button: a draft of another kind's that says so, as the list header's New session's, or
@@ -917,6 +937,9 @@ export function composerFeature(
    * only from the button (`button`) where its kind says so.
    */
   const submit = async (button = false): Promise<void> => {
+    // Decided at the press: words still to come never send it once the message on its way is answered.
+    if (slice.get().sending) return;
+
     const words = dictation.settle();
 
     if (words !== null && !(await lastWords(words))) {
@@ -973,26 +996,6 @@ export function composerFeature(
 
     // A draft with dictated words goes as dictated.
     const dictated = dictatedNow();
-    /** The box went: it empties while it still shows its work item, and that work item's draft and files sent go. */
-    const went = (): void => {
-      if (from !== null) {
-        keepDictated(from, false);
-      }
-
-      if (from === shown()) {
-        set({ text: '' });
-        editing.changed('');
-        showError(null);
-      }
-
-      if (from !== null) {
-        keepDraft(from, '');
-        // Files attached while it was sent stay for the next message.
-        files.sent(from, attached);
-      }
-
-      keep();
-    };
     // A change waiting in the model chip goes with what Send takes as one operation (`ModelChip.plan`); one it cannot go with says why, the box
     // and the choice kept.
     const plan = models.plan({ from, text: message, typed, attached, command, dictated, owns: 'box' });
@@ -1008,33 +1011,11 @@ export function composerFeature(
       return;
     }
 
-    // The conversation follows the composer's sends to its end.
-    sendingFrom = from;
-    set({ sending: true });
-
-    const answer = await sendShown(from, current, message, command, dictated);
-
-    sendingFrom = null;
-    set({ sending: false });
-
-    if ('taken' in answer) {
-      went();
-
-      if (from === shown()) {
-        confirmSent();
-      }
-    } else if ('refused' in answer) {
-      refusedBack(from, typed, answer.refused, dictated, attached);
-    } else if (from === shown()) {
-      showError(answer.failed);
-    } else {
-      giveBack(from, '', answer.failed);
-    }
-
-    afterSend();
+    await sendPlain({ from, typed, attached, command, dictated }, current, message);
   };
-  /** A hold was released: the whole box is sent as Send sends it, the live words as they are; with nothing to send, dictation stops. */
+  /** A hold was released: the whole box is sent as Send sends it, the live words as they are; with nothing to send, or while a message is on its way, dictation stops. */
   const holdSend = async (): Promise<void> => {
+    const waits = slice.get().sending;
     const hold = holding;
     const words = dictation.settle();
 
@@ -1043,7 +1024,10 @@ export function composerFeature(
       return;
     }
 
-    if (canSend() && !buttonOnly()) {
+    if (waits) {
+      if (words === null) dictation.finish();
+      showError(HOLD_WAITS);
+    } else if (canSend() && !buttonOnly()) {
       await submit();
     } else {
       dictation.finish();
@@ -1140,7 +1124,7 @@ export function composerFeature(
   };
   /** Whether the press under way is the pointer's or, with `key`, the hold-to-talk key's. */
   const ours = (key: boolean): boolean => micPressed !== null && micPressed.key === key;
-  /** Not while an earlier hold's dictation is still ending, or a message is on its way; then the press stays a tap. */
+  /** Not while an earlier hold's dictation is still ending; then the press stays a tap. */
   const micHeld = (away: boolean, key: boolean): void => {
     if (!ours(key) || micPressed?.phase !== 'tap') {
       return;
@@ -1148,7 +1132,7 @@ export function composerFeature(
 
     if (slice.get().dictation === 'off') {
       micPressed.phase = 'over';
-    } else if (holding === null && !slice.get().sending && !kinds.frozen()) {
+    } else if (holding === null && !kinds.frozen()) {
       micPressed.phase = 'hold';
       holding = { ended: micHoldEnded };
       set({ micHold: away ? 'away' : micPressed.key ? 'key' : 'held' });
@@ -1285,9 +1269,9 @@ export function composerFeature(
     },
     lost: (cause) => micLost(keyLostWhy(cause), true),
   };
-  /** The mic starts dictation; not while a message is on its way, whose box empties once it is taken. */
+  /** The mic starts dictation; not into a draft on its way. */
   const startDictation = (): void => {
-    if (slice.get().sending || kinds.frozen()) {
+    if (kinds.frozen()) {
       return;
     }
 
@@ -1406,12 +1390,12 @@ export function composerFeature(
       let restored = kinds.follow(id, text) ?? (id === null ? undefined : showBase(id));
 
       if (id !== null && dropStale(id)) {
-        restored = draftOf(id);
+        restored = replyOf(id);
       }
 
       const error = id === null ? null : (slice.get().errors.get(id) ?? null);
 
-      set({ text: restored ?? (id === null ? '' : draftOf(id)), ...(id === null ? {} : { errors: withError(id, null) }) });
+      set({ text: restored ?? (id === null ? '' : replyOf(id)), ...(id === null ? {} : { errors: withError(id, null) }) });
       editing.reset();
       showError(error);
       list.close();
@@ -1619,7 +1603,7 @@ export function composerFeature(
     modelLabel: (harness: string, id: string): string => models.label(harness, id),
     /**
      * Sends dictated words alone to a work item's current session, through Send's path, while the composer still shows that work item and
-     * session and it takes a message; the box and its draft stay as they are. Words not sent go back below the draft, with why.
+     * session, it takes a message and none is on its way; the box and its draft stay as they are. Words not sent go back below the draft, with why.
      */
     async sendWords(workItemId: string, sessionId: string, words: string): Promise<void> {
       const current = session.session();
@@ -1628,8 +1612,14 @@ export function composerFeature(
         return;
       }
 
+      if (slice.get().sending) {
+        giveBack(workItemId, words, HOLD_WAITS, true);
+        return;
+      }
+
+      const spoken = { from: workItemId, typed: words, attached: [], command: false, dictated: true };
       // Words with a change waiting in the model chip go with it, as Send sends them.
-      const plan = models.plan({ from: workItemId, text: words, typed: words, attached: [], command: false, dictated: true, owns: 'words' });
+      const plan = models.plan({ ...spoken, text: words, owns: 'words' });
 
       if (plan !== null) {
         if ('error' in plan) giveBack(workItemId, words, plan.error, true);
@@ -1637,15 +1627,7 @@ export function composerFeature(
         return;
       }
 
-      const answer = await sendShown(workItemId, current, words, false, true);
-
-      if ('taken' in answer) {
-        if (workItemId === shown()) {
-          confirmSent();
-        }
-      } else {
-        giveBack(workItemId, words, 'refused' in answer ? answer.refused : answer.failed, true);
-      }
+      await sendPlain(spoken, current, null);
     },
     /**
      * A not-sent event for a message no card took: its text goes back to its own work item's draft when it is this page's or the server gives it
@@ -1659,7 +1641,7 @@ export function composerFeature(
 
       if (op !== null) {
         sends.notSent(message, error, true);
-        refusedBack(op.from, op.typed, error, op.dictated, op.attached, op.owns === 'words');
+        returned(op, error, false);
         return;
       }
 

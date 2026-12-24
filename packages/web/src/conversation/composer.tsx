@@ -48,7 +48,7 @@ export interface ComposerView {
   live: string;
   placeholder: string;
   disabled: boolean;
-  /** While a message is on its way, the box is read-only until the server answers. */
+  /** While a draft of another kind is on its way or got no answer. */
   readOnly: boolean;
   /** Whether the attach button takes files: a session the composer can talk to. */
   attach: boolean;

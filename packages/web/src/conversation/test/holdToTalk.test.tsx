@@ -9,7 +9,7 @@ import { toast } from '../../shell/toast.js';
 import { FAKE_PAUSED, FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { listRow, scope, sendAnswer, session } from '../../test/pageFixtures.js';
-import { composerFeature } from '../composerFeature.js';
+import { composerFeature, HOLD_WAITS } from '../composerFeature.js';
 import { MicGroup } from '../dictation.js';
 import { HOLD_BELOW, HOLD_BOX_NAME, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
 import { HOLD_CANCEL_PX, HOLD_LOST, HOLD_PRESS_MS, holdLost, KEY_CANCEL_HINT } from '../pressHold.js';
@@ -742,6 +742,23 @@ describe('the hold-to-talk button', () => {
     // The typed message, taken, empties the draft; the hold's words then go into it.
     expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('spoken');
     expect(composer.get().workItemId).toBe('2');
+    close();
+  });
+
+  it('sends nothing for a hold released while a typed message is on its way, though its last words come after the answer', async () => {
+    const { pointer, type, box, sends, answer, error, close } = start({}, { send: 'held' });
+
+    type('typed message');
+    document.querySelector<HTMLButtonElement>('button.send')!.click();
+    await flush();
+    pointer('pointerdown');
+    FakeDictation.last!.hear(['spoken', true]);
+    pointer('pointerup');
+    answer();
+    await flush();
+    FakeDictation.last!.end();
+    await flush();
+    expect([sends.map((one) => one['text']), box.value, error()]).toEqual([['typed message'], 'spoken', HOLD_WAITS]);
     close();
   });
 

@@ -266,7 +266,7 @@ describe('the page against late answers', () => {
     page.close();
   });
 
-  it('shows a message sent from the box in the conversation on Send, hides the box text until the server answers, and gives it back when not sent', async () => {
+  it('shows a message sent from the box in the conversation on Send, empties the box, and gives it back when not sent', async () => {
     const { page, source } = start(/send/);
     const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
     const shown = () => [...root.querySelectorAll<HTMLElement>('.timeline li.message')].map((one) => [one.dataset['id'], one.querySelector('.box')!.textContent, one.classList.contains('provisional')]);
@@ -274,21 +274,18 @@ describe('the page against late answers', () => {
     await helloFor(source, 1, 3);
     await type('first words');
     expect(shown()).toEqual([[expect.stringMatching(/^sending:/), 'first words', true]]);
-    expect(root.querySelector('#composer, .composer')!.closest('.message-out')).not.toBeNull();
-    expect(input.value).toBe('first words');
+    expect(input.value).toBe('');
 
     // Another work item's draft shows while this one's message is on its way.
     await helloFor(source, 2, 4);
-    expect(root.querySelector('.message-out')).toBeNull();
     await helloFor(source, 1, 5);
-    expect(root.querySelector('.message-out')).not.toBeNull();
+    expect(input.value).toBe('');
 
-    // Not sent: the message goes and the box shows its text again, with why.
+    // Not sent: the message goes and the box takes its text back, with why.
     pending.shift()!.resolve({ status: 409, body: { error: 'The session ended.' } });
     await flush();
     await rendered();
     expect(shown()).toEqual([]);
-    expect(root.querySelector('.message-out')).toBeNull();
     expect(input.value).toBe('first words');
 
     // Taken: the server's message shows in its place, once, whichever of its event and the answer comes first.
@@ -477,7 +474,7 @@ describe('the page against late answers', () => {
     expect(mic().getAttribute('aria-pressed')).toBe('false');
     page.close();
   });
-  it('starts no dictation while a message is on its way, so words heard then are not lost when the box empties', async () => {
+  it('dictates the next message while one is on its way, and keeps its words once that is taken', async () => {
     speech();
     const { page, source } = start(/send/);
     const input = root.querySelector('textarea')!;
@@ -491,19 +488,14 @@ describe('the page against late answers', () => {
     await flush();
     const made = FakeDictation.made.length;
 
-    // The mic's click while the send waits starts nothing.
-    mic().click();
-    await rendered();
-    expect(FakeDictation.made).toHaveLength(made);
-    expect(mic().getAttribute('aria-pressed')).toBe('false');
-    pending.shift()!.resolve({ status: 200, body: sendAnswer('m5') });
-    await flush();
-    expect(input.value).toBe('');
-
-    // Once it is answered, the mic starts again.
     mic().click();
     await rendered();
     expect(FakeDictation.made).toHaveLength(made + 1);
+    FakeDictation.last!.hear(['then test it', true]);
+    pending.shift()!.resolve({ status: 200, body: sendAnswer('m5') });
+    await flush();
+    expect(input.value).toBe('then test it');
+    expect(mic().getAttribute('aria-pressed')).toBe('true');
     page.close();
   });
   it('finishes dictation, its words kept, and shows no mic once Settings turns dictation off or its plugin stops, and shows it again once both are back', async () => {

@@ -157,8 +157,6 @@
 }
 .place-sheet .place-facts { font-size: var(--vc-text-body); gap: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 4); }
 .sending .composer { opacity: 0.7; }
-/* A message on its way shows in the conversation; the box hides its text until the send is taken, or shows it again with why it was not. */
-.message-out .composer textarea { color: transparent; }
 /* Attached files as chips above the box, each with its name cut short and a remove button; files dragged over the page outline the box. */
 .attachments { display: flex; flex-wrap: wrap; gap: var(--vc-gap-icon); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5) 0;
   &[hidden] { display: none; }
