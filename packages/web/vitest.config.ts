@@ -10,9 +10,10 @@ const INCLUDE = ['src/**/test/**/*.test.{ts,tsx}', 'scripts/test/**/*.test.ts', 
 // @pierre/diffs loads its themes with a dynamic import, which fails in a vm context, so the diff viewer's tests run in their own process.
 // The state rule's type checker runs about ten times slower in a vm context.
 const FORKS = ['**/test/{viewer,viewer.changes,viewer.cacheKeys,store}.test.ts'];
+const INTEGRATION = '**/*.int.test.ts';
 
 // The page's model and DOM run in jsdom; the server's routes are tested in packages/server.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   ...sourceResolution,
   // The page's .tsx parts are Preact components, compiled as build.mjs compiles them.
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
@@ -25,8 +26,11 @@ export default defineConfig({
     fakeTimers: { toFake: ['setTimeout', 'clearTimeout', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'Date', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime', 'performance'] },
     projects: [
       // A fresh context per file in a kept worker: jsdom costs far less to set up there than in a new process.
-      { test: { name: 'vm', pool: 'vmForks', include: INCLUDE, exclude: FORKS } },
+      { test: { name: 'vm', pool: 'vmForks', include: INCLUDE, exclude: [...FORKS, INTEGRATION] } },
       { test: { name: 'forks', pool: 'forks', include: FORKS } },
+      // Vitest gives a nested project none of the command line's --exclude, so a unit run (--mode unit, tools/run-checks.mjs) leaves this one out.
+      // Its limits are CI's (tools/vitest-timeouts.ts), since a page load alone takes about half a second.
+      ...(mode === 'unit' ? [] : [{ test: { name: 'int', pool: 'vmForks' as const, include: [INTEGRATION], testTimeout: 30_000, expect: { poll: { timeout: 10_000 } } } }]),
     ],
     coverage: {
       provider: 'v8',
@@ -36,4 +40,4 @@ export default defineConfig({
       thresholds: { lines: 80, branches: 75, functions: 80, statements: 80 },
     },
   },
-});
+}));

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { lowPriority } from './tools/low-priority.mjs';
 
 lowPriority();
@@ -12,5 +12,6 @@ export default defineConfig({
     // pool, starts about twice as many workers as cores; on 24 cores they spent three times the CPU time of 8 per pool, loading
     // modules and jsdom, and finished no sooner.
     maxWorkers: '33%',
+    reporters: [...configDefaults.reporters, './tools/vitest-near-limit.ts'],
   },
 });
