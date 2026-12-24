@@ -151,7 +151,8 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
 
     Object.defineProperty(event, 'pointerId', { value: pointerId });
     if (primary !== undefined) Object.defineProperty(event, 'isPrimary', { value: primary });
-    if (at !== undefined) Object.defineProperty(event, 'timeStamp', { value: at });
+    // Released with no time given, the press was a hold.
+    Object.defineProperty(event, 'timeStamp', { value: at ?? (type === 'pointerdown' ? 0 : HOLD_PRESS_MS) });
     return button()!.dispatchEvent(event);
   };
   /** Places the round button as a circle of `size` px centered at (x, y). */
@@ -916,7 +917,7 @@ describe('the hold-to-talk button', () => {
   });
 
   it("holds the composer's mic while the composer shows outside the phone's layout: the words go into the box, its mic shows it listens, and the release sends the whole box", async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     const { pointer, type, box, sends, mic, line, button, close } = start({}, { composerShown: true, phone: false });
 
     type('draft');
@@ -937,7 +938,7 @@ describe('the hold-to-talk button', () => {
   });
 
   it("ignores a second finger on the composer's mic while the button holds it, so only the first finger's release sends the box", async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     const { pointer, type, sends, mic, button, close } = start({}, { composerShown: true, phone: false });
     const second = (type: string): void => {
       const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 });
@@ -962,7 +963,7 @@ describe('the hold-to-talk button', () => {
   });
 
   it('does not come back looking held when it went away under a press', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     const { pointer, show, button, composer, close } = start({}, { composerShown: true, phone: false });
 
     pointer('pointerdown');
@@ -981,7 +982,7 @@ describe('the hold-to-talk button', () => {
   });
 
   it("ends a hold of the composer's mic unsent, its words in the box, when the screen turns to portrait under it", async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     const { pointer, portrait, type, box, sends, mic, button, composer, close } = start({}, { composerShown: true, phone: false });
 
     type('draft');
@@ -1000,7 +1001,7 @@ describe('the hold-to-talk button', () => {
   });
 
   it("keeps the box unsent when a hold of the composer's mic is released clearly away, showing the cancel look", async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     const { pointer, placeDisc, type, box, sends, mic, button, close } = start({}, { composerShown: true, phone: false });
 
     type('draft');
@@ -1103,6 +1104,41 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
+  it('sends nothing for a tap, whose words, those still changing too, go below the draft', async () => {
+    const { pointer, type, box, sends, error, button, close } = start();
+
+    type('a draft');
+    pointer('pointerdown', 0, 0, 1, 1_000);
+    FakeDictation.last!.hear(['check', true], ['the logs', false]);
+    pointer('pointerup', 0, 0, 1, 1_000 + HOLD_PRESS_MS - 1);
+    await flush();
+    expect([sends, box.value, error(), FakeDictation.last!.aborted, button()!.className]).toEqual([[], 'a draft\n\ncheck the logs', HOLD_BELOW, true, 'hold-talk idle off']);
+    // With no words, it says nothing.
+    type('');
+    pointer('pointerdown', 0, 0, 1, 2_000);
+    pointer('pointerup', 0, 0, 1, 2_100);
+    await flush();
+    expect([sends, box.value]).toEqual([[], '']);
+    close();
+  });
+
+  it("tells a tap from a hold of the composer's mic by its events' times, though the page's timer ran late or not at all", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    const { composer, pointer, type, sends, button, close } = start({}, { composerShown: true, phone: false });
+
+    type('draft');
+    pointer('pointerdown', 0, 0, 1, 1_000);
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    pointer('pointerup', 0, 0, 1, 1_000 + HOLD_PRESS_MS - 1);
+    await flush();
+    expect([sends, composer.dictating(), button()!.getAttribute('aria-pressed')]).toEqual([[], true, 'false']);
+    pointer('pointerdown', 0, 0, 1, 2_000);
+    pointer('pointerup', 0, 0, 1, 2_000 + HOLD_PRESS_MS);
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['draft']);
+    close();
+  });
+
   it('keeps no long-press menu', () => {
     const { pointer, close } = start();
 
@@ -1118,13 +1154,13 @@ const CTRL_SPACE = { code: 'Space', key: ' ', ctrlKey: true };
 const key = (type: 'keydown' | 'keyup', init: KeyboardEventInit, at?: number): boolean => {
   const event = new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
 
-  if (at !== undefined) Object.defineProperty(event, 'timeStamp', { value: at });
+  Object.defineProperty(event, 'timeStamp', { value: at ?? performance.now() });
   return (document.activeElement ?? document.body).dispatchEvent(event);
 };
 
 describe('the hold-to-talk key', () => {
   it('holds on a device with no touch screen and the button off: while the composer is hidden, its words show on a line alone and go alone on release', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     const { line, button, sends, type, box, close } = start({}, { on: false, touch: false });
 
     type('a draft');
@@ -1169,7 +1205,7 @@ describe('the hold-to-talk key', () => {
   });
 
   it('turns the composer\'s dictation on with a tap while the composer is hidden, which shows it, sending nothing', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     const { composer, line, sends, close } = start({}, { touch: false, composerShown: false });
 
     expect(composer.hidden()).toBe(true);
@@ -1181,8 +1217,56 @@ describe('the hold-to-talk key', () => {
     close();
   });
 
+  it("tells a tap from a hold by its events' times, a tap's words going below the draft", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    const held = start({}, { touch: false });
+
+    key('keydown', CTRL_SPACE, 1_000);
+    FakeDictation.last!.hear(['open the logs', true]);
+    key('keyup', CTRL_SPACE, 1_000 + HOLD_PRESS_MS);
+    FakeDictation.last!.end();
+    await flush();
+    expect([held.sends.map((one) => one['text']), held.composer.dictating()]).toEqual([['open the logs'], false]);
+    held.close();
+
+    const { composer, type, box, sends, error, close } = start({}, { touch: false });
+
+    type('a draft');
+    key('keydown', CTRL_SPACE, 2_000);
+    FakeDictation.last!.hear(['check', true], ['the logs', false]);
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    key('keyup', CTRL_SPACE, 2_000 + HOLD_PRESS_MS - 1);
+    await flush();
+    // The composer, now shown, holds the words, so no message says where they are.
+    expect([sends, box.value, error(), composer.dictating(), composer.hidden()]).toEqual([[], 'a draft\n\ncheck the logs', null, true, false]);
+    close();
+  });
+
+  it("changes nothing when a finger whose own hold ended moves, lifts or is lost during the key's hold", async () => {
+    const { pointer, line, sends, show, close } = start();
+
+    for (const [end, x] of [['pointermove', HOLD_CANCEL_PX * 3], ['pointerup', 0], ['pointercancel', 0]] as const) {
+      pointer('pointerdown');
+      show({ connected: false });
+      await flush();
+      show({ connected: true });
+      await flush();
+      key('keydown', CTRL_SPACE, 0);
+      await flush();
+      pointer(end, x, x);
+      await flush();
+      expect(line()?.className, end).toBe('hold-talk-line held');
+      key('keydown', { code: 'Escape', key: 'Escape', ctrlKey: true });
+      key('keyup', CTRL_SPACE);
+      await flush();
+    }
+
+    expect(sends).toEqual([]);
+    close();
+  });
+
   it('ends a hold when the window loses focus, its words below the draft with why, and its later release sends nothing', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     const { box, sends, error, close } = start({}, { touch: false });
 
     key('keydown', CTRL_SPACE);
@@ -1295,7 +1379,7 @@ describe('the hold-to-talk key', () => {
 
   describe('while the composer shows', () => {
     it('holds its mic, with or without the box focused: the words go into the box, the line says Esc cancels, and releasing Ctrl sends the whole box', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
       const { type, box, sends, mic, line, close } = start({}, { touch: false, composerShown: true, phone: false });
 
       type('draft');
@@ -1323,7 +1407,7 @@ describe('the hold-to-talk key', () => {
     });
 
     it('puts the box back as it was before the hold on Esc, sending nothing and stopping dictation', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
       const { type, box, sends, composer, close } = start({}, { touch: false, composerShown: true, phone: false });
 
       type('draft');
@@ -1343,7 +1427,7 @@ describe('the hold-to-talk key', () => {
     });
 
     it('is a tap released at 299 ms and a hold at 300 ms, timed from the first keydown with no key repeat', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
       const { type, sends, composer, close } = start({}, { touch: false, composerShown: true, phone: false });
 
       type('draft');
@@ -1367,8 +1451,25 @@ describe('the hold-to-talk key', () => {
       close();
     });
 
+    it("goes by its events' times, though the page's timer ran late or not at all", async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+      const { type, sends, composer, close } = start({}, { touch: false, composerShown: true, phone: false });
+
+      type('draft');
+      key('keydown', CTRL_SPACE, 1_000);
+      vi.advanceTimersByTime(HOLD_PRESS_MS);
+      key('keyup', CTRL_SPACE, 1_000 + HOLD_PRESS_MS - 1);
+      await flush();
+      expect([composer.dictating(), sends]).toEqual([true, []]);
+      key('keydown', CTRL_SPACE, 2_000);
+      key('keyup', CTRL_SPACE, 2_000 + HOLD_PRESS_MS);
+      await flush();
+      expect(sends.map((one) => one['text'])).toEqual(['draft']);
+      close();
+    });
+
     it("keeps the mic's pointer press from taking over the key's, so the box is sent once, on the key's release", async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
       const { type, sends, mic, close } = start({}, { touch: false, composerShown: true, phone: false });
       const press = (type: string): void => {
         const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 });
@@ -1392,7 +1493,7 @@ describe('the hold-to-talk key', () => {
     });
 
     it('keeps the key from typing when Ctrl is released first, until the key itself is released', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
       const { type, box, sends, close } = start({}, { touch: false, composerShown: true, phone: false });
 
       type('draft');
@@ -1409,7 +1510,7 @@ describe('the hold-to-talk key', () => {
     });
 
     it('turns dictation on with a tap, as the mic does, and off with the next', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
       const { composer, sends, close } = start({}, { touch: false, composerShown: true, phone: false });
 
       key('keydown', CTRL_SPACE);

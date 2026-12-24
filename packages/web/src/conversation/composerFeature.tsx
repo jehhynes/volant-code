@@ -1154,7 +1154,7 @@ export function composerFeature(
       set({ micHold: away ? 'away' : micPressed.key ? 'key' : 'held' });
     }
   };
-  const micUp = (away: boolean, key: boolean): void => {
+  const micUp = (away: boolean, key: boolean, held: boolean): void => {
     if (!ours(key)) {
       return;
     }
@@ -1167,8 +1167,14 @@ export function composerFeature(
       return;
     }
 
+    // The page was busy, so the timer ran late and took a tap for a hold.
+    if (!held && press.phase === 'hold') {
+      if (holding?.ended === micHoldEnded) holding = null;
+      set({ micHold: null });
+    }
+
     // A tap: dictation the press started stays on, and dictation on before it stops.
-    if (press.phase === 'tap') {
+    if (!held || press.phase === 'tap') {
       if (press.on && slice.get().dictation !== 'off') dictation.stop();
       return;
     }
@@ -1231,7 +1237,7 @@ export function composerFeature(
         set({ micHold: away ? 'away' : 'held' });
       }
     },
-    up: (away) => micUp(away, false),
+    up: (away, held) => micUp(away, false, held),
     // The browser took the press.
     lost: () => micLost(HOLD_LOST.touch, false),
   }) satisfies Omit<MicHold, 'look'>;
@@ -1242,7 +1248,7 @@ export function composerFeature(
   const micKey: KeyCalls = {
     down: () => micShown() && micDown(true),
     held: () => micHeld(false, true),
-    up: () => micUp(false, true),
+    up: (held) => micUp(false, true, held),
     // A tap whose dictation already ended, as when another mic started, has nothing left for Esc to cancel.
     active: () => ours(true) && micPressed?.phase !== 'over' && !(micPressed?.phase === 'tap' && slice.get().dictation === 'off'),
     cancel: () => {

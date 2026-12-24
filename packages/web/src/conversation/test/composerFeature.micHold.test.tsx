@@ -28,7 +28,7 @@ interface Shown {
  */
 function start() {
   FakeDictation.on = true;
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
 
   const host = document.createElement('div');
   const toastHost = document.createElement('div');
@@ -79,13 +79,13 @@ function start() {
 
   const box = host.querySelector('textarea')!;
   const mic = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>('button.mic')!;
-  /** A pointer event on the mic at (x, y) at `at` ms; the mic's box is jsdom's empty one at (0, 0), so a point far from it and the press is clearly away. */
+  /** A pointer event on the mic at (x, y) at `at` ms, else the test's time; the mic's box is jsdom's empty one at (0, 0), so a point far from it and the press is clearly away. */
   const pointer = (type: string, x = 0, y = 0, at?: number, primary?: boolean): boolean => {
     const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
 
     Object.defineProperty(event, 'pointerId', { value: 1 });
     if (primary !== undefined) Object.defineProperty(event, 'isPrimary', { value: primary });
-    if (at !== undefined) Object.defineProperty(event, 'timeStamp', { value: at });
+    Object.defineProperty(event, 'timeStamp', { value: at ?? performance.now() });
     return mic().dispatchEvent(event);
   };
 
@@ -177,6 +177,35 @@ describe("the composer's mic, tapped or held", () => {
     await flush();
     expect(sends.map((one) => [one['text'], one['dictated']])).toEqual([['draft fix the login', true]]);
     expect([box.value, FakeDictation.last!.aborted, mic().className, line()]).toEqual(['', true, 'mic off', null]);
+    close();
+  });
+
+  it('is a tap or a hold by the time its events name, though a busy page runs its timer late or not at all', async () => {
+    const { composer, pointer, type, box, sends, mic, line, close } = start();
+
+    type('draft');
+    pointer('pointerdown', 0, 0, 1_000);
+    // The page was busy: the timer runs before the release of a press that lasted 299 ms.
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    FakeDictation.last!.listen();
+    pointer('pointerup', 0, 0, 1_000 + HOLD_PRESS_MS - 1);
+    await flush();
+    expect([sends, box.value, composer.dictating(), mic().className, line()]).toEqual([[], 'draft', true, 'mic listening', null]);
+    // The next tap turns dictation off, as after any tap.
+    pointer('pointerdown', 0, 0, 2_000);
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    pointer('pointerup', 0, 0, 2_100);
+    FakeDictation.last!.end();
+    await flush();
+    expect([sends, composer.dictating()]).toEqual([[], false]);
+
+    // The release of a press that lasted 300 ms comes before the timer ran.
+    pointer('pointerdown', 0, 0, 3_000);
+    pointer('pointerup', 0, 0, 3_000 + HOLD_PRESS_MS);
+    await flush();
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    await flush();
+    expect([sends.map((one) => one['text']), mic().className]).toEqual([['draft'], 'mic off']);
     close();
   });
 

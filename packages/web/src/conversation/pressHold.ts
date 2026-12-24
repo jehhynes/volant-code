@@ -1,5 +1,6 @@
 // A press that holds a mic, which the hold-to-talk button (holdToTalk.tsx) and the composer's mic (composerFeature.tsx) share: the pointer
 // that pressed and where, whether it slid clearly away (`HOLD_CANCEL_PX`) and whether it lasted past `HOLD_PRESS_MS`. The hold-to-talk key (`keyHold`) is the same press made with a key.
+// How long a press lasted is what its events' times say, so a busy page, whose timers and events run late, never takes a tap for a hold.
 import { matchesKeyCombo } from '@volant/shared/settings/keyCombo';
 import type { KeyCombo } from '@volant/shared/settings/keyCombo';
 
@@ -31,12 +32,12 @@ export interface PressCalls {
   disc(zone: Element): Element;
   /** A press began: true takes it, so the press is the mic's alone (no focus, text selection, scrolling or long-press menu). */
   down(event: PointerEvent): boolean;
-  /** The press lasted `HOLD_PRESS_MS`, still down, clearly away from the button or not. */
+  /** The press lasted `HOLD_PRESS_MS`, clearly away from the button or not: called while it is down, or on a busy page only just before `up`. */
   held?(away: boolean): void;
   /** The finger moved, clearly away from the button or not. */
   slid(away: boolean): void;
-  /** Released, clearly away from the button or not. */
-  up(away: boolean): void;
+  /** Released, clearly away from the button or not, and whether the press was a hold; on a busy page `held` may have been called for one that was not. */
+  up(away: boolean, held: boolean): void;
   /** The browser took the press, as for a scroll or a system gesture, or the button lost it before its release. */
   lost(): void;
 }
@@ -45,8 +46,8 @@ export interface PressCalls {
 export function pressHold(calls: PressCalls) {
   /** The pointer holding the button, so a second finger changes nothing. */
   let pointer: number | null = null;
-  /** Where the held pointer pressed, and whether it was clearly away where it was last. */
-  let press = { x: 0, y: 0, away: false };
+  /** Where and when the held pointer pressed, and whether it was clearly away where it was last. */
+  let press = { x: 0, y: 0, at: 0, away: false };
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Whether a pointer pressed since the last click, so the click that follows its release is the press's own. */
   let pressed = false;
@@ -83,7 +84,7 @@ export function pressHold(calls: PressCalls) {
       done();
       event.preventDefault();
       pointer = event.pointerId;
-      press = { x: event.clientX, y: event.clientY, away: false };
+      press = { x: event.clientX, y: event.clientY, at: event.timeStamp, away: false };
 
       // The button keeps the pointer's moves and its release wherever the finger goes; a pointer the browser no longer has throws.
       try {
@@ -112,8 +113,13 @@ export function pressHold(calls: PressCalls) {
         return;
       }
 
+      const away = press.away || slidOff(event.currentTarget as Element, event.clientX, event.clientY);
+      const held = event.timeStamp - press.at >= HOLD_PRESS_MS;
+      const waiting = timer !== undefined;
+
       done();
-      calls.up(press.away || slidOff(event.currentTarget as Element, event.clientX, event.clientY));
+      if (held && waiting) calls.held?.(away);
+      calls.up(away, held);
     },
     onPointerCancel: (event: PointerEvent): void => {
       if (event.pointerId === pointer) {
@@ -157,10 +163,10 @@ export type KeyLost = 'blur' | 'hidden';
 export interface KeyCalls {
   /** The key went down: true takes the press. */
   down(): boolean;
-  /** The key is still down `HOLD_PRESS_MS` after it went down: the press is a hold. */
-  held(): void;
-  /** The key or one of its modifiers was released. */
-  up(): void;
+  /** The press lasted `HOLD_PRESS_MS`, as a pointer's (`PressCalls.held`). */
+  held?(): void;
+  /** The key or one of its modifiers was released, and whether the press was a hold. */
+  up(held: boolean): void;
   /** Whether the hold is still the press's: false once another mic or a lost target ended it, so Esc goes to the page again. */
   active(): boolean;
   /** Esc was pressed while the key was down. */
@@ -184,7 +190,7 @@ export interface KeyHoldPorts {
  * or the page going into the background ends it too, since the release may then never come. Keys an input method composes with are its own.
  */
 export function keyHold({ combo, pick, window: view, document: page, signal }: KeyHoldPorts): void {
-  let press: { calls: KeyCalls; combo: KeyCombo } | null = null;
+  let press: { calls: KeyCalls; combo: KeyCombo; at: number } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** The code of a key whose press ended while it is still down, as when Ctrl was released first, so its repeats do not type. */
   let stillDown: string | null = null;
@@ -248,11 +254,11 @@ export function keyHold({ combo, pick, window: view, document: page, signal }: K
         return;
       }
 
-      press = { calls, combo: wanted };
+      press = { calls, combo: wanted, at: event.timeStamp };
       stillDown = null;
       timer = setTimeout(() => {
         timer = undefined;
-        press?.calls.held();
+        press?.calls.held?.();
       }, HOLD_PRESS_MS);
     },
     { capture: true, signal },
@@ -266,20 +272,25 @@ export function keyHold({ combo, pick, window: view, document: page, signal }: K
         return;
       }
 
-      const held = press?.combo;
-
-      if (held === undefined) {
+      if (press === null) {
         return;
       }
 
-      const own = event.code === held.code;
-      const released = own || (held.ctrl && !event.ctrlKey) || (held.alt && !event.altKey) || (held.shift && !event.shiftKey) || (held.meta && !event.metaKey);
+      const { combo: keys, at } = press;
+      const own = event.code === keys.code;
+      const released = own || (keys.ctrl && !event.ctrlKey) || (keys.alt && !event.altKey) || (keys.shift && !event.shiftKey) || (keys.meta && !event.metaKey);
 
       if (released) {
         claim(event);
         // A modifier released first ends the hold; the key, still down, may go on repeating until its own release.
-        stillDown = own ? null : held.code;
-        done()!.up();
+        stillDown = own ? null : keys.code;
+
+        const held = event.timeStamp - at >= HOLD_PRESS_MS;
+        const waiting = timer !== undefined;
+        const calls = done()!;
+
+        if (held && waiting) calls.held?.();
+        calls.up(held);
       }
     },
     { capture: true, signal },

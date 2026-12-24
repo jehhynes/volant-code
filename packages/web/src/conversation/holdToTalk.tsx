@@ -335,21 +335,25 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
       begin();
       return true;
     },
-    slid: (away) => slice.get().phase === 'holding' && away !== slice.get().outside && set({ outside: away }),
-    up: (away) => {
-      if (slice.get().phase !== 'holding') {
+    // A finger whose own hold ended changes nothing of a key's.
+    slid: (away) => slice.get().phase === 'holding' && !slice.get().key && away !== slice.get().outside && set({ outside: away }),
+    up: (away, held) => {
+      if (slice.get().phase !== 'holding' || slice.get().key) {
         return;
       }
 
       if (away) {
         discard();
-      } else {
+      } else if (held) {
         release();
+      } else {
+        // A tap sends nothing; words it heard go below the draft.
+        lose(() => HOLD_BELOW, true);
       }
     },
     // The browser took the touch, as for a scroll or a system gesture, or the button lost it before its release: nothing is sent, and the
     // words go below the draft.
-    lost: () => lose((heard) => holdLost(HOLD_LOST.touch, heard)),
+    lost: () => void (!slice.get().key && lose((heard) => holdLost(HOLD_LOST.touch, heard))),
   });
 
   /**
@@ -390,28 +394,22 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     },
   };
 
-  /** Whether a press of the hold-to-talk key is still a tap, shorter than `HOLD_PRESS_MS`. */
-  let keyTap = false;
   /** The hold-to-talk key's hold on the button's line, while the composer is hidden: a tap turns on the composer's dictation, which shows it. */
   const lineKey: KeyCalls = {
     down: () => {
       begin(true);
-      keyTap = true;
       return slice.get().phase === 'holding';
     },
-    held: () => {
-      keyTap = false;
-    },
-    up: () => {
+    up: (held) => {
       if (slice.get().phase !== 'holding' || !slice.get().key) {
         return;
       }
 
-      if (keyTap) {
-        discard();
-        composer.dictate();
-      } else {
+      if (held) {
         release();
+      } else {
+        lose(() => HOLD_BELOW, true);
+        composer.dictate();
       }
     },
     active: () => slice.get().key && slice.get().phase === 'holding',
