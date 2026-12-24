@@ -4,7 +4,7 @@ This guide covers macOS 15 or newer, on Apple silicon or Intel.
 
 ## Tested in CI only
 
-macOS support is tested only on GitHub's `macos-latest` runner ([tests.yml](../.github/workflows/tests.yml)), which runs the whole suite, including the terminal host's node-pty tests, and, on that runner alone, loads a launchd agent, opens a `volant:` link through the link app ([autostart.macos.int.test.ts](../packages/server/src/install/test/autostart.macos.int.test.ts)). Nobody has yet used Volant Code on a real Mac, so these are unverified there:
+macOS support is tested only on GitHub's `macos-latest` runner ([macos.yml](../.github/workflows/macos.yml)), which runs the whole suite, including the terminal host's node-pty tests, and, on that runner alone, loads a launchd agent, opens a `volant:` link through the link app ([autostart.macos.int.test.ts](../packages/server/src/install/test/autostart.macos.int.test.ts)). Nobody has yet used Volant Code on a real Mac, so these are unverified there:
 
 - **Autostart:** the login agent starting the server at login, the supervisor agent starting it again after a crash, and the Background Items notice.
 - **Tailscale:** the app's CLI at `/Applications/Tailscale.app/Contents/MacOS/Tailscale` answering `status --json`.

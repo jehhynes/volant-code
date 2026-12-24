@@ -8,6 +8,10 @@ on:
       version:
         required: true
         type: string
+      systems:
+        description: The runners to check on, as a JSON list
+        default: '["ubuntu-latest", "windows-latest", "macos-latest"]'
+        type: string
 
 permissions:
   contents: read
@@ -43,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.systems) }}
         node: [24, 26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15

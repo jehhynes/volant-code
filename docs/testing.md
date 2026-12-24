@@ -8,7 +8,7 @@ Use automated checks for behavior and integration, and visual inspection for lay
 |---|---|
 | Executable code, while working | Pre-commit hook (`npm run verify:staged`) |
 | Executable code, before handover and again if integration changes verified inputs | `npm run verify`, integration tests included |
-| Every push (CI) | `npm run verify:full` on Linux, Windows and macOS, plus the packaged extension and plugin page module checks on Linux, unit tests on Node.js 24, and the npm package installed, updated and uninstalled on each system with Node.js 24 and 26 ([tests.yml](../.github/workflows/tests.yml), [package.yml](../.github/workflows/package.yml)) |
+| Every push (CI) | `npm run verify:full` on Linux, Windows and macOS, plus the packaged extension and plugin page module checks on Linux, unit tests on Node.js 24, and the npm package installed, updated and uninstalled on each system with Node.js 24 and 26 ([tests.yml](../.github/workflows/tests.yml), [macos.yml](../.github/workflows/macos.yml), [package.yml](../.github/workflows/package.yml)). The macOS run ends canceled, not failed, when GitHub had no runner for some of its jobs and the rest passed |
 | Visible behavior, layout, styling or browser-specific functionality | [Browser preview](#browser-preview) and any applicable live checks |
 | Browser extension messaging, embedded tabs, GitHub boards/layout, or manifests | Build, then `npm run check:extension --workspace @volant/web` |
 | Plugin page modules, their serving, `exports.ts` or `plugin-call` | Build, then `npm run check:plugins --workspace @volant/web` (the built server runs the Week log fixture plugin in an isolated home; headless Chromium opens its app) |
@@ -105,7 +105,7 @@ Measure and record while there: whether the amend field takes the bracketed past
 
 ## Releasing
 
-Push a tag `v<x.y.z>` on a `main` commit whose CI passed. [release.yml](../.github/workflows/release.yml) packs that version, runs the package check on each system, publishes the checked file to npm and creates the GitHub release. Never publish a package packed on Windows: npm there drops the execute bit of macOS's `spawn-helper`.
+Push a tag `v<x.y.z>` on a `main` commit whose Tests run passed and whose macOS run did not fail. [release.yml](../.github/workflows/release.yml) packs that version, runs the package check on each system, publishes the checked file to npm and creates the GitHub release. Never publish a package packed on Windows: npm there drops the execute bit of macOS's `spawn-helper`.
 
 npm must first know the package and its publisher:
 

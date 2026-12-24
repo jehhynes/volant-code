@@ -1,0 +1,71 @@
+# The macOS half of tests.yml, apart from it because GitHub often finds no macOS runner: such a job waits 15 minutes or more, ends canceled and
+# marks its run failed. When that is all that went wrong, the last job, on Linux, cancels the run, so a failed run is a defect.
+name: macOS
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+concurrency:
+  # As in tests.yml.
+  group: macos-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tests: server
+            command: npm run verify:full -- --without-coverage=server
+          - tests: other workspaces
+            command: npm run verify:full -- --without-coverage=rest
+    name: suite (macos-latest, ${{ matrix.tests }})
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: ${{ matrix.command }}
+        env:
+          # Lets this runner, the project's only Mac, load real launchd agents and register a volant: handler in tests.
+          VOLANT_MACOS_RUNNER: '1'
+
+  package:
+    uses: ./.github/workflows/package.yml
+    with:
+      version: 0.0.2
+      systems: '["macos-latest"]'
+
+  no-runner:
+    needs: [suite, package]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          # A job that got no runner is canceled before its first step; one canceled for its time limit has steps.
+          gh api --paginate "$run/attempts/$GITHUB_RUN_ATTEMPT/jobs" --jq '.jobs[] | select(.status == "completed" and .conclusion != "success")
+            | if .conclusion == "cancelled" and (.steps | length) == 0 then "::warning::\(.name) did not run: GitHub had no macOS runner for it."
+              else "::error::\(.name): \(.conclusion)" end' | tee jobs.txt
+          if grep -q '^::error' jobs.txt; then exit 1; fi
+          if [ -s jobs.txt ]; then
+            gh api -X POST "$run/cancel"
+            # The run must still be going when GitHub takes up the request.
+            sleep 30
+          fi

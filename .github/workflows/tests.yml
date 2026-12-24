@@ -1,5 +1,5 @@
-# Every workspace's unit and integration tests, and the tools' tests, run on Linux, Windows and macOS.
-# Coverage and thresholds run on Linux only. Windows-only and macOS-only lines are uncounted.
+# Every workspace's unit and integration tests, and the tools' tests, run on Linux and Windows; macos.yml runs them on macOS.
+# Coverage and thresholds run on Linux only. Windows-only lines are uncounted.
 # The packaged extension check runs on Linux.
 # It never gates a commit or a push; docs/testing.md says when each check runs.
 name: Tests
@@ -11,9 +11,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: tests-${{ github.ref }}
-  # A newer push cancels an older run on a branch, never on main, so each main commit gets a result.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # A newer push cancels an older run on a branch. On main each run has a group of its own, so runs overlap and each push gets a result.
+  group: tests-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -31,12 +31,6 @@ jobs:
             tests: server
             command: npm run verify:full -- --without-coverage=server
           - os: windows-latest
-            tests: other workspaces
-            command: npm run verify:full -- --without-coverage=rest
-          - os: macos-latest
-            tests: server
-            command: npm run verify:full -- --without-coverage=server
-          - os: macos-latest
             tests: other workspaces
             command: npm run verify:full -- --without-coverage=rest
     name: suite (${{ matrix.os }}, ${{ matrix.tests }})
@@ -58,9 +52,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-gtk-3.0 xvfb dbus-daemon libglib2.0-bin
       - run: npm ci
       - run: ${{ matrix.command }}
-        env:
-          # Lets the macOS runner, the project's only Mac, load real launchd agents and register a volant: handler in tests.
-          VOLANT_MACOS_RUNNER: ${{ matrix.os == 'macos-latest' && '1' || '' }}
 
   # The server runs on Node.js 24 too, the oldest the npm package takes.
   node-24:
@@ -83,6 +74,7 @@ jobs:
     uses: ./.github/workflows/package.yml
     with:
       version: 0.0.2
+      systems: '["ubuntu-latest", "windows-latest"]'
 
   extension:
     runs-on: ubuntu-latest

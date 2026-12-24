@@ -32,7 +32,7 @@ const alive = (pid: number): boolean => {
 };
 
 // These load real launchd agents into this user's GUI domain and write them, and the `volant:` link app, in the user's own home folder,
-// where Launch Services binds a scheme to an app (it binds none to an app in a temporary folder). So they run only where tests.yml sets
+// where Launch Services binds a scheme to an app (it binds none to an app in a temporary folder). So they run only where macos.yml sets
 // VOLANT_MACOS_RUNNER: on GitHub's macOS runner, the one Mac the project has, never on a developer's Mac. The Volant Code folder is
 // a temporary one, so every name carries its hash.
 describe.runIf(process.platform === 'darwin' && process.env['VOLANT_MACOS_RUNNER'] === '1')('autostart against the real launchd and Launch Services', () => {
