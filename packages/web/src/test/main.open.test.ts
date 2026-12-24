@@ -244,20 +244,45 @@ describe('the page in use', () => {
     expect(posts.some((post) => post.url === '/page/ping')).toBe(true);
     await vi.advanceTimersByTimeAsync(100);
     await rendered();
-    expect([...root.querySelectorAll('.conn-banner')].map((one) => one.textContent)).toEqual(Array(2).fill('Offline. Showing what was here at ' + timeAt(10_000, Date.now()) + '.Retry'));
+    expect([...root.querySelectorAll('.conn-banner')].map((one) => one.textContent)).toEqual(Array(2).fill('Offline. Showing what was here at ' + timeAt(10_000, Date.now()) + '. Trying now…Retry'));
     expect(root.classList.contains('stale')).toBe(true);
     expect(input.disabled).toBe(true);
     expect(input.placeholder).toBe('Messages cannot be sent while offline.');
     expect(root.querySelector('.header .conn-dot')?.className).toBe('conn-dot waiting');
 
-    // Retry tries at once.
+    // Retry tries at once, and is busy while an attempt runs: that new stream still opening, which a press replaces.
+    const retry = () => root.querySelector<HTMLElement>('.conn-banner [data-action="conn-retry"]')!;
+    const shown = () => [root.querySelector('.conn-next')!.textContent, retry().getAttribute('aria-busy')];
     const pings = posts.filter((post) => post.url === '/page/ping').length;
+    const hanging = FakeSource.last!;
 
-    root.querySelector<HTMLElement>('.conn-banner [data-action="conn-retry"]')!.click();
+    expect(shown()).toEqual(['Trying now…', 'true']);
+    retry().click();
     await rendered();
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
     expect(posts.filter((post) => post.url === '/page/ping')).toHaveLength(pings + 1);
+    expect(FakeSource.last).not.toBe(hanging);
+    expect(shown()).toEqual(['Trying now…', 'true']);
+
+    // An attempt that fails starts the countdown again, and the ping of the next one keeps Retry busy until it fails.
+    FakeSource.last!.emit('error', {});
+    await rendered();
+    expect(shown()).toEqual(['Trying again in 1 s.', null]);
+
+    let fail = (): void => undefined;
+
+    answers['/page/ping'] = { status: 503, body: {}, wait: new Promise((done) => (fail = done)) };
+    retry().click();
+    await rendered();
+    expect(shown()).toEqual(['Trying now…', 'true']);
+    fail();
+    await vi.advanceTimersByTimeAsync(0);
+    await rendered();
+    expect(shown()).toEqual(['Trying again in 1 s.', null]);
+    delete answers['/page/ping'];
+    retry().click();
+    await vi.advanceTimersByTimeAsync(0);
     await hello(FakeSource.last!);
     expect(root.querySelector('.conn-banner')).toBeNull();
     expect(root.classList.contains('stale')).toBe(false);

@@ -57,16 +57,21 @@ function retryText(view: ConnectionView, now: number): string {
   return view.nextAt === null ? 'Trying now…' : `Trying again in ${Math.max(1, Math.ceil((view.nextAt - now) / 1000))} s.`;
 }
 
-/** Over the list and the conversation once a page that was live is offline: what it shows is as it was when the connection was lost; Retry tries now. */
+/**
+ * Over the list and the conversation once a page that was live is offline: what it shows is as it was when the connection was lost, and the
+ * countdown to the next attempt, outside the status so a screen reader does not read each second; Retry tries now, busy while an attempt runs.
+ */
 export function renderBanner(view: ConnectionView, now: number, retry: () => void): VNode | null {
   if (view.state !== 'offline' || view.lastLiveAt === null) {
     return null;
   }
 
   return (
-    <div class="conn-banner" role="status">
-      <span class="conn-banner-text">Offline. Showing what was here at {clock(view.lastLiveAt)}.</span>
-      <button type="button" class="conn-retry" data-action="conn-retry" data-tip={retryText(view, now)} onClick={retry}>
+    <div class="conn-banner">
+      <span class="conn-banner-text">
+        <span role="status">Offline. Showing what was here at {clock(view.lastLiveAt)}.</span> <span class="conn-next">{retryText(view, now)}</span>
+      </span>
+      <button type="button" class="conn-retry" data-action="conn-retry" aria-busy={view.nextAt === null ? 'true' : undefined} onClick={retry}>
         Retry
       </button>
     </div>
@@ -116,7 +121,7 @@ export function renderScreen(view: ConnectionView, local: boolean, now: number, 
         <img class="conn-screen-icon" src="icons/icon-48.png" srcset="icons/icon-96.png 2x, icons/icon-144.png 3x" alt="" width="48" height="48" />
         <h2>The server is not reachable</h2>
         <p class="conn-screen-status">{retryText(view, now)}</p>
-        <button type="button" class="conn-primary" data-action="conn-retry" onClick={retry}>
+        <button type="button" class="conn-primary" data-action="conn-retry" aria-busy={view.nextAt === null ? 'true' : undefined} onClick={retry}>
           Try now
         </button>
         {local ? (

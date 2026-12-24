@@ -41,13 +41,15 @@ describe('the connection screen (connectionScreen.ts)', () => {
     never.end();
 
     const was = rig({ state: 'offline', since: 0, lastLiveAt: 0, nextAt: 3_000, update: null, outdated: null, local: null });
-    const retry = () => was.hosts.banners.map((one) => one.querySelector('.conn-retry')?.getAttribute('data-tip'));
+    const next = () => was.hosts.banners.map((one) => one.querySelector('.conn-next')?.textContent);
 
-    expect(retry()).toEqual(['Trying again in 3 s.', 'Trying again in 3 s.']);
+    expect(next()).toEqual(['Trying again in 3 s.', 'Trying again in 3 s.']);
+    // A screen reader hears that the page is offline, not each second.
+    expect(was.hosts.banners[0]!.querySelector('[role="status"]')!.textContent).not.toContain('Trying');
     expect(was.root.classList.contains('stale')).toBe(true);
     was.clock.now = 1_000;
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(retry()).toEqual(['Trying again in 2 s.', 'Trying again in 2 s.']);
+    expect(next()).toEqual(['Trying again in 2 s.', 'Trying again in 2 s.']);
 
     // Live again: no banner, no class, and no count goes on.
     was.clock.view = { state: 'live', since: 1_000, lastLiveAt: 1_000, nextAt: null, update: null, outdated: null, local: null };
@@ -56,6 +58,28 @@ describe('the connection screen (connectionScreen.ts)', () => {
     expect(was.root.classList.contains('stale')).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
     was.end();
+  });
+
+  it('keeps Retry and Try now busy while an attempt runs, then shows the countdown again', () => {
+    for (const lastLiveAt of [0, null]) {
+      const offline = (nextAt: number | null): ConnectionView => ({ state: 'offline', since: 0, lastLiveAt, nextAt, update: null, outdated: null, local: null });
+      const page = rig(offline(8_000));
+      const shown = () => {
+        const button = page.root.querySelector('[data-action="conn-retry"]')!;
+
+        return [page.root.querySelector('.conn-next, .conn-screen-status')!.textContent, button.getAttribute('aria-busy'), button.textContent];
+      };
+      const label = lastLiveAt === null ? 'Try now' : 'Retry';
+
+      expect(shown()).toEqual(['Trying again in 8 s.', null, label]);
+      page.clock.view = offline(null);
+      page.redraw();
+      expect(shown()).toEqual(['Trying now…', 'true', label]);
+      page.clock.view = offline(1_000);
+      page.redraw();
+      expect(shown()).toEqual(['Trying again in 1 s.', null, label]);
+      page.end();
+    }
   });
 
   it("shows Turned off or Signed out in the page's place, whose button reloads the page and stays busy, and no button on this computer signed out", () => {

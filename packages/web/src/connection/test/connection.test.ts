@@ -372,6 +372,25 @@ describe('the page connection', () => {
     expect(last().closed).toBe(true);
   });
 
+  it('shows Retry pressed while a sign-in check is out as an attempt, asking nothing more until the check ends', async () => {
+    const { connection, asked, advance, last, changes } = rig(['hang', { build: 'b1', signedIn: true }]);
+
+    connection.start();
+    last().emit('hello');
+    last().emit('error');
+    connection.check();
+    expect(connection.nextAt).not.toBeNull();
+
+    const before = changes();
+
+    connection.retryNow();
+    expect([connection.nextAt, changes() > before, asked.length]).toEqual([null, true, 1]);
+    await advance(PING_TIMEOUT_MS);
+    expect(connection.nextAt).not.toBeNull();
+    await advance(BACKOFF_MS[0]!);
+    expect(asked).toHaveLength(2);
+  });
+
   it('gives a stream lost while a sign-in check runs its attempt once the check ends', async () => {
     const { connection, streams, advance, last } = rig(['hang', { build: 'b1', signedIn: true }]);
 

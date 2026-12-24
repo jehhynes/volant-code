@@ -326,16 +326,21 @@ export class Connection {
 
   /** Asks `/page/ping` whether the server answers, which build it runs and whether this browser is signed in, then opens the stream when `open`. */
   #ask(open: boolean): void {
-    if (this.#closed || this.#asking) {
+    if (this.#closed) {
       return;
     }
 
-    this.#asking = true;
-
+    // Before the check below: an attempt that finds a ping out waits on that ping, and the page shows it.
     if (open) {
       this.nextAt = null;
       this.deps.changed();
     }
+
+    if (this.#asking) {
+      return;
+    }
+
+    this.#asking = true;
 
     const abort = new AbortController();
     const timer = this.deps.setTimeout(() => abort.abort(), PING_TIMEOUT_MS);
