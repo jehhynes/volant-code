@@ -608,7 +608,7 @@ describe('the page in use', () => {
     expect(root.querySelector('.conversation-menu')).toBeNull();
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-detail')!.textContent).toBe('New session');
-    expect(root.querySelector('#composer .context-ring')).toBeNull();
+    expect(root.querySelector('#composer .composer[data-draft-kind="reply"]')).toBeNull();
     expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Fix it');
     expect(input.value).toBe('');
     expect(document.activeElement).toBe(input);
@@ -625,7 +625,7 @@ describe('the page in use', () => {
     await flush();
     expect(root.querySelector('.composer[data-draft-kind="new-session"]')).toBeNull();
     expect(input.value).toBe('The work item draft');
-    expect(root.querySelector('#composer .context-ring')).not.toBeNull();
+    expect(root.querySelector('#composer .composer[data-draft-kind="reply"]')).not.toBeNull();
 
     // Another work item chosen while it holds a message asks first; Keep stays in the draft, and Discard leaves it, starting nothing, and
     // opens that work item.

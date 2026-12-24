@@ -2,7 +2,7 @@ import type { ConversationMessage, ConversationReply, ConversationState, Transcr
 import type { DeliveryEvidence } from '../conversation/delivery.js';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import type { Session, Ticket, WorkItem } from '../model.js';
-import type { ContextDetails, ContextView, NativeRequest, ScreenPrompt, SlashCommand } from '@volant/shared/routes/sessionRoutes';
+import type { NativeRequest, ScreenPrompt, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { ModelRef, RunningModel, SwitchFields } from '@volant/shared/models';
 import type { LogLevel } from './log.js';
 import type { MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from './permission.js';
@@ -252,10 +252,6 @@ export interface ConversationAdapter {
    * a chapter's calls. Null once the record is gone; throws when it cannot be read now, as when another process holds it.
    */
   toolCalls?(session: Session): Promise<RecordCall[] | null>;
-  /** The session's context size as last read, or null while it is not known. */
-  context?(session: Session): ContextView | null;
-  /** The context meter's details, read when the page asks. */
-  details?(session: Session): ContextDetails | Promise<ContextDetails>;
   answer?(session: Session, id: string, answer: unknown): Promise<void>;
   /**
    * Ends the running turn and keeps the session and its queued messages, holding its input like an answer (`guard.reserve`); resolves once the

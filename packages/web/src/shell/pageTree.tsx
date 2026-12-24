@@ -463,7 +463,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    */
   const pageDraws = perFrame(
     [
-      store.changes(['composer', 'composerList', 'contextMenu', 'attachments', 'holdToTalk']).subscribe,
+      store.changes(['composer', 'composerList', 'attachments', 'holdToTalk']).subscribe,
       // The root's class for the hold-to-talk button follows a touch screen coming or going, and the screen turning.
       (run) => owners.holdTalk.subscribe((next, before) => (next.touch !== before.touch || next.portrait !== before.portrait) && run()),
       // The hold-to-talk button shows again once the last words of the composer's stopped dictation are in, and the composer's mic is no longer held.

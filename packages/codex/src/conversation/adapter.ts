@@ -11,7 +11,7 @@ import { STANDARD_SPEED } from '@volant/shared/models';
 import type { MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
 import { redactCredentials } from '@volant/domain/reports/credential';
-import type { ContextDetails, ContextParts, ContextView, NativeRequest, SlashCommand } from '@volant/shared/routes/sessionRoutes';
+import type { NativeRequest, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionDecision } from '@volant/shared/conversation/permission';
 import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { AppServerError, object } from '../app-server/appServer.js';
@@ -178,10 +178,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
    * diffs; released when the item or its turn completes, the connection is lost or the session ends. A card keeps the text it already shows.
    */
   #fileChanges = new Map<string, { sessionId: string; launch: string | null; connection: string; turnId: string; item: Json }>();
-  /** Each thread's context size from its latest `thread/tokenUsage/updated`, by session; unknown until the first after the server started. */
-  #contexts = new Map<string, ContextView>();
-  /** Each thread's latest request's tokens by kind, from the same notification, by session. */
-  #parts = new Map<string, ContextParts>();
   /** The model and effort of each thread's latest `thread/settings/updated`, by session. */
   #current = new Map<string, ThreadSettings & { launch?: string | null | undefined }>();
   /** The first model seen in a thread's `thread/settings/updated`, and the differences last noted, by session. */
@@ -242,11 +238,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
   cannotSend(session: Session): string | null { return this.#errors.get(session.id) ?? null; }
   close(): void { this.#closed = true; this.#unlisten(); this.#unlistenLost(); this.#logs.clear(); this.#requests.clear(); this.#approvals.clear(); this.#running.clear(); }
   commands(session: Session): SlashCommand[] { return this.#commands.get(session.id) ?? []; }
-  context(session: Session): ContextView | null { return this.supports(session) ? (this.#contexts.get(session.id) ?? null) : null; }
-  /** The context meter's details: the latest request's tokens. */
-  details(session: Session): ContextDetails {
-    return { harness: 'codex', parts: this.#parts.get(session.id) ?? null };
-  }
   /** The tool calls the session's launch runs now, as the turn row shows them; null for none. */
   activity(session: Session): string | null {
     const running = this.#running.get(session.id);
@@ -423,7 +414,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
 
   #event(event: Json): void {
-    if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/tokenUsage/updated', 'thread/settings/updated', 'error', 'warning', 'guardianWarning'].includes(String(event['method'])) && event['id'] === undefined) return;
+    if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/settings/updated', 'error', 'warning', 'guardianWarning'].includes(String(event['method'])) && event['id'] === undefined) return;
     const params = object(event['params']);
     const session = typeof params['threadId'] === 'string' ? this.deps.sessionByNativeId(params['threadId']) : null;
     if (session === null || !this.supports(session) || session.state === 'ended') {
@@ -455,18 +446,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
       this.#settingsChanged(session, settings);
       return;
     }
-    if (event['method'] === 'thread/tokenUsage/updated') {
-      // The latest request's tokens are what the thread holds now.
-      const usage = object(params['tokenUsage']);
-      const last = object(usage['last']);
-      const used = last['totalTokens'];
-      const window = usage['modelContextWindow'];
-      if (typeof used === 'number' && used > 0) {
-        this.#contexts.set(session.id, codexContext(used, typeof window === 'number' ? window : null));
-        this.#parts.set(session.id, codexParts(last));
-      }
-      return;
-    }
     if (event['method'] === 'item/started' || event['method'] === 'item/completed') this.#track(session, event['method'], object(params['item']));
     if (event['method'] === 'item/started' && object(params['item'])['type'] === 'fileChange') {
       const item = object(params['item']);
@@ -490,8 +469,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
     if (event['method'] === 'item/completed') {
       const item = object(params['item']);
       this.#fileChanges.delete(`${session.id}:${String(item['id'])}`);
-      // A compaction: the request before it no longer describes the context.
-      if (item['type'] === 'contextCompaction') this.#parts.delete(session.id);
       // Only the messages, replies and compactions `#item` writes wait for the history, not a file change's diffs.
       if (this.#followed.get(session.id) !== this.#revision(session)) {
         if (item['type'] === 'userMessage' || item['type'] === 'agentMessage' || item['type'] === 'contextCompaction') this.#buffered.set(session.id, [...(this.#buffered.get(session.id) ?? []), item]);
@@ -855,16 +832,4 @@ export class CodexConversationAdapter implements ConversationAdapter {
     this.#skillPaths.set(session.id, new Map(skills.filter(s => s['enabled'] === true && typeof s['name'] === 'string' && typeof s['path'] === 'string').map(s => [String(s['name']), String(s['path'])])));
     this.#commands.set(session.id, [{ name: 'compact', description: 'Compact the conversation' }, ...skills.filter(s => s['enabled'] === true && typeof s['name'] === 'string').map(s => ({ name: String(s['name']), description: String(s['description'] ?? '') }))]);
   }
-}
-
-/** A Codex thread's context: the tokens of its latest request against the window Codex reports. */
-export function codexContext(used: number, window: number | null, model: string | null = null): ContextView {
-  return { used, window: window !== null && window > 0 ? window : null, model };
-}
-
-/** A token-usage breakdown by kind: Codex counts the cached input inside `inputTokens` and the reasoning inside `outputTokens`. */
-export function codexParts(last: Json): ContextParts {
-  const n = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0);
-  const cached = n(last['cachedInputTokens']);
-  return { cacheRead: cached, cacheWrite: null, input: Math.max(0, n(last['inputTokens']) - cached), output: n(last['outputTokens']), reasoning: n(last['reasoningOutputTokens']) };
 }

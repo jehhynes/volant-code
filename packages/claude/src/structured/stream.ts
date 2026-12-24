@@ -39,7 +39,7 @@ export const STREAM_READ: ReadonlySet<string> = new Set([
 
 /** The stdout shapes the reader does not read, each with why. A control request among them is answered as unsupported. */
 export const STREAM_IGNORED: Ignored = {
-  'system/compact_boundary': 'The context meter and the conversation’s note read the transcript’s copy.',
+  'system/compact_boundary': 'The conversation’s note reads the transcript’s copy.',
   'system/informational': 'The conversation notes a warning from the transcript’s copy.',
   'system/task_updated': 'The background count comes from background_tasks_changed.',
   'system/task_progress': 'The background count comes from background_tasks_changed.',

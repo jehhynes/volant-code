@@ -3,7 +3,7 @@
 // this module writes it. It follows the session shown and the connection from their slices, and draws the composer again on each change of
 // them, of its own slice or of its parts' slices. Its parts keep their own work: the kept drafts (drafts.ts), the sends (messageSends.ts), the
 // attached files (attachments.tsx) and files dropped on the page (fileDrop.ts), dictation (dictation.ts), the `@` and `/` list
-// (composerList.ts), the context meter's menu (contextMenu.ts), and the drafts of other kinds than the reply (kindDrafts.ts), such as New session
+// (composerList.ts), and the drafts of other kinds than the reply (kindDrafts.ts), such as New session
 // in this work item…'s (newSessionDraft.ts) and a not-started work item's start (startDraft.tsx), each kind deciding the note, the chips, the
 // box's name, the button and the send while it shows.
 import type { SessionChoice } from '@volant/shared/models';
@@ -38,7 +38,6 @@ import { composerInput } from './composerInput.js';
 import { composerList } from './composerList.js';
 import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
-import { contextMenu } from './contextMenu.js';
 import { modelChip } from './modelChip.js';
 import type { ChoiceOutcome, ChoiceSend } from './modelChip.js';
 import { Dictation, HIDDEN_STOP, SEND_CHANGED, SESSION_STOP } from './dictation.js';
@@ -180,7 +179,6 @@ export function composerFeature(
   const shown = (): string | null => slice.get().workItemId;
   const text = (): string => slice.get().text;
   const box = createRef<HTMLTextAreaElement>();
-  const meterHost = createRef<HTMLSpanElement>();
   let sentTimer: ReturnType<typeof setTimeout> | undefined;
   /** The work item of the message on its way from the box, null with none. */
   let sendingFrom: string | null = null;
@@ -376,10 +374,9 @@ export function composerFeature(
   }
   /** Whether the box takes words now, which the mic shows for. */
   const talks = (): boolean => connection.connected() && takesWords();
-  /** Whether the session shown takes a reply from the box now, which files, the context meter, `@` and `/` and the hold-to-talk button are for. */
+  /** Whether the session shown takes a reply from the box now, which files, `@` and `/` and the hold-to-talk button are for. */
   const replies = (): boolean => talks() && other() === null;
   const list = composerList(store, server, session, connection, selection, editing);
-  const meter = contextMenu(store, server, session, connection, meterHost, signal);
   const models = modelChip(store, server, session, connection, selection, keyOf, harnesses, sends.opIdOf);
   /** The `@` picker and the `/` list follow the text before the caret. */
   const follow = (): Promise<void> => list.follow(text(), box.current?.selectionStart ?? text().length, other() !== null);
@@ -647,7 +644,6 @@ export function composerFeature(
           attach: canAttach(),
           send: stops() ? connection.connected() && !interrupting : canSend(),
           stop: stops(),
-          meter: spec === null ? meter.meter(replies(), (error) => refuse(workItemId, error)) : null,
           place: spec === null ? place() : null,
           model: spec === null ? models.chip() : (spec.model?.(draft!) ?? null),
           ahead: ahead === null ? null : { icon: ahead.icon, text: ahead.text, undo: ahead.undo, disabled: sending },
@@ -659,7 +655,6 @@ export function composerFeature(
           chips: spec === null ? null : spec.chips(draft!, controls),
           cancel: spec === null ? null : spec.cancel(draft!, controls),
           box,
-          meterHost,
         }}
         actions={actions}
       />,
@@ -1460,7 +1455,6 @@ export function composerFeature(
       editing.reset();
       showError(error);
       list.close();
-      meter.reset();
       models.reset();
     } else if (id !== null && start.base(id) !== undefined && start.base(id) !== lastBase) {
       // The work item shown came to wait for Start, or stopped, as when it started: its start draft shows, or one being edited goes.
@@ -1484,14 +1478,13 @@ export function composerFeature(
       holding = null;
     }
 
-    meter.follow(replies());
     models.follow();
     draw();
   };
 
   // The composer follows each change of the scope or session shown, of the connection and of New session in this work item…'s draft; the
   // messages and replies a stream adds change nothing it draws, so a burst of them draws it no more than the page's frame does. It draws again
-  // on each change of its state, its list's, its meter's, its files' and the questions chip's.
+  // on each change of its state, its list's, its files' and the questions chip's.
   session.subscribe((next, before) => (next.scope !== before.scope || next.session !== before.session) && followShown());
   session.subscribe((next, before) => next.items !== before.items && settlePending());
   // A message that carried the chip's change settles once it leaves the session's queue.
@@ -1516,7 +1509,7 @@ export function composerFeature(
   connection.subscribe(() => start.follow());
   if (starting !== undefined) signal.addEventListener('abort', starting.subscribe(() => start.follow(true)));
   // A draft's choices, such as New session in this work item…'s model, decide whether Send can go.
-  for (const one of [slice, list, meter, models, files, cards, newSession, start]) one.subscribe(() => draw());
+  for (const one of [slice, list, models, files, cards, newSession, start]) one.subscribe(() => draw());
   // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) leaves the work item, so dictation stops, its words
   // kept, unless its Stop already turned the mic off and the last words are still to come.
   let listing = layout.listing();
@@ -1562,14 +1555,11 @@ export function composerFeature(
   (typeof visualViewport === 'object' && visualViewport !== null ? visualViewport : window).addEventListener('resize', () => draw(), { signal });
   // Dictation stops, with why, when the page is hidden, as when you switch apps.
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.finish(HIDDEN_STOP), { signal });
-  // A press in a website's frame, an artifact's frame or another window sends the page no pointerdown, only its window's blur, so the list and the
-  // meter's menu close then; a list still on its way is dropped.
+  // A press in a website's frame, an artifact's frame or another window sends the page no pointerdown, only its window's blur, so the list
+  // closes then; a list still on its way is dropped.
   window.addEventListener(
     'blur',
-    () => {
-      list.dismiss();
-      meter.close();
-    },
+    () => list.dismiss(),
     { signal },
   );
   signal.addEventListener('abort', () => {

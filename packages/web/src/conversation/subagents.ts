@@ -294,7 +294,6 @@ export function subagents(ports: SubagentPorts, session: Pick<SessionSlice, 'sco
         ...(parent.harness === undefined ? {} : { harness: parent.harness }),
         interactions: [],
         limit: null,
-        context: null,
         background: null,
         earlier: 'read-only',
         modes: parent.modes,

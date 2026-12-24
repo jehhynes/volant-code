@@ -10,7 +10,7 @@ import type { ConversationAdapter, ConversationChanged, ConversationPorts, Conve
 import type { TerminalPermissions } from '../terminal/permissions.js';
 import type { TerminalTools } from '../terminal/tools.js';
 import { recordCalls } from '../transcript/tools.js';
-import type { ContextDetails, ContextView, SlashCommand } from '@volant/shared/routes/sessionRoutes';
+import type { SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import { interruptTurn, joinMessages, SessionInput, stepsText, terminalText } from '../terminal/input.js';
 import type { InputSteps, InterruptIo } from '../terminal/input.js';
 import { typeCommands } from '../terminal/command.js';
@@ -18,7 +18,7 @@ import { promptInput, readDialog, readPermissionDialog, readPrompt, samePrompt, 
 import { readSnapshot, SNAPSHOT_SCROLLBACK } from '../terminal/screen.js';
 import { SessionCommands } from '../transcript/commands.js';
 import { isInterruption } from '../transcript/transcript.js';
-import { TranscriptContext, transcriptDetails } from '../transcript/context.js';
+import { transcriptRan } from '../transcript/ran.js';
 import type { ClaudeTranscripts, TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';
 import { launchKey, SessionConversation } from './conversation.js';
 import { isHeld, isStructured } from '../sessions/record.js';
@@ -139,7 +139,6 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   readonly #inputs = new Map<string, SessionInput>();
   readonly #commands = new Map<string, SessionCommands>();
   /** Each shown session's context reading. */
-  readonly #contexts = new Map<string, TranscriptContext>();
   readonly #ansiTheme: boolean;
   #closed = false;
   constructor(private readonly deps: ClaudeConversationDeps, private readonly changed: ConversationChanged) {
@@ -276,9 +275,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     running: (session) => {
       if (session.launched != null) return null;
 
-      this.context(session);
-
-      const ran = this.#contexts.get(session.id)?.ran ?? { model: null, effort: null };
+      const ran = transcriptRan(session.nativeSessionId === null ? null : this.#transcript(session));
 
       return { model: ran.model, effort: session.effort ?? ran.effort, speed: null };
     },
@@ -413,28 +410,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     this.#closed = true;
     for (const id of [...this.#readers.keys()]) this.#drop(id);
     for (const commands of this.#commands.values()) commands.close();
-    for (const context of this.#contexts.values()) context.close();
-    this.#commands.clear(); this.#contexts.clear();
-  }
-  context(session: Session): ContextView | null {
-    if (!this.supports(session) || session.nativeSessionId === null) {
-      this.#contexts.get(session.id)?.close();
-      this.#contexts.delete(session.id);
-      return null;
-    }
-
-    let context = this.#contexts.get(session.id);
-
-    if (context === undefined) {
-      context = new TranscriptContext();
-      this.#contexts.set(session.id, context);
-    }
-
-    return context.read(this.#transcript(session));
-  }
-  /** The context meter's details: the latest request's tokens from the end of the session's transcript. */
-  details(session: Session): ContextDetails {
-    return { harness: 'claude', parts: transcriptDetails(this.#transcript(session)).parts };
+    this.#commands.clear();
   }
   async poll(sessions: Session[]): Promise<void> {
     const live = sessions.filter(session => this.supports(session) && session.nativeSessionId !== null && session.state !== 'starting');
@@ -679,8 +655,6 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     this.#readers.delete(id);
     this.#commands.get(id)?.close();
     this.#commands.delete(id);
-    this.#contexts.get(id)?.close();
-    this.#contexts.delete(id);
     this.deps.terminalTools?.forget(id);
   }
 

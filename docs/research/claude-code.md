@@ -48,6 +48,7 @@ Claude Code CLI lifecycle, Code Mode, hooks, roster, auth, usage, rate limits, a
 - [M188. Permission prompts in terminal and structured sessions, 2026-12-12](#m188-permission-prompts-in-terminal-and-structured-sessions-2026-12-12)
 - [M190. Version and sign-in status for detection, 2026-12-12](#m190-version-and-sign-in-status-for-detection-2026-12-12)
 - [M205. Focus mode in structured sessions, and the system prompt a resume keeps, 2026-12-20](#m205-focus-mode-in-structured-sessions-and-the-system-prompt-a-resume-keeps-2026-12-20)
+- [M209. When Claude Code compacts, and what it reports, 2026-12-23](#m209-when-claude-code-compacts-and-what-it-reports-2026-12-23)
 
 ## M3. One-shot classifier
 
@@ -487,7 +488,7 @@ Source inspection of the Claude Code VS Code extension 2.1.328 (`extension.js`, 
 - Transcripts record the API model ID without the `[1m]` suffix: an `opus` session at 515,000 tokens wrote `claude-opus-5-5`. `compact_boundary` lines carry, in newer versions, `compactMetadata.postTokens`, the size after the compaction.
 - Codex's app-server sends `thread/tokenUsage/updated {threadId, turnId, tokenUsage: {total, last, modelContextWindow}}`, each breakdown `{inputTokens, cachedInputTokens, outputTokens, reasoningOutputTokens, totalTokens}`; rollouts record `model_context_window` (258,400 for the operator's model).
 
-Current use: the composer's context meter shows the request size against the model's context window (`packages/claude/src/transcript/context.ts`, `packages/codex/src/conversation/adapter.ts`).
+Current use: a handoff sizes what it carries by the model's context window (`packages/claude/src/window.ts`, `packages/codex/src/conversation/export.ts`). The context meter that showed the request size was removed on 2026-12-23 (M209).
 
 ## M115. Linux Claude gateway and interrupted-start recovery, 2026-11-20
 
@@ -694,3 +695,14 @@ Current use: the composer's context meter shows the request size against the mod
   - Each update was one line at the move from reading to writing code. A shorter task of four tool calls (follow a chain of three files, count their lines) drew no update from Sonnet or Opus in any group. Code Mode runs were confirmed by their transcripts' `"replMode":true` lines.
 - **Not verified:** a resume after a longer pause, as Volant Code's idle end leaves one; resumes on the direct API; whether native subagents get the rule.
 - **Current use:** structured legs pass no `viewMode` (`codeModeSettings`), and the conversation rules ask for updates and a final reply that stands on its own.
+
+## M209. When Claude Code compacts, and what it reports, 2026-12-23
+
+- **Question:** Can Volant Code read the point at which a session will compact, to measure its context against?
+- **Version:** Claude Code 2.1.354 to 2.1.356 on Linux, signed in to a subscription; Codex CLI 0.178.0.
+- **Method:** The stream-json control request `get_context_usage {detail: "summary"}` to new processes and to a fork of a long session, with no prompt; the `compact_boundary` lines of the operator's transcripts; four Haiku 5.5 sessions with a set compaction window, grown message by message past the reported point.
+- **Reported:** `rawMaxTokens`, `autoCompactThreshold`, `isAutoCompactEnabled` and `autocompactSource`, in about 0.4 s. Opus 5.6, Opus 5.5, Sonnet 5.6, Haiku 5.5 and Fable 5.2 gave a 1,000,000 window and a 967,000 threshold; Haiku 4.5 gave 200,000 and 167,000.
+- **Observed:** the operator's ten automatic compactions from 2026-12-19 on had `preTokens` of 367,324 to 375,487. The threshold reported was 967,000 in every setup tried, the long session's fork included. `~/.claude.json` caches a feature flag that gives each current model a window of 400,000, which less 33,000 is 367,000; that the flag causes it is an inference.
+- **A set window holds:** `CLAUDE_CODE_AUTO_COMPACT_WINDOW` or `--autocompact` moves the reported threshold to 33,000 below the window. Grown in small steps, sessions compacted at 67,811 and 68,016 tokens for a threshold of 67,000, and at 173,353 for 167,000. One session given a 34,000-token message while past its 67,000 threshold ran it, and compacted at 115,496 on the next.
+- **Codex:** the app-server reports the window, not a compaction limit. The operator's 13 recorded compactions came at 93% to 95% of that window.
+- **Current use:** none. The context meter was removed because Claude Code does not report the default point reliably (operator decision 2026-12-23). Volant Code sets no window.

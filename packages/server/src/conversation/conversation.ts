@@ -20,7 +20,7 @@ import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
 import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { messageTags } from '@volant/shared/conversation/messageTags';
-import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, ServerRequest, SessionModelView, SessionModesView, SessionRead, SessionView as PageSessionView, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
+import type { BackgroundCounts, EarlierReply, NativeRequest, ServerRequest, SessionModelView, SessionModesView, SessionRead, SessionView as PageSessionView, COMMANDS } from '@volant/shared/routes/sessionRoutes';
 import { ARTIFACT_NAME, ARTIFACT_SEGMENT, AnnouncedArtifacts, artifactFile, artifactName, inGit } from './artifacts.js';
 import { ConversationLog, settleDelivery } from './conversationLog.js';
 import type { DeliveryEvidence } from '@volant/domain/conversation/delivery';
@@ -70,13 +70,9 @@ export const TURN_CHAPTERS_MS = 250;
 export const LIVE_CALLS_MS = 1_000;
 /** Why an answer from a page of an older build to a prompt that is now a permission card is refused. */
 export const RELOAD_TO_ANSWER = 'Reload the page to answer.';
+/** A session view's field that a page of protocol 4 built before 2026-12-24 requires, for its context meter. */
+const OLDER_PAGE_VIEW = { context: null };
 /** How soon messages a harness held, as on a menu in the terminal, are tried again. */
-/**
- * The context details' fields an older page of protocol 4 still requires, empty: `model`, `effort` and `usageNote` before 2026-12-15, and
- * the plan usage `windows` and `limit` before 2026-12-19, so a paired environment's older page shows the details rather than a failed read.
- * Drop them once the protocol's oldest version moves past such pages.
- */
-const OLDER_PAGE_DETAILS = { model: null, effort: null, usageNote: '', windows: null, limit: null };
 export const HELD_RETRY_MS = 1_000;
 
 /** How a session shows in a window's Conversation view: the page's view of it, with its harness typed, and its kind. */
@@ -143,7 +139,7 @@ function sessionType(kind: Session['kind'], standalone: boolean): string {
 }
 
 /** `session` as the page's composer and dropdown show it, from `shown`, its harness's view of it; its limit's next attempt only where the server `continues` it. */
-export function sessionView(session: Session, shown: HarnessSessionView, current: boolean, standalone = false, continues = false): Omit<SessionView, 'context' | 'interactions'> {
+export function sessionView(session: Session, shown: HarnessSessionView, current: boolean, standalone = false, continues = false): Omit<SessionView, 'interactions'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
   // A message to an ended session resumes it first, unless its start never gave it an ID or its harness cannot resume it (`messageResumes`).
@@ -335,7 +331,7 @@ export interface ConversationServiceDeps {
   activity: Activity;
   pageScopes: Pick<PageScopes, 'isPage' | 'listing' | 'scope' | 'showing'>;
   /** The page's events, which the service registers its `hello` part with and sends its events through. */
-  pageEvents: Pick<PageEvents, 'changed' | 'forget' | 'hello' | 'isOpen' | 'keys' | 'notify' | 'pages' | 'register' | 'remember' | 'shows'>;
+  pageEvents: Pick<PageEvents, 'changed' | 'forget' | 'hello' | 'isOpen' | 'keys' | 'notify' | 'pages' | 'register' | 'remember'>;
   questions: ConversationQuestions;
   /** Each harness's reader of the names its CLI gives sessions, by the harness's ID. */
   titles: ReadonlyMap<string, TitleReader>;
@@ -659,7 +655,6 @@ export class ConversationService {
       } catch (error) { this.#repeated.warn(key, `sessions: could not read conversations: ${plainError(error)}`); }
       finally { this.#polling.delete(adapter); }
     }));
-    this.#contextChanged();
     this.#titlesChanged();
   }
 
@@ -697,24 +692,6 @@ export class ConversationService {
     if (session.kind === 'child') return this.#shownName(session);
 
     return this.#titles.title(session) ?? session.title ?? (summarizeMessage(this.deps.conversations.firstMessageText(session.id) ?? '') || sessionType(session.kind, standalone));
-  }
-
-  /**
-   * Sends the windows their sessions again when a shown session's context size differs from the one a window was last sent in its `context`
-   * slot.
-   */
-  #contextChanged(): void {
-    if (this.#closed) return;
-    let changed = false;
-    const read = new Map<string, unknown>();
-    for (const key of this.deps.pageEvents.keys()) {
-      const id = this.deps.pageScopes.scope(key)?.sessionId;
-      const session = id == null ? null : this.deps.sessions.session(id);
-      if (session === null) continue;
-      if (!read.has(session.id)) read.set(session.id, this.#adapter(session)?.context?.(session) ?? null);
-      if (!this.deps.pageEvents.shows(key, 'context', read.get(session.id))) changed = true;
-    }
-    if (changed) this.#sendSessions();
   }
 
   /** Reads the conversations of these sessions at once, between polls, so a turn's last reply is in the store when its end is decided. */
@@ -769,11 +746,8 @@ export class ConversationService {
     const held = this.deps.serverRequests?.(session) ?? [];
     const serverRequests = held.filter((one) => one.kind === 'message-approval');
     const newWorkRequests = held.filter((one) => one.kind === 'new-approval');
-    // Whether the harness reads context at all, asked of its adapter even where an ended session takes no message, so an ended session that
-    // reports context is not called one that never does.
-    const reports = this.#adapters.get(session.harness)?.context !== undefined;
     const parent = session.parentId == null ? null : this.deps.sessions.session(session.parentId);
-    const view = { ...sessionView(session, shown, true, standalone, this.#continuesAfterLimit(session)), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(newWorkRequests.length === 0 ? {} : { newWorkRequests }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
+    const view = { ...sessionView(session, shown, true, standalone, this.#continuesAfterLimit(session)), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), ...OLDER_PAGE_VIEW, interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(newWorkRequests.length === 0 ? {} : { newWorkRequests }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
@@ -1438,8 +1412,6 @@ export class ConversationService {
     const artifacts = this.#artifactsOf(scope, key);
     const session = current === null ? null : this.#shownView(scope, current);
 
-    this.deps.pageEvents.remember(key, 'context', session?.context ?? null);
-
     const items = page.items.filter((item) => !item.withdrawn);
 
     return {
@@ -1628,8 +1600,6 @@ export class ConversationService {
       }
 
       const view = this.#shownView(scope!, session);
-
-      this.deps.pageEvents.remember(key, 'context', view.context ?? null);
 
       if (this.deps.pageEvents.changed(key, 'session', view)) {
         this.deps.pageEvents.notify(key, SESSION, { session: view });
@@ -2612,27 +2582,6 @@ export class ConversationService {
     const start = Math.max(0, end - (before === null ? TOOL_CALLS_FIRST : TOOL_CALLS_MORE));
 
     return { status: 200, body: { calls: labels.slice(start, end), more: start } };
-  }
-
-  /**
-   * `context-details` (`CONTEXT_DETAILS`): the context meter's details for the page's session, read as the page's context dialog opens;
-   * 409 with the reason when they cannot be read.
-   */
-  async contextDetails({ sessionId }: SessionRead): Promise<ReplyTo<typeof CONTEXT_DETAILS>> {
-    const session = this.deps.sessions.session(sessionId);
-    const adapter = session === null ? undefined : this.#adapter(session);
-
-    if (session === null || adapter?.details === undefined) {
-      return { status: 409, body: { error: 'Volant Code reads no details for this session.' } };
-    }
-
-    try {
-      const details: ContextDetails = await adapter.details(session);
-
-      return { status: 200, body: { details: { ...details, ...OLDER_PAGE_DETAILS } } };
-    } catch (error) {
-      return { status: 409, body: { error: error instanceof Error ? error.message : String(error) } };
-    }
   }
 
   /**

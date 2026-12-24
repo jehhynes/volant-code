@@ -5,7 +5,7 @@ import { SEEN } from '@volant/shared/routes/selectionRoutes';
 import { ANSWER, CONSOLE_INPUT, MESSAGE_APPROVAL_ANSWER, PERMISSION_ANSWER, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
 import { SEND, CONVERSATION_HISTORY, CONVERSATION_TOOL_CALLS } from '@volant/shared/routes/conversationRoutes';
 import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
-import { COMMANDS, CONTEXT_DETAILS, PROMPT } from '@volant/shared/routes/sessionRoutes';
+import { COMMANDS, PROMPT } from '@volant/shared/routes/sessionRoutes';
 import type { PageScope, ScopeSource } from '../../access/pageScopes.js';
 import { declared, declaredMethods } from '../../routes/test/declared.js';
 import type { Reply, RouteHandler } from '../../routes/routeHandler.js';
@@ -30,7 +30,6 @@ const ROUTES = {
   toolCalls: CONVERSATION_TOOL_CALLS,
   send: SEND,
   answer: ANSWER,
-  contextDetails: CONTEXT_DETAILS,
   commands: COMMANDS,
 } satisfies { [K in keyof ConversationService]?: Route<unknown, unknown> };
 
@@ -66,12 +65,11 @@ async function routed(handlers: RouteHandler[], route: RouteHandler['route'], ta
   return declared(route, reply);
 }
 
-type Service = Pick<ConversationService, 'send' | 'answer' | 'contextDetails' | 'commands'>;
+type Service = Pick<ConversationService, 'send' | 'answer' | 'commands'>;
 const service = (one: Service) => conversationRoutes(one as ConversationService);
 
 export const sendVia = (one: Service, body: Record<string, unknown>) => routed(service(one), SEND, one, body);
 export const answerVia = (one: Service, body: Record<string, unknown>) => routed(service(one), ANSWER, one, body);
-export const contextDetailsVia = (one: Service, body: Record<string, unknown>) => routed(service(one), CONTEXT_DETAILS, one, body);
 export const commandsVia = (one: Service, body: Record<string, unknown>) => routed(service(one), COMMANDS, one, body);
 export const cardDraftVia = (questions: Questions, body: Record<string, unknown>) => routed(questionRoutes(questions), CARD_DRAFT, questions, body);
 export const cardDismissVia = (questions: Questions, body: Record<string, unknown>) => routed(questionRoutes(questions), CARD_DISMISS, questions, body);

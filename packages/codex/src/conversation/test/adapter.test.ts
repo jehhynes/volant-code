@@ -8,7 +8,7 @@ import type { ResolveGuard } from '@volant/domain/contract/conversation';
 import { AppServerError } from '../../app-server/appServer.js';
 import type { AppServer, Json } from '../../app-server/appServer.js';
 import type { AppServerRunner } from '../../app-server/appServerRunner.js';
-import { CodexConversationAdapter, codexContext, codexParts } from '../adapter.js';
+import { CodexConversationAdapter } from '../adapter.js';
 import { codexToolLabel } from '../tools.js';
 import { threadRecord } from '../../sessions/record.js';
 
@@ -614,27 +614,20 @@ describe("Codex's conversation adapter", () => {
     expect(permissions.current!(thread())).toBe('Custom');
   });
 
-  it("measures the thread's context from its token usage, answers its details, and notes a settings change made outside Volant Code and its return", async () => {
+  it("notes a settings change made outside Volant Code and its return", async () => {
     const c = setup();
 
     // A live item counts once the thread is followed.
     await c.adapter.catchUp(thread());
     const settings = (model: string) => ({ method: 'thread/settings/updated', params: { threadId: 'thread-1', threadSettings: { model, effort: 'high', approvalPolicy: 'never', approvalsReviewer: 'user', sandboxPolicy: { type: 'dangerFullAccess' } } } });
 
-    expect(c.adapter.context(thread())).toBeNull();
-    c.emit({ method: 'thread/tokenUsage/updated', params: { threadId: 'thread-1', tokenUsage: { modelContextWindow: 258_400, last: { totalTokens: 62_000, inputTokens: 60_000, cachedInputTokens: 50_000, outputTokens: 2_000, reasoningOutputTokens: 500 } } } });
     c.emit(settings('gpt-b'));
     c.emit(settings('gpt-a'));
 
-    expect(c.adapter.context(thread())).toEqual({ used: 62_000, window: 258_400, model: null });
-    expect(c.adapter.details(thread())).toEqual({ harness: 'codex', parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 } });
     expect(c.written).toEqual([
       's1 note The session\'s Codex settings changed outside Volant Code: model gpt-b (started with gpt-a). Every later turn uses them, messages sent from here included.',
       's1 note The session\'s Codex settings are back to those Volant Code started it with.',
     ]);
-    // A compaction clears the request before it.
-    c.emit({ method: 'item/completed', params: { threadId: 'thread-1', turnId: 't2', item: { id: 'cc1', type: 'contextCompaction' } } });
-    expect(c.adapter.details(thread()).parts).toBeNull();
   });
 
   it('sends a message given while the session started to the thread its start confirmed since, and none while it has no thread yet', async () => {
@@ -768,17 +761,7 @@ describe("Codex's conversation adapter", () => {
   });
 });
 
-describe("a Codex thread's context", () => {
-  it('measures the latest request against the window Codex reports, and an unknown or empty window as none', () => {
-    expect(codexContext(62_000, 258_400)).toEqual({ used: 62_000, window: 258_400, model: null });
-    expect(codexContext(62_000, 0).window).toBeNull();
-    expect(codexContext(62_000, null, 'gpt-b')).toEqual({ used: 62_000, window: null, model: 'gpt-b' });
-  });
-
-  it('takes the cached input out of the input and keeps the reasoning as part of the output, reading a missing or negative count as 0', () => {
-    expect(codexParts({ inputTokens: 60_000, cachedInputTokens: 50_000, outputTokens: 2_000, reasoningOutputTokens: 500 })).toEqual({ cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 });
-    expect(codexParts({ inputTokens: -1, outputTokens: 'x' })).toEqual({ cacheRead: 0, cacheWrite: null, input: 0, output: 0, reasoning: 0 });
-  });
+describe("a Codex thread's running turn", () => {
   it('interrupts the running turn and answers once Codex reports it completed; with no running turn it says so', async () => {
     const c = setup([thread({ state: 'running' })]);
     const session = c.stored.get('s1')!;

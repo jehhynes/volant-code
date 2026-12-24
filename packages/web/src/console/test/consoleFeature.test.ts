@@ -15,7 +15,7 @@ import { OTHER, pageKey } from '../../test/pageKeys.js';
 import type { PageKey } from '../../connection/environment.js';
 
 const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: null, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' };
-const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], modes: { active: ['terminal'] }, background: null, context: null, limit: null, ...patch });
+const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], modes: { active: ['terminal'] }, background: null, limit: null, ...patch });
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // The Console feature built from its ports, the page's key, scope and session, and its panes, no page around it.

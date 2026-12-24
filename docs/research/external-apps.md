@@ -14,6 +14,7 @@ Dated source inspections of other open-source apps that manage Claude Code, Code
 - [X8. More than one machine, 2026-12-12](#x8-more-than-one-machine-2026-12-12)
 - [X9. Driving Antigravity sessions, 2026-12-17](#x9-driving-antigravity-sessions-2026-12-17)
 - [X10. Antigravity reference implementations, 2026-12-17](#x10-antigravity-reference-implementations-2026-12-17)
+- [X11. Context use and the compaction point, 2026-12-23](#x11-context-use-and-the-compaction-point-2026-12-23)
 - [Implications for Volant Code](#implications-for-volant-code)
 
 ## X1. Structured view and the agent's own terminal on one session, 2026-12-02
@@ -291,6 +292,25 @@ Commits of the last row: getpaseo/paseo bb0a541, pingdotgg/t3code 8fc71a2e, cfal
 | **Novadeck** | Best match for the terminal path. Its [dialog tests](https://github.com/novadeck-org/novadeck/blob/6c50f833fff348abce95f655b15ef102716b7090/harnesses/agy/src/permission-dialog.test.ts#L23-L152) cover narrow screens, wrapping, matching the correct command and distinguishing successive identical requests. |
 
 Two smaller examples are worth reading. [Happier](https://github.com/happier-dev/happier/blob/58ef13d0f337c95390496be1f66a1114c5bd6106/apps/cli/src/backends/agy/acp/modelControls.test.ts#L63-L119) tests model families and per-model effort. [Sillage](https://github.com/MarlBurroW/sillage/blob/afca86a614d93bfccfed85caa6a03c002e5fbd67/apps/server/src/agents/antigravity/runner.ts#L174-L232) shows the open, resume and configuration sequence in one place. Its literal `thinking_level` differs from the `thought_level` ID observed in AG33. Read the advertised option IDs.
+
+## X11. Context use and the compaction point, 2026-12-23
+
+- **Question.** How do other control planes show a session's context use, and do they know when it will compact?
+- **Method.** Shallow clones of nine apps at the commits below, searched and read. Nothing was built or run; "none found" is the result of a text search.
+
+| App | Shows | Compaction point |
+|---|---|---|
+| pingdotgg/t3code d05fb9d9 | Share of the full window; the tooltip adds the compaction point when known | A Claude setting, "Auto-compact after", sent as `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and shown as that less 33,000 |
+| cfal/garcon 72d50e5 | None found | Sets the same variable for some models, then checks with `get_context_usage` that Claude Code applied it |
+| coollabsio/jean 57ef3db | Keeps the size and window; its display was not read | Settings: `--autocompact` for Claude, `model_auto_compact_token_limit` for Codex |
+| stablyai/orca a2e4f09b | A ring, the share of the full window, with Claude's categories | Reads Claude's reported threshold; the ring does not use it |
+| happier-dev/happier 37e9563b | A ring, the share of the full window | Warns against 95% of the window, an assumption |
+| iOfficeAI/AionUi e108b6b | A ring, the share of the window the agent reports, hollow without one | None found |
+| kdlbs/kandev 92c6d383 | A circle, the share of the window the agent reports, hidden when the size is past it | None found |
+| generalaction/emdash b6290c7 | A ring in its component library; no use found in the app | None found |
+| multica-ai/multica 2815675 | None found | None found |
+
+- **Result.** No app finds Claude Code's default compaction point by a way Volant Code lacks. Three set the point instead, and one of them shows it. M209 in [claude-code.md](claude-code.md) tests both.
 
 ## Implications for Volant Code
 

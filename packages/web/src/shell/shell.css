@@ -15,7 +15,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
    back (swipeBack.ts); a code block or table inside that scrolls sideways is a scroller of its own, so it can still pan. A feature's rule
    that sets overflow on one of these boxes, as a pane that hosts a terminal does, overrides this one, which has no specificity. Stylelint's
    volant/scroll-axis (scripts/stylelint-scroll-axis.mjs) refuses a rule that scrolls up and down without these, so a new box is listed here. */
-:where(.scroll, .menu, .context-menu, .composer-menu, .folder-menu, .folder-browser, #list, .icon-strip, .dialog-body, .icon-grid.icon-matches, .artifact-doc, .hist-body, .settings-nav, .settings-page, .settings-bar-text, .changes-rows, .tree-scroll, .compare-list, .changes-more-menu, .range-menu, .wt-scroll) { overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+:where(.scroll, .menu, .composer-menu, .folder-menu, .folder-browser, #list, .icon-strip, .dialog-body, .icon-grid.icon-matches, .artifact-doc, .hist-body, .settings-nav, .settings-page, .settings-bar-text, .changes-rows, .tree-scroll, .compare-list, .changes-more-menu, .range-menu, .wt-scroll) { overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
 /* A message an action shows scrolls into view clear of the on-screen keyboard (--vc-keyboard) and the phone's bottom bar (showMessage.ts). */
 :where([role="alert"], [role="alertdialog"]) { scroll-margin-block: var(--vc-space) calc(max(var(--vc-keyboard, 0px), var(--vc-phone-bar-height, 0px)) + var(--vc-space)); }
 /* iOS enlarges the text of long blocks when the phone turns to landscape (text autosizing), so a long reply would draw bigger than a short
@@ -71,7 +71,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
  */
 :root { --vc-z-popover: 4; --vc-z-menu: 20; --vc-z-changes-file: 4; --vc-z-changes-tree: 6; --vc-z-changes-menu: 30; --vc-z-terminal-ring: 50; --vc-z-terminal-card: 60; }
 /* Sizes: the bases and roles in tokens.css, which the build puts before this file. */
-/* Keyed on the open button, so a panel (the bell's Notices, the context ring's card) lifts its bar as a menu does. */
+/* Keyed on the open button, so a panel (the bell's Notices) lifts its bar as a menu does. */
 :is(.header, .list-header, .tabs):has([aria-haspopup][aria-expanded="true"]) { z-index: var(--vc-z-bar-menu); }
 /* Safe areas (viewport-fit=cover): on a phone the page keeps out of the notch, the rounded corners and the home indicator. The bars' color
    fills any band under the status bar: #safe-top is a full-width fixed element as tall as the top inset, 0 under an opaque status bar, where

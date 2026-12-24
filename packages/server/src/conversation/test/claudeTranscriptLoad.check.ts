@@ -70,7 +70,7 @@ it(`reads a ${BACKLOG_MB} MB backlog to its last reply without holding up other 
     // What a page or a turn end asks for at once reads one bounded batch before it returns.
     const asked: unknown[] = [];
 
-    for (const ask of [() => adapter.readNow(session), () => adapter.pending(session), () => adapter.commands(session), () => adapter.context(session)]) {
+    for (const ask of [() => adapter.readNow(session), () => adapter.pending(session), () => adapter.commands(session), () => adapter.models.running(session)]) {
       const start = performance.now();
 
       asked.push(ask());

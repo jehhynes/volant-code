@@ -16,7 +16,6 @@ const older = {
   harness: 'claude',
   interactions: [{ shape: 'terminal-prompt', title: 'Claude asks for permission' }],
   limit: null,
-  context: null,
   background: null,
   modes: { active: ['terminal'] },
 } satisfies Omit<SessionView, 'permissions'>;
@@ -41,9 +40,9 @@ const card: PermissionCard = {
 const decoded = (session: unknown) => decodePageEvent('session', JSON.stringify({ session }));
 
 describe('the session event', () => {
-  it("takes an older server's session without permission cards, and keeps fields a newer server adds", () => {
+  it("takes an older server's session without permission cards, and keeps fields the page does not read, as a context size", () => {
     expect(decoded(older)).toEqual({ value: { type: 'session', session: older } });
-    expect(decoded({ ...older, permissions: [{ ...card, origin: 'hook' }], extra: 1 })).toEqual({ value: { type: 'session', session: { ...older, permissions: [{ ...card, origin: 'hook' }], extra: 1 } } });
+    expect(decoded({ ...older, permissions: [{ ...card, origin: 'hook' }], extra: 1, context: { used: 1_000, window: 200_000, model: null } })).toEqual({ value: { type: 'session', session: { ...older, permissions: [{ ...card, origin: 'hook' }], extra: 1, context: { used: 1_000, window: 200_000, model: null } } } });
   });
 
   it("takes a session from a server older than session modes as one with none, in a hello's list too", () => {
@@ -75,7 +74,6 @@ describe('the session event', () => {
       ['modes: active: [0]', { ...older, modes: { ...older.modes, active: ['pipe'] } }],
       ['limit: until', { ...older, limit: { retry: false } }],
       ['conversation', { ...older, conversation: 'partial' }],
-      ['context: window', { ...older, context: { used: 1_000, model: null } }],
       ['harness', { ...older, harness: 7 }],
       ['interactions: [0] questions: [0] secret', { ...older, interactions: [{ shape: 'request', id: 'q', title: 'Asks', kind: 'question', questions: [{ id: 'a', question: 'Token?', options: [], secret: 'true' }], decisions: [] }] }],
       ['interactions: [0] uncertain', { ...older, interactions: [{ shape: 'request', id: 'q', title: 'Asks', kind: 'permission', questions: [], decisions: [], uncertain: true }] }],

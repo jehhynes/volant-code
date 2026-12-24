@@ -4,8 +4,6 @@ import { toolError, toolLine, toolTarget } from '@volant/domain/conversation/han
 import type { CarriedEntry, CarriedTool } from '@volant/domain/conversation/handoff';
 import type { Session } from '@volant/domain/model';
 import { findTranscript } from '../sessions/transcript.js';
-import { CLAUDE_ALIASES } from '../settings.js';
-import { claudeModel, claudeModelIds } from './context.js';
 import { TranscriptFile, TranscriptLine } from './file.js';
 import { parseLine } from './transcript.js';
 
@@ -144,26 +142,4 @@ export async function exportClaude(projectsDir: string, session: Pick<Session, '
   }
 
   return messages;
-}
-
-/**
- * A Claude model's context window, from the model table the context meter reads: a model ID's own, or an alias's, which follows its family's
- * newest model; null for a model the table does not know.
- */
-export function claudeWindow(model: string): number | null {
-  const known = claudeModel(model);
-
-  if (known !== null) {
-    return known.window;
-  }
-
-  const alias = /^(\w+)(\[1m\])?$/i.exec(model.trim());
-
-  if (alias === null || !CLAUDE_ALIASES.includes(model.trim().toLowerCase())) {
-    return null;
-  }
-
-  const newest = claudeModelIds().filter((id) => id.startsWith(`claude-${alias[1]!.toLowerCase()}-`)).at(-1);
-
-  return newest === undefined ? null : claudeModel(`${newest}${alias[2] ?? ''}`)!.window;
 }

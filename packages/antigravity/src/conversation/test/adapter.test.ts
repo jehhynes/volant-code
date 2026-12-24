@@ -250,19 +250,6 @@ describe('AgyConversationAdapter', () => {
     expect(t.switched).toHaveBeenLastCalledWith('s1', 'L1', neonSwitch, 'gemini-4-neon-high');
   });
 
-  it('sizes the context from the latest reply step, unknown after a compaction, and gives its tokens as the details', async () => {
-    const t = adapter();
-
-    await t.subject.poll([session()]);
-    expect(t.subject.context(session())).toEqual({ used: 2205 + 12109 + 24, window: 1_048_576, model: 'gemini-4-hydrogen-low' });
-
-    expect(t.subject.details(session())).toEqual({ harness: 'antigravity', parts: { cacheRead: 12109, cacheWrite: null, input: 2205, output: 24, reasoning: null } });
-
-    writeFileSync(t.path, `${readFileSync(t.path, 'utf8')}${JSON.stringify({ step_index: 21, source: 'SYSTEM', type: 'CHECKPOINT', status: 'DONE', created_at: '2026-12-15T02:09:00Z', input_tokens: 14181, content: '# Resuming from a compaction' })}\n`);
-    await t.subject.poll([session()]);
-    expect(t.subject.context(session())).toBeNull();
-  });
-
   it('notes once what it cannot read whole: a second chunk of the transcript', async () => {
     const t = adapter();
 

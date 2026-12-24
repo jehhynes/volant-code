@@ -768,7 +768,7 @@ describe('the page in use', () => {
       expect(root.querySelector(menu!)).toBeNull();
     }
 
-    // The composer's file list and the context meter's menu too.
+    // The composer's file list too.
     const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
 
     answers['/files'] = { status: 200, body: { files: [{ path: 'src/a.ts', dir: false }] } };
@@ -781,14 +781,6 @@ describe('the page in use', () => {
     expect(root.querySelector<HTMLElement>('.composer-menu')!.hidden).toBe(false);
     await blur();
     expect(root.querySelector<HTMLElement>('.composer-menu')!.hidden).toBe(true);
-    source.emit('session', { session: session({ context: { used: 20_000, window: 200_000, model: 'claude-sonnet-4-6' } }) });
-    await rendered();
-    // The meter reads its details as it opens.
-    answers['/context-details'] = { status: 200, body: { details: { harness: 'claude', parts: null } } };
-    await click('button.context-ring');
-    expect(root.querySelector('.context-menu')).not.toBeNull();
-    await blur();
-    expect(root.querySelector('.context-menu')).toBeNull();
 
     await click('button.actions');
     await click('.actions-menu [data-id="snooze"]');

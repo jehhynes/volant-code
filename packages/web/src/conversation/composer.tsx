@@ -13,7 +13,6 @@ import { MenuButton, MenuRow } from '../shell/menu.js';
 import { AttachedFiles } from './attachments.js';
 import type { Attached } from './attachments.js';
 import { QuestionsChip } from './cardLinks.js';
-import { ContextMeter } from './contextMeter.js';
 import type { DraftKind } from './drafts.js';
 import type { DraftCancel } from './kindDrafts.js';
 import type { NewDraft } from './newDraft.js';
@@ -57,9 +56,7 @@ export interface ComposerView {
   send: boolean;
   /** Send shows as Stop: the box is empty while the session's turn runs, which Stop interrupts. */
   stop: boolean;
-  /** The context meter, which a page with no session has none of, and the mic, shown only for a session it can talk to. */
-  meter: ComponentProps<typeof ContextMeter> | null;
-  /** Where a reply goes, after the context meter: the shown work item's environment and project; null for a draft and while it would name nothing. */
+  /** Where a reply goes, after the paper clip: the shown work item's environment and project; null for a draft and while it would name nothing. */
   place: PlaceView | null;
   /** The model chip: the running session's, or a draft's (`DraftKindSpec.model`); null for none. */
   model: ComponentProps<typeof ModelPicker> | null;
@@ -67,6 +64,7 @@ export interface ComposerView {
   ahead: { readonly icon: string; readonly text: ComponentChildren; readonly disabled: boolean; undo(): void } | null;
   /** Send's name while it does more than send, as "Send in a new Codex session"; null for Send's own. */
   sendLabel: string | null;
+  /** The mic, shown only for a session the page can talk to. */
   mic: ComponentProps<typeof MicButton> | null;
   /** The kind of draft the box holds (drafts.ts), and the box's accessible name for it. */
   kind: DraftKind;
@@ -76,9 +74,8 @@ export interface ComposerView {
   /** A draft's chips and its Cancel, in a row above the composer; null for none. */
   chips: VNode | null;
   cancel: DraftCancel | null;
-  /** The box and the meter's host, which the composer's own code reads. */
+  /** The box, which the composer's own code reads. */
   box: RefObject<HTMLTextAreaElement | null>;
-  meterHost: RefObject<HTMLSpanElement | null>;
 }
 
 /** What the composer's controls do, given by the composer feature. */
@@ -253,9 +250,6 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
                 event.currentTarget.value = '';
               }}
             />
-            <span class="context-meter" ref={view.meterHost}>
-              {view.meter === null ? null : <ContextMeter {...view.meter} />}
-            </span>
             {view.place === null ? null : <PlaceChip view={view.place} />}
             {view.model === null ? null : <ModelPicker {...view.model} />}
           </div>

@@ -28,12 +28,13 @@ import { readRoster } from './sessions/roster.js';
 import { claudeSettingsPath, installHooks, removeHooks } from './hooks/install.js';
 import type { HolderLookup } from '@volant/holder';
 import { ClaudeTitles } from './conversation/titles.js';
-import { transcriptDetails } from './transcript/context.js';
+import { transcriptRan } from './transcript/ran.js';
 import { ClaudeTranscripts } from './transcript/file.js';
 import { INTERRUPT_TAIL_BYTES, interruptedAt } from './transcript/transcript.js';
 import { ClaudeConversationAdapter, claudePaths } from './conversation/adapter.js';
 import type { ClaudeConversationDeps } from './conversation/adapter.js';
-import { claudeWindow, exportClaude } from './transcript/export.js';
+import { exportClaude } from './transcript/export.js';
+import { claudeWindow } from './window.js';
 import { ClaudeSubagents, claudeSubagents, NOTHING_RUNNING } from './transcript/subagents.js';
 import type { ClaudeRunning } from './transcript/subagents.js';
 import { heldOf, heldRecord, isHeld, isStructured } from './sessions/record.js';
@@ -213,7 +214,7 @@ export function claudeHarness(deps: {
   const codeMode = new CodeModeRunner({ ...holder, nodePath, transcriptExists, roster, structuredQuiet: (sessionId) => streams.quiet(sessionId), permissions, interruptedAt: interrupted, log: hooksLog });
   const input = new StructuredInput({ sessions: streams, session: deps.stops.session, now: holder.now, log });
   const structuredRunner = new StructuredRunner({ held: codeMode, sessions: streams, holder: holder.holder, roster, transcriptExists, transcriptHas, newId: () => randomUUID(), log });
-  const runner = new ClaudeRunner(heldRunner ?? codeMode, { runner: structuredRunner, sessions: streams, input }, deps.stops.session, (sessions) => switches.recover(sessions), (sessionId) => switches.running(sessionId), (cwd, nativeSessionId) => transcriptDetails(transcripts.file(cwd, nativeSessionId)));
+  const runner = new ClaudeRunner(heldRunner ?? codeMode, { runner: structuredRunner, sessions: streams, input }, deps.stops.session, (sessions) => switches.recover(sessions), (sessionId) => switches.running(sessionId), (cwd, nativeSessionId) => transcriptRan(transcripts.file(cwd, nativeSessionId)));
   const held = new HeldResume({ ...deps.held, runner });
 
   const switches = new ClaudeSwitch({ session: deps.stops.session, holder: holder.holder, sessions: streams, runner, launch: deps.held.launch, roster, send: (event) => deps.switches?.send(event), now: holder.now, sleep: holder.sleep, log });

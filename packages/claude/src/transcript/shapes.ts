@@ -2,7 +2,7 @@ import type { Ignored } from '@volant/core/shapes';
 
 /**
  * The transcript shapes Volant Code reads: a line's `type`, with its `subtype` for a `system` line, its `attachment.type` for an attachment
- * and its `operation` for a queue line. The conversation, the context meter, the limit, the turn and the titles each read some of them.
+ * and its `operation` for a queue line. The conversation, the limit, the turn and the titles each read some of them.
  */
 export const TRANSCRIPT_READ: ReadonlySet<string> = new Set([
   'user',

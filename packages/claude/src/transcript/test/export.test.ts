@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { projectSlug } from '../../sessions/transcript.js';
-import { claudeWindow, exportClaude } from '../export.js';
+import { exportClaude } from '../export.js';
 
 const FIXTURES = join(import.meta.dirname, '../../test/fixtures/transcripts');
 const CWD = 'D:/git/widgets';
@@ -58,19 +58,5 @@ describe('exportClaude', () => {
     // A retired copy's transcript does not stand in for the current one's.
     transcript('handoff-retired.jsonl', RETIRED);
     expect(await exportClaude(projects, { nativeSessionId: CURRENT, retiredIds: [RETIRED], cwd: CWD })).toEqual({ error: `Claude Code has no transcript of session ${CURRENT}.` });
-  });
-});
-
-describe('claudeWindow', () => {
-  it("takes a model's window from the context meter's table, and an alias's from its family's newest model", () => {
-    expect(claudeWindow('claude-sonnet-4-5')).toBe(200_000);
-    expect(claudeWindow('claude-sonnet-4-5[1m]')).toBe(1_000_000);
-    expect(claudeWindow('claude-opus-5-5')).toBe(1_000_000);
-    // The table's newest Opus, Sonnet and Haiku all take 1,000,000.
-    expect(['opus', 'sonnet', 'haiku', 'opus[1m]'].map(claudeWindow)).toEqual([1_000_000, 1_000_000, 1_000_000, 1_000_000]);
-  });
-
-  it('knows no window of a model the table does not list', () => {
-    expect([claudeWindow('claude-unknown-9'), claudeWindow('gpt-6-luna'), claudeWindow('opus-max')]).toEqual([null, null, null]);
   });
 });

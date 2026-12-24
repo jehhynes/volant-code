@@ -17,9 +17,8 @@ import type {
 import { runningLabel } from '@volant/domain/conversation/tools';
 import type { Session } from '@volant/domain/model';
 import type { HarnessModels } from '@volant/shared/models';
-import type { ContextDetails, ContextView } from '@volant/shared/routes/sessionRoutes';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
-import { agyWindow, variantOf, ANTIGRAVITY_ID, reverse, splitVariant } from '../models.js';
+import { variantOf, ANTIGRAVITY_ID, reverse, splitVariant } from '../models.js';
 import { agyOf } from '../view.js';
 import { agyMode, sharedMode } from '../settings.js';
 import { PERMISSION_MODES } from '@volant/domain/harnesses/harness';
@@ -323,36 +322,6 @@ export class AgyConversationAdapter implements ConversationAdapter {
     }
 
     return stepCalls(session.nativeSessionId, read.steps);
-  }
-
-  /** The latest model call's size, from its reply step; unknown after a compaction until the next reply, as the summary replaces what came before. */
-  context(session: Session): ContextView | null {
-    const step = this.#lastCall(session);
-
-    return step === null ? null : { used: step.tokens.input + step.tokens.cacheRead + step.tokens.output, window: agyWindow(step.model), model: step.model };
-  }
-
-  #lastCall(session: Session): { model: string | null; tokens: NonNullable<Step['tokens']> } | null {
-    const steps = this.#reads.get(session.id)?.steps ?? [];
-
-    for (let at = steps.length - 1; at >= 0; at--) {
-      const step = steps[at]!;
-
-      if (step.type === 'CHECKPOINT') return null;
-      if (step.type === 'PLANNER_RESPONSE' && step.tokens !== null) return { model: step.model, tokens: step.tokens };
-    }
-
-    return null;
-  }
-
-  /** The latest model call's tokens. */
-  details(session: Session): ContextDetails {
-    const step = this.#lastCall(session);
-
-    return {
-      harness: ANTIGRAVITY_ID,
-      parts: step === null ? null : { cacheRead: step.tokens.cacheRead, cacheWrite: null, input: step.tokens.input, output: step.tokens.output, reasoning: null },
-    };
   }
 
   readEnded(session: Session): void {

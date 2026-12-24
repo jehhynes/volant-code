@@ -84,7 +84,7 @@ export const STACK: StackData = {
   upstream: null,
   refs: { remote: ['origin/main'], local: [] },
 };
-export const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], background: null, limit: null, context: null, modes: { active: ['terminal'] } };
+export const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], background: null, limit: null, modes: { active: ['terminal'] } };
 export const scope = () => ({ kind: 'page', key: 'pk', folder: '/wt', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: '/wt', worktrees: ['/wt'], sessionFolder: '/wt', sessionId: 's' });
 
 export function repositoryFixtures() {

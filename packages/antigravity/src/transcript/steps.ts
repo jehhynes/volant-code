@@ -7,8 +7,8 @@ import type { CarriedEntry } from '@volant/domain/conversation/handoff';
 import type { Ignored } from '@volant/core/shapes';
 
 /**
- * One step of a conversation's `transcript_full.jsonl` (AG11): its index, who wrote it, its type and status, when, and its text, tool calls and
- * model where it has them. `created_at` has whole seconds.
+ * One step of a conversation's `transcript_full.jsonl` (AG11): its index, who wrote it, its type and status, when, and its text and tool
+ * calls where it has them. `created_at` has whole seconds.
  */
 export interface Step {
   index: number;
@@ -18,10 +18,7 @@ export interface Step {
   at: number;
   content: string;
   calls: Array<{ name: string; args: unknown }>;
-  model: string | null;
   exitCode: number | null;
-  /** A model call's tokens: new input, input read from the cache, and output; null for a step without them. */
-  tokens: { input: number; cacheRead: number; output: number } | null;
 }
 
 /** The step types Volant Code reads: messages, replies and compactions for the conversation, tool results for a handoff. */
@@ -31,8 +28,6 @@ export const STEP_READ: ReadonlySet<string> = new Set(['USER_INPUT', 'PLANNER_RE
 export const STEP_IGNORED: Ignored = {
   SYSTEM_MESSAGE: "Not shown in the conversation: background task results and subagent notices; a subagent's view reads its messages (subagents.ts, AG37).",
 };
-
-const count = (value: unknown) => (typeof value === 'number' ? value : 0);
 
 /** A transcript line as a step; null for a line without the index, type and time every step has (an unrecognized format). */
 export function parseStep(json: Record<string, unknown> | null): Step | null {
@@ -58,9 +53,7 @@ export function parseStep(json: Record<string, unknown> | null): Step | null {
     at,
     content: typeof json['content'] === 'string' ? json['content'] : '',
     calls,
-    model: typeof json['model'] === 'string' ? json['model'] : null,
     exitCode: typeof json['exit_code'] === 'number' ? json['exit_code'] : null,
-    tokens: typeof json['input_tokens'] === 'number' ? { input: json['input_tokens'], cacheRead: count(json['cache_read_tokens']), output: count(json['output_tokens']) } : null,
   };
 }
 

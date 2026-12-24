@@ -13,7 +13,7 @@ import { stored, world } from '../../conversation/test/conversationFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { NOW, session } from '../../test/viewFixtures.js';
 import { handleRoute, handleSessionRoute, handleWorkItemRoute } from '../routeHandler.js';
-import { COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
+import { COMMANDS } from '@volant/shared/routes/sessionRoutes';
 import { LOCAL_FILE, LOCAL_FILE_RAW, shownIn } from '@volant/shared/routes/fileRoutes';
 import { PICKER_FILES } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConversationService } from '../../conversation/conversation.js';
@@ -324,15 +324,13 @@ describe('a read that answers after an await', () => {
     }
   });
 
-  it('answers no context details or commands once the page moved while the harness read them', async () => {
+  it('answers no commands once the page moved while the harness read them', async () => {
     const service = {
-      contextDetails: async () => ({ status: 200, body: { details: {} } }),
       commands: async () => ({ status: 200, body: { commands: [] } }),
     } as unknown as ConversationService;
     const routes = conversationRoutes(service);
     const of = (route: RouteHandler['route']) => routes.find((one) => one.route === route)!;
 
-    expect(await movedDuring(of(CONTEXT_DETAILS), { scopeGen: 1, sessionId: 's3' })).toEqual({ status: 403, body: { error: NOT_SHOWN, code: 'out-of-scope' } });
     expect(await movedDuring(of(COMMANDS), { scopeGen: 1, sessionId: 's3' })).toEqual({ status: 403, body: { error: NOT_SHOWN, code: 'out-of-scope' } });
   });
 });

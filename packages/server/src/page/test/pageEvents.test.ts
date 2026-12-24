@@ -133,7 +133,6 @@ describe('PageEvents', () => {
     const a = open('p1');
     const b = open('p1');
 
-    expect(pageEvents.shows('p1', 'state', 'one')).toBe(true);
     expect(pageEvents.changed('p1', 'state', 'one')).toBe(false);
     expect(pageEvents.changed('p1', 'state', 'two')).toBe(true);
     expect(pageEvents.changed('p1', 'state', 'two')).toBe(false);
@@ -151,7 +150,6 @@ describe('PageEvents', () => {
     expect(pageEvents.changed('p1', 'state', 'three')).toBe(false);
     b.stream!.close();
     expect(closed).toEqual(['p1']);
-    expect(pageEvents.shows('p1', 'state', 'three')).toBe(false);
   });
 
   it('frames an event with the stream protocol, its name, a rising sequence number and the time', () => {

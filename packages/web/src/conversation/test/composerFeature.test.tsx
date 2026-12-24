@@ -691,9 +691,9 @@ describe('the composer', () => {
     box.focus();
     type('fix the bug now');
     box.setSelectionRange(4, 7, 'backward');
-    // Stream events change what the composer draws around the box: the session's context, then its state.
-    page.show({ session: session({ context: { used: 50_000, window: 200_000, model: 'm' } }) });
-    page.show({ session: session({ state: 'running', context: { used: 60_000, window: 200_000, model: 'm' } }) });
+    // Stream events change what the composer draws around the box: the session's title, then its state.
+    page.show({ session: session({ title: 'Renamed' }) });
+    page.show({ session: session({ title: 'Renamed', state: 'running' }) });
 
     expect(host.querySelector('textarea')).toBe(box);
     expect(document.activeElement).toBe(box);
@@ -2163,12 +2163,12 @@ describe('attaching files from the composer', () => {
 describe('where a reply goes', () => {
   const place: PlaceView = { machine: { name: 'studio-laptop', icon: 'laptop' }, environment: 'studio-laptop', project: 'ACME Storefront', facts: { project: null, repository: null, folder: null, playbook: null } };
 
-  it("draws the chip after the context meter in a reply's composer, and none in a draft's", async () => {
+  it("draws the chip after the paper clip in a reply's composer, and none in a draft's", async () => {
     const { host, composer, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: INHERITS, place });
     const chip = () => host.querySelector<HTMLElement>('.composer-controls .place-chip');
 
     expect(chip()?.textContent).toBe('studio-laptop · ACME Storefront');
-    expect(host.querySelector('.composer-controls .context-meter')!.compareDocumentPosition(chip()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(host.querySelector('.composer-controls .attach-input')!.compareDocumentPosition(chip()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(host.querySelector('textarea')!.placeholder).toBe('Message…');
 
     composer.newSession();
@@ -2182,127 +2182,6 @@ describe('where a reply goes', () => {
     const { host, close } = start();
 
     expect(host.querySelector('.place-chip')).toBeNull();
-    close();
-  });
-});
-
-describe("the context meter's menu", () => {
-  it('shows the context meter as one ring in the composer, its numbers in the tooltip, and sends /compact from its menu only after Compact is confirmed', async () => {
-    const context = { used: 150_000, window: 200_000, model: 'claude-sonnet-4-6' };
-    const { host, box: input, sends, page, composer, close } = start({ session: session({ context }) }, { hold: null });
-    const slot = host.querySelector<HTMLElement>('.composer-controls .context-meter')!;
-    const ring = () => slot.querySelector<HTMLButtonElement>('button.context-ring')!;
-
-    expect(ring().textContent).toBe('');
-    expect(ring().dataset['tip']).toBe('Context window: 75% used, 50k left');
-    expect(slot.querySelector('.context-menu')).toBeNull();
-    page.show({ session: session({ context: { ...context, used: 20_000 } }) });
-    expect(ring().dataset['tip']).toBe('Context window: 10% used, 180k left');
-
-    input.value = 'my draft';
-    input.dispatchEvent(new Event('input'));
-    ring().click();
-    expect(ring().getAttribute('aria-expanded')).toBe('true');
-    expect(slot.querySelector('.context-menu .context-sub')!.textContent).toBe('20k of 200k tokens · 180k left');
-    slot.querySelector<HTMLButtonElement>('[data-context="compact"]')!.click();
-    expect(sends()).toEqual([]);
-    expect(document.activeElement).toBe(slot.querySelector('[data-context="compact-confirm"]'));
-    slot.querySelector<HTMLButtonElement>('[data-context="cancel"]')!.click();
-    expect(slot.querySelector('[data-context="compact-confirm"]')).toBeNull();
-    slot.querySelector<HTMLButtonElement>('[data-context="compact"]')!.click();
-    slot.querySelector<HTMLButtonElement>('[data-context="compact-confirm"]')!.click();
-    await flush();
-    expect(sends()).toMatchObject([{ scopeGen: 3, sessionId: 's', launch: 'L', text: '/compact', command: true }]);
-    expect(slot.querySelector('.context-menu')).toBeNull();
-    expect(input.value).toBe('my draft');
-
-    // Escape steps back from Compact's question, then closes the menu; a click elsewhere closes it too.
-    ring().click();
-    slot.querySelector<HTMLButtonElement>('[data-context="compact"]')!.click();
-    slot.querySelector('.context-menu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect([slot.querySelector('[data-context="compact-confirm"]'), slot.querySelector('[data-context="compact"]') !== null]).toEqual([null, true]);
-    slot.querySelector('.context-menu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(slot.querySelector('.context-menu')).toBeNull();
-    ring().click();
-    document.body.click();
-    expect(slot.querySelector('.context-menu')).toBeNull();
-    close();
-  });
-
-  it('reads the context details as the menu opens, shimmers while they load, shows a refusal with Try again, and drops them when the menu closes', async () => {
-    const context = { used: 20_000, window: 200_000, model: 'claude-sonnet-4-6' };
-    const { host, calls, pending, page, close } = start({ session: session({ context }) }, { hold: /context-details/ });
-    const slot = host.querySelector<HTMLElement>('.context-meter')!;
-    const menu = () => slot.querySelector<HTMLElement>('.context-menu');
-    const ring = () => slot.querySelector<HTMLButtonElement>('button.context-ring')!;
-    const asked = () => calls.filter((one) => one.route === 'context-details').length;
-    // The details shown: the last reply's line, under the headline's.
-    const lastReply = () => [...menu()!.querySelectorAll('.context-sub')].find((one) => one.textContent!.startsWith('Last reply')) ?? null;
-    // As a server of an older build answers: plan usage windows and the limit the session is stopped at, which the page no longer shows.
-    const details = { details: { harness: 'claude', parts: { cacheRead: 15_000, cacheWrite: 4_000, input: 600, output: 400, reasoning: null }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], limit: { kind: 'usage', resetsAt: 1_800_000_000_000 } } };
-
-    ring().click();
-    await flush();
-    // The headline shows at once; only the details wait.
-    expect(menu()!.querySelector('.context-head')!.textContent).toBe('10% of context used');
-    expect(menu()!.querySelector('[role="status"]')!.getAttribute('aria-label')).toBe('Loading details');
-    pending.shift()!.fail(409, 'Claude Code did not answer the usage request; this version may not offer it.');
-    await vi.waitFor(() => expect(menu()!.querySelector('.context-error')?.textContent).toBe('Claude Code did not answer the usage request; this version may not offer it.Try again'));
-    expect(calls.filter((one) => one.route === 'context-details').map((one) => one.body)).toMatchObject([{ scopeGen: 3, sessionId: 's' }]);
-
-    slot.querySelector<HTMLButtonElement>('[data-context="retry"]')!.click();
-    await flush();
-    // Try again goes as the read starts; the dialog keeps the focus.
-    expect(document.activeElement).toBe(menu());
-    pending.shift()!.answer(details);
-    await vi.waitFor(() => expect(lastReply()?.textContent).toBe('Last reply: 15k from cache, 5k new, 400 written'));
-    expect(menu()!.textContent).not.toMatch(/Plan usage|5-hour|Usage limit|Resets/);
-    expect(menu()!.querySelector('.context-head')!.textContent).toBe('10% of context used');
-    expect(slot.querySelector('[data-context="compact"]')).not.toBeNull();
-
-    // An answer that comes after the page moved to another conversation is dropped, also once the page comes back.
-    ring().click();
-    ring().click();
-    await flush();
-    page.show({ scope: { ...scope, workItemId: 2, sessionId: 's2', scopeGen: 4 }, session: session({ id: 's2' }) });
-    pending.shift()!.answer(details);
-    await flush();
-    page.show({ scope: { ...scope, scopeGen: 5 }, session: session({ context }) });
-    if (menu() === null) ring().click();
-    await flush();
-    expect(lastReply()).toBeNull();
-    pending.shift()!.answer(details);
-    await vi.waitFor(() => expect(lastReply()).not.toBeNull());
-
-    // Closed and opened again, the menu asks anew.
-    const before = asked();
-
-    ring().click();
-    ring().click();
-    expect([lastReply(), asked()]).toEqual([null, before + 1]);
-    close();
-  });
-
-  it('says a harness that reports no context does not, and reads no details for it', async () => {
-    const { host, calls, close } = start({ session: session({ contextUnreported: 'Antigravity' }) });
-    const slot = host.querySelector<HTMLElement>('.context-meter')!;
-
-    expect(slot.querySelector('button')!.dataset['tip']).toBe('Context use not reported');
-    slot.querySelector('button')!.click();
-    await flush();
-    expect(slot.querySelector('.context-menu')!.textContent).toBe('Antigravity does not report how much of the context window this session uses.Compact…');
-    expect(calls.some((one) => one.route === 'context-details')).toBe(false);
-    close();
-  });
-
-  it('shows an unknown context as the empty ring, and offers no Compact for a session the composer cannot talk to', () => {
-    const { host, close } = start({ session: session({ conversation: 'read-only', reason: 'Ended.' }) });
-    const slot = host.querySelector<HTMLElement>('.context-meter')!;
-
-    expect(slot.querySelector('button')!.classList.contains('unknown')).toBe(true);
-    slot.querySelector('button')!.click();
-    expect(slot.querySelector('.context-menu')!.textContent).toContain('Context size unknown');
-    expect(slot.querySelector('[data-context="compact"]')).toBeNull();
     close();
   });
 });

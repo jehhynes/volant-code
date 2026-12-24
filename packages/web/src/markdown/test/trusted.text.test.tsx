@@ -33,7 +33,7 @@ function drawn(tree: ComponentChild): HTMLElement {
 const AT = Date.UTC(2026, 10, 20, 19, 3, 41);
 /** The same characters, told apart by where they come from. */
 const tricky = (source: string): string => `${source} ${TRICKY}`;
-const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: tricky('session'), state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], modes: { active: ['terminal'] }, background: null, context: null, limit: null, ...patch });
+const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: tricky('session'), state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], modes: { active: ['terminal'] }, background: null, limit: null, ...patch });
 const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: tricky('ticket'), scopeGen: 3, workItem: { workItemId: 1, title: tricky('ticket'), sessionTitle: tricky('session'), sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0, harness: 'codex' }, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' };
 const state = (patch: Partial<Shown> = {}): Shown => ({ ...NOTHING, connected: true, scope, session: session({ harness: 'codex' } as Partial<SessionView>), ...patch });
 

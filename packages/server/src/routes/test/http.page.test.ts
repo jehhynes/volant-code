@@ -35,7 +35,7 @@ import { PAGE_TABS } from '@volant/shared/routes/tabRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
 import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PICKER_FILES, PROMPT_KEY, RESUME, UPLOAD } from '@volant/shared/routes/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
-import { COMMANDS, CONTEXT_DETAILS, PROMPT } from '@volant/shared/routes/sessionRoutes';
+import { COMMANDS, PROMPT } from '@volant/shared/routes/sessionRoutes';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@volant/shared/routes/changeRoutes';
 import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@volant/shared/routes/heldRoutes';
 import type { ChangesList } from '@volant/shared/routes/changeRoutes';
@@ -246,7 +246,7 @@ describe('the web page routes', () => {
       routes: [
         serverLogRoute(serverLog),
         handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: [LISTED] } })),
-        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, HARNESS_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED, PAGE_SESSION].map((route: Route<unknown, unknown>) =>
+        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, HARNESS_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, COMMANDS, MARK_VIEWED, PAGE_SESSION].map((route: Route<unknown, unknown>) =>
           unscoped(route, async (input, context) => {
             posted.push(input);
             contexts.push(callerOf(context));
@@ -2620,7 +2620,6 @@ describe('the web page routes', () => {
       [RESUME.path, { ...read, opId: 'o5' }, { ...read, opId: 'o5' }],
       // A read takes no operation ID.
       [PROMPT.path, read, read],
-      [CONTEXT_DETAILS.path, read, read],
       [COMMANDS.path, read, read],
       [PROMPT_KEY.path, key, key],
       [PROMPT_KEY.path, { ...key, key: 'escape' }, { ...key, key: 'escape' }],
@@ -2697,7 +2696,6 @@ describe('the web page routes', () => {
       [RESUME.path, { Cookie: ada }, page(read), 400, { error: readForm, code: 'invalid-input' }],
       [RESUME.path, { Cookie: ada }, page({ ...read, opId: '' }), 400, { error: readForm, code: 'invalid-input' }],
       [PROMPT.path, { Cookie: ada }, page({ ...read, scopeGen: '3' }), 400, { error: readForm, code: 'invalid-input' }],
-      [CONTEXT_DETAILS.path, { Cookie: ada }, page({ scopeGen: 3 }), 400, { error: readForm, code: 'invalid-input' }],
       [COMMANDS.path, { Cookie: ada }, page({ sessionId: 's1' }), 400, { error: readForm, code: 'invalid-input' }],
       [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, key: '0' }), 400, { error: keyForm, code: 'invalid-input' }],
       [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, key: 'enter' }), 400, { error: keyForm, code: 'invalid-input' }],
@@ -2733,12 +2731,11 @@ describe('the web page routes', () => {
     expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
     expect(posted).toEqual([]);
 
-    // It reads the context meter's details too.
-    for (const [path, body] of [[SEND.path, message], [CARD_DRAFT.path, draft], [CARD_DISMISS.path, dismissal], [PROMPT_KEY.path, key], [CONSOLE_INPUT.path, keys], [CONTEXT_DETAILS.path, read]] as const) {
+    for (const [path, body] of [[SEND.path, message], [CARD_DRAFT.path, draft], [CARD_DISMISS.path, dismissal], [PROMPT_KEY.path, key], [CONSOLE_INPUT.path, keys]] as const) {
       expect((await fromPhone(path, { pageKey: 'page-2', ...body })).status).toBe(200);
     }
 
-    expect(contexts).toEqual(Array(6).fill({ key: 'page-2', remote: true }));
+    expect(contexts).toEqual(Array(5).fill({ key: 'page-2', remote: true }));
 
     adaPage.destroy();
     phonePage.destroy();

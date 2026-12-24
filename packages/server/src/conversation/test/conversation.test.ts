@@ -16,7 +16,7 @@ import type { WorkItemView } from '../../read-model/snapshot.js';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { useTempDir, dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld, pageEventsOf, select } from './conversationFixtures.js';
-import { commandsVia, contextDetailsVia, declaredAnswers, historyVia, seenVia, sendVia } from './sessionRouteCalls.js';
+import { commandsVia, declaredAnswers, historyVia, seenVia, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService } from '../../test/claudeService.js';
 import type { ClaudeServiceDeps } from '../../test/claudeService.js';
@@ -564,38 +564,6 @@ describe('ConversationService', () => {
       expect(items.at(-1)).toMatchObject({ type: 'reply', opening: 'Last.' });
     });
 
-    it("answers a Claude session's context details from its transcript, with an older page's fields empty, also while it is stopped at a limit", async () => {
-      const { service, transcript, open, store } = setup(new FakeHeld());
-      const request = JSON.stringify({ type: 'assistant', effort: 'high', message: { model: 'claude-opus-5-5', usage: { input_tokens: 2_000, cache_creation_input_tokens: 14_000, cache_read_input_tokens: 598_000, output_tokens: 4_000 } } });
-      const compacted = JSON.stringify({ type: 'system', subtype: 'compact_boundary', timestamp: '2026-11-26T20:00:00.000Z', compactMetadata: { trigger: 'auto', preTokens: 900_000, postTokens: 40_000 } });
-
-      transcript('D:/w12', 'n2', [compacted, request]);
-      const { key } = open(2);
-      const body = { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
-
-      expect(await contextDetailsVia(service, body)).toEqual({
-        status: 200,
-        body: {
-          details: {
-            harness: 'claude',
-            parts: { cacheRead: 598_000, cacheWrite: 14_000, input: 2_000, output: 4_000, reasoning: null },
-            // An older page's fields, empty.
-            model: null,
-            effort: null,
-            usageNote: '',
-            windows: null,
-            limit: null,
-          },
-        },
-      });
-
-      // A session stopped at a limit answers the same; the header says the limit.
-      store.sessions.updateSession('s2', { rateLimit: { kind: 'usage', window: null, resetsAt: 1_800_000_600_000, exact: true, cli: true, message: null, since: NOW, at: NOW, launchId: null, attempts: 0, nextAt: NOW } });
-      expect(await contextDetailsVia(service, body)).toMatchObject({ status: 200, body: { details: { windows: null, limit: null } } });
-      expect(await contextDetailsVia(service, { ...body, pageKey: 'forged' })).toMatchObject({ status: 403 });
-      expect(await contextDetailsVia(service, { ...body, sessionId: 7 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, sessionId}.', code: 'invalid-input' } });
-    });
-
     it('lists skills past one read in one commands request', async () => {
       const { service, transcript, reply, open } = setup(new FakeHeld(), { transcriptReadBytes: 256 });
       const listing = JSON.stringify({ type: 'attachment', attachment: { type: 'skill_listing', content: '- late: Listed late', isInitial: true, names: ['late'] } });
@@ -649,9 +617,8 @@ describe('ConversationService', () => {
     const { key, frames } = open(2);
     const body = { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
 
-    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none', reason: 'Volant Code has no harness acme, so this session takes no messages here.', context: null, contextUnreported: 'acme' }], items: [] });
+    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none', reason: 'Volant Code has no harness acme, so this session takes no messages here.', context: null }], items: [] });
     expect(await commandsVia(service, body)).toEqual({ status: 200, body: { commands: [] } });
-    expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Volant Code reads no details for this session.' } });
     expect(await sendVia(service, { ...body, launch: null, text: 'Hello' })).toMatchObject({ status: 409 });
     expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);
   });
@@ -665,61 +632,8 @@ describe('ConversationService', () => {
     const body = { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
 
     expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none' }], items: [] });
-    // Claude reports context, so an ended session that takes no message is not called one whose harness never does.
-    expect(frames[0]).not.toHaveProperty('sessions.0.contextUnreported');
     expect(await commandsVia(service, body)).toEqual({ status: 200, body: { commands: [] } });
-    expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Volant Code reads no details for this session.' } });
     expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);
-  });
-
-it("sends a window its session's context size from the transcript, again only when a main-chain request changes it", async () => {
-    const { view, service, transcript, open } = setup();
-    const usage = (uuid: string, tokens: number, extra: Record<string, unknown> = {}) =>
-      JSON.stringify({ type: 'assistant', uuid, timestamp: new Date(NOW).toISOString(), ...extra, message: { model: 'claude-sonnet-4-6', role: 'assistant', content: [{ type: 'text', text: 'ok' }], usage: { input_tokens: 2, cache_creation_input_tokens: 1_000, cache_read_input_tokens: tokens, output_tokens: 98 } } });
-    const lines = [usage('a1', 100_000)];
-
-    transcript('D:/w12', 'n2', lines);
-    const { frames, key } = open(2);
-
-    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', context: { used: 101_100, window: 200_000, model: 'claude-sonnet-4-6' } }] });
-    // The first poll may send the session the hello already carried; a poll that reads nothing new sends nothing.
-    await service.poll();
-    const sent = frames.filter((frame) => frame.type === 'session').length;
-
-    await service.poll();
-    // A subagent's request is not the session's context.
-    lines.push(usage('a2', 150_000, { isSidechain: true }));
-    transcript('D:/w12', 'n2', lines);
-    await service.poll();
-    expect(frames.filter((frame) => frame.type === 'session')).toHaveLength(sent);
-
-    lines.push(usage('a3', 150_000));
-    transcript('D:/w12', 'n2', lines);
-    await service.poll();
-    await service.poll();
-    expect(frames.filter((frame) => frame.type === 'session').slice(sent)).toMatchObject([{ session: { id: 's2', context: { used: 151_100, window: 200_000 } } }]);
-
-    // A request that builds the session's view without sending it does not count as the window having the new size.
-    lines.push(usage('a4', 160_000));
-    transcript('D:/w12', 'n2', lines);
-    expect((await sendVia(service, { pageKey: key, scopeGen: 1, opId: 'op-x', sessionId: 's2', launch: 'other', text: 'x' })).status).toBe(409);
-    await service.poll();
-    expect(frames.filter((frame) => frame.type === 'session').at(-1)).toMatchObject({ session: { context: { used: 161_100 } } });
-
-    // A compaction leaves the size its boundary gives.
-    lines.push(JSON.stringify({ type: 'system', subtype: 'compact_boundary', compactMetadata: { trigger: 'manual', preTokens: 151_100, postTokens: 20_000 } }));
-    transcript('D:/w12', 'n2', lines);
-    await service.poll();
-    expect(frames.filter((frame) => frame.type === 'session').at(-1)).toMatchObject({ session: { context: { used: 20_000 } } });
-  });
-
-  it('marks the context unknown for a session with no transcript yet', () => {
-    const { view, open } = setup();
-    const { frames } = open(2);
-
-    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', context: null }] });
-    // Claude reports its context, so the page waits for it rather than saying it is not reported.
-    expect(frames[0]).not.toHaveProperty('sessions.0.contextUnreported');
   });
 
   it("tells a page its session's new state once", () => {

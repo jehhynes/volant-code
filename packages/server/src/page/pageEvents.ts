@@ -125,11 +125,6 @@ export class PageEvents {
     this.#shown.set(key, shown);
   }
 
-  /** Whether `value` is what `key` was last sent in `slot`. */
-  shows(key: string, slot: string, value: unknown): boolean {
-    return this.#shown.get(key)?.get(slot) === JSON.stringify(value);
-  }
-
   /** For a key with an open stream, whether `value` differs from what it was last sent in `slot`, recording it as sent when it does. */
   changed(key: string, slot: string, value: unknown): boolean {
     return this.changedKeys([key], slot, value).length > 0;

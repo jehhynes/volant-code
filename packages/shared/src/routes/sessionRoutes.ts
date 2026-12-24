@@ -1,7 +1,7 @@
 // The page's reads of the session it shows: the session's view and
-// what it waits on, the prompt its terminal shows, the context meter's details and the slash commands it offers. Each refuses 403 outside the
+// what it waits on, the prompt its terminal shows, and the slash commands it offers. Each refuses 403 outside the
 // page's scope and 409 for a stale `scopeGen`. The session's input is declared in sessionInputRoutes.ts.
-import { COMMAND_MS, CONTEXT_DETAILS_MS, PAGE_COMMAND_PATH } from './route.js';
+import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, stringSchema, trueSchema, viewOf } from './schema.js';
 import type { Schema } from './schema.js';
@@ -46,10 +46,6 @@ export interface SessionView {
   /** While the session waits for a usage or rate limit to reset: when it resumes, and `retry` for the server's next attempt. */
   /** `throttle` for a harness's rate limit rather than a usage limit. */
   readonly limit: { readonly until: number; readonly retry: boolean; readonly throttle?: boolean } | null;
-  /** The session's context size, null while the server cannot read it. */
-  readonly context: ContextView | null;
-  /** The harness's name where it reports no context size, as Antigravity; absent where it does. */
-  readonly contextUnreported?: string;
   /**
    * While the session is `running` with its turn ended and background tasks it started still run, so it is in no turn: how many of each kind;
    * null otherwise.
@@ -191,8 +187,6 @@ const sessionView = viewOf<SessionView>({
   serverRequests: absentOr(arrayOf(messageRequest)),
   newWorkRequests: absentOr(arrayOf(newWorkRequest)),
   limit: nullOr(objectOf<NonNullable<SessionView['limit']>>({ until: numberSchema, retry: booleanSchema, throttle: absentOr(booleanSchema) })),
-  context: nullOr(objectOf<ContextView>({ used: numberSchema, window: nullOr(numberSchema), model: nullOr(stringSchema) })),
-  contextUnreported: absentOr(stringSchema),
   background: nullOr(objectOf<BackgroundCounts>({ agents: numberSchema, shells: numberSchema, other: numberSchema })),
   activity: absentOr(stringSchema),
   earlier: absentOr(oneOf('resumes', 'beside', 'running', 'read-only', 'child')),
@@ -245,20 +239,6 @@ export const PROMPT: Route<SessionRead, { prompt: ScreenPrompt | null }> = {
   timeoutMs: COMMAND_MS,
 };
 
-const details: Schema<ContextDetails> = viewOf<ContextDetails>({
-  parts: nullOr(objectOf<ContextParts>({ cacheRead: numberSchema, cacheWrite: nullOr(numberSchema), input: numberSchema, output: numberSchema, reasoning: nullOr(numberSchema) })),
-});
-
-/** The context meter's details for the page's current session, read once on request; 409 with why not. */
-export const CONTEXT_DETAILS: Route<SessionRead, { details: ContextDetails }> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}context-details`,
-  input: sessionRead,
-  response: objectOf<{ details: ContextDetails }>({ details }),
-  access: { localOnly: false, scope: 'work-item' },
-  timeoutMs: CONTEXT_DETAILS_MS,
-};
-
 /** The slash commands the page's current session offers, for the composer's list: the built-ins, then its skills. It only reads. */
 export const COMMANDS: Route<SessionRead, { commands: SlashCommand[] }> = {
   method: 'POST',
@@ -297,33 +277,4 @@ export interface BackgroundCounts {
   agents: number;
   shells: number;
   other: number;
-}
-
-/**
- * A session's context size as the server reads it: `used` tokens in its latest request; `window` the model's context window, null when not
- * known; `model` the model that answered, null when not known.
- */
-export interface ContextView {
-  readonly used: number;
-  readonly window: number | null;
-  readonly model: string | null;
-}
-
-/** The latest request's tokens by kind; together they make its size. Codex reports no cache write. */
-export interface ContextParts {
-  readonly cacheRead: number;
-  readonly cacheWrite: number | null;
-  readonly input: number;
-  readonly output: number;
-  /** Codex's reasoning tokens, part of `output`; null for Claude. */
-  readonly reasoning: number | null;
-}
-
-/**
- * The context meter's details, which the page reads as its dialog opens (`context-details`): the harness's latest request's tokens by kind,
- * null when not known.
- */
-export interface ContextDetails {
-  readonly harness: string;
-  readonly parts: ContextParts | null;
 }

@@ -7,7 +7,7 @@ import { rendered } from '../../test/rendered.js';
 import { FakeSource, serverAnswer } from '../../test/pageFixtures.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
-const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], modes: { active: ['terminal'] }, background: null, context: null, limit: null, ...patch });
+const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], modes: { active: ['terminal'] }, background: null, limit: null, ...patch });
 const scope = { kind: 'page' as const, key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0 }, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' };
 const request: ServerRequest = { kind: 'message-approval', id: 7, machine: 'laptop', target: 's-51', summary: 'Run the Linux build.', detail: null, since: 9_000 };
 const harnessCard: PermissionCard = { id: 'L:3', tool: 'Bash', summary: 'npm test', detail: null, asker: { kind: 'main' }, why: null, since: 9_000, expires: null, decisions: [{ id: 'once', kind: 'allow-once', label: 'Allow once' }], more: false, notNow: null };

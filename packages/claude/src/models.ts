@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { HarnessModel, HarnessModels, ModelProvider } from '@volant/shared/models';
 import type { Exec, HarnessValues, Launch } from '@volant/domain/contract/harness';
 import { endSentence } from '@volant/domain/sentence';
-import { claudeModel } from './transcript/context.js';
+import { claudeModel } from './window.js';
 import { claudeSettings } from './settings.js';
 import { codeModeEnvironment, codeModeSettings } from './sessions/codeMode.js';
 import { failureOf } from './exec.js';

@@ -10,7 +10,7 @@ import { sessionView } from '../conversation.js';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { PageScopes } from '../../access/pageScopes.js';
 import { item, session, snapshot } from '../../test/viewFixtures.js';
-import { answerVia, commandsVia, contextDetailsVia, declaredAnswers, permissionAnswerVia, scopedBy, sendVia } from './sessionRouteCalls.js';
+import { answerVia, commandsVia, declaredAnswers, permissionAnswerVia, scopedBy, sendVia } from './sessionRouteCalls.js';
 import { PermissionAnswers } from '../permissions.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService, questionsOf } from '../../test/claudeService.js';
@@ -416,40 +416,6 @@ describe('Codex conversation adapter and shared service',()=>{
     const result=await sendVia(p.service, {...p.body,opId:'while-releasing'});const id=(result.body as {message:{id:string}}).message.id;
     await vi.waitFor(()=>expect(p.store.conversations.message(id)).toBeNull());
     expect(p.runner.send).toHaveBeenCalledTimes(1);
-  });
-  it('sends the window its thread\'s context size from Codex\'s token usage, and nothing to another window',async()=>{
-    const p=setup();await p.service.poll();
-    expect(p.frames[0]).toMatchObject({type:'hello',sessions:[{id:'s1',context:null}]});
-    p.emit({method:'thread/tokenUsage/updated',params:{threadId:'thread-1',turnId:'t1',tokenUsage:{total:{inputTokens:900_000,cachedInputTokens:0,outputTokens:1,reasoningOutputTokens:0,totalTokens:900_001},last:{inputTokens:60_000,cachedInputTokens:50_000,outputTokens:2_000,reasoningOutputTokens:500,totalTokens:62_000},modelContextWindow:258_400}}});
-    await p.service.poll();
-    expect(p.frames.filter(f=>f['type']==='session').at(-1)).toMatchObject({session:{id:'s1',context:{used:62_000,window:258_400}}});
-    expect(p.others.some(f=>f['type']==='session'&&(f['session'] as Json)['id']==='s1')).toBe(false);
-    // An event of an unknown thread changes nothing.
-    const sent=p.frames.length;
-    p.emit({method:'thread/tokenUsage/updated',params:{threadId:'thread-9',turnId:'t1',tokenUsage:{total:{},last:{totalTokens:5}}}});
-    await p.service.poll();
-    expect(p.frames.length).toBe(sent);
-  });
-});
-
-describe('Codex context details',()=>{
-  it('answers the last request by kind, with an older page\'s fields empty, also while the session is stopped at a limit',async()=>{
-    const p=setup();await p.service.poll();
-    const body={pageKey:p.key,scopeGen:p.body.scopeGen,opId:'o1',sessionId:'s1'};
-    // Nothing read yet: no tokens.
-    p.start({model:'gpt-a',effort:'medium',approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'});
-    expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{harness:'codex',parts:null,model:null,effort:null,usageNote:'',windows:null,limit:null}}});
-
-    p.emit({method:'thread/tokenUsage/updated',params:{threadId:'thread-1',turnId:'t1',tokenUsage:{total:{},last:{inputTokens:60_000,cachedInputTokens:50_000,outputTokens:2_000,reasoningOutputTokens:500,totalTokens:62_000},modelContextWindow:258_400}}});
-    p.store.sessions.updateSession('s1',{rateLimit:{kind:'throttle',window:null,resetsAt:null,exact:false,cli:false,message:null,since:1_000,at:1_000,launchId:null,attempts:0,nextAt:2_000}});
-    expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{
-      harness:'codex',
-      // The cached input is part of Codex's input, and the reasoning part of its output.
-      parts:{cacheRead:50_000,cacheWrite:null,input:10_000,output:2_000,reasoning:500},
-      // An older page's fields, empty.
-      model:null,effort:null,usageNote:'',windows:null,limit:null,
-    }}});
-    expect(await contextDetailsVia(p.service, {...body,pageKey:p.other})).toMatchObject({status:403});
   });
 });
 
