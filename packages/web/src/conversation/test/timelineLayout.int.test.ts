@@ -838,8 +838,8 @@ describe('the conversation column', () => {
     await page.evaluate(() => void (document.querySelector<HTMLElement>('.timeline')!.style.width = ''));
     expect(await page.evaluate(() => document.querySelector<HTMLDetailsElement>('.timeline > .note details')?.open)).toBe(true);
     await page.locator('.timeline > .note summary').first().click();
-    // Within a frame, with no other draw of the conversation.
-    expect(await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector('.timeline > .note summary') === null)))))).toBe(true);
+    // With no other draw of the conversation; the browser tells the note it closed in a later task, so it may take more than a frame.
+    await page.waitForFunction(() => document.querySelector('.timeline > .note summary') === null);
     await page.context().close();
   });
 
