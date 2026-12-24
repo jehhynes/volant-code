@@ -270,10 +270,10 @@ function Sections({ state, list, shown, selectedPath, now, commits, useCommitter
           {below.map((link) => (
             <LinkRows link={link} state={state} now={now} shown={shown} selectedPath={selectedPath} commits={commits} useCommitterDate={useCommitterDate} />
           ))}
-          {stack?.incomplete === true ? <p style="--depth: 1" class="tree-note" data-tip="A base could not be found or measured, so the stack ends at the default branch.">Stack incomplete</p> : null}
+          {stack?.incomplete === true ? <p style="--depth: 1" class="tree-note">Stack incomplete. A base could not be found or measured, so the stack ends at the default branch.</p> : null}
           {stack?.notice != null ? (
-            <p style="--depth: 1" class="tree-note" data-tip={stack.notice.title}>
-              {stack.notice.at === null ? stack.notice.text : `${stack.notice.text} ${ago(stack.notice.at, now)}.`}
+            <p style="--depth: 1" class="tree-note">
+              {stack.notice.at === null ? stack.notice.text : `${stack.notice.text} ${ago(stack.notice.at, now)}. ${stack.notice.title}`}
             </p>
           ) : null}
           {!(stacked || stack?.upstream?.state === 'none' || stack?.upstream?.state === 'base') || stack?.main.ref == null ? null : (

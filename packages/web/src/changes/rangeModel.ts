@@ -141,7 +141,7 @@ export function branchCommits(list: ChangesList | null, stack: StackData | null)
 
 /**
  * What the Compare picker offers for `point`: this branch's commits, then each base by name followed by its commits, then the default branch,
- * leaving out `point` itself; a point that is no commit or base of the branch's line cannot be compared. `now` and `useCommitterDate` date
+ * leaving out `point` itself under any name, as HEAD is the newest commit; a point that is no commit or base of the branch's line cannot be compared. `now` and `useCommitterDate` date
  * the commits.
  */
 export function comparePoints(list: ChangesList | null, stack: StackData | null, point: string, now: number, useCommitterDate: boolean): { label: string; points: ComparePoint[] } {
@@ -184,7 +184,7 @@ export function comparePoints(list: ChangesList | null, stack: StackData | null,
 
   const chosen = all.find((one) => one.point === point);
 
-  return { label: chosen?.label ?? short(point), points: all.filter((one) => one.point !== point) };
+  return { label: chosen?.label ?? short(point), points: all.filter((one) => one.point !== point && pointOrder(one.point, commits, base) !== pointOrder(point, commits, base)) };
 }
 
 /** The range Compare shows for two points, whichever is older the start; null when they cannot be compared. */

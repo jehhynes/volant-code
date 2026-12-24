@@ -1,6 +1,6 @@
 // The page's tooltip, in place of the browser's: one element (#tip) shows the `data-tip` of the control under the mouse, after a moment, at
-// once while another tip showed a moment ago, and at once for a control the keyboard focuses. On a touch screen a long press shows it, except
-// on a control whose long press is its own action (`data-hold`). Any press, Escape, a scroll, a resize or the window losing focus hides it.
+// once while another tip showed a moment ago, and at once for a control the keyboard focuses. A touch shows none. Any press, Escape, a scroll, a
+// resize or the window losing focus hides it.
 
 import { tipPlace } from './menuPlace.js';
 
@@ -8,13 +8,6 @@ import { tipPlace } from './menuPlace.js';
 export const TIP_DELAY_MS = 500;
 /** How long after a tip hides that the next shows at once, so a pass along a toolbar reads each label. */
 export const TIP_WARM_MS = 300;
-/** How long a finger holds still on a control before its tip shows, and how far it may move. */
-export const TIP_HOLD_MS = 500;
-const HOLD_SLOP = 10;
-/** How long after a long press ends that its click still comes. */
-const CLICK_MS = 400;
-/** How long a tip shown by a long press stays once the finger lifts. */
-export const TIP_LINGER_MS = 1_500;
 
 /**
  * When a popup that follows the pointer's rest shows, as the page's tip and the list's row card do: after `TIP_DELAY_MS`, or at once while one
@@ -77,10 +70,8 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
   let pending: HTMLElement | null = null;
   let quiet: HTMLElement | null = null;
   const rest = restDelay();
-  // A touch's hold, which shows the tip after `TIP_HOLD_MS`.
-  let waiting: ReturnType<typeof setTimeout> | undefined;
-  let lingering: ReturnType<typeof setTimeout> | undefined;
-  let hold: { control: HTMLElement; x: number; y: number; held: boolean } | null = null;
+  // Whether the last press was a touch, after which the page's own focus shows no tip until the keyboard moves the focus.
+  let touched = false;
   // The control leaving the page, or its tip changing, while it shows.
   const watch = new MutationObserver(() => {
     if (shown === null) return;
@@ -103,8 +94,6 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
   };
   const hide = (): void => {
     rest.cancel();
-    clearTimeout(waiting);
-    clearTimeout(lingering);
     pending = null;
 
     if (shown === null) return;
@@ -159,70 +148,22 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
       // A DOM without :focus-visible shows no tip on focus.
     }
     // A text field matches :focus-visible however it was focused, so it shows its tip only on hover, never on focus.
-    if (control !== null && keyboard && !typesText(control)) show(control, true);
+    if (control !== null && keyboard && !touched && !typesText(control)) show(control, true);
   });
   on('focusout', (event) => {
     if (shown !== null && event.target instanceof Node && shown.contains(event.target)) hide();
   });
   on('pointerdown', (event) => {
     hide();
-    hold = null;
-
-    const control = controlOf(event.target);
-
-    quiet = control;
-    if (event.pointerType !== 'touch' || control === null || control.closest('[data-hold]') !== null) return;
-    const pressed = { control, x: event.clientX, y: event.clientY, held: false };
-
-    hold = pressed;
-    waiting = setTimeout(() => {
-      pressed.held = true;
-      show(control);
-    }, TIP_HOLD_MS);
+    quiet = controlOf(event.target);
+    touched = event.pointerType === 'touch';
   });
   on('pointermove', (event) => {
     if (event.pointerType !== 'touch' && controlOf(event.target) !== quiet) quiet = null;
-    if (hold !== null && !hold.held && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > HOLD_SLOP) {
-      clearTimeout(waiting);
-      hold = null;
-    }
   });
-  const lift = (event: PointerEvent): void => {
-    if (hold === null) return;
-    const held = hold.held;
-
-    hold = null;
-    clearTimeout(waiting);
-    if (!held) return;
-    lingering = setTimeout(hide, TIP_LINGER_MS);
-
-    // The click a long press ends with is the tip's, not the control's.
-    if (event.type === 'pointerup') {
-      const drop = (click: Event): void => {
-        click.preventDefault();
-        click.stopImmediatePropagation();
-      };
-
-      window.addEventListener('click', drop, { capture: true, once: true, signal });
-      setTimeout(() => window.removeEventListener('click', drop, { capture: true }), CLICK_MS);
-    }
-  };
-
-  on('pointerup', lift);
-  on('pointercancel', lift);
-  // A long press the page answers itself, as a row's menu, shows no tip; one it leaves alone shows the tip and not the browser's menu.
-  on('contextmenu', (event) => {
-    if (hold === null) return;
-    if (event.defaultPrevented) {
-      clearTimeout(waiting);
-      hold = null;
-      hide();
-    } else {
-      event.preventDefault();
-    }
-  }, false);
   // Escape hides a tip the pointer showed, and goes no further; with the keyboard's focus, or no tip, it goes on to a menu or a dialog.
   on('keydown', (event) => {
+    if (['Tab', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(event.key)) touched = false;
     if (event.key !== 'Escape' || shown === null) return;
     if (!focused) {
       event.preventDefault();

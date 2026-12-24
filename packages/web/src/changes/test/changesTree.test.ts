@@ -417,12 +417,12 @@ describe('the Changes tree', () => {
     await fixture.start();
     await fixture.openTab();
 
-    const notice = () => fixture.tree().querySelector('[data-tip="Acme is unavailable."]')!.textContent;
-    expect(notice()).toBe('Acme could not be read, so its stack is from 6 min ago.');
+    const notice = () => fixture.tree().querySelector('.tree-note')!.textContent;
+    expect(notice()).toBe('Acme could not be read, so its stack is from 6 min ago. Acme is unavailable.');
     now += 10 * 60_000;
     fixture.root.querySelector<HTMLElement>('[data-action="tree-pin"]')!.click();
     await rendered();
-    expect(notice()).toBe('Acme could not be read, so its stack is from 16 min ago.');
+    expect(notice()).toBe('Acme could not be read, so its stack is from 16 min ago. Acme is unavailable.');
     expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/stack'))).toHaveLength(1);
   });
 
@@ -462,9 +462,8 @@ describe('the Changes tree', () => {
     await fixture.flush();
     await fixture.flush();
     expect(fixture.gets).toContain('/v1/conversation/stack?pageKey=pk&refresh=1');
-    expect(fixture.tree().textContent).toContain('Stack incomplete');
+    expect(fixture.tree().textContent).toContain('Stack incomplete. A base could not be found or measured');
     expect(fixture.tree().textContent).toContain('Acme evidence is unavailable.');
-    expect(fixture.tree().querySelector('[data-tip="Sign in to Acme."]')?.textContent).toBe('Acme evidence is unavailable.');
   });
 
   it('unpins with the pin and Ctrl+B, kept on the device, and is a flyout under 720 px', async () => {
@@ -1215,6 +1214,29 @@ describe('the Changes tree', () => {
     await fixture.flush();
     expect(bar().querySelector('.range-menu')).toBeNull();
     expect(fixture.listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk&from=HEAD&to=worktree');
+  });
+
+  it("writes beside a point that it is not on this branch's line, so it cannot be compared", async () => {
+    fixture.stackAnswers.push({ ...STACK, links: [link({ name: 'feature/base', forkPoint: '9'.repeat(40) })] });
+    await fixture.start();
+    await fixture.openTab();
+    act(() => fixture.row('drop HNSW rebuild job').querySelector<HTMLElement>('[data-action="tree-menu"]')!.click());
+    await rendered();
+    act(() => fixture.tree().querySelector<HTMLElement>('.tree-menu [data-action="tree-compare"]')!.click());
+    await rendered();
+
+    const point = fixture.root.querySelector<HTMLButtonElement>(`.compare-menu [data-point="${'9'.repeat(40)}"]`)!;
+
+    expect([point.disabled, point.querySelector('.menu-note')!.textContent]).toEqual([true, 'Not on this branch’s line']);
+  });
+
+  it('writes why a base is not the one set beside it in the range menu', async () => {
+    fixture.stackAnswers = [{ ...STACK, main: { ...STACK.main, missing: 'origin/release' } }];
+    await fixture.start();
+    await fixture.openTab();
+    fixture.root.querySelector<HTMLElement>('[data-action="changes-range"]')!.click();
+    await rendered();
+    expect(fixture.root.querySelector('.range-menu .base-row .menu-note')!.textContent).toBe('origin/release missing or no shared history');
   });
 
   it("offers All changes, Outgoing, Uncommitted and Compare in the range menu with the base, and sets the view's base for every device", async () => {

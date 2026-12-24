@@ -45,4 +45,12 @@ describe('the message meta line the web page draws', () => {
     expect(html(deliveryMark({ ...message, hold: { on: 'session', reason: 'a menu is open in the terminal' } }, undefined, () => {}))).toContain('data-action="open-console"');
     expect(html(deliveryMark({ ...message, hold: { on: 'queue' } }, undefined, () => {}))).not.toContain('open-console');
   });
+
+  it('writes why a delivery is not confirmed or uncertain beside its mark, where one is known', () => {
+    const message = { type: 'message', id: 'm-1' } as MessageView;
+
+    expect(html(deliveryMark({ ...message, delivery: 'unconfirmed', error: 'Not seen.' }))).toBe('<span class="delivery uncertain">Not confirmed: Not seen.</span>');
+    expect(html(deliveryMark({ ...message, delivery: 'uncertain', error: 'Not seen.' }))).toBe('<span class="delivery uncertain">uncertain: Not seen.</span>');
+    expect(html(deliveryMark({ ...message, delivery: 'unconfirmed' }))).toBe('<span class="delivery uncertain">Not confirmed</span>');
+  });
 });

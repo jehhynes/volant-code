@@ -56,7 +56,7 @@
   :is(.reply, .message, .from-session, .stage-line):is(:hover, :has(:focus-visible)) .hover-time { visibility: visible; }
 }
 .meta-marks { display: flex; flex: 0 1 auto; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0; overflow: hidden; }
-.delivery.uncertain { color: var(--vc-warning); }
+.meta .delivery.uncertain, .from-session .delivery.uncertain { flex: 0 1 auto; min-width: 0; color: var(--vc-warning); white-space: normal; }
 /* A held message's reason may be long, so it shortens rather than pushing the time off the line. */
 .meta .delivery.held { flex: 0 1 auto; min-width: 0; color: var(--vc-muted);
   & > span:last-child { overflow: hidden; text-overflow: ellipsis; }

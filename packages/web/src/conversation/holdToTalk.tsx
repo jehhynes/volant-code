@@ -552,7 +552,6 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
           type="button"
           class={`hold-talk ${look} ${state.mic}`}
           data-tip={why ?? HOLD_NAME}
-          data-hold=""
           aria-label={HOLD_NAME}
           aria-disabled={why === null ? undefined : 'true'}
           aria-description={why ?? undefined}
@@ -590,7 +589,6 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
         type="button"
         class={`hold-talk ${look} ${mic}`}
         data-tip={why ?? HOLD_BOX_NAME}
-        data-hold=""
         aria-label={HOLD_BOX_NAME}
         aria-disabled={why === null ? undefined : 'true'}
         aria-description={why ?? undefined}

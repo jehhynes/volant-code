@@ -565,6 +565,7 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
                   const on = checked?.id === model.id && unlisted === null;
                   const refused = harness?.refuses?.[model.id];
                   const press = (): void => {
+                    setWhy(refused ?? null);
                     if (refused === undefined) pickModel(model, ref);
                   };
 

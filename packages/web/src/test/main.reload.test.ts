@@ -130,8 +130,7 @@ describe('the page in use', () => {
     source.emit('message', { message: message('m7', 7, { delivery: 'unconfirmed', error: "The session's record does not show this message.", text: 'lost words' }) });
     await rendered();
     await flush();
-    expect(root.querySelector('li[data-id="m7"] .delivery')!.textContent).toBe('Not confirmed');
-    expect(root.querySelector('li[data-id="m7"] .delivery')!.getAttribute('data-tip')).toBe("The session's record does not show this message.");
+    expect(root.querySelector('li[data-id="m7"] .delivery')!.textContent).toBe("Not confirmed: The session's record does not show this message.");
     await click('li[data-id="m7"] .resend');
     await flush();
     expect(root.querySelector<HTMLTextAreaElement>('.composer textarea')!.value).toBe('lost words');

@@ -58,6 +58,15 @@ describe('the range and compare model', () => {
     expect(comparePoints(LIST, STACK, FIRST, NOW, true).points[0]!.sub).toBe('fedcba9 · 1 h ago');
   });
 
+  it("leaves the newest commit out for HEAD, which is the same point", () => {
+    expect(comparePoints(LIST, STACK, 'HEAD', NOW, false).points.map((one) => [one.label, one.valid])).toEqual([
+      ['First change', true],
+      ['feature/base', false],
+      ['Base change', true],
+      ['main', true],
+    ]);
+  });
+
   it('offers the listed commits and the default branch without a stack, naming a point it does not know by its short ID', () => {
     const { label, points } = comparePoints(LIST, null, 'base', NOW, false);
 

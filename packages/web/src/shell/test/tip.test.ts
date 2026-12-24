@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TIP_DELAY_MS, TIP_HOLD_MS, TIP_LINGER_MS, TIP_WARM_MS, tipOf, tips } from '../tip.js';
+import { TIP_DELAY_MS, TIP_WARM_MS, tipOf, tips } from '../tip.js';
 
 describe("the page's tooltip (tip.ts)", () => {
   let tip: HTMLElement;
@@ -11,7 +11,7 @@ describe("the page's tooltip (tip.ts)", () => {
       <button class="a" data-tip="More actions" aria-label="More actions"><span class="codicon"></span></button>
       <button class="b" data-tip="Settings" aria-describedby="own"></button>
       <span class="name" data-tip="Northwind">Northwind</span>
-      <button class="mic" data-hold data-tip="Hold to talk"></button>
+      <button class="mic" data-tip="Hold to talk"></button>
       <p class="plain">No tip</p>
       <div id="tip" class="tip" role="tooltip" hidden></div>`;
     tip = document.getElementById('tip')!;
@@ -133,35 +133,33 @@ describe("the page's tooltip (tip.ts)", () => {
     expect(tipOf($('.a'))).toBe('More actions');
   });
 
-  it('shows on a long press of a finger held still, until 1.5 s after it lifts, and drops the click it ends with; not on a hold control', () => {
+  it('shows nothing for a touch, however long, whose click arrives, nor for the focus the page then sets, until Tab or an arrow key moves the focus', () => {
     const clicked = vi.fn();
+    const focus = (selector: string) => {
+      const control = $(selector);
+
+      // jsdom has no :focus-visible, which a browser matches here once a key was typed.
+      vi.spyOn(control, 'matches').mockReturnValue(true);
+      control.blur();
+      control.focus();
+    };
 
     $('.a').addEventListener('click', clicked);
-    pointer($('.a'), 'pointerdown', { pointerType: 'touch', x: 10, y: 10 });
-    vi.advanceTimersByTime(TIP_HOLD_MS);
-    expect(shown()).toBe('More actions');
-    pointer($('.a'), 'pointerup', { pointerType: 'touch', x: 10, y: 10 });
-    $('.a').click();
-    expect(clicked).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(TIP_LINGER_MS);
+    pointer($('.a'), 'pointerover', { pointerType: 'touch' });
+    pointer($('.a'), 'pointerdown', { pointerType: 'touch' });
+    vi.advanceTimersByTime(600);
     expect(shown()).toBeNull();
-
-    // A tap clicks; a finger that moves shows nothing.
-    pointer($('.a'), 'pointerdown', { pointerType: 'touch', x: 10, y: 10 });
-    pointer($('.a'), 'pointerup', { pointerType: 'touch', x: 10, y: 10 });
+    pointer($('.a'), 'pointerup', { pointerType: 'touch' });
     $('.a').click();
     expect(clicked).toHaveBeenCalledOnce();
-    pointer($('.a'), 'pointerdown', { pointerType: 'touch', x: 10, y: 10 });
-    pointer($('.a'), 'pointermove', { pointerType: 'touch', x: 30, y: 10 });
-    vi.advanceTimersByTime(TIP_HOLD_MS);
-    expect(shown()).toBeNull();
 
-    pointer($('.mic'), 'pointerdown', { pointerType: 'touch' });
-    vi.advanceTimersByTime(TIP_HOLD_MS);
+    focus('.b');
     expect(shown()).toBeNull();
-    // A finger's hover shows nothing.
-    pointer($('.a'), 'pointerover', { pointerType: 'touch' });
-    vi.advanceTimersByTime(TIP_DELAY_MS);
-    expect(shown()).toBeNull();
+    for (const key of ['Tab', 'ArrowDown']) {
+      pointer($('.a'), 'pointerdown', { pointerType: 'touch' });
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      focus('.b');
+      expect(shown(), key).toBe('Settings');
+    }
   });
 });

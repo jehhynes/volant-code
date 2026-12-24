@@ -72,6 +72,10 @@
 /* A range's row keeps its name whole; what it counts since, which names a base branch that can be long, gives way. A branch's row keeps
    where the branch is from whole, and its name gives way. */
 .range-menu:not(.base-step) [role="menuitemradio"] > .title, .base-step .menu-note { flex-shrink: 0; }
+/* Why a base is not the one set, or a point cannot be compared, wraps rather than being cut off. */
+.changes-menu .menu-row:is(.base-row, :disabled) { height: auto; min-height: var(--vc-target, var(--vc-choice-height));
+  & > .menu-note { white-space: normal; }
+}
 .range-menu .menu-label { flex: none; padding: calc(var(--vc-space) * 2) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5); color: var(--vc-muted); font-size: var(--vc-text-caption); text-transform: uppercase; letter-spacing: 0.04em; }
 /* Two actions side by side in a menu, as Collapse all and Expand all. */
 .menu-pair { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: var(--vc-space); }
@@ -346,6 +350,8 @@
 @container file-head (width < 560px) { .changes-file-head .file-tools > :not([data-action="diff-quote"], .file-toggle, [data-action="file-diff"]) { display: none; } }
 @container file-head (width >= 560px) { :where(html:not(.phone)) .changes-file-head > .file-more-anchor { display: none; } }
 .body a.path-link.denied, .artifact-doc a.path-link.denied { color: var(--vc-muted); text-decoration: none; cursor: not-allowed; }
+/* A touch shows no tooltip, so the link's reason follows it. */
+@media (any-pointer: coarse) { :is(.body, .artifact-doc) a.path-link.denied::after { content: ' (' attr(data-tip) ')'; } }
 /* A touch screen's targets are 44 px, each control a target of its own. The tree's rows are the exception (operator decision 2026-11-26):
    32 px, so more of the tree shows, and a control in a row is 32 px each way, the box it shows being its whole target, but for a Viewed tick
    and a `…` menu, which are 44 px wide; a commit's chevron alone has an invisible target 44 px wide (.tree-caret). The FILES and

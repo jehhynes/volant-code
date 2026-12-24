@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COPIED_MS } from '../clipboard.js';
 import { CopyButton } from '../copyButton.js';
 import { mount, unmount } from '../island.js';
+import { showToast } from '../toast.js';
+
+vi.mock('../toast.js', () => ({ showToast: vi.fn() }));
 
 afterEach(() => {
   vi.useRealTimers();
@@ -9,7 +12,7 @@ afterEach(() => {
 });
 
 describe('the icon copy button', () => {
-  it('shows the copied indicator on the copy button when copying succeeds, resets on repeat clicks, and shows a warning when the browser refuses', async () => {
+  it('shows the copied indicator on the copy button when copying succeeds, resets on repeat clicks, and shows a warning and a toast when the browser refuses', async () => {
     vi.useFakeTimers();
     let ok = true;
     const host = document.createElement('div');
@@ -38,12 +41,14 @@ describe('the icon copy button', () => {
     expect(button.getAttribute('aria-label')).toBe('Copy reply to clipboard');
     expect(icon().classList.contains('codicon-copy')).toBe(true);
 
+    expect(showToast).not.toHaveBeenCalled();
     ok = false;
     button.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(button.classList.contains('copied')).toBe(false);
     expect(icon().classList.contains('codicon-warning')).toBe(true);
     expect(button.getAttribute('data-tip')).toBe('Not copied: the browser did not allow the clipboard');
+    expect(showToast).toHaveBeenCalledExactlyOnceWith('Not copied: the browser did not allow the clipboard');
 
     await vi.advanceTimersByTimeAsync(COPIED_MS);
     expect(icon().classList.contains('codicon-copy')).toBe(true);

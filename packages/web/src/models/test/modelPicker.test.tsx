@@ -388,7 +388,7 @@ describe('ModelPicker', () => {
     expect([host.querySelector('.mp-why')?.textContent, tabs()]).toEqual(['Codex is signed out.', [['claude', 'true'], ['codex', 'false']]]);
     expect(host.querySelector('.mp-row[data-model="claude-sonnet-5"]')?.getAttribute('data-tip')).toBe('About 900k tokens; Sonnet 5 takes 200k.');
     click('.mp-row[data-model="claude-sonnet-5"]');
-    expect(changes).toEqual([]);
+    expect([host.querySelector('.mp-why')?.textContent, changes]).toEqual(['About 900k tokens; Sonnet 5 takes 200k.', []]);
   });
 });
 

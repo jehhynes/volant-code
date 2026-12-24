@@ -1,8 +1,11 @@
 // The page's icon copy button: a copy icon that turns into a check mark for a moment once the clipboard takes the text, or a warning when the
-// browser refuses it, with no toast.
+// browser refuses it, which a toast says too, since a touch shows no tooltip.
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { COPIED_MS } from './clipboard.js';
+import { showToast } from './toast.js';
+
+const REFUSED = 'Not copied: the browser did not allow the clipboard';
 
 /**
  * Copies with `onCopy`, which resolves true once the clipboard took the text; then shows Copied and a check mark for `COPIED_MS`, a repeat
@@ -39,6 +42,7 @@ export function CopyButton({ onCopy, label, name = label, class: classes, data =
           }
 
           setCopied(ok === false ? 'refused' : 'copied');
+          if (ok === false) showToast(REFUSED);
           timer.current = setTimeout(() => {
             timer.current = null;
 
@@ -51,7 +55,7 @@ export function CopyButton({ onCopy, label, name = label, class: classes, data =
       );
   };
 
-  const said = copied === 'copied' ? 'Copied' : copied === 'refused' ? 'Not copied: the browser did not allow the clipboard' : null;
+  const said = copied === 'copied' ? 'Copied' : copied === 'refused' ? REFUSED : null;
 
   return (
     <button class={`${classes}${copied === null ? '' : ` ${copied}`}`} type="button" {...data} data-tip={said ?? label} aria-label={said ?? name} onClick={click}>

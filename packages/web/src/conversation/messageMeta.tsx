@@ -88,9 +88,7 @@ export function deliveryMark(item: MessageView, resend?: () => void, openConsole
   if (item.delivery === 'unconfirmed') {
     return (
       <>
-        <span class="delivery uncertain" data-tip={item.error ?? ''}>
-          Not confirmed
-        </span>
+        <span class="delivery uncertain">{because('Not confirmed', item.error)}</span>
         {resend === undefined ? null : (
           <button class="resend" type="button" onClick={resend}>
             Send again
@@ -100,12 +98,11 @@ export function deliveryMark(item: MessageView, resend?: () => void, openConsole
     );
   }
 
-  return item.delivery === 'uncertain' ? (
-    <span class="delivery uncertain" data-tip={item.error ?? ''}>
-      uncertain
-    </span>
-  ) : null;
+  return item.delivery === 'uncertain' ? <span class="delivery uncertain">{because('uncertain', item.error)}</span> : null;
 }
+
+/** `state` with its reason, where one is known. */
+const because = (state: string, reason: string | null | undefined): string => (reason ? `${state}: ${reason}` : state);
 
 /** Why an unsent message waits, as its meta line says it. */
 export function holdText(hold: MessageHold): string {

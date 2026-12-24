@@ -352,13 +352,13 @@ function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTr
       <MenuRow action="range-compare" lead={iconOf('git-compare')} label="Compare…" onClick={then(handlers.compareFromHead)} />
       <div class="menu-label">Base</div>
       {/* The base, a row that shows it rather than one to choose. */}
-      <div class="menu-row base-row" data-tip={source?.missing === undefined ? undefined : `${source.missing} is not in this clone or shares no history with this branch, so ${baseRef ?? 'no base'} is used.`}>
+      <div class="menu-row base-row">
         <span class="menu-gutter" aria-hidden="true"></span>
         {iconOf('git-branch')}
         <span class="title">
           <b>{branch}</b> {remote}
         </span>
-        <span class={`menu-note${source?.missing === undefined ? '' : ' warn'}`}>{source?.missing === undefined ? SOURCE_NAMES[source?.source ?? 'default'] : `${source.missing} not found`}</span>
+        <span class={`menu-note${source?.missing === undefined ? '' : ' warn'}`}>{source?.missing === undefined ? SOURCE_NAMES[source?.source ?? 'default'] : `${source.missing} missing or no shared history`}</span>
       </div>
       <MenuRow action="range-change-base" lead={iconOf('edit')} label="Change base for this view…" onClick={() => setStep('base')} />
     </div>
@@ -440,7 +440,7 @@ function CompareMenu({ query, label, points, goTo }: { query: string; label: str
       <div class="compare-list" role="listbox" aria-label="Commits and branches">
         {shown.length === 0 ? <p class="changes-empty">Nothing matches.</p> : null}
         {shown.map((one) => (
-          <MenuRow option icon={one.kind === 'branch' ? 'git-branch' : 'git-commit'} label={one.label} note={one.sub} action="tree-compare-pick" data={{ 'data-point': one.point }} disabled={!one.valid} title={one.valid ? undefined : 'Not on this branch’s line, so it cannot be compared'} onClick={() => handlers.comparePick(one.point)} />
+          <MenuRow option icon={one.kind === 'branch' ? 'git-branch' : 'git-commit'} label={one.label} note={one.valid ? one.sub : 'Not on this branch’s line'} action="tree-compare-pick" data={{ 'data-point': one.point }} disabled={!one.valid} onClick={() => handlers.comparePick(one.point)} />
         ))}
       </div>
     </div>
