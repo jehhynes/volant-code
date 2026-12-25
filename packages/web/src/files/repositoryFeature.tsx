@@ -175,24 +175,22 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
         return;
       }
 
-      void call(ports.post, WORKTREE_BASE, { scopeGen: scope.scopeGen, opId: ports.newOp(), workItemId: scope.workItemId, path: wt, base }).then((answered) => {
-        if ('failed' in answered) {
-          repo.fail(String(answered.failed.body['error'] ?? 'Volant Code could not change the base. Try again.'));
-          return;
-        }
-
-        rebase();
+      // What was read against the base before goes at the press; a refusal reads it again.
+      repo.rebased(null);
+      void call(ports.post, WORKTREE_BASE, { scopeGen: scope.scopeGen, opId: ports.newOp(), workItemId: scope.workItemId, path: wt, base }).then(async (answered) => {
+        await rebase();
+        if ('failed' in answered) repo.fail(String(answered.failed.body['error'] ?? 'Volant Code could not change the base. Try again.'));
       });
     },
   });
   /** The view's base changed: the lists and trees read against the base before are read again. */
-  const rebase = (): void => {
+  const rebase = async (): Promise<void> => {
     repo.rebased(null);
 
     if (changes.get().open) {
-      void changes.refresh();
+      await changes.refresh();
     } else if (files.get().open) {
-      void repo.readTree();
+      await repo.readTree();
     }
   };
   const ticks = viewedTicks({
@@ -389,7 +387,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
 
       // Another device changed the base of the worktree shown.
       if (data.base !== undefined && data.workItemId === session.scope()?.workItemId && data.base.path === repo.get().wt) {
-        rebase();
+        void rebase();
       }
     }
   });

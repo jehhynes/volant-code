@@ -5,7 +5,7 @@ import { useSlice } from '../shell/store.js';
 import type { EnvironmentsDialog } from './environmentsDialog.js';
 import type { PageNotices } from './pageNotices.js';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useReducer, useRef, useState } from 'preact/hooks';
 import type { SourceIcon, ThemeColor, NoticeAction, PageHeader, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
 import { AUTO_START_SET, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
 import type { HeldSessions } from '../console/heldSessions.js';
@@ -24,7 +24,6 @@ import { NoticeBell } from './noticeBell.js';
 import { ProjectsMenu, projectsHidden } from './projectsMenu.js';
 import type { ProjectsMenuProps } from './projectsMenu.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
-import { showWorking } from '../shell/working.js';
 import { RANGES } from './search.js';
 import type { ListSearch } from './search.js';
 
@@ -67,6 +66,17 @@ function sourceName(group: SourceGroup, name: string): string {
 /** A source of the header, by its name and its project, since two managing environments may each have a source of one name. */
 type HeaderSource = SourceGroup['sources'][number];
 
+const sourceKey = (source: HeaderSource): string => `${source.project ?? ''} ${source.name}`;
+
+/** A source kind with its sources on or off as a press not yet confirmed set them. */
+function withPressed(group: SourceGroup, pressed: (key: string) => boolean | undefined): SourceGroup {
+  if (group.sources.every((one) => pressed(sourceKey(one)) === undefined)) return group;
+
+  const sources = group.sources.map((one) => ({ ...one, enabled: pressed(sourceKey(one)) ?? one.enabled }));
+
+  return { ...group, sources, enabled: sources.some((one) => one.enabled) };
+}
+
 /** A check row of a source, which turns it on or off. */
 function SourceRow({ source, turn, lead, label }: { source: HeaderSource; turn(source: HeaderSource): void; lead?: ComponentChildren; label: string }) {
   return <MenuRow check="box" checked={source.enabled} action="list-source-entry" data={{ 'data-source': source.name, 'data-project': source.project }} lead={lead} label={label} onClick={() => turn(source)} />;
@@ -76,7 +86,7 @@ function SourceRow({ source, turn, lead, label }: { source: HeaderSource; turn(s
  * A source kind's header icon: its logo, gray while every source of the kind is off, and the server's tooltip. With one source a
  * click turns it on or off; with several it opens a menu with a check row per source, which stays open so several can change.
  */
-function SourceButton({ group, turn, named }: { group: SourceGroup; turn(source: HeaderSource): unknown; named(source: HeaderSource): string }) {
+function SourceButton({ group, turn, named }: { group: SourceGroup; turn(source: HeaderSource): void; named(source: HeaderSource): string }) {
   const attrs = { 'data-key': `source-${group.kind}` };
   const logo = <SourceLogo enabled={group.enabled} icon={group.icon} plug />;
 
@@ -85,7 +95,7 @@ function SourceButton({ group, turn, named }: { group: SourceGroup; turn(source:
 
     return (
       <div class="menu-anchor" {...attrs}>
-        <button type="button" class="icon source-toggle" data-action="list-source" data-kind={group.kind} aria-pressed={group.enabled} data-tip={group.title} aria-label={sourceName(group, one?.name ?? group.kind)} onClick={(event) => one !== undefined && showWorking(event.currentTarget, () => turn(one))}>
+        <button type="button" class="icon source-toggle" data-action="list-source" data-kind={group.kind} aria-pressed={group.enabled} data-tip={group.title} aria-label={sourceName(group, one?.name ?? group.kind)} onClick={() => one !== undefined && turn(one)}>
           {logo}
         </button>
       </div>
@@ -124,41 +134,63 @@ export const AUTO_START_HELD = 'Auto-start can’t be set: the environments that
 /** What a press on the auto-start switch sets: on from all off, else off, so no press starts work the operator stopped. */
 export const autoStartPress = (state: AutoStartState): boolean => state === 'off';
 
-/** How long the switch shows a press the server has taken before its list header, which carries the change, arrives. */
-const AUTO_START_PENDING_MS = 5_000;
+/** How long a press shows once the server has taken it while no list header carries the change. */
+const PRESS_SHOWN_MS = 5_000;
+
+/**
+ * What presses set, each by its key, shown over what the list says (`listed`) until the server has answered and the list agrees, in either order:
+ * a refusal, or no such list within {@link PRESS_SHOWN_MS} of the answer, shows the list's again. A key takes no other press meanwhile, so a
+ * second one never undoes the first.
+ */
+function usePressed<T>(listed: (key: string) => T | undefined): { of(key: string): T | undefined; press(key: string, value: T, send: () => Promise<boolean>): void } {
+  const presses = useRef(new Map<string, { value: T; taken: boolean }>()).current;
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+
+  /** The press of `key` still to be confirmed; one that is goes. */
+  const waiting = (key: string): { value: T; taken: boolean } | undefined => {
+    const press = presses.get(key);
+
+    if (press?.taken === true && listed(key) === press.value) presses.delete(key);
+    return presses.get(key);
+  };
+
+  return {
+    of: (key) => waiting(key)?.value,
+    press: (key, value, send) => {
+      if (waiting(key) !== undefined) return;
+
+      const pressed = { value, taken: false };
+      const end = (): void => {
+        if (presses.get(key) === pressed) presses.delete(key);
+        redraw(null);
+      };
+
+      presses.set(key, pressed);
+      redraw(null);
+      void send().then((taken) => {
+        if (!taken) return end();
+        pressed.taken = true;
+        setTimeout(end, PRESS_SHOWN_MS);
+        redraw(null);
+      });
+    },
+  };
+}
 
 /**
  * The auto-start switch (each project's `autoStart`): on, work from triage or a schedule starts by itself; off, it waits in Not started; mixed
  * while some checked projects' is on and some off. A slide toggle with no label, whose knob carries run-all while on and debug-pause while off
  * or mixed; the tooltip names it and its state. A press turns every checked project on from all off, else off (`autoStartPress`), and slides it
- * at once, before the servers' next headers confirm it; a refusal, or no header within {@link AUTO_START_PENDING_MS}, slides it back. With no
- * project to act on (`state` null), it shows off and takes no press.
+ * at once, before the servers' next headers confirm it (`usePressed`). With no project to act on (`state` null), it shows off and takes no press.
  */
 function AutoStartSwitch({ state, set }: { state: AutoStartState | null; set(on: boolean): Promise<boolean> }) {
-  const [pending, setPending] = useState<AutoStartState | null>(null);
+  const pressed = usePressed<AutoStartState>(() => state ?? undefined);
   // With nothing left to act on, a press not yet confirmed no longer shows.
-  const shown = state === null ? 'off' : (pending ?? state);
-
-  useEffect(() => {
-    if (pending === null) return undefined;
-    if (pending === state || state === null) {
-      setPending(null);
-      return undefined;
-    }
-
-    const timer = setTimeout(() => setPending(null), AUTO_START_PENDING_MS);
-
-    return () => clearTimeout(timer);
-  }, [pending, state]);
-
+  const shown = state === null ? 'off' : (pressed.of('') ?? state);
   const press = (): void => {
     const next = autoStartPress(shown);
-    const after: AutoStartState = next ? 'on' : 'off';
 
-    setPending(after);
-    void set(next).then((taken) => {
-      if (!taken) setPending((current) => (current === after ? null : current));
-    });
+    pressed.press('', next ? 'on' : 'off', () => set(next));
   };
   const title = state === null ? AUTO_START_HELD : shown === 'on' ? 'Auto-start is on: new work starts by itself' : shown === 'off' ? 'Auto-start is off: new work waits in Not started' : 'On for some selected projects';
 
@@ -296,7 +328,11 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
   const box = useRef<HTMLInputElement>(null);
   /** What takes the focus once the header has drawn the box shown or hidden (`setSearch`). */
   const focusNext = useRef<{ readonly current: HTMLElement | null } | null>(null);
-  const { header } = list.get();
+  const heldSource = (key: string): HeaderSource | undefined => list.get().header?.sources.flatMap((group) => group.sources).find((one) => sourceKey(one) === key);
+  const turned = usePressed((key) => heldSource(key)?.enabled);
+  const listedHeader = list.get().header;
+  /** The list's header, each source pressed as the press set it. */
+  const header = listedHeader === null ? null : { ...listedHeader, sources: listedHeader.sources.map((group) => withPressed(group, turned.of)) };
   const refused = toast.refuse;
   const openSettings = (page?: string): void => settings.open(page);
   const sources = header?.sources ?? [];
@@ -317,11 +353,11 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
   };
   /** The managing environment of the first checked project, which a source of an earlier build's header, naming no project, belongs to. */
   const postFor = (project: string | undefined): Post => postOf(project ?? list.checked()[0] ?? '');
-  /** Turns one source to the other of what the list holds for it now, at its project's managing environment; the server's next list shows the change. */
-  const turn = (source: HeaderSource): Promise<boolean> | void => {
-    const held = list.get().header?.sources.flatMap((group) => group.sources).find((one) => one.name === source.name && one.project === source.project);
+  /** Turns one source to the other of what the list holds for it now, at its project's managing environment, showing it at once. */
+  const turn = (source: HeaderSource): void => {
+    const held = heldSource(sourceKey(source));
 
-    if (held !== undefined) return command(() => call(postFor(held.project), SOURCE_SET, { name: held.name, enabled: !held.enabled }), 'The source was not changed.');
+    if (held !== undefined) turned.press(sourceKey(held), !held.enabled, () => command(() => call(postFor(held.project), SOURCE_SET, { name: held.name, enabled: !held.enabled }), 'The source was not changed.'));
   };
   const named = (source: HeaderSource): string => (source.project === undefined || list.checked().length < 2 ? source.name : `${source.name} (${list.nameOf(source.project)})`);
   /**
@@ -410,7 +446,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
             </div>
           )}
           {/* Ends the header's left part: what follows keeps to the right (list.css). */}
-          {autoStart === null ? null : <AutoStartSwitch state={autoStart.state} set={setAutoStart(autoStart.projects)} />}
+          {autoStart === null ? null : <AutoStartSwitch key={autoStart.projects.join(' ')} state={autoStart.state} set={setAutoStart(autoStart.projects)} />}
           {sources.length === 0 ? null : <span class="header-separator" aria-hidden="true"></span>}
           <NoticeBell notices={list.notices()} local={local?.notices()} actLocal={local?.act} opened={local === undefined ? undefined : opened} now={now} act={act} dismiss={dismiss} />
           {/* Pressed while its row is open (operator decision 2026-12-14); a dot as the bell's while a filter applies, so a filtered list never looks

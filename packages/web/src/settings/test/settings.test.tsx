@@ -51,7 +51,7 @@ const pickable = () => {
 describe('Settings on the web page', () => {
   let host: HTMLElement;
   let posts: Array<{ name: string; body: Record<string, unknown> }>;
-  let answers: Record<string, Answer | ((body: Record<string, unknown>) => Answer)>;
+  let answers: Record<string, Answer | ((body: Record<string, unknown>) => Answer | Promise<Answer>)>;
 
   beforeEach(() => {
     // A desktop's width, whose navigation opens a group under its entry; the phone's drill-down has tests of its own.
@@ -505,6 +505,18 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('[data-key="device-0123abcd"]')?.classList.contains('off')).toBe(true);
     expect(texts('.settings-devices .device-detail')[0]).toMatch(/ · turned off · last used /);
 
+    // The switch shows the press while the answer is out; with no answer and no list after it, what the server had.
+    let release!: () => void;
+
+    answers['page-device-enable'] = async () => (await new Promise<void>((done) => (release = done)), { status: 0, body: { error: 'No answer.' } });
+    answers['page-devices'] = { status: 0, body: { error: 'No answer.' } };
+    switchOf('0123abcd').click();
+    await settle();
+    expect([switchOf('0123abcd').checked, switchOf('0123abcd').disabled]).toEqual([true, true]);
+    release();
+    await settle();
+    expect([switchOf('0123abcd').checked, switchOf('0123abcd').disabled]).toEqual([false, false]);
+
     answers['page-device-enable'] = { status: 409, body: { error: 'Refused for a reason.' } };
     answers['page-devices'] = { status: 200, body: { devices: [{ ...phone, enabled: false }, own] } };
     switchOf('0123abcd').click();
@@ -750,6 +762,20 @@ describe('Settings on the web page', () => {
     await settle();
     expect(named('link-take-work').map((one) => one.body)).toEqual([{ environment: laptop.environment, on: true }]);
     expect([messages().checked, work().checked]).toEqual([true, true]);
+
+    // Each shows the press while its answer is out; with no answer and no list after it, what the server had.
+    answers['links'] = { status: 0, body: { error: 'No answer.' } };
+    for (const [route, one] of [['link-take-messages', messages], ['link-take-work', work]] as const) {
+      let release!: () => void;
+
+      answers[route] = async () => (await new Promise<void>((done) => (release = done)), { status: 0, body: { error: 'No answer.' } });
+      one().click();
+      await settle();
+      expect([route, one().checked, one().disabled]).toEqual([route, false, true]);
+      release();
+      await settle();
+      expect([route, one().checked, one().disabled]).toEqual([route, true, false]);
+    }
     answers['links'] = { status: 200, body: { paired: [laptop] } };
 
     // While remote access is off the code's half says why, and the other half still pairs.

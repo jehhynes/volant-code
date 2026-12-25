@@ -122,6 +122,7 @@ export function repositoryFixtures() {
   let changesGates: Array<Promise<void> | undefined>;
   /** The viewed command's answers wait on these, in turn. */
   let viewedGates: Array<Promise<void> | undefined>;
+  let baseGates: Array<Promise<string | undefined> | undefined>;
   /** The search route's next answers, each waiting on its gate. */
   let searchAnswers: Array<{ body: unknown; gate?: Promise<void> }>;
   /** What the diff route's answers add to the one diff it gives, by each read's query. */
@@ -176,6 +177,7 @@ export function repositoryFixtures() {
     treeAnswers = [];
     changesGates = [];
     viewedGates = [];
+    baseGates = [];
     searchAnswers = [];
     diffExtra = () => ({});
     stackGates = [];
@@ -282,6 +284,10 @@ export function repositoryFixtures() {
         const sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
 
         posts.push({ route: 'worktree-base', ...sent });
+
+        const refused = await baseGates.shift();
+
+        if (refused !== undefined) return json({ error: refused }, 409);
         return json({ path: sent['path'], base: sent['base'] });
       }
 
@@ -364,6 +370,7 @@ export function repositoryFixtures() {
     get treeAnswers() { return treeAnswers; },
     get changesGates() { return changesGates; },
     get viewedGates() { return viewedGates; },
+    get baseGates() { return baseGates; },
     get searchAnswers() { return searchAnswers; },
     set diffExtra(value: typeof diffExtra) { diffExtra = value; },
     get root() { return root; }, set root(value: typeof root) { root = value; },

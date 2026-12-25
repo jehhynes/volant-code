@@ -269,6 +269,18 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     draw();
   };
 
+  /** A paired environment's switch: shows the press while it waits, and on a failure what the server had, also when the list cannot be read again. */
+  const takes = (environment: string, change: { takesMessages: boolean } | { takesWork: boolean }, send: () => Promise<Called<unknown>>) => async (): Promise<Called<unknown>> => {
+    const before = view.links.view;
+
+    view.links.view = before === null ? null : { ...before, paired: before.paired.map((one) => (one.environment === environment ? { ...one, ...change } : one)) };
+    draw();
+    const answer = await send();
+
+    if ('failed' in answer) view.links.view = before;
+    return answer;
+  };
+
   /**
    * Reads each harness's status, detecting again as `refresh` asks: `stale` for a result over ten minutes old or one a settings reload
    * dropped, which it waits for; `all` for Refresh, of every harness or `harness` alone. Only the latest read's answer shows.
@@ -1962,8 +1974,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     },
     reloadLinks: () => links(),
     forgetEnvironment: (environment) => links(() => call(deps.post, LINK_FORGET_ENVIRONMENT, { environment })),
-    takeMessages: (environment, on) => void links(() => call(deps.post, LINK_TAKE_MESSAGES, { environment, on })),
-    takeWork: (environment, on) => void links(() => call(deps.post, LINK_TAKE_WORK, { environment, on })),
+    takeMessages: (environment, on) => void links(takes(environment, { takesMessages: on }, () => call(deps.post, LINK_TAKE_MESSAGES, { environment, on }))),
+    takeWork: (environment, on) => void links(takes(environment, { takesWork: on }, () => call(deps.post, LINK_TAKE_WORK, { environment, on }))),
     // A relayed device pairs here again through its environment while auto pairing is on, so its sign-out asks first.
     signOut: (id) => {
       const device = view.remote.devices?.find((one) => one.id === id);
@@ -2012,7 +2024,17 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         focusLater(() => document.querySelector<HTMLButtonElement>(`[data-key="device-${naming.id}"] .device-rename`));
       }
     },
-    enableDevice: (id, enabled) => void devices({ act: () => call(deps.post, DEVICE_ENABLE, { id, enabled }), failed: enabled ? 'The device was not turned on.' : 'The device was not turned off.' }),
+    enableDevice: (id, enabled) => void devices({ act: async () => {
+      const before = view.remote.devices;
+
+      // The switch shows the press while it waits; a failure shows what the server had, also when the list cannot be read again.
+      view.remote.devices = before?.map((one) => (one.id === id ? { ...one, enabled } : one)) ?? null;
+      draw();
+      const answer = await call(deps.post, DEVICE_ENABLE, { id, enabled });
+
+      if ('failed' in answer) view.remote.devices = before;
+      return answer;
+    }, failed: enabled ? 'The device was not turned on.' : 'The device was not turned off.' }),
     pickProject: (key) => {
       if (state === null || state.project === key) return;
 

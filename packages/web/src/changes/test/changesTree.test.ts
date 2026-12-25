@@ -1291,5 +1291,24 @@ describe('the Changes tree', () => {
     expect(fixture.posts.at(-1)).toMatchObject({ route: 'worktree-base', path: '/wt', base: 'refs/remotes/origin/develop' });
     // The list and the tree are read again against the new base, and the range stays.
     expect(fixture.listGets().slice(before)).toContain('/v1/conversation/changes?pageKey=pk&from=upstream&to=worktree');
+
+    // The list against the base before goes at the press; a refusal reads it again and says why.
+    let refuse!: (why: string) => void;
+    const rows = () => fixture.rows().map(([label]) => label);
+    const shown = rows();
+
+    fixture.baseGates.push(new Promise((done) => (refuse = done)));
+    await open();
+    fixture.root.querySelector<HTMLElement>('[data-action="range-change-base"]')!.click();
+    await rendered();
+    fixture.root.querySelector<HTMLElement>('[data-action="range-base-pick"][data-ref="refs/heads/main"], [data-action="range-base-repository"]')!.click();
+    await rendered();
+    await fixture.flush();
+    expect(rows()).not.toEqual(shown);
+    refuse('No such base.');
+    for (let turn = 0; turn < 4; turn++) await fixture.flush();
+    await rendered();
+    expect(rows()).toEqual(shown);
+    expect(fixture.root.textContent).toContain('No such base.');
   });
 });

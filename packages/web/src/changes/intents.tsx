@@ -18,6 +18,7 @@ import { device } from '../shell/deviceStorage.js';
 import { DelayedRead } from '../shell/readDelay.js';
 import type { Store } from '../shell/store.js';
 import { useSlice } from '../shell/store.js';
+import { showWorking } from '../shell/working.js';
 import type { DiffModule, IntentsMount } from '../diff/types.js';
 
 const GROUP_KEY = 'volant.changesGroupBy';
@@ -86,8 +87,8 @@ export function intentsSlice(store: Store, deps: IntentsDeps) {
     get: slice.get,
     subscribe: slice.subscribe,
     read: readNow,
-    group: () => void act('group'),
-    cancel: () => void act('cancel'),
+    group: () => act('group'),
+    cancel: () => act('cancel'),
     /** Another worktree or work item: the grouping read for the one before goes. */
     reset: (): void => {
       reads++;
@@ -130,8 +131,9 @@ function OutlineHead({ intents }: { intents: IntentsSlice }): VNode {
     return () => clearInterval(timer);
   }, [running]);
 
-  const button = (label: string, action: string, onClick: () => void, title?: string) => (
-    <button type="button" class="intent-act" data-action={action} data-tip={title} onClick={onClick}>
+  const button = (label: string, action: string, act: () => Promise<void>, title?: string) => (
+    // Cancel takes Group's place, so a double click's second click does nothing there.
+    <button key={action} type="button" class="intent-act" data-action={action} data-tip={title} onClick={(event) => event.detail < 2 && showWorking(event.currentTarget, act)}>
       {label}
     </button>
   );

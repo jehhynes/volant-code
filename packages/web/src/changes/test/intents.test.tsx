@@ -11,7 +11,7 @@ import { Store } from '../../shell/store.js';
 const intent = (id: number, title: string, risk: Intent['risk'], patch: Partial<Intent> = {}): Intent => ({ id, title, summary: '', risk, blocks: 2, parts: [], ...patch });
 
 /** An intents slice over `C:/w`'s list (`list`, All changes unless given), whose reads and commands the server answers with `answers`, in turn. */
-function slice(answers: IntentsView[], list: { from: string; to: string } = { from: 'base', to: 'worktree' }) {
+function slice(answers: IntentsView[], list: { from: string; to: string } = { from: 'base', to: 'worktree' }, hold: () => Promise<void> | void = () => {}) {
   const asked: { url: string; method: string; body: unknown }[] = [];
   const answer = async (url: string, init?: RequestInit) => {
     asked.push({ url, method: init?.method ?? 'GET', body: init?.body === undefined ? null : JSON.parse(String(init.body)) });
@@ -23,6 +23,7 @@ function slice(answers: IntentsView[], list: { from: string; to: string } = { fr
     key: () => ({ environment: { address: 'http://127.0.0.1:1', own: true, local: true, id: null }, value: 'k' }),
     post: async (name, body) => {
       asked.push({ url: name, method: 'POST', body });
+      await hold();
       return { status: 200, body: answers.shift() as never, failure: null };
     },
   });
@@ -77,6 +78,32 @@ describe('the intent outline', () => {
     await act(async () => host.querySelector<HTMLElement>('[data-action="intents-group"]')!.click());
     await vi.waitFor(() => expect(text('.intent-head')).toMatch(/^Grouping 3 changes with Sonnet 5\.5… 1:1\dCancel$/));
     expect(asked.at(-1)).toEqual({ url: 'intents-group', method: 'POST', body: { wt: 'C:/w', act: 'group' } });
+  });
+
+  it('dims Group and Cancel until answered, each sent once, and a double click on Group never cancels', async () => {
+    localStorage.setItem('volant.changesGroupBy', 'intent');
+    const none = { blocks: 3, grouping: null, running: null, error: null };
+    let release!: () => void;
+    const { intents, asked } = slice([none, { ...none, running: { since: Date.now(), model: 'Sonnet 5.5' } }, none], undefined, () => new Promise((done) => (release = done)));
+    const press = (what: string, detail: number) => act(async () => void host.querySelector(`[data-action="intents-${what}"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail })));
+    const sent = () => asked.flatMap((one) => (one.method === 'POST' ? [(one.body as { act: string }).act] : []));
+
+    await intents.read();
+    await outline(intents);
+
+    for (const what of ['group', 'cancel']) {
+      const before = sent();
+
+      await press(what, 1);
+      await press(what, 1);
+      expect([sent(), host.querySelector(`[data-action="intents-${what}"]`)!.hasAttribute('data-working')]).toEqual([[...before, what], true]);
+      await act(async () => release());
+      await vi.waitFor(() => expect(host.querySelector(`[data-action="intents-${what}"]`)).toBeNull());
+      expect(host.querySelector('[data-working]')).toBeNull();
+      // The second click of a double click lands on the button that took its place.
+      await press(what === 'group' ? 'cancel' : 'group', 2);
+      expect(sent()).toEqual([...before, what]);
+    }
   });
 
   it('reads All changes\' grouping whatever range the list shows, and keeps it when the list shows another range', async () => {

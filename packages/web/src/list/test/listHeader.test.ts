@@ -177,6 +177,58 @@ describe('the list header', () => {
     page.close();
   });
 
+  it('shows a source and auto-start as pressed at once, taking no second press until the server has answered and the list agrees, in either order', async () => {
+    const { page, source } = start();
+    const off = { ...github, enabled: false, sources: [{ name: 'gh', enabled: false }] };
+    const list = async (patch: Partial<PageHeader>) => {
+      source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header(patch) });
+      await rendered();
+    };
+    const sent = (path: string) => posts.filter((one) => one.url.endsWith(path)).length;
+    const cases = [
+      { path: '/page-source', button: '.source-toggle[data-kind="github"]', state: 'aria-pressed', confirmed: { sources: [off, zoho] } },
+      { path: '/page-auto-start', button: '.list-header > button.auto-start', state: 'aria-checked', confirmed: { autoStart: false } },
+    ];
+
+    await hello(source);
+
+    for (const { path, button, state, confirmed } of cases) {
+      const shown = () => root.querySelector(button)!.getAttribute(state);
+
+      for (const listFirst of [true, false]) {
+        const before = sent(path);
+        let release!: () => void;
+        const answer = async () => {
+          release();
+          await flush();
+          await flush();
+        };
+
+        answers[path] = { status: 200, body: { done: true }, wait: new Promise<void>((done) => (release = done)) };
+        await list({});
+        expect([button, shown()]).toEqual([button, 'true']);
+        await click(button);
+        expect([button, shown()]).toEqual([button, 'false']);
+        await (listFirst ? list(confirmed) : answer());
+        await click(button);
+        await flush();
+        expect([button, listFirst, shown(), sent(path)]).toEqual([button, listFirst, 'false', before + 1]);
+        await (listFirst ? answer() : list(confirmed));
+        await rendered();
+        expect([button, shown()]).toEqual([button, 'false']);
+      }
+
+      // Refused, it shows what the server has.
+      answers[path] = { status: 409, body: { error: 'No.' } };
+      await click(button);
+      await flush();
+      await flush();
+      expect([button, shown()]).toEqual([button, 'false']);
+    }
+
+    page.close();
+  });
+
   it('shows the auto-start switch after the source icons and before the separator, sets it for every device with a click, and shows a refusal in the toast', async () => {
     const { page, source } = start();
     const toggle = () => root.querySelector<HTMLButtonElement>('.list-header > button.auto-start')!;
@@ -916,7 +968,7 @@ describe('the list header', () => {
     page.close();
   });
 
-  it('shows a lone source, a notice dismissed, Update and Restart and resume as working while their answers are out', async () => {
+  it('shows a notice dismissed, Update and Restart and resume as working while their answers are out', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
     const { page, source } = start();
@@ -941,12 +993,7 @@ describe('the list header', () => {
 
     await hello(source, { header: header({ notices }) });
 
-    let answered = hold('/page-source', { done: true });
-
-    await expectWorking(root, '[data-action="list-source"][data-kind="github"]');
-    await answered();
-
-    answered = hold('/page-notice-dismiss', { done: true });
+    let answered = hold('/page-notice-dismiss', { done: true });
     await click('.notice-bell');
     await expectWorking(root, '[data-action="list-notice-dismiss"][data-id="update:1.3.0"]');
     await answered();

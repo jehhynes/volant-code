@@ -806,6 +806,26 @@ describe('a page that reaches two environments', () => {
       page.close();
     });
 
+    it('shows a press on auto-start only for the projects it was made for', async () => {
+      const { page, own, laptop } = await start();
+      const switcher = () => root.querySelector<HTMLButtonElement>('[data-action="list-auto-start"]')!;
+
+      await twoProjects(own, laptop);
+
+      const before = answer;
+
+      // The answer never comes while the projects change.
+      answer = (url) => (url.endsWith('/page-auto-start') ? new Promise(() => {}) : before(url));
+      await click('[data-action="list-auto-start"]');
+      expect(switcher().getAttribute('aria-checked')).toBe('false');
+      await click('[data-action="list-search"]');
+      await click('[data-action="project-select"]');
+      await click('.project-menu [data-action="project-check"][data-value="contoso"]');
+      // ACME alone is on, as its server says, and takes a press.
+      await vi.waitFor(() => expect(switcher().getAttribute('aria-checked')).toBe('true'));
+      page.close();
+    });
+
     it("leaves a project whose managing machine holds auto-start off out of the switch, shows it disabled with none left, and hides it with none allowing it", async () => {
       const { page, own, laptop } = await start();
       const sent = () => posts.filter((one) => one.url.endsWith('/page-auto-start')).map((one) => [one.url, one.body['enabled'], one.body['project']]);
