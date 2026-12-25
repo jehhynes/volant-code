@@ -4,7 +4,7 @@
 import { parseKeyCombo } from '@volant/shared/settings/keyCombo';
 import type { KeyCombo } from '@volant/shared/settings/keyCombo';
 import type { VNode } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect } from 'preact/hooks';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import { WORKING_MS, useReadDelay } from '../shell/readDelay.js';
@@ -516,7 +516,6 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     const why = shown || keyed ? reason() : null;
     const sending = state.phase === 'sending';
     const slow = useReadDelay(sending, null, WORKING_MS);
-    const line = useRef<HTMLDivElement>(null);
 
     // The work item, its session or its state changed under a hold, the work item left the view or the composer came to show, the page went
     // offline or the button went away: nothing is sent, and the words go to its draft.
@@ -531,13 +530,6 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
         lose((heard) => (heard ? HOLD_KEPT : why));
       }
     });
-    // The newest words stay in view at the line's right end.
-    useLayoutEffect(() => {
-      if (line.current !== null) {
-        line.current.scrollLeft = line.current.scrollWidth;
-      }
-    });
-
     if (!shown && !keyed) {
       return boxed() ? <BoxButton held={state.boxHeld} why={boxWhy()} /> : null;
     }
@@ -548,7 +540,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     const lined = slow || state.phase === 'holding' || (state.phase === 'finishing' && heard);
 
     const lineShown = lined ? (
-      <div class={`hold-talk-line ${look}${shown ? '' : ' alone'}`} ref={line}>
+      <div class={`hold-talk-line ${look}${shown ? '' : ' alone'}`}>
         {state.outside ? (
           <span class="hold-talk-note">
             <span class="codicon codicon-close" aria-hidden="true"></span>

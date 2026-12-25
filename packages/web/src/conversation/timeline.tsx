@@ -40,6 +40,7 @@ import type { CardDraft } from './cardDraft.js';
 import type { ShownPrompt } from './interactions.js';
 import { trusted } from '../markdown/trusted.js';
 import { kept } from '../shell/island.js';
+import { useCut } from '../shell/useCut.js';
 import { backgroundLabel } from '@volant/domain/list/group';
 import { keyText } from '../connection/environment.js';
 import { parseActivity, parseSender, type Activity, type SenderOutcome } from '@volant/domain/conversation/sender';
@@ -232,7 +233,6 @@ function AgentLine({ item, scope, open, stamped: shown }: { item: MessageView | 
  */
 function Note({ item, open }: { item: ReplyView; open: boolean }) {
   const li = useRef<HTMLLIElement>(null);
-  const [cut, setCut] = useState(false);
   // Open as last toggled here: a toggle writes the fold without a redraw, so `open` may still say open after the note closed.
   const [opened, setOpened] = useState(open);
 
@@ -243,27 +243,12 @@ function Note({ item, open }: { item: ReplyView; open: boolean }) {
   const heading = /^#{1,6}\s+(.+)$/.exec(head)?.[1];
   const first = heading ?? head;
   const document = heading !== undefined && more;
-  // Measures whether the closed line is cut, on each render, resize and close; an open note wraps, so it keeps what was measured closed.
-  const measure = useRef((): void => undefined);
+  // An open note wraps, so it keeps what was measured closed.
+  const cut = useCut(li, (host) => {
+    const line = host.querySelector<HTMLElement>('.note-text');
 
-  measure.current = () => {
-    const line = li.current?.querySelector<HTMLElement>('.note-text') ?? null;
-
-    if (line === null || line.closest('details')?.open === true) return;
-
-    const now = line.scrollWidth > line.clientWidth;
-
-    setCut((before) => (before === now ? before : now));
-  };
-  useLayoutEffect(() => measure.current());
-  useEffect(() => {
-    if (li.current === null || typeof ResizeObserver !== 'function') return undefined;
-
-    const observer = new ResizeObserver(() => measure.current());
-
-    observer.observe(li.current);
-    return () => observer.disconnect();
-  }, []);
+    return line === null || line.closest('details')?.open === true ? null : line.scrollWidth > line.clientWidth;
+  });
 
   const closed = (
     <span class="note-closed">
@@ -279,10 +264,7 @@ function Note({ item, open }: { item: ReplyView; open: boolean }) {
           class={document ? 'note-fold note-document' : 'note-fold'}
           data-fold={`note:${item.id}`}
           open={opened}
-          onToggle={(event) => {
-            setOpened(event.currentTarget.open);
-            measure.current();
-          }}
+          onToggle={(event) => setOpened(event.currentTarget.open)}
         >
           <summary>
             <span class="note-text">

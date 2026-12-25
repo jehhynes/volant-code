@@ -290,11 +290,13 @@ body[data-menu-open] #root > #hold-talk { z-index: auto; }
   .cancel > & { border-color: var(--vc-error); color: var(--vc-error); background: var(--vc-raised); }
   @media (prefers-reduced-motion: reduce) { & .codicon { animation: none; } }
 }
-.hold-talk-line { position: absolute; right: calc(var(--hold-talk-gap) * 1.5 + var(--hold-talk-size)); bottom: calc(var(--hold-talk-gap) + var(--hold-talk-size) / 2); transform: translateY(50%); box-sizing: border-box; max-width: calc(100% - var(--hold-talk-gap) * 2.5 - var(--hold-talk-size)); overflow: hidden; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-pill); color: var(--vc-foreground); background: var(--vc-raised); box-shadow: var(--vc-shadow-popover); white-space: nowrap; pointer-events: none; user-select: none; -webkit-user-select: none;
+.hold-talk-line { position: absolute; right: calc(var(--hold-talk-gap) * 1.5 + var(--hold-talk-size)); bottom: calc(var(--hold-talk-gap) + var(--hold-talk-size) / 2); transform: translateY(50%); box-sizing: border-box; max-width: calc(100% - var(--hold-talk-gap) * 2.5 - var(--hold-talk-size)); display: flex; align-items: center; justify-content: flex-end; overflow: hidden; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-pill); color: var(--vc-foreground); background: var(--vc-raised); box-shadow: var(--vc-shadow-popover); white-space: nowrap; pointer-events: none; user-select: none; -webkit-user-select: none;
   &.cancel { border-color: var(--vc-error); }
   /* Held with the hold-to-talk key where the button is off, the line takes the button's corner. */
   &.alone { right: var(--hold-talk-gap); bottom: var(--hold-talk-gap); transform: none; max-width: calc(100% - var(--hold-talk-gap) * 2); }
 }
+/* Its newest words stay in view at its right end; the oldest run out at the left. */
+.hold-talk-line > * { flex: none; }
 .hold-talk-hint { margin-left: calc(var(--vc-space) * 3); color: var(--vc-muted); }
 .hold-talk-live { color: var(--vc-muted); font-style: italic; }
 .hold-talk-note { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); color: var(--vc-muted);

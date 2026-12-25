@@ -188,6 +188,29 @@ describe('the hold-to-talk zone in a real browser', () => {
     await page.context().close();
   });
 
+  it("keeps the line's newest words in view at its right end, however long it grows", async () => {
+    const page = await open(390, 844, true);
+
+    await hideComposer(page, false);
+    const ends = await page.evaluate(() => {
+      const line = document.createElement('div');
+
+      line.className = 'hold-talk-line held';
+      line.innerHTML = `<span class="hold-talk-words">${'words heard so far '.repeat(30)}<span class="hold-talk-live"> and the last</span></span>`;
+      document.querySelector('#hold-talk')!.append(line);
+      const box = line.getBoundingClientRect();
+      const words = line.querySelector('.hold-talk-words')!.getBoundingClientRect();
+
+      return { cut: words.left < box.left, end: box.right - words.right, inScreen: box.left >= 0 };
+    });
+
+    expect(ends).toEqual({ cut: true, end: expect.any(Number), inScreen: true });
+    // Its padding and border.
+    expect(ends.end).toBeGreaterThan(0);
+    expect(ends.end).toBeLessThan(20);
+    await page.context().close();
+  });
+
   for (const [name, width, height, wide, mobile] of [
     ['a desktop', 1920, 1080, true, false],
     ["a Surface's landscape", 1368, 912, false, false],

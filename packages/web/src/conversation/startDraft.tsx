@@ -11,7 +11,7 @@
 // seeded with its pending choices, showing the prompt it runs above the composer, and saved with `row-action` Change start; and a pool ticket's
 // start (`pool-start`), shown in the conversation's place, which Start picks with `pool-action` Start in the environment that lists the ticket.
 import type { ComponentProps, VNode } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useRef } from 'preact/hooks';
 import type { ModelPreference } from '@volant/shared/models';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessDescriptor, HarnessList } from '@volant/shared/routes/newSessionRoutes';
@@ -38,6 +38,7 @@ import type { Store } from '../shell/store.js';
 import { draftMode, keepPermissionMode, startPermission } from './permissionMode.js';
 import { ChoiceChip } from './choiceChip.js';
 import { DelayedRead } from '../shell/readDelay.js';
+import { useCut } from '../shell/useCut.js';
 import type { ChipValue } from './choiceChip.js';
 import type { ComposerServer } from './composerServer.js';
 import { keptDraft, poolRowOf } from './drafts.js';
@@ -1038,26 +1039,11 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
    */
   function PromptStrip({ item, state }: { item: string; state: StartDraftState }) {
     const line = useRef<HTMLDivElement>(null);
-    const [cut, setCut] = useState(false);
-    // Measures whether the first line is cut, on each render and resize.
-    const measure = useRef((): void => undefined);
+    const cut = useCut(line, (host) => {
+      const first = host.querySelector<HTMLElement>('.start-strip-first');
 
-    measure.current = () => {
-      const first = line.current?.querySelector<HTMLElement>('.start-strip-first') ?? null;
-      const now = first !== null && first.scrollWidth > (first.parentElement?.clientWidth ?? 0);
-
-      setCut((before) => (before === now ? before : now));
-    };
-    useLayoutEffect(() => measure.current());
-    useEffect(() => {
-      if (line.current === null || typeof ResizeObserver !== 'function') return undefined;
-
-      const observer = new ResizeObserver(() => measure.current());
-
-      observer.observe(line.current);
-      return () => observer.disconnect();
-    }, []);
-
+      return first !== null && first.scrollWidth > (first.parentElement?.clientWidth ?? 0);
+    });
     const read = readNow(item);
     const prompt = read?.answer?.prompt ?? null;
     const lines = prompt?.split('\n').filter((one) => one.trim() !== '') ?? [];
