@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mount } from '../../shell/island.js';
 import { trusted } from '../trusted.js';
-import { KEPT_ENTRIES, KEPT_LONGEST } from '../lru.js';
 import { Markup, renderMarkdown } from '../markdown.js';
 
 describe('trusted markup', () => {
@@ -72,52 +71,5 @@ describe('trusted markup', () => {
     mount(host, <div>{trusted(renderMarkdown('```mermaid\ngraph B\n```'))}</div>);
     expect(host.querySelector('pre')).not.toBe(first);
     expect(host.querySelector('pre')!.textContent).toBe('graph B\n');
-  });
-
-  /** How many markups `run` had `trusted` parse anew: each parse makes a template. */
-  const parses = (run: () => void): number => {
-    const create = vi.spyOn(document, 'createElement');
-
-    try {
-      run();
-      return create.mock.calls.filter(([tag]) => tag === 'template').length;
-    } finally {
-      create.mockRestore();
-    }
-  };
-
-  it('parses nothing again when redrawing a four-thousand-item conversation', () => {
-    // A 4000-item conversation's draw: a body and a meta line per reply, about 4050 markups, walked in the same order each draw.
-    const markups = Array.from({ length: 4050 }, (_, i) => renderMarkdown(`long ${i}`));
-
-    expect(parses(() => markups.forEach((one) => trusted(one)))).toBe(4050);
-    expect(parses(() => markups.forEach((one) => trusted(one)))).toBe(0);
-  });
-
-  it('keeps a reused markup longer than markups parsed before its last use', () => {
-    const kept = renderMarkdown('kept');
-    const gone = renderMarkdown('first gone');
-    const fillers = Array.from({ length: KEPT_ENTRIES - 2 }, (_, i) => renderMarkdown(`filler ${i}`));
-    const more = renderMarkdown('one more');
-
-    trusted(kept);
-    trusted(gone);
-    fillers.forEach((one) => trusted(one));
-    // Used again, it becomes the newest, so the next new markup drops the oldest unused one instead.
-    trusted(kept);
-    trusted(more);
-
-    expect(parses(() => trusted(kept))).toBe(0);
-    expect(parses(() => trusted(gone))).toBe(1);
-  });
-
-  it('parses markup longer than the cache limit each time', () => {
-    const long = renderMarkdown('x'.repeat(KEPT_LONGEST));
-    const short = renderMarkdown('short, kept');
-
-    expect(parses(() => trusted(long))).toBe(1);
-    expect(parses(() => trusted(long))).toBe(1);
-    trusted(short);
-    expect(parses(() => trusted(short))).toBe(0);
   });
 });

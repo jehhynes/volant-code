@@ -655,7 +655,7 @@ const defaultCode = markdown.renderer.rules.code_block!;
 markdown.renderer.rules.code_block = (...args) => `<div class="code-block">${COPY_CODE}${defaultCode(...args)}</div>`;
 
 /**
- * `renderMarkdown`'s HTML by its text, the least recently used first, within the bounds `trusted`'s HTML has (`textCache`), so a draw of a long
+ * `renderMarkdown`'s HTML by its text, the least recently used first, within `textCache`'s bounds, so a draw of a long
  * conversation fits and a long document is rendered each time rather than kept.
  */
 const rendered = textCache<Markup>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);

@@ -1,7 +1,7 @@
 // A least-recently-used cache keyed by text, bounded by its entries and by the characters of their keys, for what the page draws from text.
 
 /**
- * The bounds of the page's caches of drawn text (`trusted`, `renderMarkdown`): more entries than one draw of a 4000-item conversation walks, about
+ * The bounds of the page's caches of rendered text (`renderMarkdown`, `renderReply`): more entries than one draw of a 4000-item conversation walks, about
  * 4050 strings; 16 million characters of keys at most; and no key longer than 64 K characters, a reply's being a few K while an artifact's
  * document can be megabytes.
  */
