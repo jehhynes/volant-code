@@ -1,6 +1,6 @@
 # A v<x.y.z> tag publishes that version of the npm package, once the package check passed, and creates its GitHub release. A macOS check that got
 # no runner does not hold it back. npm takes it by trusted publishing: no token is stored; the package's settings on npmjs.com name this repository
-# and this file.
+# and this file. Then it starts the website's deploy.
 name: Release
 
 on:
@@ -64,3 +64,22 @@ jobs:
       - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # The website builds from the published version's tag (docs/guide, docs/site). Its own job, so a rerun does not publish again.
+  site:
+    needs: publish
+    # publish runs after a macOS job that got no runner, which a job's default condition would count as a failure.
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start the website's deploy
+        shell: bash
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::error::Set the RENDER_DEPLOY_HOOK_URL secret to the website's Render deploy hook, then rerun this job."
+            exit 1
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" -o /dev/null
