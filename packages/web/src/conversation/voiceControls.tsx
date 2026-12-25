@@ -50,11 +50,16 @@ export interface MicHold {
  * A mic button: an outlined mic while off; while on, a filled mic in the accent color on the pressed background, ringed by a turning arc while
  * it starts and pulsing while it listens. A click turns dictation on while it is off (`start`), else off (`stop`). The state's name leads the
  * accessible name. With `hold`, the press is its own: a tap turns dictation on or off; a hold shows no line, slid away a line with a close mark,
- * and the hold-to-talk key's hold a line with what its release does.
+ * and the hold-to-talk key's hold a line with what its release does. A touch or a pen closes the on-screen keyboard: the press
+ * takes no focus from the text box, which Send would then keep, and bring the keyboard back.
  */
 export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS, hold, disabled = false }: { state: MicState; start(): void; stop(): void; tips?: MicTips; hold?: MicHold; disabled?: boolean }) {
   const tip = tips[state];
   const look = hold?.look ?? null;
+  const touched = useRef(false);
+  const closeKeyboard = (): void => {
+    if (touched.current && document.activeElement instanceof HTMLTextAreaElement) document.activeElement.blur();
+  };
 
   return (
     <>
@@ -73,10 +78,20 @@ export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS, hold, 
         aria-pressed={state === 'off' && look === null ? 'false' : 'true'}
         aria-busy={state === 'starting' ? 'true' : undefined}
         {...hold?.handlers}
+        onPointerDown={(event) => {
+          touched.current = event.pointerType === 'touch' || event.pointerType === 'pen';
+          hold?.handlers.onPointerDown(event);
+        }}
+        onPointerUp={(event) => {
+          hold?.handlers.onPointerUp(event);
+          // Without a hold, the click starts dictation, so the keyboard closes after it and moves no button from under it.
+          if (hold !== undefined) closeKeyboard();
+        }}
         onClick={(event) => {
           if (hold?.owns(event) !== true) {
             if (state === 'off') start();
             else stop();
+            closeKeyboard();
           }
         }}
       >

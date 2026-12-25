@@ -535,6 +535,31 @@ describe("the composer's mic, tapped or held", () => {
   });
 });
 
+describe("the on-screen keyboard and the composer's mic", () => {
+  const press = (mic: HTMLElement, pointerType: string): void => {
+    for (const type of ['pointerdown', 'pointerup']) {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 });
+
+      Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: pointerType } });
+      mic.dispatchEvent(event);
+    }
+  };
+
+  it.each([
+    ['closes when a finger starts dictation, so Send does not bring it back', 'touch', false],
+    ['closes when a pen starts dictation', 'pen', false],
+    ['stays with a mouse, so Enter still sends', 'mouse', true],
+  ])('%s', (_name, pointerType, focused) => {
+    const { box, mic, close } = start();
+
+    box.focus();
+    press(mic(), pointerType);
+    FakeDictation.last!.hear(['fix the', true]);
+    expect([FakeDictation.last!.stopped, box.value, document.activeElement === box]).toEqual([false, 'fix the', focused]);
+    close();
+  });
+});
+
 describe('Send while dictated words trail the speech', () => {
   const trailing = (held = false) => {
     const all = start(held);
