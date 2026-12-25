@@ -51,6 +51,10 @@ Use concise, direct wording everywhere in this repository (code, comments, promp
 | [architecture.md](docs/architecture.md) | Designing cross-package changes, adding extension points, or changing state ownership or contracts |
 | [testing.md](docs/testing.md) | Writing or debugging tests, adding fixtures, or running live acceptance or special checks |
 | [plugins.md](docs/guide/plugins.md) | Writing a plugin, or changing the plugin manifest, module or frame contract |
+| [docs/guide](docs/guide/README.md) | Changing anything the user sees or sets: these are the user docs |
+| [docs/site](docs/site/README.md) | Changing what the product offers: this is the website's home page |
+
+The website publishes `docs/guide` and `docs/site` at each release. Update the pages a change affects in the same branch.
 
 ## Verification
 

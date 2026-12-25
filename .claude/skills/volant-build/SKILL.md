@@ -13,7 +13,7 @@ description: Implement or resume a planned Volant Code change in its task worktr
 
 ## Implement each change in order
 
-1. Make the change with its tests and documentation. Check existing coverage before adding tests. For a regression test, show that it catches the defect.
+1. Make the change with its tests and documentation, including the [guide](../../../docs/guide/README.md) and [website](../../../docs/site/README.md) pages, README section and screenshots the plan names. Check existing coverage before adding tests. For a regression test, show that it catches the defect.
 2. Run focused tests and applicable [special checks](../../../docs/testing.md#required-checks). Invoke `volant-browser-check` for visible behavior, layout, styling or browser-specific changes.
 3. Investigate failures, correct the cause and repeat affected checks. Record each result and the relative paths of supporting artifacts in the corresponding evidence row. Mark blocked checks explicitly.
 4. After the checks pass, commit the self-contained change without waiting for operator acceptance. Follow the [commit rules](../../../AGENTS.md#commit-messages) for new changes and corrections. Record the commit in the plan.
