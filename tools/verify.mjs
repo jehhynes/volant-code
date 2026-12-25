@@ -19,6 +19,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { checkSkills } from './skills.mjs';
+import { checkSiteContent } from './site-content.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
 import { checkTestDependencies } from './test-dependencies.mjs';
@@ -45,7 +46,10 @@ if (withoutCoverage !== undefined && (!full || !['--without-coverage=server', '-
   process.exit(1);
 }
 
-if (!process.env[STAGED_ONLY]) checkSkills(root);
+if (!process.env[STAGED_ONLY]) {
+  checkSkills(root);
+  checkSiteContent(root, 'verify');
+}
 
 const key = checkKey(verifyProfile());
 const tree = full ? null : cleanTree(root, key);

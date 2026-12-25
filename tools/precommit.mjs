@@ -9,11 +9,13 @@
 // verify` without its integration tests. Markdown and text files need no checks.
 // Integration tests run in `npm run verify` before a merge and in GitHub Actions,
 // and coverage only there. Every staged file, these included,
-// fails on a name tools/blocked-names.txt lists. A staged workspace file first
+// fails on a name tools/blocked-names.txt lists, and every commit on a guide or site
+// page the website cannot publish (tools/site-content.mjs). A staged workspace file first
 // checks the boundary rule (tools/boundaries.mjs), as the full verify does.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { checkStagedSkills } from './skills.mjs';
+import { checkSiteContent } from './site-content.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
@@ -61,6 +63,8 @@ if (blocked.length > 0) {
 }
 
 checkStagedSkills(root);
+// The checked-out guide and site pages, since a commit of Markdown alone ends here.
+checkSiteContent(root, 'pre-commit');
 
 const full = process.env.VOLANT_VERIFY === 'full';
 if (staged.length === 0 && !full) process.exit(0);
