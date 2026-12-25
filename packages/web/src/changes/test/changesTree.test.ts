@@ -292,7 +292,10 @@ describe('the Changes tree', () => {
     await rendered();
     act(() => fixture.tree().querySelector<HTMLElement>('.tree-menu [data-action="tree-compare"]')!.click());
     await rendered();
+    // Hold-to-talk and the sashes make way for it, as for a menu.
+    expect(document.body.hasAttribute('data-menu-open')).toBe(true);
     act(() => picker()!.querySelector<HTMLElement>('[data-action="compare-close"]')!.click());
+    expect(document.body.hasAttribute('data-menu-open')).toBe(false);
     await rendered();
     expect(picker()).toBeNull();
   });

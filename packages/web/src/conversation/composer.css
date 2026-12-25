@@ -266,7 +266,7 @@
 :where(html:not(.phone)) #root.wide.maximized > #hold-talk { z-index: var(--vc-z-hold-talk-maximized); }
 /* While a menu is open, the button drops under every layer, so no menu that reaches the corner loses a press to it: the Changes tab's menus
    stack inside its bar and tree, and the maximized column's inside the column; the selector outweighs the maximized rule above. */
-body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk { z-index: auto; }
+body[data-menu-open] #root > #hold-talk { z-index: auto; }
 .hold-talk { position: absolute; right: 0; bottom: 0; box-sizing: border-box; width: var(--hold-talk-zone); height: var(--hold-talk-zone); padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   &.unavailable { cursor: default; }
 }

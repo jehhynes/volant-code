@@ -155,9 +155,9 @@ p.empty, p.notice { margin: calc(var(--vc-space) * 2) 0; color: var(--vc-muted);
   @media (hover: hover) { &:hover { background: var(--vc-active); outline: none; } }
   &.dragging { transition: none; }
 }
-/* While a popup menu (menu.tsx's data-open) or a dialog is open, the sashes take no pointer, so a press beside the popup closes it instead of
-   starting a resize, and no sash lights up or shows its tooltip under it. */
-body:has([data-menu][data-open], .dialog-backdrop) .sash { pointer-events: none; }
+/* While a menu is open (menu.tsx's useMenuMark), the sashes take no pointer, so a press beside it closes it instead of starting a resize, and no
+   sash lights up or shows its tooltip under it. A dialog's backdrop covers them. */
+body[data-menu-open] .sash { pointer-events: none; }
 #root.resizing { cursor: ew-resize; user-select: none;
   & iframe { pointer-events: none; }
 }

@@ -1013,3 +1013,65 @@ describe('the conversation column', () => {
     }
   });
 });
+
+describe('the page while a reply streams', () => {
+  it('restyles what the reply draws, never the page', async () => {
+    const page = await open(1280, 900, '?end=working&updates=1&tail=8');
+    const session = await page.context().newCDPSession(page);
+    const events: Array<{ name: string; args?: { elementCount?: number } }> = [];
+
+    session.on('Tracing.dataCollected', ({ value }) => events.push(...(value as unknown as typeof events)));
+    await session.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['devtools.timeline', 'blink.debug'] } });
+    await page.evaluate(async () => {
+      const reply = { type: 'reply', id: 'streamed', sessionId: 's', at: Date.now(), ord: 9_000, provisional: true, kind: 'reply', answers: null, withdrawn: false, unread: false, primaryResponse: null, final: false };
+
+      for (let words = 1; words <= 40; words++) {
+        (window as unknown as { emit(type: string, event: unknown): void }).emit('reply', { reply: { ...reply, opening: 'some **bold** words and `code`\n\n'.repeat(words) } });
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }
+    });
+
+    const ended = new Promise((resolve) => session.once('Tracing.tracingComplete', resolve));
+
+    await session.send('Tracing.end');
+    await ended;
+
+    const restyled = events.filter((event) => event.name === 'UpdateLayoutTree').map((event) => event.args?.elementCount ?? 0);
+    const all = await page.evaluate(() => document.querySelectorAll('*').length);
+
+    expect(await page.locator('li[data-id="streamed"]').count()).toBe(1);
+    // The reply was drawn as it grew, so the trace holds its passes.
+    expect(restyled.filter((count) => count > 0).length).toBeGreaterThan(20);
+    // One pass of the page at most, as the reply first shows.
+    expect(restyled.filter((count) => count > all / 4).length, `passes over a quarter of ${all} elements: ${restyled.filter((count) => count > all / 4).join(' ')}`).toBeLessThanOrEqual(1);
+    await page.context().close();
+  });
+
+  it('leaves the sash out of reach while a menu is open', async () => {
+    const page = await open(1600, 900);
+    const over = () =>
+      page.evaluate(() => {
+        const sash = [...document.querySelectorAll('.sash')].find((one) => one.checkVisibility())!.getBoundingClientRect();
+
+        return document.elementFromPoint(sash.left + sash.width / 2, 600)?.closest('.sash') != null;
+      });
+
+    expect(await over()).toBe(true);
+    await page.getByRole('button', { name: 'Attach files' }).click();
+    expect(await over()).toBe(false);
+    // A press there closes the menu and drags nothing.
+    const place = await page.evaluate(() => {
+      const sash = [...document.querySelectorAll('.sash')].find((one) => one.checkVisibility())!.getBoundingClientRect();
+
+      return sash.left + sash.width / 2;
+    });
+
+    await page.mouse.move(place, 600);
+    await page.mouse.down();
+    expect(await page.evaluate(() => document.querySelector('.sash.dragging'))).toBeNull();
+    await page.mouse.up();
+    expect(await page.locator('[data-menu][data-open]').count()).toBe(0);
+    await expect.poll(over).toBe(true);
+    await page.context().close();
+  });
+});

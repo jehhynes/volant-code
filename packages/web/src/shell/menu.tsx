@@ -24,6 +24,24 @@ export function placeInView(anchor: HTMLElement): void {
   placeMenus(anchor, { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, (menu) => parseFloat(getComputedStyle(menu as unknown as Element).maxWidth) || MENU_MAX_WIDTH);
 }
 
+/** How many menus are open. */
+let openMenus = 0;
+
+/**
+ * Marks the body (`data-menu-open`) while any menu is open, for what makes way for one (shell.css, composer.css). A `:has()` on the body that
+ * looks for the open menu itself makes Chromium restyle the whole page, again and again, as a reply streams.
+ */
+export function useMenuMark(open: boolean): void {
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+
+    const mark = (more: number): void => void document.body.toggleAttribute('data-menu-open', (openMenus += more) > 0);
+
+    mark(1);
+    return () => mark(-1);
+  }, [open]);
+}
+
 /** How far a strip card keeps from the viewport's top and bottom. */
 const STRIP_CARD_MARGIN = 8;
 
@@ -169,6 +187,7 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
 
     if (focus !== null && !focus.isConnected && (document.activeElement === null || document.activeElement === document.body)) opener.current?.focus({ preventScroll: true });
   });
+  useMenuMark(open);
   useLayoutEffect(() => {
     if (!open) return;
 

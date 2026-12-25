@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { validBaseName } from '@volant/domain/git/baseName';
 import { FileIcon } from '../files/fileIcons.js';
 import { handlersContext } from '../shell/handlersContext.js';
-import { MenuButton, MenuRow, iconOf } from '../shell/menu.js';
+import { MenuButton, MenuRow, iconOf, useMenuMark } from '../shell/menu.js';
 import { DelayedRead } from '../shell/readDelay.js';
 import { ALL_CHANGES, OUTGOING, UNCOMMITTED, rangeOf } from '../files/repositoryModel.js';
 import { branchName, commitCount, mergeAlone, rangeKind, rangeLabel, rangeTitle } from './rangeModel.js';
@@ -395,6 +395,7 @@ function CompareMenu({ query, label, points, goTo }: { query: string; label: str
 
   latest.current = handlers;
 
+  useMenuMark(true);
   // The picker opens with its filter focused, and closes on a press outside it or when the page's window loses the focus.
   useLayoutEffect(() => {
     filter.current?.focus();

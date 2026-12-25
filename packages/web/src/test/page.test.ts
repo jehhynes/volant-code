@@ -1007,7 +1007,7 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === ':where(html.phone) #hold-talk')).toEqual([]);
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized > #hold-talk')).toEqual(['z-index: var(--vc-z-hold-talk-maximized);']);
     // An open menu, the Changes tab's too, lies over it wherever it reaches.
-    expect(css).toContain('body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk { z-index: auto; }');
+    expect(css).toContain('body[data-menu-open] #root > #hold-talk { z-index: auto; }');
     // No rule places the host by the conversation's column any more.
     expect(declarationsOf((selector) => /#hold-talk$/.test(selector) && /\.main|#panel|#composer/.test(selector))).toEqual([]);
     // The zone fills the host's corner and takes the press, with no touch gesture of the browser's; the round button sits inside it, a gap

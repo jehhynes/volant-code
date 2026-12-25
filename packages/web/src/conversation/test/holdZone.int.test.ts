@@ -168,6 +168,26 @@ describe('the hold-to-talk zone in a real browser', () => {
     });
   }
 
+  it("lets a menu of the Changes tab's bar take a press over the zone while the body is marked, and only then", async () => {
+    const page = await open(1368, 912);
+
+    await hideComposer(page, false);
+    const { zone } = await measure(page);
+
+    // Compare's picker, drawn as changes.tsx draws it, reaching the corner.
+    await page.evaluate(() => {
+      const view = Object.assign(document.createElement('div'), { className: 'diff-view' });
+
+      view.innerHTML = '<div class="changes-bar"><div class="glass changes-menu compare-menu" style="position: fixed; inset: 0; width: auto; max-width: none; max-height: none;"></div></div>';
+      document.querySelector('#panel')!.append(view);
+    });
+    expect(await hit(page, zone!.left + 40, zone!.top + 40)).toBe(true);
+    await page.evaluate(() => document.body.toggleAttribute('data-menu-open', true));
+    expect(await hit(page, zone!.left + 40, zone!.top + 40)).toBe(false);
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.classList.contains('compare-menu'), [zone!.left + 40, zone!.top + 40])).toBe(true);
+    await page.context().close();
+  });
+
   for (const [name, width, height, wide, mobile] of [
     ['a desktop', 1920, 1080, true, false],
     ["a Surface's landscape", 1368, 912, false, false],
