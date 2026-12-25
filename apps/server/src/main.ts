@@ -24,7 +24,7 @@ import { githubLinkKinds } from '@volant/github/links';
 import { execFile, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { NPM_REGISTRY, databaseVersion, FIRST_VERSION, SCHEMA_VERSION, runUninstall, workingSessions, autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
+import { NPM_REGISTRY, databaseVersion, FIRST_VERSION, SCHEMA_VERSION, runUninstall, workingSessions, autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isGitProcess, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runGitProcess, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
 
 declare const __VOLANT_VERSION__: string | undefined;
 /** The build of the plugins included with this bundle (apps/server/carried.cjs); absent from the plain tsc build, which includes none. */
@@ -937,7 +937,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const configDir = loaded.dir;
-  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ contributions: CONTRIBUTIONS, home, configDir, log, includedFolder: included, sourcePlugins: BUILT_IN_PLUGINS, ...(/^0\.0\.0/.test(VERSION) ? {} : { release: { version: VERSION, registry: process.env['VOLANT_NPM_REGISTRY'] || NPM_REGISTRY, tar: systemTar() } }), codeHosts: (sources) => [githubCodeHost(sources)], ...(idleRelease === null ? {} : { idleReleaseMs: Number(idleRelease) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
+  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ contributions: CONTRIBUTIONS, home, configDir, log, includedFolder: included, sourcePlugins: BUILT_IN_PLUGINS, ...(/^0\.0\.0/.test(VERSION) ? {} : { release: { version: VERSION, registry: process.env['VOLANT_NPM_REGISTRY'] || NPM_REGISTRY, tar: systemTar() } }), codeHosts: (sources) => [githubCodeHost(sources)], ...(idleRelease === null ? {} : { idleReleaseMs: Number(idleRelease) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle), gitScript: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
 
   if ('existing' in result) {
     log(`server: a second start found the server already running on port ${result.existing.port}; it exited`, 'debug');
@@ -997,9 +997,11 @@ dropColorOverrides(process.env);
 // The harnesses, link kinds and work item actions, for the server and its snapshot worker.
 const CONTRIBUTIONS: Contributions = { harnesses: [['claude', claude()], ['codex', codex()], ['antigravity', antigravity()]], linkKinds: linkKindRegistry(githubLinkKinds), workActions: workActionRegistry(BUILT_IN_ACTIONS) };
 
-// The server runs its own bundle again as its snapshot worker.
+// The server runs its own bundle again as its snapshot worker and as its git process.
 if (isSnapshotWorker()) {
   runSnapshotWorker(CONTRIBUTIONS);
+} else if (isGitProcess()) {
+  runGitProcess();
 } else {
   void main(process.argv.slice(2))
     .then((code) => {

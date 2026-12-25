@@ -27,6 +27,7 @@ export * from './sessions/holderCli.js';
 export * from './conversation/conversation.js';
 export * from './read-model/snapshotBuilder.js';
 export * from './read-model/snapshotWorker.js';
+export { isGitProcess, runGitProcess } from './git/gitProcess.js';
 export * from './access/pageScopes.js';
 export * from './alerts/needs.js';
 export * from './lifecycle/restart.js';

@@ -73,6 +73,7 @@ import { FlowRunner } from './flow/flowRunner.js';
 import { waitingInBackground } from '@volant/domain/list/group';
 import type { Git } from './git/command.js';
 import { nodeGit } from './git/command.js';
+import { gitProcess } from './git/gitProcess.js';
 import { pageAsset } from './install/pageAssets.js';
 import { launcher } from './launch.js';
 import type { Launcher } from './launch.js';
@@ -477,6 +478,8 @@ export interface AppOptions {
   deps?: Partial<Pick<ServiceParts, 'exec' | 'makeSource' | 'now' | 'osHome' | 'newSessionId' | 'holder' | 'deadlines'>>;
   /** Snapshot worker script; without it, the snapshot is built on the main thread. */
   snapshotWorker?: string;
+  /** The script git runs from as a process of its own (`gitProcess`); without it, the server starts git itself. */
+  gitScript?: string;
   /** What the server starts for the web page, such as the browser for a link; tests replace it. */
   launch?: Launcher;
   /** How this server posts to another environment's link routes; tests replace it. */
@@ -519,6 +522,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const windows = windowsDir(options.home);
   const environment = environmentIdentity({ store: store.environment, machineId: await readMachineId(exec), now: now(), log });
   const secrets = pluginSecrets(store.pageState, environment.id);
+  const gitRunner = options.gitScript === undefined ? { git: nodeGit, close: () => {} } : gitProcess(options.gitScript, log);
+  const { git } = gitRunner;
   let services: Services;
   const results = new ChildResults({
     results: store.results,
@@ -554,7 +559,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       config,
       store,
       exec,
-      git: nodeGit,
+      git,
       makeSource: (name, source) => plugins.makeSource(name, source, linkKinds),
       kindInfo: (kind) => plugins.kindInfo(kind),
       keyLabels: () => keyLabelsOf(plugins.current.all()),
@@ -724,11 +729,13 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const explorer: ExplorerDeps = {
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), explorerFolders: (root) => store.pageState.explorerFolders(root), addExplorerFolder: (root, path, at) => store.pageState.addExplorerFolder(root, path, at) },
     settings,
+    git,
     now,
   };
   // Where a read's bases come from: a work item's view of a worktree, and the repository's in Settings.
   const baseSources = { stored: (workItemId: number) => store.pageState.worktreeView(workItemId).bases, repository: (folder: string) => repositories.repoBase(folder) };
   const intentGroups = new IntentGroups({
+    git,
     store: store.pageState,
     call: (input) => triageCall({ settings, harnesses: registered, detection: services.detection, cwd: volantFolder }, 'grouping', input),
     title: (id) => {
@@ -748,22 +755,23 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       (workItemId, folder) => itemBases(baseSources, { workItemId, folder }),
     );
   const pageChanges = new PageChanges({
+    git,
     folders: (scope) => explorerFolders(explorer, scope),
     grouped: (workItemId, folder, read) => intentGroups.summary(workItemId, folder, read),
     viewed: { list: (workItemId, worktree, range) => store.pageState.viewedFiles(workItemId, worktree, range), set: (workItemId, worktree, range, path, hash) => store.pageState.setViewedFile(workItemId, worktree, path, hash, now(), range) },
     viewedChanged: (workItemId, from, payload) => scopes.listing(workItemId, from).forEach((key) => pageEvents.notify(key, VIEWED, { workItemId, ...payload })),
   });
-  const pageStack = new PageStack({ codeHosts, pullLink: (workItemId) => pullLinkOf(linkKinds, store.work, workItemId), workItemAt: (path) => {
+  const pageStack = new PageStack({ git, codeHosts, pullLink: (workItemId) => pullLinkOf(linkKinds, store.work, workItemId), workItemAt: (path) => {
       const use = store.work.workItemsAtWorktrees([path]).get(path);
 
       return use === undefined ? null : { id: use.id, title: use.title };
     },
   });
-  const pageTree = new PageTree({ folders: (scope) => explorerFolders(explorer, scope) });
+  const pageTree = new PageTree({ git, folders: (scope) => explorerFolders(explorer, scope) });
   // The worktree browser's bound, Settings › Repositories, listed again after a change of Settings; each worktree's status, shared by every page.
-  const repositories = new Repositories({ repos: () => settings().repos, now });
+  const repositories = new Repositories({ git, repos: () => settings().repos, now });
   const pageWorktrees = new PageWorktrees({
-    status: new WorktreeStatus({ now }),
+    status: new WorktreeStatus({ git, now }),
     repositories,
     pageState: store.pageState,
     operations: store.operations,
@@ -887,7 +895,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
   if (refused !== null) {
     // The refusal stays the error the server reports.
-    await closeEach([() => conversation.stop(), () => services.close(), () => builder.close(), () => store.close()], (error) => log(`server: could not close after the refusal: ${String(error)}`, 'warn'));
+    await closeEach([() => conversation.stop(), () => services.close(), () => builder.close(), () => gitRunner.close(), () => store.close()], (error) => log(`server: could not close after the refusal: ${String(error)}`, 'warn'));
     throw new Error(refused);
   }
 
@@ -1002,6 +1010,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The routes the web page posts as page commands and the control port's, each declared beside its handler.
   const routes: RouteHandler[] = [
     ...settingsRoutes({
+      git,
       configDir,
       harnesses,
       plugins,
@@ -1178,6 +1187,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
           pageConsole.close();
           services.close();
           await builder.close();
+          gitRunner.close();
         },
         closeStore: () => store.close(),
         busy: () => activity.pause().busy,
