@@ -37,6 +37,25 @@ The module's default export is `{ sources?, create?, parse? }`:
 - `parse(options)`: checks across the plugin's own keys that the field types cannot express. It answers `{ value, issues: [] }`, or `{ value: null, issues: [{ path, text }] }`.
 - `create(settings, { log, pages, usage, secret })`: runs when the plugin loads, again after its keys change, and after Reload of a changed module. It answers `{ routes?, stop? }`. `stop` ends what `create` started, such as timers and sockets, before the next `create` and at shutdown. `log.info`, `log.warn` and `log.error` write server log lines under the plugin's ID. `pages.opened(handler(key, send))` and `pages.closed(handler(key))` hear each page's stream open and close, `pages.pages()` lists those open now, and `pages.send(key, data)` or the handler's `send(data)` sends `data` to that page as the plugin's event; its handlers go when the instance stops. `usage.holder()` and `usage.sessions()` give Volant Code's own memory, which only the server knows. `secret(key)` gives the manifest's `secret` field as it is now, or null; read it at each use, and put it in no answer, error or log line.
 
+A server module that adds one source kind, where `openTickets` and `describe` are your own calls to the tracker:
+
+```js
+export default {
+  sources: [{
+    kind: 'my-tracker',
+    label: 'My tracker',
+    settings: { fields: [], parse: () => ({ value: {}, issues: [] }) },
+    create: (name) => ({
+      name,
+      poll: async () => ({ tickets: await openTickets() }),
+      context: async (ticket) => ({ context: await describe(ticket) }),
+    }),
+  }],
+};
+```
+
+`poll` answers every ticket now in scope, each a `PolledTicket`, and `context` the text triage and `{{ticket.context}}` read ([source.ts](../packages/domain/src/contract/source.ts)).
+
 A route is `async (input, call) => value`, which the page module calls by name. `call.projects` names the calling page's projects, `call.workItems.list({ groups?, since? })` reads their work items, and `call.local` is true only for this computer's page. A paired device's page can call every route, so a route that should answer only this computer checks `call.local`. A route has 15 seconds to answer, and its answer must be JSON of at most 1,000,000 characters.
 
 The types come from `@volant/core`'s root entry. Depend on it as a types-only `file:` dependency on a Volant Code checkout's `packages/core`.
