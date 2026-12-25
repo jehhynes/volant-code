@@ -158,7 +158,8 @@ describe('dictation into a box as tall as it grows', () => {
     });
     await box.press('!');
     expect(await box.inputValue()).toBe('Please fix the login!');
-    expect(await field.locator('button.mic').getAttribute('aria-pressed')).toBe('false');
+    // The card draws the mic again a frame after the key.
+    await field.locator('button.mic[aria-pressed="false"]').waitFor();
     await page.context().close();
   });
 });
