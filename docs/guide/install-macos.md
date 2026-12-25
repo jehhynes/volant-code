@@ -4,7 +4,7 @@ This guide covers macOS 15 or newer, on Apple silicon or Intel.
 
 ## Tested in CI only
 
-macOS support is tested only on GitHub's `macos-latest` runner ([macos.yml](../.github/workflows/macos.yml)), which runs the whole suite, including the terminal host's node-pty tests, and, on that runner alone, loads a launchd agent, opens a `volant:` link through the link app ([autostart.macos.int.test.ts](../packages/server/src/install/test/autostart.macos.int.test.ts)). Nobody has yet used Volant Code on a real Mac, so these are unverified there:
+macOS support is tested only on GitHub's `macos-latest` runner ([macos.yml](../../.github/workflows/macos.yml)), which runs the whole suite, including the terminal host's node-pty tests, and, on that runner alone, loads a launchd agent, opens a `volant:` link through the link app ([autostart.macos.int.test.ts](../../packages/server/src/install/test/autostart.macos.int.test.ts)). Nobody has yet used Volant Code on a real Mac, so these are unverified there:
 
 - **Autostart:** the login agent starting the server at login, the supervisor agent starting it again after a crash, and the Background Items notice.
 - **Tailscale:** the app's CLI at `/Applications/Tailscale.app/Contents/MacOS/Tailscale` answering `status --json`.
@@ -72,7 +72,7 @@ To start the server at login and from `volant:` links, and have it started again
 
 Both agents run with the PATH of the shell that ran `autostart on`, since launchd's own PATH (`/usr/bin:/bin:/usr/sbin:/sbin`) lacks Homebrew's folders and the harness CLIs; run `autostart on` again after PATH changes. macOS shows a Background Items Added notice for the agents; keep them allowed in System Settings › General › Login Items & Extensions. `node ~/.volant/server.js autostart status` shows each entry and whether the supervisor runs; `launchctl print gui/$(id -u)/com.volantcode.supervisor`, `~/.volant/launchd.log` and `~/.volant/server.log` show what they did. `node ~/.volant/server.js autostart off` removes them, leaving the server running.
 
-Run `node ~/.volant/server.js web` for a sign-in link to the web UI, and open it in your browser. Reinstall after a change with `npm run install-local`; for checks, see [testing.md](testing.md).
+Run `node ~/.volant/server.js web` for a sign-in link to the web UI, and open it in your browser. Reinstall after a change with `npm run install-local`; for checks, see [testing.md](../testing.md).
 
 Optional native npm dependencies must install: `node-pty` ships prebuilt binaries, with their `spawn-helper`, for macOS on Apple silicon and Intel. Without `node-pty`, the build has no terminal host native module and `npm run install-local` refuses the release (exit code 3), leaving the installed Volant Code as it was. Where npm builds it from source, install the Xcode Command Line Tools (`xcode-select --install`). If npm blocks an install script, read its warning and approve that package before rebuilding; do not turn off script checks globally.
 
@@ -92,7 +92,7 @@ macOS asks before a program reads Desktop, Documents, Downloads or a removable v
 
 ## Dictation
 
-Dictation uses the plugin chosen in Settings › Display. The default, Browser dictation, uses the browser's own speech recognition, so it needs no models or audio packages on this computer: use the web UI in Google Chrome or Microsoft Edge, whose recognition may send audio to the browser vendor's service. Firefox has no speech recognition, so its page has no mic button with this plugin. To recognize speech on a computer of your own, see [Speech server](../plugins/speech-server/README.md); to use Google's live transcription with your own API key, see [Gemini dictation](../plugins/gemini-dictation/README.md).
+Dictation uses the plugin chosen in Settings › Display. The default, Browser dictation, uses the browser's own speech recognition, so it needs no models or audio packages on this computer: use the web UI in Google Chrome or Microsoft Edge, whose recognition may send audio to the browser vendor's service. Firefox has no speech recognition, so its page has no mic button with this plugin. To recognize speech on a computer of your own, see [Speech server](../../plugins/speech-server/README.md); to use Google's live transcription with your own API key, see [Gemini dictation](../../plugins/gemini-dictation/README.md).
 
 ## Verification and troubleshooting
 
@@ -101,4 +101,4 @@ Dictation uses the plugin chosen in Settings › Display. The default, Browser d
 - The supervisor does not run: check `launchctl print gui/$(id -u)/com.volantcode.supervisor` and `~/.volant/launchd.log`, then run `node ~/.volant/server.js autostart on` again.
 - A `volant:` link does nothing: run `autostart status`, then `autostart on` again, which rebuilds and registers the link app.
 
-See [testing.md](testing.md) and [docs/research/](research/README.md) for the recorded checks and their limits.
+See [testing.md](../testing.md) and [docs/research/](../research/README.md) for the recorded checks and their limits.

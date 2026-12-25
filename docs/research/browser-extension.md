@@ -237,7 +237,7 @@ The offline startup limitation below is superseded by M145's verified-origin she
 - **Source:** the `Volant Code.lnk` extracted from `volant-shortcut.zip` downloaded through More Actions → Download app shortcut, its icon `Downloads\Volant Code\volant.ico`, and `System.Drawing.Icon.ExtractAssociatedIcon` on copies of the shortcut in a scratch folder.
 - **Result:** Chrome gave the zip a `Zone.Identifier` stream with `ZoneId=3`, though it came from `http://127.0.0.1`, and extraction copied the stream to the shortcut. Windows drew a blank page for that shortcut, on the desktop and pinned to the taskbar. A byte-identical shortcut without the stream, written in place or after `Unblock-File`, drew the Volant Code icon. The icon file itself loaded at every size.
 - **Not established:** whether earlier Windows builds also drop the icon of a marked shortcut; an earlier shortcut downloaded the same way had shown its icon.
-- **Current use:** the install steps have the user unblock the extracted shortcut (install-browser-extension.md § App shortcut on Windows).
+- **Current use:** the install steps have the user unblock the extracted shortcut (guide/install-browser-extension.md § App shortcut on Windows).
 
 ## M197. A link tab's frame location from webNavigation, 2026-12-14
 

@@ -19,7 +19,7 @@
 npx volant-code@latest
 ```
 
-Installs Volant Code, sets it to start with your computer (`--no-autostart` to skip) and opens it. You need [Node.js](https://nodejs.org/) 24 or newer, Git, and Claude Code, Codex or Antigravity, signed in. [Set up your first project](#get-started) · [Windows](https://github.com/jehhynes/volant-code/blob/main/docs/install-windows.md) · [Linux](https://github.com/jehhynes/volant-code/blob/main/docs/install-linux.md) · [macOS](https://github.com/jehhynes/volant-code/blob/main/docs/install-macos.md)
+Installs Volant Code, sets it to start with your computer (`--no-autostart` to skip) and opens it. You need [Node.js](https://nodejs.org/) 24 or newer, Git, and Claude Code, Codex or Antigravity, signed in. [Set up your first project](#get-started) · [Windows](https://github.com/jehhynes/volant-code/blob/main/docs/guide/install-windows.md) · [Linux](https://github.com/jehhynes/volant-code/blob/main/docs/guide/install-linux.md) · [macOS](https://github.com/jehhynes/volant-code/blob/main/docs/guide/install-macos.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jehhynes/volant-code/main/docs/images/work-item-dark.png">
@@ -37,7 +37,7 @@ Come back to a bug after a week and you don't have to hunt for anything. Everyth
 - **Every session:** the plan, the build, the review, next week's follow-up. Claude Code, Codex and Antigravity can all work on the same item.
 - **Everything they made:** plans, mockups, reports, and evidence such as screenshots and videos, each in its own tab.
 - **Every change:** the diffs and files, even across several worktrees.
-- **Every link:** the issue, the pull request and the rest. With the optional [browser extension](https://github.com/jehhynes/volant-code/blob/main/docs/install-browser-extension.md#embedded-browser-tabs), those pages open as tabs inside the work item instead of among all your others.
+- **Every link:** the issue, the pull request and the rest. With the optional [browser extension](https://github.com/jehhynes/volant-code/blob/main/docs/guide/install-browser-extension.md#embedded-browser-tabs), those pages open as tabs inside the work item instead of among all your others.
 - **The whole story:** what happened, when, and in which session.
 
 Start as many sessions as the work needs. Each one joins the work it belongs to, so you never have one more thing to keep track of.
@@ -79,7 +79,7 @@ When the work is done, read the changes next to the conversation, quote a line t
 
 **Nothing cut down.** Your phone, tablet and computer all get the same Volant: every conversation, change, file and plan, even the live console. There is no lite mobile version, and no separate iOS app lagging behind.
 
-**Nothing to install.** It is all web, so it works the same on iOS, Android, Windows, macOS and Linux. Scan a code to open it on your phone, over your own private [Tailscale](https://tailscale.com/) network. [Set it up once](https://github.com/jehhynes/volant-code/blob/main/docs/getting-started.md#open-it-on-your-phone).
+**Nothing to install.** It is all web, so it works the same on iOS, Android, Windows, macOS and Linux. Scan a code to open it on your phone, over your own private [Tailscale](https://tailscale.com/) network. [Set it up once](https://github.com/jehhynes/volant-code/blob/main/docs/guide/getting-started.md#open-it-on-your-phone).
 
 **All your computers at once.** Run agents on your laptop, desktop and server, and work across them as one.
 
@@ -97,7 +97,7 @@ Your workflow isn't like anyone else's, so Volant is built to be extended. Write
 
 This is how Volant's own Zoho Desk source, dictation and load meter are built.
 
-[Write a plugin](https://github.com/jehhynes/volant-code/blob/main/docs/plugins.md), or share it through the [plugin index](https://github.com/jehhynes/volant-plugin-index). Plugins run with full access to your computer, so install only ones you trust.
+[Write a plugin](https://github.com/jehhynes/volant-code/blob/main/docs/guide/plugins.md), or share it through the [plugin index](https://github.com/jehhynes/volant-plugin-index). Plugins run with full access to your computer, so install only ones you trust.
 
 Make it look like yours too: bring your VS Code theme.
 
@@ -113,7 +113,7 @@ Volant brings the setup you already have together, and puts you in control of al
 
 1. **Install:** `npx volant-code@latest`
 2. **Try it:** in Settings, create a project, add a repository and save. Then press **+** above the list and describe a task.
-3. **Connect GitHub:** follow [Getting started](https://github.com/jehhynes/volant-code/blob/main/docs/getting-started.md#work-on-github-issues) to add your first playbooks, with a complete example to copy. You need the [GitHub CLI](https://cli.github.com/), a GitHub Projects board, and Claude Code or Codex to sort incoming issues.
+3. **Connect GitHub:** follow [Getting started](https://github.com/jehhynes/volant-code/blob/main/docs/guide/getting-started.md#work-on-github-issues) to add your first playbooks, with a complete example to copy. You need the [GitHub CLI](https://cli.github.com/), a GitHub Projects board, and Claude Code or Codex to sort incoming issues.
 
 Zoho Desk is an included plugin you turn on in Settings. macOS is tested only in CI so far, so please [report what you find](https://github.com/jehhynes/volant-code/issues).
 
@@ -128,7 +128,7 @@ To remove it, run `npx volant-code@latest uninstall`. Your work items and settin
 
 ## Learn more
 
-- [Getting started](https://github.com/jehhynes/volant-code/blob/main/docs/getting-started.md): GitHub issues, an example setup and your phone
+- [Getting started](https://github.com/jehhynes/volant-code/blob/main/docs/guide/getting-started.md): GitHub issues, an example setup and your phone
 - [Product guide](https://github.com/jehhynes/volant-code/blob/main/docs/product.md): what it does and why
 - [Architecture](https://github.com/jehhynes/volant-code/blob/main/docs/architecture.md): how it is built
 - [Several computers](https://github.com/jehhynes/volant-code/blob/main/docs/multi-environment.md): how they work together
