@@ -4,8 +4,8 @@
  */
 import type { ComponentChild } from 'preact';
 
-/** A part of a reply's text drawn as Markdown, `last` for the text that ends the reply, where a question card's questions are. */
-export type MarkdownPart = (text: string, last: boolean) => ComponentChild;
+/** A part of a reply's text drawn as Markdown. */
+export type MarkdownPart = (text: string) => ComponentChild;
 
 /** The text after a reply's primary response, its details; null when the reply does not start with it, as an older reply's `[speak]` passage. */
 export function detailsOf(opening: string, primary: string): string | null {
@@ -25,21 +25,19 @@ export function hasDetails(opening: string, primary: string): boolean {
  */
 export function ReplyBody({ opening, primary, folded, markdown }: { opening: string; primary: string; folded: boolean; markdown: MarkdownPart }) {
   if (folded) {
-    return <div class="reply-primary">{markdown(primary, false)}</div>;
+    return <div class="reply-primary">{markdown(primary)}</div>;
   }
 
   const details = detailsOf(opening, primary);
 
   if (details === null) {
-    return <>{markdown(opening, true)}</>;
+    return <>{markdown(opening)}</>;
   }
-
-  const last = details.trim() === '';
 
   return (
     <>
-      <div class="reply-primary">{markdown(primary, last)}</div>
-      {last ? null : <div class="reply-details">{markdown(details, true)}</div>}
+      <div class="reply-primary">{markdown(primary)}</div>
+      {details.trim() === '' ? null : <div class="reply-details">{markdown(details)}</div>}
     </>
   );
 }
@@ -48,5 +46,5 @@ export function ReplyBody({ opening, primary, folded, markdown }: { opening: str
 export function DetailsPreview({ opening, primary, markdown }: { opening: string; primary: string; markdown: MarkdownPart }) {
   const details = detailsOf(opening, primary) ?? '';
 
-  return details.trim() === '' ? null : <div class="reply-details">{markdown(details, true)}</div>;
+  return details.trim() === '' ? null : <div class="reply-details">{markdown(details)}</div>;
 }

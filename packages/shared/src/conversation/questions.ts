@@ -1,5 +1,6 @@
 /** Parses a reply's questions and resolves their answers, withdrawals and replacements. */
 import { SEND_ANSWERS, SLUG } from '../routes/questionRoutes.js';
+import { isQuestionsLine, QUESTIONS_CLOSE, QUESTIONS_OPEN } from './replyTags.js';
 import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question, QuestionOption, QuestionsView, StoredAnswer } from '../routes/questionRoutes.js';
 
 /** A numbered question, as "1. Which port?", "**2) Scope**" or "- 3. Name?". */
@@ -106,7 +107,57 @@ function optionParts(letter: string, raw: string): QuestionOption {
 }
 
 /**
- * The questions a reply's Markdown asks, outside fenced code: each question line that ends in `{#slug}` and is followed by at least two options
+ * Where each line is: a `tag` line of a `[questions]` … `[/questions]` block, `inside` one, or `text`. A block left open runs to the end, and
+ * a tag in fenced code is text.
+ */
+export function taggedLines(lines: readonly string[]): Array<'tag' | 'inside' | 'text'> {
+  let fence: string | null = null;
+  let open = false;
+
+  return lines.map((line) => {
+    const fenced = FENCE.exec(line);
+
+    if (fence !== null || fenced !== null) {
+      fence = fence === null ? fenced![1]! : fenced !== null && fenced[1]!.startsWith(fence) ? null : fence;
+    } else if ((open ? QUESTIONS_CLOSE : QUESTIONS_OPEN).test(line)) {
+      open = !open;
+      return 'tag';
+    }
+
+    return open ? 'inside' : 'text';
+  });
+}
+
+/** Whether a reply marks its questions with the tag, so only a tagged line can ask one. */
+export function hasTag(markdown: string): boolean {
+  return taggedLines(markdown.replace(/\r/g, '').split('\n')).includes('tag');
+}
+
+/**
+ * A reply still being written, without what its `[questions]` blocks hold or a last line that starts to spell the tag, so no question shows
+ * before the reply is whole. An untagged question stays as text without its `{#slug}`, so it asks nothing yet: it may be an example above the
+ * tagged one. The tag lines stay, as the reply has them once whole; empty when nothing else is left.
+ */
+export function withoutTagged(markdown: string): string {
+  const lines = markdown.replace(/\r/g, '').split('\n');
+  const marks = taggedLines(lines);
+  const kept = lines.filter((_, at) => marks[at] !== 'inside');
+  const last = lines.at(-1)!.trim().toLowerCase();
+
+  if (marks.at(-1) === 'text' && last !== '' && '[questions]'.startsWith(last)) {
+    kept.pop();
+  }
+
+  for (const { first } of parseBlocks(kept.join('\n'), false)) {
+    kept[first] = kept[first]!.replace(/\s*\{#[a-z][a-z0-9-]{2,39}\}(\s*(?:\*\*|__)?)\s*$/, '$1');
+  }
+
+  return kept.every((line) => line.trim() === '' || isQuestionsLine(line)) ? '' : kept.join('\n');
+}
+
+/**
+ * The questions a reply's Markdown asks, in its `[questions]` blocks, or anywhere in a reply without one, as sessions wrote them before the
+ * tag. They are read outside fenced code: each question line that ends in `{#slug}` and is followed by at least two options
  * lettered from A in order, numbered, or an unnumbered line just above a lone run of options (operator decision 2026-12-20). Lettered options
  * under a line without a slug, or with no line asking them, are text. Indented lines between a question and its first option are its context;
  * indented lines under an option continue its description. Returns none when the shape is ambiguous: a number used twice, or an unnumbered
@@ -154,7 +205,10 @@ export function questionLines(markdown: string): { first: number; last: number }
   return blocks.length === 0 ? null : { first: blocks[0]!.first, last: blocks.at(-1)!.last };
 }
 
-export function parseBlocks(markdown: string): Array<Block & { multi: boolean }> {
+/** The questions with the lines they take; `tagged`: only a `[questions]` block asks, for a part of a reply that has one elsewhere. */
+export function parseBlocks(markdown: string, tagged = hasTag(markdown)): Array<Block & { multi: boolean }> {
+  const lines = markdown.replace(/\r/g, '').split('\n');
+  const marks = tagged ? taggedLines(lines) : null;
   const blocks: Block[] = [];
   let open: Block | null = null;
   let last: QuestionOption | null = null;
@@ -184,7 +238,7 @@ export function parseBlocks(markdown: string): Array<Block & { multi: boolean }>
     last = null;
   };
 
-  for (const [at, line] of markdown.replace(/\r/g, '').split('\n').entries()) {
+  for (const [at, line] of lines.entries()) {
     const fenced = FENCE.exec(line);
 
     if (fence !== null) {
@@ -196,6 +250,13 @@ export function parseBlocks(markdown: string): Array<Block & { multi: boolean }>
       close();
       fence = fenced[1]!;
       // A line before the code asks no options after it.
+      previous = '';
+      previousAt = -1;
+      continue;
+    }
+
+    if (marks !== null && marks[at] !== 'inside') {
+      close();
       previous = '';
       previousAt = -1;
       continue;

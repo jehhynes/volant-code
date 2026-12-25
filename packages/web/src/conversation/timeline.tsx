@@ -10,11 +10,12 @@ import { CopyButton } from '../shell/copyButton.js';
 import { deliveryMark, HoverTime, MetaLine, StampTime, stamped, voiceMark } from './messageMeta.js';
 import { PermissionCardView, ServerRequestView } from './permissionCard.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
-import { withQuestionIds, withoutEndingQuestions, withoutSlugs } from './questionDisplay.js';
+import { replyText } from './questionDisplay.js';
 import { TOOL_CALLS_MORE } from '@volant/shared/routes/conversationRoutes';
 import type { ChapterView, ItemView, MessageView, ReplyView, TurnView } from '@volant/shared/routes/conversationRoutes';
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
+import { hasTag } from '@volant/shared/conversation/questions';
 import type { CardDraft as SharedDraft, LedgerCard, LedgerQuestion, QuestionsView } from '@volant/shared/routes/questionRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { NativeRequest, SessionView, ScreenPrompt } from '@volant/shared/routes/sessionRoutes';
@@ -34,7 +35,7 @@ import { pageQuestions } from './pageQuestions.js';
 import type { PageQuestions } from './pageQuestions.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
 import { timeAgo as ago } from '@volant/shared/time';
-import { dayLabel, withoutQuestions } from './timelineText.js';
+import { dayLabel } from './timelineText.js';
 import type { CardDraft } from './cardDraft.js';
 import type { ShownPrompt } from './interactions.js';
 import { trusted } from '../markdown/trusted.js';
@@ -542,27 +543,21 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, i
   // With Focus mode on: a reply shows its primary response first, then the first lines of its details fading out, and a
   // click or a tap on it opens it; the keyboard opens it with Show more, which shows only while it holds the keyboard's focus. The newest reply shows whole until a newer one comes. The primary response
   // keeps its place when the whole reply shows.
-  // A reply with no [details] line is all primary response, question markup included, which shows no more than the text does.
-  // Withdraw lines and backticked slugs are for the session, not the operator; question ids stay until the text is drawn, since they mark its
-  // questions. A child's text has none.
-  const ids = (text: string): string => (child ? text : withQuestionIds(text));
+  // A reply with no [details] line is all primary response, question markup included, which shows no more than the text does. The card alone
+  // shows a reply's questions, wherever it wrote them; tagged ones are left out before their card comes too, as the server sends it after the
+  // reply. A child's text has none.
+  const tagged = !child && hasTag(item.opening);
+  const ids = (text: string): string => (child ? text : replyText(text, tagged || card !== null, tagged));
   const passage = item.kind === 'reply' && item.primaryResponse !== null && item.primaryResponse.trim() !== '' ? ids(item.primaryResponse) : null;
   const opening = ids(item.opening);
-  // The questions that end a reply show in its card, so they alone leave nothing to fold.
-  const unasked = (text: string): string => (card === null ? text : withoutEndingQuestions(text));
   // A reply that does not start with its primary response, as an older reply's [speak] passage can, shows whole and never folds, so no text
   // shows twice.
-  const folded = passage !== null && detailsOf(opening, passage) !== null && hasDetails(unasked(opening), unasked(passage));
+  const folded = passage !== null && detailsOf(opening, passage) !== null && hasDetails(opening, passage);
   // An opened reply folds again with Show less; details too short to fold open for good (`short:`). The newest reply is open until a newer
   // reply makes it fold.
   const reopenable = folded && focusMode && !latest && opened.has(`more:${item.id}`);
   const expanded = !folded || !focusMode || latest || opened.has(`more:${item.id}`) || opened.has(`short:${item.id}`);
-  // Only the text that ends the reply can end in the card's questions, which it leaves out; questions before the details fold into one line.
-  const part = (skipped: boolean) => (text: string, last: boolean): ComponentChild => {
-    const markdown = (one: string): ComponentChild => trusted(replyMarkdown(child ? one : withoutSlugs(one), place, item.id), skipped);
-
-    return card === null ? markdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, markdown, last, skipped, asked.card !== null && allClosed(asked.card, asked.draft));
-  };
+  const part = (skipped: boolean) => (text: string): ComponentChild => trusted(replyMarkdown(text, place, item.id), skipped);
   // With Focus mode on, details that follow the primary response draw in the fade's box, opened or not, so opening the reply, or
   // folding the newest once a newer reply comes, moves none of its lines; only the box's height and mask change.
   const rest = folded && focusMode && passage !== null ? detailsOf(opening, passage) : null;
@@ -597,7 +592,7 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, i
   return (
     <li ref={reply} class={`reply${muted ? ' aside' : ''}${item.unread ? ' unread' : ''}${expanded ? '' : ' folded'}`} data-unread={item.unread ? item.id : undefined} data-id={item.id} tabIndex={-1}>
       <MarkdownBody class="body" onClick={click}>
-        {passage === null ? part(false)(opening, true) : <ReplyBody opening={opening} primary={passage} folded={!expanded || trailing} markdown={part(false)} />}
+        {passage === null ? part(false)(opening) : <ReplyBody opening={opening} primary={passage} folded={!expanded || trailing} markdown={part(false)} />}
         {!more ? null : expanded ? (
           <div class="reply-more">
             <div class="reply-more-text">
@@ -638,12 +633,11 @@ const NONE: LedgerQuestion[] = [];
 const ownFolds = new WeakMap<ReplyView, ReadonlySet<string>>();
 
 /**
- * The folds of a reply that are open, by name: its rest and, for a reply with a card, its runs of questions (`withoutQuestions`); the
+ * The folds of a reply that are open, by name: its rest; the
  * same set as the last draw's while they are the same.
  */
-function foldsOf(open: ReadonlySet<string>, item: ReplyView, card: boolean): ReadonlySet<string> {
-  const questions = `questions:reply:${item.id}:`;
-  const own = new Set([...open].filter((one) => one === `more:${item.id}` || one === `short:${item.id}` || (card && one.startsWith(questions))));
+function foldsOf(open: ReadonlySet<string>, item: ReplyView): ReadonlySet<string> {
+  const own = new Set([...open].filter((one) => one === `more:${item.id}` || one === `short:${item.id}`));
   const before = ownFolds.get(item);
 
   if (before !== undefined && before.size === own.size && [...own].every((one) => before.has(one))) {
@@ -818,7 +812,7 @@ export interface TimelineData {
   /** The cards' mic (cardDictation.ts); null where dictation is off or cannot run. */
   readonly dictation: CardDictationState | null;
   /**
-   * The folds open, by name: a reply's rest (`more:`, or `short:` for details too short to fold), its runs of questions (`questions:`), a
+   * The folds open, by name: a reply's rest (`more:`, or `short:` for details too short to fold), a
    * message from another session (`from:`), a turn (`turn:`, and `closed:turn:` for one the operator closed) and a chapter's calls (`chapter:`).
    */
   readonly open: ReadonlySet<string>;
@@ -902,7 +896,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
 
     const card = item.kind === 'reply' ? replyCard(`reply:${item.id}`, links, state, canAnswer) : NO_CARD;
 
-    return <KeptReply key={item.id} item={item} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} focusMode={focusMode} latest={whole.has(item.id)} muted={muted} inFold={inFold} place={place} child={child} />;
+    return <KeptReply key={item.id} item={item} open={foldsOf(open, item)} stamped={shown} {...card} focusMode={focusMode} latest={whole.has(item.id)} muted={muted} inFold={inFold} place={place} child={child} />;
   };
   // A row's divider: the first row shown, and each turn that starts on a later day than the turns before it, has one. The order is the
   // transcript's, not the items' times, so an item dated before the ones above it, such as one still queued from days ago, starts no divider

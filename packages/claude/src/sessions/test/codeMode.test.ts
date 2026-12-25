@@ -131,6 +131,7 @@ describe('Code Mode command', () => {
     expect(cards).toContain('Ask with a card only for a real decision between known alternatives that blocks or shapes your work.');
     expect(cards).toContain('Ask only in a reply, never in a file: at its end, before any `[state]`, at most four questions');
     // The shape the parser reads (packages/shared/src/conversation/questions.ts).
+    expect(cards).toContain('[questions]\n  1. **New sources.**');
     expect(cards).toContain('{#source-registered}');
     expect(cards).toContain("- A) Register on save (recommended) — keeps today's behavior");
     expect(cards).toContain('End each question\'s line with `{#slug}`');

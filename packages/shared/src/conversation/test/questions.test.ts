@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answerMessage, cardSteps, carriedQuestions, currentStep, parseQuestions, picked, questionLedger, questionLines, questionsProjection, resolveAnswers, skippedSteps, withdrawals } from '../questions.js';
+import { answerMessage, cardSteps, carriedQuestions, currentStep, parseQuestions, picked, questionLedger, questionLines, questionsProjection, resolveAnswers, skippedSteps, withdrawals, withoutTagged } from '../questions.js';
 import type { LedgerItem, QuestionLedger } from '../questions.js';
 import type { CardDraft, StoredAnswer } from '../../routes/questionRoutes.js';
 
@@ -667,5 +667,38 @@ describe("answering a card's skipped questions later", () => {
     expect(steps([...skipped, ask('r2', 'Settled.\n[withdraw: all]', 3)])).toEqual([]);
     // The skip placed after the withdrawal, as the transcript can place it, leaves the question withdrawn.
     expect(card([skipped[0]!, ask('r2', 'Settled.\n[withdraw: all]', 2), send('m1', 3, 'sent', [['port-choice', null]])]).questions.map((one) => one.state)).toEqual(['withdrawn', 'withdrawn']);
+  });
+});
+
+describe('the [questions] tag', () => {
+  const slugs = (markdown: string) => parseQuestions(markdown).map((question) => question.slug);
+  const ask = (slug: string) => `1. Which? {#${slug}}\n   - A) One\n   - B) Two`;
+
+  it('asks only what its block holds, and reads a reply without the tag as before', () => {
+    expect(slugs(`An example:\n\n${ask('example')}\n\n[questions]\n${ask('real-one')}\n[/questions]\n\n${ask('later')}`)).toEqual(['real-one']);
+    expect(slugs(ask('untagged'))).toEqual(['untagged']);
+    // A tag in code is text, and a block left open runs to the end.
+    expect(slugs(`\`\`\`\n[questions]\n\`\`\`\n${ask('untagged')}`)).toEqual(['untagged']);
+    expect(slugs(`[questions]\n${ask('left-open')}`)).toEqual(['left-open']);
+  });
+
+  it('holds what a block holds and a last line that starts the tag, and keeps the text outside', () => {
+    const whole = `Intro.\n\n[questions]\n${ask('real-one')}\n[/questions]\n\nAfter.`;
+
+    expect(withoutTagged(whole)).toBe('Intro.\n\n[questions]\n[/questions]\n\nAfter.');
+    expect(withoutTagged('Intro.\n[ques')).toBe('Intro.');
+    expect(withoutTagged(`[questions]\n${ask('real-one')}`)).toBe('');
+    expect(withoutTagged('No tag [here].')).toBe('No tag [here].');
+  });
+
+  it('asks nothing from a copy still being written, whose untagged example may come before its tagged question', () => {
+    const whole = `An example:\n\n${ask('design-first')}\n\n[questions]\n${ask('real-one')}\n[/questions]`;
+    const older = reply('r0', ask('design-first'));
+
+    for (let end = 1; end <= whole.length; end++) {
+      expect(questionLedger([older, reply('r1', withoutTagged(whole.slice(0, end)))]).open).toEqual(['reply:r0#design-first']);
+    }
+
+    expect(questionLedger([older, reply('r1', whole)]).open).toEqual(['reply:r0#design-first', 'reply:r1#real-one']);
   });
 });

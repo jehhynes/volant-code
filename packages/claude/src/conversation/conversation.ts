@@ -474,7 +474,9 @@ export class SessionConversation {
       return;
     }
 
-    const text = [...confirmed.map((block) => block.text), ...after].join('\n\n');
+    const read = confirmed.map((block) => block.text).join('\n\n');
+    const written = after.join('\n\n');
+    const text = [read, written].filter((part) => part !== '').join('\n\n');
 
     if (text.trim() === '' || this.#shown.get(messageId) === text) {
       return;
@@ -483,7 +485,7 @@ export class SessionConversation {
     const asked = command === null ? null : this.deps.store.message(`m-${command}`);
     const answers = asked !== null && asked.sessionId === this.sessionId ? asked.id : this.#lastMessage;
 
-    this.#log.publish({ text, at: shown?.at ?? this.deps.now(), via: 'stream', replaces: shown?.id, answers: shown?.answers ?? answers, transcriptUuid: null, ...(joined === null ? { apiMessage: { id: messageId, blocks: [] } } : {}) });
+    this.#log.publish({ ...(confirmed.length === 0 ? { text } : { text: read, live: written }), at: shown?.at ?? this.deps.now(), via: 'stream', replaces: shown?.id, answers: shown?.answers ?? answers, transcriptUuid: null, ...(joined === null ? { apiMessage: { id: messageId, blocks: [] } } : {}) });
     this.#shown.set(messageId, text);
   }
 

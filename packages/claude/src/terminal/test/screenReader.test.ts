@@ -92,6 +92,7 @@ describe('screen blocks', () => {
     expect(unwrap(['Run:', '```', 'npm test', '  --watch', '```', 'then check.'])).toBe('Run:\n```\nnpm test\n  --watch\n```\nthen check.');
     // A status tag's line stands alone, so the status still splits off.
     expect(unwrap(['Done. And', 'more', '[status]', 'next line', 'joined'])).toBe('Done. And more\n[status]\nnext line joined');
+    expect(unwrap(['Two', 'things.', '[questions]', '1. Which port?', '   - B) 8799', '[/questions]', 'Then I start.'])).toBe('Two things.\n[questions]\n1. Which port?\n   - B) 8799\n[/questions]\nThen I start.');
   });
 
   it("keeps each item of a nested list the terminal numbers with letters on its own line, and joins its wrapped rest", () => {

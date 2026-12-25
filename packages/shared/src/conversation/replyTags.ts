@@ -21,6 +21,13 @@ const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 /** A line that is only the state tag, kept apart when the screen's wrapped lines are joined. */
 export const isStateLine = (line: string): boolean => STATE_LINE.test(line);
 
+/** The `[questions]` line that opens a question card's block, and the `[/questions]` line that closes it. */
+export const QUESTIONS_OPEN = /^ {0,3}\[questions\][ \t]*$/i;
+export const QUESTIONS_CLOSE = /^ {0,3}\[\/questions\][ \t]*$/i;
+
+/** A line that is only a question card's tag, kept apart when the screen's wrapped lines are joined. */
+export const isQuestionsLine = (line: string): boolean => QUESTIONS_OPEN.test(line) || QUESTIONS_CLOSE.test(line);
+
 /** Markdown marks at the start of a headline line, which the row would show as text: a heading, a bullet or a quote. */
 const HEADLINE_MARKS = /^(?:#{1,6}\s+|[-*+]\s+|>\s*)+/;
 
@@ -365,7 +372,7 @@ export function parseReply(text: string): ParsedReply {
   return { kind: aside ? 'aside' : 'reply', opening: body.trim(), state, primaryResponse: aside ? null : primary, artifacts };
 }
 
-const TAG_WORDS = ['aside', 'state', 'status', 'details', 'artifact'];
+const TAG_WORDS = ['aside', 'state', 'status', 'details', 'artifact', 'questions', '/questions'];
 
 /**
  * Whether the text's last line ends in a tag or an HTML comment still being drawn, such as "Done. <!--as" or "[asi": read now, it would be

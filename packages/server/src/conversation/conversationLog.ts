@@ -5,7 +5,7 @@ import type { DeliveryFact } from '@volant/domain/conversation/delivery';
 import type { ConversationChange, ConversationSink, ReplyCopy, SessionLog, Via } from '@volant/domain/contract/conversation';
 import type { ConversationQueries } from '../db/conversation.js';
 import { parseReply } from '@volant/shared/conversation/replyTags';
-import { questionLines, withdrawals } from '@volant/shared/conversation/questions';
+import { questionLines, withdrawals, withoutTagged } from '@volant/shared/conversation/questions';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 
 /** What the log reaches: the store, a clock, new IDs, the windows to tell, and the server log. */
@@ -89,10 +89,13 @@ export class ConversationLog implements ConversationSink, SessionLog {
   publish({ text, at, via, replaces, answers, transcriptUuid, move = true, apiMessage, live, aside }: ReplyCopy): string {
     const parsed = parseReply(text);
     // What the reply shows: the copy and the stream's text after it; its state and artifacts come from the copy alone.
-    const shown = live === undefined || live === '' ? parsed : parseReply(`${text}\n\n${live}`);
+    const whole = live === undefined || live === '' ? parsed : parseReply(`${text}\n\n${live}`);
+    // Text not in the transcript yet is still being written: its questions are held until it is, so a card never shows above text to come.
+    const held = (part: string): string => (this.deps.child === true ? part : withoutTagged(part));
+    const shown = live !== undefined ? parseReply(`${text}\n\n${held(live)}`) : via === 'transcript' ? parsed : parseReply(held(text));
     const existing = replaces === undefined ? null : this.deps.store.reply(replaces);
     // Progress by its place is an aside, unless it asks or withdraws a question, which only a reply's card shows; a child has no cards.
-    const asks = this.deps.child !== true && (questionLines(shown.opening) !== null || withdrawals(shown.opening).length > 0);
+    const asks = this.deps.child !== true && (questionLines(whole.opening) !== null || withdrawals(whole.opening).length > 0);
     const placed = (aside === true || (via !== 'transcript' && existing?.kind === 'aside')) && !asks;
     const kind = placed ? 'aside' : shown.kind;
     const primaryResponse = placed ? null : shown.primaryResponse;

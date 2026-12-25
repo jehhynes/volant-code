@@ -45,17 +45,26 @@ describe('question cards in replies', () => {
   const ending = 'Before I go on:\n\n1. Port? {#port}\n   - A) 1\n   - B) 2';
   const pageState = (items: Array<MessageView | ReplyView>) => ({ ...NOTHING, key: 'k', connected: true, scope, session: session(), items, questions: questionsOf(items), focusMode: true });
 
-  it('leaves questions that end a reply out of its text, folds ones written mid-message, and keeps a card open under a message that answers nothing', () => {
+  it('leaves the questions its card shows out of a reply, wherever it wrote them, and keeps a card open under a message that answers nothing', () => {
     const host = document.createElement('div');
 
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: ending })]), timelineUi()));
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent?.trim()).toBe('Before I go on:');
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: `${ending}\n\nThen I start.` })]), timelineUi()));
-    expect(host.querySelector('details.questions-fold summary')?.textContent).toBe('1 question — answer below');
-    expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).toContain('Then I start.');
-    // Questions in a primary response that details follow fold too, rather than leaving the text.
+    expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).toMatch(/^\s*Before I go on:\s*Then I start\.\s*$/);
+    expect(host.querySelector('.question-card')).not.toBeNull();
+    // A tagged question never shows as text, even in the draw before the server sends its card.
+    const tagged = [reply('r1', 1, { opening: 'Before I go on:\n\n[questions]\n1. Port? {#port}\n   - A) 1\n   - B) 2\n[/questions]\n\nThen I start.' })];
+
+    for (const questions of [null, questionsOf(tagged)]) {
+      host.innerHTML = html(timelineOf({ ...pageState(tagged), questions }, timelineUi()));
+      expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).toMatch(/^\s*Before I go on:\s*Then I start\.\s*$/);
+      expect(host.querySelector('.question-card') !== null).toBe(questions !== null);
+    }
+
+    // Questions in a primary response that details follow are left out too.
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: `${ending}\n\nThen I start.`, primaryResponse: ending }), reply('r2', 2)]), timelineUi()));
-    expect(host.querySelector('li[data-id="r1"] .reply-primary details.questions-fold summary')?.textContent).toBe('1 question — answer below');
+    expect(host.querySelector('li[data-id="r1"] .reply-primary')?.textContent?.trim()).toBe('Before I go on:');
     // A question id and a withdraw line never show.
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: 'Before I go on:\n[withdraw: old-one]\n\n1. Port? {#port-choice}\n   - A) 1\n   - B) 2\n\nThen I start.' })]), timelineUi()));
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).not.toMatch(/withdraw|\{#/);
@@ -63,7 +72,6 @@ describe('question cards in replies', () => {
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: `${ending}\n\n[withdraw: old-one]` })]), timelineUi()));
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent?.trim()).toBe('Before I go on:');
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: `${ending}\n[withdraw: old-one]`, primaryResponse: ending }), reply('r2', 2)]), timelineUi()));
-    expect(host.querySelector('li[data-id="r1"] details.questions-fold')).toBeNull();
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent?.trim()).toBe('Before I go on:');
     // A question whose options follow the primary response never shows its backticked slug.
     const split = 'Before I go on:\n\n1. `port-choice` — Which port? {#port-choice}';
@@ -74,7 +82,6 @@ describe('question cards in replies', () => {
     expect([...host.querySelectorAll('.question-card .qc-label')].map((label) => label.textContent)).toEqual(['1', '2']);
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).toContain('Basic');
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).not.toContain('Port?');
-    expect(host.querySelector('li[data-id="r1"] details.questions-fold')).toBeNull();
     // A message that answers nothing leaves the card open.
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: ending }), message('m1', 2, { text: 'Later.' })]), timelineUi()));
     expect(host.querySelector('.question-card .qc-option')).not.toBeNull();

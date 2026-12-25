@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { storeOwners } from '../../test/owners.js';
 import { ConversationLog } from '../conversationLog.js';
 import type { ConversationChange } from '@volant/domain/contract/conversation';
+import { parseQuestions } from '@volant/shared/conversation/questions';
 import { migrated } from '../../test/migrated.js';
 
 class Screen extends ConversationLog {
@@ -271,6 +272,54 @@ describe('ConversationLog stream copies', () => {
     log.publish({ text: 'Hello.', at: 30, via: 'transcript', replaces: streamed, answers: 'm1', transcriptUuid: 'a2', apiMessage: { id: 'msg-2', blocks: [{ uuid: 'a2', text: 'Hello.' }] }, live: 'More, being written.' });
     expect(store.conversations.replyOfApiMessage('s1', 'msg-2')).toEqual({ replyId: streamed, blocks: [{ uuid: 'a2', text: 'Hello.' }] });
     expect(store.conversations.reply(streamed)).toMatchObject({ source: 'transcript', transcriptUuid: 'a2', opening: 'Hello.\n\nMore, being written.' });
+    store.close();
+  });
+
+  const ASK = '1. **Port.** Which port? {#port-choice}\n   - A) 8765 — the default.\n   - B) 8799 — free here.';
+  const TAGGED = `Two things first.\n\nAn example: 1. Not asked.\n\n[questions]\n${ASK}\n[/questions]\n\nThen I start.`;
+
+  it('stores no part of a tagged question while the stream writes it, only adds text at the end, and asks it from the transcript copy', () => {
+    const { store, log } = open();
+    const opening = () => store.conversations.reply(id)!.opening;
+    const id = log.publish({ text: 'T', at: 10, via: 'stream', answers: 'm1', transcriptUuid: null });
+    let before = opening();
+
+    for (let end = 2; end <= TAGGED.length; end++) {
+      log.publish({ text: TAGGED.slice(0, end), at: 10, via: 'stream', replaces: id, answers: 'm1', transcriptUuid: null });
+      const now = opening();
+
+      expect(now).not.toMatch(/Port|port|8765|8799|\[q(?!uestions\])/);
+      expect(now.startsWith(before.trimEnd()), JSON.stringify([before, now])).toBe(true);
+      expect(parseQuestions(now)).toEqual([]);
+      before = now;
+    }
+
+    expect(before).toContain('Then I start.');
+    log.publish({ text: TAGGED, at: 20, via: 'transcript', replaces: id, answers: 'm1', transcriptUuid: 'a1' });
+    expect(parseQuestions(opening()).map((question) => question.slug)).toEqual(['port-choice']);
+    store.close();
+  });
+
+  it('holds a question of the block the stream still writes, and keeps one the transcript has', () => {
+    const { store, log } = open();
+    const asked = (id: string) => parseQuestions(store.conversations.reply(id)!.opening).map((question) => question.slug);
+    const block = `[questions]\n${ASK}\n[/questions]`;
+    const id = log.publish({ text: 'First.', at: 10, via: 'transcript', answers: 'm1', transcriptUuid: 'a1', live: block });
+    const example = `An example:\n\n${ASK}\n\n${block}`;
+
+    expect(asked(id)).toEqual([]);
+
+    // Nor does an untagged example above it ask, at any point.
+    for (let end = 1; end <= example.length; end++) {
+      log.publish({ text: 'First.', live: example.slice(0, end), at: 10, via: 'stream', replaces: id, answers: 'm1', transcriptUuid: null });
+      expect(asked(id)).toEqual([]);
+    }
+
+    log.publish({ text: `First.\n\n${block}`, at: 10, via: 'transcript', replaces: id, answers: 'm1', transcriptUuid: null });
+    expect(asked(id)).toEqual(['port-choice']);
+    log.publish({ text: `First.\n\n${block}`, live: 'More, being', at: 10, via: 'stream', replaces: id, answers: 'm1', transcriptUuid: null });
+    expect(asked(id)).toEqual(['port-choice']);
+    expect(store.conversations.reply(id)!.opening).toContain('More, being');
     store.close();
   });
 });

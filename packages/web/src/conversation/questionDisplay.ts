@@ -1,4 +1,4 @@
-import { BATCH, FENCE, TICK_SLUG, WITHDRAW, cardSteps, currentStep, parseBlocks, picked, plain } from '@volant/shared/conversation/questions';
+import { BATCH, FENCE, TICK_SLUG, WITHDRAW, cardSteps, currentStep, parseBlocks, picked, plain, taggedLines } from '@volant/shared/conversation/questions';
 import type { CardDraft, CardPick, LedgerCard, LedgerQuestion, Question } from '@volant/shared/routes/questionRoutes';
 
 /** The Markdown's lines, each outside fenced code passed through `change`, which drops a line by returning null; code is left as it is. */
@@ -26,18 +26,28 @@ function outsideCode(markdown: string, change: (line: string, at: number) => str
 }
 
 /**
- * The Markdown without its `[withdraw: …]` lines and the backticked slugs that lead question lines, which are for the session, not the operator.
- * It keeps the `{#slug}` ids, since a question is only found by its id; a view takes them off as it draws the text (`withoutSlugs`).
+ * A reply's Markdown as its view draws it: without its `[withdraw: …]` and `[questions]` lines, the `{#slug}` ids and the backticked slugs that
+ * lead question lines, which are for the session, not the operator. `carded`: its card shows its questions, so they are left out. `tagged`:
+ * the reply marks its questions with the tag, though this part of it may not hold them.
  */
-export function withQuestionIds(markdown: string): string {
-  const starts = new Set(parseBlocks(markdown).map((block) => block.first));
+export function replyText(markdown: string, carded: boolean, tagged: boolean): string {
+  const blocks = parseBlocks(markdown, tagged);
+  const marks = taggedLines(markdown.replace(/\r/g, '').split('\n'));
 
-  return outsideCode(markdown, (line, at) => (WITHDRAW.test(line) ? null : starts.has(at) ? withoutTickSlug(line) : line));
-}
+  return outsideCode(markdown, (line, at) => {
+    const block = blocks.find((one) => one.first <= at && at <= one.last);
 
-/** The Markdown as a view draws it: without the `{#slug}` ids that end question lines. */
-export function withoutSlugs(markdown: string): string {
-  return outsideCode(markdown, (line) => line.replace(/\s*\{#[a-z][a-z0-9-]{2,39}\}(\s*(?:\*\*|__)?)\s*$/, '$1'));
+    if (WITHDRAW.test(line)) {
+      return null;
+    }
+
+    // An empty line keeps the text before a question a paragraph apart from the text after it.
+    if (marks[at] === 'tag' || (carded && block !== undefined)) {
+      return '';
+    }
+
+    return (block?.first === at ? withoutTickSlug(line) : line).replace(/\s*\{#[a-z][a-z0-9-]{2,39}\}(\s*(?:\*\*|__)?)\s*$/, '$1');
+  });
 }
 
 /** A question's line without the backticked slug that leads it. */
@@ -46,67 +56,6 @@ function withoutTickSlug(line: string): string {
   const tick = TICK_SLUG.exec(parts[2]!);
 
   return tick === null ? line : `${parts[1]}${tick[2]}`;
-}
-
-/**
- * A reply's Markdown, its `{#slug}` ids kept (`withQuestionIds`), cut into runs of text and runs of questions, in order, for a view that
- * draws the questions as a card: blocks with only blank lines between them are one run, and `count` is how many questions a run asks. Null when
- * it asks none.
- */
-export function questionSegments(markdown: string): Array<{ questions: number; text: string }> | null {
-  const blocks = parseBlocks(markdown);
-
-  if (blocks.length === 0) {
-    return null;
-  }
-
-  const lines = markdown.replace(/\r/g, '').split('\n');
-  const runs: Array<{ first: number; last: number; count: number }> = [];
-
-  for (const block of blocks) {
-    const previous = runs.at(-1);
-
-    if (previous !== undefined && lines.slice(previous.last + 1, block.first).every((line) => line.trim() === '')) {
-      previous.last = block.last;
-      previous.count++;
-    } else {
-      runs.push({ first: block.first, last: block.last, count: 1 });
-    }
-  }
-
-  const segments: Array<{ questions: number; text: string }> = [];
-  let at = 0;
-
-  for (const run of runs) {
-    if (run.first > at) {
-      segments.push({ questions: 0, text: lines.slice(at, run.first).join('\n') });
-    }
-
-    segments.push({ questions: run.count, text: lines.slice(run.first, run.last + 1).join('\n') });
-    at = run.last + 1;
-  }
-
-  if (at < lines.length) {
-    segments.push({ questions: 0, text: lines.slice(at).join('\n') });
-  }
-
-  return segments;
-}
-
-/**
- * The Markdown without the run of questions that ends it, which the card alone shows (`questionSegments`); unchanged when no run ends it, as
- * questions written mid-message stay in the text, folded. Focused mode reads it to tell whether a reply's folded details hold anything the card does not.
- */
-export function withoutEndingQuestions(markdown: string): string {
-  const segments = questionSegments(markdown);
-
-  if (segments === null) {
-    return markdown;
-  }
-
-  const last = segments.reduce((found, segment, index) => (segment.questions > 0 ? index : found), -1);
-
-  return segments.slice(last + 1).every((segment) => segment.text.trim() === '') ? segments.slice(0, last).map((segment) => segment.text).join('\n') : markdown;
 }
 
 /** The request for several options at the end of a question, as "Select all that apply." or "(select all that apply)". */

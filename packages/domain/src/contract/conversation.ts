@@ -170,8 +170,8 @@ export interface ReplyCopy {
    */
   apiMessage?: { id: string; blocks: ReplyBlock[] };
   /**
-   * Text a structured stream shows after this copy's text, which Claude is still writing: the reply shows it, but no state or artifact is read
-   * from it.
+   * Text a structured stream shows after this copy's text, which the transcript has and Claude is still writing: the reply shows it, but no
+   * question, state or artifact is read from it.
    */
   live?: string;
 }

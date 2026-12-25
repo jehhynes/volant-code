@@ -114,6 +114,8 @@ describe('reply tags', () => {
 
   it('tells a tag or comment still being drawn', () => {
     expect(endsInOpenTag('Done. [asi')).toBe(true);
+    expect(endsInOpenTag('Done.\n[quest')).toBe(true);
+    expect(endsInOpenTag('   - B) Two\n[/quest')).toBe(true);
     expect(endsInOpenTag('Done.\n[sta')).toBe(true);
     expect(endsInOpenTag('Done. [deta')).toBe(true);
     expect(endsInOpenTag('Done. <!--x')).toBe(true);

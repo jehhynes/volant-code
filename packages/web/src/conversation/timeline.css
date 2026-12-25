@@ -193,7 +193,6 @@
   & .fold-chevron { flex: none; font-size: var(--vc-icon); transition: transform 0.12s; }
 }
 .fold[open] > summary .fold-chevron { transform: rotate(90deg); }
-.questions-fold > summary { min-height: var(--vc-target, auto); }
 /* A turn's fold (timeline.tsx TurnFoldRow): its line, as tall as a session message's and in the text's color, then its chapters: each
    update, or a stage report's line, with its calls line close under it and a wider gap before the next. A calls line opens to its calls, one
    muted line each, cut with an ellipsis, beside a line from its icon. */

@@ -60,7 +60,7 @@ const r2 = reply(r2primary + qText, { primaryResponse: r2primary + qText, at: no
 const answerMsg = msg(params.get('typed') === '1' ? 'Fix them now, and no release note.' : '[answers]\n- other-callers: Fix the three other callers now, or leave them? → A) Fix them now\n- release-note: Add one? → B) No', { at: now - 3 * 3_600_000 + 60_000 }) as { id: string }; items.push(answerMsg);
 items.push(reply('Fixing the other callers.', { kind: 'aside', at: now - 3 * 3_600_000 + 120_000 }));
 const r3primary = 'All four callers now parse as UTC, and the plan is written up.';
-items.push(reply(r3primary + '\n\n[Plan](plan.md)\n\nOne more thing to settle.\n\n1. **Push.** Push the branch now? {#push-now}\n   Nothing is pushed yet.\n   - A) Push now (recommended) — opens CI.\n   - B) Wait — keep it local.\n\nThe suite passes either way.', { primaryResponse: null, at: now - 2 * 3_600_000 }));
+items.push(reply(r3primary + '\n\n[Plan](plan.md)\n\nOne more thing to settle.\n\n[questions]\n1. **Push.** Push the branch now? {#push-now}\n   Nothing is pushed yet.\n   - A) Push now (recommended) — opens CI.\n   - B) Wait — keep it local.\n[/questions]\n\nThe suite passes either way.', { primaryResponse: null, at: now - 2 * 3_600_000 }));
 const r3 = items.at(-1) as { id: string };
 items.push(msg('Hold off on pushing; first run the full suite again.', { at: now - 3_500_000, delivery: 'open', hold: long ? { on: 'session', reason: 'the session is compacting its context and will take the message once the compaction of the whole conversation has finished' } : { on: 'permission', requestId: 'p1' } }));
 items.push(msg('And squash the two commits.', { at: now - 3_400_000, delivery: 'unconfirmed', error: 'No answer from the session.' }));

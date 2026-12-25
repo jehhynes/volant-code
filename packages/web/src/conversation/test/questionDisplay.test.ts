@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BATCH, cardSteps, currentStep, parseQuestions, questionLedger } from '@volant/shared/conversation/questions';
 import type { LedgerItem } from '@volant/shared/conversation/questions';
-import { answerBrief, draftAnswers, moveStep, pickLetter, questionBrief, questionLeftOut, questionSegments, sendLabel, setComment, withoutEndingQuestions, withQuestionIds, withoutMultiAsk, withoutSlugs } from '../questionDisplay.js';
+import { answerBrief, draftAnswers, moveStep, pickLetter, questionBrief, questionLeftOut, replyText, sendLabel, setComment, withoutMultiAsk } from '../questionDisplay.js';
 
 /** The shape the new rules ask for: ids, topics, context and options with descriptions. */
 const NEW = [
@@ -74,47 +74,43 @@ describe('a card\'s draft and stepper (design § 6)', () => {
   });
 });
 
-describe('where the questions are', () => {
-  const asked = 'Two things before I go on.\n\n1. Which port? {#port}\n   - A) 8765\n   - B) 8799\n2. Which checks? {#checks}\n   - A) Unit\n   - B) Live\n     and the smoke run';
+describe('a reply\'s text beside its card', () => {
+  const block = '1. Port? {#port}\n   - A) 1\n   - B) 2\n     and more';
 
-  it('cuts the Markdown into runs of text and of questions, keeping the text between two questions as its own run', () => {
-    expect(questionSegments(asked)).toEqual([{ questions: 0, text: 'Two things before I go on.\n' }, { questions: 2, text: asked.split('\n').slice(2).join('\n') }]);
-    expect(questionSegments('Intro\n1. Port? {#port}\n   - A) 1\n   - B) 2\n\nMore after.')).toEqual([{ questions: 0, text: 'Intro' }, { questions: 1, text: '1. Port? {#port}\n   - A) 1\n   - B) 2' }, { questions: 0, text: '\nMore after.' }]);
-    expect(questionSegments('1. Port? {#port}\n   - A) 1\n   - B) 2\n\nWhy it matters.\n\n2. Name? {#name}\n   - A) x\n   - B) y')).toEqual([{ questions: 1, text: '1. Port? {#port}\n   - A) 1\n   - B) 2' }, { questions: 0, text: '\nWhy it matters.\n' }, { questions: 1, text: '2. Name? {#name}\n   - A) x\n   - B) y' }]);
-    expect(questionSegments('Nothing asked.')).toBeNull();
-    // A lettered list without a slug is text (operator decision 2026-12-20).
-    expect(questionSegments('Steps:\n1. Pick a plan\n   - A) Basic\n   - B) Pro')).toBeNull();
+  it('leaves out the questions its card shows, wherever they are, and keeps the text around them apart', () => {
+    expect(replyText(`Intro\n${block}\nMore after.`, true, false).replace(/\n+/g, '|')).toBe('Intro|More after.');
+    expect(replyText(`Intro\n${block}\nMore after.`, true, false)).toMatch(/^Intro\n\n+More after\.$/);
+    expect(replyText(`Intro\n[questions]\n${block}\n[/questions]\nMore after.`, true, true).replace(/\n+/g, '|')).toBe('Intro|More after.');
+    // A lettered list without a slug is text (operator decision 2026-12-20), as is anything outside a tagged reply's block.
+    const list = 'Steps:\n1. Pick a plan\n   - A) Basic\n   - B) Pro';
+
+    expect(replyText(list, true, false)).toBe(list);
+    expect(replyText(block, true, true)).toBe(block.replace(' {#port}', ''));
   });
 
-  it('leaves out the run of questions that ends the Markdown, and keeps questions written mid-message', () => {
-    expect(withoutEndingQuestions(asked)).toBe('Two things before I go on.\n');
-    expect(withoutEndingQuestions('Intro\n1. Port? {#port}\n   - A) 1\n   - B) 2\n\nMore after.')).toBe('Intro\n1. Port? {#port}\n   - A) 1\n   - B) 2\n\nMore after.');
-    expect(withoutEndingQuestions('Nothing asked.')).toBe('Nothing asked.');
+  it('keeps the text of a tagged block that asks nothing, without its tags, and a tag in code', () => {
+    expect(replyText('[questions]\nNo options here.\n[/questions]', true, true).trim()).toBe('No options here.');
+    expect(replyText('```\n[questions]\n```', true, false)).toBe('```\n[questions]\n```');
   });
 });
 
 describe('withdraw lines and the markup the views hide', () => {
   const text = 'Hello.\n[withdraw: a-b-c]\n1. **Port?** Which? {#port-choice}\n   - A) x\n```\n[withdraw: in-code]\n1. Which? {#kept-in-code}\n```';
 
-  it('takes withdraw lines out and keeps question ids, which mark the questions, leaving code alone', () => {
-    expect(withQuestionIds(text)).toBe('Hello.\n1. **Port?** Which? {#port-choice}\n   - A) x\n```\n[withdraw: in-code]\n1. Which? {#kept-in-code}\n```');
-  });
-
-  it('takes question ids off the text a view draws, leaving code alone', () => {
-    expect(withoutSlugs(withQuestionIds(text))).toBe('Hello.\n1. **Port?** Which?\n   - A) x\n```\n[withdraw: in-code]\n1. Which? {#kept-in-code}\n```');
+  it('takes withdraw lines and question ids off the text a view draws, leaving code alone', () => {
+    expect(replyText(text, false, false)).toBe('Hello.\n1. **Port?** Which?\n   - A) x\n```\n[withdraw: in-code]\n1. Which? {#kept-in-code}\n```');
   });
 });
 
 describe('slugs and labels written loosely', () => {
   it('takes the backticked slug off the question lines the views show, leaving other prose alone', () => {
-    const once = withQuestionIds('1. `package-lock` — keep this file.\n2. `old-name` — rename it? {#rename-choice}\n   - A) Rename\n   - B) Keep');
+    const once = replyText('1. `package-lock` — keep this file.\n2. `old-name` — rename it? {#rename-choice}\n   - A) Rename\n   - B) Keep', false, false);
 
-    expect(once).toBe('1. `package-lock` — keep this file.\n2. rename it? {#rename-choice}\n   - A) Rename\n   - B) Keep');
-    expect(withQuestionIds(once)).toBe(once);
-    expect(withQuestionIds("Intro `not-a-q` — prose.\n\nShould it?\n`row-actions-terminal` — The dock. {#row-actions-terminal}\n- A) x\n- B) y")).toBe("Intro `not-a-q` — prose.\n\nShould it?\nThe dock. {#row-actions-terminal}\n- A) x\n- B) y");
-    expect(withoutSlugs(withQuestionIds('1. **`port-choice`:** Which port? {#port-choice}\n   - A) 1\n   - B) 2'))).toBe('1. Which port?\n   - A) 1\n   - B) 2');
+    expect(once).toBe('1. `package-lock` — keep this file.\n2. rename it?\n   - A) Rename\n   - B) Keep');
+    expect(replyText("Intro `not-a-q` — prose.\n\nShould it?\n`row-actions-terminal` — The dock. {#row-actions-terminal}\n- A) x\n- B) y", false, false)).toBe("Intro `not-a-q` — prose.\n\nShould it?\nThe dock.\n- A) x\n- B) y");
+    expect(replyText('1. **`port-choice`:** Which port? {#port-choice}\n   - A) 1\n   - B) 2', false, false)).toBe('1. Which port?\n   - A) 1\n   - B) 2');
     // A backticked lead on a line that asks nothing stays.
-    expect(withQuestionIds('1. **`port-choice`:** Which port?\n   - A) 1\n   - B) 2')).toBe('1. **`port-choice`:** Which port?\n   - A) 1\n   - B) 2');
+    expect(replyText('1. **`port-choice`:** Which port?\n   - A) 1\n   - B) 2', false, false)).toBe('1. **`port-choice`:** Which port?\n   - A) 1\n   - B) 2');
   });
 });
 

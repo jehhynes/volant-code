@@ -1680,6 +1680,8 @@ describe('a structured stream copy', () => {
     expect(items()).toMatchObject([{ type: 'reply', source: 'transcript', transcriptUuid: 'b1', opening: 'First part.\n\nSecond' }]);
     conversation.stream('m1', ['First part.', 'Second part.'], null);
     expect(items()).toMatchObject([{ source: 'transcript', opening: 'First part.\n\nSecond part.' }]);
+    // The log holds a question only in what the transcript does not have yet, so it is told which part that is.
+    expect(log.calls.at(-1)).toMatchObject({ publish: { via: 'stream', text: 'First part.', live: 'Second part.' } });
 
     append(block('b2', T0 + 10, 'm1', 'Second part.'));
     conversation.readTranscript(fileOf(path));

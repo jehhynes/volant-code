@@ -99,8 +99,6 @@ function edges(page: Page, selector: string, text = false): Promise<Array<{ left
 const TEXTS = ['.timeline > .reply > .body', '.timeline > .note', 'p.notice'];
 /** Dividers: a centered label between two rules that reach the column's edges. */
 const DIVIDERS = ['.still-open-title', '.timeline > .day'];
-/** Controls whose box starts at the column's left edge: their chevron comes first. */
-const EDGE_CONTROLS = ['.questions-fold > summary'];
 const CARDS = ['.question-card.qc', '.artifact-open', '.request'];
 
 describe('the conversation column', () => {
@@ -113,7 +111,7 @@ describe('the conversation column', () => {
     expect(Math.abs(earlier!.left + earlier!.right - box!.left - box!.right)).toBeLessThanOrEqual(2);
     expect(earlier!.right - earlier!.left).toBeLessThan(250);
 
-    for (const selector of [...TEXTS, ...EDGE_CONTROLS]) {
+    for (const selector of TEXTS) {
       const found = await edges(page, selector, TEXTS.includes(selector));
 
       expect(found.length, selector).toBeGreaterThan(0);
@@ -436,18 +434,6 @@ describe('the conversation column', () => {
         expect(await page.locator(target).evaluate((element) => (element.parentElement as HTMLDetailsElement).open), how).toBe(true);
         expect(Math.abs((await at(target)).top - shut.top), how).toBeLessThanOrEqual(1);
       }
-      // A reply's questions fold too.
-      await toEnd();
-      await settle();
-      const questions = page.locator('.questions-fold > summary');
-
-      expect(await questions.count()).toBeGreaterThan(0);
-      const shut = await at('.questions-fold > summary');
-
-      await press('.questions-fold > summary');
-      await settle();
-      expect(await questions.first().evaluate((element) => (element.parentElement as HTMLDetailsElement).open)).toBe(true);
-      expect(Math.abs((await at('.questions-fold > summary')).top - shut.top)).toBeLessThanOrEqual(1);
       // Scrolled back to its end by the operator, which ends the hold, the conversation follows its end as it grows.
       await page.mouse.move(Math.round(width / 2), 200);
       await page.mouse.wheel(0, 5000);
@@ -595,16 +581,14 @@ describe('the conversation column', () => {
     const page = await open(1280, 900, '?end=activity');
     const [box] = await edges(page, '#composer .composer');
 
-    for (const fold of ['.from-fold', '.questions-fold']) {
-      const marks = await edges(page, `${fold} > summary > .fold-chevron`);
-      // What the line starts with: the message's icon, or "1 question — answer below".
-      const labels = await edges(page, fold === '.from-fold' ? '.from-fold > summary > .from-icon' : `${fold} > summary`, fold !== '.from-fold');
+    const marks = await edges(page, '.from-fold > summary > .fold-chevron');
+    // The line starts with the message's icon.
+    const labels = await edges(page, '.from-fold > summary > .from-icon');
 
-      expect(marks.length, fold).toBeGreaterThan(0);
-      expect(labels, fold).toHaveLength(marks.length);
-      expect(new Set(labels.map((one) => one.left)), fold).toEqual(new Set([box!.left]));
-      expect(marks.every((mark, index) => mark.left >= labels[index]!.right && mark.right <= box!.right), fold).toBe(true);
-    }
+    expect(marks.length).toBeGreaterThan(0);
+    expect(labels).toHaveLength(marks.length);
+    expect(new Set(labels.map((one) => one.left))).toEqual(new Set([box!.left]));
+    expect(marks.every((mark, index) => mark.left >= labels[index]!.right && mark.right <= box!.right)).toBe(true);
 
     expect((await edges(page, '.working > :first-child'))[0]!.left).toBe(box!.left);
     // Closed, the chevron points right; opened, down, and the text and its actions start under the sender's name.
@@ -756,7 +740,7 @@ describe('the conversation column', () => {
     await page.locator('.reply.folded .reply-fade').first().click({ position: { x: 5, y: 5 } });
     await page.locator('.reply-toggle[aria-expanded="true"]').first().waitFor();
     const measured = await page.evaluate(() => {
-      const controls = ['.earlier-items', '.note-fold > summary', '.from-fold > summary', '.turn-fold > summary', '.calls-fold > summary', '.calls-earlier', '.questions-fold > summary', '.reply-toggle[aria-expanded="true"]', '.continued-from', '.answer-ref', '.from-open', '.from-actions .copy', '.meta .resend', '.artifact-open', '.request .qc-primary', '.request .question-other', '.question-waiting'];
+      const controls = ['.earlier-items', '.note-fold > summary', '.from-fold > summary', '.turn-fold > summary', '.calls-fold > summary', '.calls-earlier', '.reply-toggle[aria-expanded="true"]', '.continued-from', '.answer-ref', '.from-open', '.from-actions .copy', '.meta .resend', '.artifact-open', '.request .qc-primary', '.request .question-other', '.question-waiting'];
       const heights = (selector: string): number[] => [...document.querySelectorAll(selector)].filter((control) => control.checkVisibility()).map((control) => Math.round(control.getBoundingClientRect().height));
       const scroller = document.querySelector('.timeline')!.closest('.scroll')!;
 
