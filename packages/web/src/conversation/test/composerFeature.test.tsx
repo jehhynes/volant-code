@@ -1452,6 +1452,31 @@ describe('the box while a message is on its way', () => {
     expect([first.box.value, names(first), first.error()]).toEqual(['first', ['a.txt', ...next], 'The session ended.']);
   });
 
+  it('takes files out of the box with a message that waits for its last dictated words, and brings them back when those do not come', async () => {
+    FakeDictation.on = true;
+    FakeDictation.trails = true;
+    onTestFinished(() => void (FakeDictation.trails = false));
+    const { fetch, waiting } = heldFetch();
+    const { host, box, mic, send, sends, error, composer, close } = start({}, { fetch });
+    const names = () => [...host.querySelectorAll('.attachment-name')].map((one) => one.textContent);
+    const event = new Event('drop', { bubbles: true, cancelable: true });
+
+    Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'], files: [new File(['d'], 'a.txt')] } });
+    document.body.dispatchEvent(event);
+    waiting.shift()!.answer(200, { path: '/up/a.txt', image: false });
+    await flush();
+    mic()!.click();
+    FakeDictation.last!.hear(['look', false]);
+    act(() => send().click());
+    expect([names(), box.value, composer.pending().map((one) => one.text), drafts()]).toEqual([[], '', ['look @/up/a.txt'], { 1: 'look @/up/a.txt' }]);
+    FakeDictation.last!.hear(['look here', true]);
+    expect([composer.pending().map((one) => one.text), drafts()]).toEqual([['look here @/up/a.txt'], { 1: 'look here @/up/a.txt' }]);
+    FakeDictation.last!.fail('network');
+    await flush();
+    expect([sends(), names(), box.value, error(), composer.pending()]).toEqual([[], ['a.txt'], 'look here', 'Dictation stopped: the speech service was lost.', []]);
+    close();
+  });
+
   it('keeps an open completion list across the answer, and sends a refused command as a command again', async () => {
     const { typeIn, key, pending, sends, menu } = start({}, { hold: /^(send|commands)$/ });
     const answer = async (route: string, value: unknown) => {

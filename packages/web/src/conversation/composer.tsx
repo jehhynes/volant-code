@@ -62,6 +62,8 @@ export interface ComposerView {
   stop: boolean;
   /** A Stop is on its way: its spinner stays, whatever the box takes meanwhile, until it settles. */
   stopping: boolean;
+  /** Send was pressed and waits for dictation's last words, the message still in the box. */
+  waiting: boolean;
   /** Where a reply goes, after the paper clip: the shown work item's environment and project; null for a draft and while it would name nothing. */
   place: PlaceView | null;
   /** The model chip: the running session's, or a draft's (`DraftKindSpec.model`); null for none. */
@@ -271,7 +273,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
               type="button"
               data-tip={view.stop ? 'Stop' : (view.button?.title ?? view.sendLabel ?? 'Send (Enter)')}
               aria-label={view.stop ? 'Stop' : (view.button?.label ?? view.sendLabel ?? 'Send')}
-              aria-busy={view.stopping ? 'true' : undefined}
+              aria-busy={view.stopping || view.waiting ? 'true' : undefined}
               disabled={!view.send}
               onMouseDown={(event) => document.activeElement === view.box.current && event.preventDefault()}
               onClick={view.stop ? actions.stop : actions.send}

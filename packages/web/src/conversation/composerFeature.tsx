@@ -40,7 +40,7 @@ import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
 import { modelChip } from './modelChip.js';
 import type { ChoiceOutcome, ChoiceSend } from './modelChip.js';
-import { Dictation, HIDDEN_STOP, SEND_CHANGED, SESSION_STOP } from './dictation.js';
+import { Dictation, HIDDEN_STOP, SEND_CHANGED, SESSION_STOP, WORDS_LOST } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft, keptDraft } from './drafts.js';
 import { kindDrafts } from './kindDrafts.js';
 import type { DraftControls, DraftKindSpec, OtherKind, OtherTarget } from './kindDrafts.js';
@@ -146,6 +146,13 @@ export interface ComposerOwners {
   readonly viewOnly?: { shown(): boolean; subscribe(listener: () => void): () => void };
 }
 
+/** A message's text with its attached files as mentions after it. */
+function withMentions(typed: string, attached: Outgoing['attached']): string {
+  const mentions = attached.flatMap((one) => mentionOf(one.path!.replaceAll('\\', '/')) ?? []);
+
+  return mentions.length === 0 ? typed : typed.trim() === '' ? mentions.join(' ') : `${typed.replace(/\s+$/, '')} ${mentions.join(' ')}`;
+}
+
 function encodeFile(file: File): Promise<SessionFile> {
   const name = (file.name || 'Pasted file').slice(0, 255);
   return new Promise((resolve, reject) => {
@@ -224,10 +231,14 @@ export function composerFeature(
       set({ pending: kept });
     }
   };
-  /**
-   * Sends a work item's message to the session shown (`MessageSends.send`), showing it in the conversation from now until the server shows its
-   * own; one not sent goes from there at once.
-   */
+  /** Shows a message in the conversation from now until the server shows its own. */
+  const showSent = (from: string | null, current: { id: string }, text: string, dictated: boolean): ComposerSent => {
+    const shown: ComposerSent = { ...sentMessage(session.items(), { sessionId: current.id, workItemId: session.scope()?.workItemId ?? null, text, origin: dictated ? 'voice' : 'typed', at: Date.now() }), from };
+
+    set({ pending: [...slice.get().pending, shown] });
+    return shown;
+  };
+  /** Sends a work item's message to the session shown (`MessageSends.send`), shown in the conversation (`showSent`); one not sent goes from there at once. */
   const sendShown = async (
     from: string | null,
     current: { id: string; launch: string | null },
@@ -237,11 +248,8 @@ export function composerFeature(
     choice: SessionChoice | null = null,
     consent: Restart = {},
     opId?: string,
+    shown: ComposerSent = showSent(from, current, text, dictated),
   ): Promise<SendOutcome> => {
-    const shown: ComposerSent = { ...sentMessage(session.items(), { sessionId: current.id, workItemId: session.scope()?.workItemId ?? null, text, origin: dictated ? 'voice' : 'typed', at: Date.now() }), from };
-
-    set({ pending: [...slice.get().pending, shown] });
-
     const answer = await sends.send(from, () => session.scope()?.scopeGen ?? -1, { sessionId: current.id, launch: current.launch }, text, command, dictated, choice, consent, opId);
 
     set({ pending: slice.get().pending.flatMap((one) => (one.id !== shown.id ? [one] : 'taken' in answer ? [{ ...one, messageId: answer.taken }] : [])) });
@@ -380,12 +388,43 @@ export function composerFeature(
 
     return JSON.stringify([shown(), session.session()?.id, session.session()?.launch, text(), draft]);
   };
+  /**
+   * A message that left the box at Send while its last dictated words are still to come (`sendTrailing`): its text so far, the words after it
+   * that may still change, how the conversation shows it, and why dictation failed; null with none. Dictation's words go to it, not to the box.
+   */
+  let trailing: { readonly one: Outgoing; typed: string; live: string; readonly sent: ComposerSent; why: string | null } | null = null;
+  /** The words heard changed the message `trailing` holds: the conversation shows it so, and its kept draft is what it shows, so a page closed meanwhile loses no word. */
+  const followTrailing = (message: NonNullable<typeof trailing>): void => {
+    const { one, typed, live, sent } = message;
+    const text = withMentions(live === '' ? typed : joinWords(typed, live), one.attached);
+
+    if (one.from !== null && goingSaved(one.from)) {
+      keepDraft(one.from, text);
+      keepDictated(one.from, one.dictated);
+    }
+
+    set({ pending: slice.get().pending.map((each) => (each.id === sent.id ? { ...each, text } : each)) });
+  };
   // Dictation into the box; while it is on, the composer shows on every tab, so you see that it is on.
   const dictation = new Dictation({
     provider: voice.provider,
     lang: () => navigator.language,
-    interim: (words) => set({ live: words }),
+    interim: (words) => {
+      if (trailing === null) {
+        set({ live: words });
+      } else {
+        trailing.live = words;
+        followTrailing(trailing);
+      }
+    },
     final: (words) => {
+      if (trailing !== null) {
+        trailing.typed = joinWords(trailing.typed, words);
+        trailing.live = '';
+        followTrailing(trailing);
+        return;
+      }
+
       const element = box.current;
       const workItemId = shown();
 
@@ -408,7 +447,10 @@ export function composerFeature(
     },
     state: () => slice.get().dictation,
     set: (mic) => mic !== slice.get().dictation && set({ dictation: mic }),
-    failed: (error) => showError(error),
+    failed: (error) => {
+      if (trailing === null) showError(error);
+      else trailing.why = error;
+    },
     notice: (message) => showError(message),
     ended: (reason) => {
       const hold = holding;
@@ -590,6 +632,8 @@ export function composerFeature(
    * on while the page is offline, its words going into the box; the draft's composer types the new conversation's first message.
    */
   const micShown = (): boolean => (talks() || (dictationGoing() && takesWords())) && dictation.supported;
+  /** Whether the mic takes no press now, as over a draft on its way or while a message on its way waits for its last words. */
+  const micOff = (): boolean => kinds.frozen() || trailing !== null;
   /** Draws the composer from the shown work item's state. */
   const draw = (): void => {
     const { text: typed, live, sending, sent } = slice.get();
@@ -636,11 +680,12 @@ export function composerFeature(
           send: stops() || stopping() ? connection.connected() : canSend(),
           stop: stops() || stopping(),
           stopping: stopping(),
+          waiting: pressed !== null,
           place: spec === null ? place() : null,
           model: spec === null ? models.chip() : (spec.model?.(draft!) ?? null),
           ahead: ahead === null ? null : { icon: ahead.icon, text: ahead.text, undo: ahead.undo, disabled: sending || models.busy() },
           sendLabel: ahead === null ? null : empty ? ahead.empty : ahead.label,
-          mic: micShown() ? { state: slice.get().dictation, disabled: kinds.frozen(), start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
+          mic: micShown() ? { state: slice.get().dictation, disabled: micOff(), start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
           kind: spec?.kind ?? 'reply',
           label: spec === null ? 'Message' : typeof spec.label === 'string' ? spec.label : spec.label(draft!),
           button: spec === null ? null : spec.button(draft!),
@@ -863,8 +908,11 @@ export function composerFeature(
   /** Sends a message with no choice to the session shown; `message` as `depart` takes it, or null for dictated words that never were in the box. */
   const sendPlain = async (one: Outgoing, current: { id: string; launch: string | null }, message: string | null): Promise<void> => {
     depart(one, message);
-
-    const answer = await sendShown(one.from, current, message ?? one.typed, one.command, one.dictated);
+    await deliver(one, current, message);
+  };
+  /** Sends a message that departed, `sent` as the conversation shows it already. */
+  const deliver = async (one: Outgoing, current: { id: string; launch: string | null }, message: string | null, sent?: ComposerSent): Promise<void> => {
+    const answer = await sendShown(one.from, current, message ?? one.typed, one.command, one.dictated, null, {}, undefined, sent);
 
     settled();
 
@@ -873,6 +921,39 @@ export function composerFeature(
     } else if (one.from === shown()) {
       confirmSent();
     }
+  };
+  /**
+   * Sends a message whose last dictated words are still to come (`words`): it leaves the box and shows in the conversation at once, takes the
+   * words there, and goes once they came. When they do not, or another session or launch shows by then, it goes back to the box with why.
+   */
+  const sendTrailing = async (words: Promise<boolean>, one: Outgoing, current: { id: string; launch: string | null }): Promise<void> => {
+    const { live } = slice.get();
+    const waits = { one, typed: one.typed, live, sent: showSent(one.from, current, withMentions(live === '' ? one.typed : joinWords(one.typed, live), one.attached), one.dictated), why: null as string | null };
+
+    trailing = waits;
+    set({ live: '' });
+    depart(one, withMentions(one.typed, one.attached));
+    followTrailing(waits);
+
+    const complete = await words;
+
+    // The page closed: the draft kept is what a reload shows.
+    if (signal.aborted) return;
+
+    const now = session.session();
+    const said = { ...one, typed: waits.typed };
+
+    trailing = null;
+    draw();
+
+    if (complete && now?.id === current.id && now.launch === current.launch) {
+      await deliver(said, current, withMentions(said.typed, said.attached), waits.sent);
+      return;
+    }
+
+    set({ pending: slice.get().pending.filter(({ id }) => id !== waits.sent.id) });
+    settled();
+    returned(said, waits.why ?? (complete ? SEND_CHANGED : WORDS_LOST), true);
   };
   /**
    * Sends the model chip's operation (`ChoiceSend`) as it was planned: a message with its choice and consent, or a handoff. Refused, its message
@@ -932,14 +1013,24 @@ export function composerFeature(
     const waits = pressed !== null;
 
     pressed = boxNow();
+    draw();
     if (waits) return false;
 
     const complete = await words;
     const same = boxNow() === pressed;
 
     pressed = null;
+    draw();
     if (complete && !same) showError(SEND_CHANGED);
     return complete && same;
+  };
+  /** The box's message as Send takes it, dictated where it holds dictated words or they are still to come (`spoken`); a list open or asked for belongs to it and closes. */
+  const outgoing = (spoken = false): Outgoing => {
+    const attached = shownFiles().slice();
+    const typed = text();
+
+    list.close();
+    return { from: shown(), typed, attached, command: editing.asCommand(withMentions(typed, attached)), dictated: spoken || dictatedNow() };
   };
   /**
    * Sends the box, by Enter, the button or a hold's release alike: as a reply, or through the draft of another kind shown, whose empty box goes
@@ -950,6 +1041,13 @@ export function composerFeature(
     if (slice.get().sending) return;
 
     const words = dictation.settle();
+    const target = session.session();
+
+    // A change waiting in the model chip is planned with the whole message, and with no word heard yet there is nothing to show.
+    if (words !== null && pressed === null && other() === null && models.ahead() === null && models.again() === null && canSend() && session.scope() !== null && target !== null) {
+      await sendTrailing(words, outgoing(true), target);
+      return;
+    }
 
     if (words !== null && !(await lastWords(words))) {
       return;
@@ -992,22 +1090,12 @@ export function composerFeature(
 
     finishWords();
 
-    // Attached files go as mentions after the text.
-    const attached = shownFiles().slice();
-    const typed = text();
-    const mentions = attached.flatMap((one) => mentionOf(one.path!.replaceAll('\\', '/')) ?? []);
-    const message = mentions.length === 0 ? typed : typed.trim() === '' ? mentions.join(' ') : `${typed.replace(/\s+$/, '')} ${mentions.join(' ')}`;
-    const command = editing.asCommand(message);
-    const from = shown();
-
-    // A list open or asked for belongs to the text being sent.
-    list.close();
-
-    // A draft with dictated words goes as dictated.
-    const dictated = dictatedNow();
+    const one = outgoing();
+    const { from } = one;
+    const message = withMentions(one.typed, one.attached);
     // A change waiting in the model chip goes with what Send takes as one operation (`ModelChip.plan`); one it cannot go with says why, the box
     // and the choice kept.
-    const plan = models.plan({ from, text: message, typed, attached, command, dictated, owns: 'box' });
+    const plan = models.plan({ ...one, text: message, owns: 'box' });
 
     if (plan !== null) {
       if ('error' in plan) {
@@ -1020,12 +1108,19 @@ export function composerFeature(
       return;
     }
 
-    await sendPlain({ from, typed, attached, command, dictated }, current, message);
+    await sendPlain(one, current, message);
   };
   /** A hold was released: the whole box is sent as Send sends it, the live words as they are; with nothing to send, or while a message is on its way, dictation stops. */
   const holdSend = async (): Promise<void> => {
     const waits = slice.get().sending;
     const hold = holding;
+
+    if (!waits && canSend() && !buttonOnly()) {
+      await submit();
+      if (holding === hold) holding = null;
+      return;
+    }
+
     const words = dictation.settle();
 
     // Nothing more to end: another dictation may be on by now.
@@ -1278,9 +1373,9 @@ export function composerFeature(
     },
     lost: (cause) => micLost(keyLostWhy(cause), true),
   };
-  /** The mic starts dictation; not into a draft on its way. */
+  /** The mic starts dictation; not into a draft on its way, nor while a message on its way waits for its last words, which another dictation would end. */
   const startDictation = (): void => {
-    if (kinds.frozen()) {
+    if (micOff()) {
       return;
     }
 
@@ -1522,7 +1617,9 @@ export function composerFeature(
   signal.addEventListener('abort', () => {
     clearTimeout(sentTimer);
     clearDraftFiles();
-    dictation.abort();
+    // A message still taking its last words keeps those heard with its draft.
+    if (trailing === null) dictation.abort();
+    else dictation.finish();
   });
   followShown();
 
@@ -1582,8 +1679,8 @@ export function composerFeature(
      */
     micHandlers: micPress.handlers,
     micShown,
-    /** Whether the draft shown is on its way or got no answer, so its box and mic take nothing. */
-    frozen: kinds.frozen,
+    /** Whether the mic takes nothing, as while the draft shown is on its way or got no answer. */
+    frozen: micOff,
     /** Starts dictation into the box, as a tap of the mic does. */
     dictate: (): void => startDictation(),
     /** Whether the session shown takes a reply: Send's condition for a reply, which the hold-to-talk button shares. */

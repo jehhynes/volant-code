@@ -13,6 +13,9 @@ export const HIDDEN_STOP = 'Dictation stopped: the page went into the background
 /** Said when a Send waited for the last words, and what it was pressed for changed before they came. */
 export const SEND_CHANGED = 'Not sent: the message changed, or another opened, before the last words came. Send again.';
 
+/** Said when a message sent before its last words came goes back to the box without them, and dictation gave no reason. */
+export const WORDS_LOST = 'Not sent: the last words did not come. Check the message, then send it again.';
+
 /**
  * The page's mics, so one dictation listens at a time: each joins with its finish, which ends its dictation at once with its words kept, and a
  * mic about to start finishes the others.
