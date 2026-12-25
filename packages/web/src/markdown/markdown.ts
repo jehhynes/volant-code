@@ -725,6 +725,27 @@ export function renderReply(text: string, place: string | null = null, base: (pa
   return html;
 }
 
+/** A line that is only the start of a block's marker, or an underline that would make the line above it a heading. */
+const MARKER = /^[ \t>]*(?:[-=*+_#]+|\d{1,9}[.)]|`{1,2})[ \t]*$/;
+
+/**
+ * Text still being written, without the end whose block is not known yet, so a line drawn never turns into another block: a last line that is
+ * only a marker, as the `-` of a list item, which under a paragraph makes a heading, or a table's first row until its delimiter row is whole. A
+ * code block's text is whole as it is.
+ */
+export function settled(text: string): string {
+  const lines = text.split('\n');
+
+  if (lines.filter((line) => /^[ \t>]*(?:```|~~~)/.test(line)).length % 2 === 1) return text;
+
+  const ended = lines.at(-1) === '';
+  const written = ended ? lines.slice(0, -1) : lines;
+  const rows = written.length - written.reduce((after, line, index) => (/^[ \t]*\|/.test(line) ? after : index + 1), 0);
+  const held = rows === 1 || (rows === 2 && !ended) ? rows : MARKER.test(written.at(-1)!) ? 1 : 0;
+
+  return held === 0 ? text : written.slice(0, -held).join('\n');
+}
+
 export function renderInline(text: string): Markup {
   return made(linkify(markdown.renderInline(text)));
 }

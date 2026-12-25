@@ -1,8 +1,13 @@
 /* Markdown as the page draws it (markdown.ts): in the timeline and in Markdown documents (`md-doc`), with GitHub's extensions. */
 /* Long words, links and paths wrap anywhere; code blocks and tables scroll inside their own box, and media keeps to the width, so nothing widens
    the page. */
+/* The space between a reply's paragraphs, and between its primary response and its details (bubbles.css). */
+:root { --vc-paragraph-gap: 0.2em; }
 .body { overflow-wrap: anywhere;
-  & p { margin: 0.1em 0 0.2em; }
+  & p { margin: 0.1em 0 var(--vc-paragraph-gap); }
+  /* A list spaces its items alike with or without blank lines between them, so one that comes later moves none of the items above it. */
+  & li > p { margin: 0; }
+  & li > p + p { margin-top: var(--vc-paragraph-gap); }
   & ul, & ol { margin: 1em 0; padding-inline-start: 2em; }
   /* Every link in Markdown, a web page's, a file's or a place's in the text, is the theme's link color, visited or not, always underlined, with the
      focus ring on keyboard focus. */
@@ -46,7 +51,7 @@
     & table { font-size: calc(var(--vc-font-size) * 14 / 13); }
     & th, & td { border-color: var(--vc-border); }
     & th { background: var(--vc-content); }
-    & blockquote { margin: 0 0 calc(var(--vc-space) * 3); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 3.5); border-left: 3px solid var(--vc-border); background: none; color: var(--vc-muted); }
+    & blockquote:not(.markdown-alert) { margin: 0 0 calc(var(--vc-space) * 3); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 3.5); border-left: 3px solid var(--vc-border); background: none; color: var(--vc-muted); }
   }
   /* Markdown bullets: a disc at the root, then a circle, then a square, in every Markdown surface, whatever list
      (such as the conversation's timeline) the Markdown sits in, which would otherwise make its root a browser's second level. */
@@ -56,7 +61,7 @@
   /* GitHub-flavored Markdown (markdown.ts): task lists, collapsible sections, keys, footnotes, diff blocks and alerts, drawn as GitHub does. */
   & li.task-list-item { list-style-type: none; }
   & .task-list-item-checkbox { margin: 0 0.2em 0.25em -1.4em; vertical-align: middle; }
-  & details:not(.fold) { margin: 0.5em 0;
+  & details:where(:not(.fold)) { margin: 0.5em 0;
     & > summary { cursor: pointer; }
   }
   & kbd { display: inline-block; padding: calc(var(--vc-space) * 0.5) var(--vc-space); font: var(--vc-em-kbd)/1 var(--vc-code-font, ui-monospace, Consolas, monospace); vertical-align: middle; color: var(--vc-kbd, inherit); background: var(--vc-code-block); border: 1px solid var(--vc-border); border-bottom-color: var(--vc-border); border-radius: var(--vc-radius-control); box-shadow: inset 0 -1px 0 var(--vc-border); }
@@ -77,7 +82,7 @@
 .picture.broken > .picture-missing { display: inline-block; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2); border: 1px dashed var(--vc-border); border-radius: var(--vc-radius-control); color: var(--vc-muted); font-size: var(--vc-text-body); }
 /* A reply's pictures (`replyPictures` in markdown.ts): a paragraph of pictures alone lays its thumbnails side by side, wrapping; a picture
    inside a sentence stays in the text's flow as the same thumbnail. */
-.reply .body p.pictures { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 2); margin: calc(var(--vc-space) * 1.5) 0; }
+.body .pictures { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 2); margin: calc(var(--vc-space) * 1.5) 0; }
 /* A thumbnail: a tile 160 px tall, 104 px in a conversation under 600 px wide, and at least as wide, holding the picture in its own shape up to
    2:1; a wider picture fits inside a 320 x 160 tile. A picture smaller than the tile keeps its own size, centered on the code block's fill,
    never enlarged or cropped. */
@@ -114,7 +119,7 @@
 @media (hover: hover) { .code-block:hover > .copy { opacity: 1; } }
 .copy.copied { opacity: 1; color: var(--vc-success); }
 .copy.refused { opacity: 1; color: var(--vc-warning); }
-.body blockquote.markdown-alert { margin: 0 0 1em; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 4); border-left: 0.25em solid var(--vc-alert); background: none; color: inherit;
+.body .markdown-alert { margin: 0 0 1em; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 4); border-left: 0.25em solid var(--vc-alert); background: none; color: inherit;
   & > :first-child { margin-top: 0; }
   & > :last-child { margin-bottom: 0; }
   & > .markdown-alert-title { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); margin: 0 0 var(--vc-space); color: var(--vc-alert); font-weight: var(--vc-weight-medium); line-height: 1; }
@@ -134,4 +139,10 @@
     & > pre { flex: 1 1 auto; min-width: 0; margin: 0; border: none; background: none; }
   }
   .body.md-doc .code-block { margin: 1em 0; border: 1px solid var(--vc-border); border-radius: calc(var(--vc-roundness) * 1.5); background: var(--vc-content); }
+}
+/* What holds Markdown sets the room around it: its first and last blocks have no outer margin. Last, so it wins over each block's own margin; a new
+   holder joins this list. */
+:is(.reply-primary, .reply-details, .from-text, .note-body) {
+  & > :first-child { margin-top: 0; }
+  & > :last-child { margin-bottom: 0; }
 }

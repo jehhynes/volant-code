@@ -7,28 +7,23 @@
    the scroller's padding (--vc-text-pad) and cards reach across it. */
 .timeline, .still-open, .request, .pane-box > p.notice { --vc-column: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad)); --vc-text-pad: max(0px, var(--vc-scroll-pad) - var(--vc-composer-pad)); box-sizing: border-box; width: var(--vc-column); max-width: none; margin-left: calc((100% - var(--vc-column)) / 2); margin-right: calc((100% - var(--vc-column)) / 2); }
 .timeline, .still-open, .pane-box > p.notice { padding: 0 var(--vc-text-pad); }
-/* The gap above an item (--vc-row-gap): 12 px, 6 px above a reply, whose room the meta line before it adds to (8 px on a touch screen, which keeps
-   none for that line; operator decision 2026-12-22), 24 px where a turn or a day starts, 2 px inside a run of progress replies, turn folds or session
-   messages. */
-.timeline { list-style: none; margin-top: 0; margin-bottom: 0;
+/* What is drawn keeps its place while a turn runs: an item's room depends on itself and what stands above it, never on its state or what comes
+   later (timelineLayout.int.test.ts streams a conversation to check it).
+   The gap above an item (--vc-row-gap): 12 px, 24 px where a turn or a day starts, 2 px inside a run of progress replies, turn folds or session
+   messages. Above a reply (--vc-reply-gap) and a running turn's calls line (--vc-calls-gap) it adds to the room of the meta line before it, which a
+   touch screen does not keep (operator decision 2026-12-22); the paddings that go with them derive from these two. */
+.timeline { list-style: none; margin-top: 0; margin-bottom: 0; --vc-reply-gap: calc(var(--vc-space) * 1.5); --vc-calls-gap: 0px;
+  @media (hover: none), (pointer: coarse) { --vc-reply-gap: calc(var(--vc-space) * 2); --vc-calls-gap: calc(var(--vc-space) * 1.5); }
   & > li { --vc-row-gap: var(--vc-gap-section); position: relative; padding-top: var(--vc-row-gap); list-style: none;
-    &.reply { --vc-row-gap: calc(var(--vc-space) * 1.5);
-      @media (hover: none), (pointer: coarse) { --vc-row-gap: calc(var(--vc-space) * 2); }
-    }
+    &.reply { --vc-row-gap: var(--vc-reply-gap); }
     /* No meta line stands between a turn's line and its final reply, so 12 px do. The turn's line has the rest of them: were the reply's own
        padding to change as its turn ends, the browser would not keep the reader's place. */
-    &.turn:has(+ .reply:not(.aside)) { padding-bottom: calc(var(--vc-space) * 1.5);
-      @media (hover: none), (pointer: coarse) { padding-bottom: var(--vc-space); }
-    }
+    &.turn:has(+ .reply:not(.aside)) { padding-bottom: calc(var(--vc-gap-section) - var(--vc-reply-gap)); }
     &:is(.message, .day, .continued) { --vc-row-gap: var(--vc-gap-turn); }
-    /* A running turn's calls line: under its update's Copy and time, or 6 px under its text on a touch screen, and 10 px before the next text. */
-    &:not(.message) + .live-calls { --vc-row-gap: 0px;
-      @media (hover: none), (pointer: coarse) { --vc-row-gap: calc(var(--vc-space) * 1.5); }
-    }
+    /* A running turn's calls line: close under its update, and 10 px before the next text. */
+    &:not(.message) + .live-calls { --vc-row-gap: var(--vc-calls-gap); }
     &.live-calls + .working { --vc-row-gap: calc(var(--vc-space) * 2); }
-    &.live-calls { padding-bottom: var(--vc-space);
-      @media (hover: none), (pointer: coarse) { padding-bottom: calc(var(--vc-space) * 0.5); }
-    }
+    &.live-calls { padding-bottom: calc(var(--vc-space) * 2.5 - var(--vc-reply-gap)); }
     &.message + .message { --vc-row-gap: var(--vc-gap-stack); }
     &:is(.aside, .from-session, .turn, .stage-line) + :is(.aside, .from-session, .turn, .stage-line) { --vc-row-gap: var(--vc-gap-tight); }
     &:first-child { --vc-row-gap: 0px; }
@@ -118,10 +113,7 @@
     & > .note-whole { display: inline; }
   }
   & > .note-document[open] .note-text > .note-closed { display: inline; color: var(--vc-foreground); }
-  & .note-body { margin: var(--vc-gap-tight) 0 var(--vc-space); color: var(--vc-foreground);
-    & > :first-child { margin-top: 0; }
-    & > :last-child { margin-bottom: 0; }
-  }
+  & .note-body { margin: var(--vc-gap-tight) 0 var(--vc-space); color: var(--vc-foreground); }
 }
 /* Work between agents, a message from another session or a note that this one started, messaged or stopped one (timeline.tsx AgentLine): one
    line, its direction's icon at the column's left edge, what happened in the text's color, then muted its
@@ -149,8 +141,6 @@
   & .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; }
   /* Opened: the whole text under the name, then Copy, Open <session> and the time at the right. */
   & .from-body { margin: var(--vc-gap-tight) 0 var(--vc-space) calc(var(--vc-icon) + var(--vc-gap-icon)); color: var(--vc-foreground); }
-  & .from-text > :first-child { margin-top: 0; }
-  & .from-text > :last-child { margin-bottom: 0; }
   & .from-actions { display: flex; align-items: center; gap: calc(var(--vc-space) * 3); margin-top: var(--vc-space); color: var(--vc-muted); font-size: var(--vc-em-meta);
     & > :is(.stamp, .hover-time) { margin-left: auto; }
     /* A long session name wraps, so the time stays in the column. */
@@ -167,7 +157,7 @@
   & .codicon { color: var(--vc-progress); font-size: var(--vc-icon-large); }
 }
 /* The details after a folded reply's primary response draw in one box, opened or not, which only its height and mask tell apart, so opening a
-   reply moves none of its lines. The box holds its details' margins and its first block has none, so the fade starts on text. The page measures
+   reply moves none of its lines. Its first block has no margin (markdown.css), so the fade starts on text. The page measures
    the lines drawn (replyFade.ts) and sets where the first two end (--vc-fade-solid); 2lh holds until then. */
 .reply-more { display: flow-root; }
 /* Show less: a link, after Copy on an opened reply's meta line. On a folded reply the same button is Show more, off screen until the keyboard
@@ -177,8 +167,6 @@
   @media (hover: hover) { &:hover { text-decoration: underline; } }
   &[aria-expanded="false"]:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-.reply-more-text > .reply-details:first-child > :first-child { margin-top: 0; }
-.reply-more-text > .reply-details:last-child > :last-child { margin-bottom: 0; }
 /* The fade keeps the first two lines whole (--vc-fade-solid) and fades over the next three on an ease-out curve: the opacity drops fast at
    the start of the faded part, then holds a low tail that fades slowly through all three lines, so the faded lines are clearly dimmer than the
    text above them yet still show that more follows. The stops are measured from the end of the solid lines. A mask reads only its colors'

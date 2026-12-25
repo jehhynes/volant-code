@@ -21,17 +21,18 @@ export function hasDetails(opening: string, primary: string): boolean {
 
 /**
  * A reply's body: only the primary response while folded (focused mode), else the primary response and then the details. A reply that does not
- * start with its primary response shows whole, so no text shows twice.
+ * start with its primary response, or that has none (null), as one still being written, shows whole as its primary response, so no text shows twice
+ * and none moves once its primary response is known.
  */
-export function ReplyBody({ opening, primary, folded, markdown }: { opening: string; primary: string; folded: boolean; markdown: MarkdownPart }) {
-  if (folded) {
+export function ReplyBody({ opening, primary, folded, markdown }: { opening: string; primary: string | null; folded: boolean; markdown: MarkdownPart }) {
+  if (folded && primary !== null) {
     return <div class="reply-primary">{markdown(primary)}</div>;
   }
 
-  const details = detailsOf(opening, primary);
+  const details = primary === null ? null : detailsOf(opening, primary);
 
-  if (details === null) {
-    return <>{markdown(opening)}</>;
+  if (primary === null || details === null) {
+    return <div class="reply-primary">{markdown(opening)}</div>;
   }
 
   return (

@@ -261,7 +261,7 @@ describe('drawing', () => {
     host.innerHTML = html(timelineOf(pageState(items), view));
     expect(kinds('r1')).toEqual(['primary:Fixed it.', 'div']);
     expect(kinds('r2')).toEqual(['primary:Same.']);
-    expect(host.querySelector('li[data-id="r3"] .reply-primary')).toBeNull();
+    expect(kinds('r3')).toEqual(['primary:Plain.']);
 
     view.open.add('more:r1');
     host.innerHTML = html(timelineOf(pageState(items), view));
@@ -328,7 +328,7 @@ describe('drawing', () => {
     expect(['aria-hidden', 'inert'].filter((name) => opened.firstElementChild!.hasAttribute(name))).toEqual([]);
     expect(opened.firstElementChild!.className).toBe('reply-more-text');
     // A reply that does not start with its primary response, as an older reply's passage, shows as written once opened.
-    expect(shape('r2')).toEqual(['', '', '']);
+    expect(shape('r2')).toEqual(['reply-primary']);
     expect(host.querySelector('li[data-id="r2"] > .body')!.textContent!.match(/Fixed it\./g)).toHaveLength(1);
     host.innerHTML = html(timelineOf({ ...pageState(items), focusMode: false }, timelineUi()));
     expect(shape('r1')).toEqual(['reply-primary', 'reply-details']);
@@ -369,9 +369,9 @@ describe('drawing', () => {
     const kept = timelineUi();
 
     draw([around], kept);
-    expect(shape('r4')).toEqual(['', '', '']);
+    expect(shape('r4')).toEqual(['reply-primary']);
     draw([around, reply('r5', 5, { opening: 'Next.' })], kept);
-    expect(shape('r4')).toEqual(['', '', '']);
+    expect(shape('r4')).toEqual(['reply-primary']);
     expect(host.querySelector('li[data-id="r4"]')!.classList.contains('folded')).toBe(false);
   });
 

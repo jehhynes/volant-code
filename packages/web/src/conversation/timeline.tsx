@@ -27,7 +27,7 @@ import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble
 import { ArtifactFileIcon } from '../files/artifactIcon.js';
 import { awaitingReply, callsOnly, counted, fromSession, inTurn, shownSpans, timeline, turnRows, withFinalReplies, workedFor, type Entry, type TurnFold } from './timelineModel.js';
 import type { ToolCallsRead } from './toolCalls.js';
-import { renderReply } from '../markdown/markdown.js';
+import { renderReply, settled } from '../markdown/markdown.js';
 import { SentFiles, sentFiles } from './attachments.js';
 import { placeName, replyPicture } from '../files/localLinks.js';
 import type { ReplyPlace } from '../files/localLinks.js';
@@ -488,9 +488,10 @@ interface ReplyCard {
  * What a reply draws: open, the folds opened (read in full, and added to for the newest reply), with olds naming those of this
  * reply, so a fold opened or closed draws it again. `child`: a child session's reply, which asks its parent and has no question markup, so its
  * text draws as written. `muted`: an update in its turn's fold; one in place looks as a reply, so nothing changes while a turn runs.
+ * `growing`: the last reply of a running turn, whose text may go on (`settled`).
  * `inFold`: in its turn's fold, where its time shows only with message times on, and Copy with it, so no room is kept between it and its calls line.
  */
-type ReplyProps = ReplyCard & { item: ReplyView; open: ReadonlySet<string>; stamped: boolean; focusMode: boolean; latest: boolean; muted: boolean; inFold: boolean; place: ReplyPlace | null; child: boolean };
+type ReplyProps = ReplyCard & { item: ReplyView; open: ReadonlySet<string>; stamped: boolean; focusMode: boolean; latest: boolean; growing: boolean; muted: boolean; inFold: boolean; place: ReplyPlace | null; child: boolean };
 
 /**
  * A reply's Markdown, its pictures thumbnails read as its links open files (`replyPicture`) for the reply `id`; with no place, before the page
@@ -500,7 +501,7 @@ function replyMarkdown(text: string, place: ReplyPlace | null, id: string) {
   return place === null ? renderReply(text) : renderReply(text, `${keyText(place.key)}\n${placeName(place)}\n${id}`, (src) => replyPicture(place, src, id));
 }
 
-function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, inFold, place, child, ...asked }: ReplyProps) {
+function Reply({ item, open: opened, stamped: shown, focusMode, latest, growing, muted, inFold, place, child, ...asked }: ReplyProps) {
   const actions = TimelineActionsContext.use();
   const reply = useRef<HTMLLIElement>(null);
   // Show less pressed: once folded, the reply's top comes back into view if it was scrolled above it. The scroll event goes at once, as the
@@ -531,7 +532,7 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, i
   const tagged = !child && hasTag(item.opening);
   const ids = (text: string): string => (child ? text : replyText(text, tagged || card !== null, tagged));
   const passage = item.kind === 'reply' && item.primaryResponse !== null && item.primaryResponse.trim() !== '' ? ids(item.primaryResponse) : null;
-  const opening = ids(item.opening);
+  const opening = ids(growing ? settled(item.opening) : item.opening);
   // A reply that does not start with its primary response, as an older reply's [speak] passage can, shows whole and never folds, so no text
   // shows twice.
   const folded = passage !== null && detailsOf(opening, passage) !== null && hasDetails(opening, passage);
@@ -574,7 +575,7 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, i
   return (
     <li ref={reply} class={`reply${muted ? ' aside' : ''}${item.unread ? ' unread' : ''}${expanded ? '' : ' folded'}`} data-unread={item.unread ? item.id : undefined} data-id={item.id} tabIndex={-1}>
       <MarkdownBody class="body" onClick={click}>
-        {passage === null ? part(false)(opening) : <ReplyBody opening={opening} primary={passage} folded={!expanded || trailing} markdown={part(false)} />}
+        <ReplyBody opening={opening} primary={passage} folded={!expanded || trailing} markdown={part(false)} />
         {!more ? null : expanded ? (
           <div class="reply-more">
             <div class="reply-more-text">
@@ -594,11 +595,11 @@ function Reply({ item, open: opened, stamped: shown, focusMode, latest, muted, i
       {/* The card ends the reply, so the meta line stands under both. */}
       {card}
       <MetaLine
-        marks={item.provisional || (inFold && !shown) ? [] : [<CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />]}
+        marks={inFold && !shown ? [] : [<CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />]}
         toggle={toggle}
         at={item.at}
         shown={shown}
-        hover={!item.provisional && !inFold}
+        hover={!inFold}
       />
     </li>
   );
@@ -866,6 +867,10 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   const passing = (item: ReplyView, at: number): boolean => item.provisional || (at > from && links.cards.has(`reply:${item.id}`));
   const newest = entries.reduce((found, entry, at) => (entry.type === 'reply' && entry.item.kind === 'reply' && !passing(entry.item, at) ? at : found), 0);
   const whole = new Set(entries.slice(newest).flatMap((entry) => (entry.type === 'reply' ? [entry.item.id] : [])));
+  // The last reply of the running turn, also after a message sent meanwhile; until the server names that turn, the last since the last message.
+  const growing = inTurn(state.session)
+    ? entries.reduce<string | null>((last, entry, at) => (running == null && entry.type === 'message' ? null : (running == null || at > from) && entry.type === 'reply' && entry.item.kind !== 'note' ? entry.item.id : last), null)
+    : null;
   const focusMode = state.focusMode;
   const child = state.session.parent !== undefined;
   // An update in a fold has its time as any reply's (`stamped`), as work between agents has.
@@ -878,7 +883,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
 
     const card = item.kind === 'reply' ? replyCard(`reply:${item.id}`, links, state, canAnswer) : NO_CARD;
 
-    return <KeptReply key={item.id} item={item} open={foldsOf(open, item)} stamped={shown} {...card} focusMode={focusMode} latest={whole.has(item.id)} muted={muted} inFold={inFold} place={place} child={child} />;
+    return <KeptReply key={item.id} item={item} open={foldsOf(open, item)} stamped={shown} {...card} focusMode={focusMode} latest={whole.has(item.id)} growing={item.id === growing} muted={muted} inFold={inFold} place={place} child={child} />;
   };
   // A row's divider: the first row shown, and each turn that starts on a later day than the turns before it, has one. The order is the
   // transcript's, not the items' times, so an item dated before the ones above it, such as one still queued from days ago, starts no divider

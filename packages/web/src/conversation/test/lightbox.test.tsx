@@ -482,7 +482,7 @@ describe("a reply's thumbnails and lightbox, as styled", () => {
   };
 
   it('lays a row of thumbnails side by side, wrapping, 8 px apart', () => {
-    expect(block('.reply .body p.pictures')).toContain('display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 2);');
+    expect(block('.body .pictures')).toContain('display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 2);');
   });
 
   // The tile's size and how a picture sizes in it are measured in a real browser (pictureSize.int.test.ts).

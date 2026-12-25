@@ -355,4 +355,21 @@ describe('Focus mode and the folds the operator toggled', () => {
     expect(folds()).toEqual(['turn:m1 closed', 'turn:m2 open', 'turn:m3 closed']);
     page.abort();
   });
+
+  it("holds back an unclear end of a running turn's last reply only, also once it is read from the transcript, and shows it whole when the turn ends", () => {
+    const text = (state: 'running' | 'idle', provisional: boolean) =>
+      drawn({ session: session({ state }), items: [message('m1', 1), reply('a', 2, { opening: 'First:\n1.' }), reply('b', 3, { opening: 'Last:\n1.', provisional })] }).host;
+    const seen = (host: HTMLElement) => ['a', 'b'].map((id) => host.querySelector(`li[data-id="${id}"] .body`)!.textContent!.trim());
+
+    for (const provisional of [true, false]) expect(seen(text('running', provisional))).toEqual(['First:\n1.', 'Last:']);
+    expect(seen(text('idle', false))).toEqual(['First:\n1.', 'Last:\n1.']);
+    // A message sent meanwhile leaves it the running turn's last reply.
+    const joined = drawn({ session: session({ state: 'running' }), items: [message('m1', 1), reply('b', 2, { opening: 'Last:\n1.' }), message('m2', 3)], chapters: [turnView('m1', [], { finished: false, live: 0 }), turnView('m2', [], { finished: false, live: 0 })] }).host;
+
+    expect(joined.querySelector('li[data-id="b"] .body')!.textContent!.trim()).toBe('Last:');
+    // A turn just started leaves the final reply of the one before it whole.
+    const next = drawn({ session: session({ state: 'running' }), items: [message('m1', 1), reply('a', 2, { opening: 'First:\n1.' }), message('m2', 3)] }).host;
+
+    expect(next.querySelector('li[data-id="a"] .body')!.textContent!.trim()).toBe('First:\n1.');
+  });
 });

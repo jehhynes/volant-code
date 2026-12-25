@@ -4,7 +4,7 @@ import MarkdownIt from 'markdown-it';
 import { PAGE_ASSETS } from '@volant/web';
 import { describe, expect, it, vi } from 'vitest';
 import { KEPT_LONGEST } from '../lru.js';
-import { Markup, renderCardText as cardMarkup, renderInline as inlineMarkup, renderMarkdown as markdownMarkup, renderReply, slug } from '../markdown.js';
+import { Markup, renderCardText as cardMarkup, renderInline as inlineMarkup, renderMarkdown as markdownMarkup, renderReply, settled, slug } from '../markdown.js';
 import { stylesheet } from '../../test/css.js';
 
 /** The renderers' HTML, to compare as text. */
@@ -37,9 +37,11 @@ describe('GitHub-flavored Markdown', () => {
   });
 
   it("styles only the renderer's own disclosures, not the page's folds, and gives an alert's title its own spacing over a document's paragraphs", () => {
-    expect(rule('.body details:not(.fold)')).toContain('margin: 0.5em 0;');
+    expect(rule('.body details:where(:not(.fold))')).toContain('margin: 0.5em 0;');
     expect(css).not.toMatch(/\n\.body details \{/);
-    expect(rule('.body blockquote.markdown-alert > .markdown-alert-title')).toContain('margin: 0 0 4px;');
+    // A document's quotes leave an alert its own border and margins.
+    expect(rule('.body.md-doc blockquote:not(.markdown-alert)')).toContain('border-left: 3px solid');
+    expect(rule('.body .markdown-alert > .markdown-alert-title')).toContain('margin: 0 0 4px;');
   });
 
   it('draws root bullets as discs, then circles, then squares, in every Markdown surface, whatever list it sits in', () => {
@@ -530,5 +532,12 @@ describe('renderReply', () => {
       ['b', 'picture', 'button'],
       ['c', null, null],
     ]);
+  });
+});
+
+describe('text still being written', () => {
+  it('holds back an end whose block is not known yet, and nothing in a code block', () => {
+    for (const end of ['-', '- ', '  *', '1.', '##', '``', '| a | b |', '| a | b |\n', '| a | b |\n| --']) expect(settled(`Text:\n${end}`), end).toBe('Text:');
+    for (const text of ['', 'Text:', 'Text:\n- a', 'Text:\n42', '| a |\n| - |\n', '| a |\n| - |\n| 1', '```sh\n-', '```\n| a', 'Text\n\n']) expect(settled(text), text).toBe(text);
   });
 });

@@ -289,6 +289,78 @@ describe('the conversation column', () => {
     }
   }, 60_000);
 
+  it.each([['a desktop', 1000, false], ['a phone', 390, true]] as const)('keeps every line drawn in its place as replies and tool calls stream on %s', async (_, width, mobile) => {
+    const page = await open(width, 900, '?end=working&calm=1', mobile);
+    const at = Date.now() + 1000;
+    const item = (id: string, ord: number, text: string, extra: Record<string, unknown> = {}) => ['reply', { reply: { type: 'reply', id, sessionId: 's', at: at + ord, ord: 900 + ord, provisional: false, kind: 'reply', answers: null, opening: text, withdrawn: false, unread: false, primaryResponse: null, ...extra } }];
+    const turn = (...counts: number[]) => ['turn-chapters', { sessionId: 's', turns: [{ id: 'n1', messageId: 'n1', chapters: counts.map((count, index) => ({ id: `chapter:w${index + 1}`, marker: { kind: 'update', replyId: `w${index + 1}` }, count, from: at + index, to: at + index })), totals: { updates: counts.length, calls: 0, from: at, to: at + 1 }, finished: false, finalReplyId: null, live: counts.length }] }];
+    // Each block Markdown draws, each following text whose start could be read as another block: a list's `-` under a paragraph, a blank line
+    // between items, a table's first row, and code that only looks like one.
+    const text = 'What **I** know:\n- the writer\n- the date\n\n- the zone\n\nCallers:\n1. export\n2. audit\n\n| Caller | Zone |\n| --- | --- |\n| invoice | UTC |\n\n> A quote.\n\n```sh\n-\n| a\n```\n\n## Next\n\nLast.';
+    const first = 'First text, long enough to wrap. '.repeat(8);
+    const whole = `${text}\n\nMore:\n- one`;
+    const grown = (from: string, to: string, extra: Record<string, unknown>) => Array.from({ length: to.length - from.length }, (_, index) => item('w3', 3, to.slice(0, from.length + index + 1), extra));
+    const steps = [
+      ['message', { message: { type: 'message', id: 'n1', sessionId: 's', workItemId: 1, at, ord: 900, provisional: false, withdrawn: false, origin: 'typed', text: 'Go', delivery: 'sent', error: null } }],
+      turn(),
+      // The next reply starts before the one above it is read from the transcript, as does the calls line's count.
+      item('w1', 1, first, { provisional: true }),
+      turn(2),
+      item('w2', 2, 'Second text.', { provisional: true }),
+      item('w1', 1, first, { kind: 'aside' }),
+      turn(13),
+      item('w3', 3, 'W', { provisional: true }),
+      item('w2', 2, 'Second text.', { kind: 'aside' }),
+      ...grown('W', text, { provisional: true }),
+      // Read from the transcript with its primary response, a reply still grows by its later blocks, its details.
+      ...grown(text, whole, { primaryResponse: text }),
+    ];
+    const moved = await page.evaluate(async (steps) => {
+      const seen = () => {
+        const top = document.querySelector('.timeline')!.getBoundingClientRect().top;
+        const lines = new Map<string, number[]>();
+
+        for (const row of document.querySelectorAll<HTMLElement>('.timeline > li:not(.working)')) {
+          const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            const range = document.createRange();
+
+            range.selectNodeContents(node);
+            // The line under a reply goes down as the reply grows.
+            const boxes = node.textContent!.trim() === '' || node.parentElement!.closest('.meta') !== null || !node.parentElement!.checkVisibility() ? [] : [...range.getClientRects()];
+
+            if (boxes.length > 0) lines.set(`${row.dataset['id']} ${node.textContent!.trim().slice(0, 12)}`, boxes.map((box) => box.top - top));
+          }
+        }
+        return lines;
+      };
+      const found: string[] = [];
+      let before = seen();
+
+      for (const [type, event] of steps) {
+        (window as unknown as { emit(type: unknown, event: unknown): void }).emit(type, event);
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const now = seen();
+
+        // Text may change where it is, as a count or a `**` that turns bold does; each line drawn stays where it was.
+        const stays = (top: number, is: number | undefined) => is !== undefined && Math.abs(is - top) <= 0.3;
+
+        for (const [line, was] of before) {
+          const is = now.get(line);
+
+          if (is === undefined ? ![...now.values()].some(([top]) => stays(was[0]!, top)) : was.some((top, index) => !stays(top, is[index]))) found.push(`${line}: ${was.join()} to ${is?.join()} at ${JSON.stringify(event).slice(0, 1200)}`);
+        }
+        before = now;
+      }
+      return { found, lines: [...before.keys()].filter((line) => line.startsWith('w3')).map((line) => line.slice(3)) };
+    }, steps);
+
+    expect(moved.found).toEqual([]);
+    expect(moved.lines).toEqual(['What', 'I', 'know:', 'the writer', 'the date', 'the zone', 'Callers:', 'export', 'audit', 'Caller', 'Zone', 'invoice', 'UTC', 'A quote.', '-\n| a', 'Next', 'Last.', 'More:', 'one']);
+    await page.context().close();
+  }, 60_000);
+
   it('shows a meta line\'s time, Copy and marks together: on hover or focus without message details, always with them or under a held or unconfirmed message', async () => {
     // Each item's meta line, the time on a session message's folded line, as what of them is seen: time, Copy, Dictated, delivery mark.
     const lines = (page: Page) => page.evaluate(() => {
@@ -344,7 +416,7 @@ describe('the conversation column', () => {
 
     for (const one of await lines(phoneDetailed)) expect(one, one).toMatch(/^[^:]+: time true(, (copy false|\S+ true))*$/);
     for (const one of [page, detailed, phone, phoneDetailed]) await one.context().close();
-  });
+  }, 30_000);
 
   for (const [name, width, height, mobile] of [['a desktop', 1280, 1900, false], ['a phone', 390, 2400, true]] as const) {
     it(`keeps a fold the operator opens or closes where it was in a conversation at its end, on ${name}, and follows the end again once scrolled there`, async () => {

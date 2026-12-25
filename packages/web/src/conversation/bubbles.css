@@ -20,9 +20,8 @@
 .reply-details { font-size: calc(var(--vc-details-scale) / var(--vc-reply-scale) * 1em); }
 
 /* A reply's primary response and its details are set apart by their sizes alone, with the paragraph spacing between them that the rest of the
-   reply has; only the reply's own first and last lines lose their margin. */
-.reply .body > :first-child > :first-child { margin-top: 0; }
-.reply .body > :last-child > :last-child { margin-bottom: 0; }
+   reply has, whether the details fold or not. */
+.reply-primary + * { margin-top: var(--vc-paragraph-gap); }
 
 /* What the operator said is on one surface: the tint, with a card's corners, as wide as its text (timeline.css .message .box), an answer
    message and the reference above a typed answer included.
