@@ -67,22 +67,22 @@
 }
 .qc-recommended { color: var(--vc-muted); font-size: var(--vc-em-secondary); }
 .qc-desc { flex-basis: 100%; color: var(--vc-muted); font-size: var(--vc-em-secondary); line-height: 1.45; overflow-wrap: anywhere; }
-/* The Comment field grows with its text (GrowingText), so it has no resize handle; past its max-height it scrolls as a textarea does by default.
-   Its scrollbar's gutter is kept while it does not scroll, so its text wraps at one width, as the copy under its live words does. It hands a scroll it does not take to the conversation, unlike the page's other fields (shell.css). */
-.qc-comment { display: block; box-sizing: border-box; width: 100%; padding: var(--vc-field-padding-y) var(--vc-field-padding-x); border: 1px solid var(--qc-border); border-radius: var(--vc-radius-control); outline: none; background: var(--vc-input); color: var(--vc-foreground); font: inherit; resize: none; overscroll-behavior: auto; scrollbar-gutter: stable;
-  &:focus { border-color: var(--qc-accent); }
+/* The Comment field: a frame round the text box, which grows and scrolls as the composer's does (LiveBox, composer.css). It hands a scroll it does
+   not take to the conversation, unlike the page's other fields (shell.css). */
+.qc-comment-box { box-sizing: border-box; border: 1px solid var(--qc-border); border-radius: var(--vc-radius-control); background: var(--vc-input);
+  &:focus-within { border-color: var(--qc-accent); }
+}
+.qc-comment, .qc-comment-box > .live-mirror { padding: var(--vc-field-padding-y) var(--vc-field-padding-x); }
+.qc-comment { display: block; box-sizing: border-box; width: 100%; border: none; outline: none; background: transparent; color: var(--vc-foreground); font: inherit; resize: none; overscroll-behavior: auto;
   &::placeholder { color: var(--vc-placeholder); }
 }
 /* The Comment field's mic (CommentField), at its bottom right as the composer's sits in its box, a compact button that grows to the touch
-   target on a touch screen, left of the field's scrollbar gutter (`--qc-gutter`, which CommentField measures), so its ring never covers the
-   scrollbar; the field keeps clear of it on the right and is tall enough to hold it. Its live words lie over the field, laid out as its text
-   is, with the same gutter. */
-.qc-comment-field { --qc-mic: max(var(--vc-control-height-compact), var(--vc-target, 0px)); --qc-comment-pad: max(var(--vc-field-padding-y), calc((var(--qc-mic) + var(--vc-space) * 2 - 1lh) / 2 - 1px)); position: relative;
-  & .mic { position: absolute; right: calc(var(--vc-space) + var(--qc-gutter, 0px)); bottom: var(--vc-space); width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); }
-  & .live-mirror { padding: var(--qc-comment-pad) calc(var(--qc-mic) + var(--vc-space) * 2) var(--qc-comment-pad) var(--vc-field-padding-x); border: 1px solid transparent; scrollbar-gutter: stable; }
-  &.live-showing .qc-comment::placeholder { color: transparent; }
+   target on a touch screen, further in than the frame by the scrollbar's width (shell.css), so its ring never covers the scrollbar; the text
+   keeps clear of it on the right and the field is tall enough to hold it. */
+.qc-comment-field { --qc-scrollbar: 8px; --qc-mic: max(var(--vc-control-height-compact), var(--vc-target, 0px)); --qc-comment-pad: max(var(--vc-field-padding-y), calc((var(--qc-mic) + var(--vc-space) * 2 - 1lh) / 2 - 1px)); position: relative;
+  & .mic { position: absolute; right: calc(var(--vc-space) + var(--qc-scrollbar)); bottom: var(--vc-space); width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); }
 }
-.qc-with-mic .qc-comment { min-height: calc(var(--qc-mic) + var(--vc-space) * 2); padding-block: var(--qc-comment-pad); padding-right: calc(var(--qc-mic) + var(--vc-space) * 2); }
+.qc-with-mic :is(.qc-comment, .live-mirror) { min-height: calc(var(--qc-mic) + var(--vc-space) * 2 - 2px); padding-block: var(--qc-comment-pad); padding-right: calc(var(--qc-mic) + var(--vc-space) * 2 + var(--qc-scrollbar)); }
 .qc-later, .qc-note { margin: 0; color: var(--vc-muted); font-size: var(--vc-em-meta); }
 .qc-footer { display: flex; align-items: center; gap: var(--vc-gap-stack); }
 .qc-error { flex: 1; min-width: 0; color: var(--vc-error); font-size: var(--vc-em-secondary); overflow-wrap: anywhere;

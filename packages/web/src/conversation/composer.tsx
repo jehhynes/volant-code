@@ -18,19 +18,10 @@ import { QuestionsChip } from './cardLinks.js';
 import type { DraftKind } from './drafts.js';
 import type { DraftCancel } from './kindDrafts.js';
 import type { NewDraft } from './newDraft.js';
-import { LiveWords, MicButton, useLiveWords } from './voiceControls.js';
+import { LiveBox, MicButton } from './voiceControls.js';
 import { Note } from './note.js';
 import { PlaceChip } from './placeChip.js';
 import type { PlaceView } from './placeChip.js';
-
-const COMPOSER_MAX_PX = 200;
-
-/** The composer box's tallest: 200 px, or a third of the visible height, the keyboard's room left out where the browser reports it (V5). */
-export function composerMax(view: { innerHeight: number; visualViewport?: { height: number } | null }): number {
-  const height = view.visualViewport?.height ?? view.innerHeight;
-
-  return height > 0 ? Math.min(COMPOSER_MAX_PX, Math.round(height / 3)) : COMPOSER_MAX_PX;
-}
 
 /** What the composer's list shows: files and folders after `@`, or the session's slash commands after `/`. */
 export type ComposerMenu = { readonly kind: 'files'; readonly items: ReadonlyArray<{ readonly path: string; readonly dir: boolean }> } | { readonly kind: 'commands'; readonly items: ReadonlyArray<{ readonly name: string; readonly description: string }> };
@@ -149,27 +140,14 @@ function Menu({ list, active }: { list: ComposerMenu; active: number }) {
   );
 }
 
-/** Sizes the box to its text, up to `composerMax`. */
-function size(box: HTMLTextAreaElement): void {
-  box.style.height = 'auto';
-  box.style.height = `${Math.min(box.scrollHeight, composerMax(window))}px`;
-}
-
-/**
- * The box: the text, and dictated words that may still change dimmed right after it, on its line, from a copy of the text laid out under the box.
- * It grows with its text at every draw, and new live words scroll into view at its end.
- */
+/** The box: the text, and dictated words that may still change after it (`LiveBox`). */
 function Box({ view }: { view: ComposerView }) {
   const actions = ComposerActionsContext.use();
-  const mirror = useRef<HTMLDivElement>(null);
   const options = view.menu !== null && view.menu.list.items.length > 0;
   const sending = useReadDelay(view.sending !== null, null, WORKING_MS) && view.sending === true;
 
-  useLiveWords(view.box, mirror, view.live, size);
-
   return (
-    <div class="composer-input">
-      <LiveWords text={view.text} live={view.live} mirror={mirror} />
+    <LiveBox class="composer-input" text={view.text} live={view.live}>
       {/* The box names the list it completes from and its active option, as a combobox does; a textarea may not take that role. */}
       <textarea
         ref={view.box}
@@ -186,9 +164,8 @@ function Box({ view }: { view: ComposerView }) {
         onInput={(event) => actions.input(event.currentTarget)}
         onKeyDown={(event) => actions.key(event, event.currentTarget)}
         onPaste={(event) => actions.paste(event)}
-        onScroll={(event) => void (mirror.current!.scrollTop = event.currentTarget.scrollTop)}
       ></textarea>
-    </div>
+    </LiveBox>
   );
 }
 

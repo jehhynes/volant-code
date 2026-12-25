@@ -105,23 +105,33 @@
   }
 }
 .composer {
-  & textarea { position: relative; display: block; width: 100%; box-sizing: border-box; min-height: calc(1.5em + 2 * var(--vc-card-padding-y)); max-height: 200px; resize: none; border: none; outline: none; background: transparent; color: inherit; font: inherit; line-height: 1.5; padding: var(--vc-card-padding-y) var(--vc-card-padding-x); scrollbar-gutter: stable; overflow-wrap: break-word;
+  & textarea { position: relative; display: block; width: 100%; box-sizing: border-box; min-height: calc(1.5em + 2 * var(--vc-card-padding-y)); resize: none; border: none; outline: none; background: transparent; color: inherit; font: inherit; line-height: 1.5; padding: var(--vc-card-padding-y) var(--vc-card-padding-x); overflow-wrap: break-word;
     /* The placeholder stays on one line, cut with an ellipsis on a narrow screen, rather than wrapping under itself. */
     &::placeholder { color: var(--vc-placeholder); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   }
-  & .live-mirror { padding: var(--vc-card-padding-y) var(--vc-card-padding-x); scrollbar-gutter: stable; line-height: 1.5; }
+  & .live-mirror { padding: var(--vc-card-padding-y) var(--vc-card-padding-x); line-height: 1.5; }
 }
-/* Live words sit dimmed right after the text (voiceControls.tsx LiveWords): a copy of the text, laid out as the text area lays it out, lies under
-   the composer's transparent text area, or over a question card's Comment field, with the live words after it, so they continue the text's line
-   and settle in place. Each box gives the copy its own padding and border. */
-.live-mirror { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; font: inherit; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
+/* A text box that takes dictation (voiceControls.tsx LiveBox) grows with its text up to 200 px, or a third of the height the on-screen keyboard
+   leaves (showMessage.ts), then scrolls. While live words show, a copy of the text with them after it lies over the box in the same grid cell,
+   so the taller sets the height, and the element scrolls both; the copy takes the box's padding. The scrollbar's gutter is always kept, so the
+   text wraps at one width. */
+.live-box { --live-most: min(200px, (100dvh - var(--vc-keyboard, 0px) - var(--vc-viewport-top, 0px)) / 3); position: relative; display: grid;
+  & > textarea { field-sizing: content; max-height: var(--live-most); scrollbar-gutter: stable; }
+  &.live-showing { max-height: var(--live-most); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; scrollbar-gutter: stable;
+    & > * { grid-area: 1 / 1; }
+    & > textarea { max-height: none; overflow: hidden; scrollbar-gutter: auto;
+      &::placeholder { color: transparent; }
+    }
+  }
+}
+.live-mirror { box-sizing: border-box; min-width: 0; font: inherit; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none;
+  .live-box:not(.live-showing) > & { position: absolute; }
+}
 .mirror-text { color: transparent; }
 .live-words { color: var(--vc-muted); font-style: italic;
   &[hidden] { display: none; }
   &::before { content: attr(data-lead); }
 }
-.composer-input { position: relative; }
-.live-showing .composer textarea::placeholder { color: transparent; }
 .composer-controls { display: flex; flex: 1 1 auto; align-items: center; gap: var(--vc-gap-tight); max-width: 100%; min-width: 0; }
 /* The paper clip stays left; the model chip and any chips after it sit by the mic and Send. */
 .composer-controls > :is(.mp-anchor, .mp-chip-field) { margin-inline-start: auto; }

@@ -175,6 +175,7 @@ The web UI's styles take every size and color from `--vc-*` custom properties in
 - Not derived: layout widths, breakpoints, one-off geometry (a sash, a dot), the terminal's colors (consoleColors.ts reads literal `light-dark()` pairs) and the console's font size (xterm takes a number).
 - A variable that TypeScript reads as a number is registered with `@property` as a `<length>`, so `getComputedStyle` returns pixels rather than an unevaluated `calc()`.
 - No rule looks with `:has()` on `body` for something that comes and goes deep in the page: with it, Chromium restyles the whole page at each piece of a streaming reply. Script marks the body instead, as `useMenuMark` ([menu.tsx](../packages/web/src/shell/menu.tsx)) does while a menu is open; timelineLayout.int.test.ts checks it.
+- **Browsers:** the stylesheets use what current Chrome, Edge, Firefox (from 152) and Safari (from 26.2) support, such as `field-sizing` for the text boxes that grow, with no script fallback for older ones (operator decision 2026-12-25).
 
 ## Scrolling
 

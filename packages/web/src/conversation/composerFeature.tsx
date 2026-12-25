@@ -660,7 +660,6 @@ export function composerFeature(
 
     host.hidden = session.scope() === null && covered() === null;
     host.classList.toggle('sending', spec !== null && kinds.frozen());
-    host.classList.toggle('live-showing', live !== '');
     mount(
       host,
       <Composer
@@ -1603,8 +1602,6 @@ export function composerFeature(
     },
     signal,
   );
-  // The keyboard opening or the phone turning changes the box's tallest.
-  (typeof visualViewport === 'object' && visualViewport !== null ? visualViewport : window).addEventListener('resize', () => draw(), { signal });
   // Dictation stops, with why, when the page is hidden, as when you switch apps.
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.finish(HIDDEN_STOP), { signal });
   // A press in a website's frame, an artifact's frame or another window sends the page no pointerdown, only its window's blur, so the list

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import type { PageAction, PageForm } from '@volant/shared/routes/workItemActionRoutes';
-import { grow } from '../grow.js';
 import { renderDialog } from '../dialog.js';
 import { formDialog, formSent } from '../dialogModel.js';
 import { customizeAction, customizeForm, mainText, pageForm, pinForm, ROCKET, snoozeForm } from '../../test/pageFixtures.js';
@@ -102,11 +101,10 @@ describe('the dialogs over the page', () => {
     }
   });
 
-  it("gives the comment form a three-row text box named by its question, its Ctrl+Enter note and no X", () => {
+  it("gives the comment form a text box named by its question, its Ctrl+Enter note and no X", () => {
     const form = pageForm('Add a comment', 'Add comment', { detail: 'Shown in History.', fields: [mainText()] });
 
     draw(renderDialog(formDialog('item:1', { id: 'comment', label: 'Add comment…', icon: 'comment', group: 'notes', form }, form, 0), false, { current: () => ({ dialog: null, acting: false }), cancel: () => {}, go: () => {}, enter: () => {}, pick: () => {} }));
-    expect(host.querySelector('textarea.dialog-input')?.getAttribute('rows')).toBe('3');
     expect(host.querySelector('textarea.dialog-input')?.getAttribute('aria-label')).toBe('Add a comment');
     expect(texts('.dialog-note')).toEqual(['Ctrl+Enter to add comment.']);
     expect(host.querySelector('.dialog-close')).toBeNull();
@@ -381,24 +379,6 @@ describe('the dialogs over the page', () => {
     expect(host.querySelector<HTMLInputElement>('input.icon-search-input')?.placeholder).toBe('Search 2 icons…');
     expect(fetch).toHaveBeenCalledTimes(2);
     unregister();
-  });
-
-  it('sizes a text box to its text and borders, and leaves one with no layout alone', () => {
-    const box = document.createElement('textarea');
-    let height = 0;
-
-    box.style.borderTop = '1px solid';
-    box.style.borderBottom = '2px solid';
-    Object.defineProperty(box, 'scrollHeight', { get: () => height });
-    document.body.append(box);
-    grow(box);
-    expect(box.style.height).toBe('');
-    height = 120;
-    grow(box);
-    expect(box.style.height).toBe('123px');
-    height = 40;
-    grow(box);
-    expect(box.style.height).toBe('43px');
   });
 
   it("closes the header's tool sheets with an X and keeps the forms' Cancel and the folder browser's Back", () => {

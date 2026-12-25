@@ -108,12 +108,14 @@ describe('dictation into a box as tall as it grows', () => {
       const { events } = window.FakeDictation.last!;
       const live = 'these words are still being heard and wrap onto more lines of the box '.repeat(5);
       const drawn = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+      /** What scrolls: the text box, or while live words show, the element round it. */
+      const scroller = (): HTMLElement => field.querySelector<HTMLElement>('.live-box.live-showing') ?? box;
       /** How far the text's end is below the view, in pixels. */
-      const gap = (): number => Math.round(box.scrollHeight - box.clientHeight - box.scrollTop);
+      const gap = (): number => Math.round(scroller().scrollHeight - scroller().clientHeight - scroller().scrollTop);
       /** Whether the last of the live words is drawn inside the box. */
       const liveShows = (): boolean => {
         const words = field.querySelector('.live-words')!.getBoundingClientRect();
-        const view = box.getBoundingClientRect();
+        const view = scroller().getBoundingClientRect();
 
         return words.height > 0 && words.bottom <= view.bottom + 1;
       };
@@ -137,6 +139,62 @@ describe('dictation into a box as tall as it grows', () => {
     }, host);
 
     expect(steps).toEqual({ scrolls: true, finished: 0, live: [0, true], redrawn: [0, true], last: 0 });
+    await page.context().close();
+  });
+
+  it.each([
+    ['the composer', BOXES.composer],
+    ['a question card', BOXES.card],
+  ])('grows %s with its text up to 200 px or a third of the window, keeps that height as live words come and settle, and shrinks again', async (_name, host) => {
+    for (const [height, most] of [[900, 200], [540, 180]] as const) {
+      const page = await open(1300, height);
+      const field = page.locator(`${host}:has(button.mic)`).first();
+      const box = field.locator('textarea');
+      // The card's box has a 1 px frame.
+      const tall = async (): Promise<number> => (await field.locator('.live-box').boundingBox())!.height;
+
+      await box.fill('one');
+      const one = await tall();
+
+      await box.fill('one\ntwo\nthree');
+      const three = await tall();
+
+      expect(three).toBeGreaterThan(one);
+      await box.fill('line\n'.repeat(40));
+      expect(Math.abs((await tall()) - most)).toBeLessThanOrEqual(2);
+      await box.press('End');
+      expect(await box.evaluate((element: HTMLTextAreaElement) => element.scrollHeight > element.clientHeight)).toBe(true);
+      await box.fill('one');
+      expect(await tall()).toBe(one);
+
+      // Live words alone make room for themselves, up to the same height, and give it back.
+      await dictate(page, host, 0);
+      await page.evaluate(() => window.FakeDictation.last!.events.interim('still being heard '.repeat(200)));
+      await expect.poll(tall).toBeGreaterThan(most - 3);
+      expect(await tall()).toBeLessThanOrEqual(most + 2);
+      await page.evaluate(() => window.FakeDictation.last!.events.interim(''));
+      await expect.poll(tall).toBe(one);
+      await page.context().close();
+    }
+  });
+
+  it.each([
+    ['the composer', BOXES.composer],
+    ['a question card', BOXES.card],
+  ])('keeps the last word still being heard in view in %s as the window narrows and shortens', async (_name, host) => {
+    const page = await open(1300, 900);
+    const box = page.locator(`${host}:has(button.mic)`).first().locator('.live-box');
+
+    await dictate(page, host, 0);
+    await page.evaluate(() => window.FakeDictation.last!.events.interim('still being heard '.repeat(200)));
+    const below = () => box.evaluate((element) => Math.round(element.scrollHeight - element.clientHeight - element.scrollTop));
+
+    await expect.poll(() => box.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+    for (const [width, height] of [[1000, 900], [1000, 540]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await expect.poll(below).toBeLessThanOrEqual(1);
+    }
     await page.context().close();
   });
 

@@ -25,10 +25,10 @@ select.dialog-select { appearance: none; padding-inline-end: calc(var(--vc-space
 .dialog { box-sizing: border-box; display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-popover); box-shadow: var(--vc-shadow-dialog); background: var(--vc-content); color: var(--vc-foreground);
   & textarea, & input[type="date"] { box-sizing: border-box; min-height: var(--vc-control-height-large); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); }
   & :is(textarea, input, select):focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
-  /* A dialog's text boxes grow with their text (grow.tsx) up to their max-height, then scroll. */
+  /* A dialog's text boxes grow with their text, from three lines or, tall ones, six, up to their max-height, then scroll. */
   & textarea { display: block; width: 100%; resize: none; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; line-height: 1.4;
-    &.dialog-input { max-height: 40vh;
-      &.tall { max-height: 60vh; }
+    &.dialog-input { --lines: 3; field-sizing: content; min-height: calc(var(--lines) * 1lh + 2 * var(--vc-field-padding-y) + 2px); max-height: 40vh;
+      &.tall { --lines: 6; max-height: 60vh; }
     }
     &.dialog-prompt { max-height: 30vh; }
   }

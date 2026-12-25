@@ -2,8 +2,8 @@
  * The mic button and the live words, drawn by the web page in the composer and in a question card's Comment field: the button starts and stops
  * dictation, which puts what you say into the box, and the words still being heard show dimmed after its text.
  */
-import type { RefObject } from 'preact';
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { HOLD_KEEP, KEY_CANCEL_HINT } from './pressHold.js';
 import type { PressHandlers } from './pressHold.js';
 
@@ -125,80 +125,46 @@ export function appendWords(box: HTMLTextAreaElement, words: string): string {
 }
 
 /**
- * The words still being heard, dimmed right after a box's text: a copy of the text, laid out as the box lays it out but transparent, with the
- * live words after it, so they continue the text's line and settle in place. Its stylesheet lays it over or under the box.
+ * A text box that takes dictation, with the words still being heard dimmed right after its text: a copy of the text, transparent, with the live
+ * words after it, laid out in the box's own place, so they continue the text's line and settle in place. While live words show (`live`), the
+ * taller of the two sets the height and this element scrolls both; otherwise the text box grows and scrolls by itself (composer.css). New live
+ * words, and the text once they settle or go, scroll into view at their end.
  */
-export function LiveWords({ text, live, mirror }: { text: string; live: string; mirror: RefObject<HTMLDivElement | null> }) {
+export function LiveBox({ class: classes, text, live, children }: { class: string; text: string; live: string; children: ComponentChildren }) {
+  const box = useRef<HTMLDivElement>(null);
+  const last = useRef(live);
   const shown = live !== '';
 
+  const toEnd = (): void => {
+    for (const one of [box.current!, box.current!.querySelector('textarea')!]) one.scrollTop = one.scrollHeight;
+  };
+
+  useLayoutEffect(() => {
+    if (live === last.current) return;
+    last.current = live;
+    toEnd();
+  }, [live]);
+  // The keyboard opening, a turned phone or a narrower column moves the end of the words still being heard out of view.
+  useLayoutEffect(() => {
+    if (!shown || typeof ResizeObserver !== 'function') return undefined;
+
+    const observer = new ResizeObserver(toEnd);
+
+    observer.observe(box.current!);
+    return () => observer.disconnect();
+  }, [shown]);
+
   return (
-    <div class="live-mirror" ref={mirror}>
-      <span class="mirror-text" aria-hidden="true">
-        {shown ? text : ''}
-      </span>
-      <span class="live-words" aria-live="polite" hidden={!shown} data-lead={shown && text !== '' && !/\s$/.test(text) ? ' ' : ''}>
-        {live}
-      </span>
+    <div class={`live-box ${classes}${shown ? ' live-showing' : ''}`} ref={box}>
+      {children}
+      <div class="live-mirror">
+        <span class="mirror-text" aria-hidden="true">
+          {shown ? text : ''}
+        </span>
+        <span class="live-words" aria-live="polite" hidden={!shown} data-lead={shown && text !== '' && !/\s$/.test(text) ? ' ' : ''}>
+          {live}
+        </span>
+      </div>
     </div>
   );
-}
-
-/**
- * Sizes a box with `size` to its text, and while live words show, to them too: live words that wrap past the text add their height to its
- * bottom padding, so the box's scroll range and the copy's match at any height. The box keeps its scroll, or its end in view, which the browser
- * would change as the padding goes and comes back.
- */
-export function fitLive(box: HTMLTextAreaElement, mirror: HTMLElement, live: boolean, size: (box: HTMLTextAreaElement) => void): void {
-  const top = box.scrollTop;
-  const atEnd = box.scrollHeight - box.clientHeight - top < 2;
-
-  box.style.paddingBottom = '';
-  size(box);
-
-  const extra = live ? Math.max(0, mirror.scrollHeight - box.scrollHeight) : 0;
-
-  if (extra > 0) {
-    box.style.paddingBottom = `${(parseFloat(getComputedStyle(box).paddingBottom) || 0) + extra}px`;
-    size(box);
-  }
-
-  box.scrollTop = atEnd ? box.scrollHeight : top;
-  mirror.scrollTop = box.scrollTop;
-}
-
-/**
- * Fits a box and its live words at every draw (`fitLive`) and whenever the box's width changes, as on a turned phone or a resized column, which
- * wraps the text and the copy anew; and scrolls new live words into view at its end.
- */
-export function useLiveWords(box: RefObject<HTMLTextAreaElement | null>, mirror: RefObject<HTMLDivElement | null>, live: string, size: (box: HTMLTextAreaElement) => void): void {
-  const fit = useRef(() => {});
-
-  fit.current = () => {
-    if (box.current !== null && mirror.current !== null) fitLive(box.current, mirror.current, live !== '', size);
-  };
-  useLayoutEffect(() => fit.current());
-  useEffect(() => {
-    const element = box.current;
-
-    if (element === null || typeof ResizeObserver !== 'function') {
-      return undefined;
-    }
-
-    let width = element.offsetWidth;
-    const observer = new ResizeObserver(() => {
-      if (element.offsetWidth !== width) {
-        width = element.offsetWidth;
-        fit.current();
-      }
-    });
-
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [box.current]);
-  useLayoutEffect(() => {
-    if (live !== '' && box.current !== null && mirror.current !== null) {
-      box.current.scrollTop = box.current.scrollHeight;
-      mirror.current.scrollTop = box.current.scrollTop;
-    }
-  }, [live]);
 }

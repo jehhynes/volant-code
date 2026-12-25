@@ -96,18 +96,6 @@ describe("the question card's mic", () => {
     expect(root.querySelector('.qc-with-mic')).toBeNull();
   });
 
-  it("keeps the mic left of the Comment field's scrollbar", async () => {
-    speech();
-    vi.spyOn(HTMLTextAreaElement.prototype, 'offsetWidth', 'get').mockReturnValue(420);
-    vi.spyOn(HTMLTextAreaElement.prototype, 'clientWidth', 'get').mockReturnValue(410);
-
-    const { source } = start();
-
-    await hello(source);
-    // 420 px wide and 410 px inside, with no border in a document without the stylesheet: a 10 px gutter.
-    expect(root.querySelector<HTMLElement>('.qc-comment-field')!.style.getPropertyValue('--qc-gutter')).toBe('10px');
-  });
-
   it('takes dictation into the Comment field: the words still being heard dimmed after its text, final words joined at its end and kept as typed text is, nothing sent', async () => {
     speech();
 
@@ -126,7 +114,7 @@ describe("the question card's mic", () => {
 
     await heard((recognition) => recognition.hear(['and the ones', false]));
     expect([live()!.hidden, live()!.textContent, live()!.dataset['lead']]).toEqual([false, 'and the ones', ' ']);
-    expect(root.querySelector('.qc-comment-field')!.classList.contains('live-showing')).toBe(true);
+    expect(root.querySelector('.qc-comment-box')!.classList.contains('live-showing')).toBe(true);
     expect(field().value).toBe('only for new sources');
 
     await heard((recognition) => recognition.hear(['and the ones I edit', true]));

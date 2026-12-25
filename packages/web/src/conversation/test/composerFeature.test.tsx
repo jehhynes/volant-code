@@ -820,7 +820,7 @@ describe('the composer', () => {
     // Words that may still change show dimmed after the text; final ones join its end.
     FakeDictation.last!.hear(['and test', false]);
     expect(host.querySelector<HTMLElement>('.live-words')!.textContent).toBe('and test');
-    expect(host.classList.contains('live-showing')).toBe(true);
+    expect(host.querySelector('.composer-input')!.classList.contains('live-showing')).toBe(true);
     FakeDictation.last!.hear(['and test it', true]);
     expect(box.value).toBe('fix it and test it');
     expect([box.selectionStart, box.selectionEnd, box.selectionDirection]).toEqual([1, 4, 'backward']);
@@ -955,20 +955,6 @@ describe('the composer and the connection', () => {
 });
 
 describe('the composer in the page\'s layout', () => {
-  /** Lays the box out as a browser does: 108 px of text while it shows, none while the layout hides it; counts each measure of its height. */
-  const laidOut = (box: HTMLTextAreaElement, root: HTMLElement) => {
-    const measured = { count: 0 };
-
-    Object.defineProperty(box, 'scrollHeight', {
-      get: () => {
-        measured.count += 1;
-        return root.classList.contains('off-conversation') ? 0 : 108;
-      },
-    });
-
-    return measured;
-  };
-
   it("stops dictation when the phone's list takes the conversation's place, keeping its words, and the last words of a Stop still to come", async () => {
     FakeDictation.on = true;
 
@@ -1000,47 +986,6 @@ describe('the composer in the page\'s layout', () => {
     FakeDictation.last!.hear(['last', true]);
     expect(FakeDictation.last!.aborted).toBe(false);
     expect(box.value).toBe('first last');
-    close();
-  });
-
-  it('sizes a box drawn while another tab hid it again when the conversation shows', () => {
-    let home = true;
-    const { box, page, layoutRoot, typeIn, composer, close } = start({}, { page: { homeShown: () => home, homeChosen: () => home } });
-    const tree = document.createElement('div');
-    /** The page's draw: the root's class from the composer's `hidden`, then the composer's place in the page's tree. */
-    const draw = (): void => {
-      layoutRoot.classList.toggle('off-conversation', composer.hidden());
-      mount(tree, h(composer.Shows, null));
-    };
-
-    laidOut(box, layoutRoot);
-    typeIn('one\ntwo\nthree\nfour');
-    draw();
-    expect(box.style.height).toBe('108px');
-    home = false;
-    draw();
-    // A reply's session state comes while another tab shows.
-    page.show({ session: session({ state: 'running' }) });
-    expect(box.style.height).toBe('0px');
-    home = true;
-    draw();
-    expect(box.style.height).toBe('108px');
-    // A session change while it shows keeps its size.
-    page.show({ session: session({ state: 'idle' }) });
-    draw();
-    expect(box.style.height).toBe('108px');
-    close();
-  });
-
-  it('does not draw the box again for messages and replies the stream adds, only for a change of the session shown', () => {
-    const { box, page, layoutRoot, close } = start();
-    const measured = laidOut(box, layoutRoot);
-
-    for (let i = 1; i <= 20; i++) page.show({ items: [...page.state.items, message(`m${i}`, i)] });
-
-    expect(measured.count).toBe(0);
-    page.show({ session: session({ state: 'running' }) });
-    expect(measured.count).toBeGreaterThan(0);
     close();
   });
 });

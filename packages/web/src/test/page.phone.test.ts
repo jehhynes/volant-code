@@ -4,7 +4,6 @@ import { Markup, renderMarkdown } from '../markdown/markdown.js';
 import { menuRows, rowMenuState } from '../conversation/header.js';
 import type { RowMenuActions } from '../conversation/header.js';
 import { html } from './html.js';
-import { composerMax } from '../conversation/composer.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { PageAction } from '@volant/shared/routes/workItemActionRoutes';
 import { stylesheet } from './css.js';
@@ -32,16 +31,6 @@ const blocksOf = (at: string): string => {
 const phone = blocksOf('@media (max-width: 600px)');
 
 describe('the page on a phone', () => {
-  it('caps the composer at a third of the visible screen when short or covered by the keyboard', () => {
-    // A phone on its side, 393 px tall: a third, 131 px.
-    expect(composerMax({ innerHeight: 393 })).toBe(131);
-    // The keyboard leaves 420 of 793 px showing: a third of what shows, not of the layout's height.
-    expect(composerMax({ innerHeight: 793, visualViewport: { height: 420 } })).toBe(140);
-    // A tall screen keeps the 200 px cap, and a page not laid out, 0 px tall, takes it too.
-    expect(composerMax({ innerHeight: 1000 })).toBe(200);
-    expect(composerMax({ innerHeight: 0 })).toBe(200);
-  });
-
   it('puts the composer across the whole width on the bottom edge, its end buttons in from the corners and just above the home indicator, and the notes on its edges', () => {
     expect(phone).toContain('#composer, #note { padding: 0; }');
     // No strip as tall as the home indicator's inset below the composer.

@@ -6,11 +6,9 @@
  */
 import type { ComponentChild } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { grow, GrowingText } from '../dialogs/grow.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { commentFieldId } from './cardDictation.js';
 import type { CardDictationState } from './cardDictation.js';
-import { composerMax } from './composer.js';
 import { cardLater, draftAnswers, needsAnswer, sendLabel, withoutMultiAsk } from './questionDisplay.js';
 import { cardSteps, currentStep, picked, plain, skippedSteps } from '@volant/shared/conversation/questions';
 import type { CardDraft, LedgerCard, LedgerQuestion } from '@volant/shared/routes/questionRoutes';
@@ -18,7 +16,7 @@ import { renderCardText, renderInline } from '../markdown/markdown.js';
 import { trusted } from '../markdown/trusted.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
 import { showWorking } from '../shell/working.js';
-import { CARD_MIC_TIPS, LiveWords, MicButton, useLiveWords } from './voiceControls.js';
+import { CARD_MIC_TIPS, LiveBox, MicButton } from './voiceControls.js';
 
 /** What a card's controls do, given by the conversation that draws it. */
 export interface CardActions {
@@ -214,19 +212,6 @@ export function stepAnnouncement(card: LedgerCard, draft: CardDraft | undefined)
   return current === null ? '' : `Question ${steps.indexOf(current) + 1} of ${steps.length}: ${withoutMultiAsk(current.question).replace(/[*_`]/g, '')}${current.question.multi ? ` ${MULTI_HINT}.` : ''}`;
 }
 
-/** The width of a box's scrollbar gutter, which its stylesheet keeps while it does not scroll; 0 where scrollbars overlay the text. */
-export function gutterOf(box: HTMLElement): number {
-  const style = getComputedStyle(box);
-
-  return Math.max(0, box.offsetWidth - box.clientWidth - (parseFloat(style.borderLeftWidth) || 0) - (parseFloat(style.borderRightWidth) || 0));
-}
-
-/** Sizes a Comment field to its text, up to the composer's tallest. */
-function sizeComment(box: HTMLTextAreaElement): void {
-  box.style.maxHeight = `${composerMax(window)}px`;
-  grow(box);
-}
-
 /**
  * A question's Comment field, which grows with its text from one row up to the composer's tallest, then scrolls; with the mic at its bottom right
  * where dictation can run and the card takes answers, and while it takes dictation, the words that may still change dimmed after
@@ -234,9 +219,6 @@ function sizeComment(box: HTMLTextAreaElement): void {
  */
 function CommentField({ card, slug, value, locked, mic }: { card: string; slug: string; value: string; locked: boolean; mic: CardDictationState | null }) {
   const actions = CardActionsContext.use();
-  const box = useRef<HTMLTextAreaElement>(null);
-  const mirror = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLDivElement>(null);
   // A field taking dictation keeps its mic while the card is locked only by the connection dropping, since the words go into the field;
   // dictation stops by itself when the question or the session no longer takes them (cardDictation.ts).
   const dictating = mic !== null && mic.card === card && mic.slug === slug && (mic.mic !== 'off' || mic.live !== '');
@@ -244,37 +226,28 @@ function CommentField({ card, slug, value, locked, mic }: { card: string; slug: 
   const mine = shows && mic.card === card && mic.slug === slug ? mic : null;
   const live = mine?.live ?? '';
 
-  useLiveWords(box, mirror, live, sizeComment);
-  // The mic keeps left of the field's scrollbar.
-  useLayoutEffect(() => {
-    if (box.current !== null && field.current !== null) field.current.style.setProperty('--qc-gutter', `${gutterOf(box.current)}px`);
-  });
   useLayoutEffect(() => (shows ? () => actions.stopDictation(card, slug) : undefined), [shows, card, slug]);
 
   return (
-    <div class={`qc-comment-field${shows ? ' qc-with-mic' : ''}${live === '' ? '' : ' live-showing'}`} ref={field}>
-      <GrowingText
-        boxRef={box}
-        id={commentFieldId(card, slug)}
-        class="qc-comment"
-        data-slug={slug}
-        rows={1}
-        max={() => composerMax(window)}
-        placeholder="Comment, or your own answer"
-        aria-label="Comment, or your own answer"
-        disabled={locked && !dictating}
-        value={value}
-        onBeforeInput={() => actions.typeOver(card, slug)}
-        onInput={(event) => {
-          actions.comment(card, slug, event.currentTarget.value, event.currentTarget);
-          // Some input methods change the text with no `beforeinput`; the comment is kept first, since the end of dictation draws the field from it.
-          actions.typeOver(card, slug);
-        }}
-        onScroll={(event) => {
-          if (mirror.current !== null) mirror.current.scrollTop = event.currentTarget.scrollTop;
-        }}
-      />
-      {shows ? <LiveWords text={value} live={live} mirror={mirror} /> : null}
+    <div class={`qc-comment-field${shows ? ' qc-with-mic' : ''}`}>
+      <LiveBox class="qc-comment-box" text={value} live={live}>
+        <textarea
+          id={commentFieldId(card, slug)}
+          class="qc-comment"
+          data-slug={slug}
+          rows={1}
+          placeholder="Comment, or your own answer"
+          aria-label="Comment, or your own answer"
+          disabled={locked && !dictating}
+          value={value}
+          onBeforeInput={() => actions.typeOver(card, slug)}
+          onInput={(event) => {
+            actions.comment(card, slug, event.currentTarget.value, event.currentTarget);
+            // Some input methods change the text with no `beforeinput`; the comment is kept first, since the end of dictation draws the field from it.
+            actions.typeOver(card, slug);
+          }}
+        ></textarea>
+      </LiveBox>
       {shows ? <MicButton state={mine?.mic ?? 'off'} tips={CARD_MIC_TIPS} start={() => actions.dictate(card, slug)} stop={() => actions.stopDictation(card, slug)} /> : null}
     </div>
   );

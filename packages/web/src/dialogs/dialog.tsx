@@ -1,7 +1,6 @@
 // The dialog over the page: a control's form, drawn from its fields.
 import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { GrowingText } from './grow.js';
 import type { PageForm, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { SnoozeChoice } from '@volant/shared/list/snooze';
 import { firstSnoozeDay, formCleared, formReady, formSent, hasLine, hasMainText, tileRequired } from './dialogModel.js';
@@ -129,7 +128,7 @@ function formField(dialog: FormDialog, field: PageForm['fields'][number], index:
 
 
   if (field.kind === 'text') {
-    const box = <GrowingText class={`dialog-input${field.text === null ? '' : ' tall'}`} data-field={at} rows={field.text === null ? 3 : 6} aria-label={field.label ?? dialog.form.question} value={value} onInput={(event) => actions.enter(index, event.currentTarget.value)} />;
+    const box = <textarea class={`dialog-input${field.text === null ? '' : ' tall'}`} data-field={at} aria-label={field.label ?? dialog.form.question} value={value} onInput={(event) => actions.enter(index, event.currentTarget.value)}></textarea>;
 
     return field.label === undefined ? (
       box
