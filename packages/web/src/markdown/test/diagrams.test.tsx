@@ -105,6 +105,43 @@ describe('Mermaid diagrams in Markdown output (diagrams.ts)', () => {
     unmount(host);
   });
 
+  it('shows a diagram still being written as code while Mermaid loads, and draws it once, when its block is whole', async () => {
+    const mermaid = fakeMermaid();
+    const load = vi.fn(async () => true);
+    const host = document.body.appendChild(document.createElement('div'));
+    const page = diagrams(load, document.body, new AbortController().signal);
+    const text = 'Flow:\n\n```mermaid\ngraph TD;\n\nA-->B;\n```';
+
+    for (let end = 18; end < text.length; end++) {
+      draw(host, text.slice(0, end), page);
+      await flush();
+      expect(host.querySelector('pre.mermaid'), text.slice(0, end)).toBeNull();
+    }
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(mermaid.runs).toEqual([]);
+    draw(host, text, page);
+    await flush();
+    draw(host, `${text}\n\nMore.`, page);
+    await flush();
+    expect(mermaid.runs).toEqual([['graph TD;\n\nA-->B;\n']]);
+    unmount(host);
+  });
+
+  it('loads Mermaid again at the next draw after a load that failed', async () => {
+    const mermaid = fakeMermaid();
+    const load = vi.fn(async () => true).mockResolvedValueOnce(false);
+    const host = document.body.appendChild(document.createElement('div'));
+    const page = diagrams(load, document.body, new AbortController().signal);
+
+    for (const more of ['', '\n\nmore']) {
+      draw(host, `\`\`\`mermaid\ngraph TD; A-->B;\n\`\`\`${more}`, page);
+      await flush();
+    }
+    expect(mermaid.runs).toEqual([['graph TD; A-->B;\n']]);
+    unmount(host);
+  });
+
   it("draws the diagrams shown again from their sources in the new scheme's theme, until the page ends", async () => {
     const { change } = scheme();
     const mermaid = fakeMermaid();

@@ -12,7 +12,7 @@ interface Mermaid {
 
 /** The page's Mermaid drawing. */
 export interface Diagrams {
-  /** Draws the diagrams under an element that are not drawn yet, loading Mermaid the first time there is one. */
+  /** Draws the diagrams under an element that are not drawn yet, loading Mermaid once there is one, or the source of one still being written. A failed load is tried again at the next draw. */
   draw(within: HTMLElement): void;
 }
 
@@ -83,6 +83,15 @@ export function diagrams(load: () => Promise<boolean>, root: HTMLElement, signal
     draw: (within) => {
       const nodes = [...within.querySelectorAll<HTMLElement>('pre.mermaid:not([data-processed])')];
 
+      if (nodes.length === 0 && within.querySelector('code.language-mermaid') === null) {
+        return;
+      }
+
+      loading ??= load().then((loaded) => {
+        if (!loaded) loading = null;
+        return loaded;
+      });
+
       if (nodes.length === 0) {
         return;
       }
@@ -90,8 +99,6 @@ export function diagrams(load: () => Promise<boolean>, root: HTMLElement, signal
       for (const node of nodes) {
         sources.set(node, node.textContent ?? '');
       }
-
-      loading ??= load();
 
       if (waiting.length === 0) {
         run(() => {

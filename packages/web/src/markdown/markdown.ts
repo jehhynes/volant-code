@@ -625,14 +625,17 @@ const defaultFence = markdown.renderer.rules.fence!;
 /** A code block's copy button, in its corner, shown on hover or focus. */
 const COPY_CODE = '<button class="copy" type="button" data-action="copy-code" data-tip="Copy code" aria-label="Copy code to clipboard"><span class="codicon codicon-copy" aria-hidden="true"></span></button>';
 
-// A Mermaid block becomes a diagram once Mermaid loads; every other block sits in a frame with its copy button. Mermaid replaces the block's
+// A Mermaid block becomes a diagram once it is whole and Mermaid loads, so one still being written is code until its closing fence; every other block sits in a frame with its copy button. Mermaid replaces the block's
 // contents with its drawing, so the block is keyed by its place and its source: a changed source is a new block, drawn afresh, never a
 // drawing left over its old source. A `diff` block colors its added and removed lines, as GitHub does.
 markdown.renderer.rules.fence = (tokens, index, options, env, self) => {
   const token = tokens[index]!;
   const lang = token.info.trim().split(/\s+/)[0];
 
-  if (lang === 'mermaid') {
+  // A whole block's source ends its last line, and its lines are the source's and its two fences.
+  const whole = token.content.endsWith('\n') && token.map !== null && token.map[1] - token.map[0] === token.content.split('\n').length + 1;
+
+  if (lang === 'mermaid' && whole) {
     return `<pre class="mermaid" data-key="mermaid:${index}:${escape(token.content)}">${escape(token.content)}</pre>`;
   }
 

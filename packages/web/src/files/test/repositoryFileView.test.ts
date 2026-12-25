@@ -523,7 +523,7 @@ describe('the Changes file view', () => {
     await rendered();
     await flush();
     expect(overlay()!.querySelector('pre.mermaid')).not.toBeNull();
-    expect(loadMermaid).toHaveBeenCalledTimes(1);
+    expect(loadMermaid).toHaveBeenCalled();
   });
 
   describe('reading the file again', () => {

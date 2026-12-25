@@ -97,6 +97,7 @@ describe('pageAsset', () => {
     mkdirSync(join(dir, 'web'));
     writeFileSync(join(dir, 'web', 'mermaid.min.js'), 'mermaid');
     expect(String(pageAsset('mermaid.min.js', dir)?.body)).toBe('mermaid');
+    expect(gunzipSync(pageAsset('mermaid.min.js', dir)!.gzip!).toString()).toBe('mermaid');
     expect(pageAsset('xterm.css', dir)).toBeNull();
     expect(pageAsset('toString', dir)).toBeNull();
     expect(pageAsset('../server.json', dir)).toBeNull();

@@ -139,7 +139,12 @@ function diffAsset(name: string, volantFolder: string): PageFileAsset | null {
 export function pageAsset(name: string, volantFolder: string): PageFileAsset | null {
   if (name === PAGE_MERMAID) {
     try {
-      return { mime: 'text/javascript; charset=utf-8', body: readFileSync(join(volantFolder, 'web', PAGE_MERMAID)) };
+      const path = join(volantFolder, 'web', PAGE_MERMAID);
+      const body = readFileSync(path);
+      const gzip = mermaidGzipped.get(path) ?? gzipSync(body);
+
+      mermaidGzipped.set(path, gzip);
+      return { mime: 'text/javascript; charset=utf-8', body, gzip };
     } catch {
       return null;
     }
@@ -168,5 +173,7 @@ export function pageAsset(name: string, volantFolder: string): PageFileAsset | n
 
 /** Each shell file's hashed name (`page-<hash>.js`, packages/web/build.mjs), by which the page loads it, and the plain name it is kept under. */
 const HASHED = new Map(Object.entries(PAGE_ASSETS).flatMap(([name, asset]): Array<[string, string]> => (asset.hashed === undefined ? [] : [[asset.hashed, name]])));
+/** Mermaid gzipped once, by its path: 1.7 MB rather than 5.8 MB. An update that replaces the file restarts the server. */
+const mermaidGzipped = new Map<string, Buffer>();
 /** The shell files gzipped once, by hashed name. */
 const shellGzipped = new Map<string, Buffer>();

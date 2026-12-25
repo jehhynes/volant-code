@@ -22,7 +22,8 @@
   }
   & pre { margin: calc(var(--vc-space) * 2) 0; padding: calc(var(--vc-space) * 2); border-radius: var(--vc-radius-control); overflow-x: auto; touch-action: pan-x pan-y pinch-zoom; background: var(--vc-code-block);
     & code { background: none; padding: 0; color: inherit; }
-    &.mermaid { text-align: center; }
+    /* A diagram's source stays as it was written until its drawing takes its place. */
+    &.mermaid[data-processed] { text-align: center; }
   }
   /* Code in a link takes the link's color, on a lighter ground so it keeps its contrast. */
   & a code { color: inherit; background: color-mix(in srgb, var(--vc-inline-code-background) 50%, transparent); }
@@ -46,7 +47,6 @@
     & code { font-family: ui-monospace, Consolas, monospace; font-size: var(--vc-code-doc); color: inherit; background: var(--vc-border); padding: calc(var(--vc-space) * 0.25) var(--vc-space); border-radius: var(--vc-roundness); }
     & pre { margin: 1em 0; padding: calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-border); border-radius: calc(var(--vc-roundness) * 1.5); overflow-x: auto; background: var(--vc-content);
       & code { background: none; padding: 0; }
-      &.mermaid { text-align: center; }
     }
     & table { font-size: calc(var(--vc-font-size) * 14 / 13); }
     & th, & td { border-color: var(--vc-border); }
