@@ -991,6 +991,10 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.menu')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-menu)'));
   });
 
+  it('hangs no :has() on the page, which would style all of it again at each element added or removed anywhere', () => {
+    expect(css.match(/(?<![\w-])(?:html|body|:root|#root)(?:[.:[][^\s,{>+~]*)?:has\([^{]*/g) ?? []).toEqual([]);
+  });
+
   it("keeps the hold-to-talk button in the screen's bottom right corner in every layout, above the console's keys, and above a composer under the corner", () => {
     // The host is fixed to the screen, clear of the safe areas, and starts right of the icon strip outside the phone's layout.
     // In every layout, above the console's keys bar while it shows (console.ts).
