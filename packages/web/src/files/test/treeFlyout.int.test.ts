@@ -74,6 +74,23 @@ describe('the unpinned tree in a real browser', () => {
       try {
         await page.click('.worktree-chip');
         expect(await state(page)).toMatchObject({ open: true, scrolled: 0 });
+        // Under the bar, whatever its height, to the view's bottom.
+        for (const tall of ['', '90px']) {
+          expect(await page.evaluate((least) => {
+            const view = document.querySelector<HTMLElement>('.diff-view')!;
+            const bar = view.querySelector<HTMLElement>(':scope > .changes-bar')!;
+
+            bar.style.minHeight = least;
+            const file = Object.assign(document.createElement('div'), { className: 'file-overlay' });
+
+            view.append(file);
+            const places = [view.querySelector('.changes-tree')!, file].map((one) => one.getBoundingClientRect()).map((one) => [one.top - bar.getBoundingClientRect().bottom, one.bottom - view.getBoundingClientRect().bottom]);
+
+            file.remove();
+            bar.style.minHeight = '';
+            return places;
+          }, tall)).toEqual([[0, 0], [0, 0]]);
+        }
         expect((await state(page)).offset).toBeGreaterThan(0);
 
         // A tap or click on a worktree row low in REPOSITORIES: its row keeps the focus while it is read, the tree where it was.

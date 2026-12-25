@@ -79,7 +79,6 @@ export interface RepositoryPaneProps {
 export function RepositoryPane(props: RepositoryPaneProps): VNode {
   const { pane, mode, view, commands, ports } = props;
   const element = useRef<HTMLDivElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
   const treeRef = useRef<HTMLElement>(null);
   /** Whether the next draw focuses the bar's worktree chip, after the tree that had the focus closed. */
   const focusChip = useRef(false);
@@ -334,8 +333,6 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
   }, [pane]);
 
   useLayoutEffect(() => {
-    const bar = barRef.current!;
-
     if (focusChip.current) {
       focusChip.current = false;
       chipRef.current?.focus();
@@ -377,9 +374,6 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
       treeRef.current?.querySelector<HTMLInputElement>('input[data-tree-search]')?.focus();
     }
 
-    // The flyout opens under the bar, however many lines the bar wraps to, so it never covers the bar's controls.
-    treeRef.current!.style.top = pinned ? '' : `${bar.offsetHeight}px`;
-    if (scrim.current !== null) scrim.current.style.top = `${bar.offsetHeight}px`;
     latest.current.drawn?.(element.current!, shown);
   });
 
@@ -420,12 +414,12 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
         </WorktreeChoiceContext.Provider>
       </aside>
       <div class="tree-splitter" role="separator" aria-orientation="vertical" aria-label="Resize the tree" onPointerDown={drag}></div>
-      <div class="changes-bar" ref={barRef}>
+      <div class="changes-bar">
         {props.bar(shown, chip)}
       </div>
       {props.host(shown)}
       {pinned || !view.flyout ? null : <div class="tree-scrim" ref={scrim} onClick={closeFlyout}></div>}
-      {view.file === null ? null : <FileOverlay file={view.file} wrap={shown.wrap} bar={barRef} place={place} loadDiff={ports.loadDiff} select={commands.selectInFile} />}
+      {view.file === null ? null : <FileOverlay file={view.file} wrap={shown.wrap} place={place} loadDiff={ports.loadDiff} select={commands.selectInFile} />}
     </div>
   );
 }

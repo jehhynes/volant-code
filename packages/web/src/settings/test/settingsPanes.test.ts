@@ -110,33 +110,12 @@ describe('Settings in app panes', () => {
     // No modal inert state while editing in panes.
     expect(root.querySelector('[inert]')).toBeNull();
 
-    // Editing shows the Save/Discard bar inside .settings-page-inner in .main and syncs --settings-bar-height on .settings-page.
-    const offsetHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains('settings-bar') ? 84 : 0;
-    });
-
-    try {
-      await editConcurrency('4');
-      expect(root.querySelector('.main .settings-page-inner > .settings-bar')).not.toBeNull();
-      expect(root.querySelector<HTMLElement>('.main .settings-page')?.style.getPropertyValue('--settings-bar-height')).toBe('84px');
-      // Update ready keeps above it (connection.css).
-      expect(document.documentElement.style.getPropertyValue('--vc-settings-bar-height')).toBe('84px');
-
-      // Reverting the edit hides the bar and clears --settings-bar-height.
-      await editConcurrency('');
-      expect(root.querySelector('.main .settings-bar')).toBeNull();
-      expect(root.querySelector<HTMLElement>('.main .settings-page')?.style.getPropertyValue('--settings-bar-height')).toBe('');
-      expect(document.documentElement.style.getPropertyValue('--vc-settings-bar-height')).toBe('');
-
-      // Re-editing with a taller bar updates --settings-bar-height.
-      offsetHeight.mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains('settings-bar') ? 112 : 0;
-      });
-      await editConcurrency('4');
-      expect(root.querySelector<HTMLElement>('.main .settings-page')?.style.getPropertyValue('--settings-bar-height')).toBe('112px');
-    } finally {
-      offsetHeight.mockRestore();
-    }
+    // Editing shows the Save/Discard bar after the page, which scrolls; reverting the edit hides it.
+    await editConcurrency('4');
+    expect(root.querySelector('.main .settings-page + .settings-bar')).not.toBeNull();
+    await editConcurrency('');
+    expect(root.querySelector('.main .settings-bar')).toBeNull();
+    await editConcurrency('4');
 
     // Discard drops the edit and keeps Settings open; the gear closes it, restores #detail, and restores focus to the gear icon.
     await click('.main .settings-bar .dialog-button.danger');
@@ -518,11 +497,8 @@ describe('Settings in app panes', () => {
       await click('.side .settings-nav-entry[data-key="sessions"]');
       await rendered();
       await editConcurrency('4');
-      expect(root.querySelector('.main .settings-page-inner > .settings-bar')).not.toBeNull();
+      expect(root.querySelector('.main .settings-page + .settings-bar')).not.toBeNull();
       expect(root.querySelector('.side .settings-bar')).toBeNull();
-      const offsetHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains('settings-bar') ? 60 : 0;
-      });
 
       await click('.settings-main-head .settings-back');
       await rendered();
@@ -530,9 +506,6 @@ describe('Settings in app panes', () => {
       expect(root.classList.contains('listing')).toBe(true);
       expect(root.querySelector('.side .settings-nav-pane > .settings-bar')).not.toBeNull();
       expect(root.querySelector('.main .settings-bar')).toBeNull();
-      // On the phone's navigation too, the bar's height lifts Update ready (connection.css).
-      expect(document.documentElement.style.getPropertyValue('--vc-settings-bar-height')).toBe('60px');
-      offsetHeight.mockRestore();
       await escape();
       expect(root.querySelector('#settings .settings-ask')).not.toBeNull();
       const discardButton = [...root.querySelectorAll<HTMLButtonElement>('#settings .settings-ask button')].find((one) => one.textContent === 'Discard')!;

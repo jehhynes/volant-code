@@ -1000,7 +1000,7 @@ describe("the list's CSS", () => {
     expect(css).toContain('#root { --hold-talk-bottom: var(--vc-console-keys-top, env(safe-area-inset-bottom)); }');
     // Holding the composer's mic, above the composer where it spans the corner: tabs folded, or the maximized column ending above it.
     expect(css).toContain(
-      ':where(html:not(.phone)) #root.hold-talk-box:is(:not(.wide), .maximized) { --hold-talk-bottom: max(var(--vc-console-keys-top, env(safe-area-inset-bottom)), var(--vc-composer-height, 0px)); }',
+      ':where(html:not(.phone)) #root.hold-talk-box:is(:not(.wide), .maximized) { --hold-talk-bottom: max(var(--vc-console-keys-top, env(safe-area-inset-bottom)), var(--vc-composer-top)); }',
     );
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #hold-talk')).toEqual(['left: calc(48px + env(safe-area-inset-left));']);
     // On a phone as in every layout: it shows only inside a work item, where the bottom bar hides.
@@ -1141,8 +1141,7 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.settings-title').join(' ')).toMatch(/font-size: 16px;.*font-weight: 600;/);
     expect(declarationsOf((selector) => selector === '.task-manager').join(' ')).toMatch(/max-width: 1320px;.*margin: 0;/);
     expect(declarationsOf((selector) => selector === '.settings-page-inner').join(' ')).toMatch(/max-width: 820px;.*margin: 0;/);
-    expect(declarationsOf((selector) => selector === '.settings-page-inner > .settings-bar').join(' ')).toMatch(/position: sticky;.*bottom: 0;.*background: var\(--vc-content\);/);
-    expect(declarationsOf((selector) => selector === '.settings-page:has(> .settings-page-inner > .settings-bar)').join(' ')).toMatch(/padding-bottom: 0;.*scroll-padding-bottom: var\(--settings-bar-height, 68px\);/);
+    expect(declarationsOf((selector) => selector === '.settings-main > .settings-bar').join(' ')).toMatch(/max-width: 820px;.*background: var\(--vc-content\);/);
   });
 
   it('shows the composer and the note above it only on the Agent tab, at every height', () => {
@@ -1167,7 +1166,7 @@ describe("the list's CSS", () => {
   });
 
   it('ends the maximized column above the composer while the mic is on, at the composer\'s measured height', () => {
-    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized.dictating > .detail')).toEqual(['bottom: var(--vc-composer-height, 0px); border-bottom: 1px solid var(--vc-border);']);
+    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized.dictating > .detail')).toEqual(['bottom: var(--vc-composer-top); border-bottom: 1px solid var(--vc-border);']);
     // The column's own rule still runs it to the page's bottom while the mic is off.
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized > .detail').join(' ')).toMatch(/inset: var\(--vc-top\) env\(safe-area-inset-right\) 0 calc\(48px \+ env\(safe-area-inset-left\)\);/);
   });

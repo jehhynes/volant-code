@@ -1,7 +1,7 @@
 // The file view of the Changes and Files tabs: a file at a line under the tab's bar, its head on
 // the bar, its code through the diff viewer, and Markdown, pictures and PDFs drawn by the page.
-import type { ComponentChildren, RefObject, VNode } from 'preact';
-import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import type { ComponentChildren, VNode } from 'preact';
+import { useMemo, useRef } from 'preact/hooks';
 import type { Markup } from '../markdown/markdown.js';
 import type { ChangesList } from '@volant/shared/routes/changeRoutes';
 import { FILE_RAW } from '@volant/shared/routes/changeRoutes';
@@ -151,8 +151,6 @@ export interface FileOverlayProps {
   file: FileOpen;
   /** Whether long lines wrap in the view now. */
   wrap: boolean;
-  /** The tab's bar, under which the view lies. */
-  bar: RefObject<HTMLElement | null>;
   /** Where its pictures are read. */
   place: RawPlace;
   loadDiff(): Promise<DiffModule | null>;
@@ -167,16 +165,10 @@ export interface FileOverlayProps {
  */
 export function FileOverlay(props: FileOverlayProps): VNode {
   const { file, wrap, place: raws } = props;
-  const overlay = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
   const load = useMemo(() => diffLoader(() => latest.current.loadDiff()), []);
 
   latest.current = props;
-
-  // The file view lies under the bar, which stays in reach: the worktree chip, the way back and Wrap work from it while a file shows.
-  useLayoutEffect(() => {
-    overlay.current!.style.top = `${props.bar.current?.offsetHeight ?? 0}px`;
-  });
 
   const place = `${file.side} ${file.path} ${file.range.from} ${file.range.to} ${file.line ?? ''}`;
   const note = fileNote(file.entry);
@@ -218,7 +210,7 @@ export function FileOverlay(props: FileOverlayProps): VNode {
   }
 
   return (
-    <div class="file-overlay" ref={overlay}>
+    <div class="file-overlay">
       {view}
     </div>
   );

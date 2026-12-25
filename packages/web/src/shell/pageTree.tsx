@@ -597,18 +597,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return null;
   };
 
-  // How far the composer and the note over it, such as a start draft's Prompt strip, reach up from the page's bottom, 0 while the composer is
-  // hidden: the maximized column ends there while the mic is on (shell.css), and the toast stays above it.
-  const composerSized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
-    const top = (hosts.note.offsetHeight > 0 ? hosts.note : hosts.composer).getBoundingClientRect().top;
-
-    root.style.setProperty('--vc-composer-height', `${hosts.composer.offsetHeight === 0 ? 0 : Math.ceil(hosts.composer.getBoundingClientRect().bottom - top)}px`);
-  }) : null;
-
-  composerSized?.observe(hosts.composer);
-  composerSized?.observe(hosts.note);
-  signal.addEventListener('abort', () => composerSized?.disconnect());
-  // On a phone the toast stays clear of the bottom navigation bar, whatever its height, and 0 while a work item hides it (shell.css).
+  // On a phone a message an action shows scrolls clear of the bottom navigation bar, whatever its height, and 0 while a work item hides it (shell.css).
   const phoneBarSized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => root.style.setProperty('--vc-phone-bar-height', `${hosts.phoneBar.offsetHeight}px`)) : null;
 
   phoneBarSized?.observe(hosts.phoneBar);

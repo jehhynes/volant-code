@@ -950,7 +950,6 @@ describe('the Changes tree', () => {
     const bar = fixture.root.querySelector<HTMLElement>('.changes-bar')!;
 
     expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(false);
-    expect(overlay.style.top).toBe(`${bar.offsetHeight}px`);
     expect(overlay.contains(bar)).toBe(false);
     bar.querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
     await rendered();

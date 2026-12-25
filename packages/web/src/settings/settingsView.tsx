@@ -2,7 +2,6 @@ import type { VNode } from 'preact';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import type { Json } from '@volant/shared/routes/settingsRoutes';
 import type { ModelPreference } from '@volant/shared/models';
-import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Confirm } from '../dialogs/confirm.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { NameFields } from './fieldRows.js';
@@ -184,59 +183,13 @@ export interface Handlers {
 
 const EMPTY_CONFIG = { settings: { path: '', version: null, value: {}, error: null }, harnesses: [], harnessLabels: {}, harnessSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' };
 
-/** The bar's height on its page, for its scroll padding, and on the document, for the toast, which keeps above it (toast.css). */
-function syncSettingsBarHeight(barElement: HTMLElement | null): void {
-  if (barElement === null) return;
-
-  const height = barElement.offsetHeight;
-  const page = barElement.closest<HTMLElement>('.settings-page');
-  const root = barElement.ownerDocument.documentElement;
-
-  for (const [element, name] of [[page, '--settings-bar-height'], [root, '--vc-settings-bar-height']] as const) {
-    if (height > 0) {
-      element?.style.setProperty(name, `${height}px`);
-    } else {
-      element?.style.removeProperty(name);
-    }
-  }
-}
-
 function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers }): VNode | null {
   const shown = state === null ? null : bar(state);
-  const visible = shown?.shown === true;
-  const barRef = useRef<HTMLDivElement>(null);
 
-  // Sync the scroll container's scroll-padding-bottom with the sticky bar's rendered height so Tab-focused fields never hide behind it.
-  useLayoutEffect(() => {
-    const el = barRef.current;
-    const page = el?.closest<HTMLElement>('.settings-page') ?? null;
-    const root = el?.ownerDocument.documentElement ?? null;
-
-    // The bar on a page pads its scroll; there and on the phone's navigation, its height on the document lifts the toast (toast.css).
-    if (el === null) return;
-
-    const sync = (): void => syncSettingsBarHeight(el);
-
-    sync();
-
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(sync) : null;
-
-    observer?.observe(el);
-    return () => {
-      observer?.disconnect();
-      page?.style.removeProperty('--settings-bar-height');
-      root?.style.removeProperty('--vc-settings-bar-height');
-    };
-  }, [visible]);
-
-  useLayoutEffect(() => {
-    if (visible) syncSettingsBarHeight(barRef.current);
-  });
-
-  if (!visible || shown === null) return null;
+  if (shown === null || !shown.shown) return null;
 
   return (
-    <div ref={barRef} class="settings-bar">
+    <div class="settings-bar">
       <div class="settings-bar-text">
         <span class="settings-status">{shown.status}</span>
         {shown.warning === null ? null : <span class="settings-warning">{shown.warning}</span>}
@@ -362,9 +315,9 @@ export function renderSettingsMainBody(state: EditorState | null, view: View, on
           ) : (
             <Page key={state!.page} state={state!} page={page} view={view} on={on} />
           )}
-          {showBar ? <SettingsBar state={state} on={on} /> : null}
         </div>
       </div>
+      {showBar ? <SettingsBar state={state} on={on} /> : null}
     </div>
   );
 }

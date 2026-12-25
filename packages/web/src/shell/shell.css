@@ -100,9 +100,10 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
 :root { --vc-end: env(safe-area-inset-bottom); }
 .main:has(#composer:not([hidden])) { --vc-end: 0px; }
 /* What lies across the screen's bottom, which the bottom-right toast keeps above (--vc-bottom-bars): the console's keys (console.ts),
-   Settings' Save bar (connection.css) and the home indicator; a phone shows the toast at the top (toast.css). --vc-bottom-room adds the composer and the note over it (pageTree.tsx, 0 while hidden), which a wide page shows in the
-   conversation's column only. */
-#root { --vc-bottom-bars: max(var(--vc-console-keys-top, 0px), var(--vc-settings-bar-top, 0px), env(safe-area-inset-bottom)); --vc-bottom-room: max(var(--vc-bottom-bars), var(--vc-composer-height, 0px)); }
+   Settings' Save bar and the home indicator; a phone shows the toast at the top (toast.css). --vc-bottom-room adds the composer and the note over it, which a
+   wide page shows in the conversation's column only. --vc-composer-top is how far those two reach up from the screen's bottom, 0 while hidden. The Save
+   bar counts by its height, as it sits higher up under a short page. An anchor answers only in the `bottom` of a fixed box drawn after what it names. */
+#root { --vc-composer-top: max(anchor(--composer top, 0px), anchor(--note top, 0px)); --vc-bottom-bars: max(var(--vc-console-keys-top, 0px), anchor-size(--settings-bar height, 0px), env(safe-area-inset-bottom)); --vc-bottom-room: max(var(--vc-bottom-bars), var(--vc-composer-top)); }
 .codicon { font: normal normal normal var(--vc-icon)/1 codicon; display: inline-block; text-decoration: none; text-rendering: auto; -webkit-font-smoothing: antialiased; user-select: none; }
 /* A child session's mark (childSessionMark.tsx) drawn in its codicon box, a glyph's size and color, with no baseline gap under it. */
 .child-mark > svg { display: block; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
@@ -120,8 +121,6 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    stuck box to device pixels apart, which left a device pixel of the content showing between the box and the bar above the scroller while it
    scrolled; the scroller clips the extra hairline wherever no gap opens. */
 :is(.group-head, .hist-toolbar, .hs-head)::before { content: ''; position: absolute; inset: auto 0 100% 0; height: var(--vc-hairline); background: inherit; pointer-events: none; }
-/* A box stuck to a scroller's bottom (Settings' Save bar) paints it a hairline below itself, for the same reason. */
-:is(.settings-page-inner > .settings-bar)::after { content: ''; position: absolute; inset: 100% 0 auto 0; height: var(--vc-hairline); background: inherit; pointer-events: none; }
 /* A spinner (a codicon-modifier-spin codicon or the mic's starting ring; a working button's is in pwa/index.html): its box stands still and clips its paint, and only its::before turns,
    smoothly, on its own compositor layer. Chrome takes a turning layer to overlap everything painted after it up to its nearest clip, and moves
    that content onto layers of its own, where text loses its subpixel antialiasing and may shift as the layers change;
@@ -246,7 +245,7 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 :where(html:not(.phone)) #root.wide.maximized > .detail { position: fixed; inset: var(--vc-top) env(safe-area-inset-right) 0 calc(48px + env(safe-area-inset-left)); z-index: var(--vc-z-maximized); min-width: 0; border-left: none; }
 /* While dictation is on (#root.dictating), the maximized column ends above the conversation's composer, its height measured by pageTree.tsx, so the
    composer shows below whatever tab the column shows. */
-:where(html:not(.phone)) #root.wide.maximized.dictating > .detail { bottom: var(--vc-composer-height, 0px); border-bottom: 1px solid var(--vc-border); }
+:where(html:not(.phone)) #root.wide.maximized.dictating > .detail { bottom: var(--vc-composer-top); border-bottom: 1px solid var(--vc-border); }
 /* The column's tab strip starts at the column's top, with no band above, and its tabs keep their own height. One pixel of the strip above
    them keeps the chosen tab's top edge off the window's top edge, which the window's frame can cover. */
 :where(html:not(.phone)) .detail-head { flex: none; display: flex; align-items: flex-start; padding-top: var(--vc-hairline); border-bottom: 1px solid var(--vc-border); }

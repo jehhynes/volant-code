@@ -29,7 +29,4 @@
 .conn-screen-start { margin-top: calc(var(--vc-space) * 3.5);
   & a { color: var(--vc-link); }
 }
-/* Settings' Save bar, on a page or the phone's navigation while it shows, sits on the phone's bottom bar, or the screen's bottom, at the
-   height settingsView.tsx measures. */
-#root:has(.settings-bar) { --vc-settings-bar-top: calc(var(--vc-phone-bar-height, 0px) + var(--vc-settings-bar-height, 68px)); }
 .conn-primary { padding: var(--vc-button-padding-y) var(--vc-button-padding-x); }

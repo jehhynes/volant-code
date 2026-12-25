@@ -44,14 +44,14 @@
 
 /* While the card that can be answered is out of view: how many of its questions wait, 8 px over the composer and any line above it, in the
    shared glass, taking no room; a click goes to the card. */
-#composer { position: relative; }
+#composer { position: relative; anchor-name: --composer; }
 .question-waiting { position: absolute; z-index: var(--vc-z-popover); bottom: 100%; margin-bottom: calc(var(--vc-space) * 2); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--vc-gap-inline); white-space: nowrap; font: inherit; font-size: var(--vc-text-secondary); cursor: pointer; border-radius: var(--vc-radius-pill); padding: var(--vc-space) calc(var(--vc-space) * 3); min-height: var(--vc-target, auto);
   & .codicon { font-size: var(--vc-icon); color: var(--vc-warning); }
   &[hidden] { display: none; }
 }
 /* A work item issue's or earlier session's note and the composer's "Sent" line, just above the composer. */
 /* Notes above the composer share its edges and corners: #note has #composer's width and side padding, and each note fills it. */
-#note { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--vc-pane-padding); }
+#note { anchor-name: --note; box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--vc-pane-padding); }
 .session-note { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; margin: 0 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); background: var(--vc-input); }
 .session-note-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* The way back from a subagent, in the composer's place: one muted line. */
@@ -266,7 +266,7 @@
 #root { --hold-talk-bottom: var(--vc-console-keys-top, env(safe-area-inset-bottom)); }
 /* Holding the composer's mic, above the composer and the note over it where they span the corner: where the tabs fold into the conversation's,
    or under the maximized column, which ends above the composer while it shows. In the side-by-side layout the corner is the side column's. */
-:where(html:not(.phone)) #root.hold-talk-box:is(:not(.wide), .maximized) { --hold-talk-bottom: max(var(--vc-console-keys-top, env(safe-area-inset-bottom)), var(--vc-composer-height, 0px)); }
+:where(html:not(.phone)) #root.hold-talk-box:is(:not(.wide), .maximized) { --hold-talk-bottom: max(var(--vc-console-keys-top, env(safe-area-inset-bottom)), var(--vc-composer-top)); }
 /* There it lies over the conversation's end, so the conversation leaves the press square's height at its end, and its last item, such as a
    question card's Submit, scrolls clear of it. */
 :where(html:not(.phone)) #root.hold-talk-box:not(.wide) #panel.conversation-pane { padding-bottom: calc(var(--vc-space) * 4 + var(--vc-end) + var(--hold-talk-zone)); }
