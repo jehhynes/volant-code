@@ -105,12 +105,12 @@ Measure and record while there: whether the amend field takes the bracketed past
 
 ## Releasing
 
-Push a tag `v<x.y.z>` on a `main` commit whose Tests run passed and whose macOS run did not fail. [release.yml](../.github/workflows/release.yml) packs that version, runs the package check on each system, publishes the checked file to npm and creates the GitHub release. Never publish a package packed on Windows: npm there drops the execute bit of macOS's `spawn-helper`.
+Push a tag `v<x.y.z>` on a `main` commit whose Tests run passed and whose macOS run did not fail. [release.yml](../.github/workflows/release.yml) packs that version, runs the package check on each system, publishes the checked file to npm and creates the GitHub release. When GitHub has no macOS runner for a macOS check, it publishes without that check and warns, and the run may still end failed; any other check that does not pass stops it. Never publish a package packed on Windows: npm there drops the execute bit of macOS's `spawn-helper`.
 
 npm must first know the package and its publisher:
 
 1. Publish 0.0.1 by hand, from the `npm-packages` artifact of a passing Tests run: `npm login`, then `npm publish volant-code-0.0.1.tgz --access public`.
-2. On npmjs.com, in the package's settings, add a trusted publisher: GitHub Actions, `jehhynes/volant-code`, workflow `release.yml`.
+2. On npmjs.com, in the package's settings, add a trusted publisher: GitHub Actions, `jehhynes/volant-code`, workflow `release.yml`, with `npm publish` allowed. Release through it within 2 days, or npm drops it.
 
 ## Isolated servers
 
