@@ -43,6 +43,8 @@ export const TOAST_MS = 6_000;
 export const TOAST_LONG_MS = 10_000;
 /** How often the page counts that time. */
 const TOAST_TICK_MS = 1_000;
+/** How long an action's card shows its check: on a phone the card covers Back (operator decision 2026-12-25). */
+export const TOAST_DONE_MS = 1_000;
 /** The most cards shown; a new one drops the oldest. */
 const TOAST_MOST = 3;
 
@@ -52,6 +54,16 @@ interface Card extends ToastMessage {
   shown: number;
   /** Going: fading. */
   leaving: boolean;
+}
+
+/** An action's card while the action runs. Its words stay as it ends, so nothing moves. */
+export interface ToastWork {
+  /** The action is done: the spinner turns into a check, and the card goes after {@link TOAST_DONE_MS}. */
+  done(): void;
+  /** The action failed: the card says why instead, or a new one where it was dismissed. */
+  failed(why: string, tone?: ToastTone): void;
+  /** The action never ran: the card goes. */
+  close(): void;
 }
 
 /** A card: its icon, the message, its action, a `primary` button on a `primary` card and a default one otherwise, and its ×. */
@@ -87,6 +99,8 @@ function ToastCard({ card, leave }: { card: Card; leave: (id: number) => void })
 export interface Toast {
   /** Shows a card, `danger` unless told; the same text again moves that card to the bottom and starts its time again. */
   show(text: string, tone?: ToastTone, options?: ToastOptions): void;
+  /** Shows that an action runs which nothing else on the page shows, `text` naming it, until it ends. */
+  working(text: string): ToastWork;
   /** Closes every card, or every card of `tone`. */
   clear(tone?: ToastTone): void;
   /** Shows why something was refused or failed, or with null closes the refusals shown. */
@@ -184,25 +198,49 @@ export function toast(host: HTMLElement): Toast {
     }
   });
 
+  const messageOf = (text: string, tone: ToastTone, { action = null, icon = tone === 'danger' ? 'warning' : 'info', iconTone = 'muted', sticky = false }: ToastOptions): ToastMessage => ({ text, tone, action, icon, iconTone, sticky });
+  /** Shows a message as the newest card, `same` if given; gives the card. */
+  const put = (message: ToastMessage, same?: Card): Card => {
+    const card = same ?? { ...message, id: next++, shown: 0, leaving: false };
+
+    Object.assign(card, message, { shown: 0 });
+    cards = [...cards.filter((one) => one !== card), card];
+
+    if (same === undefined) {
+      // Past the most, the oldest cards but the new one go, sticky ones last.
+      const older = shownCards().slice(0, -1);
+
+      for (const old of [...older.filter((card) => !card.sticky), ...older.filter((card) => card.sticky)].slice(0, older.length + 1 - TOAST_MOST)) leave(old.id);
+    }
+    restart();
+    draw();
+    return card;
+  };
+
   const box: Toast = {
-    show: (text, tone = 'danger', { action = null, icon = tone === 'danger' ? 'warning' : 'info', iconTone = 'muted', sticky = false } = {}) => {
-      const same = shownCards().find((card) => card.text === text);
-      const message = { text, tone, action, icon, iconTone, sticky };
+    show: (text, tone = 'danger', options = {}) => void put(messageOf(text, tone, options), shownCards().find((card) => card.text === text)),
+    working: (text) => {
+      // A card of its own, whatever text another has, so only this action ends it.
+      const card = put(messageOf(text, 'default', { icon: 'loading codicon-modifier-spin', sticky: true }));
+      /** Changes the card in its place; false where it is gone. */
+      const change = (message: Partial<Card>): boolean => {
+        if (!shownCards().includes(card)) return false;
+        Object.assign(card, message, { shown: 0 });
+        restart();
+        draw();
+        return true;
+      };
 
-      if (same !== undefined) {
-        // It moves to the bottom, as the newest.
-        Object.assign(same, message, { shown: 0 });
-        cards = [...cards.filter((card) => card !== same), same];
-      } else {
-        cards.push({ ...message, id: next++, shown: 0, leaving: false });
-
-        // Past the most, the oldest cards but the new one go, sticky ones last.
-        const older = shownCards().slice(0, -1);
-
-        for (const old of [...older.filter((card) => !card.sticky), ...older.filter((card) => card.sticky)].slice(0, older.length + 1 - TOAST_MOST)) leave(old.id);
-      }
-      restart();
-      draw();
+      return {
+        done: () => {
+          // Its own timer, which no other card's count starts again.
+          if (change({ icon: 'check', sticky: false })) setTimeout(() => leave(card.id), TOAST_DONE_MS);
+        },
+        failed: (why, tone = 'danger') => {
+          if (!change(messageOf(why, tone, {}))) box.show(why, tone);
+        },
+        close: () => leave(card.id),
+      };
     },
     clear: (tone) => {
       for (const card of shownCards()) if (tone === undefined || card.tone === tone) leave(card.id);

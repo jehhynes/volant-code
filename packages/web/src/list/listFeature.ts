@@ -90,7 +90,7 @@ export interface ListOwners {
   /** The question cards a row's waiting questions go to. */
   cards: Pick<CardLinks, 'forRow'>;
   /** Shows why a control failed. */
-  toast: Pick<Toast, 'show' | 'clear'>;
+  toast: Pick<Toast, 'show' | 'clear' | 'working'>;
   /** Settings, Server and the worktree browser, the main views (mainView.ts) the icon strip shows and leaves; F8 leaves Settings alone. */
   settings: Pick<Settings, 'isOpen' | 'open' | 'requestClose'>;
   held: Pick<HeldSessions, 'isOpen' | 'open' | 'close'>;
@@ -112,7 +112,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const groups = listGroups(store);
   const itemNumbers = store.own<'showItemNumbers', boolean>('showItemNumbers', device.read(ITEM_NUMBERS_KEY) === '1');
   const projectBadges = store.own<'showProjectBadges', boolean>('showProjectBadges', device.read(PROJECT_BADGES_KEY) !== '0');
-  const rowAction = rowActions(store, ports, { row: () => listed.row(), rowByKey: (key) => rowOf(key) }, session, toast);
+  const rowAction = rowActions(store, ports, { row: () => listed.row(), rowByKey: (key) => rowOf(key) }, session, toast, () => isPhone() && layout.listChosen());
   // A worktree shown takes the main column as a work item does, so an unpinned list, the worktree browser's then, is a drawer beside it.
   const views = mainViews({ settings, held, worktrees, apps });
   const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || (worktrees.isOpen() && worktrees.get().selected !== null));
@@ -208,9 +208,10 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   /**
    * Scope-bound menu controls select their row only when chosen, and wait for the server's matching scope before running, since the server runs a work
    * item's controls only on the page's selected one. `opens` for a control that shows the work item (History, Open report, a link in its Browser
-   * tab); any other acts in place, selecting the row behind a phone's list or a drawer, which stay shown. Gives what `run` gave where it ran at once.
+   * tab); any other acts in place, selecting the row behind a phone's list or a drawer, which stay shown. `dropped` runs in place of a `run` that
+   * waited and was dropped. Gives what `run` gave where it ran at once.
    */
-  const forRow = (key: string, run: () => unknown, opens = false): unknown => {
+  const forRow = (key: string, run: () => unknown, opens = false, dropped?: () => void): unknown => {
     const row = rowOf(key);
     if (row === null) return;
     const wanted = selection.wanted();
@@ -224,7 +225,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       }
       return run();
     }
-    rowControl.wait(key, run);
+    rowControl.wait(key, run, dropped);
     void selecting.select(row.workItemId, null, !opens, at);
   };
   // The worktree browser draws its own groups in the list's column; they keep their own Tab order.
@@ -266,7 +267,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   }, { signal });
   // A control waiting for its work item takes Escape before any part of the page, a menu reopened meanwhile included, so Escape always cancels it.
   root.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && rowControl.take() !== null) event.preventDefault();
+    if (event.key === 'Escape' && rowControl.drop()) event.preventDefault();
   }, { capture: true, signal });
   root.addEventListener('keydown', (event) => {
     if (event.key !== 'F8' || event.ctrlKey || event.metaKey || event.altKey || !connection.connected() || rowAction.dialog() !== null || settings.isOpen() || root.querySelector('.dialog-backdrop') !== null) return;
@@ -424,9 +425,20 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       } else if (id === 'start' && item !== null) {
         const opens = startOpens(row!, item, list);
 
-        return forRow(key, () => (opens ? starting!.draft.show() : starting!.draft.send()), opens);
+        const card = opens ? null : rowAction.card(key, id);
+        const start = async (): Promise<void> => {
+          const outcome = await starting!.draft.send();
+
+          if (outcome === null) card?.close();
+          else if ('done' in outcome) card?.done();
+          else card?.failed('refused' in outcome ? outcome.refused : outcome.unknown);
+        };
+
+        return forRow(key, () => (opens ? starting!.draft.show() : start()), opens, () => card?.close());
       } else {
-        return forRow(key, () => rowAction.choose(key, id));
+        const card = rowAction.card(key, id);
+
+        return forRow(key, () => rowAction.choose(key, id, card), false, () => card?.close());
       }
     },
     startLabel: (key, list = false) => {
@@ -448,7 +460,11 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     // A pool ticket's start draft shows in the conversation's place, as it has no work item to open.
     startWithOptions: (key) =>
       rowOf(key)?.workItemId === null ? (newSession?.mayLeave(() => rowMenuActions.startWithOptions(key)) === false ? undefined : newSession?.openPool(key)) : draftKey(rowOf(key)) === null ? undefined : forRow(key, () => starting!.draft.show(), true),
-    command: (key) => forRow(key, () => void rowAction.runCommand()),
+    command: (key) => {
+      const card = rowAction.commandCard(key);
+
+      forRow(key, () => void rowAction.runCommand(card), false, () => card?.close());
+    },
     report: (key, draft) =>
       forRow(
         key,

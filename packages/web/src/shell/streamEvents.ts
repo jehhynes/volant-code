@@ -53,7 +53,7 @@ export interface StreamOwners {
   readonly tabs: Pick<TabCommands, 'apply'>;
   readonly documents: Pick<Documents, 'apply'>;
   readonly selection: Pick<SelectionSlice, 'wanted' | 'hello' | 'rebind' | 'ask'>;
-  readonly rowControl: Pick<RowControlSlice, 'take' | 'waitsFor'>;
+  readonly rowControl: Pick<RowControlSlice, 'take' | 'drop' | 'waitsFor'>;
   readonly seen: Pick<SeenMarks, 'check'>;
   readonly settings: Pick<Settings, 'reload' | 'paired' | 'environmentPaired'>;
   readonly toast: Pick<Toast, 'show'>;
@@ -215,13 +215,14 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     const scope = session.scope();
     // The server shows nothing once the work item shown is deleted, here or on another device: the page leaves it, as Back to the list does.
     if (scopeBefore?.workItemId != null && scopeBefore.workItemId === wanted() && (scope?.workItemId ?? null) === null && link.key() === keyBefore) owners.answers.gone(scopeBefore.workItemId);
-    if (link.key() !== keyBefore) rowControl.take();
+    if (link.key() !== keyBefore) rowControl.drop();
     const routeId = routeIdOf(environment, link.id());
     const waitingRow = wanted() === null ? null : itemRowKey(wanted()!, routeId);
     if (scope?.workItemId === wanted() && waitingRow !== null && rowControl.waitsFor(waitingRow)) {
-      const run = rowControl.take()!;
+      const waiting = rowControl.take()!;
       soon(() => {
-        if (session.scope()?.workItemId === wanted() && addressOf(environment) === owners.shown() && waitingRow === itemRowKey(wanted()!, routeId)) run();
+        if (session.scope()?.workItemId === wanted() && addressOf(environment) === owners.shown() && waitingRow === itemRowKey(wanted()!, routeId)) waiting.run();
+        else waiting.dropped();
       });
     }
 

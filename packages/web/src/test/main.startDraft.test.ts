@@ -333,6 +333,85 @@ describe("a not-started work item's start draft", () => {
     }
   });
 
+  it("shows Start chosen from a phone's list in the toast, which covers the conversation, with why it did not start", async () => {
+    window.innerWidth = 375;
+    history.replaceState(null, '', '#w=1');
+    const { page, source } = start();
+    const card = () => { const one = root.querySelector('.toast'); return one === null ? null : [one.querySelector('.toast-text')!.textContent, /codicon-(loading|check|warning)/.exec(one.querySelector('.codicon')!.className)?.[1]]; };
+    const press = async () => {
+      act(() => void root.querySelector('.row')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+      await rendered();
+      await click('.row-menu [data-id="start"]');
+      await vi.waitFor(() => expect(rowAnswers).toHaveLength(1));
+    };
+
+    await open(source);
+    rowAnswers = [];
+    history.replaceState(null, '', '#list');
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
+    await rendered();
+    expect(root.classList.contains('listing')).toBe(true);
+
+    for (const [answer, ended] of [[{ status: 409, body: { error: 'No free slot.' } }, ['No free slot.', 'warning']], [{ status: 200, body: { done: true } }, [expect.stringMatching(/^Start · /), 'check']]] as const) {
+      await press();
+      expect(card()).toEqual([expect.stringMatching(/^Start · /), 'loading']);
+      rowAnswers.shift()!(answer);
+      await vi.waitFor(() => expect(card()).toEqual(ended));
+      await flush();
+      if (answer.status === 409) await click('[data-action="toast-dismiss"]');
+    }
+
+    page.close();
+  });
+
+  it("offers no second Start in a phone's list while the first waits for its reads, then sends it once with one card", async () => {
+    let release!: () => void;
+
+    window.innerWidth = 375;
+    history.replaceState(null, '', '#w=1');
+    draftWait = new Promise<void>((resolve) => (release = resolve));
+    const { page, source } = start();
+    const menu = async () => {
+      act(() => void root.querySelector('.row')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+      await rendered();
+    };
+
+    await open(source);
+    history.replaceState(null, '', '#list');
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
+    await rendered();
+    await menu();
+    await click('.row-menu [data-id="start"]');
+    await menu();
+    expect(root.querySelector('.row-menu [data-id="start"]')).toBeNull();
+    release();
+    await vi.waitFor(() => expect([...root.querySelectorAll('.toast')].map((one) => [one.className, one.querySelector('.codicon-check') !== null])).toEqual([['toast toast-default', true]]));
+    expect(starts()).toHaveLength(1);
+    page.close();
+  });
+
+  it("shows no check for a Start from a phone's list that its work item dropped before it was sent", async () => {
+    window.innerWidth = 375;
+    history.replaceState(null, '', '#w=1');
+    draftWait = new Promise<void>(() => {});
+    const { page, source } = start();
+
+    await open(source);
+    history.replaceState(null, '', '#list');
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
+    await rendered();
+    act(() => void root.querySelector('.row')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+    await rendered();
+    await click('.row-menu [data-id="start"]');
+    expect(root.querySelector('.toast .codicon-loading')).not.toBeNull();
+    // Another device marked it done.
+    source.emit('list', { groups: [listGroup('done', [listRow(1, { title: 'Fix it', actions: [] })])] });
+    await rendered();
+    await flush();
+    expect([starts(), root.querySelector('.toast')]).toEqual([[], null]);
+    page.close();
+  });
+
   it('sends the prompt a late answer fills, not the one kept before it, when Start was pressed before the answer', async () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');

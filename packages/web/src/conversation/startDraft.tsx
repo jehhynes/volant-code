@@ -246,13 +246,13 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
   /** The work item whose Playbook chip a reload restored to the playbook its edited prompt was filled for, until its first read answers. */
   let restored: string | null = null;
   /** The work item whose untouched start a press of Start asked for while its reads were out; it goes once they answer. */
-  let going: { readonly item: string; done(start?: Promise<void>): void } | null = null;
-  /** Ends the press waiting, with the start it becomes; with none it is dropped. */
-  const go = (start?: () => Promise<void>): void => {
+  let going: { readonly item: string; start(): Promise<void>; done(start?: Promise<void>): void } | null = null;
+  /** Ends the press waiting: `starts`, with the start it becomes, else it is dropped. */
+  const go = (starts = false): void => {
     const was = going;
 
     going = null;
-    was?.done(start?.());
+    was?.done(starts ? was.start() : undefined);
   };
   /** Where a start of `item` goes, as `Filled.place`: `here`, or the ID of the environment that fills the prompt. */
   const placeKey = (item: string, row: ListRow | null): string => (elsewhere(item, row) === null ? HERE : placeOf(item, row)!.id);
@@ -1133,10 +1133,10 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     Ask,
     /** Whether the start of `item` waits only for reads still out, so a press of Start can wait for them (`wait`). */
     reading: (item: string): boolean => problem(item, boxText()) !== null && problem(item, boxText(), true) === null,
-    /** A press of Start waits for `item`'s reads; typing, a failed read and the draft going drop it. Ends with the start it becomes, or once dropped. */
-    wait(item: string): Promise<void> {
+    /** A press of Start waits for `item`'s reads; typing, a failed read and the draft going drop it. Ends with the start it becomes, `start`, or once dropped. */
+    wait(item: string, start: () => Promise<void>): Promise<void> {
       go();
-      return new Promise((done) => (going = { item, done }));
+      return new Promise((done) => (going = { item, start, done }));
     },
     go,
     /** The work item whose press of Start waits for its reads; null with none, or while an answer is being taken in. */
@@ -1169,11 +1169,11 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
       return filled === null ? kept.text.trim() !== '' : kept.text.trim() !== filled.text.trim();
     },
-    /** Whether a start of `item` is on its way or waits for an answer, so no Start shows for it. */
+    /** Whether a start of `item` waits for its reads, is on its way or waits for an answer, so no Start shows for it. */
     pending(item: string): boolean {
       const shown = drafts.get();
 
-      return started.has(item) || (shown !== null && shown.target.kind === 'start' && shown.target.item === item && shown.phase !== 'editing') || keptDraft({ item, kind: 'start' })?.sent === true;
+      return going?.item === item || started.has(item) || (shown !== null && shown.target.kind === 'start' && shown.target.item === item && shown.phase !== 'editing') || keptDraft({ item, kind: 'start' })?.sent === true;
     },
     /** The Agent tab's line for the shown work item before its start; the chips, Start and the box show the rest. */
     summary(item: string): string | null {

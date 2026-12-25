@@ -16,7 +16,7 @@ import type { SessionSlice } from '../conversation/sessionSlice.js';
 export interface SelectAnswerOwners {
   readonly selection: Pick<SelectionSlice, 'wanted' | 'wantedEnvironment' | 'retry' | 'leave'>;
   readonly links: Pick<Links, 'refused'>;
-  readonly rowControl: Pick<RowControlSlice, 'take' | 'waitsFor'>;
+  readonly rowControl: Pick<RowControlSlice, 'drop' | 'waitsFor'>;
   readonly list: Pick<List, 'focusRow' | 'closeRowMenus'>;
   readonly layout: Pick<PageLayoutSlice, 'listChosen'>;
   readonly toast: Pick<Toast, 'refuse'>;
@@ -54,7 +54,7 @@ export function selectAnswers(owners: SelectAnswerOwners): SelectAnswers {
 
     // The list's keyboard place follows back to the work item shown, as after a refused select of the shown one's dropdown.
     list.focusRow(place.row);
-    rowControl.take();
+    rowControl.drop();
     history.replaceState(history.state, '', place.hash);
 
     if (isPhone() || shown === null) {
@@ -67,7 +67,7 @@ export function selectAnswers(owners: SelectAnswerOwners): SelectAnswers {
       const askedRow = itemRowKey(asked.workItemId, owners.routeId(asked.environment ?? null));
 
       if (outcome !== 'taken') links.refused(asked.workItemId);
-      if (outcome !== 'taken' && rowControl.waitsFor(askedRow)) rowControl.take();
+      if (outcome !== 'taken' && rowControl.waitsFor(askedRow)) rowControl.drop();
       // The conversation kept through the reconnect is not the server's: the failed open shows in its place, and Back finds none.
       if (outcome === 'lost') owners.session.clear();
 
@@ -76,7 +76,7 @@ export function selectAnswers(owners: SelectAnswerOwners): SelectAnswers {
         const place = shownPlace();
 
         list.focusRow(place.row);
-        rowControl.take();
+        rowControl.drop();
         list.closeRowMenus(askedRow);
         // A phone's list keeps its own address.
         history.replaceState(history.state, '', isPhone() && layout.listChosen() ? LIST_HASH : place.hash);
@@ -89,7 +89,7 @@ export function selectAnswers(owners: SelectAnswerOwners): SelectAnswers {
 
       selection.leave();
       list.focusRow(null);
-      rowControl.take();
+      rowControl.drop();
 
       // The list shows nothing selected, and the address names no work item, as at the start; a phone's list keeps its own address.
       if (!isPhone()) {

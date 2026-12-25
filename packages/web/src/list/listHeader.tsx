@@ -293,7 +293,7 @@ export interface ListHeaderProps {
   /** Shows the environment at an address in Server, before a notice's Review opens it. */
   showEnvironment(address: string): void;
   /** The page's toast, which shows why the header's action failed. */
-  toast: Pick<Toast, 'refuse'>;
+  toast: Pick<Toast, 'refuse' | 'working'>;
   /** Settings, which a notice opens. */
   settings: Pick<Settings, 'open'>;
   /**
@@ -371,11 +371,27 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
     return (await Promise.all(sent)).every((taken) => taken);
   };
   const autoStart = header === null ? null : list.autoStart();
-  /** Check sources now: at each checked project's managing environment once, or at one environment. */
-  const poll = (at?: Post): void => {
+  const polling = useRef(false);
+  /**
+   * Check sources now: at each checked project's managing environment once, or at one environment. The card says it was requested, as each server
+   * answers before its checks end.
+   */
+  const poll = async (at?: Post): Promise<void> => {
+    if (polling.current) return;
+
     const posts = at !== undefined ? [at] : [...new Set(list.checked().map((key) => postOf(key)))];
 
-    for (const one of posts) void command(() => call(one, SOURCES_POLL, {}), 'The sources were not checked.');
+    // Before the first list comes, no project is known.
+    if (posts.length === 0) return refused('The sources were not checked: no project is connected yet.');
+    polling.current = true;
+    refused(null);
+
+    const card = toast.working('Source check requested');
+    const failed = (await Promise.all(posts.map((one) => call(one, SOURCES_POLL, {})))).find((answer) => 'failed' in answer);
+
+    polling.current = false;
+    if (failed !== undefined && 'failed' in failed) card.failed(String(failed.failed.body['error'] ?? 'The sources were not checked.'));
+    else card.done();
   };
   /** Opens Volant Code in the extension's host; why it could not shows in the toast. */
   const launchHost = (launch: () => Promise<string | null>): void => {
@@ -406,7 +422,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
     else if (action.kind === 'held') {
       showEnvironment(address);
       held.open('sessions', address);
-    } else if (action.kind === 'poll') poll(postAt(address));
+    } else if (action.kind === 'poll') void poll(postAt(address));
   };
   /** Shows or hides the filter's row, whose box takes the focus as it shows; hiding it clears the search, not the projects, and gives the focus back to the filter. */
   const setSearch = (open: boolean): void => {
@@ -489,7 +505,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
                     turn,
                     named,
                     toggleItemNumbers,
-                    poll: then(poll),
+                    poll: then(() => void poll()),
                     environments: then(openEnvironments),
                     ...(openInExtension === undefined ? {} : { openInExtension: then(() => launchHost(openInExtension)) }),
                   }}

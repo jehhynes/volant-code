@@ -162,8 +162,8 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
     update('refused' in outcome ? { opId: next, phase: 'editing', error: outcome.refused } : { phase: 'unknown', error: outcome.unknown });
     return false;
   };
-  /** Sends the draft shown with `text`; true when it went, so the box takes the owner's reply again. */
-  const sendNow = async (text: string, files: SessionFile[]): Promise<boolean> => {
+  /** Sends the draft shown with `text`; true when it went, so the box takes the owner's reply again. `settled` takes the answer, whatever shows by then. */
+  const sendNow = async (text: string, files: SessionFile[], settled?: (outcome: DraftOutcome) => void): Promise<boolean> => {
     const draft = slice.get()!;
     const spec = specOf(draft)!;
 
@@ -175,6 +175,7 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
     const outcome = await spec.send(slice.get()!, text, keptDraft(draft.target)?.dictated === true, files);
 
     onTheirWay.delete(draft.opId);
+    settled?.(outcome);
     return finish(draft.target, draft.opId, outcome);
   };
 
@@ -287,14 +288,14 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
      * refused, it is editable again with why; with no answer, it stays read-only, kept as sent. True when the draft shown went, so the box takes
      * the owner's reply again.
      */
-    async send(text: string, files: SessionFile[] = []): Promise<boolean> {
+    async send(text: string, files: SessionFile[] = [], settled?: (outcome: DraftOutcome) => void): Promise<boolean> {
       const draft = slice.get();
 
       if (draft === null || draft.phase !== 'editing' || !connection.connected() || !specOf(draft)!.ready(draft, text, files.length)) {
         return false;
       }
 
-      return sendNow(text, files);
+      return sendNow(text, files, settled);
     },
     /**
      * Cancel: the draft shown goes, and the box goes back to the reply; not while it is on its way. One sent with no answer goes too, whatever

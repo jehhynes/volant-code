@@ -532,6 +532,17 @@ describe('the list header', () => {
   };
 
 
+  it('says no source was checked while no project is known yet', async () => {
+    const { page } = start();
+
+    await click('.more-actions');
+    await click('.more-menu [data-action="list-poll"]');
+    await flush();
+    expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('The sources were not checked: no project is connected yet.');
+    expect(posts.filter((one) => one.url.endsWith('/page-poll'))).toEqual([]);
+    page.close();
+  });
+
   it("lists More Actions in its groups, the sources first for a phone", async () => {
     const { page, source } = start();
 
@@ -551,8 +562,25 @@ describe('the list header', () => {
     await rendered();
     expect(menuRows()).toEqual(['Show item numbers', '-', 'Check sources now', 'Environments…']);
 
-    // Check sources now polls; the server's refusal shows in the toast.
+    // Check sources now polls, its card showing until the server took it; chosen again meanwhile, it sends nothing.
+    const icon = () => [root.querySelector('.toast-text')?.textContent, /codicon-(loading|check)/.exec(root.querySelector('.toast-icon')?.className ?? '')?.[1]];
+    let release!: () => void;
+
+    answers['/page-poll'] = { status: 200, body: { done: true }, wait: new Promise<void>((done) => (release = done)) };
+    await click('.more-menu [data-action="list-poll"]');
+    expect(icon()).toEqual(['Source check requested', 'loading']);
+    await click('.more-actions');
+    await click('.more-menu [data-action="list-poll"]');
+    await flush();
+    expect(posts.filter((one) => one.url.endsWith('/page-poll'))).toHaveLength(1);
+    release();
+    await flush();
+    await flush();
+    expect(icon()).toEqual(['Source check requested', 'check']);
+
+    // The server's refusal shows in the toast.
     answers['/page-poll'] = { status: 409, body: { error: 'Every source is off.' } };
+    await click('.more-actions');
     await click('.more-menu [data-action="list-poll"]');
     await flush();
     await flush();

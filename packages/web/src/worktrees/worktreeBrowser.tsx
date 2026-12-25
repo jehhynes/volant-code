@@ -17,6 +17,7 @@ import { MenuButton, MenuRow } from '../shell/menu.js';
 import { useSlice } from '../shell/store.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
 import type { Store } from '../shell/store.js';
+import type { Toast } from '../shell/toast.js';
 import { showWorking } from '../shell/working.js';
 import { BROWSE_OPEN_CODE, BROWSE_REPOSITORIES, BROWSE_STATUS, STATUS_BATCH } from '@volant/shared/routes/worktreeRoutes';
 import type { BrowsedRepository, BrowsedWorktree, BrowseStatusRow } from '@volant/shared/routes/worktreeRoutes';
@@ -62,7 +63,8 @@ export interface WorktreeBrowserPorts {
   opened(): void;
   /** A worktree was chosen from the list: a drawer showing the list closes. */
   chose(): void;
-  showToast(text: string): void;
+  /** Shows in the toast that an action runs. */
+  working: Toast['working'];
   /** Opens Settings › Repositories, which this computer's page offers for its own environment. */
   addRepository(): void;
   /** How often the Files tab's file on disk is read again while it shows. */
@@ -221,6 +223,8 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
   // The page shows again: the list is read again, as on Refresh.
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && slice.get().open && void readList(), { signal: ports.signal });
 
+  /** The worktrees Open in VS Code was pressed for and not answered. */
+  const codeOpening = new Set<string>();
   const commands = {
     get: slice.get,
     subscribe: slice.subscribe,
@@ -347,11 +351,15 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
         return;
       }
 
+      if (codeOpening.has(path)) return;
+      codeOpening.add(path);
+
+      const card = ports.working(`Open in VS Code · ${path.split('/').at(-1)}`);
       const answered = await call(ports.post, BROWSE_OPEN_CODE, { wt: path });
 
-      if ('failed' in answered) {
-        ports.showToast(String(answered.failed.body['error'] ?? 'VS Code could not open that worktree.'));
-      }
+      codeOpening.delete(path);
+      if ('failed' in answered) card.failed(String(answered.failed.body['error'] ?? 'VS Code could not open that worktree.'));
+      else card.done();
     },
     /** Opens the work item of a listed worktree in the environment that listed it. */
     goTo(workItemId: number, path: string): void {

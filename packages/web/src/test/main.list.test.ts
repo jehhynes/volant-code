@@ -187,7 +187,7 @@ describe('the page in use', () => {
     expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ id: 'delete', workItemId: 1 });
     // A refusal shows in the toast, in the warning colors, rather than over the composer.
     expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('This work item can no longer do that.');
-    expect(root.querySelector('.toast')!.getAttribute('role')).toBe('alert');
+    expect(root.querySelector('.toast.toast-danger')!.getAttribute('role')).toBe('alert');
     expect(root.querySelector('#composer .toast, #composer [role="alert"]')).toBeNull();
     expect(root.querySelector('.dialog')).toBeNull();
 

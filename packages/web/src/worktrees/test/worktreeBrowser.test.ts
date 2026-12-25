@@ -307,6 +307,7 @@ describe('the worktree browser', () => {
 
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktree-open-code"]')!.click());
     await vi.waitFor(() => expect(fixture.addresses.filter((one) => one.url === '/v1/conversation/browse/open-code').map((one) => one.body?.['wt'])).toEqual(['D:/src/orbit.worktrees/billing-export']));
+    await vi.waitFor(() => expect(fixture.root.querySelector('.toast .codicon-check')?.nextElementSibling?.textContent).toBe('Open in VS Code · billing-export'));
   });
 
   it('is the phone bar’s Worktrees: the list full screen, a worktree drilled into with a way back, and Work closes it', async () => {

@@ -52,7 +52,7 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
     {
       selection,
       session: { scope: () => shown },
-      rowControl: { take: () => (done.push('take'), null) },
+      rowControl: { drop: () => (done.push('drop'), false) },
       tabs: { fold: () => void done.push('fold'), clearChoices: () => void done.push('chosen') },
       layout: { listing: layout.listing, chooseList: layout.chooseList, wide: () => options.wide === true, maximize: layout.maximize },
       parts: () => ({
@@ -156,7 +156,7 @@ describe('the selection commands', () => {
     expect(asked.commands.select(2)).toBe(false);
     asked.commands.openSession(1, 's0');
     // A row's control waiting for the choice is dropped.
-    expect([asked.selection.wanted(), asked.sent, asked.done]).toEqual([1, [], ['take']]);
+    expect([asked.selection.wanted(), asked.sent, asked.done]).toEqual([1, [], ['drop']]);
     expect(asks.held).toHaveLength(2);
 
     // Discard leaves the draft and makes the choice again, which goes now that nothing is asked.

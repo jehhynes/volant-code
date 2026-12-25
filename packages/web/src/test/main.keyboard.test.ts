@@ -83,10 +83,20 @@ it('selects only when a scope-bound menu control is chosen, waits for its matchi
   await rendered();
   await flush();
   expect(posts.filter((post) => post.url.endsWith('/row-action'))).toEqual([]);
+  // Chosen again while it waits, it still runs once.
+  await key(el('.row[data-row="item:2"]'), 'ContextMenu');
+  act(() => el('.row-menu [data-id="mark-done"]').click());
+  await rendered();
+  // Its card shows from the press, before its work item is selected.
+  const card = () => [...root.querySelectorAll('.toast')].map((one) => [one.querySelector('.toast-text')!.textContent, one.querySelector('.codicon-loading') !== null]);
+  expect(card()).toEqual([['Mark done · Item 2', true]]);
   source.emit('scope', { scope: scope(2) });
   await rendered();
   await flush();
   expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ workItemId: 2, scopeGen: 2, id: 'mark-done' });
+  await flush();
+  expect(card()).toEqual([['Mark done · Item 2', false]]);
+  expect(posts.filter((post) => post.url.endsWith('/row-action'))).toHaveLength(1);
 });
 
 it('acts on a row-menu control in place with the phone list still shown', async () => {
@@ -871,7 +881,9 @@ it('cancels a control waiting for its work item on Escape from the row menu open
   await rendered();
   await flush();
   await key(el('.row[data-work-item="2"]'), 'ContextMenu');
+  expect(root.querySelector('.toast')).not.toBeNull();
   await key(el('.row-menu'), 'Escape');
+  expect(root.querySelector('.toast')).toBeNull();
   source.emit('scope', { scope: scopeOf(2) });
   await rendered();
   await flush();
@@ -913,7 +925,7 @@ it("closes a row's menu opened again while its select waits once the server refu
   release();
   await flush();
   await flush();
-  expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('No longer available.');
+  expect([...root.querySelectorAll('.toast-text')].map((one) => one.textContent)).toEqual(['No longer available.']);
   expect(root.querySelector('.row-menu')).toBeNull();
 });
 

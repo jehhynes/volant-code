@@ -51,7 +51,7 @@ export interface SelectingPorts {
 export interface SelectingOwners {
   readonly selection: Pick<SelectionSlice, 'asking' | 'choose' | 'chooseSession' | 'settle' | 'wantedEnvironment'>;
   readonly session: { scope(): ScopeView | null };
-  readonly rowControl: Pick<RowControlSlice, 'take'>;
+  readonly rowControl: Pick<RowControlSlice, 'drop'>;
   readonly tabs: Pick<TabCommands, 'fold' | 'clearChoices'>;
   readonly layout: Pick<PageLayoutSlice, 'listing' | 'chooseList' | 'wide' | 'maximize'>;
   /** The list header's New session draft in the conversation's place, which a work item chosen ends, the draft kept. */
@@ -84,7 +84,7 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       // A message in a New session draft, the list header's or in this work item…, is discarded only once the operator says so, which chooses again. A row's control
       // waiting for this choice is dropped meanwhile, so a later opening of its work item never runs it unasked.
       if (!parts().composer.mayLeave(() => void commands.select(workItemId, sessionId, behind, environment))) {
-        rowControl.take();
+        rowControl.drop();
         return false;
       }
 
@@ -100,7 +100,7 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       const stay = behind && listing;
 
       list.focusRow(itemRowKey(workItemId, routeId(at)));
-      if (!list.waitsForFocus()) rowControl.take();
+      if (!list.waitsForFocus()) rowControl.drop();
       list.closeRowMenus();
 
       // The work item left keeps its tabs, for when it is opened again; each of its panes keeps its own place as it ends.

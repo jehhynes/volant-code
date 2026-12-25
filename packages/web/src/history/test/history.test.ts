@@ -886,7 +886,7 @@ describe("the page's History tab in use", () => {
     await flush();
     expect(root.querySelector('[data-action="history-folder"]')!.ariaBusy).toBeNull();
     expect(posts.filter((one) => one.url === '/v1/conversation/row-command').at(-1)?.body).toEqual({ pageKey: expect.any(String) as string, scopeGen: expect.any(Number) as number, opId: expect.any(String) as string, workItemId: 1 });
-    expect(root.querySelector('.toast')).toBeNull();
+    expect(root.querySelector('.toast .codicon-check')?.nextElementSibling?.textContent).toMatch(/^Open in VS Code · /);
     page.close();
   });
 

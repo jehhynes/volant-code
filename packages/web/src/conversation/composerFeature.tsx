@@ -43,7 +43,7 @@ import type { ChoiceOutcome, ChoiceSend } from './modelChip.js';
 import { Dictation, HIDDEN_STOP, SEND_CHANGED, SESSION_STOP, WORDS_LOST } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft, keptDraft } from './drafts.js';
 import { kindDrafts } from './kindDrafts.js';
-import type { DraftControls, DraftKindSpec, OtherKind, OtherTarget } from './kindDrafts.js';
+import type { DraftControls, DraftKindSpec, DraftOutcome, OtherKind, OtherTarget } from './kindDrafts.js';
 import { fileDrop } from './fileDrop.js';
 import { messageSends } from './messageSends.js';
 import type { SendOutcome } from './messageSends.js';
@@ -323,7 +323,7 @@ export function composerFeature(
 
     if (item === null) return;
     if (other()?.kind !== 'start' || shown() !== item || kinds.frozen()) return start.go();
-    if (canSend()) start.go(submit);
+    if (canSend()) start.go(true);
     else if (!start.reading(item)) start.go();
   };
 
@@ -1036,7 +1036,7 @@ export function composerFeature(
    * Sends the box, by Enter, the button or a hold's release alike: as a reply, or through the draft of another kind shown, whose empty box goes
    * only from the button (`button`) where its kind says so.
    */
-  const submit = async (button = false): Promise<void> => {
+  const submit = async (button = false, settled?: (outcome: DraftOutcome) => void): Promise<void> => {
     // Decided at the press: words still to come never send it once the message on its way is answered.
     if (slice.get().sending) return;
 
@@ -1067,7 +1067,7 @@ export function composerFeature(
       }
 
       // The box takes the work item's own draft once the draft went, while the composer still shows its work item and no other draft.
-      if ((await kinds.send(text(), takesDraftFiles() ? shownDraftFiles().map(({ encoded }) => encoded!) : [])) && shown() === from && other() === null) {
+      if ((await kinds.send(text(), takesDraftFiles() ? shownDraftFiles().map(({ encoded }) => encoded!) : [], settled)) && shown() === from && other() === null) {
         restoreBox();
       }
 
@@ -1789,11 +1789,18 @@ export function composerFeature(
       /** Whether the composer shows the start draft of `item` where the operator sees it. */
       inView: (item: string): boolean => other()?.kind === 'start' && shown() === item && !hidden() && !layout.listing(),
       /** Starts the work item shown through its draft's one send, as the composer's Start does. */
-      send: async (): Promise<void> => {
+      send: async (): Promise<DraftOutcome | null> => {
         if (shown() !== null && other() === null) followShown();
-        if (other()?.kind !== 'start') return;
+        if (other()?.kind !== 'start') return null;
+
+        const item = shown()!;
+        let outcome: DraftOutcome | null = null;
+        const go = (): Promise<void> => submit(false, (settled) => void (outcome = settled));
+
         // A press on a work item just opened waits for its start draft's reads, then starts once.
-        await (!canSend() && start.reading(shown()!) ? start.wait(shown()!) : submit());
+        await (!canSend() && start.reading(item) ? start.wait(item, go) : go());
+        // Nothing was sent: its draft, while it still shows, says what is missing.
+        return outcome ?? (shown() === item && other()?.kind === 'start' ? { refused: 'It did not start. Open it to see why.' } : null);
       },
       show: showComposer,
       /**

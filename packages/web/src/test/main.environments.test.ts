@@ -806,6 +806,30 @@ describe('a page that reaches two environments', () => {
       page.close();
     });
 
+    it('drops a waiting control, its card too, once its environment runs no checked project, and never runs it later', async () => {
+      const { page, own, laptop } = await start();
+      const done = { id: 'mark-done', label: 'Mark done', icon: 'pass', group: 'state' as const, form: null };
+
+      await twoProjects(own, laptop);
+      act(() => own.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'ACME work', project: 'acme', order: [5], actions: [done] })])] }));
+      await rendered();
+      act(() => void root.querySelector('#list .row[data-row="item:1"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+      await rendered();
+      await click('.row-menu [data-id="mark-done"]');
+      expect(root.querySelector('.toast-text')?.textContent).toBe('Mark done · ACME work');
+
+      await click('[data-action="list-search"]');
+      await click('[data-action="project-select"]');
+      await click('.project-menu [data-action="project-check"][data-value="acme"]');
+      await vi.waitFor(() => expect(root.querySelector('.toast')).toBeNull());
+      await click('.project-menu [data-action="project-check"][data-value="acme"]');
+      await click('#list .row[data-row="item:1"]');
+      await shows(own, 'ACME work');
+      await rendered();
+      expect(posts.filter((one) => one.url.endsWith('/row-action'))).toEqual([]);
+      page.close();
+    });
+
     it('shows a press on auto-start only for the projects it was made for', async () => {
       const { page, own, laptop } = await start();
       const switcher = () => root.querySelector<HTMLButtonElement>('[data-action="list-auto-start"]')!;

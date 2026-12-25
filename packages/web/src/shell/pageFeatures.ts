@@ -843,6 +843,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
     if (selection.wanted() !== null && ((shownIn !== undefined && shownIn !== '' && !listed.checked().includes(shownIn)) || !listed.shownEnvironments().includes(address))) {
       selection.clear();
+      rowControl.drop();
       session.clear();
       history.replaceState(history.state, '', '#');
     }
@@ -859,6 +860,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     removed: (address) => {
       if (selection.wantedEnvironment() === address) {
         selection.forget(address);
+        rowControl.drop();
         history.replaceState(history.state, '', '#');
       }
     },
@@ -903,7 +905,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       listView.drawer.close();
     },
     chose: () => listView.drawer.close(),
-    showToast: (text) => toastBox.show(text),
+    working: toastBox.working,
     pollMs: filePollMs,
   });
 

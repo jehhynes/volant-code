@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearToast, showToast, toast, TOAST_LONG_MS, TOAST_MS } from '../toast.js';
+import { clearToast, showToast, toast, TOAST_DONE_MS, TOAST_LONG_MS, TOAST_MS } from '../toast.js';
 
 describe("the page's toast (toast.tsx)", () => {
   let host: HTMLElement;
@@ -98,6 +98,73 @@ describe("the page's toast (toast.tsx)", () => {
     host.querySelector('.toast-text')!.dispatchEvent(touch);
     vi.advanceTimersByTime(TOAST_MS);
     expect(host.querySelector('.toast')).toBeNull();
+    box.close();
+  });
+
+  it('shows an action from its press until it ends, then a check for 1 s in the same words, or why it failed, and nothing for one that never ran', () => {
+    const box = toast(host);
+    const look = () => [...host.querySelectorAll('.toast')].map((one) => [one.className, one.querySelector('.codicon')!.className.replace(/ ?toast-icon/, ''), one.querySelector('.toast-text')!.textContent]);
+    const spinning = ['toast toast-default', 'codicon codicon-loading codicon-modifier-spin', 'Mark done · Fix it'];
+    let work = box.working('Mark done · Fix it');
+
+    vi.advanceTimersByTime(60_000);
+    expect(look()).toEqual([spinning]);
+    // Clearing the failures leaves it.
+    box.clear('danger');
+
+    const drawn = card();
+
+    work.done();
+    expect(look()).toEqual([['toast toast-default', 'codicon codicon-check', 'Mark done · Fix it']]);
+    expect(card()).toBe(drawn);
+    vi.advanceTimersByTime(TOAST_DONE_MS - 1);
+    expect(texts()).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(texts()).toEqual([]);
+
+    // The same card says why it failed, as long as any failure does.
+    work = box.working('Mark done · Fix it');
+    work.failed('It is done already.');
+    expect(look()).toEqual([['toast toast-danger', 'codicon codicon-warning', 'It is done already.']]);
+    vi.advanceTimersByTime(TOAST_LONG_MS - 1);
+    expect(texts()).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(texts()).toEqual([]);
+
+    // Dismissed, it stays away once done, but a failure still shows.
+    for (const failed of [false, true]) {
+      work = box.working('Mark done · Fix it');
+      card().querySelector<HTMLElement>('[data-action="toast-dismiss"]')!.click();
+      if (failed) work.failed('Up to 5.', 'default');
+      else work.done();
+      expect(look()).toEqual(failed ? [['toast toast-default', 'codicon codicon-info', 'Up to 5.']] : []);
+    }
+
+    // Two actions of one name each end their own card, and another card shown meanwhile keeps no check up longer.
+    box.clear();
+    const [first, second] = [box.working('Mark done · Fix it'), box.working('Mark done · Fix it')];
+
+    first.close();
+    second.done();
+    expect(look()).toEqual([['toast toast-default', 'codicon codicon-check', 'Mark done · Fix it']]);
+    vi.advanceTimersByTime(TOAST_DONE_MS - 100);
+    box.show('Sent.', 'default');
+    vi.advanceTimersByTime(100);
+    expect(texts()).toEqual(['Sent.']);
+
+    // A card done goes before a newer failure as cards come.
+    box.clear();
+    const old = box.working('Mark done · Fix it');
+
+    box.show('Not sent.');
+    box.show('Not saved.');
+    old.done();
+    box.show('Sent.', 'default');
+    expect(texts()).toEqual(['Not sent.', 'Not saved.', 'Sent.']);
+
+    box.clear();
+    box.working('Mark done · Fix it').close();
+    expect(texts()).toEqual([]);
     box.close();
   });
 
