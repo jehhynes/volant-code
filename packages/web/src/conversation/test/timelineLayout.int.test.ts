@@ -493,7 +493,8 @@ describe('the conversation column', () => {
   it('draws every card on one surface across the column: question card, artifact row, permission card, harness request, terminal prompt and message approval', async () => {
     const seen = new Set<string>();
 
-    for (const end of ['permission', 'native-permission', 'question', 'prompt', 'server']) {
+    // At the same time, since five pages one after another take about half the test's time limit.
+    await Promise.all(['permission', 'native-permission', 'question', 'prompt', 'server'].map(async (end) => {
       const page = await open(1280, 900, `?end=${end}`);
       const [box] = await edges(page, '#composer .composer');
       const cards = await page.evaluate(() => [...document.querySelectorAll('.question-card.qc, .artifact-open, .request')].map((card) => {
@@ -507,7 +508,7 @@ describe('the conversation column', () => {
       expect(new Set(cards.map((card) => card.edges)), end).toEqual(new Set([`${box!.left} ${box!.right}`]));
       for (const card of cards) seen.add(card.surface);
       await page.context().close();
-    }
+    }));
 
     expect([...seen]).toHaveLength(1);
     expect([...seen][0]).toMatch(/ 1px 8px 10px 14px$/);
