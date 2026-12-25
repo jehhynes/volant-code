@@ -45,7 +45,8 @@ describe('gitProcess', () => {
       git(['show', 'HEAD:a.bin'], repo.root),
       git(['show', 'HEAD:a.bin'], repo.root, { maxBytes: 2 }),
       git(['rev-parse', '--verify', 'nowhere'], repo.root),
-      git(['-c', 'alias.wait=!sleep 5', 'wait'], repo.root, { timeoutMs: 300 }),
+      // Not in the repository: the sleep outlives its git, and Windows deletes no folder a process runs in.
+      git(['-c', 'alias.wait=!sleep 5', 'wait'], tmpdir(), { timeoutMs: 300 }),
     ]);
 
     expect(Buffer.isBuffer(whole.stdout)).toBe(true);
