@@ -120,11 +120,11 @@ describe('MenuButton', () => {
     expect(css).toContain(':is(button, [role="button"])[aria-haspopup], .tab:is(.tab-more-button, .panel-max), :where(html.phone) .header > button.row-main { -webkit-tap-highlight-color: transparent; }');
   });
 
-  it('dims every pressed button with one rule, the only press style but the scrollbar and the Settings switch row', () => {
+  it('dims every button pressed, or waiting for its answer, with one rule, the only press style but the scrollbar and the Settings switch row', () => {
     const pressed = [...stylesheet(PAGE_ASSETS['page.css']!.body).replace(/\/\*[^]*?\*\//g, '').matchAll(/[^{}]*:active[^{}]*\{[^{}]*\}/g)].map((rule) => rule[0].trim());
 
     expect(pressed.filter((rule) => !/^(::-webkit-scrollbar-thumb|\.settings-switch-row):active/.test(rule))).toEqual([
-      ':is(button, [role="button"], a.menu-row, .mp-row, a.icon, a.dialog-button, .background-choose):active:not(:disabled, .disabled, [aria-disabled="true"], [aria-disabled="true"] *, .held, .cancel) { opacity: 0.7 !important; }',
+      ':is(button, [role="button"], a.menu-row, .mp-row, a.icon, a.dialog-button, .background-choose):active:not(:disabled, .disabled, [aria-disabled="true"], [aria-disabled="true"] *, .held, .cancel), button[data-working]:not(:disabled) { opacity: 0.7 !important; }',
     ]);
   });
 });

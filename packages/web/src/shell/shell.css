@@ -166,9 +166,10 @@ body:has([data-menu][data-open], .dialog-backdrop) .sash { pointer-events: none;
 @media (hover: hover) { button.icon:hover, a.icon:hover { background: var(--vc-toolbar-hover); } }
 /* A row's controls, kept together: beside the row's text while they fit, else wrapped below it as one group, never split. */
 .control-group { display: inline-flex; flex: none; align-items: center; gap: inherit; }
-/* Every button dims while pressed, over any opacity of its own, but for one that is unavailable and a mic held to talk, which stays lit. iOS
+/* Every button dims while pressed, and one whose action the server has not answered until it does (working.ts), over any opacity of its own, but
+   for one that is unavailable, dimmed by its own rule, and a mic held to talk, which stays lit. iOS
    applies :active only with boot.js's touchstart listener. */
-:is(button, [role="button"], a.menu-row, .mp-row, a.icon, a.dialog-button, .background-choose):active:not(:disabled, .disabled, [aria-disabled="true"], [aria-disabled="true"] *, .held, .cancel) { opacity: 0.7 !important; }
+:is(button, [role="button"], a.menu-row, .mp-row, a.icon, a.dialog-button, .background-choose):active:not(:disabled, .disabled, [aria-disabled="true"], [aria-disabled="true"] *, .held, .cancel), button[data-working]:not(:disabled) { opacity: 0.7 !important; }
 /* A touch draws no tap highlight on a button whose fill is inset in its target, since the browser paints that over the whole box: a menu button,
    a tab strip's More and maximize, whose fill is inset in the cell (tabs.css), and the phone header's main control, a fill inside a 44 px
    target (header.css). */

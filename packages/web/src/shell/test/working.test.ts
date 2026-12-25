@@ -6,7 +6,7 @@ describe('showWorking', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
-  it('shows only the button pressed as working, from a second until its action ends, and takes no second press meanwhile', async () => {
+  it('dims only the button pressed until its action ends, spins it from a second, and takes no second press meanwhile', async () => {
     const [button, other] = [document.createElement('button'), document.createElement('button')];
     let end = (): void => undefined;
     const act = vi.fn(() => new Promise<void>((done) => (end = done)));
@@ -14,13 +14,14 @@ describe('showWorking', () => {
     showWorking(button, act);
     showWorking(button, act);
     expect(act).toHaveBeenCalledTimes(1);
+    expect([button, other].map((one) => one.hasAttribute('data-working'))).toEqual([true, false]);
     await vi.advanceTimersByTimeAsync(WORKING_MS - 1);
     expect(button.ariaBusy).toBeNull();
     await vi.advanceTimersByTimeAsync(1);
     expect([button.ariaBusy, other.ariaBusy]).toEqual(['true', null]);
     end();
     await vi.advanceTimersByTimeAsync(0);
-    expect(button.ariaBusy).toBeNull();
+    expect([button.ariaBusy, button.hasAttribute('data-working')]).toEqual([null, false]);
     showWorking(button, act);
     expect(act).toHaveBeenCalledTimes(2);
   });
@@ -37,7 +38,7 @@ describe('showWorking', () => {
     vi.useRealTimers();
     fail(new Error('No.'));
     await vi.waitFor(() => expect(reported).toHaveBeenCalledTimes(1));
-    expect(button.ariaBusy).toBeNull();
+    expect([button.ariaBusy, button.hasAttribute('data-working')]).toEqual([null, false]);
   });
 
   it('shows nothing for an action that ends within a second, or that gives no promise', async () => {
