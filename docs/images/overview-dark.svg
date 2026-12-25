@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 384" width="1140" height="384" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img">
+<path d="M172 98C192 98 192 182 212 182" fill="none" stroke="#59636e" stroke-width="2"/>
+<g transform="translate(12 86)" fill="none" stroke="#9ba5b0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="1.6"/></g>
+<text x="44" y="103" font-size="15" fill="#f0f6fc" font-weight="600">GitHub issues</text>
+<path d="M172 154C192 154 192 182 212 182" fill="none" stroke="#59636e" stroke-width="2"/>
+<g transform="translate(12 142)" fill="none" stroke="#9ba5b0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13v-1a8 8 0 0 1 16 0v1M4 13h3v5H5.5A1.5 1.5 0 0 1 4 16.5ZM20 13h-3v5h1.5a1.5 1.5 0 0 0 1.5-1.5Z"/></g>
+<text x="44" y="159" font-size="15" fill="#f0f6fc" font-weight="600">Zoho Desk</text>
+<path d="M172 210C192 210 192 182 212 182" fill="none" stroke="#59636e" stroke-width="2"/>
+<g transform="translate(12 198)" fill="none" stroke="#9ba5b0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H10l-4.5 4v-4H4Z"/><path d="M8 9h8M8 12h5"/></g>
+<text x="44" y="215" font-size="15" fill="#f0f6fc" font-weight="600">Your own ideas</text>
+<path d="M172 266C192 266 192 182 212 182" fill="none" stroke="#59636e" stroke-width="2"/>
+<g transform="translate(12 254)" fill="none" stroke="#9ba5b0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></g>
+<text x="44" y="271" font-size="15" fill="#f0f6fc" font-weight="600">Schedules</text>
+<path d="M205 176l7 6l-7 6" fill="none" stroke="#59636e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M354 167C381 167 381 44 408 44H964C1012 44 1012 182 1060 182" fill="none" stroke="#84a6ff" stroke-width="5" stroke-linecap="round"/>
+<text x="414" y="29" font-size="15" fill="#84a6ff" font-weight="700">Feature</text>
+<circle cx="434" cy="44" r="7.5" fill="#161b22" stroke="#84a6ff" stroke-width="3.5"/>
+<text x="434" y="78" font-size="15" fill="#f0f6fc" text-anchor="middle">Plan</text>
+<circle cx="536" cy="44" r="14" fill="#ff9f50"/><circle cx="536" cy="40" r="4" fill="#0d1117"/><path d="M528.5 52.5a7.5 7 0 0 1 15 0Z" fill="#0d1117"/>
+<text x="536" y="78" font-size="15" fill="#ffab66" text-anchor="middle" font-weight="700">You approve</text>
+<circle cx="638" cy="44" r="7.5" fill="#161b22" stroke="#84a6ff" stroke-width="3.5"/>
+<text x="638" y="78" font-size="15" fill="#f0f6fc" text-anchor="middle">Build</text>
+<circle cx="740" cy="44" r="7.5" fill="#161b22" stroke="#84a6ff" stroke-width="3.5"/>
+<text x="740" y="78" font-size="15" fill="#f0f6fc" text-anchor="middle">Review</text>
+<circle cx="842" cy="44" r="14" fill="#ff9f50"/><circle cx="842" cy="40" r="4" fill="#0d1117"/><path d="M834.5 52.5a7.5 7 0 0 1 15 0Z" fill="#0d1117"/>
+<text x="842" y="78" font-size="15" fill="#ffab66" text-anchor="middle" font-weight="700">You approve</text>
+<circle cx="944" cy="44" r="7.5" fill="#161b22" stroke="#84a6ff" stroke-width="3.5"/>
+<text x="944" y="78" font-size="15" fill="#f0f6fc" text-anchor="middle">Merge</text>
+<path d="M354 177C381 177 381 136 408 136H964C1012 136 1012 182 1060 182" fill="none" stroke="#c297ff" stroke-width="5" stroke-linecap="round"/>
+<text x="414" y="121" font-size="15" fill="#c297ff" font-weight="700">Bug</text>
+<circle cx="638" cy="136" r="7.5" fill="#161b22" stroke="#c297ff" stroke-width="3.5"/>
+<text x="638" y="170" font-size="15" fill="#f0f6fc" text-anchor="middle">Fix</text>
+<circle cx="740" cy="136" r="7.5" fill="#161b22" stroke="#c297ff" stroke-width="3.5"/>
+<text x="740" y="170" font-size="15" fill="#f0f6fc" text-anchor="middle">Review</text>
+<circle cx="842" cy="136" r="14" fill="#ff9f50"/><circle cx="842" cy="132" r="4" fill="#0d1117"/><path d="M834.5 144.5a7.5 7 0 0 1 15 0Z" fill="#0d1117"/>
+<text x="842" y="170" font-size="15" fill="#ffab66" text-anchor="middle" font-weight="700">You approve</text>
+<circle cx="944" cy="136" r="7.5" fill="#161b22" stroke="#c297ff" stroke-width="3.5"/>
+<text x="944" y="170" font-size="15" fill="#f0f6fc" text-anchor="middle">Merge</text>
+<path d="M354 187C381 187 381 228 408 228H964C1012 228 1012 182 1060 182" fill="none" stroke="#4cc9c9" stroke-width="5" stroke-linecap="round"/>
+<text x="414" y="213" font-size="15" fill="#4cc9c9" font-weight="700">Support ticket</text>
+<circle cx="638" cy="228" r="7.5" fill="#161b22" stroke="#4cc9c9" stroke-width="3.5"/>
+<text x="638" y="262" font-size="15" fill="#f0f6fc" text-anchor="middle">Investigate</text>
+<circle cx="740" cy="228" r="7.5" fill="#161b22" stroke="#4cc9c9" stroke-width="3.5"/>
+<text x="740" y="262" font-size="15" fill="#f0f6fc" text-anchor="middle">Draft reply</text>
+<circle cx="842" cy="228" r="14" fill="#ff9f50"/><circle cx="842" cy="224" r="4" fill="#0d1117"/><path d="M834.5 236.5a7.5 7 0 0 1 15 0Z" fill="#0d1117"/>
+<text x="842" y="262" font-size="15" fill="#ffab66" text-anchor="middle" font-weight="700">You approve</text>
+<circle cx="944" cy="228" r="7.5" fill="#161b22" stroke="#4cc9c9" stroke-width="3.5"/>
+<text x="944" y="262" font-size="15" fill="#f0f6fc" text-anchor="middle">Send</text>
+<path d="M354 197C381 197 381 320 408 320H964C1012 320 1012 182 1060 182" fill="none" stroke="#5fd39a" stroke-width="5" stroke-linecap="round"/>
+<text x="414" y="305" font-size="15" fill="#5fd39a" font-weight="700">Dependency update</text>
+<circle cx="638" cy="320" r="7.5" fill="#161b22" stroke="#5fd39a" stroke-width="3.5"/>
+<text x="638" y="354" font-size="15" fill="#f0f6fc" text-anchor="middle">Update</text>
+<circle cx="740" cy="320" r="7.5" fill="#161b22" stroke="#5fd39a" stroke-width="3.5"/>
+<text x="740" y="354" font-size="15" fill="#f0f6fc" text-anchor="middle">Test</text>
+<circle cx="944" cy="320" r="7.5" fill="#161b22" stroke="#5fd39a" stroke-width="3.5"/>
+<text x="944" y="354" font-size="15" fill="#f0f6fc" text-anchor="middle">Merge</text>
+<rect x="216" y="150" width="138" height="64" rx="14" fill="#161b22" stroke="#6e7681" stroke-width="2"/>
+<text x="285" y="178" font-size="15" fill="#f0f6fc" text-anchor="middle">Matched to</text>
+<text x="285" y="199" font-size="15" fill="#f0f6fc" text-anchor="middle" font-weight="700">your playbook</text>
+<circle cx="1060" cy="182" r="14" fill="#f0f6fc"/><path d="M1054 182l4.5 4.5l8-9" fill="none" stroke="#161b22" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1082" y="187" font-size="15" fill="#f0f6fc" font-weight="700">Done</text>
+</svg>
