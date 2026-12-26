@@ -335,6 +335,16 @@ describe('StreamReader', () => {
     }
   });
 
+  it('counts the background tasks a recovery answer reports when the replay shows no list of them, until the next list', () => {
+    const reader = new StreamReader();
+
+    reader.gap();
+    reader.initialized({ type: 'control_response', response: { subtype: 'success', request_id: 'i', response: { session_state: 'idle', work_in_flight: { background_tasks: 2, session_crons: 0 } }, pending_permission_requests: [] } });
+    expect(reader.background).toEqual(['other', 'other']);
+    reader.line(5, JSON.stringify({ type: 'system', subtype: 'background_tasks_changed', tasks: [] }));
+    expect(reader.background).toEqual([]);
+  });
+
   it('reads a turn ended at a usage limit as a limit, not a failure', () => {
     const reader = new StreamReader();
 

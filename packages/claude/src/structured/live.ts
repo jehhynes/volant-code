@@ -355,6 +355,11 @@ export class StructuredSessions {
     return live !== undefined && live.tail !== null && live.reader.busy() === null && live.reader.background.length === 0 && live.reader.crons === 0;
   }
 
+  /** Whether the background tasks the session's followed launch shows still run, which start another turn as they finish. */
+  backgroundWork(sessionId: string): boolean {
+    return (this.#lives.get(sessionId)?.reader.background.length ?? 0) > 0;
+  }
+
   /** The turn state the stream of the session's launch `launch` shows, or null when it is not followed or shows none yet. */
   stateOf(sessionId: string, launch: string | null): { state: LiveState; detail: string | null } | null {
     const live = this.#lives.get(sessionId);

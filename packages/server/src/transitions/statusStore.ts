@@ -1,9 +1,10 @@
 import { activeChild, awaitsRecheck, usedReview } from '@volant/domain/list/group';
-import type { ApprovalState, Session, WorkItem } from '@volant/domain/model';
+import type { Approval, ApprovalState, Session, WorkItem } from '@volant/domain/model';
 import type { StopReason, StopTarget } from '@volant/domain/contract/harness';
 import type { SessionQueries } from '../db/sessions.js';
 import type { ChildResultQueries } from '../db/childResults.js';
 import type { WorkQueries } from '../db/work.js';
+import type { ConversationQueries } from '../db/conversation.js';
 import { keptWhenDone, reviewError } from '@volant/domain/transitions/approval';
 import { isSession } from '@volant/domain/sources/builtInSources';
 import { statusChangePatch } from '@volant/domain/transitions/domain';
@@ -68,9 +69,35 @@ export function restoreApproval(store: StatusWork, now: number, id: number, caus
   setStatus(store, now, id, { status: 'in-review', error: reviewError(store.work.workItem(id)!, cause) });
 }
 
+/** What settling a work item asks its session's harness. */
+export interface SettleContext {
+  /** Whether background tasks the session's agent started still run (`SessionOps.backgroundWork`). */
+  backgroundWork(session: Session): boolean;
+}
+
+/** What `settled` reads. */
+export interface SettledStore {
+  work: Pick<WorkQueries, 'ticket' | 'approval'>;
+  sessions: Pick<SessionQueries, 'sessionsFor'>;
+  conversations: Pick<ConversationQueries, 'message'>;
+}
+
 /** The work item with whether a successful end without a report leaves it open, which settles as `SettledItem` says. */
-export function settled(store: { work: Pick<WorkQueries, 'ticket' | 'approval'> }, item: WorkItem): SettledItem {
-  return { ...item, staysOpen: isSession(item, store.work.ticket(item.ticketId)!) || usedReview(store.work.approval(item.id)) };
+export function settled(store: SettledStore, context: SettleContext, item: WorkItem): SettledItem {
+  const approval = store.work.approval(item.id);
+
+  return { ...item, staysOpen: usedReview(approval) ? workLeft(store, context, item, approval!) : isSession(item, store.work.ticket(item.ticketId)!) };
+}
+
+/**
+ * Whether approved work goes on after its session's turn: background tasks still run, which an ended session's harness may still list, or the turn began before Approve and has not taken its prompt, which
+ * is then on its way.
+ */
+function workLeft(store: SettledStore, context: SettleContext, item: WorkItem, approval: Approval): boolean {
+  const session = store.sessions.sessionsFor(item.id).at(-1);
+  const prompt = approval.sending === null ? null : store.conversations.message(approval.sending);
+
+  return session !== undefined && ((session.state !== 'ended' && context.backgroundWork(session)) || (prompt !== null && prompt.provisional && (session.turnAt ?? 0) <= prompt.at));
 }
 
 /**

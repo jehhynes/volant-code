@@ -7,17 +7,17 @@ import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 import { applyPickSession } from './workItemCommandsStore.js';
 import type { PickStore } from './workItemCommandsStore.js';
-import type { StatusContext } from './statusStore.js';
+import type { SettleContext, StatusContext } from './statusStore.js';
 
 /** What Approve reads and writes: a reply's pick of the session that reported the review, and the message carrying the prompt. */
 type ApprovalStore = PickStore & {
   work: Pick<WorkQueries, 'workItem' | 'approval' | 'updateWorkItem' | 'setApprovalState' | 'setApproved' | 'setSending'>;
   sessions: Pick<SessionQueries, 'session' | 'sessionsFor' | 'updateSession' | 'endDoneCheck'>;
-  conversations: Pick<ConversationQueries, 'addMessage'>;
+  conversations: Pick<ConversationQueries, 'addMessage' | 'message'>;
 };
 
 /** What Approve reads besides the store, and where it adds the prompt's dispatch. */
-export type ApprovalContext = StatusContext & {
+export type ApprovalContext = StatusContext & SettleContext & {
   playbooks: GatePlaybooks;
   /** Why the session takes no message now: its harness's view, its conversation's adapter, and for an ended session why it cannot resume. */
   refusesPrompt(session: Session): string | null;

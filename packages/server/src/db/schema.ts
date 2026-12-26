@@ -585,9 +585,9 @@ export const MIGRATIONS: readonly string[] = [
   'ALTER TABLE messages ADD COLUMN queued TEXT;',
   // 163: whether the session messaged the paired environment's session first, whose replies it then takes from any project.
   'ALTER TABLE messageReplies ADD COLUMN started INTEGER NOT NULL DEFAULT 0;',
-  // 164: Approve uses a review, so a work item whose approved prompt went out is In progress until a new review. One in review again only because its
-  // run ended is running, or blocked where its error says how that run failed. `sending` stays, so a prompt never typed still returns to its review.
-  `UPDATE workItems SET readyAt = NULL, status = CASE WHEN status <> 'in-review' THEN status WHEN error IS NULL THEN 'running' ELSE 'blocked' END
+  // 164: Approve uses a review, so a work item whose approved prompt went out leaves Ready for review until a new one. One in review again only because its
+  // run ended is blocked, as such an end leaves it now. `sending` stays, so a prompt never typed still returns to its review.
+  `UPDATE workItems SET readyAt = NULL, status = CASE status WHEN 'in-review' THEN 'blocked' ELSE status END
     WHERE status <> 'done' AND id IN (SELECT workItemId FROM approvals WHERE sending IS NOT NULL OR approved = 1);
   UPDATE approvals SET state = 'none' WHERE sending IS NOT NULL OR approved = 1;
   ALTER TABLE approvals DROP COLUMN taken;`,

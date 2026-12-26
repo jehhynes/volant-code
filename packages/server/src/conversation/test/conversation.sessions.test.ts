@@ -239,7 +239,7 @@ describe("Approve's prompt, which the flow stores as the operator's next message
     h.act({ type: 'state-observed', sessionId: 's2', state: 'running', detail: null });
     h.now += 1000;
     h.act({ type: 'state-observed', sessionId: 's2', state: 'idle', detail: null });
-    expect(store.work.workItem(2)).toMatchObject({ status: 'running' });
+    expect(store.work.workItem(2)).toMatchObject({ status: 'blocked' });
     expect(store.work.approval(2)).toMatchObject({ sending: id });
 
     service.delivery('s2', [id], { kind: 'unconfirmed', error: 'No transcript line showed it.' });

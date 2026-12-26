@@ -231,7 +231,8 @@ export function claudeHarness(deps: {
 
   return {
     localRoots: (session) => scratchpadRoots(session),
-    session: (session) => claudeSession(session, held, reports),
+    // A terminal session with background work reads running until it ends, so only a structured one is asked.
+    session: (session) => ({ ...claudeSession(session, held, reports), ...(isStructured(session) ? { backgroundWork: () => streams.backgroundWork(session.id) } : {}) }),
     stopTarget: claudeStopTarget,
     stop: (action, settle) => stops.stop(action, settle),
     observe: (sessions) => signals.observe(sessions),

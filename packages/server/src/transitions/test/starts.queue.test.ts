@@ -111,7 +111,7 @@ describe('queueWaits', () => {
     const open = { sessionId: first, state: 'idle' as const, detail: null };
 
     h.act({ type: 'roster', sessions: [open], checked: [first, second] });
-    expect(h.item(1)).toMatchObject({ status: 'running', unassignedAt: null });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', unassignedAt: null });
 
     // Unassignment ends the work item now, without waiting for the earlier session to close.
     h.poll();

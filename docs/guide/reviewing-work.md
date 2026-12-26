@@ -36,9 +36,9 @@ To have this ready when a review arrives, turn on **Group changes when ready for
 
 ## Approve it, or ask for more
 
-- **Approve** tells the agent to do the next step that it proposed, such as pushing the branch and opening a pull request. Its reply says how that went. The agent can name the button, so it may say **Ship**. If the agent proposed nothing, there is no button.
+- **Approve** tells the agent to do the next step that it proposed, such as pushing the branch and opening a pull request. Its reply says how that went. The agent can name the button, so it may say **Ship**. If the agent proposed nothing, there is no button. The button works once: the work moves to In progress, and comes back to Ready for review when the agent asks for another review. If the approval did not reach the agent, the button comes back with the reason.
 - **Open report** shows the text the agent wants you to check, such as a draft reply.
-- To ask for a change, reply in the conversation.
+- To ask for a change, reply in the conversation. The approve button stays dimmed until the agent stops working.
 - **Mark done** closes the work item. **Reopen** brings it back.
 
 If Volant Code cannot tell whether your approval reached the agent, it says so, and sends nothing again by itself.

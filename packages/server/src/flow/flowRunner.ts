@@ -1,3 +1,4 @@
+import { sessionOpsOf } from '../sessions/sessionOps.js';
 import { randomUUID } from 'node:crypto';
 import { isWorktree } from '../git/worktrees.js';
 import { startAllowed } from '@volant/domain/harnesses/detection';
@@ -418,6 +419,7 @@ export class FlowRunner {
         refusesPrompt: (session) => refusesMessages(session) ?? this.conversation.refusesTyped?.(session) ?? (session.state === 'ended' ? this.deps.detection.resumeRefusal(session.harness) : null),
         harnessSettings: (harness) => harnesses.get(harness)?.settings,
         modelList: (harness) => this.deps.detection.modelList(harness),
+        backgroundWork: (session) => sessionOpsOf(harnesses, session).backgroundWork?.() === true,
         questionCard: (sessionId) => questionCardOpen(store, sessionId),
         resuming: (sessionId) => this.deps.lanes.resuming(sessionId),
         guarded: (sessionId) => this.deps.guarded(sessionId),

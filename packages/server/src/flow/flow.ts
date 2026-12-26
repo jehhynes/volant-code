@@ -116,6 +116,8 @@ export interface FlowContext extends StartConfig {
   refusesMessages?(session: Session): string | null;
   /** Why the session takes no approved prompt now: `refusesMessages`, its conversation's adapter, and for an ended session its harness's resume; null when it takes one. */
   refusesPrompt?(session: Session): string | null;
+  /** Whether background tasks the session's agent started still run, from its harness (SessionOps.backgroundWork); none without it. */
+  backgroundWork?(session: Session): boolean;
   /** Whether the session's conversation holds a question card no message has answered yet; none without it. */
   questionCard?(sessionId: string): boolean;
   /** Whether the server is resuming the ended session now, so Stop ends what the resume starts; none without it. */
@@ -231,6 +233,7 @@ class Flow {
       isFolder: (path) => context.isFolder(path),
       stopTarget: (session) => context.stopTarget(session),
       view: (session) => context.view(session),
+      backgroundWork: (session) => context.backgroundWork?.(session) === true,
       questionCard: (sessionId) => context.questionCard?.(sessionId) === true,
       actions: this.actions,
     };

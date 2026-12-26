@@ -402,6 +402,9 @@ export class StreamReader {
 
     if (answer.background === 0) {
       this.background = [];
+    } else if (this.background.length === 0) {
+      // The replay can start after the last task list, so the answer's count stands in for tasks of unknown kind.
+      this.background = Array.from({ length: answer.background }, () => 'other');
     }
 
     const session = answer.state;

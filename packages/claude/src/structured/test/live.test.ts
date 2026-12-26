@@ -37,6 +37,19 @@ describe('a structured leg followed through the holder', () => {
     ]);
   });
 
+  it('says whether background tasks still run, none once their end woke the agent or for a session it does not follow', async () => {
+    const { holder, sessions } = setup('multiturn');
+
+    await sessions.follow('s1', 'L1', holder.access(), true);
+    expect([sessions.backgroundWork('s1'), sessions.backgroundWork('s2')]).toEqual([false, false]);
+    holder.emit({ type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 'b1', task_type: 'local_bash' }] });
+    await tick();
+    expect(sessions.backgroundWork('s1')).toBe(true);
+    holder.emit({ type: 'system', subtype: 'background_tasks_changed', tasks: [] });
+    await tick();
+    expect(sessions.backgroundWork('s1')).toBe(false);
+  });
+
   it('leaves a message whose acceptance never comes uncertain, never writing it again, and one the holder refused not sent', async () => {
     const { holder, sessions, send, fire } = setup('multiturn');
 

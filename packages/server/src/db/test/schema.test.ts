@@ -104,7 +104,7 @@ describe('the current schema', () => {
 });
 
 describe('migration 164', () => {
-  it('puts a work item whose review Approve used in progress, keeps a failure shown, and drops a used review kept for Reopen', () => {
+  it('takes a work item whose review Approve used out of review, blocked where its run had ended, and drops a used review kept for Reopen', () => {
     const db = schemaOf(`
       CREATE TABLE workItems (id INTEGER PRIMARY KEY, status TEXT NOT NULL, error TEXT, readyAt INTEGER);
       CREATE TABLE approvals (workItemId INTEGER, state TEXT NOT NULL, approved INTEGER NOT NULL, sending TEXT, taken INTEGER NOT NULL DEFAULT 0 CHECK (taken IN (0, 1) AND (taken = 0 OR sending IS NOT NULL)));
@@ -131,8 +131,8 @@ describe('migration 164', () => {
       expect(db.prepare('SELECT status, readyAt, state, sending FROM workItems JOIN approvals ON workItemId = id ORDER BY id').all().map((row) => Object.values(row))).toEqual([
         ['in-review', 5, 'none', null],
         ['running', 5, 'pending', null],
-        ['running', null, 'none', 'm-1'],
-        ['running', null, 'none', 'm-1'],
+        ['blocked', null, 'none', 'm-1'],
+        ['blocked', null, 'none', 'm-1'],
         ['running', null, 'none', 'm-1'],
         ['blocked', null, 'none', 'm-1'],
         ['blocked', null, 'none', 'm-1'],

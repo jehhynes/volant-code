@@ -173,7 +173,7 @@ describe('Approve in the session that reported the review', () => {
     h.act({ type: 'state-observed', sessionId, state, detail: null });
   };
 
-  it('uses the review: the work item is In progress from the press, through turn ends and later messages, until a new review', () => {
+  it('uses the review: the work item is In progress from the press and between turns while background tasks run, until a new review', () => {
     const h = rig();
     const { item, session } = reviewed(h);
 
@@ -190,8 +190,9 @@ describe('Approve in the session that reported the review', () => {
     expect(h.store.sessions.sessionsFor(item).map((one) => one.id)).toEqual([session]);
     expect(h.send({ type: 'approve', workItemId: item })).toEqual({ refused: 'The work item is not awaiting approval.', actions: [] });
 
-    // Its turn ends without a report, then one for a later message, then its process: each leaves it In progress.
+    // Its turn ends without a report, then one for a later message, while a CI watch runs: each leaves it In progress.
     h.store.conversations.updateMessage(messageId, { delivery: 'sent' });
+    h.background.add(session);
 
     for (let turn = 0; turn < 2; turn++) {
       observed(h, session, 'running');
@@ -201,9 +202,6 @@ describe('Approve in the session that reported the review', () => {
       // Between turns it holds no slot.
       expect(usedSlots(liveSessions(h.store))).toBe(0);
     }
-
-    h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
-    expect(h.item(item)).toMatchObject({ status: 'running', readyAt: null });
 
     // Only a new review returns it to Ready for review, with Approve for its own prompt.
     observed(h, session, 'running');
@@ -219,6 +217,74 @@ describe('Approve in the session that reported the review', () => {
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session' });
     // No later start runs the prompt: it was never approved for one.
     expect(h.approval(item)).toMatchObject({ approved: false });
+  });
+
+  it('blocks approved work once its agent stops with nothing running, a wake moving it on, and when its process dies with work running', () => {
+    const h = rig();
+    const { item, session } = reviewed(h);
+
+    approved(h, item);
+    h.background.add(session);
+    observed(h, session, 'running');
+    observed(h, session, 'idle');
+    expect(h.item(item)).toMatchObject({ status: 'running' });
+
+    // The CI watch ends, which wakes the agent; it stops without a report.
+    h.background.delete(session);
+    observed(h, session, 'running');
+    observed(h, session, 'idle');
+    expect(h.item(item)).toMatchObject({ status: 'blocked', readyAt: null, error: null });
+
+    h.background.add(session);
+    observed(h, session, 'running');
+    observed(h, session, 'idle');
+    expect(h.item(item)).toMatchObject({ status: 'running', readyAt: null });
+    // The harness still lists the task of a process that died, as after its terminal host crashed.
+    h.act({ type: 'session-ended', sessionId: session, cause: 'The process exited.' });
+    expect(h.item(item)).toMatchObject({ status: 'blocked', readyAt: null });
+  });
+
+  it('blocks approved work whose session is gone from its harness’s list, though its task is still listed', () => {
+    const h = rig();
+    const { item, session } = reviewed(h);
+
+    approved(h, item);
+    h.background.add(session);
+    observed(h, session, 'running');
+    observed(h, session, 'idle');
+    h.act({ type: 'roster', sessions: [] });
+    expect(h.item(item)).toMatchObject({ status: 'blocked', readyAt: null });
+  });
+
+  it('blocks a session work item too once its approved agent stops, which stays open between turns before that', () => {
+    const h = new Rig();
+    const session = h.started(h.act({ type: 'new-session', prompt: 'Fix it', repoRoot: 'D:/scratch' }).find((action) => action.type === 'start-session'));
+
+    observed(h, session, 'running');
+    observed(h, session, 'idle');
+    expect(h.item(1).status).toBe('running');
+    observed(h, session, 'running');
+    h.report(session, { kind: 'review', prompt: '/publish', caption: 'ship', summary: 'Ready.', report: null });
+    observed(h, session, 'idle');
+    approved(h, 1);
+    observed(h, session, 'running');
+    observed(h, session, 'idle');
+    expect(h.item(1).status).toBe('blocked');
+  });
+
+  it('does not take the end of the turn that reported the review for the approved agent’s stop, unless that turn took the prompt', () => {
+    for (const taken of [false, true]) {
+      const h = rig();
+      const { item, session } = reviewed(h, false);
+      const messageId = approved(h, item);
+
+      if (taken) h.store.conversations.updateMessage(messageId, { delivery: 'sent', provisional: false });
+      observed(h, session, 'idle');
+      expect(h.item(item).status).toBe(taken ? 'blocked' : 'running');
+      observed(h, session, 'running');
+      observed(h, session, 'idle');
+      expect(h.item(item).status).toBe('blocked');
+    }
   });
 
   it('uses the review during the turn that reported it too', () => {
@@ -386,7 +452,7 @@ describe('Approve in the session that reported the review', () => {
     h.act({ type: 'prompt-unsent', workItemId: item, sessionId: session, messageId: older, delivery: 'unconfirmed', error: 'No transcript line showed it.' });
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'prompt-unsent' });
     expect(h.approval(item)).toMatchObject({ sending: newer });
-    expect(h.item(item)).toMatchObject({ status: 'running', error: null });
+    expect(h.item(item)).toMatchObject({ status: 'blocked', error: null });
   });
 
   it('sends it to the session the idle release ended, which the message resumes', () => {
@@ -403,7 +469,7 @@ describe('Approve in the session that reported the review', () => {
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'none', sending: messageId });
     h.act({ type: 'roster', sessions: [] });
-    expect(h.item(item)).toMatchObject({ status: 'running' });
+    expect(h.item(item)).toMatchObject({ status: 'blocked' });
   });
 
   it('makes the reporting session the work item’s session again when a later one replaced it', () => {
@@ -682,25 +748,25 @@ describe('a resumed session after a review report', () => {
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
   });
 
-  it('keeps a work item whose approved session ends turns without a report in progress, and ignores the session it replaced', () => {
+  it('blocks a work item whose approved session ends turns without a report, holds no review as it resumes, and ignores the session it replaced', () => {
     const h = rig();
     const { item, session } = awaitingApproval(h);
     const start = only(h.act({ type: 'approve', workItemId: item }), 'start-session');
 
     h.started(start);
     h.act({ type: 'state-observed', sessionId: start.sessionId, state: 'idle', detail: null });
-    expect(h.item(item).status).toBe('running');
+    expect(h.item(item).status).toBe('blocked');
     h.act({ type: 'stop-succeeded', sessionId: start.sessionId, reason: 'release' });
 
     h.act({ type: 'roster', sessions: [{ sessionId: start.sessionId, state: 'running', detail: null }] });
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'none' });
     h.act({ type: 'state-observed', sessionId: start.sessionId, state: 'idle', detail: null });
-    expect(h.item(item).status).toBe('running');
+    expect(h.item(item).status).toBe('blocked');
 
     // The older approval session is not the latest, so its resume changes nothing.
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null }] });
-    expect(h.item(item)).toMatchObject({ status: 'running' });
+    expect(h.item(item)).toMatchObject({ status: 'blocked' });
     expect(h.approval(item)).toMatchObject({ state: 'none' });
   });
 });

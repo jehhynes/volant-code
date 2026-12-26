@@ -219,6 +219,8 @@ export interface SessionOps {
    * session's current one; null to take it. `reread`: a read that may settle it, after which the server asks again once.
    */
   authorizeReport?(environment: Readonly<Record<string, string>>): { refused: string; reread?(): Promise<void> } | null;
+  /** Whether background tasks the session's agent started, such as a CI watch, still run now though its turn may have ended; left out where the harness cannot tell. */
+  backgroundWork?(): boolean;
 }
 
 /** The sessions' report credentials, which a harness delivers into the process or thread it starts for a session. */

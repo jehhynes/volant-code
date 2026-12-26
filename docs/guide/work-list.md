@@ -7,8 +7,8 @@ The list shows every work item, grouped by what it needs from you. Look at the t
 | Group | What it means for you |
 |---|---|
 | Ready for review | The agent asked for a review, or stopped without saying how the work ended. Look at the work, then approve it, reply or mark it done. |
-| Blocked on you | An agent asks a question, needs a permission, or failed. It waits until you act. |
-| In progress | An agent is working. |
+| Blocked on you | An agent asks a question, needs a permission, failed, or stopped after you approved without saying that it is done. It waits until you act. |
+| In progress | An agent is working, or waits for something it started, such as a CI run. |
 | Not started | It waits for you to press **Start**, for triage, or for a free slot. The row says which. |
 | Snoozed | You set it aside for now. |
 | Done | It is finished. |

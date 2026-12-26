@@ -1,3 +1,4 @@
+import type { ConversationQueries } from '../db/conversation.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { ChildResultQueries } from '../db/childResults.js';
 import { activeChild, QUESTION_CARD, openReview } from '@volant/domain/list/group';
@@ -17,16 +18,18 @@ import { stop, stopFailed, stopSucceeded } from '@volant/domain/transitions/sess
 import type { StopCandidate, StopEvent, StopResultEvent } from '@volant/domain/transitions/sessionStop';
 import { liveWorktree, startSession } from './startsStore.js';
 import type { StartContext, StartStore } from './startsStore.js';
+import type { SettleContext } from './statusStore.js';
 import { block, endHeld, endRun, fail, markDone, queue, release, restoreApproval, setStatus, settled, stopOf, waitsOnChildren } from './statusStore.js';
 
 /** What the session observation transitions read and write. */
 export interface ObservationStore extends StartStore {
   sessions: StartStore['sessions'] & Pick<SessionQueries, 'session' | 'activeSessions'>;
   results: Pick<ChildResultQueries, 'pending'>;
+  conversations: Pick<ConversationQueries, 'message'>;
 }
 
 /** What the loads read besides the store, and what the writes that settle a work item or start its task read. */
-export interface ObservationContext extends StartContext {
+export interface ObservationContext extends StartContext, SettleContext {
   /** What the session waits on (HarnessSessionView). */
   view(session: Session): FlowView;
   /** Whether the session's conversation holds a question card no message has answered yet. */
@@ -50,7 +53,7 @@ function openItem(store: Pick<ObservationStore, 'work'>, session: Session): Work
 function stateRecords(store: ObservationStore, context: ObservationContext, session: Session): StateRecords {
   const child = session.kind === 'child';
   const open = child ? openItem(store, session) : latest(store, session);
-  const item = open === null ? null : settled(store, open);
+  const item = open === null ? null : settled(store, context, open);
   const sessions = () => (item === null ? [] : store.sessions.sessionsFor(item.id));
   const parent = child ? (sessions().at(-1) ?? null) : null;
 
@@ -146,7 +149,7 @@ export function ended(store: ObservationStore, context: ObservationContext, sess
   } else if (session.outcome === 'done') {
     return;
   } else if (item.status === 'running') {
-    const open = settled(store, item).staysOpen;
+    const open = settled(store, context, item).staysOpen;
     const held = openReview(item, store.work.approval(item.id));
 
     // A work item that stays open waits for a resume, except while its session's question card waits: then it
@@ -441,7 +444,7 @@ export function settleAfterChildren(store: ObservationStore, context: Observatio
   const sessions = store.sessions.sessionsFor(item.id);
   const parent = sessions.at(-1) ?? null;
 
-  write(store, context, childrenSettled({ item: settled(store, item), parent, approval: store.work.approval(item.id), deferred: waitsOnChildren(store, item.id, parent?.id ?? '') }));
+  write(store, context, childrenSettled({ item: settled(store, context, item), parent, approval: store.work.approval(item.id), deferred: waitsOnChildren(store, item.id, parent?.id ?? '') }));
 }
 
 /** Applies the server's second read of a ticket whose session reported done. */

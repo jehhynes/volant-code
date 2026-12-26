@@ -8,7 +8,7 @@ import { freshRefusal, liveWorktree, permissionStartRefusal, queueRecords, queue
 import type { QueueStore, StartContext, StartStore } from './startsStore.js';
 import { block, endHeldSessions, endRun, markDone, queue, restoreApproval, setStatus, settled, waitsOnChildren } from './statusStore.js';
 import type { ChildResultQueries } from '../db/childResults.js';
-import type { StatusContext, StatusStore } from './statusStore.js';
+import type { SettleContext, SettledStore, StatusContext, StatusStore } from './statusStore.js';
 import type { Session } from '@volant/domain/model';
 import { QUESTION_CARD, openReview } from '@volant/domain/list/group';
 import { isSession } from '@volant/domain/sources/builtInSources';
@@ -299,14 +299,14 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
 }
 
 /** What a reply in an earlier session reads and writes: the status area's store, and the child results its settlement waits on. */
-export type PickStore = StatusStore & { results: Pick<ChildResultQueries, 'pending'> };
+export type PickStore = StatusStore & SettledStore & { results: Pick<ChildResultQueries, 'pending'> };
 
 /**
  * A reply in an earlier session: makes it the work item's session, then applies the end rule to the work item's sessions, which releases the
  * session it replaced once that one's turn has ended; one in a turn runs on, and its turn's end releases it. `refusesMessages` is why the session
  * takes no message, from its harness's view.
  */
-export function applyPickSession(store: PickStore, context: StatusContext & { refusesMessages(session: Session): string | null }, event: Extract<WorkItemCommandEvent, { type: 'pick-session' }>): Applied<CommandFact> {
+export function applyPickSession(store: PickStore, context: StatusContext & SettleContext & { refusesMessages(session: Session): string | null }, event: Extract<WorkItemCommandEvent, { type: 'pick-session' }>): Applied<CommandFact> {
   const item = store.work.workItem(event.workItemId);
   const sessions = item === null ? [] : store.sessions.sessionsFor(item.id);
   const named = sessions.find((one) => one.id === event.sessionId);
@@ -354,7 +354,7 @@ export function applyPickSession(store: PickStore, context: StatusContext & { re
  * the replaced session's run. A question card's wait, a child still working or its result waiting, or a session work item's successful end
  * without a report, leaves it running, as a turn end does.
  */
-function settleOnPicked(store: PickStore, context: StatusContext, item: WorkItem, picked: Session): void {
+function settleOnPicked(store: PickStore, context: StatusContext & SettleContext, item: WorkItem, picked: Session): void {
   const cause = picked.state === 'failed' ? turnFailed(picked.stateDetail) : picked.outcome === 'failed' ? picked.outcomeDetail : null;
 
   if (item.unassignedAt !== null) {
@@ -365,7 +365,7 @@ function settleOnPicked(store: PickStore, context: StatusContext, item: WorkItem
     restoreApproval(store, context.now, item.id, cause);
   } else if (cause !== null) {
     block(store, context.now, item.id, cause);
-  } else if (!settled(store, item).staysOpen) {
+  } else if (!settled(store, context, item).staysOpen) {
     endRun(store, context.now, item.id, picked, picked.state !== 'ended');
   }
 }
