@@ -320,3 +320,11 @@ Linux, agy 1.5.32 and Chrome 158.0.8127.107. The isolated server used a scratch 
 - **Codex still draining: seen, not part of this change.** With the daemon sent only SIGTERM, it stayed up and refused the new server with "Server is draining; retry after reconnecting", and the child failed with those words.
 - **Not run:** a Codex task session, and an interrupted Claude or Antigravity child.
 
+## Codex children through a daemon that finishes its turns, 2026-12-26
+
+- **Setup:** Linux, Node.js 26.15.0, Claude Code 2.1.358 (Haiku 5.5, low, Bypass permissions), Codex CLI 0.178.0 (low, Bypass permissions). An isolated server from `fix/codex-draining`, build `e5a5b381e2c7eb89`, in its own home under `/tmp` with temporary copies of the Claude and Codex sign-ins, Antigravity off. A Claude parent started two Codex children, "Quick" (`sleep 22`) and "Slow" (`sleep 60`).
+- **SIGTERM to the server, terminal host and daemon mid-turn, then a new server 1.5 s later: pass.** Both children stayed running. Quick's result, "mango", reached the parent at 17:04:54 while Slow's command still ran on the old daemon. Slow ended, the daemon exited, a new one started, and "papaya" reached the parent at 17:05:36.
+- **Before the fix:** the child failed 7 s after the restart with "Server is draining; retry after reconnecting" (the run above).
+- **A Codex parent on the same daemon: fail, then pass.** With build `0278dc3ec8d3f66d`, Quick's result was held while the old daemon ran, then sent to the next one before the parent's thread was joined there, refused with "thread not found", and lost to a note. With build `5bde1636f350e0f0`, which joins the thread first, it was ready at 17:12:10, held, and delivered at 17:12:40 once the new daemon ran; Slow's followed at 17:12:44.
+- **Not run:** a message the operator sends meanwhile, a released parent, a daemon update under a running server, and a turn waiting on an approval.
+
