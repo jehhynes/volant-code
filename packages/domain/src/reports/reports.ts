@@ -333,9 +333,13 @@ const review = reportTool({
       return { changes: {} };
     }
 
+    const headline = input.summary?.trim() ?? '';
+
     return {
       changes: {
         ...(awaitsRecheck(latest, session, doneCheck) ? { doneCheckDropped: session.id } : {}),
+        // The summary is the session's state until its next one, so the list and the session menu show the same words.
+        ...(headline === '' ? {} : { state: { id: `review-${session.id}-${now}`, sessionId: session.id, workItemId: latest.id, replyId: null, at: now, headline } }),
         // Direct callers may omit the caption. Ignore it without a prompt.
         approval: { workItemId: latest.id, prompt: input.prompt, caption: input.prompt === null ? null : (input.caption ?? null), summary: input.summary, draft: input.artifact ?? null, state: 'none', approved: false, sessionId: session.id, sending: null },
         workItem: { id: latest.id, patch: statusChangePatch(latest, { status: 'in-review', error: null }, now) },

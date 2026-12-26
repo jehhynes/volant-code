@@ -159,6 +159,14 @@ describe('conversation store', () => {
     expect(store.conversations.workItemState(2)).toBeNull();
     expect(store.conversations.workItemStates(1).map((kept) => kept.id)).toEqual(['a', 'b', 'other', 'c']);
 
+    // A session that a reply made current keeps the row over a later state of the one it replaced; without a state of its own, the newest shows.
+    const currentAt = store.sessions.session('s1')!.currentAt!;
+
+    store.sessions.updateSession('s2', { workItemId: 1, currentAt: currentAt + 1 });
+    expect([store.conversations.workItemState(1)?.id, store.conversations.workItemStatesAmong([1, 2]).map((kept) => kept.id)]).toEqual(['other', ['other']]);
+    store.sessions.updateSession('s1', { currentAt: currentAt + 2 });
+    expect(store.conversations.workItemState(1)?.id).toBe('c');
+
     // A child session's state is its own: History keeps it, and its work item's State stays its other sessions' newest.
     store.sessions.updateSession('s2', { workItemId: 1 });
     store.sessions.insertSession({ ...store.sessions.session('s2')!, id: 'c1', kind: 'child', parentId: 's1', currentAt: undefined as never, currents: undefined as never });

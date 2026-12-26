@@ -510,23 +510,11 @@ function commentOf(item: WorkItemView): PageRow['comment'] {
 }
 
 /**
- * The approval summary, else the state's headline, each with its age, for line 3. A state from a session before the work item's latest
+ * The state's headline with its age, for line 3, as the session menu shows it. A state from a session before the work item's latest
  * is dimmed, and its tooltip names it the last state.
  */
 function progress(item: WorkItemView, now: number): RowText[] {
-  const summary = item.status === 'in-review' ? (item.approval?.summary ?? null) : null;
   const state = item.state;
-
-  if (summary !== null) {
-    const whole = summary.charAt(0).toUpperCase() + summary.slice(1);
-    const { text, full } = clip(whole, CAPS.approval);
-
-    // The summary only when it was cut, so the tooltip never repeats it.
-    const lines = [full, state === null ? null : `Last state: ${state.headline}`].filter((line) => line !== null);
-
-    return [{ text: `${text} · ${age(item.statusAt, now)}`, title: lines.length === 0 ? null : lines.join('\n'), tone: null }];
-  }
-
   const stale = staleSince(item, now);
   const staleTitle = stale === null ? null : `No state for ${age(stale, now)}`;
 

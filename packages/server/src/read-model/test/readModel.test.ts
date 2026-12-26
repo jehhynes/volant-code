@@ -270,17 +270,9 @@ describe('readModel', () => {
     expect(pooled.map((entry) => entry.details)).toEqual([[{ text: 'Blocker: #12', title: 'Open issues that block this one:\n#12 Migrate the schema\nA start waits until it closes.', tone: 'warning' }]]);
   });
 
-  it('shows the approval summary with its age, or the stage, colored when stale', () => {
-    expect(row(item(1, { status: 'in-review', statusAt: NOW - 2 * 3_600_000, approval: approvalOf(1, { summary: 'post the reply' }), state: workState('drafting', NOW) })).details).toEqual([
-      { text: 'Post the reply · 2h', title: 'Last state: drafting', tone: null },
-    ]);
-    // The tooltip holds the summary only when the row cuts it.
-    const long = 'post the reply to the customer once the release notes and the changelog are merged';
-
-    expect(row(item(1, { status: 'in-review', statusAt: NOW - 2 * 3_600_000, approval: approvalOf(1, { summary: long }) })).details).toEqual([
-      { text: 'Post the reply to the customer once the release notes and… · 2h', title: 'Post the reply to the customer once the release notes and the changelog are merged', tone: null },
-    ]);
-    expect(row(item(1, { status: 'in-review', statusAt: NOW - 2 * 3_600_000, approval: approvalOf(1, { summary: 'post the reply' }) })).details).toEqual([{ text: 'Post the reply · 2h', title: null, tone: null }]);
+  it('shows the state with its age, in review too, colored when stale', () => {
+    // The review report's summary is a state of its own; a later one replaces it.
+    expect(row(item(1, { status: 'in-review', approval: approvalOf(1, { summary: 'ship to main' }), state: workState('ready to ship', NOW - 60_000), sessions: [session({ state: 'idle' })] })).details).toEqual([{ text: 'ready to ship · 1m', title: null, tone: null }]);
     expect(row(item(1, { state: workState('fixing tests', NOW - 5 * 60_000), sessions: [session()] })).details).toEqual([{ text: 'fixing tests · 5m', title: null, tone: null }]);
     expect(row(item(1, { state: workState('fixing tests', NOW - 29 * 60_000), runStartedAt: NOW - 40 * 60_000, sessions: [session({ stateAt: NOW - 40 * 60_000 })] })).details).toEqual([{ text: 'fixing tests · 29m', title: null, tone: null }]);
     expect(row(item(1, { state: workState('fixing tests', NOW - 30 * 60_000), runStartedAt: NOW - 40 * 60_000, sessions: [session({ stateAt: NOW - 40 * 60_000 })] })).details).toEqual([

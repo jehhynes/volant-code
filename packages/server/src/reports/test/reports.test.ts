@@ -121,12 +121,13 @@ When you need a decision, end your turn with the question in your reply, not wit
   it("leave the session's approval for the operator, replacing an unconfirmed done report, and change nothing for a superseded or setup session", () => {
     const approval = transition('review');
     const input = { prompt: '/publish', summary: 'Post the reply', report: 'D:/case/reply.md', artifact: '@4/reply.md' };
-    const asked = { approval: { workItemId: 3, prompt: '/publish', caption: null, summary: 'Post the reply', draft: '@4/reply.md', state: 'none', approved: false, sessionId: 's1', sending: null } };
+    const asked = { approval: { workItemId: 3, prompt: '/publish', caption: null, summary: 'Post the reply', draft: '@4/reply.md', state: 'none', approved: false, sessionId: 's1', sending: null }, state: { id: 'review-s1-1000', sessionId: 's1', workItemId: 3, replyId: null, at: 1000, headline: 'Post the reply' } };
 
     expect(approval(RECORDS, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'in-review', error: null, statusAt: 1000, readyAt: 1000 } } } });
     // Ready for review keeps its first time; an approval while already awaiting one changes no status time.
     expect(approval({ ...RECORDS, latest: { ...RECORDS.latest!, readyAt: 500 } }, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'in-review', error: null, statusAt: 1000 } } } });
     expect(approval({ ...RECORDS, latest: { ...RECORDS.latest!, status: 'in-review', readyAt: 500 } }, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'in-review', error: null } } } });
+    expect(approval(RECORDS, { ...input, summary: null }, 1000)).not.toHaveProperty('changes.state');
     const unconfirmed = { ...RECORDS, session: { ...RECORDS.session, outcome: 'done' as const }, doneCheck: { sessionId: 's1', attempt: 4 } };
     expect(approval(unconfirmed, input, 1000)).toMatchObject({ changes: { ...asked, doneCheckDropped: 's1' } });
     // A check left from before the session was resumed, whose outcome no longer says done, is not the session's report.

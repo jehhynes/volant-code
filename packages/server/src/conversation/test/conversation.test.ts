@@ -468,10 +468,10 @@ describe('ConversationService', () => {
     mine.stream.close();
     expect(open(2).frames[0]).toMatchObject({ state: { headline: 'Done' } });
 
-    // A state of another session of the work item, or one the migration carried over, is taken for a session with none.
+    // An earlier session's later state does not replace the current session's own.
     store.sessions.insertSession({ ...session({ id: 's9', workItemId: 3, cwd: 'D:/w3', state: 'ended', startedAt: NOW - 10 * 60_000 }), currentAt: NOW - 10 * 60_000 } as StoredSession);
     store.conversations.setState({ id: 'other', sessionId: 's9', workItemId: 3, replyId: 'r9', at: NOW, headline: 'Earlier session' });
-    expect(service.state({ workItemId: 3, sessionId: 's-new' } as never)).toMatchObject({ id: 'other', headline: 'Earlier session', stale: 'session' });
+    expect(service.state({ workItemId: 3, sessionId: 's-new' } as never)).toMatchObject({ sessionId: 's3', headline: 'Not yours.', stale: null });
   });
 
   it('keeps a state current after its turn and session end, and dims it once a newer session starts', async () => {
@@ -502,7 +502,7 @@ describe('ConversationService', () => {
     expect(service.state({ workItemId: s2.workItemId, sessionId: 's2b' } as never)).toMatchObject({ headline: 'fixing tests', stale: 'session' });
   });
 
-  it("pins the work item's newest state from a session that is not a child, whichever session the page shows", async () => {
+  it("pins the current session's state, else the work item's newest from a session that is not a child, whichever session the page shows", async () => {
     const { service, transcript, reply, open, store, scopes } = setup();
     const s2 = store.sessions.session('s2')!;
     const at = (sessionId: string) => ({ workItemId: s2.workItemId, sessionId }) as never;
@@ -528,10 +528,10 @@ describe('ConversationService', () => {
     expect(mine.frames.filter((frame) => frame.type === 'state').map((frame) => frame['state'])).toMatchObject([{ sessionId: 's2', headline: 'parent work', stale: null }]);
     expect(service.state(at('c2'))).toMatchObject({ sessionId: 's2', headline: 'parent work' });
 
-    // The earlier parent with its older state shows the same state; once it is current again, the newer state stays, as the last state.
+    // The earlier parent with its older state shows the same state; once it is current again, its own state shows.
     expect(service.state(at('s1b'))).toMatchObject({ sessionId: 's2', headline: 'parent work', stale: null });
     store.sessions.updateSession('s1b', { currentAt: s2.currentAt! + 100 });
-    expect(service.state(at('s1b'))).toMatchObject({ sessionId: 's2', headline: 'parent work', stale: 'session' });
+    expect(service.state(at('s1b'))).toMatchObject({ sessionId: 's1b', headline: 'early work', stale: null });
   });
 
   describe('a transcript more than one bounded read behind', () => {

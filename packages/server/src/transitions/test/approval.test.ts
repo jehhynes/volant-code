@@ -178,6 +178,9 @@ describe('Approve in the session that reported the review', () => {
     const { item, session } = reviewed(h);
 
     expect(h.item(item)).toMatchObject({ status: 'in-review', readyAt: expect.any(Number) });
+    // The summary is the state the list and the session menu show, and starts no chapter in the conversation.
+    expect([h.store.conversations.workItemState(item)?.headline, h.store.conversations.latestState(session)?.headline]).toEqual(['Ready.', 'Ready.']);
+    expect(h.store.conversations.stageReports(session)).toEqual([]);
     const messageId = approved(h, item);
 
     expect(h.store.conversations.message(messageId)).toMatchObject({ sessionId: session, workItemId: item, origin: 'typed', text: '/publish', delivery: 'open', opId: expect.stringMatching(/^approve-/), pastedAt: null });
