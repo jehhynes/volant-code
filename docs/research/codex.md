@@ -18,6 +18,7 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - [M203. A daemon restart or update under an open proxy connection, 2026-12-19](#m203-a-daemon-restart-or-update-under-an-open-proxy-connection-2026-12-19)
 - [M204. What the app-server sends for a turn refused at a usage limit, 2026-12-19](#m204-what-the-app-server-sends-for-a-turn-refused-at-a-usage-limit-2026-12-19)
 - [M206. Subagent threads in rollouts, 2026-12-20](#m206-subagent-threads-in-rollouts-2026-12-20)
+- [M210. What a rejoin says of a turn cut off by a restart, 2026-12-26](#m210-what-a-rejoin-says-of-a-turn-cut-off-by-a-restart-2026-12-26)
 
 ## M42. Codex triage
 
@@ -181,3 +182,10 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - **Tasks:** every task message is encrypted: 1,807 parent calls (`spawn_agent` with `task_name` and `message`, `followup_task` and `send_message` with `target` and `message`, in the `collaboration` namespace) had a Fernet `message` (`gAAAAA…`), and every task the child received was a `response_item` `agent_message` from `/root` to its path whose content is a readable header ("Message Type: NEW_TASK" or "MESSAGE", "Task name", "Sender", "Payload:") and an `encrypted_content` part. No child had a readable task; replies the child sends back (`FINAL_ANSWER`) are readable.
 - **Current use:** `CodexSubagents` ([subagents.ts](../../packages/codex/src/conversation/subagents.ts)) lists a session's subagents from the `SubAgentActivity` items of its own part, keeps a thread only when its `parent_thread_id` names the lister, and shows each child's own part from the boundary above, its tasks by their header, with "Task not readable: Codex recorded it encrypted." where the parent's matching call is encrypted too.
 
+## M210. What a rejoin says of a turn cut off by a restart, 2026-12-26
+
+- **Versions:** Codex CLI 0.178.0, Linux.
+- **Incident:** Volant Code's services and the Codex daemon were stopped 7 s into a child's turn and started again 51 s later. The server took the thread's `idle` status as the turn's end, and the parent got "finished: (no reply)".
+- **Method:** the thread's rollout, which ends in a tool call's output with no `task_complete` or `turn_aborted`, cut there and copied to a scratch `CODEX_HOME` with no sign-in, then `codex app-server` over stdio.
+- **Result:** `thread/read` answered `status.type: "notLoaded"` and `thread/turns/list` no turns. `thread/resume` sent `thread/status/changed` `{type: "idle"}` and then answered `idle`; `thread/turns/list` then gave the turn with `status: "interrupted"`, `error: null` and `completedAt: null`.
+- **Current use:** the runner takes an `idle` status as a turn's end only for a thread it followed on that connection; for any other session recorded in a turn it asks for a roster read, which reads the last turn (`packages/codex/src/app-server/appServerRunner.ts`).

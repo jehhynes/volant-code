@@ -60,6 +60,8 @@ export interface AppServerRunnerDeps {
   state(id: string, state: LiveState, detail: string | null, limit?: LimitReading): void;
   /** A reset time for a limit read earlier, from a rate-limit update that came after the failed turn. */
   limitFound?(id: string, limit: LimitReading): void;
+  /** Reads the roster now, after any read in progress. */
+  readRoster?(): void;
   /** Issues the report credential a thread's start or first join sends; none is sent without it. */
   credentials?: { port: CredentialPort; folder: string };
   now(): number;
@@ -164,6 +166,16 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
         // Codex sets systemError as a turn fails, just before the turn's own turn/completed names the error and any usage limit. It is the
         // failure only after a turn known to have ended well; otherwise the turn's own end, or a roster read of its last turn, says why.
         if (state?.detail === SYSTEM_ERROR && this.#states.get(session.id)?.state !== 'idle') return;
+
+        // A rejoin after a restart announces a thread idle whose turn this connection never followed, also when the turn was cut off (M210): a
+        // roster read, asked for now, reads how its last turn ended.
+        // A start left unconfirmed is read once its reconcile records it running.
+        const inTurn = session.state === 'running' || session.state === 'waiting' || (session.state === 'starting' && session.promptless !== true);
+
+        if (state?.state === 'idle' && inTurn && !this.#followedLive(session.id)) {
+          if (session.state !== 'starting') deps.readRoster?.();
+          return;
+        }
       }
       if (event['method'] === 'turn/started') state = { state: 'running', detail: null };
       let limit: LimitReading | undefined;
@@ -191,6 +203,11 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
         }
       }
     });
+  }
+
+  /** Whether the session's state was read or heard on the current connection. */
+  #followedLive(sessionId: string): boolean {
+    return this.#states.has(sessionId) && this.#stateGeneration.get(sessionId) === this.deps.appServer.generation;
   }
 
   /** Keeps each window of a sparse rate-limit update; a window at 100% holds its reset time. */
@@ -606,7 +623,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
         // A status can say idle after a failed turn, and says systemError for any failed turn; the turn's explicit failure takes precedence.
         let last = this.#states.get(session.id);
         const systemError = read.detail === SYSTEM_ERROR;
-        const known = last !== undefined && this.#stateGeneration.get(session.id) === this.deps.appServer.generation;
+        const known = this.#followedLive(session.id);
         // The listed turn's limit: undefined when no turn was listed, null when it read none.
         let listedLimit: LimitReading | null | undefined;
         // A failure the status alone gave names no turn, so the last turn is read for one that does.

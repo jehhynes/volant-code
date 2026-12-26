@@ -214,6 +214,7 @@ function createCodex(ports: HarnessPorts<HolderLookup>, options: CodexOptions): 
     instructions: (action) => codexStartInstructions(action, ports.artifactsDir(action.cwd, action.workItemId)),
     artifactsDir: ports.artifactsDir,
     state: (sessionId, state, detail, limit) => ports.send({ type: 'state-observed', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }),
+    readRoster: () => void ports.readRoster(),
     limitFound: (sessionId, limit) => ports.send({ type: 'limit-found', sessionId, limit }),
     credentials: { port: ports.credentials, folder: ports.volantFolder },
     now: ports.now,

@@ -755,6 +755,55 @@ describe('Codex app-server runner', () => {
     expect(p.sent.some(m=>object(m['params'])['threadId']==='historical')).toBe(false);
   });
 
+  describe('a turn whose end this connection did not see', () => {
+    /** A session recorded running on thread-1, whose resume announces the thread idle before its answer, as Codex does; its last turn ended `last`. */
+    function reconnected(last: string) {
+      const p = setup((method) => {
+        if (method === 'thread/turns/list') return { data: [{ id: 'turn-1', status: last, error: null }] };
+        if (method === 'thread/resume') p.emit({ method: 'thread/status/changed', params: { threadId: 'thread-1', status: { type: 'idle' } } });
+        return { thread: { id: 'thread-1', status: { type: 'idle' } } };
+      });
+      const readRoster = vi.fn();
+
+      p.runner.deps.readRoster = readRoster;
+      Object.assign(p.session, { nativeSessionId: 'thread-1', state: 'running' });
+      return { ...p, readRoster };
+    }
+
+    it.each([
+      ['interrupted', { state: 'failed', detail: 'The turn was interrupted.' }],
+      ['completed', { state: 'idle', detail: null }],
+    ])('is read from the last turn, %s, not from the idle status a rejoin announces', async (last, observed) => {
+      const p = reconnected(last);
+
+      expect(await p.runner.observe([p.session])).toEqual({ sessions: [{ sessionId: 's1', ...observed }] });
+      expect(p.sent.some((m) => m['method'] === 'thread/turns/list')).toBe(true);
+      expect(p.state).not.toHaveBeenCalled();
+    });
+
+    it('is read from the last turn also for a start a stopped server left unconfirmed, whose reconcile rejoins the thread first', async () => {
+      const p = reconnected('interrupted');
+
+      Object.assign(p.session, { state: 'starting' });
+      await p.runner.follow(p.session);
+      expect(p.state).not.toHaveBeenCalled();
+      Object.assign(p.session, { state: 'running' });
+      expect(await p.runner.observe([p.session])).toEqual({ sessions: [{ sessionId: 's1', state: 'failed', detail: 'The turn was interrupted.' }] });
+    });
+
+    it("asks for a roster read at once when the conversation's rejoin comes first, and takes a turn followed live at its word", async () => {
+      const p = reconnected('completed');
+
+      await p.runner.follow(p.session);
+      expect(p.state).not.toHaveBeenCalled();
+      expect(p.readRoster).toHaveBeenCalledTimes(1);
+      p.emit({ method: 'turn/started', params: { threadId: 'thread-1' } });
+      p.emit({ method: 'thread/status/changed', params: { threadId: 'thread-1', status: { type: 'idle' } } });
+      expect(p.state.mock.calls.map((call) => call.slice(0, 3))).toEqual([['s1', 'running', null], ['s1', 'idle', null]]);
+      expect(p.readRoster).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('observes a released session that has not ended by its thread status, without subscribing, and still leaves out an ended one that is not active', async () => {
     const statuses: Record<string, Json> = { 'thread-1': { type: 'idle' }, 'thread-2': { type: 'notLoaded' }, 'thread-3': { type: 'idle' }, 'thread-4': { type: 'paused' }, 'thread-5': { type: 'active' }, 'thread-6': { type: 'active' } };
     const p = setup((method, params) => method === 'thread/turns/list' ? { data: [] } : { thread: { status: statuses[String(params['threadId'])] } });
