@@ -602,7 +602,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const harnessView = (session: Session) => sessionViewOf(registered.all(), session, defect);
   const launch = options.launch ?? launcher();
   const address = new PageAddress(() => settings().web.port);
-  const remote = new RemoteAccessReader({ exec, log });
+  const remote = new RemoteAccessReader({ exec, log, port: async () => (Number(new URL(await address.url()).port) === settings().web.port ? settings().web.port : null) });
 
   // This computer's page at its tailnet name reaches the installed extension as the 127.0.0.1 page does.
   remote.onChange(() => {
@@ -1019,7 +1019,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       enabled: () => sources.enabled(),
       recorded,
       snapshot: () => services.snapshot(),
-      environment: () => ({ id: environment.id, address: remote.ownAddress(), copiedFrom: environment.copiedFrom, os: `${hostPlatform() === 'win32' ? version() : type()} ${release()} · ${arch()}`, ...(updates === null ? {} : { update: updates.info() }) }),
+      environment: async () => ({ id: environment.id, address: remote.ownAddress(), unserved: await remote.unserved(), copiedFrom: environment.copiedFrom, os: `${hostPlatform() === 'win32' ? version() : type()} ${release()} · ${arch()}`, ...(updates === null ? {} : { update: updates.info() }) }),
       setIcon: (icon) => store.environment.setIcon(icon),
       rename: { store, loadNow: () => config.loadNow(), environment: () => environment.id },
       pluginInfos: () => pluginInfos(plugins.current, pluginHost, secrets),
@@ -1035,6 +1035,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       access: linkAccess,
       sender: linkSender,
       remote: () => remote.current(),
+      unserved: () => remote.unserved(),
       signInOf: (key) => scopes.signInOf(key),
       relayedThrough: (signIn) => {
         const via = store.access.pageSession(signIn)?.via ?? null;

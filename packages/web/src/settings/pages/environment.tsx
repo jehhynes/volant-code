@@ -67,6 +67,7 @@ export function EnvironmentBlock({ machine, build, environment, error, choose }:
             label="Tailnet address"
             help={environment.address === null ? 'Where other environments and devices reach this one: none while Tailscale is off or has not answered.' : 'Where other environments and devices reach this one.'}
             value={environment.address === null ? 'None' : null}
+            errors={environment.unserved === null ? [] : [environment.unserved]}
           >
             {environment.address === null ? null : <CopyValue value={environment.address} label="the address" />}
           </ValueRow>

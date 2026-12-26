@@ -11,7 +11,7 @@ import type { PageAccess, PageOrigin, RemoteAccess } from './pageAccess.js';
  * `GET /page`: exchanges a page link's one-time token, or on a remote host a pairing code, for the page's sign-in cookie, ends the open pages of
  * the sign-in it replaces and sends the browser on to the page; a remote host with neither is asked for the code.
  */
-export function signInPage(request: IncomingMessage, response: ServerResponse, url: URL, origin: PageOrigin, access: PageAccess, endSignIn: (signIn: string | null) => void, tailnetHost: () => string | null = () => null): void {
+export async function signInPage(request: IncomingMessage, response: ServerResponse, url: URL, origin: PageOrigin, access: PageAccess, endSignIn: (signIn: string | null) => void, tailnetHost: () => Promise<string | null> = async () => null): Promise<void> {
   const remote = origin.host !== null;
   // A link opened from another site signs in without ending the sign-in the browser holds.
   const held = pageCookieHeader(request.headers, request.method, url.pathname);
@@ -25,10 +25,10 @@ export function signInPage(request: IncomingMessage, response: ServerResponse, u
     return;
   }
 
-  // The tray's link: on to the page at the tailnet name, whose handoff link signs in there or keeps a sign-in held there; else this computer's page,
+  // The tray's link: on to the page at the tailnet name while Tailscale serves it there, whose handoff link signs in there or keeps a sign-in held there; else this computer's page,
   // keeping a sign-in held here. The browser keeps the link's fragment, such as `#settings`, through each redirect.
   if (!remote && access.opens(url.searchParams.get('t') ?? '')) {
-    const host = tailnetHost();
+    const host = await tailnetHost();
     const kept = host === null && access.signIn(request.headers.cookie, origin, label) !== null;
     const cookie = host === null && !kept ? access.exchange(access.token(), held, origin, label) : null;
 

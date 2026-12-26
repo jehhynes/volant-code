@@ -242,7 +242,9 @@ describe('two environments', () => {
   it("relays a pairing code from the desk for a device of the laptop's page, which the page redeems for an ordinary sign-in that keeps where it came from", async () => {
     // The desk is on Tailscale, so it serves another environment's page, and gives pairing codes to environments paired with it.
     const tailscale: Exec = async (file, args, options) =>
-      file.endsWith('tailscale') && args.join(' ') === 'status --json'
+      file.endsWith('tailscale') && args[0] === 'serve'
+        ? { code: 0, stdout: JSON.stringify({ Web: { 'desk.example.ts.net:443': { Handlers: { '/': { Proxy: 'http://127.0.0.1:47616' } } } } }), stderr: '', missing: false, timedOut: false }
+        : file.endsWith('tailscale') && args.join(' ') === 'status --json'
         ? { code: 0, stdout: JSON.stringify({ BackendState: 'Running', Self: { DNSName: 'desk.example.ts.net.', UserID: 1, TailscaleIPs: ['100.64.0.1'] }, User: { '1': { LoginName: 'alex@example.com' } } }), stderr: '', missing: false, timedOut: false }
         : withWhois(file, args, options);
 

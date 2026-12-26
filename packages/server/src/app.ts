@@ -29,7 +29,7 @@ export interface PageAppDeps {
   /** This environment's icon, which `/page/ping` answers. */
   icon?(): string;
   now(): number;
-  remote: Pick<RemoteAccessReader, 'current' | 'onChange'>;
+  remote: Pick<RemoteAccessReader, 'current' | 'unserved' | 'onChange'>;
   address: Pick<PageAddress, 'attach'>;
   scopes: Pick<PageScopes, 'openPage' | 'isPage' | 'close' | 'scope' | 'storedSession' | 'signInOf'>;
   notices: Pick<Notices, 'pageOpened'>;
@@ -86,6 +86,7 @@ export function pageApp(deps: PageAppDeps): Pick<ServerApp, 'windowClosed' | 'co
       ...(deps.environment === undefined ? {} : { environment: deps.environment }),
       ...(deps.icon === undefined ? {} : { icon: deps.icon }),
       remote: () => deps.remote.current(),
+      unserved: () => deps.remote.unserved(),
       asset: deps.asset,
       opened: (_remote, signIn) => {
         const key = scopes.openPage(signIn ?? null);

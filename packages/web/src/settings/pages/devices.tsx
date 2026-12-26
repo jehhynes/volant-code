@@ -165,7 +165,7 @@ export function PairDialog({ remote, on }: { remote: RemoteView; on: Handlers })
     >
       <div class="pair" data-key="pair">
         <QrCode text={pairing.url} />
-        <p class="settings-help">For a browser or phone: scan this with its camera, or open this address on it and type the code below:</p>
+        <p class="settings-help">For a browser or phone: scan this with its camera, or open this address on it and type the code below. It needs Tailscale, connected to the same tailnet as this computer.</p>
         <span class="pair-address">
           <CopyValue value={`https://${pairing.host}/`} label="the address" />
         </span>

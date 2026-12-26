@@ -12,11 +12,24 @@ export const REMOTE_OFF = 'Pairing a device needs remote access: turn on Tailsca
 /** Why there is no link to this computer's page at its tailnet name. */
 export const NO_TAILNET_NAME = "This computer has no tailnet name now: check that Tailscale runs here and is on in Settings › Devices.";
 
+/**
+ * The first remote host a code can be given for, or why none can: remote access is off (`off`), or this computer's tailnet name does not open
+ * its page. A host configured by hand, with no tailnet name, is not checked.
+ */
+export async function pairingHost(remote: RemoteAccess, unserved: () => Promise<string | null>, off: string): Promise<{ host: string } | { error: string }> {
+  const host = remote.logins.length === 0 ? undefined : remote.hosts[0];
+  const why = host === undefined || remote.machine !== undefined ? await unserved() : null;
+
+  return why !== null ? { error: why } : host === undefined ? { error: off } : { host };
+}
+
 /** What the device routes read and end. */
 export interface DeviceRoutesDeps {
   access: PageAccess;
   /** The remote hosts and logins the page is served to; none without it. */
   remote?(): RemoteAccess;
+  /** Why this computer's page does not open at its tailnet name now; null when it does. */
+  unserved?(): Promise<string | null>;
   /** The sign-in the page key's open stream opened with; null for none. */
   signInOf(key: string): string | null;
   /** Ends the open page streams of one sign-in, by its stored key, or of every sign-in. */
@@ -32,13 +45,12 @@ export interface DeviceRoutesDeps {
  * The page's and `server.js web`'s routes that pair a device, list the signed-in devices and sign them out, and the page's that name a device and
  * turn it off or on; signing a device out or turning it off ends its open pages.
  */
-export function deviceRoutes({ access, remote, signInOf, endSignIn, relayedBy = (environment) => environment }: DeviceRoutesDeps): RouteHandler[] {
-  /** A pairing link for the first remote host, or why not while remote access is off. */
-  const pairing = (): RouteReply<Pairing> => {
-    const allowed = remote?.() ?? { hosts: [], logins: [] };
-    const host = allowed.hosts[0];
+export function deviceRoutes({ access, remote, unserved = async () => null, signInOf, endSignIn, relayedBy = (environment) => environment }: DeviceRoutesDeps): RouteHandler[] {
+  /** A pairing link for the first remote host, or why not while remote access is off or Tailscale does not serve the page. */
+  const pairing = async (): Promise<RouteReply<Pairing>> => {
+    const found = await pairingHost(remote?.() ?? { hosts: [], logins: [] }, unserved, REMOTE_OFF);
 
-    return host === undefined || allowed.logins.length === 0 ? { status: 409, body: { error: REMOTE_OFF } } : { status: 200, body: access.pair(host) };
+    return 'error' in found ? { status: 409, body: found } : { status: 200, body: access.pair(found.host) };
   };
   /** The remembered sign-ins, with `current` on the caller's own, by its stored key, or on none for null. */
   const devices = (current: string | null): RouteReply<{ devices: DeviceView[] }> => ({
@@ -65,7 +77,9 @@ export function deviceRoutes({ access, remote, signInOf, endSignIn, relayedBy = 
       const allowed = remote?.() ?? { hosts: [], logins: [] };
       const host = allowed.machine?.host;
 
-      return host === undefined || allowed.logins.length === 0 ? { status: 409, body: { error: NO_TAILNET_NAME } } : { status: 200, body: { url: access.handoff(host) } };
+      const why = await unserved();
+
+      return why !== null || host === undefined || allowed.logins.length === 0 ? { status: 409, body: { error: why ?? NO_TAILNET_NAME } } : { status: 200, body: { url: access.handoff(host) } };
     }),
     handleRoute(DEVICES, async (_input, { key }) => devices(signInOf(key))),
     handleRoute(DEVICE_REVOKE, async ({ id }) => revokeDevice(id)),

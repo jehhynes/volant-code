@@ -12,7 +12,7 @@ function rig(states: string[]) {
   let calls = 0;
   const exec: Exec = async () => answer(status(states[Math.min(calls++, states.length - 1)]!));
   const lines: string[] = [];
-  const reader = new RemoteAccessReader({ exec, log: (line) => lines.push(line), retryMs: 1000 });
+  const reader = new RemoteAccessReader({ exec, log: (line) => lines.push(line), port: async () => 47616, retryMs: 1000 });
   const changed = vi.fn();
 
   reader.onChange(changed);
@@ -33,7 +33,7 @@ describe('RemoteAccessReader', () => {
     r.reader.read(web);
     await vi.advanceTimersByTimeAsync(0);
     expect(r.reader.current()).toEqual({ hosts: [], logins: [] });
-    expect(r.lines).toEqual(['page: Tailscale not used: Tailscale is not running (NoState); asking again every 1s']);
+    expect(r.lines).toEqual(['page: Tailscale not used: Tailscale is not running (NoState); start it and sign in; asking again every 1s']);
 
     await vi.advanceTimersByTimeAsync(1000);
     expect(r.reader.current().hosts).toEqual([]);
@@ -55,9 +55,12 @@ describe('RemoteAccessReader', () => {
     r.reader.read(web);
     await vi.advanceTimersByTimeAsync(0);
     expect(r.reader.ownAddress()).toBeNull();
+    expect(await r.reader.unserved()).toBe('Tailscale is on in Settings › Devices, but Tailscale is not running (NoState); start it and sign in.');
     await vi.advanceTimersByTimeAsync(1000);
     expect(r.reader.ownAddress()).toBe('https://pc.tail1234.ts.net');
 
+    // The fake prints no serve configuration: the name opens nothing yet.
+    expect(await r.reader.unserved()).toContain('tailscale serve --bg 47616');
     r.reader.read({ ...web, tailscale: false, allowedHosts: ['other.tail1234.ts.net'] });
     expect(r.reader.ownAddress()).toBeNull();
   });
@@ -68,7 +71,7 @@ describe('RemoteAccessReader', () => {
     for (const [state, end] of [['Running', 'change'], ['NoState', 'change'], ['Running', 'stop'], ['NoState', 'stop']] as const) {
       const pending: ((result: ExecResult) => void)[] = [];
       const exec: Exec = () => new Promise((done) => pending.push(done));
-      const reader = new RemoteAccessReader({ exec, log: () => {}, retryMs: 1000 });
+      const reader = new RemoteAccessReader({ exec, log: () => {}, port: async () => 47616, retryMs: 1000 });
       const changed = vi.fn();
 
       reader.onChange(changed);

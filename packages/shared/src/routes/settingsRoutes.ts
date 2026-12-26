@@ -32,6 +32,8 @@ export interface SettingsFile {
 export interface EnvironmentInfo {
   id: string;
   address: string | null;
+  /** Why the page does not open at `address` now, with the command that serves it; null when it does, when Tailscale does not say, and with Tailscale off. */
+  unserved: string | null;
   copiedFrom: string | null;
   os: string;
   /** Its version and what the last update check found; absent for a server built from source, which never checks. */
@@ -237,7 +239,7 @@ function environmentInfo(value: unknown): { environment: EnvironmentInfo } | nul
   const update = isObject(value) ? updateInfo(value['update']) : null;
 
   return isObject(value) && typeof value['id'] === 'string'
-    ? { environment: { id: value['id'], address: text(value['address']), copiedFrom: text(value['copiedFrom']), os: text(value['os']) ?? '', ...(update === null ? {} : { update }) } }
+    ? { environment: { id: value['id'], address: text(value['address']), unserved: text(value['unserved']), copiedFrom: text(value['copiedFrom']), os: text(value['os']) ?? '', ...(update === null ? {} : { update }) } }
     : null;
 }
 

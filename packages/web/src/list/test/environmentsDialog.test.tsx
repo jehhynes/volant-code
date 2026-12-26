@@ -172,6 +172,32 @@ describe('the Environments dialog', () => {
     host.remove();
   });
 
+  it("opens this computer's tailnet page from the 127.0.0.1 page with nothing paired, and says why it does not open", async () => {
+    const tab = { location: { href: '' }, close: vi.fn(), opener: null };
+    let answer: unknown = { failed: { status: 409, body: { error: 'Run tailscale serve --bg 47616' } } };
+    const environments = environmentsOf(OWN, () => answer);
+    const refused = vi.fn<(text: string) => void>();
+    const { dialog } = build({ status: 200, body: {} }, fakeCamera(false), environments, { openTab: () => tab as unknown as Window, refused });
+    const host = document.body.appendChild(document.createElement('div'));
+    const button = () => host.querySelector<HTMLButtonElement>('[data-action="environment-open-tailnet"]');
+
+    dialog.paired([], null);
+    render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host);
+    expect(button()).toBeNull();
+
+    dialog.paired([], 'https://pc.example.ts.net');
+    render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host);
+    button()!.click();
+    await vi.waitFor(() => expect(refused).toHaveBeenCalledWith('Run tailscale serve --bg 47616'));
+
+    // Once it is served, the same button opens it.
+    answer = { value: { url: 'https://pc.example.ts.net/page?t=abc' } };
+    button()!.click();
+    await vi.waitFor(() => expect(tab.location.href).toBe('https://pc.example.ts.net/page?t=abc'));
+    render(null, host);
+    host.remove();
+  });
+
   describe('Scan QR code…', () => {
     const LINK = `https://laptop.example.ts.net/page?t=${'a'.repeat(64)}&c=KX4P-9TQM`;
 
@@ -347,7 +373,7 @@ describe('the Environments dialog', () => {
       dialog.paired([{ id: 'id-n', address: LAPTOP }], 'javascript:alert(1)');
       expect(dialog.unreached.get().page).toBeNull();
       dialog.paired([], 'https://pc.example.ts.net');
-      expect(dialog.unreached.get()).toEqual({ names: [], page: null });
+      expect(dialog.unreached.get()).toEqual({ names: [], page: 'https://pc.example.ts.net/page/' });
     });
 
     it("opens the tailnet page in a tab opened on the press, through the one-time link the page's own environment gives", async () => {

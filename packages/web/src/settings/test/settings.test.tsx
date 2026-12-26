@@ -685,8 +685,16 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.device-name-input')).toBeNull();
   });
 
+  it('says beside the tailnet address when nothing serves it, with the command', async () => {
+    const unserved = 'Run this in a terminal on this computer, then try again: tailscale serve --bg 47616';
+
+    answers['page-settings-read'] = { status: 200, body: config({}, { environment: { id: 'e1', address: 'https://pc.tail.ts.net', unserved, copiedFrom: null, os: 'Linux' } }) };
+    await opened(true, 'environment');
+    expect(host.querySelector('[data-key="settings-environment-address"] [role="alert"]')?.textContent).toBe(unserved);
+  });
+
   it('shows the version and checks for a newer one now', async () => {
-    const environment = { id: 'e1', address: null, copiedFrom: null, os: 'Linux' };
+    const environment = { id: 'e1', address: null, unserved: null, copiedFrom: null, os: 'Linux' };
     const version = { version: '1.2.0', latest: null, installed: null, checkedAt: null, error: null };
     const row = () => host.querySelector<HTMLElement>('[data-key="settings-version"]')!;
 
@@ -711,7 +719,7 @@ describe('Settings on the web page', () => {
   });
 
   it('offers no update check for a server built from source', async () => {
-    answers['page-settings-read'] = { status: 200, body: config({}, { environment: { id: 'e1', address: null, copiedFrom: null, os: 'Linux' } }) };
+    answers['page-settings-read'] = { status: 200, body: config({}, { environment: { id: 'e1', address: null, unserved: null, copiedFrom: null, os: 'Linux' } }) };
     await opened(true, 'environment');
 
     const row = () => host.querySelector<HTMLElement>('[data-key="settings-version"]')!;
@@ -997,7 +1005,7 @@ describe('Settings on the web page', () => {
     it('shows the button pressed as working: Pair a device, Check now and the bar\'s Save', async () => {
       const update = { version: '1.2.0', latest: null, installed: null, checkedAt: null, error: null };
 
-      answers['page-settings-read'] = { status: 200, body: config({}, { environment: { id: 'e1', address: null, copiedFrom: null, os: 'Linux', update } }) };
+      answers['page-settings-read'] = { status: 200, body: config({}, { environment: { id: 'e1', address: null, unserved: null, copiedFrom: null, os: 'Linux', update } }) };
       await opened(true, 'devices');
 
       let answered = hold('page-pair', { status: 409, body: { error: 'Remote access is off.' } });

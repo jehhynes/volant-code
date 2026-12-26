@@ -16,6 +16,12 @@ Your devices reach your computer through [Tailscale](https://tailscale.com/), a 
 tailscale serve --bg 47616
 ```
 
+On a Mac with only the Tailscale app, `tailscale` is not found; run this instead:
+
+```bash
+TAILSCALE_BE_CLI=1 /Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg 47616
+```
+
 If you changed Volant Code's port (`web.port`), use that number instead.
 
 Do not use Tailscale Funnel, which puts the address on the public internet.

@@ -9,7 +9,7 @@ import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
 import type { LinkAccess } from '../access/linkAccess.js';
 import type { RemoteAccess } from '../access/pageAccess.js';
-import { REMOTE_OFF } from '../access/deviceRoutes.js';
+import { pairingHost, REMOTE_OFF } from '../access/deviceRoutes.js';
 import { deviceId } from '../access/pageAccess.js';
 import type { LinkSender } from './linkSender.js';
 
@@ -17,25 +17,22 @@ export interface LinkCommandsDeps {
   access: LinkAccess;
   sender: Pick<LinkSender, 'pairAt' | 'forget' | 'paired' | 'pairCode' | 'takeMessages' | 'takeWork'>;
   remote(): RemoteAccess;
+  /** Why this computer's page does not open at its tailnet name now; null when it does. */
+  unserved?(): Promise<string | null>;
   /** The sign-in a page key's stream opened with, by its stored key; null for none. */
   signInOf(key: string): string | null;
   /** The machine name of the environment a sign-in here was relayed through, else its ID; null for a sign-in paired by hand. */
   relayedThrough(signIn: string): string | null;
 }
 
-export function linkCommands({ access, sender, remote, signInOf, relayedThrough }: LinkCommandsDeps): RouteHandler[] {
+export function linkCommands({ access, sender, remote, unserved = async () => null, signInOf, relayedThrough }: LinkCommandsDeps): RouteHandler[] {
   const links = (): RouteReply<LinksView> => ({ status: 200, body: { paired: sender.paired() } });
 
   return [
     handleRoute(LINK_CODE, async () => {
-      const allowed = remote();
-      const host = allowed.hosts[0];
+      const found = await pairingHost(remote(), unserved, REMOTE_OFF.replace('Pairing a device', 'Pairing an environment'));
 
-      if (host === undefined || allowed.logins.length === 0) {
-        return { status: 409, body: { error: REMOTE_OFF.replace('Pairing a device', 'Pairing an environment') } };
-      }
-
-      return { status: 200, body: access.code(host) };
+      return 'error' in found ? { status: 409, body: found } : { status: 200, body: access.code(found.host) };
     }),
     handleRoute(LINKS, async () => links()),
     // The device is the page key's sign-in, by its ID in Devices, never one the page names. A relay goes one hop: a sign-in that was itself

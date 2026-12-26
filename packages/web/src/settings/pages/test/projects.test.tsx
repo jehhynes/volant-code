@@ -19,7 +19,7 @@ const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   ...patch,
 });
 
-const HERE = { id: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', address: 'https://pc.example.ts.net', copiedFrom: null };
+const HERE = { id: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', address: 'https://pc.example.ts.net', unserved: null, copiedFrom: null };
 const OTHER = { id: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', address: 'https://laptop.example.ts.net' };
 
 describe("Settings › a project's General page", () => {
@@ -274,7 +274,7 @@ describe("Settings › a project's General page", () => {
   });
 
   it('shows a project managed elsewhere, and Use this environment names this one', async () => {
-    await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } }, { id: HERE.id, address: null, copiedFrom: OTHER.id });
+    await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } }, { id: HERE.id, address: null, unserved: null, copiedFrom: OTHER.id });
     await projectPage('acme-storefront');
 
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('General');

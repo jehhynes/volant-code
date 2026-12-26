@@ -32,7 +32,7 @@ export interface SettingsRoutesDeps {
   recorded(): Readonly<Record<string, string>>;
   snapshot(): Snapshot;
   /** This environment's ID, address, the ID it was copied from and its system, which Settings › This environment shows. */
-  environment(): EnvironmentInfo;
+  environment(): Promise<EnvironmentInfo>;
   /** Keeps the icon every device shows for this environment, which Settings › This environment chooses. */
   setIcon(icon: EnvironmentIcon): void;
   /** The git the repositories' bases are read with; tests replace it. */
@@ -104,7 +104,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
           enabled: Object.fromEntries(Object.keys(config().settings.sources).map((name) => [name, enabled().has(name)])),
           repos: listedRepos(file.value),
           // The Base field's suggestions, for the page on this computer, which alone edits the repositories.
-          ...(context.remote ? {} : { repoBranches: await repoBranches(listedRepos(file.value), git), environment: environment() }),
+          ...(context.remote ? {} : { repoBranches: await repoBranches(listedRepos(file.value), git), environment: await environment() }),
           namesRepository: Object.fromEntries(Object.entries(config().settings.sources).map(([name, source]) => [name, (source.identity?.defaultRepository ?? null) !== null])),
         },
       };

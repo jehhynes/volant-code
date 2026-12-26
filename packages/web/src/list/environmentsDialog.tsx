@@ -305,7 +305,7 @@ export function environmentsDialog(
       if (!own.environment.address.startsWith('https://')) {
         const page = address !== null && environmentAddress(address) === address ? `${address}/page/` : null;
 
-        unreached.set(now.length === 0 ? NONE_UNREACHED : { names: now.map((one) => environmentName(one)), page });
+        unreached.set({ names: now.map((one) => environmentName(one)), page });
         return;
       }
 
@@ -464,7 +464,14 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
             })}
           </ul>
           {loopback ? (
-            <p class="dialog-detail">At {environments.own.environment.address}, this page reaches only this computer. To add another environment, open this computer's page at its tailnet name.</p>
+            <>
+              <p class="dialog-detail">At {environments.own.environment.address}, this page reaches only this computer. To add another environment, open this computer's page at its tailnet name.</p>
+              {dialog.unreached.get().page === null ? null : (
+                <button type="button" class="dialog-button emphasis" data-action="environment-open-tailnet" onClick={() => void dialog.openTailnet()}>
+                  Open {dialog.unreached.get().page}
+                </button>
+              )}
+            </>
           ) : (
             <>
               {camera ? (

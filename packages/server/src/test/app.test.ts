@@ -377,7 +377,7 @@ describe('createServerApp', () => {
 
     await until(() => (app.page!.remote!().hosts.length === 2 ? true : null));
     expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net', 'extra.example.net'], logins: ['a@example.com', 'alex@example.com'], machine: { host: 'pc.tail1.ts.net', addresses: [] } });
-    expect(lines).toContain('page: served to other devices as https://pc.tail1.ts.net through tailscale serve');
+    expect(lines).toContain('page: other devices reach it as https://pc.tail1.ts.net while tailscale serve serves it');
     // The Tailscale login is personal, so the log leaves it out.
     expect(lines.join('\n')).not.toContain('alex@example.com');
     await app.close();
@@ -415,7 +415,7 @@ describe('createServerApp', () => {
     writeSettings({ web: { allowedHosts: ['extra.example.net'], allowedLogins: ['a@example.com'], tailscale: true } });
     await until(() => (app.page!.remote!().hosts.length === 2 ? true : null));
     expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net', 'extra.example.net'], logins: ['a@example.com', 'alex@example.com'], machine: { host: 'pc.tail1.ts.net', addresses: [] } });
-    expect(lines).toContain('page: served to other devices as https://pc.tail1.ts.net through tailscale serve');
+    expect(lines).toContain('page: other devices reach it as https://pc.tail1.ts.net while tailscale serve serves it');
     // The Tailscale login is personal, so the log leaves it out.
     expect(lines.join('\n')).not.toContain('alex@example.com');
 

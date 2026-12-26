@@ -3,6 +3,7 @@ import type { Exec } from '@volant/domain/contract/harness';
 import { REMOTE_HOST } from '@volant/domain/settings/settings';
 import type { LinkCallerIdentity } from './linkAccess.js';
 import type { RemoteAccess } from './pageAccess.js';
+import { runTailscale } from './tailscale.js';
 import type { TailscaleCli } from './tailscale/cli.js';
 
 /** The machine at a Tailscale address, as `tailscale whois` names it: its name, its tags, and its owner's login, null for a tagged machine. */
@@ -27,11 +28,7 @@ export async function tailscaleWhois(exec: Exec, cli: TailscaleCli, address: str
     return null;
   }
 
-  let result = await exec('tailscale', ['whois', '--json', address], { timeoutMs: 10_000 });
-
-  if (result.missing && cli.installed !== null) {
-    result = await exec(cli.installed.file, ['whois', '--json', address], { timeoutMs: 10_000, ...(cli.installed.env === undefined ? {} : { env: cli.installed.env }) });
-  }
+  const result = await runTailscale(exec, cli, ['whois', '--json', address]);
 
   if (result.missing || result.code !== 0) {
     return null;

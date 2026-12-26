@@ -551,14 +551,21 @@ describe('the page port', () => {
 
 describe('the link commands', () => {
   const answer = async (handlers: RouteHandler[], route: { path: string }, input: unknown) => handlers.find((one) => one.route.path === route.path)!.answer(input, { key: 'k', remote: false });
-  const commands = (remote: () => RemoteAccess) => linkCommands({ access: manager.access, sender: sender(), remote, signInOf: () => null, relayedThrough: () => null });
+  const commands = (remote: () => RemoteAccess, unserved = async (): Promise<string | null> => null) => linkCommands({ access: manager.access, sender: sender(), remote, unserved, signInOf: () => null, relayedThrough: () => null });
 
   it('give a link code for the first remote host, or say why not', async () => {
     let remote: RemoteAccess = { hosts: [], logins: [] };
-    const handlers = commands(() => remote);
+    let unserved: string | null = null;
+    const handlers = commands(() => remote, async () => unserved);
 
     expect(await answer(handlers, LINK_CODE, {})).toMatchObject({ status: 409, body: { error: expect.stringMatching(/^Pairing an environment needs remote access/) } });
     remote = { hosts: ['desk.example.ts.net'], logins: ['alex@example.com'] };
+    // A host configured by hand is not checked; this computer's tailnet name is.
+    unserved = 'Run tailscale serve --bg 47616';
+    expect(await answer(handlers, LINK_CODE, {})).toMatchObject({ status: 200 });
+    remote = { ...remote, machine: { host: 'desk.example.ts.net', addresses: [] } };
+    expect(await answer(handlers, LINK_CODE, {})).toEqual({ status: 409, body: { error: unserved } });
+    unserved = null;
     expect(await answer(handlers, LINK_CODE, {})).toEqual({ status: 200, body: { code: expect.stringMatching(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/), host: 'desk.example.ts.net', expiresAt: expect.any(Number) } });
   });
 

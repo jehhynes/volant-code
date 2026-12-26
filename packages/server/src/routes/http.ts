@@ -68,6 +68,8 @@ export interface PageRoutes {
   icon?(): string;
   /** The remote hosts and logins the page is served to through `tailscale serve`; none without it. */
   remote?(): RemoteAccess;
+  /** Why this computer's page does not open at its tailnet name now; null when it does. */
+  unserved?(): Promise<string | null>;
   /** A file of the page itself, by its name under `/page/`, `index.html` for the page; null for none. */
   asset(name: string): { mime: string; body: Buffer | string; immutable?: boolean; gzip?: Buffer } | null;
   /**
@@ -218,7 +220,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         ? { status: 404, body: { error: 'This server has no browser extension to give. Build extensions/chrome, then run npm run install-local.' } }
         : { status: 200, body: null, download };
     }),
-    ...deviceRoutes({ access: page.access, remote: remoteOf, signInOf: (key) => streams.signInOf(key), endSignIn: (signIn) => streams.endSignIn(signIn), ...(page.relayedBy === undefined ? {} : { relayedBy: page.relayedBy }) }),
+    ...deviceRoutes({ access: page.access, remote: remoteOf, ...(page.unserved === undefined ? {} : { unserved: page.unserved }), signInOf: (key) => streams.signInOf(key), endSignIn: (signIn) => streams.endSignIn(signIn), ...(page.relayedBy === undefined ? {} : { relayedBy: page.relayedBy }) }),
     // A one-time link to the web page, which `server.js web` hands out, on the page's fixed port once it is known
     // whether the page listens there.
     handleRoute(PAGE_LINK, async () => {
@@ -387,11 +389,11 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     }
 
     if (request.method === 'GET' && path === '/page') {
-      signInPage(request, response, url, origin, page.access, (signIn) => streams.endSignIn(signIn), () => {
-        const remote = remoteOf();
+      signInPage(request, response, url, origin, page.access, (signIn) => streams.endSignIn(signIn), async () => {
+        const { logins, machine } = remoteOf();
 
-        return remote.logins.length === 0 ? null : (remote.machine?.host ?? null);
-      });
+        return logins.length === 0 || machine === undefined || ((await page.unserved?.()) ?? null) !== null ? null : machine.host;
+      }).catch((error: unknown) => failed(response, error));
       return true;
     }
 

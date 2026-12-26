@@ -172,11 +172,13 @@ describe('the web page routes', () => {
 
   // The remote hosts and logins the served page reads, none until a test sets them.
   let remoteAccess: RemoteAccess = { hosts: [], logins: [] };
+  let unserved: string | null = null;
 
   async function serve(serverLog: (lines: number, name: LogName) => Promise<LogTail> = async (lines, name) => ({ text: `2026-11-22T12:00:00Z ${lines} lines${name === 'server' ? '' : ` of ${name}`}\n`, more: lines < 1000, limited: false, missing: false, file: 'f', size: 1 }), heartbeatMs?: number, asset?: PageRoutes['asset']) {
     const iframe = { enabled: false };
     const uploadLogs: string[] = [];
     remoteAccess = { hosts: [], logins: [] };
+    unserved = null;
     const posted: unknown[] = [];
     // What the router told each declared route's handler of its caller.
     const contexts: unknown[] = [];
@@ -204,6 +206,7 @@ describe('the web page routes', () => {
       access: new PageAccess(store.access),
       environment: () => '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f',
       remote: () => remoteAccess,
+      unserved: async () => unserved,
       browser: {
         iframeEnabled: () => iframe.enabled,
         download: (origin) => zip([{ name: 'volant-extension/remote.json', body: Buffer.from(JSON.stringify({ origin })) }]),
@@ -886,6 +889,13 @@ describe('the web page routes', () => {
 
     expect((await send(http.port, 'GET', `${remote.pathname}${remote.search}`, ts)).headers['set-cookie']).toBeUndefined();
 
+    // With the tailnet name but nothing serving it: this computer's page, keeping its sign-in.
+    unserved = 'Run tailscale serve --bg 47616';
+    const unservedLink = await openLink();
+
+    expect((await send(http.port, 'GET', `${unservedLink.pathname}${unservedLink.search}`, { Cookie: cookie })).headers.location).toBe('/page/');
+    unserved = null;
+
     // With the tailnet name: on to a handoff link there, signing in nothing here; that link signs in there once.
     const onward = await openLink();
     const moved = await send(http.port, 'GET', `${onward.pathname}${onward.search}`, {});
@@ -912,6 +922,16 @@ describe('the web page routes', () => {
     remoteAccess = { hosts: ['pc.example.com'], logins: ['alex@example.com'] };
     expect(JSON.parse((await post('page-tailnet-link', { Cookie: localCookie, Origin: here })).body)).toEqual({ error: expect.stringMatching(/^This computer has no tailnet name now/) });
     remoteAccess = { hosts: ['pc.tail.ts.net', 'pc.example.com'], logins: ['alex@example.com'], machine: { host: 'pc.tail.ts.net', addresses: ['100.64.0.1'] } };
+
+    // Nothing serves that name: neither the link nor a pairing code is given, until it is served.
+    unserved = 'Run tailscale serve --bg 47616';
+    for (const command of ['page-tailnet-link', 'page-pair']) {
+      const refused = await post(command, { Cookie: localCookie, Origin: here });
+
+      expect([refused.status, JSON.parse(refused.body)]).toEqual([409, { error: unserved }]);
+    }
+    unserved = null;
+    expect((await post('page-pair', { Cookie: localCookie, Origin: here })).status).toBe(200);
 
     const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'Tailscale-User-Login': 'alex@example.com', 'Sec-Fetch-Site': 'cross-site', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/141.0 Safari/537.36' };
     const link = async () => new URL((JSON.parse((await post('page-tailnet-link', { Cookie: localCookie, Origin: here })).body) as { url: string }).url);
