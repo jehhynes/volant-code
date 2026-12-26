@@ -113,6 +113,7 @@
 .settings-note { margin: var(--vc-space) 0; color: var(--vc-warning); }
 .settings-error, .settings-field-error { margin: var(--vc-space) 0; color: var(--vc-error); }
 .settings-field-error { display: block; margin: 0; }
+.settings-error a { color: inherit; }
 .settings-card > .settings-error { margin: 0; padding: calc(var(--vc-space) * 2) var(--vc-card-padding-x); }
 .settings-message { margin: calc(var(--vc-space) * 2) 0; }
 .settings-nav-message { display: none; }

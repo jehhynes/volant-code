@@ -104,6 +104,22 @@ function DeviceSwitch({ device, busy, relays, on }: { device: DeviceView; busy: 
   );
 }
 
+/** `text` with the Tailscale approval link at its end, if any, as a link. */
+function WithLink({ text }: { text: string }) {
+  const at = text.search(/https:\/\/login\.tailscale\.com\/\S+$/);
+
+  return at === -1 ? (
+    <>{text}</>
+  ) : (
+    <>
+      {text.slice(0, at)}
+      <a href={text.slice(at)} target="_blank" rel="noreferrer">
+        {text.slice(at)}
+      </a>
+    </>
+  );
+}
+
 /** A QR code of `text` as an SVG of dark modules on a light square with a quiet zone of 4 modules, which phone cameras read in either theme. */
 function QrCode({ text }: { text: string }) {
   const qr = qrcode(0, 'M');
@@ -183,9 +199,10 @@ export function PairDialog({ remote, on }: { remote: RemoteView; on: Handlers })
 
 /**
  * The Devices page's paired devices: each with its name and Rename, where it signs in from, when it was last used, its On switch and Sign
- * out; then Pair a device…, whose dialog shows a new link's QR code and code.
+ * out; then Pair a device…, whose dialog shows a new link's QR code and code, and with `setUp`, while the page does not open on the tailnet, Set up
+ * Tailscale.
  */
-export function DevicesBlock({ remote, relays = false, on }: { remote: RemoteView; relays?: boolean; on: Handlers }) {
+export function DevicesBlock({ remote, relays = false, setUp = false, on }: { remote: RemoteView; relays?: boolean; setUp?: boolean; on: Handlers }) {
   return (
     <div class="settings-devices" data-key="settings-devices">
       <p class="settings-help">Browsers and phones that open this server's page.</p>
@@ -233,12 +250,19 @@ export function DevicesBlock({ remote, relays = false, on }: { remote: RemoteVie
           ))}
         </ul>
       )}
-      <button type="button" class="dialog-button emphasis device-pair" data-tip="Show a one-time link and code to sign in a browser or phone to this server." disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, on.pair)}>
-        Pair a device…
-      </button>
+      <span class="control-group">
+        <button type="button" class="dialog-button emphasis device-pair" data-tip="Show a one-time link and code to sign in a browser or phone to this server." disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, on.pair)}>
+          Pair a device…
+        </button>
+        {setUp ? (
+          <button type="button" class="dialog-button tailscale-setup" data-tip="Serve this page to your own devices with tailscale serve, and turn on Tailscale below." disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, on.setUpTailscale)}>
+            Set up Tailscale
+          </button>
+        ) : null}
+      </span>
       {remote.error === null || remote.pairing !== null ? null : (
         <p class="settings-error" role="alert">
-          {remote.error}
+          <WithLink text={remote.error} />
         </p>
       )}
     </div>

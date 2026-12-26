@@ -685,6 +685,35 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.device-name-input')).toBeNull();
   });
 
+  it('sets up Tailscale from Devices, saving unsaved changes first, and reads settings again once it is served', async () => {
+    const environment = { id: 'e1', address: null as string | null, unserved: null, copiedFrom: null, os: 'Linux' };
+    const setUp = () => host.querySelector<HTMLButtonElement>('.tailscale-setup');
+    const link = 'https://login.tailscale.com/f/serve?node=n1';
+
+    answers['page-devices'] = { status: 200, body: { devices: [] } };
+    answers['page-settings-read'] = { status: 200, body: config({}, { environment }) };
+    answers['page-tailscale-setup'] = { status: 409, body: { error: `Open this link, approve it, then try again: ${link}` } };
+    await opened();
+    await go('devices');
+    setUp()!.click();
+    await settle();
+    // The refusal's approval link opens, and the button stays for the next try.
+    expect(host.querySelector('.settings-devices .settings-error')?.textContent).toContain('approve it, then try again');
+    expect(host.querySelector<HTMLAnchorElement>('.settings-devices .settings-error a')?.href).toBe(link);
+
+    field<HTMLInputElement>('web.autoPair').click();
+    await settle();
+    answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
+    answers['page-tailscale-setup'] = { status: 200, body: { address: 'https://pc.tail.ts.net' } };
+    answers['page-settings-read'] = { status: 200, body: config({ web: { autoPair: true, tailscale: true } }, { environment: { ...environment, address: 'https://pc.tail.ts.net' } }) };
+    setUp()!.click();
+    await settle();
+    expect(named('page-settings-save')).toHaveLength(1);
+    expect(named('page-tailscale-setup')).toHaveLength(2);
+    expect(field<HTMLInputElement>('web.tailscale').checked).toBe(true);
+    expect([setUp(), host.querySelector('.settings-devices .settings-error')]).toEqual([null, null]);
+  });
+
   it('says beside the tailnet address when nothing serves it, with the command', async () => {
     const unserved = 'Run this in a terminal on this computer, then try again: tailscale serve --bg 47616';
 

@@ -5,6 +5,7 @@ import type { Pairing } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { THEME_IMPORT, THEME_REMOVE, THEME_SOURCES } from '@volant/shared/routes/themeRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
+import { SET_UP_TAILSCALE } from '@volant/shared/routes/tailscaleRoutes';
 import { clone, type Json, type JsonObject, PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SECRET, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
@@ -230,6 +231,32 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       focusLater(() => document.querySelector<HTMLInputElement>(`[data-key="device-${id}"] .device-name-input`));
     }
+  };
+
+  /** Set up Tailscale: the server serves the page and writes settings.json, so unsaved changes are saved first and the file is read again. */
+  const setUpTailscale = async (): Promise<void> => {
+    const current = state;
+
+    if (current === null) return;
+    if (current.dirty && !(await save())) {
+      view.remote.error = NOT_SAVED;
+      draw();
+      return;
+    }
+
+    let done = false;
+
+    await devices({
+      act: async () => {
+        const answer = await call(deps.post, SET_UP_TAILSCALE, {});
+
+        done = 'value' in answer;
+        return answer;
+      },
+      failed: 'Volant Code did not set up Tailscale.',
+    });
+
+    if (done && state === current) await load();
   };
 
   /**
@@ -1910,6 +1937,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       });
     },
     pair: () => devices({ pair: true }),
+    setUpTailscale,
     closePairing: () => {
       view.remote.pairing = null;
       draw();

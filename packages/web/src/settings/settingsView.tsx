@@ -110,6 +110,8 @@ export interface Handlers {
   /** A `repos` entry's name or folder as typed. */
   editRepo(index: number, key: 'name' | 'folder' | 'base', text: string): void;
   pair(): Promise<unknown> | void;
+  /** Set up Tailscale: serves the page to the tailnet and turns web.tailscale on. */
+  setUpTailscale(): Promise<unknown> | void;
   /** Closes the pairing dialog. */
   closePairing(): void;
   signOut(id: string): Promise<unknown> | void;
@@ -680,7 +682,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
         {section.heading === '' ? null : <h3 class="settings-section-heading">{section.heading}</h3>}
         <div class="settings-card">
           {rows}
-          {section.block === 'devices' ? <DevicesBlock remote={view.remote} relays={(view.links.view?.paired.length ?? 0) > 0} on={on} /> : null}
+          {section.block === 'devices' ? <DevicesBlock remote={view.remote} setUp={state.config.environment !== undefined && (state.config.environment.address === null || state.config.environment.unserved !== null)} relays={(view.links.view?.paired.length ?? 0) > 0} on={on} /> : null}
           {section.block === 'links' ? <LinksBlock links={view.links} on={on} /> : null}
           {section.block === 'project-identity' && section.project !== undefined ? <ProjectIdentityBlock state={state} links={view.links} project={section.project} on={on} /> : null}
           {section.block === 'join' ? <JoinBlock joins={joinable(state)} links={view.links} on={on} /> : null}

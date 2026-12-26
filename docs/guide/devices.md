@@ -9,8 +9,19 @@ To run Volant Code itself on more than one computer, see [Several computers](sev
 Your devices reach your computer through [Tailscale](https://tailscale.com/), a private network of your own devices.
 
 1. Install [Tailscale](https://tailscale.com/download) on your computer and on the device, and sign in to the same account on both.
-2. On your computer, in Settings › This environment › Devices, turn on **Tailscale** and select **Save**.
-3. In a terminal on your computer, run:
+2. On your computer, in Settings › This environment › Devices, choose **Set up Tailscale**. The first `npx volant-code@latest` also offers this when Tailscale is already signed in.
+
+Only devices on your Tailscale network can reach the page, and each has to be paired.
+
+If it does not finish:
+
+- **It shows a link:** your Tailscale network has to allow Serve once. Open the link, approve it, and choose **Set up Tailscale** again.
+- **On Linux, only an administrator may change it:** run `sudo tailscale set --operator=$USER` once, then try again.
+- **Tailscale already serves something else:** Volant Code leaves that as it is. Stop serving it at that address first.
+
+### Set it up by hand
+
+Turn on **Tailscale** on the same page and select **Save**. Then, in a terminal on your computer, run:
 
 ```bash
 tailscale serve --bg 47616
