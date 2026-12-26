@@ -344,7 +344,23 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       return;
     }
 
-    const [harnesses, places] = await Promise.all([call(post, HARNESS_LIST, {}), call(post, FOLDERS, { path: null, ...inProject(project) })]);
+    // The folders show as they come: the harness list can wait for a first detection, or fail.
+    const showFolders = async () => {
+      const answer = await call(post, FOLDERS, { path: null, ...inProject(project) });
+      const now = slice.get();
+
+      if (mine === reads && now !== null && 'value' in answer && !('folders' in answer.value)) {
+        // The project's folders as the server lists them, so a project with none leaves Folder empty.
+        const folder = now.folder === '' ? (answer.value.repos[0]?.folder ?? answer.value.recent[0] ?? '') : now.folder;
+
+        update({ places: answer.value, folder });
+        if (folder !== now.folder) remember();
+        checkFolder();
+      }
+
+      return answer;
+    };
+    const [harnesses, places] = await Promise.all([call(post, HARNESS_LIST, {}), showFolders()]);
 
     if (mine !== reads || slice.get() === null) return;
 
@@ -352,18 +368,15 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     if (!('value' in harnesses) || !('value' in places) || 'folders' in places.value) {
       const reason = 'failed' in harnesses ? harnesses.failed.body['error'] : 'failed' in places ? places.failed.body['error'] : undefined;
 
-      update({ places: null, listed: null, failed: `${nameOf(address)} did not list its ${'value' in harnesses ? 'folders' : 'harnesses'}${reason === undefined ? '.' : `: ${String(reason)}`}` });
+      update({ listed: null, failed: `${nameOf(address)} did not list its ${'value' in harnesses ? 'folders' : 'harnesses'}${reason === undefined ? '.' : `: ${String(reason)}`}` });
       return;
     }
 
-    const listedPlaces = places.value;
     const offered = harnesses.value;
     const installed = offered?.harnesses ?? [];
     const named = offered?.defaultHarness ?? '';
     const base = harnessChoice(named, named, installed, offered?.statuses ?? {}, offered?.unavailable ?? {});
     const now = slice.get()!;
-    // The project's folders as the server lists them, so a project with none leaves Folder empty.
-    const folder = now.folder === '' ? (listedPlaces?.repos[0]?.folder ?? listedPlaces?.recent[0] ?? '') : now.folder;
     const gone = moved !== null && now.choice.harness !== undefined && !installed.some((one) => one.id === now.choice.harness) ? now.choice.harness : null;
     // The mode the first list shows is kept, so a later environment or project keeps it: only a pick in the flyout changes a draft's mode.
     const harness = (gone === null ? now.choice.harness : undefined) ?? base.harness;
@@ -372,8 +385,6 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const choice = { ...(gone === null ? now.choice : {}), ...(permission === undefined ? {} : { permission }) };
 
     update({
-      places: listedPlaces ?? NO_PLACES,
-      folder,
       choice,
       ...(gone === null ? {} : { notice: [`${nameOf(address)} does not offer ${moved!.label}.`, offered?.unavailable?.[gone], `Using ${installed.find((one) => one.id === base.harness)?.label ?? base.harness} instead.`].filter((one) => one !== undefined).join(' ') }),
       listed: {
@@ -390,8 +401,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       },
     });
 
-    if (folder !== now.folder || gone !== null) remember();
-    checkFolder();
+    remember();
   };
   /** Opens the folder browser at `path`, or at the starting places with null. */
   const browse = async (path: string | null): Promise<void> => {

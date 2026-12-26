@@ -431,6 +431,36 @@ describe("the list header's New session draft", () => {
     vi.useRealTimers();
   });
 
+  it('shows the Folder chip once the folders are read, while the harness list is slow, and keeps a folder picked meanwhile', async () => {
+    const { page } = await open({ repos: [] });
+    let releaseHarnesses!: () => void;
+
+    answers[HARNESS_LIST.path] = { status: 200, body: HARNESSES_ANSWER, wait: new Promise<void>((resolve) => (releaseHarnesses = resolve)) };
+    await click('[data-action="list-new-session"]');
+    await flush();
+    expect([chips(), button()?.disabled]).toEqual([['widgets'], true]);
+
+    const other = PLACES.repos[1]!;
+
+    await click('[data-action="new-folder"]');
+    await click(`[data-action="new-folder-pick"][data-path="${other.folder}"]`);
+    releaseHarnesses();
+    await flush();
+    expect([chips(), button()?.disabled]).toEqual([[other.name], false]);
+    page.close();
+  });
+
+  it('keeps the Folder chip when the harness list fails, and says why', async () => {
+    const { page } = await open({ repos: [] });
+
+    answers[HARNESS_LIST.path] = { status: 503, body: { error: 'The server is restarting.' } };
+    await click('[data-action="list-new-session"]');
+    await flush();
+    expect(chips()).toEqual(['widgets']);
+    expect(note()[0]).toMatch(/^This computer did not list its harnesses/);
+    page.close();
+  });
+
   it('leaves the Folder chip out while the folders load when the header names no repository, rather than flash "Choose a folder"', async () => {
     const { page } = await open({ repos: [] });
     let releaseFolders!: () => void;
