@@ -8,7 +8,8 @@ import { TARGETS } from '../transcript/tools.js';
 
 export { BACKGROUND_DETAIL };
 
-function backgroundTasks(types: string[]): string {
+/** The state detail of a session whose turn ended while background tasks of these kinds run. */
+export function backgroundTasks(types: readonly string[]): string {
   const counts: BackgroundCounts = { agents: 0, shells: 0, other: 0 };
 
   for (const type of types) {

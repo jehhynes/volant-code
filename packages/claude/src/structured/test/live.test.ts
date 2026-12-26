@@ -5,7 +5,8 @@ import { HolderError } from '@volant/holder';
 import { heldRecord } from '../../sessions/record.js';
 import { PERMISSION_PROMPT } from '../../view.js';
 import { ClaudeRunner } from '../dispatch.js';
-import { LIVE_TEXT_MS, MISSED, PROCESS_ENDED } from '../live.js';
+import { backgroundDetail, BACKGROUND_DETAIL } from '@volant/domain/list/group';
+import { LIVE_TEXT_MS, MISSED, PROCESS_ENDED, WAKE_MS } from '../live.js';
 import { MAY_COVER, permissionLine, permissionRequest } from '../requests.js';
 import type { Live } from '../live.js';
 import { WITHDRAWN } from '../stream.js';
@@ -201,6 +202,122 @@ describe('a structured leg followed through the holder', () => {
     const runner = new ClaudeRunner(terminal as never, { runner: {} as never, sessions, input }, () => session());
 
     expect(await runner.observe([session({ state: 'running' })])).toMatchObject({ sessions: [{ sessionId: 's1', state: 'idle', detail: null }] });
+  });
+});
+
+describe("a structured child's background work", () => {
+  const SHELL = { type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 'b1', task_type: 'local_bash' }] };
+  const NONE = { type: 'system', subtype: 'background_tasks_changed', tasks: [] };
+  const RESULT = { type: 'result', subtype: 'success', is_error: false };
+  const working = { state: 'running', detail: backgroundDetail({ agents: 0, shells: 1, other: 0 }) };
+  const held = { state: 'running', detail: BACKGROUND_DETAIL };
+  const idle = { state: 'idle', detail: null };
+  const states = (events: ReturnType<typeof setup>['events']) => events.flatMap((one) => (one.type === 'state-observed' ? [{ state: one.state, detail: one.detail }] : []));
+
+  it('reads as working from the turn that left a task running to the end of the turn its end starts, however late that turn first writes', async () => {
+    const { holder, sessions, events, fire } = setup('multiturn', { kind: 'child', state: 'running' });
+    const wake = recorded('background').slice(-8).map((one) => one.e);
+
+    expect(wake.map((one) => one['subtype'] ?? one['type'])).toEqual(['task_notification', 'background_tasks_changed', 'init', 'thinking_tokens', 'thinking_tokens', 'assistant', 'assistant', 'success']);
+    await sessions.follow('s1', 'L1', holder.access(), true);
+    for (const line of [SHELL, RESULT]) holder.emit(line);
+    expect(states(events)).toEqual([working]);
+    expect(sessions.stateOf('s1', 'L1')).toEqual(working);
+
+    for (const line of wake.slice(0, 3)) holder.emit(line);
+    fire(WAKE_MS);
+    expect(states(events)).not.toContainEqual(idle);
+
+    for (const line of wake.slice(3)) holder.emit(line);
+    // The awaited turn's end is the child's, with no further wait.
+    expect(states(events).slice(-2)).toEqual([{ state: 'running', detail: null }, idle]);
+    expect(states(events).filter((one) => one.state === 'idle')).toHaveLength(1);
+  });
+
+  it('reads idle once the last task ended and no turn followed, and holds as long after a turn a task ended in', async () => {
+    const { holder, sessions, events, fire, setStored } = setup('multiturn', { kind: 'child', state: 'running' });
+
+    await sessions.follow('s1', 'L1', holder.access(), true);
+    for (const line of [SHELL, RESULT, NONE]) holder.emit(line);
+    expect(sessions.stateOf('s1', 'L1')).toEqual(held);
+    expect(states(events)).toEqual([working, held]);
+    fire(WAKE_MS);
+    expect(states(events).at(-1)).toEqual(idle);
+    expect(sessions.stateOf('s1', 'L1')).toEqual(idle);
+
+    setStored({ state: 'running', stateDetail: null });
+    for (const line of [{ type: 'system', subtype: 'init' }, SHELL, NONE, RESULT]) holder.emit(line);
+    expect(states(events).at(-1)).toEqual(held);
+    fire(WAKE_MS);
+    expect(states(events).at(-1)).toEqual(idle);
+  });
+
+  it('still waits for the turn a task\'s end starts after lines were lost meanwhile', async () => {
+    const { holder, sessions, events, fire } = setup('multiturn', { kind: 'child', state: 'running' });
+    const access = holder.access();
+    let gap: ((first: number) => void) | undefined;
+    let request: unknown = null;
+
+    await sessions.follow('s1', 'L1', { ...access, tail: async (options: Parameters<typeof access.tail>[0]) => ((gap = options.onGap), access.tail(options)), writePipe: async (_s: string, _l: string, data: string) => void (request = (JSON.parse(data) as Record<string, unknown>)['request_id']) } as never, true);
+    for (const line of [SHELL, RESULT, NONE]) holder.emit(line);
+    gap!(1);
+    holder.emit({ type: 'control_response', response: { subtype: 'success', request_id: request, response: { pid: 4242, session_state: 'idle', work_in_flight: { background_tasks: 0, session_crons: 0 } }, pending_permission_requests: [] } });
+    await tick();
+    expect(states(events)).not.toContainEqual(idle);
+    fire(WAKE_MS);
+    expect(states(events).at(-1)).toEqual(idle);
+  });
+
+  it('leaves a session that is no child idle while its tasks run', async () => {
+    const { holder, sessions, events } = setup('multiturn', { state: 'running' });
+
+    await sessions.follow('s1', 'L1', holder.access(), true);
+    for (const line of [SHELL, RESULT]) holder.emit(line);
+    expect(states(events)).toEqual([idle]);
+    expect(sessions.stateOf('s1', 'L1')).toEqual(idle);
+  });
+
+  /** A child working in the background, reattached to kept lines that lack its task list; `answer` emits its `initialize` answer. */
+  async function reattached() {
+    const rig = setup('multiturn', { kind: 'child', state: 'running', stateDetail: working.detail });
+    let request: unknown = null;
+
+    rig.holder.emit(RESULT);
+    await rig.sessions.follow('s1', 'L1', { ...rig.holder.access(), writePipe: async (_s: string, _l: string, data: string) => void (request = (JSON.parse(data) as Record<string, unknown>)['request_id']) } as never, false);
+    rig.fire(WAKE_MS);
+    expect(states(rig.events)).toEqual([]);
+    expect(rig.sessions.stateOf('s1', 'L1')).toEqual(working);
+
+    const answer = async (tasks: number) => {
+      rig.holder.emit({ type: 'control_response', response: { subtype: 'success', request_id: request, response: { pid: 4242, session_state: 'idle', work_in_flight: { background_tasks: tasks, session_crons: 0 } }, pending_permission_requests: [] } });
+      await tick();
+    };
+
+    return { ...rig, answer };
+  }
+
+  it('keeps its stored state after a restart until initialize answers, then reads as the answer counts', async () => {
+    const one = await reattached();
+
+    await one.answer(1);
+    one.fire(WAKE_MS);
+    expect(one.stored()).toMatchObject({ state: 'running', stateDetail: backgroundDetail({ agents: 0, shells: 0, other: 1 }) });
+
+    const none = await reattached();
+
+    await none.answer(0);
+    expect(none.stored().state).toBe('running');
+    none.fire(WAKE_MS);
+    expect(none.stored()).toMatchObject({ state: 'idle', stateDetail: null });
+  });
+
+  it('follows its stream again after a restart whose initialize gets no answer', async () => {
+    const { sessions, fire, stored } = await reattached();
+
+    fire(10_000);
+    await vi.waitFor(() => expect(sessions.live('s1')!.uncertain).toBe(MISSED));
+    fire(WAKE_MS);
+    expect(stored()).toMatchObject({ state: 'idle', stateDetail: null });
   });
 });
 

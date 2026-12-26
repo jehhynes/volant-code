@@ -1,4 +1,4 @@
-import { failedAtTriage, ownPrompt, retries, openReview } from '../list/group.js';
+import { backgroundCounts, failedAtTriage, ownPrompt, retries, openReview } from '../list/group.js';
 import type { Approval, Session, SessionMode, Ticket, Triage, WorkItem, WorkItemStatus, Harness } from '../model.js';
 import { isSession } from '../sources/builtInSources.js';
 import { playbookRefusal } from '../settings/playbook.js';
@@ -7,6 +7,7 @@ import type { NewWorkItem, Outcome, StatusPatch } from './domain.js';
 import { runReset } from './approval.js';
 import type { GatePlaybooks, RunResetChanges } from './approval.js';
 import { TURN_ENDED } from './observation.js';
+import { inTurn } from '../harnesses/models.js';
 import { TURN_IN_PROGRESS } from './starts.js';
 import { trimmed } from './adhoc.js';
 import type { ModelPreference, ModelRef } from '@volant/shared/models';
@@ -305,7 +306,7 @@ export interface ItemSessionRecords {
   /** The harness of the work item's latest session, else the one its next session starts in. */
   harness: Harness;
   /** The work item's sessions, its current session last; another work item's of the same ticket are its own (multi-environment.md § Requirements this changes). */
-  itemSessions: readonly Pick<Session, 'id' | 'workItemId' | 'state' | 'kind' | 'reports'>[];
+  itemSessions: readonly (Pick<Session, 'id' | 'workItemId' | 'state' | 'kind' | 'reports'> & { stateDetail?: string | null })[];
   playbooks: GatePlaybooks;
 }
 
@@ -377,10 +378,12 @@ export function itemSession({ item, ticketItems, ticket, approval, harness, item
 
   // A handoff to another harness ends the work item's own session in any state, since its CLI may continue by itself, as after a usage limit.
   const sessions = itemSessions.filter((one) => one.workItemId === item.id);
-  const stop = sessions.filter((one) => TURN_IN_PROGRESS.includes(one.state) || (event.carried !== undefined && one.state !== 'ended')).map(({ id, workItemId }) => ({ id, workItemId }));
+  // A child's background work alone, such as a CI watch, goes on beside the new session.
+  const runs = (one: (typeof sessions)[number]) => (one.kind === 'child' ? inTurn(one.state, backgroundCounts(one) !== null) : TURN_IN_PROGRESS.includes(one.state));
+  const stop = sessions.filter((one) => runs(one) || (event.carried !== undefined && one.state !== 'ended')).map(({ id, workItemId }) => ({ id, workItemId }));
 
   if (stop.length > 0 && event.afterStop === true) {
-    return { refused: sessions.some((one) => TURN_IN_PROGRESS.includes(one.state)) ? IN_TURN_AGAIN : RUNS_AGAIN };
+    return { refused: sessions.some(runs) ? IN_TURN_AGAIN : RUNS_AGAIN };
   }
 
   // A stopped run that held the approval returns the work item to it, and the new session holds it again.

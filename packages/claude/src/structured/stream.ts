@@ -638,6 +638,8 @@ export class StreamReader {
 
         break;
       case 'init':
+        // Each turn writes it first, also one a background task's end starts, whose first reply can come many seconds later.
+        this.#begin();
         this.version = text(line['claude_code_version']) ?? this.version;
         this.init = {
           commands: Array.isArray(line['slash_commands']) ? line['slash_commands'].filter((one): one is string => typeof one === 'string') : [],
@@ -808,7 +810,7 @@ export class StreamReader {
   }
 
   /**
-   * A turn begins: on `started`, `status requesting`, or the main agent's first `assistant` or request, since a task's end starts a turn with no
+   * A turn begins: on `started`, `init`, `status requesting`, or the main agent's first `assistant` or request, since a task's end starts a turn with no
    * command (D4). A subagent's lines start none: a background agent writes on after the main turn's `result`, and an interrupt then gets no `result`.
    */
   #begin(): void {

@@ -1846,7 +1846,7 @@ export class ConversationService {
 
     const message = this.#type(session, null, session.launchId ?? null, text, { opId: `session-${this.deps.newId()}`, command: false, ...(typeof from === 'string' ? { from } : { sender: from }) });
 
-    return { queued: TURN_IN_PROGRESS.includes(session.state) || this.#holds.has(message.id), id: message.id };
+    return { queued: inTurn(session.state, backgroundCounts(session) !== null) || this.#holds.has(message.id), id: message.id };
   }
 
   /**

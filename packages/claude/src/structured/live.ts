@@ -7,8 +7,10 @@ import type { LogLevel } from '@volant/domain/contract/log';
 import type { PermissionEnd } from '@volant/domain/contract/permission';
 import type { HolderAccess, HolderLookup, PipeTail } from '@volant/holder';
 import { auditShape } from '@volant/core/shapes';
+import { backgroundCounts } from '@volant/domain/list/group';
 import { NOTHING_RUNNING } from '../transcript/subagents.js';
 import type { ClaudeRunning } from '../transcript/subagents.js';
+import { BACKGROUND_DETAIL, backgroundTasks } from '../hooks/hooks.js';
 import { STREAM_IGNORED, STREAM_READ, StreamReader } from './stream.js';
 import type { StreamChange, ToolRequest } from './stream.js';
 import { heldOf } from '../sessions/record.js';
@@ -19,6 +21,11 @@ export const CONTROL_MS = 10_000;
 export const SETTLE_MS = 30_000;
 /** How long the floor waits before it is acked, so a burst of lines acks once. */
 const ACK_MS = 1_000;
+/**
+ * How long a child session whose background work ended still reads as working: a task's end starts a turn just after it leaves the task list, or
+ * just after the turn it ended in, and an idle between would end the child's result without that turn's reply.
+ */
+export const WAKE_MS = 3_000;
 /** How often a reply's stream copy is published at most while Claude writes it (§7). */
 export const LIVE_TEXT_MS = 250;
 /** Why requests whose fate the reattach could not learn are shown without answer buttons (§5.1 step 5). */
@@ -88,6 +95,12 @@ export class Live {
   readonly controls = new Map<string, Waiting>();
   readonly waiters = new Set<() => void>();
   ackTimer: { cancel(): void } | null = null;
+  /** A reattach or a gap whose `initialize` has neither answered nor failed: the lines read may lack the last task list. */
+  recovering = false;
+  /** It ran background tasks since it last read idle. */
+  worked = false;
+  /** Runs while an idle child waits `WAKE_MS` for the turn its last background task's end starts. */
+  wakeTimer: { cancel(): void } | null = null;
   /** Commands the CLI accepted, which a sender waits for. */
   readonly acceptance = new Map<string, Array<(consumed: boolean | null) => void>>();
   /** Each API message's newest text not published yet, when a text was last published, and the timer that publishes what waits. */
@@ -156,6 +169,8 @@ export class StructuredSessions {
     if (!fresh) {
       live.reader.gap(false);
       live.uncertain = CHECKING;
+      live.recovering = true;
+      live.worked ||= backgroundCounts(this.ports.session(sessionId)) !== null;
     }
 
     this.#lives.set(sessionId, live);
@@ -225,6 +240,7 @@ export class StructuredSessions {
     }
 
     live.ackTimer?.cancel();
+    live.wakeTimer?.cancel();
     live.textTimer?.cancel();
     live.textTimer = null;
     live.texts.clear();
@@ -364,7 +380,45 @@ export class StructuredSessions {
   stateOf(sessionId: string, launch: string | null): { state: LiveState; detail: string | null } | null {
     const live = this.#lives.get(sessionId);
 
-    return live === undefined || live.launch !== launch || !live.replayed ? null : live.reader.state;
+    return live === undefined || live.launch !== launch || !live.replayed ? null : this.#shown(live, this.ports.session(sessionId));
+  }
+
+  /**
+   * The state the session shows: its stream's, except that an idle child whose background work runs, or may still start a turn (`WAKE_MS`), reads
+   * `running` with it, as a terminal session does, so its result and its parent's work item wait. While `initialize` has not answered, a child
+   * keeps its stored state.
+   */
+  #shown(live: Live, session: Session | null): { state: LiveState; detail: string | null } | null {
+    const { state, background } = live.reader;
+
+    if (state?.state !== 'idle' || session?.kind !== 'child') {
+      return state;
+    }
+
+    if (live.recovering && (session.state === 'running' || session.state === 'waiting')) {
+      return { state: session.state, detail: session.stateDetail };
+    }
+
+    return background.length > 0 ? { state: 'running', detail: backgroundTasks(background) } : live.worked ? { state: 'running', detail: BACKGROUND_DETAIL } : state;
+  }
+
+  /** Starts the wait of an idle session whose background work ended, and ends it once a turn or a task runs. */
+  #awaitWake(live: Live): void {
+    const ended = live.reader.state?.state === 'idle' && live.reader.background.length === 0 && live.worked && !live.recovering;
+
+    if (!ended && live.wakeTimer !== null) {
+      live.wakeTimer.cancel();
+      live.wakeTimer = null;
+      // Once the awaited turn came, its own end reads idle at once, unless a task runs again. A recovery alone waits again after its answer.
+      if (live.reader.state?.state !== 'idle') live.worked = live.reader.background.length > 0;
+    } else if (ended && live.wakeTimer === null) {
+      live.wakeTimer = this.#timer(() => {
+        live.wakeTimer = null;
+        live.worked = false;
+
+        if (this.#lives.get(live.sessionId) === live) this.#publish(live);
+      }, WAKE_MS);
+    }
   }
 
   /** A stop, release or switch ends the launch: its exit ends nothing. */
@@ -448,6 +502,8 @@ export class StructuredSessions {
     }
 
     const changes = live.reader.line(seq, line);
+
+    live.worked ||= live.reader.background.length > 0;
 
     if (changes.some((change) => change.type === 'requests')) for (const request of live.reader.open()) request.at ??= this.ports.now();
 
@@ -579,6 +635,7 @@ export class StructuredSessions {
 
   async #initialize(live: Live): Promise<void> {
     live.uncertain = CHECKING;
+    live.recovering = true;
     live.reader.recovered = null;
 
     try {
@@ -602,6 +659,7 @@ export class StructuredSessions {
       }
     }
 
+    live.recovering = false;
     for (const listener of this.#listeners) listener.requests();
     this.#publish(live);
     live.wake();
@@ -619,8 +677,10 @@ export class StructuredSessions {
 
   /** Sends the stream's state when it changed, with the transcript's limit for a turn that ended at one. */
   #publish(live: Live): void {
+    this.#awaitWake(live);
+
     const session = this.ports.session(live.sessionId);
-    const state = live.reader.state;
+    const state = this.#shown(live, session);
 
     // A starting or ended session takes its state from its start or resume; the next roster read gives it the stream's (`stateOf`).
     if (session === null || state === null || session.launchId !== live.launch || heldOf(session)?.switching !== undefined || session.state === 'starting' || session.state === 'ended') {

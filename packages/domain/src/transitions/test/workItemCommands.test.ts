@@ -1,3 +1,4 @@
+import { backgroundDetail } from '../../list/group.js';
 import { describe, expect, it } from 'vitest';
 import type { Playbook } from '../../settings/playbook.js';
 import { CARRIED_SESSION_STATUS, changeStart, editedPrompt, IN_TURN_AGAIN, ITEM_SESSION_STATUS, itemSession, markedDone, PICK_SESSION_STATUS, pickSession, reopen, retry, RUNS_AGAIN, SETUP_ONLY, SETUP_READ_ONLY, start, START_CHANGE_LATE } from '../workItemCommands.js';
@@ -250,6 +251,16 @@ describe('New session in this work item…', () => {
     expect(itemSession(records({ itemSessions }), ASK)).toMatchObject({ changes: { stop: [{ id: 'asks', workItemId: 4 }, { id: 'new', workItemId: 4 }] } });
     expect(itemSession(records({ itemSessions }), { ...ASK, afterStop: true })).toEqual({ refused: IN_TURN_AGAIN });
     expect(itemSession(records(), { ...ASK, afterStop: true })).toMatchObject({ changes: { stop: [] } });
+  });
+
+  it('leaves a child that runs background work alone running beside the new session, which a handoff stops', () => {
+    const child = { id: 'c1', workItemId: 4, kind: 'child' as const, reports: [], state: 'running' as const, stateDetail: backgroundDetail({ agents: 0, shells: 1, other: 0 }) };
+    const stop = (one: Partial<typeof child> | { stateDetail: null }, event = {}) => itemSession(records({ itemSessions: [{ ...child, ...one }] }), { ...ASK, ...event });
+
+    expect(stop({})).toMatchObject({ changes: { stop: [] } });
+    expect(stop({}, { afterStop: true })).toMatchObject({ changes: { stop: [] } });
+    expect(stop({ stateDetail: null })).toMatchObject({ changes: { stop: [{ id: 'c1', workItemId: 4 }] } });
+    expect(stop({}, { carried: { label: 'Codex', messages: 4, tokens: 900 } })).toMatchObject({ changes: { stop: [{ id: 'c1', workItemId: 4 }] } });
   });
 
   it("a handoff to another harness also stops the work item's own sessions that have not ended, in any state, and refuses when one runs again", () => {

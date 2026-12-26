@@ -1,3 +1,4 @@
+import { backgroundDetail } from '@volant/domain/list/group';
 import { describe, expect, it } from 'vitest';
 import { NOW } from '../../test/viewFixtures.js';
 import { FakeHeld, useTempDir, setupSend, settled, pageOn } from './conversationFixtures.js';
@@ -26,6 +27,13 @@ describe('a message from another session', { timeout: 20_000 }, () => {
     await settled(() => expect(store.conversations.message('m-2')).toMatchObject({ fromSession: 's3', text: FROM, delivery: 'sent', answers: [] }));
     expect(held.writes[0]).toBe(`\u001b[200~${FROM}\u001b[201~`);
     expect(service.sessionMessage('s3', 's9', FROM)).toEqual({ refused: 'Unknown session s9.' });
+  });
+
+  it('is not queued for a session that runs background work alone, which takes it at once', () => {
+    const { service, store } = setupSend();
+
+    store.sessions.updateSession('s2', { state: 'running', stateDetail: backgroundDetail({ agents: 0, shells: 1, other: 0 }) });
+    expect(service.sessionMessage('s3', 's2', FROM)).toMatchObject({ queued: false });
   });
 
   it("arrives while a question stays open for the operator to answer", async () => {
