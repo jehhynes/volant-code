@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { NOW } from '../../test/viewFixtures.js';
 import { FakeHeld, useTempDir, setupSend, settled, pageOn } from './conversationFixtures.js';
 import { ChildResults } from '../childResults.js';
-import { sendVia } from './sessionRouteCalls.js';
+import { answerVia, permissionAnswerVia, scopedBy, sendVia } from './sessionRouteCalls.js';
+import { PermissionAnswers } from '../permissions.js';
+import type { ConversationAdapter } from '@volant/domain/contract/conversation';
+import type { PermissionRequest } from '@volant/domain/contract/permission';
+import type { NativeRequest, SessionView } from '@volant/shared/routes/sessionRoutes';
 import { settleDelivery } from '../conversationLog.js';
 import type { MessageSender } from '@volant/domain/conversation/conversation';
 import { promptUnsentText } from '@volant/domain/transitions/approval';
@@ -279,6 +283,113 @@ describe("a page's reply in a child session", { timeout: 20_000 }, () => {
     expect(sent).toMatchObject({ status: 200, body: { message: { sessionId: 'c1', text: 'Look at the tests too.' } } });
     await settled(() => expect(store.conversations.messageByOpId('c1', 'r-1')?.delivery).toBe('sent'));
     expect(store.sessions.sessionsFor(2).at(-1)?.id).toBe('s2');
+  });
+});
+
+describe("a child's prompts in its work item's current conversation", { timeout: 20_000 }, () => {
+  const CARD: PermissionRequest = { id: 'launch-c:1', tool: 'Bash', summary: 'npm test', detail: null, asker: { kind: 'main' }, why: null, since: NOW, expires: null, decisions: [{ id: 'once', kind: 'allow-once', label: 'Allow once' }], more: false, notNow: null };
+  const FORM: NativeRequest = { shape: 'request', id: 'form-1', title: 'Claude asks you', kind: 'question', questions: [{ id: 'q', question: 'Which port?', options: ['8765'] }], decisions: [] };
+
+  /** Work item 2 with child `c1` of its current session s2, whose harness has the prompts `asks` holds until each is answered, and a page on s2. */
+  function asking() {
+    const context = setupSend();
+    const { service, store, scopes, open, pageEvents } = context;
+    const asks = { cards: [] as PermissionRequest[], forms: [] as NativeRequest[] };
+    const answered: unknown[] = [];
+
+    store.sessions.insertSession({ ...store.sessions.session('s2')!, id: 'c1', kind: 'child', parentId: 's2', name: 'Finder', launchId: 'launch-c', state: 'running', harnessRecord: { version: 2, data: { codeMode: false, mode: 'structured' } }, startedAt: NOW + 1, currentAt: undefined as never, currents: undefined as never });
+    const adapter = service.adapter(store.sessions.session('c1')!)! as ConversationAdapter & { -readonly [K in 'permissions' | 'requests' | 'answer']: ConversationAdapter[K] };
+
+    adapter.permissions = {
+      open: (session) => (session.id === 'c1' ? asks.cards : []),
+      blocker: (session) => (session.id === 'c1' && asks.cards[0] !== undefined ? { requestId: asks.cards[0].id } : null),
+      answer: async (session, id, answer, from) => {
+        answered.push([session.id, id, answer.decision, from]);
+        asks.cards = asks.cards.filter((one) => one.id !== id);
+      },
+    };
+    adapter.requests = (session) => (session.id === 'c1' ? asks.forms : []);
+    adapter.answer = async (session, id, answer) => {
+      answered.push([session.id, id, answer]);
+      asks.forms = asks.forms.filter((one) => one.id !== id);
+    };
+
+    const { key, frames } = open(2);
+    const answers = scopedBy(
+      new PermissionAnswers({ session: (id) => store.sessions.session(id), adapter: (session) => service.adapter(session), input: context.held, device: () => 'Phone', changed: () => service.sessionsChanged(), log: () => {} }),
+      scopes,
+    );
+
+    return {
+      ...context,
+      key,
+      asks,
+      answered,
+      answers,
+      wait: (state: 'waiting' | 'running') => (store.sessions.updateSession('c1', { state }), service.sessionsChanged()),
+      shown: (page = key) => (pageEvents.hello(page) as unknown as { sessions: SessionView[] }).sessions[0]!,
+      /** The view the page was last sent. */
+      sent: () => frames.filter((frame) => frame.type === 'session').at(-1)?.['session'] as SessionView | undefined,
+    };
+  }
+
+  it('has each prompt of the child, by its name, while it is open, as the child\'s own conversation has', () => {
+    const t = asking();
+
+    expect(t.shown()).not.toHaveProperty('waitingSessions');
+    t.asks.cards = [CARD];
+    t.wait('waiting');
+    expect(t.sent()?.waitingSessions).toEqual([{ id: 'c1', name: 'Finder', launch: 'launch-c', permissions: [CARD], requests: [] }]);
+    // The session shown has none of its own, so its messages and mode are not held back by them.
+    expect(t.sent()).not.toHaveProperty('permissions');
+
+    const child = t.open(2).key;
+
+    t.scopes.select(child, 2, 'c1');
+    expect(t.shown(child)).toMatchObject({ id: 'c1', permissions: [CARD] });
+    expect(t.shown(child)).not.toHaveProperty('waitingSessions');
+    t.asks.cards = [];
+    t.wait('running');
+    expect(t.sent()).not.toHaveProperty('waitingSessions');
+  });
+
+  it('takes the answer to a permission card and to a question form from the current conversation, and clears each', async () => {
+    const t = asking();
+    const ports = { operations: t.store.operations, actor: () => 'phone', now: () => NOW };
+
+    t.asks.cards = [CARD];
+    t.asks.forms = [FORM];
+    t.wait('waiting');
+    expect(t.sent()?.waitingSessions).toEqual([expect.objectContaining({ permissions: [CARD], requests: [FORM] })]);
+
+    const { scopeGen } = t.scopes.scope(t.key)!;
+    const card = { pageKey: t.key, scopeGen, opId: 'op-c', sessionId: 'c1', launch: 'launch-c', requestId: CARD.id, decision: 'once' };
+
+    expect(await permissionAnswerVia(t.answers, ports, { ...card, opId: 'op-old', launch: 'launch-1' })).toMatchObject({ status: 409 });
+    expect(await permissionAnswerVia(t.answers, ports, card)).toEqual({ status: 200, body: { answered: true } });
+    expect(t.sent()?.waitingSessions).toEqual([expect.objectContaining({ permissions: [], requests: [FORM] })]);
+    expect(await answerVia(t.service, { pageKey: t.key, scopeGen, sessionId: 'c1', requestId: FORM.id, answer: { q: '8765' } })).toEqual({ status: 200, body: { answered: true } });
+    expect(t.answered).toEqual([['c1', CARD.id, 'once', 'Phone'], ['c1', FORM.id, { q: '8765' }]]);
+  });
+
+  it('still sends a message to the current session while the child waits', async () => {
+    const t = asking();
+
+    t.asks.cards = [CARD];
+    t.wait('waiting');
+    await sendVia(t.service, t.body(t.key, { scopeGen: t.scopes.scope(t.key)!.scopeGen }));
+    await settled(() => expect(t.store.conversations.messageByOpId('s2', 'op-1')?.delivery).toBe('sent'));
+  });
+
+  it('names an earlier task session that waits with no prompt to answer here, and nothing once the work item is done', () => {
+    const t = asking();
+    const current = t.store.sessions.session('s2')!;
+
+    t.store.sessions.insertSession({ ...current, id: 'e1', nativeSessionId: 'n-e1', shortId: 'n-e1', title: 'First try', state: 'waiting', startedAt: current.startedAt - 1_000, currentAt: current.startedAt - 1_000 });
+    t.service.sessionsChanged();
+    expect(t.sent()?.waitingSessions).toEqual([{ id: 'e1', name: 'First try', launch: 'launch-1', permissions: [], requests: [] }]);
+    t.store.work.updateWorkItem(2, { status: 'done', doneAt: NOW, doneReason: 'operator' });
+    expect(t.shown()).not.toHaveProperty('waitingSessions');
   });
 });
 

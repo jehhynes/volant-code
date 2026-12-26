@@ -242,6 +242,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
     private readonly ports: ConversationPorts,
     private readonly deps: AgyConversationDeps,
   ) {
+    this.deps.observer.requestsChanged = () => this.ports.viewChanged();
     this.#permissions = new AgyPermissions({
       screen: (sessionId) => this.ports.screen(sessionId, 0),
       write: (sessionId, data, rev) => this.ports.input.write(sessionId, data, rev),

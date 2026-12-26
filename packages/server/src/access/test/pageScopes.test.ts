@@ -46,6 +46,31 @@ describe('checkScope', () => {
     expect('recheck' in scope && scope.recheck()).toBeNull();
   });
 
+  it("lets a route that answers prompts act on a child of the current session's work item, until the page shows another conversation", () => {
+    const now = { scope: shown, current: 's1' };
+    const read: ScopeSource = { isPage: () => true, scope: () => now.scope, storedSession: (workItemId, id) => (workItemId !== 1 ? null : id === 'c1' ? 'child' : id === now.current ? 'current' : ['s0', 's1'].includes(id) ? 'earlier' : null) };
+    const answers = (sessionId: string) => checkScope(read, 'p', 'session', { sessionId, scopeGen: 2 }, true, true);
+    const outOfScope = { status: 403, body: { code: 'out-of-scope' } };
+    const scope = answers('c1');
+
+    expect(scope).toMatchObject({ workItemId: 1, sessionId: 'c1' });
+    expect('recheck' in scope && scope.recheck()).toBeNull();
+    // Every other route needs the child shown, and only a child is answered from beside it.
+    expect(checkScope(read, 'p', 'session', { sessionId: 'c1', scopeGen: 2 }, true)).toMatchObject(outOfScope);
+    expect(answers('s0')).toMatchObject(outOfScope);
+    expect(answers('of-another-item')).toMatchObject(outOfScope);
+    // The store has a newer current session before the page's scope follows it.
+    now.current = 's0';
+    expect(answers('c1')).toMatchObject(outOfScope);
+    expect('recheck' in scope && scope.recheck()).toMatchObject(outOfScope);
+    now.current = 's1';
+    // From an earlier session's conversation, which does not have the child's prompts.
+    now.scope = { ...shown, sessionId: 's0', earlier: true };
+    expect(answers('c1')).toMatchObject(outOfScope);
+    now.scope = { ...shown, workItemId: 2, sessionId: 's9', scopeGen: 3 };
+    expect('recheck' in scope && scope.recheck()).toMatchObject(outOfScope);
+  });
+
   it('lets a route that takes a reply act on an earlier session the page shows only while it takes one, also once the reply made it current', () => {
     const earlier: PageScope = { ...shown, sessionId: 's1', earlier: true };
     const replies = new Set(['s1']);

@@ -113,12 +113,12 @@ function projectRefusal(route: { access: { scope: string; project?: ProjectInput
 }
 
 /** The router's check of a scoped route's input against the page's scope: the checked scope, or why not. */
-function scopeOf(route: { path: string; access: { scope: string } }, need: 'work-item' | 'session', input: unknown, context: RouteContext, earlier = false): ScopeRefusal | WorkItemScope {
+function scopeOf(route: { path: string; access: { scope: string } }, need: 'work-item' | 'session', input: unknown, context: RouteContext, earlier = false, child = false): ScopeRefusal | WorkItemScope {
   if (context.scopes === undefined) {
     throw new Error(`${route.path} needs the page's scopes, which only the page's router has.`);
   }
 
-  return checkScope(context.scopes, context.key, need, input as ScopeIds, earlier);
+  return checkScope(context.scopes, context.key, need, input as ScopeIds, earlier, child);
 }
 
 /**
@@ -137,10 +137,12 @@ export interface ScopedOptions<I, O> {
   refused?: (why: ScopeRefusal, context: RouteContext, input: I) => RouteReply<O>;
   /** A `session` route that also acts on an earlier session the page shows that takes a reply: a reply in it, or what goes with one. */
   earlier?: true;
+  /** A `session` route that also acts on a child session it names while the page shows the work item's current session: an answer to its prompt. */
+  child?: true;
 }
 
 /** Joins a `work-item` or `session` route to the handler, which runs on parsed input once the router checked its scope, and gets that scope. */
-function handleScoped<I, O, S extends WorkItemScope>(route: Route<I, O>, need: 'work-item' | 'session', handle: (input: I, scope: S, context: RouteContext) => Promise<RouteReply<O>>, { before, refused, earlier }: ScopedOptions<I, O>): RouteHandler {
+function handleScoped<I, O, S extends WorkItemScope>(route: Route<I, O>, need: 'work-item' | 'session', handle: (input: I, scope: S, context: RouteContext) => Promise<RouteReply<O>>, { before, refused, earlier, child }: ScopedOptions<I, O>): RouteHandler {
   declares(route, need);
 
   return {
@@ -159,7 +161,7 @@ function handleScoped<I, O, S extends WorkItemScope>(route: Route<I, O>, need: '
         return first;
       }
 
-      const scope = scopeOf(route, need, input.value, context, earlier === true);
+      const scope = scopeOf(route, need, input.value, context, earlier === true, child === true);
 
       return 'recheck' in scope ? handle(input.value, scope as S, context) : (refused?.(scope, context, input.value) ?? scope);
     },

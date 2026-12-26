@@ -52,6 +52,8 @@ export class AgyAcp {
     readonly launch: string,
     conversation: string,
     private now: () => number,
+    /** Hears each request the agent adds or withdraws, which may leave the session's state as it was. */
+    private requestsChanged: () => void = () => {},
   ) {
     this.conversation = conversation;
   }
@@ -265,6 +267,7 @@ export class AgyAcp {
           this.#open.clear();
           this.#running.clear();
           this.#ack();
+          this.requestsChanged();
         }
       }
       return;
@@ -286,6 +289,7 @@ export class AgyAcp {
           if (one.call && one.call === update['toolCallId']) {
             this.#open.delete(key);
             this.#ack();
+            this.requestsChanged();
           }
         }
       }
@@ -328,5 +332,6 @@ export class AgyAcp {
       return;
     }
     this.#open.set(key, pending);
+    this.requestsChanged();
   }
 }

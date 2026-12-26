@@ -94,17 +94,20 @@ export interface ScopeSource {
  * Checks a `work-item` or `session` route against the page's scope: 403 for a key no page holds, a page with
  * no work item open, or a work item or session the input names that the page does not show; 409 for a scope generation that is no longer the
  * page's; and for `session`, 409 for a work item with no session yet, and for an earlier session the page shows unless the route takes one
- * (`earlier`: a reply in it, which makes it the work item's session, and what goes with a reply).
+ * (`earlier`: a reply in it, which makes it the work item's session, and what goes with a reply). With `child`, a route that names a child
+ * session acts on it while the page shows its work item's current session, whose conversation has the child's prompts too.
  */
-export function checkScope(source: ScopeSource, key: string, need: 'session', ids: ScopeIds, earlier?: boolean): ScopeRefusal | SessionScope;
-export function checkScope(source: ScopeSource, key: string, need: 'work-item' | 'session', ids: ScopeIds, earlier?: boolean): ScopeRefusal | WorkItemScope;
-export function checkScope(source: ScopeSource, key: string, need: 'work-item' | 'session', ids: ScopeIds, earlier = false): ScopeRefusal | WorkItemScope {
+export function checkScope(source: ScopeSource, key: string, need: 'session', ids: ScopeIds, earlier?: boolean, child?: boolean): ScopeRefusal | SessionScope;
+export function checkScope(source: ScopeSource, key: string, need: 'work-item' | 'session', ids: ScopeIds, earlier?: boolean, child?: boolean): ScopeRefusal | WorkItemScope;
+export function checkScope(source: ScopeSource, key: string, need: 'work-item' | 'session', ids: ScopeIds, earlier = false, child = false): ScopeRefusal | WorkItemScope {
   const known = source.isPage(key);
   const page = known ? source.scope(key) : null;
   const scope = page?.workItemId == null ? null : { ...page, workItemId: page.workItemId };
   const named = ids.sessionId ?? null;
+  // A child whose prompts the shown current session's conversation has.
+  const beside = child && scope !== null && named !== null && scope.earlier !== true && scope.sessionId !== null && source.storedSession(scope.workItemId, scope.sessionId) === 'current' && source.storedSession(scope.workItemId, named) === 'child';
 
-  if (scope === null || (named !== null && scope.sessionId !== named) || (ids.workItemId !== undefined && scope.workItemId !== ids.workItemId)) {
+  if (scope === null || (named !== null && scope.sessionId !== named && !beside) || (ids.workItemId !== undefined && scope.workItemId !== ids.workItemId)) {
     return outOfScope(known, scope);
   }
 
@@ -127,7 +130,7 @@ export function checkScope(source: ScopeSource, key: string, need: 'work-item' |
       return { status: 409, body: { error: EARLIER_SESSION } };
     }
 
-    if (stored !== (scope.earlier === true ? 'earlier' : 'current') && stored !== 'current' && !(stored === 'child' && scope.earlier === true)) {
+    if (!beside && stored !== (scope.earlier === true ? 'earlier' : 'current') && stored !== 'current' && !(stored === 'child' && scope.earlier === true)) {
       return named !== null ? outOfScope(known, scope) : stored === null ? { status: 409, body: { error: NO_SESSION } } : scopeChanged();
     }
 
@@ -139,7 +142,7 @@ export function checkScope(source: ScopeSource, key: string, need: 'work-item' |
 
   const recheck = (session = false): ScopeRefusal | null => {
     if (named !== null) {
-      const again = checkScope(source, key, need, ids, earlier);
+      const again = checkScope(source, key, need, ids, earlier, child);
 
       return 'recheck' in again ? null : again;
     }

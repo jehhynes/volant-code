@@ -111,6 +111,22 @@ describe('Antigravity ACP', () => {
     expect(pipe.marker()?.observed?.state).toBe('idle');
     observer.close();
   });
+  it('tells its listener of each request as it opens and ends, also while the session goes on waiting', async () => {
+    const t = peer();
+    const observer = new AgyObserver({ volantFolder: '', screen: async () => null, now: () => 123 });
+    const seen: string[][] = [];
+    const pipe = await observer.attach(t.holder, 's', 'launch', 'conv');
+
+    observer.requestsChanged = () => seen.push([...pipe.cards(), ...pipe.questions()].map((one) => one.id));
+    t.line(question);
+    const waiting = pipe.marker()?.observed;
+
+    t.line({ ...question, id: '3', params: { ...question.params, toolCallId: 'call_3' } });
+    expect(pipe.marker()?.observed).toEqual(waiting);
+    t.line({ method: 'session/update', params: { sessionId: 'conv', update: { sessionUpdate: 'tool_call_update', toolCallId: 'call_2', status: 'completed' } } });
+    expect(seen).toEqual([['launch:1'], ['launch:1', 'launch:2'], ['launch:2']]);
+    observer.close();
+  });
   it.each([
     ['session/new', ''],
     ['session/resume', 'conv'],

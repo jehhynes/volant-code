@@ -43,13 +43,15 @@ export interface ObserverPorts {
 /** Each launch's event log and last screen, which the roster reads and the conversation's polls share; launches no longer read are dropped. */
 export class AgyObserver {
   readonly #pipes = new Map<string, AgyAcp>();
+  /** Set by the conversation adapter: hears each change of a structured session's open requests. */
+  requestsChanged: (() => void) | null = null;
   acp(launch: string | null | undefined) {
     const pipe = launch == null ? undefined : this.#pipes.get(launch);
     return pipe?.closed ? undefined : pipe;
   }
 
   async attach(holder: HolderAccess, id: string, launch: string, conversation: string) {
-    const pipe = new AgyAcp(holder, id, launch, conversation, this.ports.now);
+    const pipe = new AgyAcp(holder, id, launch, conversation, this.ports.now, () => this.requestsChanged?.());
     this.#pipes.set(launch, pipe);
     try {
       await pipe.follow();

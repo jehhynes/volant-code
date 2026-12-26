@@ -39,6 +39,11 @@ export interface SessionView {
    * of its own, so a page of an older build, which parses `interactions` strictly by shape, reads the view still.
    */
   readonly permissions?: readonly PermissionCard[];
+  /**
+   * For the work item's current session: its other sessions that wait on the operator, whose prompts show in this conversation too; absent for
+   * none.
+   */
+  readonly waitingSessions?: readonly WaitingSession[];
   /** What Volant Code itself asks the operator to decide in the session's conversation, answered with `message-approval-answer`; absent for none. */
   readonly serverRequests?: readonly MessageRequest[];
   /** Its held new work items on paired environments, apart from `serverRequests`, so a page of an earlier build, which reads only messages there, ignores them. */
@@ -63,6 +68,18 @@ export interface SessionView {
   readonly model?: SessionModelView;
   /** For a child session, the session that started it, by ID and as the page names it (`Claude session s1`); absent for any other. */
   readonly parent?: { readonly id: string; readonly name: string };
+}
+
+/**
+ * Another session of the work item that waits on the operator. A child's prompts are answered from here, naming the child; with none, as for a
+ * prompt in its terminal or an earlier task session, the operator opens the session.
+ */
+export interface WaitingSession {
+  readonly id: string;
+  readonly name: string;
+  readonly launch: string | null;
+  readonly permissions: readonly PermissionCard[];
+  readonly requests: readonly NativeRequest[];
 }
 
 /**
@@ -184,6 +201,7 @@ const sessionView = viewOf<SessionView>({
   reason: nullOr(stringSchema),
   interactions: arrayOf(interaction),
   permissions: absentOr(arrayOf(permissionCardSchema)),
+  waitingSessions: absentOr(arrayOf(viewOf<WaitingSession>({ id: stringSchema, name: stringSchema, launch: nullOr(stringSchema), permissions: arrayOf(permissionCardSchema), requests: arrayOf(request) }))),
   serverRequests: absentOr(arrayOf(messageRequest)),
   newWorkRequests: absentOr(arrayOf(newWorkRequest)),
   limit: nullOr(objectOf<NonNullable<SessionView['limit']>>({ until: numberSchema, retry: booleanSchema, throttle: absentOr(booleanSchema) })),

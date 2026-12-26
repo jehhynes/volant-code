@@ -20,7 +20,7 @@ import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
 import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { messageTags } from '@volant/shared/conversation/messageTags';
-import type { BackgroundCounts, EarlierReply, NativeRequest, ServerRequest, SessionModelView, SessionModesView, SessionRead, SessionView as PageSessionView, COMMANDS } from '@volant/shared/routes/sessionRoutes';
+import type { BackgroundCounts, EarlierReply, NativeRequest, ServerRequest, SessionModelView, SessionModesView, SessionRead, SessionView as PageSessionView, WaitingSession, COMMANDS } from '@volant/shared/routes/sessionRoutes';
 import { ARTIFACT_NAME, ARTIFACT_SEGMENT, AnnouncedArtifacts, artifactFile, artifactName, inGit } from './artifacts.js';
 import { ConversationLog, settleDelivery } from './conversationLog.js';
 import type { DeliveryEvidence } from '@volant/domain/conversation/delivery';
@@ -734,16 +734,20 @@ export class ConversationService {
   /** The adapter of the session's harness; none for a session its harness takes no messages for, as one it does not hold or one of a harness not registered. */
   #adapter(session: Session): ConversationAdapter | undefined { return this.deps.harnessView(session).noMessages === null ? this.#adapters.get(session.harness) : undefined; }
 
+  /** The prompts of the session the page answers: its permission requests, and its native requests, null for one that has none by its mode or harness. */
+  #prompts(session: Session, adapter = this.#adapter(session), shown = this.deps.harnessView(session)): { permissions: PermissionRequest[]; requests: NativeRequest[] | null } {
+    return { permissions: adapter?.permissions?.open(session) ?? [], requests: (runsIn(shown, 'structured') ? adapter?.requests?.(session) : undefined) ?? null };
+  }
+
   #view(session: Session, standalone = this.#standalone(this.deps.work.workItem(session.workItemId))): SessionView {
     const adapter = this.#adapter(session);
     const shown = this.deps.harnessView(session);
-    // Native requests come from a session in structured mode, and a prompt in the terminal from one in terminal mode, only when its adapter reads the prompts its sessions show.
-    const requests = runsIn(shown, 'structured') ? adapter?.requests : undefined;
+    // A prompt in the terminal comes from a session in terminal mode, only when its adapter reads the prompts its sessions show.
+    const { permissions, requests } = this.#prompts(session, adapter, shown);
     const prompts = runsIn(shown, 'terminal') && adapter?.prompts !== undefined ? shown.pending : [];
-    const permissions = adapter?.permissions?.open(session) ?? [];
     // A permission prompt the session waits on shows as its card, not as a prompt in its terminal; a question it waits on keeps its prompt.
     const carded = permissions.length > 0 && shown.waitsOn === 'permission';
-    const interactions = [...(requests?.call(adapter, session) ?? []), ...(carded ? prompts.filter((one) => one.shape !== 'terminal-prompt') : prompts)];
+    const interactions = [...(requests ?? []), ...(carded ? prompts.filter((one) => one.shape !== 'terminal-prompt') : prompts)];
     const activity = session.state === 'running' ? (adapter?.activity?.(session) ?? null) : null;
     const model = this.#modelView(session);
     const permissionMode = this.#permissionView(session);
@@ -753,7 +757,7 @@ export class ConversationService {
     const parent = session.parentId == null ? null : this.deps.sessions.session(session.parentId);
     const view = { ...sessionView(session, shown, true, standalone, this.#continuesAfterLimit(session)), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), ...OLDER_PAGE_VIEW, interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(newWorkRequests.length === 0 ? {} : { newWorkRequests }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
-    if (adapter === undefined || requests === undefined) return view;
+    if (adapter === undefined || requests === null) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
   }
 
@@ -1611,7 +1615,9 @@ export class ConversationService {
     const view = this.#view(session);
 
     if (scope.earlier !== true) {
-      return view;
+      const waitingSessions = this.#waitingSessions(session);
+
+      return waitingSessions.length === 0 ? view : { ...view, waitingSessions };
     }
 
     if (session.kind === 'setup' || view.conversation !== 'full') {
@@ -1630,6 +1636,29 @@ export class ConversationService {
 
     // An earlier session's permission prompts are answered once it is the work item's session again, or in its console.
     return { ...view, permissions: [], serverRequests: [], newWorkRequests: [], earlier };
+  }
+
+  /**
+   * The other sessions of the current session's work item that wait on the operator, with a child's prompts. An earlier task session's are
+   * answered in it.
+   */
+  #waitingSessions(current: Session): WaitingSession[] {
+    const item = this.deps.work.workItem(current.workItemId);
+
+    if (item?.status === 'done') return [];
+
+    const standalone = this.#standalone(item);
+
+    return this.deps.sessions
+      .sessionsFor(current.workItemId)
+      .filter((one) => one.id !== current.id && one.state !== 'ended')
+      .flatMap((one) => {
+        const { permissions, requests: native } = one.kind === 'child' ? this.#prompts(one) : { permissions: [], requests: null };
+        const requests = native ?? [];
+
+        // A prompt may come before the stored state says the session waits.
+        return one.state !== 'waiting' && permissions.length + requests.length === 0 ? [] : [{ id: one.id, name: this.#sessionName(one, standalone), launch: one.launchId ?? null, permissions, requests }];
+      });
   }
 
   /** Sends each window its current session when its view differs from the one it was last sent. */

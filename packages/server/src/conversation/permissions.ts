@@ -90,7 +90,7 @@ export class PermissionAnswers {
 }
 
 /**
- * The `permission-answer` route, for the page's current session only: an earlier session's view shows no permission card. A repeat of an
+ * The `permission-answer` route, for the page's current session and its work item's child sessions: an earlier session's view shows no permission card. A repeat of an
  * `opId` from the same sign-in gets the first answer, after a reconnect or a server restart too, and is refused for other input or when a restart
  * left the first one's outcome unknown, so an answer is never sent twice.
  */
@@ -100,6 +100,7 @@ export function permissionAnswerRoutes(answers: Pick<PermissionAnswers, 'answer'
   return [
     handleSessionRoute(PERMISSION_ANSWER, (input, scope) =>
       repeats.run(scope.key, input.opId, [input.sessionId, input.launch, input.requestId, input.decision, input.reason ?? null], () => answers.answer(scope, input)),
+      { child: true },
     ),
   ];
 }
