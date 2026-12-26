@@ -8,6 +8,7 @@ import { HelpTip } from './helpTip.js';
 import type { NewNameView } from './settingsPage.js';
 import type { Handlers, View } from './settingsView.js';
 import { showWorking } from '../shell/working.js';
+import { promptAutocorrect } from '../shell/autocorrect.js';
 
 export const inputId = (path: string): string => `settings-field-${path.replace(/[^A-Za-z0-9_-]/g, '_')}`;
 
@@ -252,7 +253,7 @@ function Input({ shown, id, typed, on }: { shown: FieldView; id: string; typed: 
     // A multiline box grows with its text up to 20 lines for a prompt and 8 for a list, then scrolls.
     const rows = Math.max(field.kind === 'prompt' ? 4 : 2, Math.min(field.kind === 'prompt' ? 20 : 8, value.split('\n').length + 1));
 
-    return <textarea id={id} class={`settings-text ${field.kind}`} aria-describedby={described} rows={rows} placeholder={hintOf(field)} value={value} onInput={(event) => on.edit(field, (event.currentTarget as HTMLTextAreaElement).value)}></textarea>;
+    return <textarea id={id} class={`settings-text ${field.kind}`} aria-describedby={described} rows={rows} autocorrect={promptAutocorrect()} placeholder={hintOf(field)} value={value} onInput={(event) => on.edit(field, (event.currentTarget as HTMLTextAreaElement).value)}></textarea>;
   }
 
   if (field.kind === 'key') {

@@ -16,6 +16,7 @@ import { renderCardText, renderInline } from '../markdown/markdown.js';
 import { trusted } from '../markdown/trusted.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
 import { showWorking } from '../shell/working.js';
+import { promptAutocorrect } from '../shell/autocorrect.js';
 import { CARD_MIC_TIPS, LiveBox, MicButton } from './voiceControls.js';
 
 /** What a card's controls do, given by the conversation that draws it. */
@@ -236,6 +237,7 @@ function CommentField({ card, slug, value, locked, mic }: { card: string; slug: 
           class="qc-comment"
           data-slug={slug}
           rows={1}
+          autocorrect={promptAutocorrect()}
           placeholder="Comment, or your own answer"
           aria-label="Comment, or your own answer"
           disabled={locked && !dictating}

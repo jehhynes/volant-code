@@ -12,6 +12,7 @@ import { HarnessMark } from '../shell/harnessIcons.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
 import { WORKING_MS, useReadDelay } from '../shell/readDelay.js';
 import { showWorking } from '../shell/working.js';
+import { promptAutocorrect } from '../shell/autocorrect.js';
 import { AttachedFiles } from './attachments.js';
 import type { Attached } from './attachments.js';
 import { QuestionsChip } from './cardLinks.js';
@@ -152,6 +153,7 @@ function Box({ view }: { view: ComposerView }) {
       <textarea
         ref={view.box}
         rows={1}
+        autocorrect={promptAutocorrect()}
         aria-label={view.label}
         aria-autocomplete="list"
         aria-controls="composer-list"

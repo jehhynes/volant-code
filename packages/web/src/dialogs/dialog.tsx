@@ -9,6 +9,7 @@ import { ColorSwatches, IconPicker } from '../list/workIcon.js';
 import type { FormDialog } from './dialogModel.js';
 import { ModalFrame } from './modalFrame.js';
 import { showWorking } from '../shell/working.js';
+import { promptAutocorrect } from '../shell/autocorrect.js';
 
 /** What a row dialog's controls do: Cancel, also its backdrop's, its action with what the form sends, and a field's entry. */
 export interface DialogActions {
@@ -128,7 +129,7 @@ function formField(dialog: FormDialog, field: PageForm['fields'][number], index:
 
 
   if (field.kind === 'text') {
-    const box = <textarea class={`dialog-input${field.text === null ? '' : ' tall'}`} data-field={at} aria-label={field.label ?? dialog.form.question} value={value} onInput={(event) => actions.enter(index, event.currentTarget.value)}></textarea>;
+    const box = <textarea class={`dialog-input${field.text === null ? '' : ' tall'}`} data-field={at} aria-label={field.label ?? dialog.form.question} autocorrect={promptAutocorrect()} value={value} onInput={(event) => actions.enter(index, event.currentTarget.value)}></textarea>;
 
     return field.label === undefined ? (
       box
