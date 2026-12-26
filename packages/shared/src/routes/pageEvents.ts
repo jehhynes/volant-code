@@ -87,7 +87,7 @@ export interface Hello {
   environment?: string;
   /** The environment's icon (`ENVIRONMENT_ICONS`), which its page and every other show beside its name. */
   icon?: string;
-  /** The machine's host name, which names this computer in the load meter; absent from an older server. */
+  /** The machine's short host name, such as `laptop`, which names this computer in the load meter; absent from an older server. */
   host?: string;
   groups?: PageGroup[];
   header?: PageHeader;

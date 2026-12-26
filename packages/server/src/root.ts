@@ -975,8 +975,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
   // Each page hears of the plugins once they are made again, so a plugin added, removed or fixed shows without a reload.
   config.onReload(() => void pluginHost.sync(plugins.current).then(() => pageEvents.pages().forEach((key) => pageEvents.notify(key, PLUGINS, { plugins: pluginSlots(plugins.current, pluginHost) }))));
-  // The host name names the page's own environment on a loopback address, as in the load meter.
-  pageEvents.register({ hello: () => ({ plugins: pluginSlots(plugins.current, pluginHost), host: hostname() }) });
+  // The short host name names the page's own environment on a loopback address, as in the load meter.
+  pageEvents.register({ hello: () => ({ plugins: pluginSlots(plugins.current, pluginHost), host: shortName(hostname()) }) });
   pageEvents.register(pluginHost);
   const setupOffer = new SetupOffer(store.pageState, pageEvents, config.current(), newInstall);
 

@@ -29,6 +29,9 @@ import { AUTO_START_SET } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 
+// A Mac's host name ends in `.local`.
+vi.mock('node:os', async (original) => ({ ...(await original<typeof import('node:os')>()), hostname: () => 'desk.local' }));
+
 useAppHome();
 
 
@@ -306,6 +309,14 @@ describe('createServerApp', () => {
     // The page's view reads the settings again too.
     writeSettings({ sessions: { concurrency: 3 }, web: { focusMode: true } });
     await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings\n') && frame.includes('"focusMode":true')) ? true : null));
+  });
+
+  it("names this computer in a page's hello by its short host name", async () => {
+    const app = await start();
+    const frames: string[] = [];
+
+    app.conversation!(app.page!.opened(), (frame) => frames.push(frame));
+    expect(JSON.parse(/^data: (.*)$/m.exec(frames[0]!)![1]!)).toMatchObject({ type: 'hello', host: 'desk' });
   });
 
   it("sends a page's views the web settings in its hello, and again as settings to an open stream when they change", async () => {
