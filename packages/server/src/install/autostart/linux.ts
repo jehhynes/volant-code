@@ -13,9 +13,10 @@ export const LINGER_LINE = '# server.js autostart on turned lingering on; server
  * The supervisor's systemd user unit. It starts with the user's systemd instance, which lingering starts at boot, so the server runs before
  * anyone logs in; a server it starts at boot has the instance's environment, not a desktop session's. `KillMode=process` stops only the
  * supervisor with the unit, never the server it started, which runs on in the unit's control group. systemd starts it again after a failure,
- * waiting longer each time where it supports `RestartSteps`.
+ * waiting longer each time where it supports `RestartSteps`. `PATH` is the PATH of the shell that ran `autostart on`, since the instance's own at
+ * boot lacks the folders a version manager or npm puts the harness CLIs in.
  */
-export function supervisorUnit(entry: StartEntry, lingerOurs = false): string {
+export function supervisorUnit(entry: StartEntry, lingerOurs = false, path?: string): string {
   return [
     '[Unit]',
     `Description=Starts the Volant Code server for ${entry.home} again if it stops without server.js --stop. Written by server.js autostart on.`,
@@ -23,6 +24,7 @@ export function supervisorUnit(entry: StartEntry, lingerOurs = false): string {
     '',
     '[Service]',
     'Type=simple',
+    ...(path ? [`Environment="PATH=${path.replace(/[\\"]/g, '\\$&').replace(/%/g, '%%')}"`] : []),
     `ExecStart=${desktopExec(superviseArguments(entry))}`,
     'Restart=on-failure',
     'RestartSec=10',
@@ -101,7 +103,7 @@ export const linuxAutostart: AutostartSystem = {
       { kind: 'write', path: paths.link, content: desktopEntry(entry, [`MimeType=${LINK_SCHEME};`]) },
       { kind: 'run', command: 'xdg-mime', args: ['default', 'volant-link.desktop', LINK_SCHEME] },
       // It records that this turns lingering on, unless something else had.
-      { kind: 'write', path: paths.unit, content: supervisorUnit(entry, !linger.on || linger.ours) },
+      { kind: 'write', path: paths.unit, content: supervisorUnit(entry, !linger.on || linger.ours, deps.env['PATH']) },
       { kind: 'run', command: 'systemctl', args: ['--user', 'daemon-reload'] },
       // reenable, so a unit an earlier build wanted by graphical-session.target is wanted by default.target alone.
       { kind: 'run', command: 'systemctl', args: ['--user', 'reenable', unit] },

@@ -454,6 +454,11 @@ describe('server.js autostart on Linux', () => {
     expect(text.split('\n')).not.toContain(LINGER_LINE);
   });
 
+  it("keeps the PATH of the shell that ran autostart on in the unit, escaped for systemd", () => {
+    expect(supervisorUnit(ENTRY, false, '/home/me/my bin:/opt/100%/a"b\\c').split('\n')).toContain('Environment="PATH=/home/me/my bin:/opt/100%%/a\\"b\\\\c"');
+    expect(supervisorUnit(ENTRY)).not.toContain('Environment=');
+  });
+
   it('leaves lingering that something else turned on, both on and off', async () => {
     const runs: string[][] = [];
     const linger = { on: true };

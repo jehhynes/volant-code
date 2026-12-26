@@ -22,6 +22,8 @@ Turning autostart off leaves a running server running. To see what `on` or `off`
 
 Volant Code runs on the Node.js you installed it with. If you remove that Node.js, as version managers do on an upgrade, run `npx volant-code@latest` again, then `autostart on`.
 
+On macOS and Linux, autostart remembers the PATH of the terminal you turned it on in. If an agent's program is not found after a restart, run `autostart on` again from a terminal that finds it.
+
 ### On Linux
 
 Starting before you log in can need permission. If `autostart on` says so, run the `sudo loginctl enable-linger` command it prints. Without it, Volant Code starts when you log in.
@@ -31,8 +33,6 @@ Programs that Volant Code opens on the desktop, such as VS Code, may not open wh
 ### On macOS
 
 macOS says that background items were added. Keep them allowed in System Settings › General › Login Items & Extensions.
-
-Autostart remembers the PATH of the terminal you turned it on in. If an agent's program is not found after a restart, run `autostart on` again from a terminal that finds it.
 
 ## The tray icon
 
