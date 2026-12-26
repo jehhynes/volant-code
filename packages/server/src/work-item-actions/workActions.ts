@@ -31,6 +31,8 @@ export interface ActionOffer {
   group: ActionGroup;
   /** The row's main action, shown as its button, unless it asks first. */
   main: boolean;
+  /** Why the action waits, as its tooltip: the page shows it dimmed and the server refuses it. */
+  disabled?: string;
   form?: ActionForm;
 }
 
@@ -94,6 +96,10 @@ export function runAction(actions: WorkActions, row: ActionRow, id: string, sent
 
   if (action === undefined || offer === null) {
     return { error: NOT_OFFERED, code: REFUSAL.notOffered };
+  }
+
+  if (offer.disabled !== undefined) {
+    return offer.disabled;
   }
 
   const input = action.input(sent, offer);

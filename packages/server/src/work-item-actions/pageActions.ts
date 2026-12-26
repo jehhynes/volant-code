@@ -19,7 +19,7 @@ export function pageActions(controls: readonly (ActionOffer & { id: string })[])
     .map((offer): PageAction => {
       const form = offer.form === undefined ? null : { ...offer.form, fields: offer.form.fields.map(pageField) };
 
-      return { id: offer.id, label: offer.label, icon: offer.icon, group: offer === main ? 'main' : offer.group, form };
+      return { id: offer.id, label: offer.label, icon: offer.icon, group: offer === main ? 'main' : offer.group, form, ...(offer.disabled === undefined ? {} : { disabled: offer.disabled }) };
     })
     .sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group));
 }

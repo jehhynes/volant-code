@@ -8,7 +8,7 @@ import type { InfoNotice, PageNotice, PageProject, PageRow as WirePageRow, PageR
 import { autoStartOf } from '@volant/domain/settings/settings';
 import type { ProjectSettings, Settings } from '@volant/domain/settings/settings';
 import { stateStale } from '@volant/domain/conversation/conversation';
-import { markOf, ownPrompt, turnOf } from '@volant/domain/list/group';
+import { markOf, openReview, ownPrompt, turnOf } from '@volant/domain/list/group';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
 import { AUTO_START_OFF, NOTHING_NEW } from '@volant/domain/transitions/triage';
 import { MARK_GLYPHS, MARK_TITLES } from '@volant/shared/list/marks';
@@ -268,7 +268,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
   const ticket = shownKey(entry.ticket, snapshot.repoKeys);
   const offered = pageActions(offersOn(actions, 'status' in entry ? { item: entry, ticket, labels: snapshot.repoKeys.labels } : { pool: entry, ticket }));
   const lines = 'status' in entry ? itemLines(entry, now, group === 'review', snapshot.repoKeys) : poolLines(entry, now);
-  const report = 'status' in entry && entry.status === 'in-review' ? (entry.approval?.draft ?? null) : null;
+  const report = 'status' in entry && openReview(entry, entry.approval) ? (entry.approval?.draft ?? null) : null;
   const playbook = playbookText(entry, snapshot.namespaces);
   const repo = rowRepo(entry, snapshot);
   const ref = externalRef(entry.ticket);

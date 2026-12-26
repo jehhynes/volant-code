@@ -134,6 +134,18 @@ describe('the page in use', () => {
     expect([line(), root.querySelector('.notice-bell')?.getAttribute('aria-label')]).toEqual([null, 'Notices']);
     page.close();
   });
+  it('shows a main action that waits in place, dimmed with why, in the header and its menu', async () => {
+    const { page, source } = start();
+    const actions = [{ id: 'approve' as const, label: 'Ship', icon: 'check', group: 'main' as const, form: null, disabled: 'You can approve once the agent stops working.' }];
+
+    await hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions, main: 'Ship' })])] });
+    const main = root.querySelector<HTMLButtonElement>('.header .row-main')!;
+
+    expect([main.textContent, main.disabled, main.getAttribute('data-tip')]).toEqual(['Ship', true, 'You can approve once the agent stops working.']);
+    await click('button.actions');
+    expect(root.querySelector<HTMLButtonElement>('.actions-menu [data-id="approve"]')?.disabled).toBe(true);
+    page.close();
+  });
   it("runs the selected work item's row actions from the header: the main button, Stop session and Delete after their question, and Snooze with a choice", async () => {
     const { page, source } = start();
     const actions = [

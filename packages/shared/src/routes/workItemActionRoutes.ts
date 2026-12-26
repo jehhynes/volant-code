@@ -146,6 +146,8 @@ export interface PageAction {
   readonly icon: string;
   /** Its group in the row menu, which draws a separator between groups. */
   readonly group: 'main' | 'work' | 'state' | 'notes' | 'asking';
+  /** Why the action waits, as its tooltip, which the page shows dimmed; absent when it can run. */
+  readonly disabled?: string;
   /** What the page asks before it runs the action; null to run it at once. */
   readonly form: PageForm | null;
 }

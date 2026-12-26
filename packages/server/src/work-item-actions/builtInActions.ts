@@ -1,5 +1,5 @@
 // The built-in work item actions, each an operator event the flow runs, in the row menu's order.
-import { activeSession, groupOf, ownPrompt, retries, retryOffered } from '@volant/domain/list/group';
+import { activeSession, groupOf, openReview, ownPrompt, retries, retryOffered } from '@volant/domain/list/group';
 import { startAllowed } from '@volant/domain/harnesses/detection';
 import { approvable } from '@volant/domain/transitions/approval';
 import { shownTitle } from '@volant/domain/model';
@@ -16,6 +16,12 @@ import type { ModelPreference } from '@volant/shared/models';
 
 /** The fields an action's input sets on its event. */
 type Fields = Record<string, string | number | null | ModelPreference>;
+
+/** Why Approve waits while the agent works on a message the operator sent instead. */
+export const APPROVE_WAITS = 'You can approve once the agent stops working.';
+
+/** Whether the row shows Approve: its review is open and has a prompt. It runs only while the work item waits in review (`approvable`). */
+const showsApprove = (item: WorkItemView): boolean => item.approval?.prompt != null && openReview(item, item.approval);
 
 /** An offer before the row's main action is marked; its icon is one the font has. */
 type Offered = Omit<ActionOffer, 'main' | 'icon'> & { icon: ControlIcon };
@@ -36,7 +42,7 @@ function mainOf(row: ActionRow): string | null {
     return null;
   }
 
-  return item.status === 'unstarted' ? 'start' : approvable(item, item.approval) ? 'approve' : retries(item) ? 'retry' : null;
+  return item.status === 'unstarted' ? 'start' : showsApprove(item) ? 'approve' : retries(item) ? 'retry' : null;
 }
 
 /**
@@ -254,8 +260,8 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       const item = itemOf(row);
       const caption = item?.approval?.caption ?? null;
 
-      return item !== null && approvable(item, item.approval)
-        ? { label: caption === null ? 'Approve' : caption.replace(/^\p{L}/u, (first) => first.toUpperCase()), icon: 'check', group: 'work' }
+      return item !== null && showsApprove(item)
+        ? { label: caption === null ? 'Approve' : caption.replace(/^\p{L}/u, (first) => first.toUpperCase()), icon: 'check', group: 'work', ...(approvable(item, item.approval) ? {} : { disabled: APPROVE_WAITS }) }
         : null;
     },
     onItem('approve'),

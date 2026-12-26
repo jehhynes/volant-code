@@ -112,9 +112,9 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
   const actions = row.actions;
   const commands = row.opens;
   const key = rowKey(row);
-  const item = ({ title, ...attrs }: Record<string, string>, press: (actions: RowMenuActions, event: MouseEvent) => void, icon: string | null, label: string, after: ComponentChildren = null, classes?: string): VNode => (
+  const item = ({ title, ...attrs }: Record<string, string>, press: (actions: RowMenuActions, event: MouseEvent) => void, icon: string | null, label: string, after: ComponentChildren = null, classes?: string, disabled = false): VNode => (
     <li role="none">
-      <MenuRow class={classes} data={{ 'data-row': key, ...attrs }} disabled={waiting(menuState)} title={offlineTitle(menuState) ?? title} icon={icon ?? undefined} label={label} onClick={(event) => press(handlers, event)}>
+      <MenuRow class={classes} data={{ 'data-row': key, ...attrs }} disabled={waiting(menuState) || disabled} title={offlineTitle(menuState) ?? title} icon={icon ?? undefined} label={label} onClick={(event) => press(handlers, event)}>
         {after}
       </MenuRow>
     </li>
@@ -123,7 +123,7 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
     close();
     press(on, event);
   };
-  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id }, chosen((on) => on.act(key, action.id, list)), action.icon, action.id === 'start' ? handlers.startLabel(key, list) : action.label);
+  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id, ...(action.disabled === undefined ? {} : { title: action.disabled }) }, chosen((on) => on.act(key, action.id, list)), action.icon, action.id === 'start' ? handlers.startLabel(key, list) : action.label, null, undefined, action.disabled !== undefined);
   // Start is followed by Start with options…, which opens its start draft, a pool ticket's in the conversation's place; no Start shows while a
   // start of it is on its way.
   const started = (one: PageAction): VNode[] =>
@@ -215,8 +215,8 @@ function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | nu
           data-action="row-action"
           data-row={rowKey(row)}
           data-id={main.id}
-          disabled={waiting(menuState) || (main.id === 'start' && rowActions.startPending(rowKey(row)))}
-          data-tip={offlineTitle(menuState) ?? label}
+          disabled={waiting(menuState) || main.disabled !== undefined || (main.id === 'start' && rowActions.startPending(rowKey(row)))}
+          data-tip={offlineTitle(menuState) ?? main.disabled ?? label}
           onClick={(event) => showWorking(event.currentTarget, () => rowActions.act(rowKey(row), main.id))}
         >
           <span class={`codicon codicon-${main.icon}`} aria-hidden="true"></span>

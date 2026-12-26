@@ -1,4 +1,4 @@
-import { CHOOSE_START_MODE } from '../builtInActions.js';
+import { APPROVE_WAITS, CHOOSE_START_MODE } from '../builtInActions.js';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -46,6 +46,18 @@ describe('pageActions', () => {
 
     expect(stop?.form).toMatchObject({ action: 'Stop session', question: `Stop the session for ${running.ticket}?`, danger: true, clear: null, fields: [] });
     expect(running.actions.map((one) => one.id).at(-1)).toBe('delete');
+  });
+
+  it('keeps Approve and Open report in place, Approve waiting, while the agent works on a message, and drops both once Approve used the review', () => {
+    const review = { draft: '@7', caption: 'ship' };
+    const at = (status: 'running' | 'in-review', change: Partial<ReturnType<typeof approvalOf>>) => item(1, { status, readyAt: NOW, approval: approvalOf(1, { ...review, ...change }), sessions: [session({ state: status === 'running' ? 'running' : 'idle' })] });
+    const shown = (one: ReturnType<typeof item>) => [rowOf(one).actions.find(({ id }) => id === 'approve'), rowOf(one).opens.some(({ label }) => label === 'Open report')];
+    const ship = { id: 'approve', label: 'Ship', icon: 'check', group: 'main', form: null };
+
+    expect(shown(at('in-review', {}))).toEqual([ship, true]);
+    expect(shown(at('running', { state: 'pending' }))).toEqual([{ ...ship, disabled: APPROVE_WAITS }, true]);
+    expect(sendsOn(at('running', { state: 'pending' }), 'approve', {})).toMatchObject({ refused: APPROVE_WAITS });
+    expect(shown(at('running', { sending: 'm-1' }))).toEqual([undefined, false]);
   });
 
   it("builds the action from the row's own offer, adds only Snooze's wake time to an action that takes no draft, and refuses one the row does not offer", () => {
