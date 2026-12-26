@@ -1,3 +1,5 @@
+import type { HarnessKind } from '@volant/domain/contract/harness';
+import type { Registry } from '@volant/shared/registry';
 import type { Session } from '@volant/domain/model';
 import type { ProjectSettings } from '@volant/domain/settings/settings';
 import { shownTitle } from '@volant/domain/model';
@@ -43,6 +45,7 @@ const COMMANDING = 'a session command is being handled';
 
 /** What the session commands read. */
 export interface SessionCommandsDeps extends CallerCheckDeps {
+  harnesses: Pick<Registry<Pick<HarnessKind, 'session' | 'modes'>>, 'get'>;
   sessions: Pick<SessionQueries, 'session' | 'sessionsFor' | 'sessionByShortId'>;
   work: Pick<WorkQueries, 'workItem' | 'workItems' | 'ticket'>;
   /** A harness's name as the page shows it, such as Claude; its ID for an unknown one. */
@@ -223,6 +226,8 @@ export class SessionCommands {
     const caller = this.deps.sessions.session(input.sessionId)!;
     const text = redactCredentials(input.text);
     const from = otherLine(this.deps.harnessLabel(caller.harness), caller.id, this.#title(caller));
+    // A harness whose sessions run in one mode ignores it, so a skill can name it for any harness.
+    const mode = this.deps.harnesses.get(input.harness ?? caller.harness)?.modes?.run === 'switch' ? input.mode : undefined;
     const result = this.deps.send({
       type: 'new-session',
       by: caller.id,
@@ -232,6 +237,7 @@ export class SessionCommands {
       ...(input.model === undefined ? {} : { model: { id: input.model } }),
       ...(input.effort === undefined ? {} : { effort: input.effort }),
       ...(input.speed === undefined ? {} : { speed: input.speed }),
+      ...(mode === undefined ? {} : { mode }),
       // A title from the message leaves out the line naming the sender, which the session gets.
       prompt: text,
       attachPrompt: () => `${from}\n${text}`,

@@ -125,9 +125,19 @@ function copyWebAssets(outdir) {
   }
 }
 
+/** Copies the skills (`skills/`) into `target`, with the plugin guide and the source contract the plugin skill reads, so neither has a copy to keep in step. */
+function copySkills(target, root = ROOT) {
+  const reference = path.join(target, 'plugin', 'reference');
+
+  fs.cpSync(path.join(root, 'skills'), target, { recursive: true });
+  fs.mkdirSync(reference, { recursive: true });
+  fs.copyFileSync(path.join(root, 'docs', 'guide', 'plugins.md'), path.join(reference, 'plugins.md'));
+  fs.copyFileSync(path.join(root, 'packages', 'domain', 'src', 'contract', 'source.ts'), path.join(reference, 'source.ts'));
+}
+
 /**
  * Copies each included plugin's build (`plugins/<id>/dist`, its workspace's build) into `included/<id>`, with Volant Code's version in its
- * manifest, and writes `included/manifest.json` naming the build by a hash of every file, with an empty list when no plugin is included.
+ * manifest, and the skills (`skills/`), and writes `included/manifest.json` naming the build by a hash of every file, with an empty list when no plugin is included.
  * Answers the build. A plugin folder without a built manifest of its own ID fails the build, since a release without it would show the plugin
  * as missing everywhere.
  */
@@ -153,6 +163,9 @@ function copyIncluded(outdir, version, root = ROOT) {
     fs.cpSync(dist, path.join(target, id), { recursive: true });
     fs.writeFileSync(path.join(target, id, 'volant-plugin.json'), `${JSON.stringify({ ...manifest, version }, null, 2)}\n`);
   }
+
+  // The skills the page's own sessions follow (docs/product.md, Connect your process); without a plugin manifest, no plugin is listed for them.
+  if (fs.existsSync(path.join(root, 'skills'))) copySkills(path.join(target, 'skills'), root);
 
   writeManifest(target);
   return JSON.parse(fs.readFileSync(path.join(target, 'manifest.json'), 'utf8')).build;
@@ -202,4 +215,4 @@ async function buildCarried(outdir, { version, watch = false }) {
   writeRelease(outdir);
 }
 
-module.exports = { buildCarried, copyIncluded };
+module.exports = { buildCarried, copyIncluded, copySkills };

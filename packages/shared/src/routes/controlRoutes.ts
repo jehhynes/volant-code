@@ -13,6 +13,8 @@ import type { HeldView } from './heldRoutes.js';
 import { issuesSchema, SETTINGS_SAVE } from './settingsRoutes.js';
 import type { SettingsSaved } from './settingsRoutes.js';
 import type { Issue } from '../settings/issue.js';
+import { sessionModeSchema } from '../sessionMode.js';
+import type { SessionMode } from '../sessionMode.js';
 
 /** A report the server takes at `/report`: its session, its kind and the arguments its tool declares. */
 export type ReportBody = { sessionId: string; kind: string } & Record<string, unknown>;
@@ -203,9 +205,9 @@ export const CHILD_START: ControlRoute<SessionCaller & ChildStart, { id: string 
 
 /**
  * What `session new` asks for: the first message, and any title, harness, model, effort, speed and folder named; the caller's or Settings'
- * otherwise. With `targetEnvironment`, the work item is made on that paired environment, named by its machine or ID, and `folder` is a path there.
+ * otherwise. `mode`: the session's, in a harness that has both; its setting's when left out. With `targetEnvironment`, the work item is made on that paired environment, named by its machine or ID, and `folder` is a path there.
  */
-export type NewItemStart = { text: string; title?: string; harness?: string; model?: string; effort?: string; speed?: string; folder?: string; targetEnvironment?: string } & AnswerBy;
+export type NewItemStart = { text: string; title?: string; harness?: string; model?: string; effort?: string; speed?: string; folder?: string; targetEnvironment?: string; mode?: SessionMode } & AnswerBy;
 
 /** What `session new` did: started the session `id` (`<machine>:<id>` on a paired environment), or holds the request for the operator's Allow. */
 export type NewItemAnswer = { id: string } | { outcome: 'waiting' };
@@ -214,12 +216,14 @@ export type NewItemAnswer = { id: string } | { outcome: 'waiting' };
 export const NEW_ITEM_START: ControlRoute<SessionCaller & NewItemStart, NewItemAnswer, 'POST'> = {
   method: 'POST',
   path: '/session/new',
-  input: sessionCommand('Expected {sessionId, text}, with any title, harness, model, effort, speed, folder and targetEnvironment as text.', (body) => {
+  input: sessionCommand('Expected {sessionId, text}, with any title, harness, model, effort, speed, folder and targetEnvironment as text, or mode terminal or structured without targetEnvironment.', (body) => {
     const named = ['title', 'harness', 'model', 'effort', 'speed', 'folder', 'targetEnvironment'].filter((key) => body[key] !== undefined);
 
-    return typeof body['text'] !== 'string' || body['text'].trim() === '' || named.some((key) => typeof body[key] !== 'string' || body[key] === '')
+    const mode = absentOr(sessionModeSchema).parse(body['mode']);
+
+    return typeof body['text'] !== 'string' || body['text'].trim() === '' || named.some((key) => typeof body[key] !== 'string' || body[key] === '') || 'error' in mode || (mode.value !== undefined && body['targetEnvironment'] !== undefined)
       ? null
-      : { text: body['text'], ...Object.fromEntries(named.map((key) => [key, body[key] as string])), ...answerByOf(body) };
+      : { text: body['text'], ...Object.fromEntries(named.map((key) => [key, body[key] as string])), ...(mode.value === undefined ? {} : { mode: mode.value }), ...answerByOf(body) };
   }),
   response: { parse: (value) => (isObject(value) && value['outcome'] === 'waiting' ? { value: { outcome: 'waiting' as const } } : objectOf<{ id: string }>({ id: stringSchema }).parse(value)) },
   access: token,

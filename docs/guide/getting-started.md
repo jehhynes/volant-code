@@ -2,6 +2,14 @@
 
 Run your first session. If Volant Code is not installed yet, install it on [Windows](install-windows.md), [Linux](install-linux.md) or [macOS](install-macos.md).
 
+## Let an agent connect your process
+
+On a new install, Volant Code opens **Connect your process**. Choose how the agent should help and press **Continue**. It asks which service holds your tickets, which repositories and skills you use and where you want to approve work, then proposes the settings.
+
+Nothing is applied until you press **Apply**, and the playbooks it adds wait for you to press Start. If Volant Code cannot read your ticket service yet, the agent offers to [build a plugin](installing-plugins.md) for it.
+
+To do this later, or to add to a setup you have, use Settings › This environment › General. To set up by hand, go on below.
+
 ## Run one session
 
 Volant Code opens in your browser.

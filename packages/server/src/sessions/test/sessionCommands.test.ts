@@ -210,6 +210,18 @@ describe('SessionCommands.newItem', () => {
     expect(opened).toEqual([]);
   });
 
+  it('passes a session mode on to a harness that switches modes, and leaves it out for one that does not', async () => {
+    const { commands, caller, sent, harnesses } = commanding();
+
+    Object.assign(harnesses.get('claude')!, { modes: { run: 'switch' } });
+    await commands.newItem({ ...caller('s1'), text: 'Go.', harness: 'claude', mode: 'structured' });
+    await commands.newItem({ ...caller('s1'), text: 'Go.', harness: 'codex', mode: 'structured' });
+
+    const made = sent.filter((event) => event.type === 'new-session');
+
+    expect(made.map((event) => [event.harness, event.mode])).toEqual([['claude', 'structured'], ['codex', undefined]]);
+  });
+
   it("answers the caller's harness and folder by default, the flow's refusal, and a work item made whose session did not start", async () => {
     const { store, make, caller } = commanding();
     const sent: FlowEvent[] = [];

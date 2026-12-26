@@ -99,7 +99,7 @@ Bring your VS Code theme. Then write a plugin, or have one of your agents write 
 
 ## Get started
 
-1. **Install:** run `npx volant-code@latest`.
+1. **Install:** run `npx volant-code@latest`. When Volant opens, it offers to have one of your agents connect the tickets, repositories and skills you already work with. Accept, or set it up yourself with the steps below.
 2. **Try it:** in Settings, add a project and its repository. Then press **+** above the list and describe a task.
 3. **Bring in your issues:** [connect GitHub](https://github.com/jehhynes/volant-code/blob/main/docs/guide/connect-github.md), with a complete example to copy. For Zoho Desk, see [Sources](https://github.com/jehhynes/volant-code/blob/main/docs/guide/sources.md#add-a-zoho-desk-source).
 

@@ -40,7 +40,7 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
   - The summary says what is ready in at most 8 words, without counts.
   - To get the operator's decision before you go on, ask a question instead.
   - Without --prompt, the operator replies in this session.
-  - Give --prompt only when posting or publishing the work needs the operator's approval: Approve sends it to this session as the operator's next message, such as /review-pr pr:123 publish.
+  - Give --prompt only when posting, publishing or applying the work needs the operator's approval: Approve sends it to this session as the operator's next message, such as /review-pr pr:123 publish.
   - The caption names the Approve button in one word of at most 20 letters for what the prompt does, such as ship or publish; give it only with --prompt.
   - The report is the drafted text to review, written where you write artifacts; leave it out when nothing is drafted.
 - \`link --label <text> --target <url>\`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one.
@@ -56,7 +56,7 @@ When you need a decision, end your turn with the question in your reply, not wit
     expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', { gate: 'open', approveInNewSession: false })).toContain('\n- `done`, when every part of the work item is complete and this session has nothing left to do.\n');
     // A playbook with approveInNewSession: Approve runs the prompt in a new session, whatever the gate.
     expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', { gate: 'closed', approveInNewSession: true })).toContain(
-      "\n  - Give --prompt only when posting or publishing the work needs the operator's approval: Approve runs it in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n",
+      "\n  - Give --prompt only when posting, publishing or applying the work needs the operator's approval: Approve runs it in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.\n",
     );
     expect(sessionContract('s-1', command, ['done', 'review'], tools, 'task', { gate: 'closed', approveInNewSession: true })).toContain('\n- `done`, only after your `review` report,');
     expect(sessionContract('s-1', command, ['stage', 'link'], tools, 'task')).toMatch(/\n- `link [^\n]*\n\nSend reports before your final reply[^\n]*\n\nWhen the work is finished, end your turn; the operator reviews it\.\n\nStart and message other sessions/);

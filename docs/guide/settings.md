@@ -6,7 +6,7 @@ Open Settings with the gear icon. Changes wait until you select **Save**; **Disc
 
 **This environment** is the computer whose page you have open.
 
-- **General:** its name and icon, version and [updates](update-and-uninstall.md).
+- **General:** its name and icon, version and [updates](update-and-uninstall.md), and [Connect your process](getting-started.md#let-an-agent-connect-your-process).
 - **Devices:** [phones and other devices](devices.md), and [other computers](several-computers.md).
 - **Advanced:** where the settings file is.
 

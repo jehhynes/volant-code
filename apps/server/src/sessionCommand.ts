@@ -41,10 +41,10 @@ const VERBS: Readonly<Record<string, Verb>> = {
     print: (body) => `${(body as { id: string }).id}\n`,
   },
   new: {
-    flags: ['title', 'harness', 'model', 'effort', 'speed', 'folder', 'environment'],
+    flags: ['title', 'harness', 'model', 'effort', 'speed', 'folder', 'environment', 'mode'],
     text: true,
     usage:
-      "new [--title <text>] [--harness <id>] [--model <id>] [--effort <e>] [--speed <s>] [--folder <path>] [--environment <machine>] --text <text or @file>    Start a session in a new work item with that message and title, when the operator asks for one, on that paired environment with --environment, its folder a path there; prints its ID, as machine:id on a paired environment, or waiting for the operator's Allow",
+      "new [--title <text>] [--harness <id>] [--model <id>] [--effort <e>] [--speed <s>] [--folder <path>] [--environment <machine> | --mode <terminal|structured>] --text <text or @file>    Start a session in a new work item with that message and title, when the operator asks for one, on that paired environment with --environment, its folder a path there; prints its ID, as machine:id on a paired environment, or waiting for the operator's Allow",
     print: (body) => ('id' in (body as object) ? `${(body as { id: string }).id}\n` : "waiting for the operator's Allow\n"),
   },
   send: {

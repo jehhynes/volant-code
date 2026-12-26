@@ -1,0 +1,12 @@
+{
+  "id": "my-tracker",
+  "name": "My tracker",
+  "version": "0.1.0",
+  "description": "Reads the tickets assigned to you in My tracker, read-only.",
+  "icon": { "codicon": "issues" },
+  "server": "server.mjs",
+  "fields": [
+    { "key": "url", "label": "Address", "type": "text", "help": "Where My tracker runs. The API key is sent only there.", "default": "https://tracker.example.com" },
+    { "key": "apiKey", "label": "API key", "type": "secret", "help": "A key that can only read, from your account in My tracker." }
+  ]
+}

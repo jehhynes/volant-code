@@ -303,7 +303,7 @@ function reviewContract(approve: string): string {
   - The summary says what is ready in at most 8 words, without counts.
   - To get the operator's decision before you go on, ask a question instead.
   - Without --prompt, the operator replies in this session.
-  - Give --prompt only when posting or publishing the work needs the operator's approval: ${approve}
+  - Give --prompt only when posting, publishing or applying the work needs the operator's approval: ${approve}
   - The caption names the Approve button in one word of at most 20 letters for what the prompt does, such as ship or publish; give it only with --prompt.
   - The report is the drafted text to review, written where you write artifacts; leave it out when nothing is drafted.`;
 }

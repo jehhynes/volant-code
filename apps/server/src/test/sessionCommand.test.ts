@@ -221,4 +221,12 @@ describe('runSession', () => {
     });
     expect(await run(['stop', 'a1b2c3d4', 'c9d0e1f2', '--text', 'Now.'], ended)).toMatchObject({ code: 1, posted: [], err: `stop takes no --text.\n${SESSION_USAGE}` });
   });
+
+  it("sends new's session mode, which the server takes as terminal or structured and only for this computer", async () => {
+    const { posted } = await run(['new', 'a1b2c3d4', '--mode', 'structured', '--text', 'Go.'], { status: 200, error: null, body: { id: 'c9' } });
+
+    expect(NEW_ITEM_START.input.parse(posted[0]!.body)).toMatchObject({ value: { text: 'Go.', mode: 'structured' } });
+    expect(NEW_ITEM_START.input.parse({ sessionId: 'a1b2c3d4', text: 'Go.', mode: 'both' })).toHaveProperty('error');
+    expect(NEW_ITEM_START.input.parse({ sessionId: 'a1b2c3d4', text: 'Go.', mode: 'structured', targetEnvironment: 'laptop' })).toHaveProperty('error');
+  });
 });

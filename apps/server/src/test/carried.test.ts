@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 
-const { copyIncluded } = createRequire(import.meta.url)('../../carried.cjs') as { copyIncluded(outdir: string, version: string, root: string): string };
+const { copyIncluded, copySkills } = createRequire(import.meta.url)('../../carried.cjs') as { copyIncluded(outdir: string, version: string, root: string): string; copySkills(target: string): void };
 const folders: string[] = [];
 
 afterEach(() => {
@@ -52,4 +52,34 @@ it('fails the build for a plugin with no built manifest, or one of another ID', 
   const misnamed = checkout({ meter: { id: 'gauge', name: 'Gauge', version: '0.0.0' } });
 
   expect(() => copyIncluded(misnamed.out, '1.2.3', misnamed.root)).toThrow('plugins/meter/dist/volant-plugin.json has the id gauge; name its folder plugins/gauge.');
+});
+
+it('carries the skills, whose change alone is a new build', () => {
+  const { root, out } = checkout({});
+  const write = (file: string, text: string): void => {
+    mkdirSync(join(root, file, '..'), { recursive: true });
+    writeFileSync(join(root, file), text);
+  };
+
+  write('skills/setup/SKILL.md', 'one');
+  write('docs/guide/plugins.md', 'guide');
+  write('packages/domain/src/contract/source.ts', 'contract');
+
+  const build = copyIncluded(out, '1.2.3', root);
+
+  expect(JSON.parse(readFileSync(join(out, 'included', 'manifest.json'), 'utf8'))).toEqual({ build, files: ['skills/plugin/reference/plugins.md', 'skills/plugin/reference/source.ts', 'skills/setup/SKILL.md'] });
+  write('skills/setup/SKILL.md', 'two');
+  expect(copyIncluded(out, '1.2.3', root)).not.toBe(build);
+});
+
+it("ships every file this checkout's skills link", () => {
+  const { out } = checkout({});
+
+  copySkills(out);
+
+  const files = readdirSync(out, { recursive: true, encoding: 'utf8' }).filter((file) => /^(setup|plugin)[\\/][\w-]+\.md$/.test(file));
+  const missing = files.flatMap((file) => [...readFileSync(join(out, file), 'utf8').matchAll(/\]\((?!https?:|#)([^)#]+)/g)].map((match) => join(out, file, '..', match[1]!)).filter((link) => !existsSync(link)));
+
+  expect(files.length).toBeGreaterThanOrEqual(3);
+  expect(missing).toEqual([]);
 });
