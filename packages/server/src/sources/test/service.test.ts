@@ -105,6 +105,27 @@ describe('SourcesService', () => {
     expect(service.view().sourceErrors).toEqual({});
   });
 
+  it('shows the first failed poll of a source just turned on, until one succeeds', async () => {
+    const { source, service, store } = setup();
+
+    store.setSourceEnabled('github', false);
+    source.result = { error: 'The GitHub CLI is not signed in. Run gh auth login.' };
+    expect(service.setEnabled('github', true)).toBeNull();
+    await service.poll('github');
+    expect(service.view().sourceErrors).toEqual({ github: 'The GitHub CLI is not signed in. Run gh auth login.' });
+
+    // A settings change builds the sources again; it still has not worked.
+    service.reload();
+    await service.poll('github');
+    expect(service.view().sourceErrors).toHaveProperty('github');
+
+    source.result = { tickets: [] };
+    await service.poll('github');
+    source.result = { error: 'GitHub is down.' };
+    await service.poll('github');
+    expect(service.view().sourceErrors).toEqual({});
+  });
+
   it('records a poll that throws as a failed poll with the error\'s message, and ends its read', async () => {
     const { source, activity, service, events, logs } = setup();
     vi.spyOn(source, 'poll').mockRejectedValue(new Error('socket hang up'));

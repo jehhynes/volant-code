@@ -56,6 +56,8 @@ export class SourcesService {
   private errors: Record<string, string> = {};
   /** Each source's failed polls in a row; its error shows from `POLL_FAILURES_SHOWN`. */
   private failures: Record<string, number> = {};
+  /** The sources turned on in this run that have not answered a poll since, whose first failure shows. */
+  private readonly unproven = new Set<string>();
   /** The issues a source left out because another source owns them, each logged once, as `<source> <url>`. */
   private readonly ownersLogged = new Set<string>();
   /** The read in flight per source; reads run one at a time, so their results apply in order. */
@@ -99,6 +101,9 @@ export class SourcesService {
     if (this.deps.config().settings.sources[name] === undefined) {
       return `settings.json has no source named ${name}.`;
     }
+
+    if (!enabled) this.unproven.delete(name);
+    else if (!this.enabled().has(name)) this.unproven.add(name);
 
     this.deps.store.setSourceEnabled(name, enabled);
     this.reload();
@@ -551,6 +556,7 @@ export class SourcesService {
     if (lookupFailed === null) {
       delete this.errors[name];
       delete this.failures[name];
+      this.unproven.delete(name);
     }
 
     this.deps.send({ type: 'poll', source: name, tickets, assignments, ...(lookup ? { lookup: true as const } : {}) });
@@ -566,14 +572,14 @@ export class SourcesService {
 
   /**
    * A failed poll: the flow hears of each, and its error shows from the `POLL_FAILURES_SHOWN`th in a row, so a failure the next poll clears
-   * never shows; the first is logged.
+   * never shows; the first is logged. A source just turned on shows its first, since it may never have worked.
    */
   private pollFailed(name: string, error: string): void {
     const failures = (this.failures[name] ?? 0) + 1;
 
     this.failures[name] = failures;
 
-    if (failures >= POLL_FAILURES_SHOWN) {
+    if (failures >= POLL_FAILURES_SHOWN || this.unproven.has(name)) {
       this.errors[name] = error;
     } else {
       this.deps.log(`${name}: poll failed; shown if the next poll fails too: ${error}`, 'warn');
