@@ -349,6 +349,10 @@ describe('setup and uninstall', () => {
       expect(first.code, first.stderr).toBe(0);
       expect(first.stdout).toMatch(/Started the server: pid \d+/);
       expect(first.stdout).toContain('found    Claude Code');
+      // Without a terminal nothing is asked or changed.
+      expect(first.stdout).toContain('choose Set up Tailscale in Settings › Devices');
+      expect(first.stdout).not.toContain('[Y/n]');
+      expect(readFileSync(join(folder, 'settings.json'), 'utf8')).not.toContain('"tailscale": true');
       expect(first.stdout).toMatch(/http:\/\/127\.0\.0\.1:\d+\/page\?t=[0-9a-f]{64}/);
 
       const { pid } = parseServerRecord(readFileSync(serverRecordPath(home), 'utf8'))!;
@@ -356,6 +360,9 @@ describe('setup and uninstall', () => {
 
       expect(second.code, second.stderr).toBe(0);
       expect(second.stdout).toContain(`The server is already running: pid ${pid}`);
+
+      // Only the first install offers it.
+      expect(second.stdout).not.toContain('Set up Tailscale');
 
       const settings = readFileSync(join(folder, 'settings.json'), 'utf8');
       const removed = await run([serverBundlePath(home), 'uninstall', `--home=${home}`], env);

@@ -3,6 +3,8 @@ import { parseInvocation, USAGE } from './cli.js';
 import { runSession } from './sessionCommand.js';
 import { runPlugin, runSettings, runSource } from './settingsCommand.js';
 import type { SettingsCommandDeps } from './settingsCommand.js';
+import { askTailscale, terminalAsk } from './tailscaleQuestion.js';
+import { CONTROL_TAILSCALE, TAILSCALE_SETUP_MS } from '@volant/shared/routes/tailscaleRoutes';
 import { dirname, join, resolve } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
 import { spawnExec } from '@volant/core/exec';
@@ -27,7 +29,7 @@ import { githubLinkKinds } from '@volant/github/links';
 import { execFile, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { gitProblem, NPM_REGISTRY, databaseVersion, FIRST_VERSION, SCHEMA_VERSION, runUninstall, workingSessions, autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isGitProcess, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runGitProcess, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
+import { gitProblem, NPM_REGISTRY, databaseVersion, FIRST_VERSION, SCHEMA_VERSION, runUninstall, tailscaleCli, tailscaleIdentity, workingSessions, autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isGitProcess, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runGitProcess, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
 
 declare const __VOLANT_VERSION__: string | undefined;
 /** The build of the plugins included with this bundle (apps/server/carried.cjs); absent from the plain tsc build, which includes none. */
@@ -566,7 +568,7 @@ const SETUP_USAGE = `Usage: server.js setup [--no-autostart] [--no-open] [${STAR
 
 /**
  * What `npx volant-code` runs: installs this build folder's release, starts the server with the flags `start` takes, turns on autostart where none
- * was installed before, so a later run keeps the operator's choice, says which programs it found, and opens the web UI. Exit codes as `install`'s and `start`'s.
+ * was installed before, so a later run keeps the operator's choice, says which programs it found, offers on that first install to open the page to other devices, and opens the web UI. Exit codes as `install`'s and `start`'s.
  */
 async function setup(home: string, rest: readonly string[], bundle: string | undefined): Promise<number> {
   const passed = rest.filter((argument) => argument !== '--no-autostart' && argument !== '--no-open');
@@ -591,6 +593,25 @@ async function setup(home: string, rest: readonly string[], bundle: string | und
   }
 
   process.stdout.write(await programsFound());
+
+  if (first) {
+    await askTailscale({
+      notReady: async () => {
+        const identity = await tailscaleIdentity(spawnExec, tailscaleCli());
+
+        return 'error' in identity ? identity.error : null;
+      },
+      ask: terminalAsk(),
+      setUp: async () => {
+        const server = await findServer(home, REPORT_TIMEOUT_MS);
+        const reply = server === null ? null : await postToServer(server, CONTROL_TAILSCALE.path, {}, TAILSCALE_SETUP_MS);
+        const address = (reply?.body as { address?: unknown } | null | undefined)?.address;
+
+        return typeof address === 'string' ? { address } : { error: reply?.error ?? `${noServer(home)}.` };
+      },
+      write: (text) => process.stdout.write(text),
+    });
+  }
 
   // A Linux shell without a desktop session has no browser to open.
   if (!rest.includes('--no-open') && (process.platform !== 'linux' || process.env['DISPLAY'] || process.env['WAYLAND_DISPLAY'])) {
