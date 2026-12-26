@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { ARTIFACTS_ENV } from '@volant/domain/conversation/conversationRules';
 import { CREDENTIAL_VARIABLE } from '@volant/domain/reports/credential';
 import { executableDirOnPath } from '@volant/core/exec';
+import { defaultArtifactsFolder } from '@volant/core/folders/paths';
 import { hostPlatform } from '@volant/domain/git/pathCase';
 import { AGY_MODE, agyMode, SKIP_PERMISSIONS } from '../settings.js';
 import { FOLDER_VARIABLE, LAUNCH_VARIABLE, launchFiles } from '../hooks/script.js';
@@ -23,7 +24,7 @@ const REMOVED = /^(ELECTRON_.*|VSCODE_.*|NODE_OPTIONS|CLAUDECODE|CLAUDE_CODE_.*|
  * xterm, the program's folder first on PATH, the Volant Code folder and launch the hook script checks, the work item's artifact folder and the
  * launch's report credential.
  */
-export function agyEnvironment(base: NodeJS.ProcessEnv, program: string, volantFolder: string, launchId: string, artifacts: string | null, credential: string): Record<string, string> {
+export function agyEnvironment(base: NodeJS.ProcessEnv, program: string, volantFolder: string, launchId: string, artifacts: string, credential: string): Record<string, string> {
   const env: Record<string, string> = {};
 
   for (const [name, value] of Object.entries(base)) {
@@ -36,21 +37,22 @@ export function agyEnvironment(base: NodeJS.ProcessEnv, program: string, volantF
     TERM: 'xterm-256color',
     [FOLDER_VARIABLE]: volantFolder.replaceAll('\\', '/'),
     [LAUNCH_VARIABLE]: launchId,
-    ...(artifacts === null ? {} : { [ARTIFACTS_ENV]: artifacts }),
+    [ARTIFACTS_ENV]: artifacts,
     [CREDENTIAL_VARIABLE]: credential,
   };
 }
 
 /**
  * A launch's `--settings`, which apply to it alone and are never saved (AG16, AG22, AG23): the session's folder trusted, the alternate buffer the
- * screen readers read, and on Windows the one rule that lets its report command run without a prompt. The rule was measured only against Windows
+ * screen readers read, a rule that lets it read every work item's artifacts in the default folder (`agy` matches no pattern in such a rule, so a
+ * folder the operator set, which may hold other files, asks), and on Windows the one rule that lets its report command run without a prompt. The rule was measured only against Windows
  * PowerShell, the agent's shell there; a POSIX shell parses quotes differently (`\"` escapes a quote), so elsewhere each report asks in the Console.
  */
 export function launchSettings(cwd: string, nodePath: string, volantFolder: string, sessionId: string, platform: string | undefined = hostPlatform()): Record<string, unknown> {
   return {
     trustedWorkspaces: [cwd],
     altScreenMode: 'always',
-    ...(platform === 'win32' ? { permissions: { allow: [reportRule(nodePath, volantFolder, sessionId)] } } : {}),
+    permissions: { allow: [`read_file(${defaultArtifactsFolder(volantFolder)})`, ...(platform === 'win32' ? [reportRule(nodePath, volantFolder, sessionId)] : [])] },
   };
 }
 

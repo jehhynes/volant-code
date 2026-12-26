@@ -53,7 +53,7 @@ export const SESSIONS_FIELDS: readonly Field[] = [
     key: 'artifactsFolder',
     label: 'Artifact folder',
     type: 'text',
-    help: 'Where a session writes an artifact nobody gave a place, such as .wip/artifacts, each work item in w<ID> under it. Empty by default, for none.',
+    help: 'Where a session writes an artifact nobody gave a place, each work item in w<ID> under it, which every session may read. Empty for ~/.volant/artifacts. A relative folder, such as .wip/artifacts, is in the session’s working folder, so only sessions in the same worktree share it.',
     default: '',
   },
 ];

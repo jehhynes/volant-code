@@ -19,12 +19,12 @@ const STREAM = ['-p', '--input-format', 'stream-json', '--output-format', 'strea
  * without the terminal-only sections (`PANEL_PROMPT`'s Focus view and `LINK_PROMPT`), which describe a terminal this leg does not have. Its
  * settings leave out Focus view too (`codeModeSettings`), so Claude Code adds no "Focus mode" section.
  */
-export function structuredPrompt(contract: string, artifacts: string | null): string {
+export function structuredPrompt(contract: string, artifacts: string): string {
   return `${contract}\n\n${conversationRules(artifacts)}`;
 }
 
 /** A structured start under a known session ID; it waits for its first message on stdin. */
-export function structuredStartArgs(action: Pick<StartAction, 'kind' | 'permissionMode' | 'name' | 'model' | 'contract'> & { effort?: string | null; artifacts?: string | null }, nativeSessionId: string, codeMode: boolean): string[] {
+export function structuredStartArgs(action: Pick<StartAction, 'kind' | 'permissionMode' | 'name' | 'model' | 'contract'> & { effort?: string | null; artifacts: string }, nativeSessionId: string, codeMode: boolean): string[] {
   return [
     ...STREAM,
     ...childArgs(action.kind),
@@ -36,9 +36,9 @@ export function structuredStartArgs(action: Pick<StartAction, 'kind' | 'permissi
     ...(action.model === null ? [] : ['--model', action.model]),
     ...effortArgs(action.effort),
     '--append-system-prompt',
-    structuredPrompt(action.contract, action.artifacts ?? null),
+    structuredPrompt(action.contract, action.artifacts),
     '--settings',
-    codeModeSettings(codeMode, false),
+    codeModeSettings(codeMode, false, null, action.artifacts),
   ];
 }
 
@@ -47,6 +47,6 @@ export function structuredStartArgs(action: Pick<StartAction, 'kind' | 'permissi
  * (docs/research/claude-code.md M205); as a terminal resume, it passes the model (`resumeModel`) and
  * effort the session recorded, since a switch does not survive `--resume`.
  */
-export function structuredResumeArgs(kind: SessionKind, nativeSessionId: string, permissionMode: PermissionMode, contract: string, artifacts: string | null, codeMode: boolean, effort: string | null = null, model: string | null = null): string[] {
-  return [...STREAM, ...childArgs(kind), '--resume', nativeSessionId, '--permission-mode', permissionMode, ...(model === null ? [] : ['--model', model]), ...effortArgs(effort), '--append-system-prompt', structuredPrompt(contract, artifacts), '--settings', codeModeSettings(codeMode, false)];
+export function structuredResumeArgs(kind: SessionKind, nativeSessionId: string, permissionMode: PermissionMode, contract: string, artifacts: string, codeMode: boolean, effort: string | null = null, model: string | null = null): string[] {
+  return [...STREAM, ...childArgs(kind), '--resume', nativeSessionId, '--permission-mode', permissionMode, ...(model === null ? [] : ['--model', model]), ...effortArgs(effort), '--append-system-prompt', structuredPrompt(contract, artifacts), '--settings', codeModeSettings(codeMode, false, null, artifacts)];
 }

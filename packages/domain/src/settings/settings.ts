@@ -19,7 +19,7 @@ export interface SessionSettings {
   concurrency: number;
   /** The Node.js that Volant Code's hooks and session reports run; a bare name is looked up on the running agent's PATH. */
   nodePath: string;
-  /** Where a session writes an artifact nobody gave a place (`artifactsDir`); empty for none. */
+  /** Where a session writes an artifact nobody gave a place (`artifactsDir`); empty for `artifacts` in the Volant Code folder. */
   artifactsFolder: string;
   /**
    * This environment's auto-start: off, work that would queue without the operator's action, from triage or a schedule, waits in Not started

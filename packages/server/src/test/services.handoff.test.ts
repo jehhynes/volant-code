@@ -74,7 +74,7 @@ async function handoffWorld() {
       ],
       // Started as the server starts it, the handoff's model ID pinned.
       start: (workItemId, prompt, harness, model, made, carried, { mode, ...levels }) => h.services.flow.startItemSession(workItemId, prompt, harness, { id: model }, made, carried, mode, levels),
-      artifactsDir: () => null,
+      artifactsDir: (at, id) => join(at, 'notes', `w${id}`),
       conversationRevision: (sessionId) => h.store.conversations.conversationRevision(sessionId),
       now: () => T0,
     }),
@@ -132,8 +132,8 @@ describe('a handoff to another harness', () => {
     expect(started).toMatchObject({ harness: 'codex', kind: 'task' });
     expect((reply.body as { sessionId: string }).sessionId).toBe(started!.id);
 
-    // The file is in the session's handoff folder, with no artifact folder set, and the new session's first message names it.
-    const artifacts = join(folder, '.wip', 'handoffs', 'w1');
+    // The file is in the work item's artifact folder, and the new session's first message names it.
+    const artifacts = join(folder, 'notes', 'w1');
     const [file] = readdirSync(artifacts).filter((name) => !name.startsWith('.'));
     const path = join(artifacts, file!);
     const text = readFileSync(path, 'utf8');

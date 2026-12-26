@@ -698,9 +698,8 @@ describe('Services', () => {
     const { services } = setup(config(), () => T0, undefined, new FakeCodex(), {}, { harnesses: [codex!, eager] });
     const { view } = services.harnesses.get('codex')!.instructions;
 
-    // No artifact folder is set by default: the rules give no place to write an artifact.
-    expect(rules).not.toContain('Write it where');
-    expect(rules).not.toContain('CLAUDE_ARTIFACTS_DIR');
+    // No artifact folder is set by default: the rules name the one in the Volant Code folder.
+    expect(rules).toMatch(/in this session's artifact folder, `[^`]*[\\/]\.volant[\\/]artifacts[\\/]w1`/);
     expect(rules).toContain(view);
   });
 

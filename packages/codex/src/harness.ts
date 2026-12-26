@@ -174,7 +174,7 @@ export interface CodexOptions {
  * What a Codex thread starts with as its instructions: the session's report contract, then the conversation rules with Codex's lines, for the
  * artifact folder `artifacts`.
  */
-function codexStartInstructions(action: Pick<StartAction, 'contract'>, artifacts: string | null): string {
+function codexStartInstructions(action: Pick<StartAction, 'contract'>, artifacts: string): string {
   return `${action.contract}\n\n${conversationRules(artifacts, CODEX_INSTRUCTIONS)}`;
 }
 

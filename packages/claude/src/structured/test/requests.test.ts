@@ -20,6 +20,8 @@ function recordedAnswer(name: string, id: string): unknown {
   return recorded(name).find((one) => one.dir === 'out' && one.e['type'] === 'control_response' && (one.e['response'] as Record<string, unknown>)['request_id'] === id)!.e;
 }
 
+const ARTIFACTS = 'C:/work/repo/.volant/artifacts/w7';
+
 describe('requests as cards (§8)', () => {
   it('asks AskUserQuestion as questions and answers with the choice under its question text, as the recorded run did', () => {
     const asked = request('permission', 'AskUserQuestion');
@@ -214,7 +216,7 @@ describe("Deny with the operator's reason (§16 q7)", () => {
 
 describe('structured arguments (§4)', () => {
   const settings = (args: string[]) => JSON.parse(args[args.indexOf('--settings') + 1]!) as { env?: Record<string, string> } & Record<string, unknown>;
-  const action = { kind: 'task' as const, permissionMode: 'acceptEdits', name: 'Task 7', model: 'haiku', contract: 'Report to Volant Code.', cwd: 'C:/work/repo', workItemId: 7 };
+  const action = { kind: 'task' as const, permissionMode: 'acceptEdits', name: 'Task 7', model: 'haiku', contract: 'Report to Volant Code.', cwd: 'C:/work/repo', workItemId: 7, artifacts: ARTIFACTS };
 
   it('starts with stream-json on both pipes and the stdio permission prompt tool, Code Mode in the settings env block, and no terminal-only prompt', () => {
     const args = structuredStartArgs(action, 'native-1', true);
@@ -222,9 +224,9 @@ describe('structured arguments (§4)', () => {
     expect(args.slice(0, 11)).toEqual(['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio', '--session-id']);
     expect(args).toEqual(expect.arrayContaining(['--permission-mode', 'acceptEdits', '-n', 'Task 7', '--model', 'haiku']));
     // Without Focus view, Claude Code adds no "Focus mode" section, which says only the final message is seen.
-    expect(Object.keys(settings(args))).toEqual(['env']);
+    expect(settings(args)).toEqual({ env: expect.any(Object), permissions: { allow: ['Read(//c/work/repo/.volant/artifacts/w*/**)', 'Edit(//c/work/repo/.volant/artifacts/w7/**)'] } });
     expect(settings(args).env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE).toBe('1');
-    expect(settings(structuredStartArgs(action, 'native-1', false))).toEqual({});
+    expect(settings(structuredStartArgs(action, 'native-1', false))).not.toHaveProperty('env');
 
     const prompt = args[args.indexOf('--append-system-prompt') + 1]!;
 
@@ -236,35 +238,37 @@ describe('structured arguments (§4)', () => {
   });
 
   it('resumes with the stdio permission prompt tool, Code Mode, the contract and the rules as a start has them, and no model', () => {
-    const args = structuredResumeArgs('task', 'native-1', 'auto', 'Report to Volant Code.', 'C:/work/repo/.volant/artifacts/7', true);
+    const args = structuredResumeArgs('task', 'native-1', 'auto', 'Report to Volant Code.', ARTIFACTS, true);
 
-    expect(Object.keys(settings(args))).toEqual(['env']);
+    expect(settings(args)).toEqual({ env: expect.any(Object), permissions: { allow: ['Read(//c/work/repo/.volant/artifacts/w*/**)', 'Edit(//c/work/repo/.volant/artifacts/w7/**)'] } });
     expect(settings(args).env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE).toBe('1');
-    expect(settings(structuredResumeArgs('task', 'native-1', 'auto', 'C', null, false))).toEqual({});
+    expect(settings(structuredResumeArgs('task', 'native-1', 'auto', 'C', ARTIFACTS, false))).not.toHaveProperty('env');
 
     expect(args).toEqual(expect.arrayContaining(['--permission-prompt-tool', 'stdio', '--resume', 'native-1']));
-    expect(args[args.indexOf('--append-system-prompt') + 1]).toBe(structuredStartArgs({ ...action, artifacts: 'C:/work/repo/.volant/artifacts/7' }, 'native-1', true).at(-3));
+    // A folder's name is no pattern.
+    expect(settings(structuredStartArgs({ ...action, artifacts: '/work/[a]*/w7' }, 'native-1', false))['permissions']).toEqual({ allow: ['Read(//work/\\[a\\]\\*/w*/**)', 'Edit(//work/\\[a\\]\\*/w7/**)'] });
+    expect(args[args.indexOf('--append-system-prompt') + 1]).toBe(structuredStartArgs(action, 'native-1', true).at(-3));
     expect(args).not.toContain('--disallowedTools');
     expect(args).not.toContain('--model');
     expect(args).not.toContain('--effort');
     expect(JSON.parse(args.at(-1)!).env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE).toBe('1');
-    expect(structuredResumeArgs('task', 'native-1', 'auto', 'C', null, true, 'high')).toEqual(expect.arrayContaining(['--effort', 'high']));
-    expect(structuredResumeArgs('task', 'native-1', 'auto', 'C', null, true, 'high', 'claude-sonnet-5-5')).toEqual(expect.arrayContaining(['--model', 'claude-sonnet-5-5']));
-    expect(structuredResumeArgs('task', 'native-1', 'auto', 'C', null, true, 'high')).not.toContain('--model');
-    expect(structuredStartArgs({ kind: 'task', permissionMode: 'auto', name: '', model: 'opus', effort: 'max', contract: 'C' }, 'native-1', true)).toEqual(expect.arrayContaining(['--model', 'opus', '--effort', 'max']));
+    expect(structuredResumeArgs('task', 'native-1', 'auto', 'C', ARTIFACTS, true, 'high')).toEqual(expect.arrayContaining(['--effort', 'high']));
+    expect(structuredResumeArgs('task', 'native-1', 'auto', 'C', ARTIFACTS, true, 'high', 'claude-sonnet-5-5')).toEqual(expect.arrayContaining(['--model', 'claude-sonnet-5-5']));
+    expect(structuredResumeArgs('task', 'native-1', 'auto', 'C', ARTIFACTS, true, 'high')).not.toContain('--model');
+    expect(structuredStartArgs({ kind: 'task', permissionMode: 'auto', name: '', model: 'opus', effort: 'max', contract: 'C', artifacts: ARTIFACTS }, 'native-1', true)).toEqual(expect.arrayContaining(['--model', 'opus', '--effort', 'max']));
   });
 });
 
 describe("a structured child's arguments", () => {
   it('turn off AskUserQuestion at its start and resume, since a child asks its parent in its reply', () => {
-    const child = { kind: 'child' as const, permissionMode: 'auto', name: 'Asker', model: null, contract: 'C' };
+    const child = { kind: 'child' as const, permissionMode: 'auto', name: 'Asker', model: null, contract: 'C', artifacts: ARTIFACTS };
     const off = ['--disallowedTools', 'AskUserQuestion'];
     const has = (args: string[]) => args.some((arg, index) => arg === off[0] && args[index + 1] === off[1]);
 
     expect(has(structuredStartArgs(child, 'native-1', true))).toBe(true);
-    expect(has(structuredResumeArgs('child', 'native-1', 'auto', 'C', null, true))).toBe(true);
+    expect(has(structuredResumeArgs('child', 'native-1', 'auto', 'C', ARTIFACTS, true))).toBe(true);
     expect(has(structuredStartArgs({ ...child, kind: 'task' }, 'native-1', true))).toBe(false);
-    expect(has(structuredResumeArgs('task', 'native-1', 'auto', 'C', null, true))).toBe(false);
+    expect(has(structuredResumeArgs('task', 'native-1', 'auto', 'C', ARTIFACTS, true))).toBe(false);
   });
 });
 

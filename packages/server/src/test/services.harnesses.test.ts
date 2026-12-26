@@ -38,6 +38,9 @@ import { questionIndex } from '../conversation/questions.js';
 import { useServicesHome, T0, home, playbook, writeMarker, PLAYBOOKS, config, ok, fail, issue, deferred, FakeCodex, setup, resume, resumedElsewhere, fakeRunner, readMarkersOf } from './servicesFixtures.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { LINK_KINDS } from './linkKinds.js';
+
+/** A Codex thread's artifact folder, in the test's own home. */
+const codexArtifacts = (_cwd: string, workItemId: number) => join(home, '.volant', 'artifacts', `w${workItemId}`);
 import { ChildResults } from '../conversation/childResults.js';
 import { RESULT_SETTLE_MS } from '@volant/domain/conversation/childResults';
 import { WORK_ACTIONS } from './workActions.js';
@@ -367,7 +370,7 @@ describe('Codex sessions with a release pending', () => {
         void (method === 'initialize' ? Promise.resolve({}) : answer(method)).then((result) => receive({ id: message['id'], result: result as Json }));
       },
     }) });
-    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: () => {}, now: () => T0 });
+    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), canRevive: () => true, created: () => {}, instructions: () => 'contract', artifactsDir: codexArtifacts, state: () => {}, now: () => T0 });
     const h = setup(config({ harness: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     vi.spyOn(CodexTerminals.prototype, 'end').mockResolvedValue();
@@ -428,7 +431,7 @@ describe('a Codex thread at its usage limit', () => {
         },
       };
     } });
-    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail, limit) => { services!.flow.send({ type: 'state-observed', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }); }, now: () => now });
+    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', artifactsDir: codexArtifacts, state: (sessionId, state, detail, limit) => { services!.flow.send({ type: 'state-observed', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }); }, now: () => now });
     const h = setup(config({ harness: 'codex' }), () => now, { codexAppServer });
     store = h.store;
     services = h.services;
@@ -508,7 +511,7 @@ describe('Codex turn ends during a failed restart onto a new build', () => {
       };
     } });
     // The services's own Codex runner sends each thread state as a marker, as this one does.
-    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail) => { services!.flow.send({ type: 'state-observed', sessionId, state, detail }); }, now: () => T0 });
+    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', artifactsDir: codexArtifacts, state: (sessionId, state, detail) => { services!.flow.send({ type: 'state-observed', sessionId, state, detail }); }, now: () => T0 });
     const h = setup(config({ harness: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     services = h.services;
@@ -1167,7 +1170,7 @@ describe('a Codex child whose turn starts while the roster reads it', () => {
         },
       };
     } });
-    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail) => { services!.flow.send({ type: 'state-observed', sessionId, state, detail }); }, now: () => clock });
+    const codexAppServer = new AppServerRunner({ appServer, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', artifactsDir: codexArtifacts, state: (sessionId, state, detail) => { services!.flow.send({ type: 'state-observed', sessionId, state, detail }); }, now: () => clock });
     const h = setup(config({ harness: 'codex' }), () => clock, { codexAppServer });
     store = h.store;
     services = h.services;

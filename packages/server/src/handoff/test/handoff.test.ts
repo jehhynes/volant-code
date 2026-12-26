@@ -45,7 +45,7 @@ function handoffs(sessions: Session[], read: Record<string, CarriedEntry[] | { e
     harnesses: { get: (id) => kinds.get(id) },
     installed: async () => [...kinds].map(([id, kind]) => ({ id, kind, configured: '', choices: [], list: listOf(`${id}-1`), defaults: { harness: id } })),
     start: async () => ({ refused: 'not started in this test' }),
-    artifactsDir: () => null,
+    artifactsDir: (at, id) => join(at, 'notes', `w${id}`),
     conversationRevision: () => '0',
     now: () => T0,
     ...extra,
@@ -114,17 +114,12 @@ describe('Handoffs', () => {
     expect(await shown(twice).then((revision) => twice.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ sessionId: 'n1' });
     expect(await shown(twice).then((revision) => twice.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ sessionId: 'n2' });
 
-    // With no artifact folder set, a folder of the session's own, whose .gitignore ignores it.
-    const folder = join(cwd, '.wip', 'handoffs', 'w4');
+    // The work item's artifact folder, whose .gitignore ignores it.
+    const folder = join(cwd, 'notes', 'w4');
 
     expect(readdirSync(folder).sort()).toEqual(['.gitignore', 'handoff-2026-12-11-1000-2.md', 'handoff-2026-12-11-1000.md']);
     expect(readFileSync(join(folder, '.gitignore'), 'utf8')).toBe('*\n');
-    // With one set, the work item's artifact folder.
-    const kept = handoffs(sessions, said, 1_000, { start, artifactsDir: (at, id) => join(at, 'notes', `w${id}`) });
-
-    expect(await shown(kept).then((revision) => kept.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ sessionId: 'n3' });
-    expect(readdirSync(join(cwd, 'notes', 'w4')).filter((name) => name.startsWith('handoff-'))).toHaveLength(1);
-    expect(prompts.map((prompt) => /First read (.+?\.md):/.exec(prompt)![1])).toEqual([join(folder, 'handoff-2026-12-11-1000.md'), join(folder, 'handoff-2026-12-11-1000-2.md'), join(cwd, 'notes', 'w4', 'handoff-2026-12-11-1000.md')]);
+    expect(prompts.map((prompt) => /First read (.+?\.md):/.exec(prompt)![1])).toEqual([join(folder, 'handoff-2026-12-11-1000.md'), join(folder, 'handoff-2026-12-11-1000-2.md')]);
     expect(readFileSync(join(folder, 'handoff-2026-12-11-1000.md'), 'utf8')).toContain('Hi');
 
     // Another page starts a session while the transcript is read: nothing is stopped or started.
@@ -134,13 +129,13 @@ describe('Handoffs', () => {
       harnesses: { get: () => ({ label: 'Acme', exportConversation: async () => (growing.push({ ...session('s2', 'acme', 'a2'), cwd }), said.a1), contextWindow: async () => 1_000 }) as unknown as HarnessKind },
       installed: async () => [{ id: 'beta', kind: { label: 'Beta', contextWindow: async () => 1_000 } as unknown as HarnessKind, configured: '', choices: [], list: listOf('beta-1'), defaults: { harness: 'beta' } }],
       start,
-        artifactsDir: () => null,
+      artifactsDir: (at, id) => join(at, 'notes', `w${id}`),
       conversationRevision: () => '0',
       now: () => T0,
     });
 
     expect(await shown(changing).then((revision) => changing.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ refused: CHANGED });
-    expect(prompts).toHaveLength(3);
+    expect(prompts).toHaveLength(2);
   });
 
   it('refuses a handoff whose work item changed since its preview, or with a turn running, and names the sessions it stops', async () => {
@@ -214,7 +209,7 @@ describe('Handoffs', () => {
     cleanup.push(cwd);
 
     const from = (harness: string) =>
-      new Handoffs({ sessionsFor: () => [{ ...session('s1', harness, 'n'), cwd }], harnesses: kinds, installed, start: async (_id, _prompt, to, model) => (started.push(`${to} ${model}`), { sessionId: 'n1' }), artifactsDir: () => null, conversationRevision: () => '0', now: () => T0 });
+      new Handoffs({ sessionsFor: () => [{ ...session('s1', harness, 'n'), cwd }], harnesses: kinds, installed, start: async (_id, _prompt, to, model) => (started.push(`${to} ${model}`), { sessionId: 'n1' }), artifactsDir: (at, id) => join(at, 'notes', `w${id}`), conversationRevision: () => '0', now: () => T0 });
     const offered = async (harness: string) => ((await from(harness).preview(4)) as HandoffPreview).targets.map((one) => one.id);
     // The chip's rows: each harness's shown models, never an alias.
     const claude = ['claude claude-opus-5-5', 'claude claude-sonnet-5-5', 'claude claude-mythos-1'];

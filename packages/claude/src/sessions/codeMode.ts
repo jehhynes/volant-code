@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
+import { isAbsolute, join, posix } from 'node:path';
 import { ARTIFACTS_ENV } from '@volant/domain/conversation/conversationRules';
 import { executableDirOnPath, executableFile } from '@volant/core/exec';
 import type { CredentialPort, LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, Launch } from '@volant/domain/contract/harness';
@@ -58,7 +58,7 @@ const REMOVED =
 
 /**
  * The environment of a Code Mode session's process, from the server's: Code Mode on, the direct API, the launch, the work item's artifact folder
- * (`CLAUDE_ARTIFACTS_DIR`) when the operator set one, `TERM` for the holder's xterm, and an absolute `harnesses.claude.path`'s folder first on PATH. `CLAUDE_CONFIG_DIR`
+ * (`CLAUDE_ARTIFACTS_DIR`), null outside a session, `TERM` for the holder's xterm, and an absolute `harnesses.claude.path`'s folder first on PATH. `CLAUDE_CONFIG_DIR`
  * passes through. A held session without Code Mode (`codeMode` false) gets neither Code Mode nor the direct API and keeps the credential
  * variables, so it runs as the operator's own `claude` does.
  */
@@ -108,7 +108,7 @@ Start each relative file link target with "./", as in [filename.ts:42](./src/fil
  * Code's link section and the conversation rules. A compaction keeps the system prompt, so nothing gives them again; a resume keeps the sections
  * its start recorded, not these (docs/research/claude-code.md M205).
  */
-export function codeModePrompt(contract: string, artifacts: string | null): string {
+export function codeModePrompt(contract: string, artifacts: string): string {
   return `${contract}\n\n${PANEL_PROMPT}\n\n${LINK_PROMPT}\n\n${conversationRules(artifacts)}`;
 }
 
@@ -128,11 +128,23 @@ export const NO_ASK_TOOL = ['--disallowedTools', 'AskUserQuestion'];
  * keeps the operator's API settings, gateway and credentials included. Code Mode's variable goes in the env block too: `claude -p` turns Code
  * Mode on only from there, and a Code Mode session resumed without it leaves Code Mode for good (research M, Claude Code 2.1.345), so every leg
  * of either mode passes it. A terminal leg adds `hooks`, its own tool hook entries (`toolHookSettings`), which run beside the global ones.
+ * `artifacts`, a session's artifact folder, lets it write there and read every work item's beside it without a prompt (`artifactRules`).
  */
-export function codeModeSettings(codeMode = true, terminal = true, hooks: ToolHooks | null = null): string {
-  const view = { ...(terminal ? { viewMode: 'focus', tui: 'default' } : {}), ...(hooks === null ? {} : { hooks }) };
+export function codeModeSettings(codeMode = true, terminal = true, hooks: ToolHooks | null = null, artifacts: string | null = null): string {
+  const view = { ...(artifacts === null ? {} : { permissions: { allow: artifactRules(artifacts) } }), ...(terminal ? { viewMode: 'focus', tui: 'default' } : {}), ...(hooks === null ? {} : { hooks }) };
 
   return JSON.stringify(codeMode ? { env: { ANTHROPIC_BASE_URL: DIRECT_API, ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_CUSTOM_HEADERS: '', [CODE_MODE_VARIABLE]: '1' }, ...view } : view);
+}
+
+/**
+ * Claude's rules that let a session read each `w<ID>` folder beside its artifact folder `dir`, and nothing else there, and write in its own. An
+ * absolute path starts with `//` in a rule, `C:\\a` is `//c/a`, and a pattern's characters in a folder's name are escaped. Not `--add-dir`, which
+ * makes a terminal start ask whether to trust the folder.
+ */
+function artifactRules(dir: string): string[] {
+  const own = dir.replaceAll('\\', '/').replace(/^([A-Za-z]):/, (_match, drive: string) => `/${drive.toLowerCase()}`).replace(/[*?[\]]/g, '\\$&');
+
+  return [`Read(/${posix.dirname(own)}/w*/**)`, `Edit(/${own}/**)`];
 }
 
 /** A terminal leg's own tool hook entries for its `--settings` (`toolHookSettings`). */
@@ -144,7 +156,7 @@ export type ToolHooks = ReturnType<typeof toolHookSettings>;
  * own API settings. `hooks`: its tool hook entries.
  */
 export function codeModeStartArgs(
-  action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract' | 'prompt'> & { effort?: string | null; artifacts?: string | null },
+  action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract' | 'prompt'> & { effort?: string | null; artifacts: string },
   nativeSessionId: string,
   codeMode = true,
   hooks: ToolHooks | null = null,
@@ -158,10 +170,10 @@ export function codeModeStartArgs(
     ...(action.model === null ? [] : ['--model', action.model]),
     ...effortArgs(action.effort),
     '--append-system-prompt',
-    codeModePrompt(action.contract, action.artifacts ?? null),
+    codeModePrompt(action.contract, action.artifacts),
     ...NO_ASK_TOOL,
     '--settings',
-    codeModeSettings(codeMode, true, hooks),
+    codeModeSettings(codeMode, true, hooks, action.artifacts),
     ...(action.prompt === '' ? [] : [action.prompt]),
   ];
 }
@@ -186,7 +198,7 @@ export function resumeModel(session: Pick<Session, 'launched'>): string | null {
  * (docs/research/claude-code.md M205). It passes the model and effort the session recorded
  * (`resumeModel`), which Claude takes from each process's flags. `codeMode` false resumes one that ran without Code Mode.
  */
-export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, contract: string, artifacts: string | null, codeMode = true, effort: string | null = null, model: string | null = null, hooks: ToolHooks | null = null): string[] {
+export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, contract: string, artifacts: string, codeMode = true, effort: string | null = null, model: string | null = null, hooks: ToolHooks | null = null): string[] {
   return [
     '--resume',
     nativeSessionId,
@@ -198,7 +210,7 @@ export function codeModeResumeArgs(nativeSessionId: string, permissionMode: Perm
     codeModePrompt(contract, artifacts),
     ...NO_ASK_TOOL,
     '--settings',
-    codeModeSettings(codeMode, true, hooks),
+    codeModeSettings(codeMode, true, hooks, artifacts),
   ];
 }
 
@@ -306,8 +318,8 @@ export interface CodeModeRunnerDeps {
   transcriptExists?(cwd: string, nativeSessionId: string): boolean;
   /** Makes a work item's artifact folder before its session starts; `makeArtifactsDir` by default. */
   makeArtifactsDir?(dir: string): void;
-  /** A work item's artifact folder for a session in `cwd` (`sessions.artifactsFolder`); none when left out or when the setting is empty. */
-  artifactsDir?(cwd: string, workItemId: number): string | null;
+  /** A work item's artifact folder for a session in `cwd` (`sessions.artifactsFolder`). */
+  artifactsDir(cwd: string, workItemId: number): string;
   /** The work item's key, `<source> <source key>`, which the holder lists with the session (`TerminalOwner`); none when left out. */
   workItemKey?(workItemId: number): string | null;
   /** Issues each spawn's report credential. */
@@ -447,9 +459,9 @@ export class CodeModeRunner implements SessionRunner {
     return this.deps.nodePath === undefined ? null : toolHookSettings(this.deps.nodePath(), scriptPaths(this.deps.volantFolder).hookPath);
   }
 
-  /** A work item's artifact folder for a session in `cwd`; null with none set. */
-  artifactsDir(cwd: string, workItemId: number): string | null {
-    return this.deps.artifactsDir?.(cwd, workItemId) ?? null;
+  /** A work item's artifact folder for a session in `cwd`. */
+  artifactsDir(cwd: string, workItemId: number): string {
+    return this.deps.artifactsDir(cwd, workItemId);
   }
 
   owner(session: string, workItemId: number, nativeSessionId: string): TerminalOwner {
@@ -461,7 +473,7 @@ export class CodeModeRunner implements SessionRunner {
    * pseudo-terminal, or with `io` `'pipe'` as a structured leg that reads and writes JSON lines. `mayRun`: the spawn failed without the holder
    * refusing it, as when its answer was lost, so the process may run.
    */
-  async spawn(owner: TerminalOwner, label: string, args: string[], cwd: string, { launchId, expected }: { launchId: string; expected: string | null }, artifacts: string | null, codeMode = true, io: 'pty' | 'pipe' = 'pty'): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true; missing?: true }> {
+  async spawn(owner: TerminalOwner, label: string, args: string[], cwd: string, { launchId, expected }: { launchId: string; expected: string | null }, artifacts: string, codeMode = true, io: 'pty' | 'pipe' = 'pty'): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true; missing?: true }> {
     const found = await this.deps.holder(true);
 
     if (!('holder' in found)) {
@@ -481,9 +493,7 @@ export class CodeModeRunner implements SessionRunner {
       return { error: CLAUDE_NOT_FOUND, missing: true };
     }
 
-    if (artifacts !== null) {
-      (this.deps.makeArtifactsDir ?? makeArtifactsDir)(artifacts);
-    }
+    (this.deps.makeArtifactsDir ?? makeArtifactsDir)(artifacts);
 
     // A terminal launch's permission and tools logs exist before its first hook, which only appends to one that does; a launch without a
     // permission log keeps the marker's state rule, and one without a tools log shows no running calls.

@@ -34,6 +34,7 @@ function deps(source = 'github', folders: string[] = [], artifactsFolder = '.wip
       ticket: (id) => (id === 1 ? ({ id: 1, source } as never) : null),
     },
     settings: () => settings,
+    volantFolder: '/home/ada/.volant',
     now: () => 1,
   };
 }
@@ -64,7 +65,7 @@ describe('explorerFolders', gitTimeout, () => {
 
     explorer.learned.set(realpathSync.native(made.root), ['tmp/learned']);
     expect(await explorerFolders(explorer, scopeOf(made.root))).toEqual([...DEFAULT_EXPLORER_FOLDERS, '.wip/artifacts/w7', 'out/reports', 'tmp/learned']);
-    // With none set, as by default, no artifact folder.
+    // With none set, as by default, the artifact folder is outside the worktree.
     expect(await explorerFolders(deps('github', ['out/reports'], ''), scopeOf(made.root))).toEqual([...DEFAULT_EXPLORER_FOLDERS, 'out/reports']);
   });
 

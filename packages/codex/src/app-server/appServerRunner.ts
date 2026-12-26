@@ -19,13 +19,9 @@ import { STANDARD_SPEED } from '@volant/shared/models';
 
 /**
  * A thread's config for its artifact folder `dir`, made with a `.gitignore` that ignores everything in it: its shell's `CLAUDE_ARTIFACTS_DIR`,
- * and, in a writable sandbox, the folder among its writable roots, so one outside the working folder takes writes too. Nothing without one.
+ * and, in a writable sandbox, the folder among its writable roots, so one outside the working folder takes writes too.
  */
-function artifactsConfig(dir: string | null, permissions: Json): Json {
-  if (dir === null) {
-    return {};
-  }
-
+function artifactsConfig(dir: string, permissions: Json): Json {
   try {
     mkdirSync(dir, { recursive: true });
     writeFileSync(`${dir}/.gitignore`, '*\n', { flag: 'wx' });
@@ -58,8 +54,8 @@ export interface AppServerRunnerDeps {
   log?(line: string): void;
   created(id: string, threadId: string): void;
   instructions(action: StartAction): string;
-  /** A work item's artifact folder for a thread in `cwd` (`sessions.artifactsFolder`); none when left out or when the setting is empty. */
-  artifactsDir?(cwd: string, workItemId: number): string | null;
+  /** A work item's artifact folder for a thread in `cwd` (`sessions.artifactsFolder`). */
+  artifactsDir(cwd: string, workItemId: number): string;
   /** `limit`: the usage or rate limit a failed turn stopped at. */
   state(id: string, state: LiveState, detail: string | null, limit?: LimitReading): void;
   /** A reset time for a limit read earlier, from a rate-limit update that came after the failed turn. */
@@ -222,7 +218,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     try {
       const credential = action.launchId === undefined ? undefined : this.#issue(action.sessionId, action.launchId, action.launchId);
       if (credential === null) return { error: 'The session changed while it started; try again.' };
-      const dir = this.deps.artifactsDir?.(action.cwd, action.workItemId) ?? null;
+      const dir = this.deps.artifactsDir(action.cwd, action.workItemId);
       const permissions = permissionOptions(action.permissionMode);
       const instructions = this.deps.instructions(action);
 
@@ -340,8 +336,8 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   async setPermissionMode(session: Session, mode: string, check?: () => string | null): Promise<void> {
     if (session.nativeSessionId === null || !isCodexPermissionMode(mode)) throw new Error('Codex cannot use this permission mode.');
     const { approvalPolicy, approvalsReviewer } = permissionOptions(mode);
-    const artifacts = this.deps.artifactsDir?.(session.cwd, session.workItemId) ?? null;
-    const sandboxPolicy = mode === 'bypassPermissions' ? { type: 'dangerFullAccess' } : { type: 'workspaceWrite', networkAccess: networkAccess(mode), writableRoots: artifacts === null ? [] : [artifacts] };
+    const artifacts = this.deps.artifactsDir(session.cwd, session.workItemId);
+    const sandboxPolicy = mode === 'bypassPermissions' ? { type: 'dangerFullAccess' } : { type: 'workspaceWrite', networkAccess: networkAccess(mode), writableRoots: [artifacts] };
     const id = session.nativeSessionId;
     this.#permissionUpdates.set(id, mode);
     try {
@@ -411,7 +407,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     const permissions = permissionOptions(options.permissionMode);
     return {
       cwd: session.cwd, ...permissions,
-      config: { ...object(permissions['config']), ...artifactsConfig(this.deps.artifactsDir?.(session.cwd, session.workItemId) ?? null, permissions), ...credentialConfig(credential) },
+      config: { ...object(permissions['config']), ...artifactsConfig(this.deps.artifactsDir(session.cwd, session.workItemId), permissions), ...credentialConfig(credential) },
     };
   }
 

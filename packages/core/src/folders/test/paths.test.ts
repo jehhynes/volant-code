@@ -1,6 +1,6 @@
 import { join, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { serverBundlePath, serverLogPath, serverRecordPath, resolveConfigDir, volantFolderOf } from '../paths.js';
+import { artifactsDir, serverBundlePath, serverLogPath, serverRecordPath, resolveConfigDir, volantFolderOf } from '../paths.js';
 
 describe('paths', () => {
   it('puts every server file in the Volant Code folder under the given home folder', () => {
@@ -10,6 +10,16 @@ describe('paths', () => {
     expect(serverRecordPath(home)).toBe(join(home, '.volant', 'server.json'));
     expect(serverLogPath(home)).toBe(join(home, '.volant', 'server.log'));
     expect(serverBundlePath(home)).toBe(join(home, '.volant', 'server.js'));
+  });
+
+  it("puts a work item's artifacts in the Volant Code folder, or in the folder the operator set, a relative one in the session's folder", () => {
+    const volant = resolve('/home/ada/.volant');
+    const cwd = resolve('/work/app');
+
+    expect(artifactsDir(cwd, 7, '', volant)).toBe(join(volant, 'artifacts', 'w7'));
+    expect(artifactsDir(cwd, 7, '  ', volant)).toBe(join(volant, 'artifacts', 'w7'));
+    expect(artifactsDir(cwd, 7, '.wip/artifacts', volant)).toBe(join(cwd, '.wip', 'artifacts', 'w7'));
+    expect(artifactsDir(cwd, 7, resolve('/data/artifacts'), volant)).toBe(join(resolve('/data/artifacts'), 'w7'));
   });
 
   it('resolves the configDir setting: empty is the Volant Code folder, ~ is the osHome, and a relative path is refused', () => {

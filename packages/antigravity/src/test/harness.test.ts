@@ -100,7 +100,7 @@ describe('Antigravity as a harness', () => {
       values: () => ({}),
       launch: () => ({ file: 'agy', args: [], program: 'agy' }),
       nodePath: () => 'node',
-      artifactsDir: () => null,
+      artifactsDir: () => join(folder, 'artifacts', 'w1'),
       running: () => true,
       idleMs: 1000,
       sessions: {

@@ -2,7 +2,6 @@
 // harness and model it may continue on, and continues it: writes the file, then stops the session and starts the new one through the flow.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { handoffsDir } from '@volant/core/folders/paths';
 import { carriedCount, fitText, fits, handoffFile, handoffPrompt, readBudget, tokensOf } from '@volant/domain/conversation/handoff';
 import type { CarriedSession, HandoffFile } from '@volant/domain/conversation/handoff';
 import type { HarnessKind } from '@volant/domain/contract/harness';
@@ -26,8 +25,8 @@ export interface HandoffDeps {
    * session, or why not. `made` runs with the session in the transaction that makes it.
    */
   start(workItemId: number, prompt: string, harness: string, model: string, made: (sessionId: string) => void, carried: Carried, levels: HandoffLevels): Promise<{ sessionId: string } | { refused: string }>;
-  /** The work item's artifact folder for a session in `cwd` (`sessions.artifactsFolder`); null while the setting is empty. */
-  artifactsDir(cwd: string, workItemId: number): string | null;
+  /** The work item's artifact folder for a session in `cwd` (`sessions.artifactsFolder`). */
+  artifactsDir(cwd: string, workItemId: number): string;
   /** A session's conversation revision, which changes with each message, reply or dismissal it stores. */
   conversationRevision(sessionId: string): string;
   now(): number;
@@ -225,9 +224,8 @@ export class Handoffs {
       return { refused: fitText(conversation.tokens, (file?.readTokens ?? conversation.tokens) + extra, target.harnessLabel, target.modelLabel, target.window, extra) };
     }
 
-    // In the artifact folder when the operator set one, else in a folder of the session's own that ignores itself in git, so no repository
-    // needs a .gitignore entry for it.
-    const folder = this.deps.artifactsDir(conversation.latest.cwd, workItemId) ?? handoffsDir(conversation.latest.cwd, workItemId);
+    // The folder ignores itself in git, since a set one can be in a repository.
+    const folder = this.deps.artifactsDir(conversation.latest.cwd, workItemId);
     let path = join(folder, fileName(this.deps.now(), 1));
 
     try {

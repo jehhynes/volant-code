@@ -727,6 +727,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const alerts = new NeedsAlerts({ projectsOf: (key) => scopes.projectsOf(key), pageEvents });
   // The ignored folders the Changes tree's Explore shows, and the file view reads.
   const explorer: ExplorerDeps = {
+    volantFolder,
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), explorerFolders: (root) => store.pageState.explorerFolders(root), addExplorerFolder: (root, path, at) => store.pageState.addExplorerFolder(root, path, at) },
     settings,
     git,
@@ -1083,7 +1084,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         harnesses: registered,
         installed: () => installedHarnesses(registered, () => config.current(), (id) => startAllowed(services.detection.status(id), 'continue'), (id) => services.detection.modelList(id)),
         start: (workItemId, prompt, harness, model, made, carried, { mode, ...levels }) => flow.startItemSession(workItemId, prompt, harness, { id: model }, made, carried, mode, levels),
-        artifactsDir: (cwd, workItemId) => artifactsDir(cwd, workItemId, settings().sessions.artifactsFolder),
+        artifactsDir: (cwd, workItemId) => artifactsDir(cwd, workItemId, settings().sessions.artifactsFolder, volantFolder),
         conversationRevision: (sessionId) => store.conversations.conversationRevision(sessionId),
         now,
       }),

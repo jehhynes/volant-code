@@ -1,7 +1,7 @@
 import type { HarnessInstructions } from '../contract/harness.js';
 import type { SessionKind } from '../model.js';
 
-/** The environment variable naming a session's artifact folder, the default place for its artifacts, which the rules name; unset without one. */
+/** The environment variable naming a session's artifact folder, the default place for its artifacts, which the rules name. */
 export const ARTIFACTS_ENV = 'CLAUDE_ARTIFACTS_DIR';
 
 /**
@@ -11,7 +11,7 @@ export const ARTIFACTS_ENV = 'CLAUDE_ARTIFACTS_DIR';
  * updates and a parent session gets only the final reply. `instructions` adds the harness's own line, left out for a harness not registered.
  * `artifactsDir` is the session's artifact folder (`sessions.artifactsFolder`), which its environment also names.
  */
-export function conversationRules(artifactsDir: string | null, instructions: HarnessInstructions | undefined): string {
+export function conversationRules(artifactsDir: string, instructions: HarnessInstructions | undefined): string {
   const view = instructions?.view == null ? '' : `\n${instructions.view}`;
 
   return `## Conversation view
@@ -62,17 +62,12 @@ Ask with a card only for a real decision between known alternatives that blocks 
 export const DICTATION_RULES = `## Dictated messages
 A message starting \`[voice]\` was dictated, so expect speech-to-text errors ("cloud code" means Claude Code) and ask only when two readings lead to different work. When one clearly isn't addressed to you, don't act on it and reply in one line that you ignored it; never act on such a message alone when the action would be hard to undo.`;
 
-/** How to list an artifact, and where to write one when the operator set an artifact folder, `dir`. No rules on when to write one. */
-function artifactRules(dir: string | null): string {
-  const where =
-    dir === null
-      ? ''
-      : `
-- Write it where the operator, the playbook or the skill says; otherwise in this session's artifact folder, \`${dir}\` (\`$${ARTIFACTS_ENV}\`), in a folder named for the skill that asked for it, or \`chat\`, never in another skill's folder.`;
-
+/** How to list an artifact, and where to write one: `dir`, the session's artifact folder. No rules on when to write one. */
+function artifactRules(dir: string): string {
   return `## Artifacts
 An artifact is a file the operator opens in a tab beside the conversation. Once the file is written, list it with a line \`[artifact: <path> | title: <title>]\` in the reply that presents it, the path absolute or relative to your working folder; rewriting the file updates it.
-${where}
+
+- Write it where the operator, the playbook or the skill says; otherwise in this session's artifact folder, \`${dir}\` (\`$${ARTIFACTS_ENV}\`), in a folder named for the skill that asked for it, or \`chat\`, never in another skill's folder. The \`w<ID>\` folders beside it hold other work items' files, which you may read but not change.
 - The view renders Markdown (a \`\`\`mermaid block as a diagram), HTML, images, audio, video and PDF, and shows other files as text or a download. An HTML page runs sandboxed with no network, so inline its scripts and styles.
 - Put the files an artifact uses in a folder beside it named after it, and refer to them by relative path; a page loads files only from its own folder.`;
 }

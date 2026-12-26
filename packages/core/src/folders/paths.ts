@@ -33,18 +33,18 @@ export function resolveConfigDir(setting: string, home: string, osHome: string):
 
   return isAbsolute(expanded) ? { dir: resolve(expanded) } : { error: `configDir must be an absolute path or start with ~: ${value}` };
 }
+/** Where every session's artifacts go while Settings names no folder: one place for all harnesses, whose files the page opens. */
+export function defaultArtifactsFolder(volantFolder: string): string {
+  return join(volantFolder, 'artifacts');
+}
+
 /**
  * A work item's artifact folder, the default place its sessions write an artifact nobody gave a place: `w<work item ID>` in `folder`, the
  * `sessions.artifactsFolder` setting, resolved against the session's folder `cwd` unless absolute, so a later work item that shares the worktree
- * writes in its own. Null when the setting is empty, as by default: each session then writes in its own scratch place.
+ * writes in its own; in `defaultArtifactsFolder` when the setting is empty, as by default.
  */
-export function artifactsDir(cwd: string, workItemId: number, folder: string): string | null {
-  const set = folder.trim();
+export function artifactsDir(cwd: string, workItemId: number, folder: string, volantFolder: string): string {
+  const set = folder.trim() || defaultArtifactsFolder(volantFolder);
 
-  return set === '' ? null : isAbsolute(set) ? join(set, `w${workItemId}`) : join(cwd, set, `w${workItemId}`);
-}
-
-/** Where a handoff writes the conversation it carries when no artifact folder is set: `<session folder>/.wip/handoffs/w<work item ID>`. */
-export function handoffsDir(cwd: string, workItemId: number): string {
-  return join(cwd, '.wip', 'handoffs', `w${workItemId}`);
+  return isAbsolute(set) ? join(set, `w${workItemId}`) : join(cwd, set, `w${workItemId}`);
 }

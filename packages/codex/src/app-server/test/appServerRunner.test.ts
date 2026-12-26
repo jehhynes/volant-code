@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,6 +7,10 @@ import { AppServer as RealAppServer, AppServerError, object } from '../appServer
 import type { AppServer, Json } from '../appServer.js';
 import type { Session } from '@volant/domain/model';
 
+const artifacts = mkdtempSync(join(tmpdir(), 'vc-artifacts-'));
+const artifactsDir = (_cwd: string, workItemId: number) => join(artifacts, `w${workItemId}`);
+
+afterAll(() => rmSync(artifacts, { recursive: true, force: true }));
 const clean:Array<()=>void>=[];afterEach(()=>clean.splice(0).forEach(f=>f()));
 describe('Codex structured inputs',()=>{
   it('attaches existing image mentions once, including quoted paths, while keeping ordinary text and file mentions',()=>{
@@ -22,7 +26,7 @@ describe('whether a thread has a turn', () => {
   function runner(answer: (params: Json) => Json) {
     const request = vi.fn(async (_method: string, params: Json) => answer(params));
     const appServer = { request, ready: async () => ({}), listen: () => () => {}, generation: 0 } as unknown as AppServer;
-    return { request, runner: new AppServerRunner({ appServer, session: () => null, sessions: () => [], created: () => {}, instructions: () => '', state: () => {}, now: () => 0 }) };
+    return { request, runner: new AppServerRunner({ appServer, session: () => null, sessions: () => [], created: () => {}, instructions: () => '', artifactsDir, state: () => {}, now: () => 0 }) };
   }
 
   it('reads one turn without its items, and counts a thread Codex has not materialized as having none', async () => {
@@ -54,7 +58,7 @@ describe("a thread's start settings", () => {
     const request = vi.fn(async (method: string) => answers[method] ?? {});
     const appServer = { request, ready: async () => ({}), listen: () => () => {}, generation: 0 } as unknown as AppServer;
     const session = { id: 's1', workItemId: 1, cwd: 'D:/repo', nativeSessionId: 'thread-1', state: 'idle' } as never;
-    const runner = new AppServerRunner({ appServer, session: () => session, sessions: () => [session], created: () => {}, instructions: () => '', state: () => {}, now: () => 0, resumeOptions: () => ({ permissionMode: 'auto' }) });
+    const runner = new AppServerRunner({ appServer, session: () => session, sessions: () => [session], created: () => {}, instructions: () => '', artifactsDir, state: () => {}, now: () => 0, resumeOptions: () => ({ permissionMode: 'auto' }) });
     expect(runner.startSettings({ ...(session as object), nativeSessionId: 'thread-9' } as never)).toEqual({ model: null, effort: null, serviceTier: null, approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write', network: null, mode: 'default' });
     await runner.start({ sessionId: 's1', workItemId: 1, cwd: mkdtempSync(join(tmpdir(), 'vc-start-')), permissionMode: 'bypassPermissions', model: null, prompt: '', name: 'n' } as never);
     await runner.configure(session);
@@ -70,7 +74,7 @@ describe('a start whose app-server cannot run', () => {
     const logs: string[] = [];
     const start = (error: Error) => {
       const appServer = { request: async () => { throw error; }, ready: async () => ({}), listen: () => () => {}, generation: 0 } as unknown as AppServer;
-      const runner = new AppServerRunner({ appServer, session: () => null, sessions: () => [], created: () => {}, instructions: () => '', state: () => {}, now: () => 0, log: (line) => logs.push(line) });
+      const runner = new AppServerRunner({ appServer, session: () => null, sessions: () => [], created: () => {}, instructions: () => '', artifactsDir, state: () => {}, now: () => 0, log: (line) => logs.push(line) });
       return runner.start({ sessionId: 's1', workItemId: 1, cwd: tmpdir(), permissionMode: 'auto', model: null, prompt: 'go', name: 'n' } as never);
     };
 
@@ -91,7 +95,7 @@ describe('a turn that carries a switch (M193)', () => {
     });
     const appServer = { request, ready: async () => ({}), listen: () => () => {}, generation: 0 } as unknown as AppServer;
     const session = { id: 's1', workItemId: 1, cwd: 'D:/repo', nativeSessionId: 'thread-1', state: 'idle' } as never;
-    const runner = new AppServerRunner({ appServer, session: () => session, sessions: () => [session], sessionByNative: () => session, created: () => {}, instructions: () => '', state: () => {}, now: () => 0 });
+    const runner = new AppServerRunner({ appServer, session: () => session, sessions: () => [session], sessionByNative: () => session, created: () => {}, instructions: () => '', artifactsDir, state: () => {}, now: () => 0 });
 
     await runner.start({ sessionId: 's1', workItemId: 1, cwd: mkdtempSync(join(tmpdir(), 'vc-start-')), permissionMode: 'bypassPermissions', model: null, prompt: '', name: '' } as never);
     refuse = true;
@@ -132,7 +136,7 @@ describe("a thread's report credential", () => {
     const session = { id: 's1', workItemId: 1, harness: 'codex', cwd: 'D:/repo', nativeSessionId: 'thread-1', launchId: 'L1', state, released: false } as Session;
 
     const runner = new AppServerRunner({
-      appServer, session: () => session, sessions: () => [session], created: () => {}, instructions: () => '', state: () => {}, now: () => 0,
+      appServer, session: () => session, sessions: () => [session], created: () => {}, instructions: () => '', artifactsDir, state: () => {}, now: () => 0,
       credentials: {
         folder,
         port: {

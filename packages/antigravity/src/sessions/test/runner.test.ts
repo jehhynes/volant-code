@@ -57,7 +57,7 @@ function runner(options: { entries?: SessionEntry[]; hooked?: boolean; spawn?: H
     nodePath: () => 'node',
     instructions: (contract) => `${contract} Rules.`,
     variants: () => options.variants ?? null,
-    artifactsDir: () => null,
+    artifactsDir: (_cwd, workItemId) => join(folder, 'artifacts', `w${workItemId}`),
     workItemKey: () => 'adhoc 1',
     observer,
     idleMs: 1_000,
@@ -74,10 +74,10 @@ describe('AgyRunner.start', () => {
   it('starts Bypass permissions with agy’s skip flag, in a terminal and in agy acp, and cleans up a pipe that cannot connect', async () => {
     const t = runner({ hooked: true });
     await t.subject.start(action({ permissionMode: 'bypassPermissions' }));
-    expect(t.spawned[0]!.args).toEqual(['-i', 'Fix it', '--model', 'gemini-4-hydrogen-low', '--mode', 'accept-edits', '--dangerously-skip-permissions', '--settings', launchFiles(t.folder, 'L1').settings]);
+    expect(t.spawned[0]!.args).toEqual(['--add-dir', join(t.folder, 'artifacts', 'w1'), '-i', 'Fix it', '--model', 'gemini-4-hydrogen-low', '--mode', 'accept-edits', '--dangerously-skip-permissions', '--settings', launchFiles(t.folder, 'L1').settings]);
     vi.spyOn(t.observer, 'attach').mockRejectedValue(new Error('Disconnected'));
     expect(await t.subject.start(action({ mode: 'structured', permissionMode: 'bypassPermissions' }))).toMatchObject({ error: expect.stringContaining('Disconnected') });
-    expect(t.spawned[1]).toMatchObject({ args: ['acp', '--dangerously-skip-permissions'], io: 'pipe', env: { VOLANT_LAUNCH: 'L1' } });
+    expect(t.spawned[1]).toMatchObject({ args: ['acp', '--add-dir', join(t.folder, 'artifacts', 'w1'), '--dangerously-skip-permissions'], io: 'pipe', env: { VOLANT_LAUNCH: 'L1' } });
     expect(readFileSync(launchFiles(t.folder, 'L1').instructions, 'utf8')).toBe('Report. Rules.');
     expect(t.killed).toEqual([['s1', 'L1']]);
   });
@@ -96,7 +96,7 @@ describe('AgyRunner.start', () => {
     const t = runner({ hooked: true });
 
     expect(await t.subject.start(action())).toEqual({ shortId: 'conv-123', nativeSessionId: 'conv-12345678', launchId: 'L1' });
-    expect(t.spawned[0]!.args).toEqual(['-i', 'Fix it', '--model', 'gemini-4-hydrogen-low', '--mode', 'accept-edits', '--settings', launchFiles(t.folder, 'L1').settings]);
+    expect(t.spawned[0]!.args).toEqual(['--add-dir', join(t.folder, 'artifacts', 'w1'), '-i', 'Fix it', '--model', 'gemini-4-hydrogen-low', '--mode', 'accept-edits', '--settings', launchFiles(t.folder, 'L1').settings]);
     expect(t.spawned[0]!.env).toMatchObject({ VOLANT_LAUNCH: 'L1', VOLANT_FOLDER: t.folder.replaceAll('\\', '/'), VOLANT_SESSION_TOKEN: 'vsc_L1' });
     expect(t.issued).toEqual([['s1', 'L1', 'L1']]);
     expect(readFileSync(launchFiles(t.folder, 'L1').instructions, 'utf8')).toBe('Report. Rules.');
@@ -138,7 +138,7 @@ describe('AgyRunner resume, observe, stop and reconcile', () => {
     const t = runner();
 
     expect(await t.subject.resumeHeld(ended({ launchId: 'L1' }), 'accept-edits', 'Task', 'L2', 'C')).toEqual({ launchId: 'L2' });
-    expect(t.spawned[0]!.args.slice(0, 4)).toEqual(['--conversation', 'conv-1', '--model', 'gemini-4-neon-low']);
+    expect(t.spawned[0]!.args.slice(2, 6)).toEqual(['--conversation', 'conv-1', '--model', 'gemini-4-neon-low']);
     // Issued for the new launch while the session runs under the one stored now, as a restart's resume is.
     expect(t.issued).toEqual([['s1', 'L1', 'L2']]);
     expect(t.spawned[0]!.env['VOLANT_SESSION_TOKEN']).toBe('vsc_L2');

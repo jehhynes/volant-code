@@ -31,7 +31,7 @@ export interface AgyRunnerDeps {
   instructions(contract: string, cwd: string, workItemId: number): string;
   /** The variant IDs the latest `agy models` read listed; null before any read. */
   variants(): ReadonlySet<string> | null;
-  artifactsDir(cwd: string, workItemId: number): string | null;
+  artifactsDir(cwd: string, workItemId: number): string;
   workItemKey(workItemId: number): string | null;
   observer: AgyObserver;
   idleMs: number;
@@ -222,7 +222,7 @@ export class AgyRunner {
 
     const artifacts = this.deps.artifactsDir(cwd, workItemId);
 
-    if (artifacts !== null) makeArtifactsDir(artifacts);
+    makeArtifactsDir(artifacts);
 
     const credential = expected === null ? null : this.deps.credentials.issue(sessionId, expected, launchId);
 
@@ -238,7 +238,7 @@ export class AgyRunner {
         file,
         cwd,
         env,
-        ...(structured ? { io: 'pipe' as const, args: [...launch.args, 'acp', ...(bypass ? [SKIP_PERMISSIONS] : [])] } : { args: [...launch.args, ...args], cols: COLS, rows: ROWS }),
+        ...(structured ? { io: 'pipe' as const, args: [...launch.args, 'acp', '--add-dir', artifacts, ...(bypass ? [SKIP_PERMISSIONS] : [])] } : { args: [...launch.args, '--add-dir', artifacts, ...args], cols: COLS, rows: ROWS }),
       });
     } catch (error) {
       return { error: (error as Error).message, ...(error instanceof HolderError && !error.refused && !error.notSent ? { mayRun: true as const } : {}) };

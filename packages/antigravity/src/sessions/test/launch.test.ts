@@ -30,17 +30,17 @@ describe('the launch recipe', () => {
     expect(resumeArgs('conv-1', 'gemini-4-neon-low', 'S.json')).toEqual(['--conversation', 'conv-1', '--model', 'gemini-4-neon-low', '--mode', 'accept-edits', '--settings', 'S.json']);
   });
 
-  it('trusts the session’s folder, draws in the alternate buffer and on Windows allows only the session’s report and session commands', () => {
+  it('trusts the session’s folder, draws in the alternate buffer lets it read every work item’s artifacts, and on Windows allows only the session’s report and session commands', () => {
     expect(launchSettings('C:/work/repo', 'node', 'C:\\h\\.volant', 's-1', 'win32')).toEqual({
       trustedWorkspaces: ['C:/work/repo'],
       altScreenMode: 'always',
-      permissions: { allow: [expect.stringMatching(/^command\(regex:\^node "C:\/h\/\\\.volant\/server\\\.js" \(report .* s-1\(/)] },
+      permissions: { allow: [`read_file(${join('C:\\h\\.volant', 'artifacts')})`, expect.stringMatching(/^command\(regex:\^node "C:\/h\/\\\.volant\/server\\\.js" \(report .* s-1\(/)] },
     });
   });
 
   it('allows no command without a prompt off Windows, whose shells the report rule was not measured against', () => {
     for (const platform of ['linux', 'darwin']) {
-      expect(launchSettings('/work/repo', 'node', '/home/ada/.volant', 's-1', platform)).toEqual({ trustedWorkspaces: ['/work/repo'], altScreenMode: 'always' });
+      expect(launchSettings('/work/repo', 'node', '/home/ada/.volant', 's-1', platform)).toEqual({ trustedWorkspaces: ['/work/repo'], altScreenMode: 'always', permissions: { allow: [`read_file(${join('/home/ada/.volant', 'artifacts')})`] } });
     }
   });
 

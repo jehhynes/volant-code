@@ -58,9 +58,9 @@ describe('a structured start (§4, §5)', () => {
     const { harnessRecord: _record, ...unrecorded } = ACTION;
 
     await one.runner.start(unrecorded);
-    expect(one.args()).toContain(codeModeSettings(true, false));
+    expect(one.args()).toContain(codeModeSettings(true, false, null, 'C:/work/repo/notes/w1'));
     await one.runner.start(ACTION);
-    expect(one.spawn.mock.calls[1]![2]).toContain(codeModeSettings(false, false));
+    expect(one.spawn.mock.calls[1]![2]).toContain(codeModeSettings(false, false, null, 'C:/work/repo/notes/w1'));
 
     const fresh = runnerOf({}, { spawned: { error: 'no holder', mayRun: true } });
 

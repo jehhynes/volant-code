@@ -56,6 +56,7 @@ export interface ExplorerDeps {
   /** The work item and ticket a scope names, and the folders learned from artifact tags. */
   store: Pick<WorkQueries, 'workItem' | 'ticket'> & Pick<PageStateQueries, 'explorerFolders' | 'addExplorerFolder'>;
   settings(): Settings;
+  volantFolder: string;
   git?: Git;
   now(): number;
 }
@@ -69,7 +70,7 @@ export async function explorerFolders(deps: ExplorerDeps, scope: Pick<TabsTarget
   const top = await realpath(folder).catch(() => null);
   const item = scope.workItemId == null ? null : deps.store.workItem(scope.workItemId);
   const source = item == null ? null : (deps.store.ticket(item.ticketId)?.source ?? null);
-  const dir = top === null || scope.workItemId == null ? null : artifactsDir(top, scope.workItemId, deps.settings().sessions.artifactsFolder);
+  const dir = top === null || scope.workItemId == null ? null : artifactsDir(top, scope.workItemId, deps.settings().sessions.artifactsFolder, deps.volantFolder);
   const artifacts = dir === null ? null : inside(top!, dir);
   const folders = [...DEFAULT_EXPLORER_FOLDERS, ...(artifacts === null ? [] : [artifacts]), ...((source === null ? undefined : deps.settings().sources[source]?.explorerFolders) ?? []), ...(top === null ? [] : deps.store.explorerFolders(top))];
 

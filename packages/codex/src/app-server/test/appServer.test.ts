@@ -889,12 +889,6 @@ describe('Codex app-server runner', () => {
     await expect(p.runner.configure(p.session)).rejects.toThrow('no thread ID');
   });
 
-  it('gives a thread no CLAUDE_ARTIFACTS_DIR while no artifact folder is set', async () => {
-    const p=setup();p.runner.deps.artifactsDir=()=>null;await p.runner.start(p.action);
-    const start=p.sent.find(m=>m['method']==='thread/start')!;
-    expect(object(object(start['params'])['config'])).not.toHaveProperty(['shell_environment_policy.set.CLAUDE_ARTIFACTS_DIR']);
-  });
-
   it('lets a writable thread write its artifact folder, even outside its working folder, and makes the folder on a resume too', async () => {
     const p=setup();const outside=mkdtempSync(join(tmpdir(), 'vc-artifacts-'));cleanup.push(() => rmSync(outside, { force: true, recursive: true }));
     p.runner.deps.artifactsDir=(_cwd, id)=>join(outside, `w${id}`);

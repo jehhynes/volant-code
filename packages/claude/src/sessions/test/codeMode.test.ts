@@ -44,6 +44,9 @@ const LAUNCH = 'launch-1';
 const ARTIFACTS = join('D:/w12', '.wip', 'artifacts', 'w12');
 /** Work item 1's artifact folder in D:/work, with the folder set to `.wip/artifacts`. */
 const W1 = join('D:/work', '.wip', 'artifacts', 'w1');
+/** The rule that lets work item 12's sessions in a D:/ folder read every work item's folder and write in theirs. */
+const READS = (parent: string) => `"permissions":{"allow":["Read(//d/${parent}/.wip/artifacts/w*/**)","Edit(//d/${parent}/.wip/artifacts/w12/**)"]},`;
+const W12_SETTINGS = SETTINGS.replace('"viewMode"', `${READS('w12')}"viewMode"`);
 const RULES = conversationRules(ARTIFACTS);
 const PROMPT = codeModePrompt('C', ARTIFACTS);
 
@@ -160,12 +163,7 @@ describe('Code Mode command', () => {
     expect(RULES).toContain(`in this session's artifact folder, \`${ARTIFACTS}\` (\`$CLAUDE_ARTIFACTS_DIR\`), in a folder named for the skill that asked for it, or \`chat\``);
     expect(RULES).toContain('a ```mermaid block as a diagram');
     expect(RULES).not.toMatch(/<word>|-<slug>|front matter|no spaces/);
-
-    const scratch = codeModePrompt('C', null);
-
-    expect(scratch).not.toContain('Write it where');
-    expect(scratch).not.toContain('CLAUDE_ARTIFACTS_DIR');
-    expect(scratch).toContain('`[artifact: <path> | title: <title>]`');
+    expect(RULES).toContain("The `w<ID>` folders beside it hold other work items' files, which you may read but not change.");
   });
   it('makes the artifact folder with a .gitignore that ignores everything in it, and keeps one the session changed', () => {
     const root = mkdtempSync(join(tmpdir(), 'artifacts-'));
@@ -210,26 +208,26 @@ describe('Code Mode command', () => {
   it('starts with the session ID, permission mode, name, model, contract, AskUserQuestion turned off and settings, and the prompt as one last argument', () => {
     const action = { permissionMode: 'auto', name: 'Volant Code · #12', model: 'haiku', contract: 'C', prompt: '/fix the bug\nnow', artifacts: ARTIFACTS } as const;
 
-    expect(codeModeStartArgs(action, NATIVE)).toEqual(['--session-id', NATIVE, '--permission-mode', 'auto', '-n', 'Volant Code · #12', '--model', 'haiku', '--append-system-prompt', PROMPT, '--disallowedTools', 'AskUserQuestion', '--settings', SETTINGS, '/fix the bug\nnow']);
+    expect(codeModeStartArgs(action, NATIVE)).toEqual(['--session-id', NATIVE, '--permission-mode', 'auto', '-n', 'Volant Code · #12', '--model', 'haiku', '--append-system-prompt', PROMPT, '--disallowedTools', 'AskUserQuestion', '--settings', W12_SETTINGS, '/fix the bug\nnow']);
     expect(codeModeStartArgs({ ...action, model: null }, NATIVE)).not.toContain('--model');
     // An empty prompt is left out, so the session waits for the first message.
-    expect(codeModeStartArgs({ ...action, prompt: '' }, NATIVE).at(-1)).toBe(SETTINGS);
+    expect(codeModeStartArgs({ ...action, prompt: '' }, NATIVE).at(-1)).toBe(W12_SETTINGS);
   });
 
   it('resumes with no prompt and no model, keeping the permission mode and settings, and appends the contract and the rules as a start does, so a resumed process has them once', () => {
     // Without --model, `claude -p --resume` ran on the session's own model (live check, Claude Code 2.1.345, 2026-12-10); the interactive resume is assumed to match.
-    expect(codeModeResumeArgs(NATIVE, 'auto', 'C', ARTIFACTS)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--disallowedTools', 'AskUserQuestion', '--settings', SETTINGS]);
+    expect(codeModeResumeArgs(NATIVE, 'auto', 'C', ARTIFACTS)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--disallowedTools', 'AskUserQuestion', '--settings', W12_SETTINGS]);
   });
 
   it("resumes a session that ran without Code Mode without Code Mode's settings, still without AskUserQuestion", () => {
-    expect(codeModeResumeArgs(NATIVE, 'auto', 'C', ARTIFACTS, false)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--disallowedTools', 'AskUserQuestion', '--settings', '{"viewMode":"focus","tui":"default"}']);
+    expect(codeModeResumeArgs(NATIVE, 'auto', 'C', ARTIFACTS, false)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--disallowedTools', 'AskUserQuestion', '--settings', `{${READS('w12')}"viewMode":"focus","tui":"default"}`]);
   });
 
   it('starts and resumes with the effort the session launched with, and none for the model default', () => {
-    const start = codeModeStartArgs({ permissionMode: 'auto', name: '', model: 'opus', effort: 'xhigh', contract: 'C', prompt: '' }, NATIVE);
+    const start = codeModeStartArgs({ permissionMode: 'auto', name: '', model: 'opus', effort: 'xhigh', contract: 'C', prompt: '', artifacts: ARTIFACTS }, NATIVE);
 
     expect(start.slice(start.indexOf('--model'), start.indexOf('--model') + 4)).toEqual(['--model', 'opus', '--effort', 'xhigh']);
-    expect(codeModeStartArgs({ permissionMode: 'auto', name: '', model: null, effort: null, contract: 'C', prompt: '' }, NATIVE)).not.toContain('--effort');
+    expect(codeModeStartArgs({ permissionMode: 'auto', name: '', model: null, effort: null, contract: 'C', prompt: '', artifacts: ARTIFACTS }, NATIVE)).not.toContain('--effort');
     expect(codeModeResumeArgs(NATIVE, 'auto', 'C', ARTIFACTS, true, 'low').slice(0, 6)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--effort', 'low']);
   });
 
@@ -405,7 +403,7 @@ function runner(extra: Partial<CodeModeRunnerDeps> = {}): CodeModeRunner {
     environment: { PATH: 'C:/bin' },
     platform: 'linux',
     makeArtifactsDir: (dir) => made.push(dir),
-    artifactsDir: (cwd, workItemId) => artifactsDir(cwd, workItemId, '.wip/artifacts'),
+    artifactsDir: (cwd, workItemId) => artifactsDir(cwd, workItemId, '.wip/artifacts', 'D:/home/.volant'),
     credentials: { issue: (sessionId, expected, pending) => (issued.push(`${sessionId} ${expected}→${pending}`), `vsc_${pending}`) },
     ...extra,
   });
@@ -476,20 +474,10 @@ describe('CodeModeRunner.start', () => {
   });
 
   it('gives a structured leg no tool hook entries, since its stream shows its calls', () => {
-    const settings = structuredStartArgs({ kind: 'task', permissionMode: 'auto', name: '', model: null, contract: 'C' }, NATIVE, true);
+    const settings = structuredStartArgs({ kind: 'task', permissionMode: 'auto', name: '', model: null, contract: 'C', artifacts: ARTIFACTS }, NATIVE, true);
 
     expect(JSON.parse(settings.at(-1)!)).not.toHaveProperty('hooks');
-    expect(JSON.parse(structuredResumeArgs('task', NATIVE, 'auto', 'C', null, true).at(-1)!)).not.toHaveProperty('hooks');
-  });
-
-  it('makes no artifact folder and sets no CLAUDE_ARTIFACTS_DIR while none is set', async () => {
-    holder.screens.set('vc-1', ON);
-    marker(NATIVE, { event: 'UserPromptSubmit', launch: LAUNCH });
-
-    await runner({ artifactsDir: () => null }).start(ACTION);
-    expect(made).toEqual([]);
-    expect(holder.spawned[0]!.env).not.toHaveProperty('CLAUDE_ARTIFACTS_DIR');
-    expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs(ACTION, NATIVE));
+    expect(JSON.parse(structuredResumeArgs('task', NATIVE, 'auto', 'C', ARTIFACTS, true).at(-1)!)).not.toHaveProperty('hooks');
   });
 
   it("fails with Claude's reason and ends the process when Claude starts without Code Mode", async () => {
@@ -524,7 +512,7 @@ describe('CodeModeRunner.start', () => {
     expect(await runner({ environment: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_AUTH_TOKEN: 'token' } }).start(regular)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH });
     expect(clock).toBe(3_000);
     expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs({ ...regular, artifacts: W1 }, NATIVE, false));
-    expect(holder.spawned[0]!.args[holder.spawned[0]!.args.indexOf('--settings') + 1]).toBe(codeModeSettings(false));
+    expect(holder.spawned[0]!.args[holder.spawned[0]!.args.indexOf('--settings') + 1]).toBe(codeModeSettings(false, true, null, W1));
     expect(holder.spawned[0]!.env).toEqual({ PATH: 'C:/bin', ANTHROPIC_AUTH_TOKEN: 'token', TERM: 'xterm-256color', VOLANT_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1'), VOLANT_SESSION_TOKEN: `vsc_${LAUNCH}` });
     expect(holder.killed).toEqual([]);
 
