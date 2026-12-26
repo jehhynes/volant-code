@@ -7,7 +7,7 @@ import { deviceId } from './pageAccess.js';
 import type { PageAccess, RemoteAccess } from './pageAccess.js';
 
 /** Why a pairing link cannot be made with no remote host and login. */
-export const REMOTE_OFF = 'Pairing a device needs remote access: turn on Tailscale, or set the allowed hosts and logins, on the Devices page of Settings, and run tailscale serve.';
+export const REMOTE_OFF = 'Pairing a device needs remote access: choose Set up Tailscale on the Devices page of Settings, or set the allowed hosts and logins there.';
 
 /** Why there is no link to this computer's page at its tailnet name. */
 export const NO_TAILNET_NAME = "This computer has no tailnet name now: check that Tailscale runs here and is on in Settings › Devices.";

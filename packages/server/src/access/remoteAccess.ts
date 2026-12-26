@@ -32,12 +32,14 @@ export class RemoteAccessReader {
   private problem: string | null = null;
   private readonly listeners: Array<() => void> = [];
   private retry: ReturnType<typeof setTimeout> | null = null;
+  /** The last question to Tailscale, settled once it answered. */
+  private asking: Promise<void> = Promise.resolve();
 
   /** This computer's Tailscale CLI, picked once. */
-  readonly #cli: TailscaleCli;
+  readonly cli: TailscaleCli;
 
   constructor(private readonly deps: { exec: Exec; /** The web UI's port, which the serve command names; null while it is not on the one configured. */ port(): Promise<number | null>; log(line: string, level?: LogLevel): void; retryMs?: number; tailscale?: TailscaleCli }) {
-    this.#cli = deps.tailscale ?? tailscaleCli();
+    this.cli = deps.tailscale ?? tailscaleCli();
   }
 
   /** Who is let in now. */
@@ -60,7 +62,7 @@ export class RemoteAccessReader {
       return this.problem === null ? null : `Tailscale is on in Settings › Devices, but ${this.problem}.`;
     }
 
-    return tailscaleUnserved(this.deps.exec, this.#cli, this.tailscale.host, () => this.deps.port());
+    return tailscaleUnserved(this.deps.exec, this.cli, this.tailscale.host, () => this.deps.port());
   }
 
   /** Has `changed` told of each change, as the HTTP server ends the streams it no longer allows. */
@@ -102,6 +104,14 @@ export class RemoteAccessReader {
     }
   }
 
+  /** Reads `web` again though it did not change, and waits for Tailscale's answer; why there is no tailnet address then, or null. */
+  async refresh(web: RemoteSettings): Promise<string | null> {
+    this.lastRead = null;
+    this.read(web);
+    await this.asking;
+    return this.tailscale !== null ? null : this.problem === null ? 'Tailscale is off in Settings › Devices.' : `Tailscale is not ready: ${this.problem}.`;
+  }
+
   /** Stops asking Tailscale again. */
   stop(): void {
     this.reads++;
@@ -116,7 +126,7 @@ export class RemoteAccessReader {
 
   /** Asks Tailscale for this machine's name and owner, and asks again later while it does not answer; `retrying` logs only a change. */
   #askTailscale(web: RemoteSettings, mine: number, retrying: boolean): void {
-    void tailscaleIdentity(this.deps.exec, this.#cli).then((found) => {
+    this.asking = tailscaleIdentity(this.deps.exec, this.cli).then((found) => {
       if (mine !== this.reads) {
         return;
       }

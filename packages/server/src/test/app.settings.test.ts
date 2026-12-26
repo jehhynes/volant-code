@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { join, resolve } from 'node:path';
 import type { Exec } from '@volant/claude';
 import { IFRAME, SNOOZED } from '@volant/shared/routes/extensionRoutes';
+import { SET_UP_TAILSCALE } from '@volant/shared/routes/tailscaleRoutes';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import { Store } from '../db/store.js';
 import type { ExtensionRoute } from '@volant/shared/routes/extensionRoutes';
@@ -296,6 +297,36 @@ describe('createServerApp', () => {
     // The earlier name gives way; the loopback entries stay.
     expect(JSON.parse(readFileSync(manifest, 'utf8'))).toEqual({ name: 'Volant Code', externally_connectable: { matches: ['http://127.0.0.1/*', 'http://localhost/*', 'https://desk.example.ts.net/*'] } });
     expect(logs).toContain('browser extension: lets https://desk.example.ts.net reach it; reload it in chrome://extensions');
+  });
+
+  it('serves the page to the tailnet, keeps the other settings and lets the devices in at once, from this computer only', async () => {
+    const answer = (stdout: string) => ({ code: 0, stdout, stderr: '', missing: false, timedOut: false });
+    const ran: string[] = [];
+    let served = '{}';
+    const tailscale: Exec = async (file, args, options) => {
+      if (!file.endsWith('tailscale')) return noCli(file, args, options);
+      if (args[0] === 'status') return answer(JSON.stringify({ BackendState: 'Running', Self: { DNSName: 'desk.example.ts.net.', UserID: 1 }, User: { '1': { LoginName: 'alex@example.com' } } }));
+      if (args[1] === 'status') return answer(served);
+      ran.push(args.join(' '));
+      served = JSON.stringify({ Web: { 'desk.example.ts.net:443': { Handlers: { '/': { Proxy: 'http://127.0.0.1:4321' } } } } });
+      return answer('');
+    };
+
+    writeSettings({ web: { port: 4321, focusMode: true } });
+
+    const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: tailscale } });
+
+    closers.push(() => app.close());
+    app.attachPageUrl!(async () => 'http://127.0.0.1:4321/page/');
+
+    const setUp = pageRoute(app.routes, SET_UP_TAILSCALE.path);
+
+    expect(setUp.route.access).toMatchObject({ localOnly: true });
+    expect(await setUp.answer({}, { key: 'page-1', remote: false })).toEqual({ status: 200, body: { address: 'https://desk.example.ts.net' } });
+    expect(ran).toEqual(['serve --bg 4321']);
+    expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).web).toEqual({ port: 4321, focusMode: true, tailscale: true });
+    expect(app.page!.remote!()).toMatchObject({ hosts: ['desk.example.ts.net'], logins: ['alex@example.com'] });
+    expect(await app.page!.unserved!()).toBeNull();
   });
 
   it("tells every page's Settings to read again when settings.json changes", async () => {

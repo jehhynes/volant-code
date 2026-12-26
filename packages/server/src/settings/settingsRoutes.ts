@@ -291,6 +291,18 @@ export function pluginEntryWriter(deps: Pick<SettingsRoutesDeps, 'configDir' | '
     });
 }
 
+/** Turns web.tailscale on in settings.json, keeping every other key; why it was not written, or null. */
+export function tailscaleTurnOn(deps: Pick<SettingsRoutesDeps, 'configDir' | 'harnesses' | 'plugins' | 'enabled' | 'recorded'>): () => Promise<string | null> {
+  const write = settingsWriter(deps);
+
+  return () =>
+    write((value) => {
+      const web = value['web'] ?? {};
+
+      return isPlainObject(web) ? { ...value, web: { ...web, tailscale: true } } : 'web must be an object in settings.json.';
+    });
+}
+
 /** A settings.json's `pluginRepositories` as the parser reads them: each `owner/name` once, whatever its case, anything else left out. */
 const repositoriesIn = (value: unknown): string[] => {
   const names = isPlainObject(value) && Array.isArray(value['pluginRepositories']) ? value['pluginRepositories'] : [];

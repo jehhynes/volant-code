@@ -79,7 +79,7 @@ describe('tailscaleUnserved', () => {
   const ask = (over: Partial<ExecResult>) => tailscaleUnserved(fakeExec({ tailscale: result(over) }, []), tailscaleCli('linux'), HOST, async () => 47616);
 
   it('gives the command that serves the page while nothing is served at the root of its name', async () => {
-    const why = `Tailscale does not serve this computer's page yet, so https://${HOST} does not open. Run this in a terminal on this computer, then try again: tailscale serve --bg 47616`;
+    const why = `Tailscale does not serve this computer's page yet, so https://${HOST} does not open. Choose Set up Tailscale in Settings › Devices, or run this in a terminal on this computer, then try again: tailscale serve --bg 47616`;
 
     expect(await ask({ stdout: '{}\n' })).toBe(why);
     expect(await ask({ stdout: 'null' })).toBe(why);

@@ -28,6 +28,7 @@ import { Activity, tracker } from './activity.js';
 import type { Contributions } from './contributions.js';
 import { newPageAccess, pageApp, toOwnPages } from './app.js';
 import { RemoteAccessReader } from './access/remoteAccess.js';
+import { tailscaleRoutes } from './access/tailscaleSetup.js';
 import { letLocalPage } from './install/browserExtension.js';
 import { LinkAccess } from './access/linkAccess.js';
 import { keptWhois, tailscaleWhois } from './access/linkCaller.js';
@@ -133,7 +134,7 @@ import { harnessRoots, sessionOpsOf, sessionResumes } from './sessions/sessionOp
 import { ConfigService } from './settings/configService.js';
 import { readSettingsFile } from './settings/config.js';
 import { draftRoutes } from './settings/draftRoutes.js';
-import { autoStartSetter, pluginEntryWriter, pluginRepositoriesOf, pluginRepositoriesWriter, settingsRoutes } from './settings/settingsRoutes.js';
+import { autoStartSetter, pluginEntryWriter, pluginRepositoriesOf, pluginRepositoriesWriter, settingsRoutes, tailscaleTurnOn } from './settings/settingsRoutes.js';
 import { seedModel } from './settings/modelSeed.js';
 import type { HarnessModels } from '@volant/shared/models';
 import { databaseVersion, projectPreflight } from './settings/preflight.js';
@@ -612,7 +613,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const harnessView = (session: Session) => sessionViewOf(registered.all(), session, defect);
   const launch = options.launch ?? launcher();
   const address = new PageAddress(() => settings().web.port);
-  const remote = new RemoteAccessReader({ exec, log, port: async () => (Number(new URL(await address.url()).port) === settings().web.port ? settings().web.port : null) });
+  const pagePort = async () => (Number(new URL(await address.url()).port) === settings().web.port ? settings().web.port : null);
+  const remote = new RemoteAccessReader({ exec, log, port: pagePort });
 
   // This computer's page at its tailnet name reaches the installed extension as the 127.0.0.1 page does.
   remote.onChange(() => {
@@ -1055,6 +1057,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }),
     ...setupRoutes(skillSessions, setupOffer),
     ...draftRoutes({ reloadPlugins: () => activatePlugins(true), pluginFailure: (id) => pluginFailure(plugins.current, pluginHost, id), configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded, git, activate: () => activatePlugins(), currentTickets: (name, kind) => (settings().sources[name]?.kind === kind ? store.work.currentTickets(name) : []), makeSource: options.deps?.makeSource ?? ((name, source) => plugins.makeSource(name, source, linkKinds)) }),
+    ...tailscaleRoutes({
+      exec,
+      cli: remote.cli,
+      port: pagePort,
+      turnOn: async () => (await tailscaleTurnOn({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded })()) ?? (await activatePlugins()) ?? remote.refresh(settings().web),
+    }),
     ...themeRoutes(appearance, () => pageSettings.fileChanged(), () => findVsCodeThemes(homedir(), process.env)),
     ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true), activate: () => activatePlugins(), includes: (id) => plugins.includes(id), enabled: pluginOn, secrets, repositories: { get: () => pluginRepositoriesOf(configDir), set: pluginRepositoriesWriter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }) }, releases, index: pluginIndex, environments: () => linkSender.paired().map(({ machine }) => shortName(machine)) }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),

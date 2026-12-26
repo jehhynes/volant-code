@@ -27,6 +27,24 @@ export async function runTailscale(exec: Exec, { installed }: TailscaleCli, args
  * when Tailscale does not say.
  */
 export async function tailscaleUnserved(exec: Exec, cli: TailscaleCli, host: string, port: () => Promise<number | null>): Promise<string | null> {
+  const served = await tailscaleHandlers(exec, cli, host);
+
+  if (served === null || served.handlers.length > 0) {
+    return null;
+  }
+
+  const why = `Tailscale does not serve this computer's page yet, so https://${host} does not open.`;
+  const on = await port();
+
+  // Another program may hold the configured port, which the command would open to the tailnet.
+  return on === null ? `${why} ${PORT_TAKEN}` : `${why} Choose Set up Tailscale in Settings › Devices, or run this in a terminal on this computer, then try again: ${served.shell} serve --bg ${String(on)}`;
+}
+
+/** What to do while the web UI is not on its configured port. */
+export const PORT_TAKEN = "First free the web UI's port, or set another web.port in settings.json, and restart the server: the web UI is not on it.";
+
+/** What Tailscale serves at the root or `/page` of the host's port 443, and how the operator types its CLI; null when Tailscale does not say. */
+export async function tailscaleHandlers(exec: Exec, cli: TailscaleCli, host: string): Promise<{ handlers: Array<{ Proxy?: unknown }>; shell: string } | null> {
   const result = await runTailscale(exec, cli, ['serve', 'status', '--json']);
 
   if (result.missing || result.code !== 0) {
@@ -34,22 +52,12 @@ export async function tailscaleUnserved(exec: Exec, cli: TailscaleCli, host: str
   }
 
   try {
-    type Served = { Web?: Record<string, { Handlers?: Record<string, unknown> }> };
+    type Served = { Web?: Record<string, { Handlers?: Record<string, { Proxy?: unknown }> }> };
     const status = JSON.parse(result.stdout) as (Served & { Foreground?: Record<string, Served> }) | null;
     // `tailscale serve` without --bg lists what it serves under Foreground, by its session.
-    const served = [status, ...Object.values(status?.Foreground ?? {})].some((one) => ['/', '/page', '/page/'].some((path) => one?.Web?.[`${host}:443`]?.Handlers?.[path] !== undefined));
+    const handlers = [status, ...Object.values(status?.Foreground ?? {})].flatMap((one) => ['/', '/page', '/page/'].flatMap((path) => one?.Web?.[`${host}:443`]?.Handlers?.[path] ?? []));
 
-    if (served) {
-      return null;
-    }
-
-    const why = `Tailscale does not serve this computer's page yet, so https://${host} does not open.`;
-    const on = await port();
-
-    // Another program may hold the configured port, which the command would open to the tailnet.
-    return on === null
-      ? `${why} First free the web UI's port, or set another web.port in settings.json, and restart the server: the web UI is not on it.`
-      : `${why} Run this in a terminal on this computer, then try again: ${result.shell} serve --bg ${String(on)}`;
+    return { handlers, shell: result.shell };
   } catch {
     return null;
   }
