@@ -88,7 +88,7 @@ describe('parseSettings', () => {
         plugins: [],
         sessions: { concurrency: 2, nodePath: 'node', artifactsFolder: '', autoStart: true },
         models: { default: { harness: 'claude' } },
-        harnesses: { claude: { model: '', effort: '', speed: '', providers: {}, models: {}, permissionMode: 'auto', mode: 'terminal', enabled: true, path: '', codeMode: false }, codex: { enabled: true, path: '', model: '', effort: '', speed: '', providers: {}, models: {}, permissionMode: 'auto' } },
+        harnesses: { claude: { model: '', effort: '', speed: '', providers: {}, models: {}, permissionMode: 'auto', mode: 'structured', enabled: true, path: '', codeMode: false }, codex: { enabled: true, path: '', model: '', effort: '', speed: '', providers: {}, models: {}, permissionMode: 'auto' } },
         triage: { harness: '', model: '', effort: '', concurrency: 2, timeoutSeconds: 180 },
         repos: [],
         sources: {},

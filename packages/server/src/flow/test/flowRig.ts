@@ -58,7 +58,7 @@ export function defaultRepositoryIdentity(repo: string): SourceIdentity {
   return { defaultRepository: { repository: repo, setting: 'repo' }, labels: [], claims: [] };
 }
 
-/** The rig's settings: `harness` is the default harness, and `harnesses` patches each harness's own values. */
+/** The rig's settings: `harness` is the default harness, and `harnesses` patches each harness's own values. Claude's mode is terminal unless patched. */
 export function settings(
   patch: { sessions?: Partial<Settings['sessions']>; harness?: string; harnesses?: Readonly<Record<string, Readonly<Record<string, unknown>>>>; triage?: Partial<Settings['triage']>; schedules?: Settings['schedules']; repos?: Settings['repos'] } = {},
 ): Settings {
@@ -66,7 +66,7 @@ export function settings(
     plugins: [],
     sessions: { ...DEFAULT_SETTINGS.sessions, ...patch.sessions },
     models: { default: { harness: patch.harness ?? DEFAULT_SETTINGS.models.default.harness } },
-    harnesses: Object.fromEntries(Object.entries(DEFAULT_SETTINGS.harnesses).map(([id, values]) => [id, { ...values, model: SETTINGS_MODELS[id] ?? '', ...patch.harnesses?.[id] }])),
+    harnesses: Object.fromEntries(Object.entries(DEFAULT_SETTINGS.harnesses).map(([id, values]) => [id, { ...values, model: SETTINGS_MODELS[id] ?? '', ...(id === 'claude' && { mode: 'terminal' }), ...patch.harnesses?.[id] }])),
     triage: { ...DEFAULT_SETTINGS.triage, ...patch.triage },
     repos: patch.repos ?? [
       { name: 'widgets', folder: 'D:/git/widgets' },

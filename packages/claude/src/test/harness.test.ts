@@ -70,13 +70,19 @@ describe('a new Claude session', () => {
     expect([CLAUDE_SETTINGS.permissionModes, CLAUDE_SETTINGS.fields.find((field) => field.key === 'permissionMode')?.default]).toEqual([['acceptEdits', 'auto', 'bypassPermissions'], 'auto']);
   });
 
+  it('starts structured unless its Mode setting is terminal', () => {
+    const mode = (values: HarnessValues) => claudeLaunch(settings(values), () => 'uuid').harnessRecord;
+
+    expect([mode({}), mode({ mode: 'terminal' })]).toEqual([heldRecord(false, 'structured'), heldRecord(false, 'terminal')]);
+  });
+
   it('is held in Code Mode with its Claude session ID and launch chosen first, and held without Code Mode when sessions.codeMode is off', () => {
     const ids = (() => { let next = 0; return () => `uuid-${++next}`; })();
     const harness = claudeHarness({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: runners() });
     const codeMode = (on: boolean) => settings({ codeMode: on });
 
     expect(harness.prepare(codeMode(true), ids, 'terminal')).toEqual({ nativeSessionId: 'uuid-1', launchId: 'uuid-2', harnessRecord: heldRecord(true) });
-    expect(claudeLaunch(codeMode(false), ids)).toEqual({ nativeSessionId: 'uuid-3', launchId: 'uuid-4', harnessRecord: heldRecord(false) });
+    expect(claudeLaunch(codeMode(false), ids)).toEqual({ nativeSessionId: 'uuid-3', launchId: 'uuid-4', harnessRecord: heldRecord(false, 'structured') });
   });
 });
 

@@ -185,7 +185,7 @@ describe('stopping the server', () => {
   });
 
   it('waits for a running session start and records the started session', async () => {
-    writeSettings({ repos: [{ name: 'home', folder: temp.home }] });
+    writeSettings({ harnesses: { claude: { mode: 'terminal' } }, repos: [{ name: 'home', folder: temp.home }] });
     const started = deferred();
     const runner = fakeRunner({
       start: async (action) => {

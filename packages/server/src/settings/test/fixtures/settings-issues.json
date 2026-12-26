@@ -20,7 +20,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -117,7 +117,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -217,7 +217,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -323,7 +323,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -434,7 +434,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -569,7 +569,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -701,7 +701,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -838,7 +838,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -946,7 +946,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -1069,7 +1069,7 @@
             "providers": {},
             "models": {},
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false
@@ -1212,7 +1212,7 @@
             "providers": {},
             "models": {},
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false
@@ -1320,7 +1320,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -1428,7 +1428,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -1539,7 +1539,7 @@
             "providers": {},
             "models": {},
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false
@@ -1644,7 +1644,7 @@
             "providers": {},
             "models": {},
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false
@@ -1770,7 +1770,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -1892,7 +1892,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -2028,7 +2028,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -2194,7 +2194,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -2347,7 +2347,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -2500,7 +2500,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -2647,7 +2647,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -2922,7 +2922,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -3097,7 +3097,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -3246,7 +3246,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -3418,7 +3418,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -3565,7 +3565,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -3706,7 +3706,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -3841,7 +3841,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -3964,7 +3964,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -4168,7 +4168,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -4413,7 +4413,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -4651,7 +4651,7 @@
           "claude": {
             "model": "",
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false,
@@ -4977,7 +4977,7 @@
           "claude": {
             "model": "opus",
             "permissionMode": "acceptEdits",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "C:/bin/claude.exe",
             "codeMode": true,
@@ -5396,7 +5396,7 @@
             "providers": {},
             "models": {},
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false
@@ -5738,7 +5738,7 @@
             "providers": {},
             "models": {},
             "permissionMode": "auto",
-            "mode": "terminal",
+            "mode": "structured",
             "enabled": true,
             "path": "",
             "codeMode": false

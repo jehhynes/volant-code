@@ -10,8 +10,7 @@ export const CLAUDE_SETTINGS: HarnessSettings = {
     { key: 'model', label: 'Default model', type: 'model', default: '', companions: MODEL_COMPANIONS },
     ...modelFields(),
     { key: 'permissionMode', label: 'Permission mode', type: 'select', default: 'auto', options: PERMISSION_MODES },
-    // `terminal` stays the default until a real usage limit is observed in structured mode (gate G-L).
-    { key: 'mode', label: 'Mode', type: 'select', default: 'terminal', options: SESSION_MODES, help: 'New Claude sessions run in this mode, and each keeps the mode it started in.' },
+    { key: 'mode', label: 'Mode', type: 'select', default: 'structured', options: SESSION_MODES, help: 'New Claude sessions run in this mode, and each keeps the mode it started in.' },
     ...programFields('Claude Code'),
     {
       key: 'codeMode',
@@ -37,9 +36,9 @@ export function claudeSettings(values: HarnessValues): ClaudeSettings {
   return { permissionMode: values['permissionMode'] as string, codeMode: values['codeMode'] as boolean };
 }
 
-/** The mode new Claude sessions start in (`harnesses.claude.mode`), terminal when settings.json holds no valid value. */
+/** The mode new Claude sessions start in (`harnesses.claude.mode`), structured when settings.json holds no valid value. */
 export function claudeMode(values: HarnessValues): SessionMode {
-  return SESSION_MODES.find((one) => one === values['mode']) ?? 'terminal';
+  return SESSION_MODES.find((one) => one === values['mode']) ?? 'structured';
 }
 
 /** The families Claude Code has an alias for, in its order; each alias follows its family's newest model. */

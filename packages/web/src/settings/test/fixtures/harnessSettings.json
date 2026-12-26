@@ -56,7 +56,7 @@
         "key": "mode",
         "label": "Mode",
         "type": "select",
-        "default": "terminal",
+        "default": "structured",
         "options": [
           "terminal",
           "structured"
