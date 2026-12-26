@@ -18,6 +18,7 @@ Recorded live acceptance runs with dates, CLI/browser versions, and results.
 - [Session review gate, 2026-12-19](#session-review-gate-2026-12-19)
 - [Session review gate: in-session Approve, 2026-12-19](#session-review-gate-in-session-approve-2026-12-19)
 - [Turn activity: running tool calls and turn chapters, 2026-12-20](#turn-activity-running-tool-calls-and-turn-chapters-2026-12-20)
+- [Long commands in permission cards, 2026-12-26](#long-commands-in-permission-cards-2026-12-26)
 
 ## M84. Live acceptance of Code Mode sessions, 2026-11-19
 
@@ -281,3 +282,11 @@ Linux, agy 1.5.32 and Chrome 158.0.8127.107. The isolated server used a scratch 
 - **Codex: pass.** The same rows, each call counted as it completed. Finished: "Worked for 46s · 3 updates · 4 tool calls", opened to 2, 1 and 1 calls.
 - **Seen, not part of this change:** `--config` is ignored once `server.js install` wrote the home's `config.json`; the scratch Codex daemon outlived `--stop` and was stopped by hand.
 - **Not run:** Antigravity, terminal sessions, and a server restart during a turn.
+
+## Long commands in permission cards, 2026-12-26
+
+- **Setup:** Linux, Node.js 26.15.0, Claude Code 2.1.356 (Haiku 5.5, medium effort, Accept edits), headless Chrome through the Playwright CLI at 1280 × 720 and as iPhone 15. An isolated server, build `432e1bee58430d3d` from `feat/collapse-permission-command` at c59f58b7d, in its own home under `/tmp` with a temporary copy of the Claude sign-in, Codex and Antigravity off, and a scratch Git repository. The operator's Claude, Codex and Antigravity hook files hashed the same before the run and after `--stop`.
+- **Structured, a main-thread Bash command of 26 lines: pass.** At both widths the card showed three lines and Show more; Show more showed all of the command and Show less cut it again, the toggle staying at the same height. Allow once from the phone ran the command, removed the card and left one "You allowed Bash" note.
+- **Permission prompts 1, terminal subagent: not reached.** The session's first prompt, for its own `report title` command, showed the terminal's screen with "Volant Code cannot tell this prompt is the request it logged; answer in the Console.", so the subagent never started. Claude Code drew the command between two dashed lines with a `│` before it. The code that matches prompts is not part of this change; whether earlier Claude Code versions draw the same was not checked.
+- **Seen, not part of this change:** the terminal host and its two Claude sessions outlived `--stop` and were stopped by hand.
+- **Not run:** Permission prompts 2 to 13, whose code this change does not touch, and Codex and Antigravity cards. The correction after c59f58b7d, which keeps Show less when the terminal's screen takes the command's place and it comes back, has only its unit test.
