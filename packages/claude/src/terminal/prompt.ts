@@ -140,7 +140,7 @@ function readMenu(rows: readonly string[]): { prompt: ScreenPrompt; numbered: bo
 function readStartPrompt(lines: readonly string[]): { prompt: ScreenPrompt; numbered: boolean; start: number } | null {
   let confirm = lines.length - 1;
 
-  while (confirm >= 0 && !/Enter to confirm/.test(lines[confirm]!)) {
+  while (confirm >= 0 && !/Enter to confirm/i.test(lines[confirm]!)) {
     confirm--;
   }
 

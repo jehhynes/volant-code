@@ -263,7 +263,7 @@ export function codeModeEvidence(head: string): { on: true } | { off: string } |
 
 /** A dialog Claude shows before the session starts, such as folder trust or the first Code Mode confirmation. */
 export function showsStartPrompt(screen: string): boolean {
-  return /Enter to confirm/.test(screen);
+  return /Enter to confirm/i.test(screen);
 }
 
 /** The screen's last non-empty lines, which say why a process exited. */

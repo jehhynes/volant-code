@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { showsStartPrompt } from '../../sessions/codeMode.js';
 import { EMPTY_DENY, dialogSteps, promptInput, promptKeyData, readDialog, readPermissionDialog, readPrompt, samePrompt, screenRows } from '../prompt.js';
 
 // Screens recorded from Claude Code 2.1.330 in the classic renderer, paths scrubbed.
@@ -90,6 +91,14 @@ describe('readPrompt', () => {
     // The input box's cursor, or a menu that does not say Enter confirms it, is no start prompt.
     expect(readPrompt(['─'.repeat(20), '❯ hello', '─'.repeat(20)])).toBeNull();
     expect(readPrompt([' ❯ No, exit', '   Yes, I trust this folder'])).toBeNull();
+  });
+
+  it('reads the folder trust prompt as Claude Code 2.1.358 words it, its hint in lowercase', () => {
+    const prompt = readPrompt(screen('trust-lowercase'))!;
+
+    expect(prompt.lines[0]).toBe(' Trust this folder?');
+    expect(prompt.options).toEqual([{ key: '1', label: 'No, exit', selected: true }, { key: '2', label: 'Yes, I trust this folder', selected: false }]);
+    expect(showsStartPrompt(screen('trust-lowercase').join('\n'))).toBe(true);
   });
 
   it('gives the same prompt the same id, and another screen another', () => {
