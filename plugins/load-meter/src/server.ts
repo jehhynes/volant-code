@@ -1,4 +1,4 @@
-// The load meter's server module (docs/product.md § Load meter): while one or more pages have a stream open, every `LOAD_MS` the CPU in use
+// The load meter's server module: while one or more pages have a stream open, every `LOAD_MS` the CPU in use
 // since the last reading, the RAM in use and Volant Code's own memory, sent to every page as the plugin's event; a page that opens gets the last
 // one at once. Nothing runs while no page is open, and nothing is kept.
 import { cpus, totalmem } from 'node:os';

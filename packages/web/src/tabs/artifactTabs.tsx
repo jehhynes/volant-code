@@ -57,7 +57,7 @@ export interface ArtifactsStripInput {
  * The artifacts in one order, the latest change or announcement first (`byChange`), so choosing one moves none; each tab with a close mark, but
  * those closed or archived unless shown, and the unread dot while this device has not shown its version. More lists every artifact in the same
  * order, those with a tab in the strip too, so its list is the same at any width, the selected one marked; the archived ones under its Show more
- * row. Choosing a row opens its tab.
+ * row. Choosing a row opens its tab. More is the one list of them: the Artifacts tab has none of its own (operator decision 2026-12-12).
  */
 export function artifactsStrip(input: ArtifactsStripInput): StripKind {
   /** The artifacts in order, each with whether its tab shows in the strip (neither closed nor archived, or the one shown), whether it is selected, archived and unread. */

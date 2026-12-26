@@ -130,7 +130,8 @@ export function inTranscript(item: ({ type: 'message'; provisional: boolean } | 
 
 /**
  * A state a session set: the headline after a reply's `[state]` line, read from the transcript only, one per reply, so
- * a later line of the same reply updates it in place; or a `stage` report's. The newest is the session's state.
+ * a later line of the same reply updates it in place; or a `stage` report's. The newest is the session's state. It has no detail: sessions
+ * filled one with running lists each turn, which cost tokens and buried them in History (operator decision 2026-12-15).
  */
 export interface ConversationState {
   id: string;

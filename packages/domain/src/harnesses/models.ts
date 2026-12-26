@@ -5,7 +5,8 @@ import type { ModelSwitch } from '../contract/conversation.js';
  * What a session in `harness` launches with: the model, effort and speed each from the first of `layers` that sets it, after leaving out layers
  * for another harness. `{ follow }` launches its family's newest listed ID, never an alias; `{ id }` launches that ID, listed or not. An effort
  * or speed is kept where the model takes it (`levelOn`), else the model's listed one applies. Refused when no layer names a model, as before
- * Settings' model is filled in, or when no listed model follows the family.
+ * Settings' model is filled in, or when no listed model follows the family: never the CLI's own default, which changes whenever a terminal
+ * session switches models (operator decision 2026-12-14).
  */
 export function resolveChoice(harness: string, layers: readonly (ModelPreference | null | undefined)[], list: Pick<HarnessModels, 'models'> | null): ModelChoice | { error: string } {
   const own = layers.filter((layer): layer is ModelPreference => layer != null && (layer.harness === undefined || layer.harness === harness));

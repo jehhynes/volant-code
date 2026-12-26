@@ -1,4 +1,4 @@
-// The notices the page works out itself, about what it reaches (docs/product.md § The bell says what to fix): each added environment it cannot
+// The notices the page works out itself, about what it reaches: each added environment it cannot
 // reach, the `127.0.0.1` page's paired environments, and the checked projects' managing environments; the bell lists them (noticeBell.tsx), and
 // the list's one line under its header says whose work items are not shown, with Why?, which opens the bell on them.
 import type { VNode } from 'preact';

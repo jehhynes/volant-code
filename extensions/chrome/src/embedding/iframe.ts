@@ -116,6 +116,7 @@ export interface IframeRulesDeps {
 }
 export const IFRAME_LEASE_MS = 90_000;
 
+/** Lifts the framing limits of `host` alone: one the operator did not open, as a sign-in redirect's, keeps its own (operator decision 2026-12-14). */
 export function iframeRule(tabId: number, host: string, id: number): IframeRule {
   const hostname = new URL(`http://${host}`).hostname;
   const escaped = host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

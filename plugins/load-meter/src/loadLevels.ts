@@ -1,4 +1,4 @@
-// The load meter's rules (docs/product.md § Load meter): what each environment's readings say, Busy or High, and which environment is the busiest.
+// The load meter's rules: what each environment's readings say, Busy or High, and which environment is the busiest.
 import type { LoadSample } from './sample.js';
 
 /** A machine's CPU or RAM as the meter judges it. */

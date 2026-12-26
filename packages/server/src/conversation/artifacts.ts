@@ -10,7 +10,8 @@ import { LATE_WATCH_MS, watchStartsLate } from '@volant/core/watchRules';
 export type ArtifactType = 'markdown' | 'html' | 'image' | 'audio' | 'video' | 'file';
 
 /**
- * An artifact of a work item: a file a reply or report announced (`AnnouncedArtifacts`), named `@<id>/<file name>` (`artifactName`).
+ * An artifact of a work item: a file a reply or report announced (`AnnouncedArtifacts`), named `@<id>/<file name>` (`artifactName`). Only
+ * that makes one, never where the file is, so a draft in the artifact folder does not show (operator decision 2026-12-12).
  * `updatedAt` is when it or a file it uses last changed, epoch milliseconds.
  */
 export interface Artifact {

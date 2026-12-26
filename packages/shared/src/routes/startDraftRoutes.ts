@@ -1,4 +1,4 @@
-// The start draft of the work item the page shows (docs/product.md, How it works › Starting a work item): what its Playbook and Model and
+// The start draft of the work item the page shows (startDraft.tsx): what its Playbook and Model and
 // harness chips offer, and the prompt a playbook would send.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';

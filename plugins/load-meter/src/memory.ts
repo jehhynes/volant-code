@@ -1,4 +1,4 @@
-// Which reading says how much of the machine's RAM is free to use, per OS (docs/product.md § Load meter).
+// Which reading says how much of the machine's RAM is free to use, per OS.
 import { freemem } from 'node:os';
 
 /**

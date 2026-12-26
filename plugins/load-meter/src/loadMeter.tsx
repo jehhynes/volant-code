@@ -1,5 +1,6 @@
-// The load meter's gauge (docs/product.md § Load meter): each environment's last readings from its stream, kept in the plugin's slice in memory
-// only, and what shows them: the icon strip's dials, the card it opens, Server's load line and the notes in Server's environment picker.
+// The load meter's gauge: each environment's last readings from its stream, kept in the plugin's slice in memory only, and what shows them: the
+// icon strip's dials, the card it opens, Server's load line and the notes in Server's environment picker. It raises no alerts (operator decision
+// 2026-12-14).
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MachineIcon, Menu, placeStripCard, useSlice } from '@volant/page';

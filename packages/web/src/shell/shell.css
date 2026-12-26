@@ -174,9 +174,22 @@ body[data-menu-open] .sash { pointer-events: none; }
    target (header.css). */
 :is(button, [role="button"])[aria-haspopup], .tab:is(.tab-more-button, .panel-max), :where(html.phone) .header > button.row-main { -webkit-tap-highlight-color: transparent; }
 button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--vc-muted); padding: var(--vc-space); border-radius: var(--vc-radius-control); cursor: pointer; }
-/* Button classes (docs/product.md, Design rules): none is the quiet default, a gray outline; primary is the blue fill; emphasis the blue
-   outline; danger turns red on hover or focus; emphasis danger is red at rest; primary danger is the red fill. Each base rule reads
-   the variables, so these set only variables, at no specificity. A filled button's border takes its fill's color. */
+/* Button classes: none is the quiet default, a gray outline; primary is the blue fill; emphasis the blue outline; danger turns red on hover or
+   focus; emphasis danger is red at rest; primary danger is the red fill. Which one a button takes, the first yes deciding (operator decision
+   2026-12-12):
+   1. Does it remove saved data, discard pending edits, revoke, sign out, forget, or stop a session or process? The go button of a confirm is
+      primary danger; one that stops a session or process at once, with no confirm, is emphasis danger; any other is danger. Cancel, Close,
+      Back, Not now and Keep never count, nor does ending a turn (Stop, Deny and stop) or resetting a view's filters.
+   2. Is it the one main action of where it sits: the go, submit, next or close button of a dialog's, sheet's or card's footer, a confirm's go,
+      the composer's Send, a Settings page head's action, the one action of a notice or an empty pane, or the work item header's main control?
+      primary.
+   3. Is it shown once in its view, section or dialog, not per row, card or item, and does it pair a device or environment or show a new
+      pairing code, make a typed model the one used, start, resume or switch a session, or go to the current session; or is it a permission
+      card's lasting grant? emphasis.
+   4. Does it sit in a view's head or a navigation bar, with a meaning an icon carries, such as Refresh? An icon button (button.icon): a border
+      in a bar means "opens a menu".
+   5. Otherwise none.
+   Each base rule reads the variables, so these set only variables, at no specificity. A filled button's border takes its fill's color. */
 :where(.primary, .qc-primary, .row-main, .ended .console-reconnect) { --vc-button-border: var(--vc-button); }
 :where(.emphasis) { --vc-button-border: var(--vc-button-emphasis-border); }
 :where(.danger):where(:focus-visible) { --vc-button-border: var(--vc-error); --vc-button-secondary-foreground: var(--vc-error); }

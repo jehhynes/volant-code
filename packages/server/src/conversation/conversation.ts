@@ -1639,8 +1639,8 @@ export class ConversationService {
   }
 
   /**
-   * The other sessions of the current session's work item that wait on the operator, with a child's prompts. An earlier task session's are
-   * answered in it.
+   * The other sessions of the current session's work item that wait on the operator, with a child's prompts, which are the operator's to answer,
+   * never its parent's, and are not denied for being a child's (operator decision 2026-12-26). An earlier task session's are answered in it.
    */
   #waitingSessions(current: Session): WaitingSession[] {
     const item = this.deps.work.workItem(current.workItemId);

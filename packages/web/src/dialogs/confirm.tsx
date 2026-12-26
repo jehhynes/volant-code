@@ -10,7 +10,7 @@ export interface ConfirmProps {
   /** The go button's label, and its `data-action`. */
   go: string;
   action?: string | undefined;
-  /** Whether going removes, discards or stops (product.md's Design rules): the go button is `primary danger`, else `primary`. */
+  /** Whether going removes, discards or stops (shell.css, Button classes): the go button is `primary danger`, else `primary`. */
   danger?: boolean | undefined;
   /** While the action runs: Keep and the go button wait, and Escape and the backdrop do nothing. */
   busy?: boolean | undefined;

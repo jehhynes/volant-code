@@ -1,6 +1,7 @@
 // Connect your process: the dialog that starts setup, a session that follows the included setup skill. A new install's page opens it by itself
 // until setup starts or is skipped, which it confirms; Settings › This environment › General opens it any time. The `setupDialog` slice holds
-// its mode, its selector's choice and what the server listed; only this module writes it.
+// its mode, its selector's choice and what the server listed; only this module writes it. Its words never say that Volant Code needs setup before
+// use (operator decision 2026-12-26).
 import type { ModelPreference } from '@volant/shared/models';
 import { SETUP_SKIP, SETUP_START } from '@volant/shared/routes/setupRoutes';
 import type { SetupMode } from '@volant/shared/routes/setupRoutes';

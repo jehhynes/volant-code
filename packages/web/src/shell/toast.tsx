@@ -1,13 +1,15 @@
 // The page's toast: up to three cards at the page's bottom right, newest at the bottom, or on mobile at the screen's top, newest at the top
 // (toast.css). A card's tone follows a button kind: `default`, `primary` or `danger`. It goes with its ×, Escape
-// or once its time is up; a sticky card has no time.
+// or once its time is up; a sticky card has no time. The toast is for a message with no place of its own: an error about a field or control
+// stays beside it, and what the operator should fix goes in the bell.
 import type { IconTone } from '@volant/shared/list/marks';
 import type { VNode } from 'preact';
 import { mount, unmount } from './island.js';
 
 /**
  * The card's kind, after the button kind it follows: `danger` for a failure, `primary` for the one card the operator should act on, such as
- * Update ready, `default` for anything else, a refusal that only says "not now" included.
+ * Update ready, `default` for anything else, a refusal that only says "not now" included. A card's action is a `primary` button on a
+ * `primary` card and the default button otherwise, since the red fill is for a destructive confirm.
  */
 export type ToastTone = 'default' | 'primary' | 'danger';
 

@@ -1,6 +1,7 @@
 // The experimental hold-to-talk button (`web.holdToTalk`) and key (`web.holdToTalkKey`): held, they dictate (dictation.ts); released, the words
 // go through the composer's Send path. While the composer shows in landscape outside the phone's layout, the button holds the composer's mic instead. A hold keeps the work item and session it started in, so its words never go to one opened meanwhile.
-// Only this module writes the `holdToTalk` slice; one dictation runs at a time across the page's mics. See docs/product.md for the gestures.
+// Only this module writes the `holdToTalk` slice; one dictation runs at a time across the page's mics.
+// A press held past the hold's delay is a hold, and a shorter one a tap.
 import { parseKeyCombo } from '@volant/shared/settings/keyCombo';
 import type { KeyCombo } from '@volant/shared/settings/keyCombo';
 import type { VNode } from 'preact';

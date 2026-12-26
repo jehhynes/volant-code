@@ -234,6 +234,7 @@ function cutTitle(title: string): string {
   return short === '' || short.length > TITLE_MAX ? title.slice(0, TITLE_MAX).trim() : short;
 }
 
+/** A report, not a line in a reply, which Claude wrote before its tool calls as an empty progress reply (operator decision 2026-12-20). */
 const title = reportTool({
   args: [{ key: 'title', meta: 'title', type: 'trimmed', rest: true, kept: true }],
   offer: 'task',

@@ -13,7 +13,8 @@ export interface NeedsAlertsDeps {
 
 /**
  * Says when a work item starts needing the operator, compared build by build: every connected page is sent the needs-you messages of its
- * projects, and shows them as its device's switches say.
+ * projects, and shows them as its device's switches say. The server shows none itself and there is no push, so a device with no page open
+ * shows nothing (operator decision 2026-12-13).
  */
 export class NeedsAlerts {
   /** The build the last alerts were worked out from; null before the first, which announces nothing. */

@@ -21,7 +21,8 @@ button.picker { flex: 1 1 auto; min-width: 0; min-height: var(--vc-target, var(-
 button.picker { background: var(--vc-picker-background); border-radius: var(--vc-radius-container);
   @media (hover: hover) { &:hover { background: var(--vc-picker-hover); } }
 }
-/* A session's one mark (SessionRing), at the start of the button and of every row: its harness's logo in a ring that shows its state. */
+/* A session's one mark (SessionRing), at the start of the button and of every row: its harness's logo in a ring that shows its state, so the
+   harness always shows and a row never has two icons side by side (operator decision 2026-12-22). */
 .session-ring { --ring-color: transparent; --ring-width: 1px; position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: var(--vc-session-ring); height: var(--vc-session-ring);
   &::before { content: ''; position: absolute; inset: 0; box-sizing: border-box; border: var(--ring-width) solid var(--ring-color); border-radius: 50%; }
   &.ring-idle { --ring-color: color-mix(in srgb, var(--vc-muted) 75%, transparent); }
