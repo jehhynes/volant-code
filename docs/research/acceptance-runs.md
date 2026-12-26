@@ -302,3 +302,13 @@ Linux, agy 1.5.32 and Chrome 158.0.8127.107. The isolated server used a scratch 
 - **Phone-width terminal: pass.** After typing in the phone's Console, which gives the session the phone's width, the command took three rows and "Yes, and switch to auto mode …" two; the card kept its decisions and Allow once ran the command.
 - **After the review correction, Claude Code 2.1.358: pass.** With the match exact within each row, a subagent's 112-character command with two spaces in its quoted text and two of the main thread's title reports, one of them queued behind it, were each allowed once from their cards; the queued card gained its buttons after the first answer.
 - **Not run:** permission checks 2 to 13.
+
+## A child session's prompt answered in its parent's conversation (permission check 14), 2026-12-26
+
+- **Setup:** Linux, Node.js 26.15.0, Claude Code 2.1.356 (Haiku 5.5, low effort, Accept edits, structured), headless Chrome through the Playwright CLI 0.1.22 at 1280 × 800 and as iPhone 15. An isolated server, build `bad5305c9e569abd` from `feat/child-prompts` at 24bb70174, installed into its own home under `/tmp` with a temporary copy of the Claude sign-in, Codex and Antigravity off, and a scratch Git repository. The parent started child "Finder" with `session start --name`.
+- **Card in the parent: pass.** "Finder waits on you" with Open, then "Finder asks to use Bash" with the command, Allow once, Allow in this project and Deny. The row was in Blocked on you with its dot, and no alert showed over the conversation on screen. On the phone the dot opened the conversation with the card in view and no sideways overflow.
+- **Answered from the parent: pass.** Allow once on desktop ran the command in the child, cleared the card there and on the phone, which showed the child, and left the note in the child's conversation. The child's result reached the parent.
+- **Alert: pass.** With the Changes tab shown, the child's next prompt showed the toast "… — Approve a permission", and the dot went back to the conversation at the card.
+- **Message and Deny: pass.** A message to the parent got its reply while the card stayed open. Deny with "The operator says no curl today." reached the child as the reason.
+- **After the review fixes and the operator's change to the title: pass.** Build `12c24575d7b094f3`: the line above the card is gone, the card reads "Finder asks to use Bash" with the name a link, beside the parent's own open card at 1280 and 393 px. Allow once from the parent ran the command and cleared the child's card, the parent's own staying open.
+- **Not run:** a terminal child, Codex and Antigravity children, and the chime.
