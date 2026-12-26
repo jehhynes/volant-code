@@ -106,6 +106,81 @@ describe('HarnessDetection', () => {
     expect(changed).toHaveBeenCalledTimes(2);
   });
 
+  it('looks again at a harness that is not Ready, quietly while it is the same, and takes what changed', async () => {
+    const list: HarnessModels = { from: 'listed', at: 1, providers: [], models: [] };
+    const models = vi.fn(async () => list);
+    const { detection, answers, changed, detect, lookups, values } = setup(models);
+
+    answers.set('acme', { version: '2.0.0', signedIn: false });
+    await detection.all();
+    expect(detection.status('acme')).toBe('signed-out');
+    changed.mockClear();
+    models.mockClear();
+
+    // Still signed out: asked, with nothing shown or read; a Ready harness is not asked.
+    await Promise.all([detection.recheck('acme', 1_000), detection.recheck('acme', 1_000), detection.recheck('beta', 1_000)]);
+    expect([detect('acme').mock.calls.length, detect('beta').mock.calls.length]).toEqual([2, 1]);
+    expect([changed.mock.calls.length, models.mock.calls.length]).toEqual([0, 0]);
+
+    answers.set('acme', { version: '2.0.0', signedIn: true });
+    await detection.recheck('acme', 1_000);
+    expect(detection.status('acme')).toBe('ready');
+    expect(changed).toHaveBeenCalled();
+    expect(models).toHaveBeenCalledTimes(1);
+
+    // Installed since.
+    lookups.set('beta', { missing: 'beta is not found.' });
+    await detection.refresh('beta');
+    expect(detection.status('beta')).toBe('not-found');
+    lookups.delete('beta');
+    await detection.recheck('beta', 1_000);
+    expect(detection.status('beta')).toBe('ready');
+
+    // Off: not asked.
+    values.set('beta', { enabled: false, path: '' });
+    const asked = detect('beta').mock.calls.length;
+
+    await detection.recheck('beta', 1_000);
+    expect(detect('beta')).toHaveBeenCalledTimes(asked);
+  });
+
+  it('drops a recheck that a newer refresh overtook', async () => {
+    const { detection, answers } = setup();
+    const slow = deferred<DetectAnswer>();
+
+    answers.set('acme', { version: '2.0.0', signedIn: false });
+    await detection.all();
+    answers.set('acme', slow.promise);
+
+    const recheck = detection.recheck('acme', 1_000);
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    answers.set('acme', { version: '2.0.0', signedIn: true });
+    await detection.refresh('acme');
+    slow.resolve({ version: '2.0.0', signedIn: false, method: 'old' });
+    await recheck;
+    expect(detection.status('acme')).toBe('ready');
+  });
+
+  it('leaves a recheck to the run its changed settings start, and waits no longer than asked', async () => {
+    const { detection, answers, values, lookups } = setup();
+    const slow = deferred<DetectAnswer>();
+
+    answers.set('acme', { version: '2.0.0', signedIn: false });
+    await detection.all();
+    answers.set('acme', slow.promise);
+
+    const recheck = detection.recheck('acme', 5);
+
+    await recheck;
+    values.set('acme', { enabled: true, path: '/new/acme' });
+    lookups.set('acme', { missing: 'Nothing there.' });
+    detection.reload(() => ({ enabled: true, path: '' }));
+    slow.resolve({ version: '2.0.0', signedIn: true });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(detection.status('acme')).toBe('not-found');
+  });
+
   it('joins a run in progress', async () => {
     const { detection, answers, detect } = setup();
     const answer = deferred<DetectAnswer>();

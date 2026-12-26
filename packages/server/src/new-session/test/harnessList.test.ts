@@ -40,6 +40,7 @@ describe('the New session harness list', () => {
       reason: (id: string) => (statuses[id] === 'ready' ? null : statuses[id] === 'signed-out' ? `${id} is signed out.` : `${id} is not installed.`),
       modelList: (id: string) => lists[id] ?? null,
       settled: async () => undefined,
+      recheck: async () => undefined,
     };
     const [list] = harnessListRoutes(harnesses, () => CONFIG, detection);
     const reply = declared(HARNESS_LIST, await list!.answer({}, { key: 'page', remote: false }));
@@ -69,7 +70,7 @@ describe('the New session harness list', () => {
 
     const lists: Record<string, HarnessModels> = { beta: { from: 'listed', at: 1, providers: [], models: [model('b', { alias: true, family: 'b', label: 'B latest' }), model('b-2', { family: 'b' })] } };
     const config = { ...CONFIG, settings: { ...CONFIG.settings, models: { default: { harness: 'beta' } }, harnesses: { beta: { model: 'b' } } } } as unknown as Config;
-    const detection = { status: () => 'ready' as const, reason: () => null, modelList: (id: string) => lists[id] ?? null, settled: async () => undefined };
+    const detection = { status: () => 'ready' as const, reason: () => null, modelList: (id: string) => lists[id] ?? null, settled: async () => undefined, recheck: async () => undefined };
     const [list] = harnessListRoutes(harnesses, () => config, detection);
     const reply = declared(HARNESS_LIST, await list!.answer({}, { key: 'page', remote: false }));
 
@@ -85,7 +86,7 @@ describe('the New session harness list', () => {
       beta: { from: 'listed', at: 1, providers: [], models: [model('c', { alias: true, family: 'c' }), model('c-3', { family: 'c', generation: '3' }), model('c-2', { family: 'c', generation: '2' }), model('d-1', { family: 'd' }), model('e')] },
     };
     const config = { ...CONFIG, settings: { ...CONFIG.settings, models: { default: { harness: 'beta' } }, harnesses: { beta: { model: { follow: 'c' }, effort: 'high', speed: 'fast', models: { 'c-2': 'shown' } } } } } as unknown as Config;
-    const detection = { status: () => 'ready' as const, reason: () => null, modelList: (id: string) => lists[id] ?? null, settled: async () => undefined };
+    const detection = { status: () => 'ready' as const, reason: () => null, modelList: (id: string) => lists[id] ?? null, settled: async () => undefined, recheck: async () => undefined };
     const [list] = harnessListRoutes(harnesses, () => config, detection);
     const reply = declared(HARNESS_LIST, await list!.answer({}, { key: 'page', remote: false }));
 
@@ -116,6 +117,7 @@ describe('the New session harness list', () => {
         lists[id] = { from: 'listed', at: 1, providers: [], models: [model('b-2', { family: 'b' })] };
         status = 'ready';
       },
+      recheck: async () => undefined,
     };
     const [list] = harnessListRoutes(harnesses, () => CONFIG, detection);
     const reply = declared(HARNESS_LIST, await list!.answer({}, { key: 'page', remote: false }));
@@ -123,6 +125,24 @@ describe('the New session harness list', () => {
     expect(waited).toHaveLength(1);
     expect(waited[0]![1]).toBeLessThan(HARNESS_LIST.timeoutMs);
     expect((reply.body as HarnessList).lists?.['beta']?.models).toMatchObject([{ id: 'b-2', label: 'B-2' }]);
+  });
+
+  it('looks again at a harness that is not Ready, so one installed since the server started is offered', async () => {
+    const statuses: Record<string, HarnessStatus> = { beta: 'not-found' };
+    const harnesses = registry<HarnessKind>();
+
+    harnesses.add('beta', harness('Beta'));
+
+    const detection = {
+      status: (id: string) => statuses[id]!,
+      reason: () => null,
+      modelList: () => null,
+      settled: async () => undefined,
+      recheck: async (id: string) => void (statuses[id] = 'ready'),
+    };
+    const [list] = harnessListRoutes(harnesses, () => CONFIG, detection);
+
+    expect((await list!.answer({}, { key: 'page', remote: false })).body).toMatchObject({ harnesses: [{ id: 'beta' }], unavailable: {} });
   });
 });
 

@@ -17,6 +17,17 @@ import type { RouteHandler } from '../routes/routeHandler.js';
 
 const inputsOf = detectionInputs;
 
+/** Waits for `run`, or `ms` when that is sooner. */
+async function within(run: Promise<void>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  await Promise.race([run, new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))]);
+  clearTimeout(timer);
+}
+
+/** A result without its time, to compare. */
+const saysOf = (result: DetectionResult | undefined): string => JSON.stringify({ ...result, at: 0 });
+
 /** How a result's program runs, to compare; null when it found none. */
 const launchOf = (result: DetectionResult | undefined): string | null => (result !== undefined && 'found' in result ? JSON.stringify(result.found.launch) : null);
 
@@ -62,6 +73,8 @@ export interface DetectionDeps {
 export class HarnessDetection {
   readonly #results = new Map<string, DetectionResult>();
   readonly #runs = new Map<string, Promise<void>>();
+  /** The rechecks in progress, which another recheck joins. */
+  readonly #rechecks = new Map<string, Promise<void>>();
   /** Each harness's last model list, kept when a later read fails, with that read's error. */
   readonly #lists = new Map<string, HarnessModels>();
   /** The result each harness's list was read under, so a failed read keeps a list only for the same launch. */
@@ -119,12 +132,30 @@ export class HarnessDetection {
   async settled(id: string, ms: number): Promise<void> {
     if (this.#results.has(id) && !this.#listing.has(id)) return;
 
-    const running = this.refresh(id);
+    await within(this.refresh(id), ms);
+  }
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Looks again, for up to `ms`, at a harness that is on and not Ready, as after its CLI was installed or signed in while the server runs. A
+   * harness still the same shows no Checking and its models are not read again.
+   */
+  async recheck(id: string, ms: number): Promise<void> {
+    if (['ready', 'off', 'checking'].includes(this.status(id))) return;
 
-    await Promise.race([running, new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))]);
-    clearTimeout(timer);
+    const run = this.#rechecks.get(id) ?? this.#recheck(id).finally(() => this.#rechecks.delete(id));
+
+    this.#rechecks.set(id, run);
+    await within(run, ms);
+  }
+
+  async #recheck(id: string): Promise<void> {
+    const declaration = this.#declaration(id)!;
+    const before = this.#results.get(id);
+    const result = await this.#once(declaration, this.deps.values(id));
+
+    // A run that started meanwhile, as by Refresh or changed settings, is newer than this look.
+    if (this.#runs.has(id)) await this.#runs.get(id);
+    else if (this.#results.get(id) === before && saysOf(result) !== saysOf(before)) await this.#run(id, result);
   }
 
   status(id: string): HarnessStatus {

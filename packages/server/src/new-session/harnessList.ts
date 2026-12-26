@@ -124,17 +124,17 @@ export async function installedHarnesses(harnesses: Pick<Registry<HarnessKind>, 
   });
 }
 
-/** How long the list waits for a harness's first detection, under the route's 20 s. */
+/** How long the list waits for a harness's detection, under the route's 20 s. */
 const FIRST_LIST_MS = 15_000;
 
 /**
  * The New session form's harnesses and models (`installedHarnesses`): those a manual start may use, with a Signed out one's warning, and why each
- * other registered harness is not offered. It waits up to `FIRST_LIST_MS` for each harness still on its first detection, since a page that asks
- * just after the server starts keeps the answer, and one without the harness's list names its models by ID.
+ * other registered harness is not offered. It waits up to `FIRST_LIST_MS` for each harness still being detected, since a page that asks
+ * just after the server starts keeps the answer, and one without the harness's list names its models by ID. A harness that is not Ready is looked at again, so one installed or signed in since shows.
  */
-export function harnessListRoutes(harnesses: Pick<Registry<HarnessKind>, 'all'>, config: () => Config, detection: Pick<HarnessDetection, 'status' | 'reason' | 'modelList' | 'settled'>): RouteHandler[] {
+export function harnessListRoutes(harnesses: Pick<Registry<HarnessKind>, 'all'>, config: () => Config, detection: Pick<HarnessDetection, 'status' | 'reason' | 'modelList' | 'settled' | 'recheck'>): RouteHandler[] {
   return [handleRoute(HARNESS_LIST, async () => {
-    await Promise.all(harnesses.all().map(([id]) => (detection.status(id) === 'checking' && detection.modelList(id) === null ? detection.settled(id, FIRST_LIST_MS) : undefined)));
+    await Promise.all(harnesses.all().map(([id]) => (detection.status(id) === 'checking' ? detection.settled(id, FIRST_LIST_MS) : detection.recheck(id, FIRST_LIST_MS))));
     // One reading of the statuses, taken before the models are read, so every field of the answer agrees.
     const snapshot = new Map(harnesses.all().map(([id]) => [id, { status: detection.status(id), reason: detection.reason(id) }]));
     const statusOf = (id: string) => snapshot.get(id)!.status;

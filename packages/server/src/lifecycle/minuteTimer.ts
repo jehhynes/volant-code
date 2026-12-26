@@ -11,12 +11,14 @@ export interface MinuteTimerDeps {
   send(event: FlowEvent): FlowResult;
   harnesses: Pick<Registry<Pick<HarnessKind, 'wake'>>, 'all'>;
   limits: Pick<LimitContinue, 'run'>;
+  /** Looks again at the harnesses queued starts wait for. */
+  recheck(): void;
   track: Track;
 }
 
 /**
  * The minute timer: ends due snoozes and timed-out limit waits in the flow, runs the harnesses' own timed work, then continues sessions whose limit
- * has reset. A settings reload and a source turned on wake it at once.
+ * has reset. A settings reload and a source turned on wake it at once. Each minute it also looks again at the harnesses queued starts wait for.
  */
 export class MinuteTimer {
   #timer: NodeJS.Timeout | null = null;
@@ -34,7 +36,10 @@ export class MinuteTimer {
   }
 
   start(): void {
-    this.#timer ??= setInterval(() => this.wake(), WAKE_MS);
+    this.#timer ??= setInterval(() => {
+      this.wake();
+      this.deps.recheck();
+    }, WAKE_MS);
   }
 
   stop(): void {

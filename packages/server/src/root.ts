@@ -76,7 +76,8 @@ import { gitProcess } from './git/gitProcess.js';
 import { pageAsset } from './install/pageAssets.js';
 import { launcher } from './launch.js';
 import type { Launcher } from './launch.js';
-import { MinuteTimer } from './lifecycle/minuteTimer.js';
+import { itemHarness } from '@volant/domain/transitions/starts';
+import { MinuteTimer, WAKE_MS } from './lifecycle/minuteTimer.js';
 import { RunState } from './lifecycle/runState.js';
 import type { ServerApp } from './lifecycle/serve.js';
 import { closeEach, closeWhenQuiet } from './lifecycle/shutdown.js';
@@ -354,7 +355,11 @@ export function composeServices(parts: ServiceParts): Services {
     now,
     log,
   });
-  const minute = new MinuteTimer({ send, harnesses, limits: { run: () => limits.run() }, track });
+  const minute = new MinuteTimer({ send, harnesses, limits: { run: () => limits.run() }, track, recheck: () => {
+    const { settings, playbooks } = config.current();
+
+    for (const id of new Set(store.work.workItemsWithStatus('queued').map((item) => itemHarness(settings, playbooks, item)))) track('a harness a queued start waits for is being detected', () => detection.recheck(id, WAKE_MS));
+  } });
   const environment = parts.environment;
   const manages = (source: string): boolean => environment === undefined || managesProject(config.current().settings.projects, sourceProject(config.current().settings, source), environment());
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, manages, log });
