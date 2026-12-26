@@ -14,7 +14,7 @@ Use the repository's [Volant skills](.agents/skills/) for this workflow. If the 
 - For a simplification or cleanup, remove the old code, option or text and report the net reduction in production lines. Only new features add code.
 - Before choosing a defect fix, search for the same defect and cause elsewhere, correct the cause once for all occurrences and report where else it occurred.
 
-Settle product questions with the Goals, Non-goals and Design rules in [product.md](docs/product.md#goals). Continue until the task is complete or blocked; ask for clarification when required intent is unresolved, credentials are missing, the work would deviate from [product.md](docs/product.md), or verification is inadequate.
+Settle product questions with the Goals, Non-goals and Design rules in [product.md](docs/product.md#goals). Continue until the task is complete or blocked; ask for clarification when required intent is unresolved, credentials are missing, the work would go against a goal, non-goal or design rule there, or verification is inadequate.
 
 ## Editing skills
 
@@ -47,14 +47,17 @@ Use concise, direct wording everywhere in this repository (code, comments, promp
 
 | Document | Read when |
 |---|---|
-| [product.md](docs/product.md) | Scoping features, settling product or UX questions, or naming concepts |
+| [product.md](docs/product.md) | Scoping features, settling product or UX questions, or naming concepts: the purpose, limits, principles and terms |
 | [architecture.md](docs/architecture.md) | Designing cross-package changes, adding extension points, or changing state ownership or contracts |
 | [testing.md](docs/testing.md) | Writing or debugging tests, adding fixtures, or running live acceptance or special checks |
 | [plugins.md](docs/guide/plugins.md) | Writing a plugin, or changing the plugin manifest, module or frame contract |
 | [docs/guide](docs/guide/README.md) | Changing anything the user sees or sets: these are the user docs |
 | [docs/site](docs/site/README.md) | Changing what the product offers: this is the website's home page |
 
-The website publishes `docs/guide` and `docs/site` at each release. Update the pages a change affects in the same branch.
+- **User docs: keep them current.** When a change makes a page of `docs/guide` or `docs/site`, or the README, wrong or leaves out something the user needs, update it in the same branch. The website publishes both folders at each release.
+- **Internal docs: do not describe features in them.** The code and its tests show what a feature does, so most changes edit no internal document.
+- **Reasons go beside the code.** Where a choice has a reason the code cannot show and a later session might undo it, give the reason in a comment there, with `operator decision` and its date when it is the operator's. Read such comments before you change the behavior they explain, and ask the operator before you undo a decision.
+- **Leave product.md alone.** It is not a specification: a feature, fix or UI change that it does not mention is no reason to edit it, and neither is a new term that only one feature uses. Edit it only when the operator asks to change the product's purpose, limits, principles or shared terms.
 
 ## Verification
 
