@@ -1,6 +1,6 @@
 // Settings › This environment › General: the machine's name and the icon every device shows for it, chosen from the icon grid and kept at once in
 // this environment's store, not in settings.json, which several machines may share; its ID and tailnet address, to copy; the build and
-// system it runs; and its version, with the update check. A paired device gets no ID, address or system (`EnvironmentInfo`), so it shows the name, icon and build.
+// system it runs; Connect your process; and its version, with the update check. A paired device gets no ID, address or system (`EnvironmentInfo`), so it shows the name, icon and build.
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentInfo } from '@volant/shared/routes/settingsRoutes';
@@ -20,12 +20,23 @@ import type { Handlers } from '../settingsView.js';
 
 export const ENVIRONMENT = fixedPage('This environment', 'environment', 'General', "This environment's name and icon, where it is reached, and the build and system it runs.", environmentSections, ['updates']);
 
-/** The Updates section shows on this computer's page alone, as the environment's ID does; a server built from source has no update check to turn off. */
+/** Connect your process and the Updates section show on this computer's page alone, as the environment's ID does; a server built from source has no update check to turn off. */
 function environmentSections({ config: { environment } }: EditorState): Section[] {
   return [
     { heading: '', block: 'environment', fields: [] },
+    ...(environment === undefined ? [] : [{ heading: '', block: 'connect-process' as const, fields: [] }]),
     ...(environment === undefined ? [] : [{ heading: 'Updates', block: 'updates' as const, fields: environment.update === undefined ? [] : [declaredAt(UPDATES_FIELDS, 'updates', 'check')] }]),
   ];
+}
+
+export function ConnectProcessBlock({ on }: { on: Pick<Handlers, 'connectProcess'> }): VNode {
+  return (
+    <ValueRow id="settings-connect-process" label="Connect your process" help="An agent connects the tickets, repositories and skills you work with, and keeps what is set up here. You review its setup before anything is applied." value={null}>
+      <button type="button" class="dialog-button" data-action="connect-process" onClick={on.connectProcess}>
+        Start…
+      </button>
+    </ValueRow>
+  );
 }
 
 /** The version, whether a newer one is out, Check now and Update…. */

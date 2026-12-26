@@ -25,6 +25,7 @@ import type { SelectAnswers } from './selectAnswers.js';
 import type { SelectCommands } from './selectCommands.js';
 import type { SelectionSlice } from './selection.js';
 import type { Toast } from './toast.js';
+import type { SetupDialog } from '../setup/setupDialog.js';
 import { soon } from './soon.js';
 import { WORK_ITEM_ICON } from './workItemIcon.js';
 import { itemRowKey } from '../list/listState.js';
@@ -57,6 +58,8 @@ export interface StreamOwners {
   readonly seen: Pick<SeenMarks, 'check'>;
   readonly settings: Pick<Settings, 'reload' | 'paired' | 'environmentPaired'>;
   readonly toast: Pick<Toast, 'show'>;
+  /** Connect your process, which the page's own server offers on a new install. */
+  readonly setup: Pick<SetupDialog, 'offer'>;
   readonly selecting: Pick<SelectCommands, 'select'>;
   readonly answers: Pick<SelectAnswers, 'gone'>;
   readonly interactions: Pick<Interactions, 'notSent'>;
@@ -165,7 +168,10 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       // The environments it holds a pairing with, which the page reaches too.
       if (data.type === 'hello') {
         owners.paired?.(data.paired ?? [], data.address ?? null);
+        owners.setup.offer(data.setup === true);
       }
+
+      if (data.type === 'setup') owners.setup.offer(data.offered);
 
       // A device paired: Devices closes its pairing dialog and shows the device.
       if (data.type === 'device-paired') {

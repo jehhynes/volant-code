@@ -47,6 +47,10 @@ select.dialog-select { appearance: none; padding-inline-end: calc(var(--vc-space
   & > :last-child { margin-bottom: 0; }
 }
 .dialog-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--vc-gap-stack); box-sizing: border-box; min-height: var(--vc-action-bar-height); padding: calc(var(--vc-space) * 2) var(--vc-dialog-padding-x); border-top: 1px solid var(--vc-border); background: var(--vc-chrome); }
+/* A Model and harness selector's open list, which places itself in the viewport, passes the dialog's edge. */
+.dialog:has(.mp-menu), .dialog:has(.mp-menu) > .dialog-body { overflow: visible; }
+.dialog:has(.mp-menu) > .dialog-head { border-radius: var(--vc-radius-popover) var(--vc-radius-popover) 0 0; }
+.dialog:has(.mp-menu) > .dialog-foot { border-radius: 0 0 var(--vc-radius-popover) var(--vc-radius-popover); }
 .dialog-detail { margin: 0 0 var(--vc-gap-section); color: var(--vc-muted); }
 .dialog-field { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 1.5); min-width: 0; margin: 0 0 calc(var(--vc-space) * 4); padding: 0; border: none;
   & > .dialog-label { margin-bottom: 0; }

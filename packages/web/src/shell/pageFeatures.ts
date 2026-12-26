@@ -48,6 +48,7 @@ import { historyFeature } from '../history/historyFeature.js';
 import { headerDialog } from '../list/headerDialog.js';
 import { restartHolder } from '../list/holderRestart.js';
 import { updateDialog } from '../list/updateDialog.js';
+import { setupDialog } from '../setup/setupDialog.js';
 import { listFeature } from '../list/listFeature.js';
 import type { List } from '../list/listFeature.js';
 import { remoteStarts } from '../list/remoteStarts.js';
@@ -585,6 +586,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
         },
       },
       update: (version, done) => update.open(null, version, done),
+      connectProcess: () => setup.open(),
       catalog: () => projectJoins(environments, (address) => listed.headerOf(address), (address) => listed.catalogOf(address)),
       shownProjects: () => listed.checked(),
       listedProject: (key) => listed.lookOf(key),
@@ -832,6 +834,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
     return client !== null ? client.post : async () => ({ status: 0, body: { error: `The environment that manages ${listed.nameOf(project)} is not reached.` }, failure: 'refused' });
   };
+  const setup = setupDialog(store, { dialogs: headerDialogs, client: own, local: own.link.local, select: (workItemId) => void selecting.select(workItemId, null), openHarnesses: () => settingsPane.open('harnesses') });
   const holderRestart = restartHolder(store, (address) => (address === null ? null : environments.of(address))?.post ?? headerClient().post, headerDialogs);
   /** Changes the checked projects; a work item of a project no longer checked, or open in an environment that runs none of them, is left for none. */
   const showProjects = (change: () => void): void => {
@@ -1118,7 +1121,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     settings: settingsPane,
     header: {
       toggleProject: (key: string): void => showProjects(() => listed.toggle(key)),
-      search, dialogs: headerDialogs, environmentsDialog: environmentsView, pageNotices: ownNotices, environments, newSession: sessionForm, held, restart: holderRestart, update, postOf, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView, apps },
+      search, dialogs: headerDialogs, environmentsDialog: environmentsView, pageNotices: ownNotices, environments, newSession: sessionForm, held, restart: holderRestart, update, setup, postOf, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView, apps },
     documents,
     list: listView,
     interactions: asked,

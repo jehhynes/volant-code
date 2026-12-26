@@ -10,13 +10,13 @@ export const SETUP_MODES = ['suggest', 'steps'] as const;
 export type SetupMode = (typeof SETUP_MODES)[number];
 
 /** What the Model and harness selector chose for a session that follows an included skill. */
-export interface SkillSessionChoice {
+export type SkillSessionChoice = {
   harness: string;
   modelRef?: ModelRef;
   effort?: string;
   speed?: string;
   permissionMode?: string;
-}
+};
 
 export const skillSessionFields = {
   harness: stringSchema,

@@ -27,6 +27,7 @@ import type { SeenMarks } from '../conversation/seenMarks.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { HeaderDialog } from '../list/headerDialog.js';
 import { HeaderDialogs } from '../list/headerDialogs.js';
+import type { SetupDialog } from '../setup/setupDialog.js';
 import { AppHead, AppPane } from '../plugins/pluginApps.js';
 import type { PluginApps } from '../plugins/pluginApps.js';
 import { gaugeParts, serverPageParts } from '../plugins/pluginPages.js';
@@ -83,6 +84,7 @@ export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 
 /** The list header's parts, each a slice of its own, which the header and its dialogs draw. */
 export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held' | 'restart' | 'update' | 'toast'> & {
   readonly dialogs: HeaderDialog;
+  readonly setup: SetupDialog;
   readonly environmentsDialog: EnvironmentsDialog;
   readonly pageNotices: PageNotices;
   readonly environments: PageEnvironments;
@@ -213,6 +215,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       newSession: header.newSession,
       restart: header.restart,
       update: header.update,
+      setup: header.setup,
       // The holder's question is that of the environment whose notice opened it.
       header: ((address) => (address === null ? null : listed.headerOf(address)) ?? listed.get().header)(header.restart.get().address),
       local: header.headerLink().local(),

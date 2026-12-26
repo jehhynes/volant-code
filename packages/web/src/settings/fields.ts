@@ -46,7 +46,7 @@ export interface Section {
   heading: string;
   fields: readonly Field[];
   advanced?: boolean;
-  block?: 'devices' | 'links' | 'project-identity' | 'join' | 'environment' | 'updates' | 'file' | 'browser' | 'repos' | 'themes' | 'background' | 'harness' | 'harness-head' | 'plugins' | 'plugin-listing';
+  block?: 'devices' | 'links' | 'project-identity' | 'join' | 'environment' | 'connect-process' | 'updates' | 'file' | 'browser' | 'repos' | 'themes' | 'background' | 'harness' | 'harness-head' | 'plugins' | 'plugin-listing';
   /** A `harness` block's harness. */
   harness?: string;
   /** A `project-identity` block's project. */

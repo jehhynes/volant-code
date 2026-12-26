@@ -1,0 +1,21 @@
+/* Connect your process (setupDialog.tsx): its two modes, the harnesses that are not Ready, and the quiet way out at the footer's left. */
+.dialog.setup-dialog { width: min(520px, 100%); }
+.setup-lead { margin: 0 0 var(--vc-gap-section); line-height: 1.5; }
+.setup-mode { display: flex; align-items: center; gap: calc(var(--vc-space) * 3); padding: calc(var(--vc-space) * 3) calc(var(--vc-space) * 3.5); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); cursor: pointer;
+  & > input { flex: none; margin: 0; accent-color: var(--vc-focus); }
+  &:has(input:checked) { border-color: var(--vc-focus); background: var(--vc-selected-background); }
+}
+.setup-mode-label { display: block; font-weight: var(--vc-weight-strong); }
+.setup-mode-detail { display: block; line-height: 1.4; color: var(--vc-muted); }
+.setup-dialog button.link { padding: 0; border: none; background: transparent; font: inherit; color: var(--vc-link); cursor: pointer;
+  @media (hover: hover) { &:hover { text-decoration: underline; } }
+}
+.setup-dialog button.setup-skip { min-height: var(--vc-target, var(--vc-control-height-large)); margin-inline-end: auto; color: var(--vc-muted); }
+.setup-harnesses { display: grid; gap: calc(var(--vc-space) * 2); margin: 0; padding: 0; list-style: none;
+  & > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) calc(var(--vc-space) * 2.5); }
+}
+.setup-harnesses a { color: var(--vc-link); }
+.setup-harness-name { min-width: calc(var(--vc-space) * 24); }
+.setup-harness-status { color: var(--vc-muted); }
+.setup-harness-reason { flex-basis: 100%; color: var(--vc-muted); }
+.setup-check { align-self: flex-start; margin-top: var(--vc-space); }

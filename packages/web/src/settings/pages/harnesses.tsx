@@ -44,7 +44,8 @@ export const isHarnessPage = (page: string): boolean => page === HARNESSES_PAGE 
 /** A harness's own page. */
 export const harnessPage = (id: string): string => `${PREFIX}${id}`;
 
-const LABELS: Record<HarnessStatus, string> = { checking: 'Checking…', ready: 'Ready', 'not-found': 'Not found', outdated: 'Outdated', 'signed-out': 'Signed out', off: 'Off', error: 'Error' };
+/** Each status as the page names it. */
+export const STATUS_LABELS: Record<HarnessStatus, string> = { checking: 'Checking…', ready: 'Ready', 'not-found': 'Not found', outdated: 'Outdated', 'signed-out': 'Signed out', off: 'Off', error: 'Error' };
 
 /** What a status means for starts, the status label's tooltip, where it is not plain. */
 const MEANS: Partial<Record<HarnessStatus, string>> = { off: 'Not offered anywhere; its settings are kept.', 'signed-out': 'Offered with a warning; unattended starts wait.', outdated: 'Not offered for new sessions; running ones continue.' };
@@ -319,7 +320,7 @@ export function HarnessCard({ state, section, view, on, compact }: { state: Edit
       <span class="settings-harness-name">{name}</span>
       {status === null ? null : (
         <span class={`settings-harness-status ${status}`} data-tip={MEANS[status]}>
-          {LABELS[status]}
+          {STATUS_LABELS[status]}
         </span>
       )}
       {version === null || status === 'off' || status === 'not-found' ? null : <span class="settings-harness-version">{version}</span>}

@@ -74,6 +74,8 @@ export interface SettingsDeps {
   machine?: { get(): Machine; build(): string | null; setIcon(icon: EnvironmentIcon): Promise<string | null> };
   /** Asks whether to update this environment to a version, as the bell does; `done` runs once it is installed. */
   update?(version: string, done: () => void): void;
+  /** Opens Connect your process. */
+  connectProcess?(): void;
   /** The projects other environments the page reaches run, which New project offers to join; none when left out. */
   catalog?(): readonly ProjectJoin[];
   /** The projects the list shows, in the selector's order, among which Settings' project picker chooses; none when left out. */
@@ -1850,6 +1852,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       if (update !== undefined) read.config.environment.update = 'value' in answer ? answer.value : { ...update, error: String(answer.failed.body['error'] ?? 'The server did not answer.') };
       draw();
     },
+    connectProcess: () => deps.connectProcess?.(),
     installUpdate: (version) => {
       const read = state;
 
