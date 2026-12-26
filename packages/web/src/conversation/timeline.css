@@ -252,6 +252,17 @@
   & .permission-asker { flex: 1 1 auto; min-width: 0; }
   & .permission-countdown { flex: none; color: var(--vc-muted); font-weight: normal; font-size: var(--vc-em-detail); font-variant-numeric: tabular-nums; }
   & .permission-summary { display: block; margin: 0 0 var(--vc-gap-stack); padding: var(--vc-space) calc(var(--vc-space) * 2); border-radius: var(--vc-radius-control); background: var(--vc-terminal-background); color: var(--vc-terminal-foreground); font-family: var(--vc-code-font, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
+  & .permission-summary > span { display: block; }
+  /* Cut on the span, since a fourth line would show in the box's own padding. */
+  & .permission-summary.cut > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  & .permission-toggle { flex: none; font-weight: normal;
+    /* Its touch target overflows the title's line evenly, so the line stays one line tall. */
+    & summary { display: flex; align-items: center; min-height: var(--vc-target, auto); margin-block: calc((1lh - var(--vc-target, 1lh)) / 2); color: var(--vc-link); font-size: var(--vc-em-detail); list-style: none; cursor: pointer;
+      &::-webkit-details-marker { display: none; }
+      &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 2px; }
+      @media (hover: hover) { &:hover { text-decoration: underline; } }
+    }
+  }
   & .permission-why, & .permission-not-now, & .permission-armed { margin: 0 0 var(--vc-gap-stack); }
   & .permission-refused { margin: var(--vc-gap-stack) 0 0; color: var(--vc-warning); }
   /* The screen's lines of a dialog the page cannot answer, wrapped in the pane rather than scrolling inside it. */

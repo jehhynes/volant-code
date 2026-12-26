@@ -4,7 +4,8 @@
 // with its tool call chapters, whose calls lines read 25 calls, `?times=1` shows message times,
 // `?typed=1` types the answer to the first card as a message, `?long=1` makes a sender's name, a work item's title, a slash command and a held
 // message's reason long and adds a long note, an unbroken one and one of two lines, `?calm=1` ends it before the held message,
-// `?skipped=1` has the second of the first card's questions skipped, and `?fold=0` turns Focus mode off.
+// `?skipped=1` has the second of the first card's questions skipped, `?command=N` gives the permission
+// card a command of N lines, and `?fold=0` turns Focus mode off.
 import { startPage } from '../../../main.js';
 import { FakeDictation, importFakeDictation, withFakeDictation } from '../../../test/fakeDictation.js';
 import { LINK_KINDS } from '../../../test/linkKinds.js';
@@ -117,7 +118,7 @@ const cards = [
 ];
 const questions = { sessionId: 's', open: 2, oldest: 'reply:gone', drafts: {}, cards: [cards[2], cards[0], cards[1]], carried: ['reply:gone'], answers: { [answerMsg.id]: [`reply:${r2.id}#other-callers`, `reply:${r2.id}#release-note`] } };
 
-const permission = { id: 'p1', tool: 'Bash', summary: 'git push origin fix/export-dates', detail: null, asker: { kind: 'main' }, why: 'Pushes the branch to the remote.', since: now - 60_000, expires: null, decisions: [{ id: 'once', kind: 'allow-once', label: 'Allow once' }, { id: 'always', kind: 'allow-always', label: 'Allow always: git push (project settings)' }, { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Tell Claude what to do differently' } }], more: true, notNow: null };
+const permission = { id: 'p1', tool: 'Bash', summary: params.has('command') ? Array.from({ length: Number(params.get('command')) }, (_, line) => `echo step ${line + 1}`).join('\n') : 'git push origin fix/export-dates', detail: null, asker: { kind: 'main' }, why: 'Pushes the branch to the remote.', since: now - 60_000, expires: null, decisions: [{ id: 'once', kind: 'allow-once', label: 'Allow once' }, { id: 'always', kind: 'allow-always', label: 'Allow always: git push (project settings)' }, { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Tell Claude what to do differently' } }], more: true, notNow: null };
 const nativeQuestion = { shape: 'request', id: 'q1', title: 'Codex asks', kind: 'question', questions: [{ id: 'port', question: 'Which port should the preview use?', options: ['8765', '8799'] }], decisions: [] };
 const nativePermission = { shape: 'request', id: 'q2', title: 'Codex wants to run npm install', kind: 'permission', questions: [], decisions: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'Yes, and do not ask again' }, { id: 'c', label: 'No', reason: 'Tell Codex what to do instead' }] };
 const serverRequest = { kind: 'message-approval', id: 7, machine: 'laptop', target: 'Codex s-51', summary: 'Send a message to Codex s-51 on laptop', detail: 'Please rebase onto main before you continue.', since: now - 30_000 };

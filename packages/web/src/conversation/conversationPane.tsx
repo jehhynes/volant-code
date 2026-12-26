@@ -177,7 +177,7 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
   /** The timeline of one session of a work item, placed anew for another session. */
   const Conversation = ({ workItemId, sessionId }: { workItemId: number | null; sessionId: string }): VNode => {
     const where = usePanePlace();
-    // The pane host shrinks when the composer or a banner grows, and the timeline grows when a fold opens or a picture loads.
+    // The pane host shrinks when the composer or a banner grows, and the timeline and the cards under it grow when a fold opens or a picture loads.
     const resized = useMemo(() => (typeof ResizeObserver === 'function' ? new ResizeObserver(() => followEnd()) : null), []);
 
     useLayoutEffect(() => {
@@ -250,12 +250,10 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
       };
     }, []);
 
-    // After each draw the conversation follows its end, the timeline drawn now observed as it grows; then what a card link showed comes into
+    // After each draw the conversation follows its end, the timeline and the cards under it drawn now observed as they grow; then what a card link showed comes into
     // view, the card wanted shows once drawn, and the reply fades fit the replies drawn.
     useLayoutEffect(() => {
-      const list = where.box.querySelector('.timeline');
-
-      if (list !== null) resized?.observe(list);
+      for (const one of where.box.querySelectorAll('.timeline, .request')) resized?.observe(one);
       followEnd();
       owners.cards.drawn();
       owners.cards.showWanted();

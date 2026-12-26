@@ -184,6 +184,27 @@ describe('the permission card', () => {
     expect(host.querySelector('.permission-not-now')?.textContent).toBe('Reading the terminal…');
   });
 
+  it('keeps Show less on an opened command when the terminal screen took its place and it comes back', async () => {
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(200);
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(60);
+    onTestFinished(() => void vi.restoreAllMocks());
+
+    const host = document.createElement('div');
+    const toggle = () => host.querySelector('.permission-toggle')?.textContent;
+
+    await act(async () => void drawn(card, () => {}, host));
+    expect(toggle()).toBe('Show more');
+    await act(async () => {
+      host.querySelector<HTMLDetailsElement>('.permission-toggle')!.open = true;
+      host.querySelector('.permission-toggle')!.dispatchEvent(new Event('toggle'));
+    });
+    expect(toggle()).toBe('Show less');
+    await act(async () => void drawn({ ...card, notNow: 'Answer in the Console.', detail: ' Bash command' }, () => {}, host));
+    expect(toggle()).toBeUndefined();
+    await act(async () => void drawn(card, () => {}, host));
+    expect(toggle()).toBe('Show less');
+  });
+
   it('shows why the page cannot answer now, with the screen and no answers, and no Console link where the session has none', () => {
     const { host } = drawn({ ...card, notNow: "Volant Code's answer stopped partway; finish it in the Console.", detail: ' Bash command\n ❯ 1. Yes\n   2. No' }, null);
 

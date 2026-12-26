@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PermissionCard, PermissionDecision } from '@volant/shared/conversation/permission';
 import type { ServerRequest } from '@volant/shared/routes/sessionRoutes';
 import { DelayedRead } from '../shell/readDelay.js';
+import { useCut } from '../shell/useCut.js';
 import { showWorking } from '../shell/working.js';
 
 /** What a permission card does: answer it, keep its reason as typed, and open the Console. */
@@ -121,17 +122,38 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
     ),
   ].filter((one) => one !== null);
   const key = `permission-${card.id}`;
+  const root = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  // The terminal's screen in the summary's place, for a prompt the page cannot answer.
+  const screen = card.notNow === null ? null : card.detail;
+  // Whether the summary has more than the three lines a closed card shows (timeline.css); open, or under the screen, it keeps what was measured closed.
+  const cut = useCut(root, (host) => {
+    const lines = host.querySelector('.permission-summary > span');
+
+    return lines === null || open ? null : lines.scrollHeight > lines.clientHeight;
+  });
+  const summary = (
+    <code class={`permission-summary${open ? '' : ' cut'}`}>
+      <span>{card.summary}</span>
+    </code>
+  );
 
   return (
-    <div class={`request permission${card.notNow === null ? '' : ' not-now'}`} data-key={key} key={key} aria-busy={sending}>
+    <div class={`request permission${card.notNow === null ? '' : ' not-now'}`} data-key={key} key={key} ref={root} aria-busy={sending}>
       <div class="request-title">
         <span class="codicon codicon-shield" aria-hidden="true"></span>
         <span class="permission-asker">{title ?? askerText(card, who)}</span>
         {card.expires === null || card.notNow !== null ? null : <Countdown expires={card.expires} now={now} />}
+        {cut && screen === null ? (
+          // Above the text it opens, so it stays where it was clicked; a native fold, so the conversation's pane holds its place (conversationPane.tsx).
+          <details class="permission-toggle" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+            <summary>{open ? 'Show less' : 'Show more'}</summary>
+          </details>
+        ) : null}
       </div>
       {card.notNow === null ? (
         <>
-          <code class="permission-summary">{card.summary}</code>
+          {summary}
           {card.why === null ? null : <p class="permission-why">{card.why}</p>}
           {card.detail === null ? null : (
             <details class="permission-detail">
@@ -181,7 +203,7 @@ export function PermissionCardView({ card, who, values, actions, now, title }: {
       ) : (
         <>
           {card.notNow.startsWith('Reading ') ? <DelayedRead class="permission-not-now">{card.notNow}</DelayedRead> : <p class="permission-not-now">{card.notNow}</p>}
-          {card.detail === null ? <code class="permission-summary">{card.summary}</code> : <pre class="permission-summary permission-screen">{card.detail}</pre>}
+          {screen === null ? summary : <pre class="permission-summary permission-screen">{screen}</pre>}
         </>
       )}
       {refused === null || refused.shape !== shape ? null : (

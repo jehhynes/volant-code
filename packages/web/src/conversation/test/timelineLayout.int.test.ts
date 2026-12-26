@@ -67,6 +67,25 @@ async function open(width: number, height: number, search = '', mobile = false, 
   return page;
 }
 
+/** Until the pane's height and scroll hold for three frames running, the draws and fits a fold causes done. */
+function settled(page: Page): Promise<void> {
+  return page.evaluate(() => new Promise<void>((done) => {
+    const pane = document.querySelector('.scroll')!;
+    let last = '';
+    let same = 0;
+    const check = (): void => {
+      const now = `${pane.scrollHeight} ${pane.scrollTop}`;
+
+      same = now === last ? same + 1 : 0;
+      last = now;
+      if (same >= 3) done();
+      else requestAnimationFrame(check);
+    };
+
+    requestAnimationFrame(check);
+  }));
+}
+
 /** The left and right edge of each element `selector` finds that is drawn: of its first text where `text`, else of its box; rounded to a pixel. */
 function edges(page: Page, selector: string, text = false): Promise<Array<{ left: number; right: number }>> {
   return page.evaluate(
@@ -429,22 +448,7 @@ describe('the conversation column', () => {
 
         return { top: Math.round(box.top - pane.getBoundingClientRect().top), height: Math.round(box.height), gap: Math.round(pane.scrollHeight - pane.scrollTop - pane.clientHeight) };
       }, selector);
-      // Until the pane's height and scroll hold for three frames running, the draws and fits a fold causes done.
-      const settle = () => page.evaluate(() => new Promise<void>((done) => {
-        const pane = document.querySelector('.scroll')!;
-        let last = '';
-        let same = 0;
-        const check = (): void => {
-          const now = `${pane.scrollHeight} ${pane.scrollTop}`;
-
-          same = now === last ? same + 1 : 0;
-          last = now;
-          if (same >= 3) done();
-          else requestAnimationFrame(check);
-        };
-
-        requestAnimationFrame(check);
-      }));
+      const settle = () => settled(page);
       const toEnd = () => page.evaluate(() => {
         const pane = document.querySelector('.scroll')!;
 
@@ -941,6 +945,54 @@ describe('the conversation column', () => {
 
     expect(new Set(texts.map((one) => one.left))).toEqual(new Set([box!.left]));
     expect(new Set(cards.map((one) => `${one.left} ${one.right}`))).toEqual(new Set([`${box!.left} ${box!.right}`]));
+    await page.context().close();
+  });
+
+  it.each([['a desktop', 1280, false], ['a phone', 390, true]] as const)('cuts a permission card\'s command to three lines, and Show more opens it in its place on %s', async (_, width, mobile) => {
+    const page = await open(width, 800, '?end=permission&command=30', mobile);
+    const toggle = page.locator('.permission-toggle > summary');
+    const command = () => page.evaluate(() => {
+      const box = document.querySelector('.permission-summary')!;
+      const text = box.querySelector('span')!;
+
+      return { top: Math.round(box.getBoundingClientRect().top), lines: Math.round(text.clientHeight / parseFloat(getComputedStyle(text).lineHeight)), whole: text.scrollHeight <= text.clientHeight };
+    });
+    const shot = async (name: string) => process.env['SHOTS'] && (await page.screenshot({ path: `${process.env['SHOTS']}/${mobile ? 'phone' : 'desktop'}-command-${name}.png` }));
+
+    await toggle.waitFor();
+    const closed = await command();
+
+    expect([closed.lines, closed.whole, await toggle.textContent()]).toEqual([3, false, 'Show more']);
+    const toggleTop = (await toggle.boundingBox())!.y;
+
+    await shot('closed');
+    await toggle.click();
+    await page.waitForFunction(() => document.querySelector('.permission-toggle')!.textContent === 'Show less');
+    await settled(page);
+    // Past the pane's one-second hold for a fold, a resize that would follow the end still leaves the command and its toggle where they were.
+    await page.evaluate(() => {
+      const real = Date.now;
+
+      Date.now = () => real() + 2_000;
+    });
+    await page.setViewportSize({ width, height: 790 });
+    await page.waitForFunction(() => innerHeight === 790);
+    await settled(page);
+    expect((await toggle.boundingBox())!.y).toBe(toggleTop);
+    expect(await command()).toEqual({ top: closed.top, lines: 30, whole: true });
+    expect(await toggle.textContent()).toBe('Show less');
+    await shot('open');
+    await toggle.click();
+    await page.waitForFunction(() => document.querySelector('.permission-toggle')!.textContent === 'Show more');
+    expect((await command()).lines).toBe(3);
+    await page.context().close();
+  });
+
+  it('shows a permission card\'s command of three lines whole, with no Show more', async () => {
+    const page = await open(1280, 800, '?end=permission&command=3');
+
+    expect(await page.locator('.permission-summary').innerText()).toBe('echo step 1\necho step 2\necho step 3');
+    expect(await page.locator('.permission-toggle').count()).toBe(0);
     await page.context().close();
   });
 
