@@ -93,6 +93,7 @@ import { handoffRoutes } from './handoff/handoffRoutes.js';
 import { startDraftRoutes } from './work-item-actions/startDraftRoute.js';
 import { canonicalFolder, folderRootsOf, remoteNewFolder, sameSessionFolder } from './new-session/folders.js';
 import { flowWork, newSessionRoutes } from './new-session/newSession.js';
+import type { SkillSessionDeps } from './new-session/skillSession.js';
 import { computerPlaces } from './files/places.js';
 import { DoneSearch } from './read-model/doneSearch.js';
 import { keptDismissals, Notices } from './read-model/notices.js';
@@ -135,7 +136,9 @@ import { draftRoutes } from './settings/draftRoutes.js';
 import { autoStartSetter, pluginEntryWriter, pluginRepositoriesOf, pluginRepositoriesWriter, settingsRoutes } from './settings/settingsRoutes.js';
 import { seedModel } from './settings/modelSeed.js';
 import type { HarnessModels } from '@volant/shared/models';
-import { projectPreflight } from './settings/preflight.js';
+import { databaseVersion, projectPreflight } from './settings/preflight.js';
+import { SetupOffer } from './setup/setupOffer.js';
+import { setupRoutes } from './setup/setupRoutes.js';
 import { PluginRegistry } from './sources/plugins.js';
 import { PluginHost } from './plugins/pluginHost.js';
 import { pluginSecrets } from './plugins/pluginSecrets.js';
@@ -503,6 +506,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   mkdirSync(configDir, { recursive: true });
   const { harnesses, linkKinds, workActions } = options.contributions;
   const database = join(volantFolder, 'volant.db');
+  const newInstall = databaseVersion(database) === null;
   const project = projectPreflight({ configDir, database, harnesses, log: (line) => options.log(line) });
   const store = Store.open(database, project === undefined ? {} : { project });
   const activity = new Activity();
@@ -974,6 +978,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The host name names the page's own environment on a loopback address, as in the load meter.
   pageEvents.register({ hello: () => ({ plugins: pluginSlots(plugins.current, pluginHost), host: hostname() }) });
   pageEvents.register(pluginHost);
+  const setupOffer = new SetupOffer(store.pageState, pageEvents, config.current(), newInstall);
+
+  config.onReload((next) => setupOffer.reloaded(next));
   const tabChoice = new TabChoice(pageEvents, scopes, store.pageState);
   // Each color scheme's background image in the Volant Code folder, which every page shows in that scheme; each change reaches every page with
   // its view settings.
@@ -1014,6 +1021,20 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     workItemChanged: (): void => conversation.workItemChanged(),
   };
 
+  const startHarnesses = () => registered.all().map(([id, { label, modes, settings: declared }]) => ({ id, label, switches: modes.run === 'switch', permissionModes: declared.permissionModes }));
+  const skillSessions: SkillSessionDeps = {
+    harnesses: startHarnesses,
+    project: (key) => scopes.projectsOf(key)[0] ?? null,
+    operations: store.operations,
+    actor: (key) => scopes.signInOf(key),
+    now,
+    newStandalone: flowWork(flow).newStandalone,
+    ...pageShows,
+    skillsFolder: options.includedFolder == null ? null : join(options.includedFolder, 'skills'),
+    configDir,
+    notReady: (harness) => services.detection.reason(harness),
+  };
+
   // The routes the web page posts as page commands and the control port's, each declared beside its handler.
   const routes: RouteHandler[] = [
     ...settingsRoutes({
@@ -1032,7 +1053,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       themes: () => ({ themes: appearance.list(), themesFolder: appearance.folder }),
       activate: () => activatePlugins(),
     }),
-    ...draftRoutes({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded, git, activate: () => activatePlugins(), currentTickets: (name, kind) => (settings().sources[name]?.kind === kind ? store.work.currentTickets(name) : []), makeSource: options.deps?.makeSource ?? ((name, source) => plugins.makeSource(name, source, linkKinds)) }),
+    ...draftRoutes({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded, git, activate: () => activatePlugins(), makeSource: options.deps?.makeSource ?? ((name, source) => plugins.makeSource(name, source, linkKinds)) }),
     ...themeRoutes(appearance, () => pageSettings.fileChanged(), () => findVsCodeThemes(homedir(), process.env)),
     ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true), activate: () => activatePlugins(), includes: (id) => plugins.includes(id), enabled: pluginOn, secrets, repositories: { get: () => pluginRepositoriesOf(configDir), set: pluginRepositoriesWriter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }) }, releases, index: pluginIndex, environments: () => linkSender.paired().map(({ machine }) => shortName(machine)) }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
@@ -1051,7 +1072,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       },
     }),
     ...newSessionRoutes({
-      harnesses: () => registered.all().map(([id, { label, modes, settings: declared }]) => ({ id, label, switches: modes.run === 'switch', permissionModes: declared.permissionModes })),
+      harnesses: startHarnesses,
       folderRoots: (project) => {
         const { repos, workItems } = views().snapshot;
 

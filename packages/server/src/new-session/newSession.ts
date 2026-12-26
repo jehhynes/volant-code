@@ -42,7 +42,7 @@ export interface NewSessionDeps {
    * Makes a standalone session, empty or with `prompt` as its first message, and starts it: its work item, or why not. `made`
    * runs with the work item in the transaction that makes it.
    */
-  newStandalone(project: string, folder: string, harness: string, model: ModelRef | null, prompt: string | null, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels, attachPrompt?: (workItemId: number) => string): { workItemId: number } | { refused: string };
+  newStandalone(project: string, folder: string, harness: string, model: ModelRef | null, prompt: string | null, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels, attachPrompt?: (workItemId: number) => string, title?: string): { workItemId: number } | { refused: string };
   /** The names of the schedules the list header offers. */
   schedules(): string[];
   /** Runs a schedule now: the run's work item, or why not. */
@@ -65,7 +65,7 @@ export interface NewSessionDeps {
 export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'runSchedule' | 'startItemSession'>): Pick<NewSessionDeps, 'newStandalone' | 'runSchedule' | 'newItemSession'> {
   return {
     newItemSession: (workItemId, prompt, harness, model, made, mode, levels) => flow.startItemSession(workItemId, prompt, harness, model, made, undefined, mode, levels),
-    newStandalone: (project, folder, harness, model, prompt, made, mode, levels, attachPrompt) => flow.makeWorkItem({ type: 'new-session', project, repoRoot: folder, harness, model, ...(prompt === null ? {} : { prompt }), ...(mode === undefined ? {} : { mode }), ...levels, ...(attachPrompt === undefined ? {} : { attachPrompt }) }, 'The session was not made.', made),
+    newStandalone: (project, folder, harness, model, prompt, made, mode, levels, attachPrompt, title) => flow.makeWorkItem({ type: 'new-session', project, repoRoot: folder, harness, model, ...(prompt === null ? {} : { prompt }), ...(mode === undefined ? {} : { mode }), ...levels, ...(attachPrompt === undefined ? {} : { attachPrompt }), ...(title === undefined ? {} : { title }) }, 'The session was not made.', made),
     runSchedule: (name) => flow.runSchedule(name),
   };
 }
@@ -315,7 +315,7 @@ function refKey(modelRef: ModelRef | undefined): string[] {
 export const CHOOSE_PERMISSION_MODE = 'Choose a permission mode for the new session.';
 
 /** Whether a start the page's picker sent names no permission mode where its harness offers some. */
-function modeMissing(harnesses: ReturnType<NewSessionDeps['harnesses']>, harness: string | undefined, permissionMode: string | undefined): boolean {
+export function modeMissing(harnesses: ReturnType<NewSessionDeps['harnesses']>, harness: string | undefined, permissionMode: string | undefined): boolean {
   return permissionMode === undefined && harness !== undefined && (harnesses.find((one) => one.id === harness)?.permissionModes?.length ?? 0) > 0;
 }
 

@@ -113,6 +113,8 @@ export interface Hello {
   tabs?: PageTabs | null;
   /** The plugins this environment loaded, as the page draws their slots; absent from an older server. */
   plugins?: PluginSlots[];
+  /** Whether this computer's page opens Connect your process by itself; absent from an older server. */
+  setup?: boolean;
 }
 
 export const HELLO: StreamEvent<'hello', Hello> = {
@@ -141,6 +143,7 @@ export const HELLO: StreamEvent<'hello', Hello> = {
     settings: absentOr(settings),
     tabs: absentOr(nullOr(pageTabsSchema)),
     plugins: absentOr(arrayOf(pluginSlotsSchema)),
+    setup: absentOr(booleanSchema),
   }),
 };
 
@@ -218,6 +221,9 @@ export const ENVIRONMENT_PAIRED: StreamEvent<'environment-paired', { id: string 
 /** settings.json changed on disk. */
 export const SETTINGS_RELOADED: StreamEvent<'settings-reloaded', Record<string, never>> = { name: 'settings-reloaded', payload: objectOf({}) };
 
+/** Whether setup is still offered, as `hello` says it. */
+export const SETUP: StreamEvent<'setup', { offered: boolean }> = { name: 'setup', payload: objectOf<{ offered: boolean }>({ offered: booleanSchema }) };
+
 /** The environment's plugins after a reload of settings.json, as `hello` lists them. */
 export const PLUGINS: StreamEvent<'plugins', { plugins: PluginSlots[] }> = { name: 'plugins', payload: objectOf<{ plugins: PluginSlots[] }>({ plugins: arrayOf(pluginSlotsSchema) }) };
 
@@ -265,7 +271,7 @@ export const TABS: StreamEvent<'tabs', { workItemId: number; tabs: PageTabs; opI
 export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', payload: objectOf({}) };
 
 /** Every event of the page's stream. */
-export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, TURN_CHAPTERS, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, PLUGINS, PLUGIN_EVENT, DEVICE_PAIRED, ENVIRONMENT_PAIRED, VIEWED, INTENTS, WORKTREE_PICK, TABS, TICK] as const;
+export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, TURN_CHAPTERS, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, SETUP, PLUGINS, PLUGIN_EVENT, DEVICE_PAIRED, ENVIRONMENT_PAIRED, VIEWED, INTENTS, WORKTREE_PICK, TABS, TICK] as const;
 
 /**
  * The page's own stream, which opens a page key for this sign-in and sends it in `hello`, then the events of `PAGE_EVENTS`. It names no page key:
