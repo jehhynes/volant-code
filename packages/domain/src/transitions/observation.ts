@@ -1,8 +1,8 @@
-import { awaitsRecheck, QUESTION_CARD, waitsOnCard } from '../list/group.js';
+import { reviewError } from './approval.js';
+import { awaitsRecheck, QUESTION_CARD, waitsOnCard, openReview } from '../list/group.js';
 import type { Approval, DoneCheck, LimitReading, Session, SessionState, WorkItem } from '../model.js';
 import type { IdentityChange, LiveState, ObservedSession, HarnessEvent, HarnessSessionView, SwitchStep } from '../contract/harness.js';
 import type { ModelSwitch } from '../contract/conversation.js';
-import { returnsToApproval } from './approval.js';
 import type { StatusPatch } from './domain.js';
 import { backoff, limitFor, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
 import { turnFailed } from '../sentence.js';
@@ -156,10 +156,10 @@ const NONE: SessionChanges = { steps: [], observations: [] };
 
 export const status = (item: WorkItem, patch: StatusPatch, approval?: 'pending'): SessionStep => ({ type: 'work', item, step: { type: 'status', patch, ...(approval === undefined ? {} : { approval }) } });
 export const block = (item: WorkItem, cause: string): SessionStep => status(item, { status: 'blocked', error: cause });
-export const restoreApproval = (item: WorkItem, cause: string | null): SessionStep => status(item, { status: 'in-review', error: cause });
+export const restoreApproval = (item: WorkItem, cause: string | null): SessionStep => status(item, { status: 'in-review', error: reviewError(item, cause) });
 
-/** A work item a session's end settles; `session`: it is a session work item (`isSession`), which a successful end without a report leaves open. */
-export type SettledItem = WorkItem & { session: boolean };
+/** A work item a session's end settles; `staysOpen`: a successful end without a report leaves it running, as a session work item (`isSession`) or one whose review Approve used (`usedReview`). */
+export type SettledItem = WorkItem & { staysOpen: boolean };
 
 /** A session observed in a state, with the records its turn's end or start decides. */
 export interface StateRecords {
@@ -168,7 +168,7 @@ export interface StateRecords {
   waitsOn: HarnessSessionView['waitsOn'];
   /** The session's work item when the session is its latest and it is not done. */
   item: SettledItem | null;
-  approval: Pick<Approval, 'state'> | null;
+  approval: Pick<Approval, 'state' | 'sending' | 'approved'> | null;
   doneCheck: DoneCheck | null;
   /** The work item's ticket has a worktree. */
   worktree: boolean;
@@ -270,7 +270,7 @@ export function observeState(records: StateRecords, state: LiveState, given: str
     steps.push({ type: 'session', sessionId: session.id, patch: { outcome: null, outcomeDetail: null } }, { type: 'end-done-check', sessionId: session.id });
   }
 
-  const reopensApproval = returnsToApproval(item, approval);
+  const reopensApproval = openReview(item, approval);
 
   // A session stopped at a limit continues after the reset, so its turn end leaves its work item running.
   if (TURN_ENDED.includes(state) && current.outcome === null && item.status === 'running' && !atLimit) {
@@ -290,8 +290,7 @@ export function observeState(records: StateRecords, state: LiveState, given: str
     } else if (reopensApproval) {
       steps.push(restoreApproval(item, cause));
     } else if (cause === null) {
-      // A session work item's turn that ends without a report leaves it open for the operator's next message.
-      if (item.session) {
+      if (item.staysOpen) {
         return { steps, observations };
       }
 
@@ -301,9 +300,10 @@ export function observeState(records: StateRecords, state: LiveState, given: str
     }
   } else if (resumed && (item.status === 'blocked' || item.status === 'finished')) {
     steps.push({ type: 'session', sessionId: session.id, patch: { outcome: null, outcomeDetail: null } }, { type: 'end-done-check', sessionId: session.id }, status(item, { status: 'running', error: null }));
-  } else if (state === 'running' && detail === null && item.status === 'in-review' && approval !== null) {
+  } else if (((state === 'running' && detail === null) || (state === 'waiting' && TURN_ENDED.includes(session.state))) && item.status === 'in-review' && approval !== null) {
     // The operator gave the session more work after its review report; the report waits until the run ends.
-    // A turn that ends with background tasks stays `running` with a detail, so the next prompt or tool call still counts.
+    // A turn that ends with background tasks stays `running` with a detail, so the next prompt or tool call still counts. A turn can first be
+    // seen waiting on a permission prompt; an ended session's wait may be a prompt before it starts, which is no turn.
     steps.push({ type: 'session', sessionId: session.id, patch: { outcome: null, outcomeDetail: null } }, status(item, { status: 'running', error: null }, 'pending'));
   }
 
@@ -314,7 +314,7 @@ export function observeState(records: StateRecords, state: LiveState, given: str
 export interface ChildrenRecords {
   item: SettledItem;
   parent: Session | null;
-  approval: Pick<Approval, 'state'> | null;
+  approval: Pick<Approval, 'state' | 'sending' | 'approved'> | null;
   deferred: boolean;
 }
 
@@ -332,12 +332,11 @@ export function childrenSettled({ item, parent, approval, deferred }: ChildrenRe
     return [];
   }
 
-  if (returnsToApproval(item, approval)) {
+  if (openReview(item, approval)) {
     return [restoreApproval(item, null)];
   }
 
-  // A session work item's run that ended without a report stays open.
-  return item.session ? [] : [{ type: 'work', item, step: { type: 'end-run', session: parent } }];
+  return item.staysOpen ? [] : [{ type: 'work', item, step: { type: 'end-run', session: parent } }];
 }
 
 /**
@@ -434,7 +433,7 @@ export function unlisted(session: Session, now: number): SessionChanges {
 export interface EndRecords {
   session: Session | null;
   item: WorkItem | null;
-  approval: Pick<Approval, 'state'> | null;
+  approval: Pick<Approval, 'state' | 'sending' | 'approved'> | null;
 }
 
 /**
@@ -472,7 +471,7 @@ export function sessionEnded({ session, item, approval }: EndRecords, event: Ext
     return [...steps, { type: 'work', item, step: { type: 'done' } }];
   }
 
-  return [...steps, returnsToApproval(item, approval) ? restoreApproval(item, event.cause) : block(item, event.cause)];
+  return [...steps, openReview(item, approval) ? restoreApproval(item, event.cause) : block(item, event.cause)];
 }
 
 /**
@@ -534,7 +533,7 @@ export function limitFound(session: Session | null, item: WorkItem | null, readi
   }
 
   if (item.status === 'in-review') {
-    return [...steps, status(item, { status: 'running', error: null }, 'pending')];
+    return [...steps, status(item, { status: 'running', error: reviewError(item, null) }, 'pending')];
   }
 
   return item.status === 'finished' || item.status === 'blocked' ? [...steps, status(item, { status: 'running', error: null })] : steps;
@@ -551,20 +550,20 @@ export function limitAttempted(session: Session | null, now: number): SessionSte
   return [{ type: 'session', sessionId: session.id, patch: { rateLimit: { ...limit, attempts: limit.attempts + 1, attemptedAt: now, nextAt: now + backoff(limit.attempts) } } }];
 }
 
-/** Ends a session's wait on its limit: its work item, when the session is its latest and still runs, waits on the operator with the cause. */
-export function stopWaiting(session: Session, item: WorkItem | null, cause: string): SessionStep[] {
+/** Ends a session's wait on its limit: its work item, when the session is its latest and still runs, waits on the operator with the cause, in its open review if it has one. */
+export function stopWaiting(session: Session, item: WorkItem | null, approval: Pick<Approval, 'state' | 'sending' | 'approved'> | null, cause: string): SessionStep[] {
   const steps: SessionStep[] = [{ type: 'session', sessionId: session.id, patch: { rateLimit: null } }];
 
-  return item !== null && (item.status === 'running' || item.status === 'setup') ? [...steps, block(item, cause)] : steps;
+  return item !== null && (item.status === 'running' || item.status === 'setup') ? [...steps, openReview(item, approval) ? restoreApproval(item, cause) : block(item, cause)] : steps;
 }
 
 /**
  * The server's wait on a session's limit timed out. A held setup session that linked no worktree could no longer continue, so it is released
  * without waiting for the idle limit and its work item offers Retry once it ends; any other session stays for the operator.
  */
-export function limitTimeout(session: Session, item: WorkItem | null, records: { worktree: boolean; held: boolean }): SessionStep[] {
+export function limitTimeout(session: Session, item: WorkItem | null, approval: Pick<Approval, 'state' | 'sending' | 'approved'> | null, records: { worktree: boolean; held: boolean }): SessionStep[] {
   const ends = session.kind === 'setup' && item?.status === 'setup' && !records.worktree && records.held;
-  const steps = stopWaiting(session, item, LIMIT_TIMED_OUT);
+  const steps = stopWaiting(session, item, approval, LIMIT_TIMED_OUT);
 
   return ends ? [...steps, { type: 'release', session: { ...session, rateLimit: null }, now: true }] : steps;
 }

@@ -1,10 +1,10 @@
-import { failedAtTriage, ownPrompt, retries } from '../list/group.js';
+import { failedAtTriage, ownPrompt, retries, openReview } from '../list/group.js';
 import type { Approval, Session, SessionMode, Ticket, Triage, WorkItem, WorkItemStatus, Harness } from '../model.js';
 import { isSession } from '../sources/builtInSources.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { NewWorkItem, Outcome, StatusPatch } from './domain.js';
-import { returnsToApproval, runReset } from './approval.js';
+import { runReset } from './approval.js';
 import type { GatePlaybooks, RunResetChanges } from './approval.js';
 import { TURN_ENDED } from './observation.js';
 import { TURN_IN_PROGRESS } from './starts.js';
@@ -249,7 +249,7 @@ export interface ReopenRecords {
   latest: Pick<Session, 'id' | 'kind' | 'state' | 'outcome'> | null;
   /** Its latest task session, or null. */
   task: Pick<Session, 'id' | 'reports'> | null;
-  approval: Pick<Approval, 'state'> | null;
+  approval: Pick<Approval, 'state' | 'sending' | 'approved'> | null;
   playbooks: GatePlaybooks;
 }
 
@@ -301,7 +301,7 @@ export interface ItemSessionRecords {
   ticketItems: readonly Pick<WorkItem, 'id' | 'status'>[];
   ticket: Pick<Ticket, 'claimKey'> | null;
   /** The work item's approval, which a done work item kept for Reopen; null for none. */
-  approval: Pick<Approval, 'state'> | null;
+  approval: Pick<Approval, 'state' | 'sending' | 'approved'> | null;
   /** The harness of the work item's latest session, else the one its next session starts in. */
   harness: Harness;
   /** The work item's sessions, its current session last; another work item's of the same ticket are its own (multi-environment.md § Requirements this changes). */
@@ -384,7 +384,7 @@ export function itemSession({ item, ticketItems, ticket, approval, harness, item
   }
 
   // A stopped run that held the approval returns the work item to it, and the new session holds it again.
-  const held = item.status === 'done' ? approval?.state === 'kept' : returnsToApproval(item, approval);
+  const held = item.status === 'done' ? approval?.state === 'kept' : openReview(item, approval);
   const task = sessions.filter((one) => one.kind === 'task').at(-1) ?? null;
   const reopened = item.status === 'done' ? { patch: { ...DONE_CLEARED }, reset: runReset({ item, playbooks, approval, task }, held) } : null;
 
@@ -395,7 +395,7 @@ export interface PickSessionRecords {
   item: Pick<WorkItem, 'id' | 'status'> | null;
   /** The work item's sessions, its current session last. */
   sessions: readonly Pick<Session, 'id' | 'kind' | 'shortId' | 'currentAt' | 'startedAt' | 'state'>[];
-  approval: Pick<Approval, 'state'> | null;
+  approval: Pick<Approval, 'state' | 'sending' | 'approved'> | null;
   /** Why the named session takes no message from the page, as its view says; null when it takes one. */
   refusesMessages: string | null;
 }

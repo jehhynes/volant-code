@@ -50,7 +50,7 @@ export function liveSessions(store: QueueStore): LiveSession[] {
   return active.map((session) => {
     const item = items.get(session.workItemId)!;
 
-    return { ...session, item: { ...item, latest: latest.get(item.id)! }, ticket: tickets.get(item.ticketId)! };
+    return { ...session, item: { ...item, latest: latest.get(item.id)!, approval: store.work.approval(item.id) }, ticket: tickets.get(item.ticketId)! };
   });
 }
 

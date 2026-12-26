@@ -7,6 +7,8 @@ import type { StopCandidate } from '../sessionStop.js';
 // The transitions run on records built here: no store, no harnesses, no rig.
 
 const NOW = 5_000;
+/** A review Approve has not used. */
+const REVIEW = { sending: null, approved: false };
 
 function candidate(id: string, change: Partial<StopCandidate['session']> = {}, target: StopTarget | null = { sessionId: id, harness: 'acme', shortId: `short-${id}`, data: { pane: 7 } }): StopCandidate {
   return { session: { id, workItemId: 4, state: 'running', harness: 'acme', shortId: `short-${id}`, lastTree: null, ...change }, target };
@@ -76,7 +78,7 @@ describe('a stop result', () => {
         { type: 'work', item: item(), step: { type: 'status', patch: { status: 'blocked', error: 'Stopped by you.' } } },
       ],
     });
-    expect(stopSucceeded({ session: session(), item: item(), approval: { state: 'pending' } }, SUCCEEDED, NOW)).toMatchObject({ changes: [{}, { step: { type: 'status', patch: { status: 'in-review', error: 'Stopped by you.' } } }] });
+    expect(stopSucceeded({ session: session(), item: item(), approval: { ...REVIEW, state: 'pending' } }, SUCCEEDED, NOW)).toMatchObject({ changes: [{}, { step: { type: 'status', patch: { status: 'in-review', error: 'Stopped by you.' } } }] });
     // A work item whose ticket left is done.
     expect(stopSucceeded({ session: session(), item: item({ unassignedAt: 1 }), approval: null }, SUCCEEDED, NOW)).toMatchObject({ changes: [{}, { step: { type: 'done' } }] });
     // Not the latest session of an open work item: only the session ends.

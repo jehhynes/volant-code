@@ -1,13 +1,15 @@
-import { activeChild, awaitsRecheck } from '@volant/domain/list/group';
+import { activeChild, awaitsRecheck, usedReview } from '@volant/domain/list/group';
 import type { ApprovalState, Session, WorkItem } from '@volant/domain/model';
 import type { StopReason, StopTarget } from '@volant/domain/contract/harness';
 import type { SessionQueries } from '../db/sessions.js';
 import type { ChildResultQueries } from '../db/childResults.js';
 import type { WorkQueries } from '../db/work.js';
-import { keptWhenDone, returnsToApproval } from '@volant/domain/transitions/approval';
+import { keptWhenDone, reviewError } from '@volant/domain/transitions/approval';
+import { isSession } from '@volant/domain/sources/builtInSources';
 import { statusChangePatch } from '@volant/domain/transitions/domain';
 import type { StatusPatch } from '@volant/domain/transitions/domain';
 import { TURN_ENDED } from '@volant/domain/transitions/observation';
+import type { SettledItem } from '@volant/domain/transitions/observation';
 import { waitsOnLimit } from '@volant/domain/transitions/limit';
 import { stopSession } from '@volant/domain/transitions/sessionStop';
 import type { StopSession } from '@volant/domain/transitions/sessionStop';
@@ -63,12 +65,12 @@ export function block(store: StatusWork, now: number, id: number, cause: string 
 
 /** A run or stop ended without a report: the earlier approval waits again, with the cause when the run did not finish. */
 export function restoreApproval(store: StatusWork, now: number, id: number, cause: string | null): void {
-  setStatus(store, now, id, { status: 'in-review', error: cause });
+  setStatus(store, now, id, { status: 'in-review', error: reviewError(store.work.workItem(id)!, cause) });
 }
 
-/** Whether a run of the work item that ends now, or its stop, returns it to its approval. */
-export function returnsToItsApproval(store: { work: Pick<WorkQueries, 'approval'> }, item: WorkItem): boolean {
-  return returnsToApproval(item, store.work.approval(item.id));
+/** The work item with whether a successful end without a report leaves it open, which settles as `SettledItem` says. */
+export function settled(store: { work: Pick<WorkQueries, 'ticket' | 'approval'> }, item: WorkItem): SettledItem {
+  return { ...item, staysOpen: isSession(item, store.work.ticket(item.ticketId)!) || usedReview(store.work.approval(item.id)) };
 }
 
 /**
@@ -116,12 +118,9 @@ export function markDone(store: StatusStore, context: StatusContext, id: number,
   }
 
   setStatus(store, context.now, id, { status: 'done', doneAt: context.now, doneReason: reason, warning, queuedAt: null, arrivedAt }, kept ? 'kept' : undefined);
-  // Done ends an approval's approval: a kept one whose prompt the session has not taken waits for Approve again after Reopen, and one not kept runs no more.
+  // Done ends an approval's approval: a kept one waits for Approve again after Reopen, and one not kept runs no more.
   store.work.setApproved(id, false);
-  // An approved prompt still being sent no longer holds Approve, which a Reopen offers again; one the session took stays held.
-  if (store.work.approval(id)?.taken !== true) {
-    store.work.setSending(id, null);
-  }
+  store.work.setSending(id, null);
   endHeldSessions(store, context, id);
 }
 

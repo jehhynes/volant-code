@@ -195,7 +195,7 @@ describe("Approve's prompt, which the flow stores as the operator's next message
     h.now = NOW + 10_000;
     store.sessions.updateSession('s2', { state: 'idle', stateAt: NOW, turnAt: NOW });
     store.work.updateWorkItem(2, { status: 'in-review', error: null });
-    store.work.setApproval({ workItemId: 2, prompt: '/publish', caption: null, summary: 'Ready.', draft: null, state: 'none', approved: false, sessionId: 's2', sending: null, taken: false });
+    store.work.setApproval({ workItemId: 2, prompt: '/publish', caption: null, summary: 'Ready.', draft: null, state: 'none', approved: false, sessionId: 's2', sending: null });
 
     const action = h.act({ type: 'approve', workItemId: 2 }).find((one) => one.type === 'send-prompt');
     const id = action!.messageId;
@@ -203,21 +203,21 @@ describe("Approve's prompt, which the flow stores as the operator's next message
     service.dispatch(id);
     await settled(() => expect(store.conversations.message(id)).toMatchObject({ delivery: 'sent', provisional: true }));
 
-    // Its turn starts, which takes it; the transcript never shows the prompt.
+    // Its turn starts; the transcript never shows the prompt.
     h.now += 1000;
     h.act({ type: 'state-observed', sessionId: 's2', state: 'running', detail: null });
-    expect(store.work.approval(2)).toMatchObject({ state: 'pending', sending: id, taken: true });
+    expect(store.work.approval(2)).toMatchObject({ state: 'none', sending: id });
     service.delivery('s2', [id], { kind: 'unconfirmed', error: 'No transcript line showed it.' });
 
     expect(store.ticketHistory(store.work.workItem(2)!.ticketId)!.events.at(-1)).toMatchObject({ type: 'prompt-unsent', fact: { type: 'prompt-unsent', delivery: 'unconfirmed', error: 'No transcript line showed it.' } });
     expect(store.work.workItem(2)).toMatchObject({ status: 'running', error: promptUnsentText('unconfirmed', 'No transcript line showed it.') });
-    expect(store.work.approval(2)).toMatchObject({ state: 'pending', sending: null, taken: false, approved: false });
+    expect(store.work.approval(2)).toMatchObject({ state: 'pending', sending: null, approved: false });
 
-    // The turn's end returns the work item to its review with Approve offered again; that end clears the work item's error, and History keeps why.
+    // The turn's end returns the work item to its review with Approve offered again and why.
     h.now += 1000;
     h.act({ type: 'state-observed', sessionId: 's2', state: 'idle', detail: null });
-    expect(store.work.workItem(2)).toMatchObject({ status: 'in-review', error: null });
-    expect(store.work.approval(2)).toMatchObject({ sending: null, taken: false });
+    expect(store.work.workItem(2)).toMatchObject({ status: 'in-review', error: promptUnsentText('unconfirmed', 'No transcript line showed it.') });
+    expect(store.work.approval(2)).toMatchObject({ sending: null });
   });
 
   it('records a prompt found unconfirmed after the turn that took it ended, on the work item, and offers Approve again', async () => {
@@ -229,7 +229,7 @@ describe("Approve's prompt, which the flow stores as the operator's next message
     h.now = NOW + 10_000;
     store.sessions.updateSession('s2', { state: 'idle', stateAt: NOW, turnAt: NOW });
     store.work.updateWorkItem(2, { status: 'in-review', error: null });
-    store.work.setApproval({ workItemId: 2, prompt: '/publish', caption: null, summary: 'Ready.', draft: null, state: 'none', approved: false, sessionId: 's2', sending: null, taken: false });
+    store.work.setApproval({ workItemId: 2, prompt: '/publish', caption: null, summary: 'Ready.', draft: null, state: 'none', approved: false, sessionId: 's2', sending: null });
 
     const id = h.act({ type: 'approve', workItemId: 2 }).find((one) => one.type === 'send-prompt')!.messageId;
 
@@ -239,12 +239,12 @@ describe("Approve's prompt, which the flow stores as the operator's next message
     h.act({ type: 'state-observed', sessionId: 's2', state: 'running', detail: null });
     h.now += 1000;
     h.act({ type: 'state-observed', sessionId: 's2', state: 'idle', detail: null });
-    expect(store.work.workItem(2)).toMatchObject({ status: 'in-review' });
-    expect(store.work.approval(2)).toMatchObject({ sending: id, taken: true });
+    expect(store.work.workItem(2)).toMatchObject({ status: 'running' });
+    expect(store.work.approval(2)).toMatchObject({ sending: id });
 
     service.delivery('s2', [id], { kind: 'unconfirmed', error: 'No transcript line showed it.' });
     expect(store.work.workItem(2)).toMatchObject({ status: 'in-review', error: promptUnsentText('unconfirmed', 'No transcript line showed it.') });
-    expect(store.work.approval(2)).toMatchObject({ sending: null, taken: false });
+    expect(store.work.approval(2)).toMatchObject({ sending: null });
   });
 
   it('is settled not sent at once when a stopped server never pasted it, and a pasted one waits for a window as other messages do', async () => {

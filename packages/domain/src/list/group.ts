@@ -69,12 +69,25 @@ export function waitsOnCard(session: { kind: Session['kind']; state: Session['st
  * `triage` is the work item's latest triage, or null when it has none. `asksApproval`: a session's first message to another environment waits for the
  * operator's Allow. `session`: it is a session work item (`isSession`).
  */
-type Grouped = Pick<WorkItem, 'status' | 'readyAt'> & { session?: boolean; sessions: (Pick<Session, 'kind' | 'state' | 'outcome' | 'promptless' | 'rateLimit'> & { stateDetail?: string | null })[]; triage: Pick<Triage, 'error'> | null; asksApproval?: boolean };
+type Grouped = Pick<WorkItem, 'status' | 'readyAt'> & { session?: boolean; approval?: Pick<Approval, 'sending' | 'approved'> | null; sessions: (Pick<Session, 'kind' | 'state' | 'outcome' | 'promptless' | 'rateLimit'> & { stateDetail?: string | null })[]; triage: Pick<Triage, 'error'> | null; asksApproval?: boolean };
 
-/** Standalone sessions remain open while their session waits for another message; one whose question card waits on the operator is not idle. */
-function idleStandalone(item: Grouped): boolean {
+/** Approve used the review: its prompt went to the session (`sending`) or runs in a new one (`approved`). Only a new review report asks for the operator again. */
+export function usedReview(approval: Pick<Approval, 'sending' | 'approved'> | null | undefined): boolean {
+  return approval != null && (approval.sending !== null || approval.approved);
+}
+
+/** The work item's review is still the operator's to decide: Approve has not used it, and the work item waits on it or runs again while it is pending. */
+export function openReview(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'state' | 'sending' | 'approved'> | null): boolean {
+  return approval !== null && !usedReview(approval) && (item.status === 'in-review' || approval.state === 'pending');
+}
+
+/**
+ * The work item stays in progress between turns: a standalone session waits for another message, and an approved one for its agent's own work,
+ * such as a CI run. One whose question card waits on the operator is not idle.
+ */
+function idleBetweenTurns(item: Grouped): boolean {
   const latest = item.sessions.at(-1);
-  return item.status === 'running' && (item.session === true || latest?.promptless === true) && (latest?.state === 'idle' || latest?.state === 'ended') && !waitsOnCard(latest);
+  return item.status === 'running' && (item.session === true || usedReview(item.approval) || latest?.promptless === true) && (latest?.state === 'idle' || latest?.state === 'ended') && !waitsOnCard(latest);
 }
 
 /** The work item failed because its latest triage failed, so Retry triages it again and it waits in Unstarted. */
@@ -181,15 +194,15 @@ export function groupOf(item: Grouped): Group {
 
 /**
  * The work item is in Ready for review, which its sessions do not decide: it has been ready, and it is neither done nor waiting in
- * Unstarted. A ready work item keeps its place while it runs again, waits for a slot, asks a question, blocks or fails.
+ * Unstarted. Until Approve uses its review, a ready work item keeps its place while it runs again, waits for a slot, asks a question, blocks or fails.
  */
 export function inReview(item: Pick<WorkItem, 'status' | 'readyAt'> & { triage: Pick<Triage, 'error'> | null }): boolean {
   return item.readyAt !== null && item.status !== 'done' && item.status !== 'unstarted' && item.status !== 'triaging' && !failedAtTriage(item);
 }
 
-/** Whose turn it is: standalone conversations between turns have none; blocked work and review wait on the operator. */
+/** Whose turn it is: standalone conversations and approved work between turns have none; blocked work and review wait on the operator. */
 export function turnOf(item: Grouped): 'operator' | 'agent' | null {
-  if (idleStandalone(item) && waitingInBackground(item) === null && !asksApproval(item)) return null;
+  if (idleBetweenTurns(item) && waitingInBackground(item) === null && !asksApproval(item)) return null;
   switch (groupOf(item)) {
     case 'blocked':
       return 'operator';
@@ -248,7 +261,7 @@ type Viewed = Pick<Session, 'state'> & { view: Pick<HarnessSessionView, 'waitsOn
  * The work item's mark, or null for an Unstarted item that is not triaging, failed or queued, which shows its priority instead. A snoozed item has
  * its group's mark.
  */
-export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approvalSends: boolean; approval: Pick<Approval, 'prompt' | 'taken'> | null; sessions: Viewed[] }): Mark | null {
+export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approvalSends: boolean; approval: Pick<Approval, 'prompt' | 'sending' | 'approved'> | null; sessions: Viewed[] }): Mark | null {
   switch (groupOf(item)) {
     case 'blocked':
     case 'review':
@@ -275,8 +288,8 @@ export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approval
       }
 
       if (item.status === 'in-review') {
-        // Approve sends the work only for a review with a prompt the session has not taken.
-        return item.approvalSends && item.approval?.prompt != null && !item.approval.taken ? 'send' : 'review';
+        // Approve sends the work only for a review with a prompt.
+        return item.approvalSends && item.approval?.prompt != null ? 'send' : 'review';
       }
 
       // A run whose session waits for a usage limit to reset continues on its own.
@@ -284,7 +297,7 @@ export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approval
         return 'limited';
       }
 
-      if (idleStandalone(item)) return 'idle';
+      if (idleBetweenTurns(item)) return 'idle';
 
       return item.status === 'finished' ? 'finished' : item.status === 'queued' ? 'queued' : item.status === 'setup' ? 'setup' : 'running';
     case 'unstarted':

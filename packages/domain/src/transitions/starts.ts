@@ -1,7 +1,7 @@
-import { holdsSlot } from '../list/group.js';
+import { holdsSlot, usedReview } from '../list/group.js';
 import { isSession } from '../sources/builtInSources.js';
 import { harnessLimitUntil } from './limit.js';
-import type { QueueWait, Session, SessionState, Ticket, WorkItem, Harness } from '../model.js';
+import type { Approval, QueueWait, Session, SessionState, Ticket, WorkItem, Harness } from '../model.js';
 import { taskPlaybook } from '../settings/playbook.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { Settings } from '../settings/settings.js';
@@ -19,6 +19,7 @@ export type LiveSession = Pick<Session, 'id' | 'kind' | 'shortId' | 'state' | 'h
   item: Pick<WorkItem, 'id' | 'ticketId' | 'status' | 'playbook'> & {
     /** The work item's latest session. */
     latest: Pick<Session, 'id' | 'kind' | 'state' | 'outcome' | 'stateDetail'>;
+    approval: Pick<Approval, 'sending' | 'approved'> | null;
   };
   ticket: Pick<Ticket, 'snoozed' | 'source'>;
 };
@@ -50,7 +51,7 @@ export interface StartRecords extends QueueRecords {
 
 /**
  * Live sessions that hold a slot: each work item's active session, while the work item runs, not waiting on a question, and not snoozed.
- * A session work item stays open between turns, so it holds a slot only while its session is in a turn. With `playbook`, only its sessions count.
+ * A session work item, or one whose review Approve used, stays open between turns, so it holds a slot only while its session is in a turn. With `playbook`, only its sessions count.
  */
 export function usedSlots(live: readonly LiveSession[], playbook?: string): number {
   return live.filter(
@@ -58,7 +59,7 @@ export function usedSlots(live: readonly LiveSession[], playbook?: string): numb
       item.latest.id === id &&
       !ticket.snoozed &&
       holdsSlot({ status: item.status, sessions: [item.latest] }) &&
-      (!isSession(item, ticket) || TURN_IN_PROGRESS.includes(state)) &&
+      (!(isSession(item, ticket) || usedReview(item.approval)) || TURN_IN_PROGRESS.includes(state)) &&
       (playbook === undefined || item.playbook === playbook),
   ).length;
 }

@@ -6,11 +6,11 @@ import type { Applied } from '@volant/domain/transitions/domain';
 import { itemHarness, queueWaits } from '@volant/domain/transitions/starts';
 import { freshRefusal, liveWorktree, permissionStartRefusal, queueRecords, queuedItem, startSession } from './startsStore.js';
 import type { QueueStore, StartContext, StartStore } from './startsStore.js';
-import { block, endHeldSessions, endRun, markDone, queue, restoreApproval, returnsToItsApproval, setStatus, waitsOnChildren } from './statusStore.js';
+import { block, endHeldSessions, endRun, markDone, queue, restoreApproval, setStatus, settled, waitsOnChildren } from './statusStore.js';
 import type { ChildResultQueries } from '../db/childResults.js';
 import type { StatusContext, StatusStore } from './statusStore.js';
 import type { Session } from '@volant/domain/model';
-import { QUESTION_CARD } from '@volant/domain/list/group';
+import { QUESTION_CARD, openReview } from '@volant/domain/list/group';
 import { isSession } from '@volant/domain/sources/builtInSources';
 import { changeStart, itemSession, markedDone, pickSession, reopen, retry, start } from '@volant/domain/transitions/workItemCommands';
 import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCommands';
@@ -361,11 +361,11 @@ function settleOnPicked(store: PickStore, context: StatusContext, item: WorkItem
     markDone(store, context, item.id, 'unassigned', null);
   } else if (cause === null && (picked.stateDetail === QUESTION_CARD || waitsOnChildren(store, item.id, picked.id))) {
     return;
-  } else if (returnsToItsApproval(store, item)) {
+  } else if (openReview(item, store.work.approval(item.id))) {
     restoreApproval(store, context.now, item.id, cause);
   } else if (cause !== null) {
     block(store, context.now, item.id, cause);
-  } else if (!isSession(item, store.work.ticket(item.ticketId)!)) {
+  } else if (!settled(store, item).staysOpen) {
     endRun(store, context.now, item.id, picked, picked.state !== 'ended');
   }
 }

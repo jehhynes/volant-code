@@ -214,13 +214,8 @@ export interface Approval {
   approved: boolean;
   /** The task session that reported it, which Approve sends the prompt to; null once that session is gone or when an upgrade could not tell. */
   sessionId: string | null;
-  /**
-   * The message carrying the approved prompt to that session, from Approve until its delivery fails or a new review replaces the approval, which
-   * holds Approve back meanwhile; null otherwise.
-   */
+  /** The message carrying the approved prompt to that session: set by Approve, which uses the review, until its delivery fails or a new review replaces the approval. */
   sending: string | null;
-  /** Whether the session's turn took the prompt in `sending`, so Approve stays held until a new review; false while it is on its way. */
-  taken: boolean;
 }
 
 /**

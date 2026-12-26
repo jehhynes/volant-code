@@ -1,3 +1,4 @@
+import { openReview } from '../list/group.js';
 import type { Approval, Session, SessionKind, Ticket, WorkItem, PermissionMode } from '../model.js';
 import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
 import type { Settings } from '../settings/settings.js';
@@ -6,7 +7,6 @@ import type { Registry } from '@volant/shared/registry';
 import type { ReportTool } from '../reports/reports.js';
 import type { StartAction } from '../contract/harness.js';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
-import { returnsToApproval } from './approval.js';
 import type { ModelPreference, ModelRef } from '@volant/shared/models';
 import { modelRefOf } from '@volant/shared/models';
 import { EFFORT_KEY, SPEED_KEY } from '../harnesses/harness.js';
@@ -89,7 +89,7 @@ export function startUnconfirmed(session: Session, item: WorkItem | null, messag
  * session in this work item… and a handoff to another harness do, returns it to that approval with the cause, as a run that ends without a
  * report does.
  */
-export function startFailed(session: Session, item: WorkItem | null, approval: Pick<Approval, 'state'> | null, cause: string, now: number): SessionStep[] {
+export function startFailed(session: Session, item: WorkItem | null, approval: Pick<Approval, 'state' | 'sending' | 'approved'> | null, cause: string, now: number): SessionStep[] {
   const unused = session.shortId === null && session.launchId != null ? { nativeSessionId: null, launchId: null } : {};
   const steps: SessionStep[] = [{ type: 'session', sessionId: session.id, patch: { state: 'ended', stateDetail: null, stateAt: now, endedAt: now, outcome: 'failed', outcomeDetail: cause, released: true, ...unused } }];
 
@@ -103,7 +103,7 @@ export function startFailed(session: Session, item: WorkItem | null, approval: P
 
   if (session.stateDetail !== null && item.warning === session.stateDetail) steps.push(patch(item, { warning: null }));
 
-  return [...steps, returnsToApproval(item, approval) ? restoreApproval(item, cause) : status(item, { status: 'failed', error: cause, queuedAt: null })];
+  return [...steps, openReview(item, approval) ? restoreApproval(item, cause) : status(item, { status: 'failed', error: cause, queuedAt: null })];
 }
 
 /**

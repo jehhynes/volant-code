@@ -7,6 +7,9 @@ import type { ReopenRecords } from '../workItemCommands.js';
 
 // The transitions run on records built here: no store, no harnesses, no rig.
 
+/** A review Approve has not used. */
+const REVIEW = { sending: null, approved: false };
+
 const PLAYBOOKS = new Map<string, Pick<Playbook, 'kind' | 'name'>>([
   ['dev:develop', { kind: 'task', name: 'dev:develop' }],
   ['dev:review', { kind: 'task', name: 'dev:review' }],
@@ -163,10 +166,10 @@ describe('Reopen', () => {
 
     expect(reopen(records(), REOPEN)).toEqual({ changes: { session: { id: 's1', patch: { outcome: null, outcomeDetail: null } }, status: { status: 'finished', ...OPENED }, reset: kept } });
     expect(reopen(records({ latest: { id: 's1', kind: 'task', state: 'running', outcome: null } }), REOPEN)).toEqual({ changes: { session: null, status: { status: 'running', ...OPENED }, reset: kept } });
-    expect(reopen(records({ approval: { state: 'kept' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'in-review' } } });
-    expect(reopen(records({ approval: { state: 'kept' }, latest: { id: 's1', kind: 'task', state: 'running', outcome: null } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' }, approval: 'pending' } });
+    expect(reopen(records({ approval: { ...REVIEW, state: 'kept' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'in-review' } } });
+    expect(reopen(records({ approval: { ...REVIEW, state: 'kept' }, latest: { id: 's1', kind: 'task', state: 'running', outcome: null } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' }, approval: 'pending' } });
     // An approval not kept, as after a done report, does not wait again.
-    expect(reopen(records({ approval: { state: 'none' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'finished' } } });
+    expect(reopen(records({ approval: { ...REVIEW, state: 'none' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'finished' } } });
   });
 
   it('waits for Start or triage without a task session, keeps an opened outcome, and runs a session work item', () => {
@@ -183,9 +186,9 @@ describe('Reopen', () => {
   it('restores a standalone session’s kept review first: in review after its turn, held by a turn under way', () => {
     const standalone = { id: 4, status: 'done' as const, playbook: null, taskPrompt: 'hi' };
 
-    expect(reopen(records({ item: standalone, ticket: ADHOC, approval: { state: 'kept' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'in-review' }, reset: { dropApproval: false } } });
-    expect(reopen(records({ item: standalone, ticket: ADHOC, approval: { state: 'kept' }, latest: { id: 's1', kind: 'task', state: 'running', outcome: null } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' }, approval: 'pending' } });
-    expect(reopen(records({ item: standalone, ticket: ADHOC, approval: { state: 'none' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' }, reset: { dropApproval: true } } });
+    expect(reopen(records({ item: standalone, ticket: ADHOC, approval: { ...REVIEW, state: 'kept' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'in-review' }, reset: { dropApproval: false } } });
+    expect(reopen(records({ item: standalone, ticket: ADHOC, approval: { ...REVIEW, state: 'kept' }, latest: { id: 's1', kind: 'task', state: 'running', outcome: null } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' }, approval: 'pending' } });
+    expect(reopen(records({ item: standalone, ticket: ADHOC, approval: { ...REVIEW, state: 'none' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'running' }, reset: { dropApproval: true } } });
   });
 
   it('drops a settled review, closing the review gate, and lets the latest task session report review where it reports done', () => {
@@ -194,16 +197,16 @@ describe('Reopen', () => {
     // An approved follow-up offers no review.
     const followUp = { id: 's2', reports: ['stage', 'worktree', 'done', 'link'] };
 
-    expect(reopen(records({ item: item(null), task: followUp, approval: { state: 'none' } }), REOPEN)).toMatchObject({
+    expect(reopen(records({ item: item(null), task: followUp, approval: { ...REVIEW, state: 'none' } }), REOPEN)).toMatchObject({
       changes: { reset: { dropApproval: true, reports: { sessionId: 's2', reports: ['stage', 'worktree', 'done', 'link', 'review'] } } },
     });
     expect(reopen(records({ item: item('dev:gated'), task: followUp, approval: null, playbooks: gated }), REOPEN)).toMatchObject({ changes: { reset: { dropApproval: false, reports: { sessionId: 's2' } } } });
     // A restored review keeps the gate open; an ungated playbook and a session that offers no done need no review.
-    expect(reopen(records({ item: item(null), task: followUp, approval: { state: 'kept' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'in-review' }, reset: { dropApproval: false, reports: null } } });
-    expect(reopen(records({ task: followUp, approval: { state: 'none' } }), REOPEN)).toMatchObject({ changes: { reset: { dropApproval: true, reports: null } } });
-    expect(reopen(records({ item: item(null), task: { id: 's2', reports: ['stage', 'link'] }, approval: { state: 'none' } }), REOPEN)).toMatchObject({ changes: { reset: { dropApproval: true, reports: null } } });
+    expect(reopen(records({ item: item(null), task: followUp, approval: { ...REVIEW, state: 'kept' } }), REOPEN)).toMatchObject({ changes: { status: { status: 'in-review' }, reset: { dropApproval: false, reports: null } } });
+    expect(reopen(records({ task: followUp, approval: { ...REVIEW, state: 'none' } }), REOPEN)).toMatchObject({ changes: { reset: { dropApproval: true, reports: null } } });
+    expect(reopen(records({ item: item(null), task: { id: 's2', reports: ['stage', 'link'] }, approval: { ...REVIEW, state: 'none' } }), REOPEN)).toMatchObject({ changes: { reset: { dropApproval: true, reports: null } } });
     // A setup session last restores nothing, so a kept review goes too.
-    expect(reopen(records({ item: item('dev:gated'), latest: { id: 's3', kind: 'setup', state: 'ended', outcome: null }, task: followUp, approval: { state: 'kept' }, playbooks: gated }), REOPEN)).toMatchObject({
+    expect(reopen(records({ item: item('dev:gated'), latest: { id: 's3', kind: 'setup', state: 'ended', outcome: null }, task: followUp, approval: { ...REVIEW, state: 'kept' }, playbooks: gated }), REOPEN)).toMatchObject({
       changes: { status: { status: 'unstarted' }, reset: { dropApproval: true, reports: { sessionId: 's2' } } },
     });
   });
@@ -270,10 +273,10 @@ describe('New session in this work item…', () => {
     const awaiting = { id: 4, playbook: 'dev:develop', status: 'in-review' as const };
     const idle = [{ id: 'idle', workItemId: 4, kind: 'task' as const, reports: [], state: 'idle' as const }];
 
-    expect(itemSession(records({ item: awaiting, approval: { state: 'none' }, itemSessions: idle }), carried)).toMatchObject({ changes: { stop: [{ id: 'idle', workItemId: 4 }] } });
-    expect(itemSession(records({ item: awaiting, approval: { state: 'none' }, itemSessions: [{ id: 'idle', workItemId: 4, kind: 'task' as const, reports: [], state: 'ended' }] }), { ...carried, afterStop: true })).toMatchObject({ changes: { approval: 'pending', reopened: null, stop: [] } });
+    expect(itemSession(records({ item: awaiting, approval: { ...REVIEW, state: 'none' }, itemSessions: idle }), carried)).toMatchObject({ changes: { stop: [{ id: 'idle', workItemId: 4 }] } });
+    expect(itemSession(records({ item: awaiting, approval: { ...REVIEW, state: 'none' }, itemSessions: [{ id: 'idle', workItemId: 4, kind: 'task' as const, reports: [], state: 'ended' }] }), { ...carried, afterStop: true })).toMatchObject({ changes: { approval: 'pending', reopened: null, stop: [] } });
     // A run that holds the approval is stopped, which returns the work item to the approval the new session then holds.
-    expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status: 'running' }, approval: { state: 'pending' }, itemSessions: [{ id: 'run', workItemId: 4, kind: 'task' as const, reports: [], state: 'running' }] }), carried)).toMatchObject({ changes: { stop: [{ id: 'run', workItemId: 4 }] } });
+    expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status: 'running' }, approval: { ...REVIEW, state: 'pending' }, itemSessions: [{ id: 'run', workItemId: 4, kind: 'task' as const, reports: [], state: 'running' }] }), carried)).toMatchObject({ changes: { stop: [{ id: 'run', workItemId: 4 }] } });
     expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status: 'running' }, itemSessions: [] }), carried)).toMatchObject({ changes: { approval: null } });
 
     for (const status of ['triaging', 'queued', 'setup'] as const) {
@@ -284,12 +287,12 @@ describe('New session in this work item…', () => {
   it('starts while the work item awaits approval, and its session holds the approval, as a handoff to another harness does', () => {
     const awaiting = { id: 4, playbook: 'dev:develop', status: 'in-review' as const };
 
-    expect(itemSession(records({ item: awaiting, approval: { state: 'none' } }), ASK)).toMatchObject({ changes: { approval: 'pending', reopened: null, stop: [] } });
+    expect(itemSession(records({ item: awaiting, approval: { ...REVIEW, state: 'none' } }), ASK)).toMatchObject({ changes: { approval: 'pending', reopened: null, stop: [] } });
     // A run that holds the approval is stopped, which returns the work item to the approval the new session then holds.
     const run = [{ id: 'run', workItemId: 4, kind: 'task' as const, reports: [], state: 'running' as const }];
 
-    expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status: 'running' }, approval: { state: 'pending' }, itemSessions: run }), ASK)).toMatchObject({ changes: { stop: [{ id: 'run', workItemId: 4 }] } });
-    expect(itemSession(records({ item: awaiting, approval: { state: 'none' }, itemSessions: [{ id: 'run', workItemId: 4, kind: 'task' as const, reports: [], state: 'ended' }] }), { ...ASK, afterStop: true })).toMatchObject({ changes: { approval: 'pending', stop: [] } });
+    expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status: 'running' }, approval: { ...REVIEW, state: 'pending' }, itemSessions: run }), ASK)).toMatchObject({ changes: { stop: [{ id: 'run', workItemId: 4 }] } });
+    expect(itemSession(records({ item: awaiting, approval: { ...REVIEW, state: 'none' }, itemSessions: [{ id: 'run', workItemId: 4, kind: 'task' as const, reports: [], state: 'ended' }] }), { ...ASK, afterStop: true })).toMatchObject({ changes: { approval: 'pending', stop: [] } });
     expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status: 'running' } }), ASK)).toMatchObject({ changes: { approval: null } });
   });
 
@@ -298,7 +301,7 @@ describe('New session in this work item…', () => {
     const cleared = { doneAt: null, doneReason: null, arrivedAt: null, warning: null, unassignedAt: null };
 
     expect(itemSession(records({ item: done, ticketItems: [done] }), ASK)).toMatchObject({ changes: { reopened: { patch: cleared }, approval: null } });
-    expect(itemSession(records({ item: done, ticketItems: [done], approval: { state: 'kept' } }), ASK)).toMatchObject({ changes: { reopened: { patch: cleared, reset: { dropApproval: false } }, approval: 'pending' } });
+    expect(itemSession(records({ item: done, ticketItems: [done], approval: { ...REVIEW, state: 'kept' } }), ASK)).toMatchObject({ changes: { reopened: { patch: cleared, reset: { dropApproval: false } }, approval: 'pending' } });
   });
 
   it('resets the run of a done work item: drops a settled review and lets its latest task session report review where the gate closes', () => {
@@ -309,10 +312,10 @@ describe('New session in this work item…', () => {
       { id: 'setup', workItemId: 4, kind: 'setup' as const, reports: ['stage', 'worktree', 'done', 'link'], state: 'ended' as const },
     ];
 
-    expect(itemSession(records({ item: done, ticketItems: [done], approval: { state: 'none' }, itemSessions: sessions }), ASK)).toMatchObject({
+    expect(itemSession(records({ item: done, ticketItems: [done], approval: { ...REVIEW, state: 'none' }, itemSessions: sessions }), ASK)).toMatchObject({
       changes: { reopened: { reset: { dropApproval: true, reports: { sessionId: 'follow-up', reports: ['stage', 'done', 'link', 'review'] } } }, approval: null },
     });
-    expect(itemSession(records({ item: { ...done, playbook: 'dev:develop' }, ticketItems: [done], approval: { state: 'none' }, itemSessions: sessions }), ASK)).toMatchObject({
+    expect(itemSession(records({ item: { ...done, playbook: 'dev:develop' }, ticketItems: [done], approval: { ...REVIEW, state: 'none' }, itemSessions: sessions }), ASK)).toMatchObject({
       changes: { reopened: { reset: { dropApproval: true, reports: null } } },
     });
   });
@@ -355,7 +358,7 @@ describe('a reply in an earlier session (pick-session)', () => {
 
     expect(pickSession(records({ sessions: [running, current] }), PICK, 100)).toMatchObject({ changes: { run: { approval: null } } });
     expect(pickSession(records({ item: { id: 4, status: 'blocked' }, sessions: [running, current] }), PICK, 100)).toMatchObject({ changes: { run: { approval: null } } });
-    expect(pickSession(records({ item: { id: 4, status: 'in-review' }, sessions: [running, current], approval: { state: 'none' } }), PICK, 100)).toMatchObject({ changes: { run: { approval: 'pending' } } });
+    expect(pickSession(records({ item: { id: 4, status: 'in-review' }, sessions: [running, current], approval: { ...REVIEW, state: 'none' } }), PICK, 100)).toMatchObject({ changes: { run: { approval: 'pending' } } });
     // Running already, or an ended session the reply resumes: its resumed turn moves the work item.
     expect(pickSession(records({ item: { id: 4, status: 'running' }, sessions: [running, current] }), PICK, 100)).toMatchObject({ changes: { run: null, settle: false } });
     // Running for the replaced session, the work item follows the picked one, whose turn has ended.

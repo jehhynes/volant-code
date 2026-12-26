@@ -31,7 +31,7 @@ function groupOfItem(h: Rig, id: number) {
 }
 
 describe('readyAt', () => {
-  it('is set by the first review report and kept in Ready for review through Approve, a question, a stop and a snooze', () => {
+  it('is set by the first review report, kept through a question and a snooze, and cleared by Approve, which uses the review', () => {
     const h = new Rig({ playbooks: playbooks(undefined, QUESTION), settings: settings({ sessions: { concurrency: 2 } }) });
     const session = running(h, '1', 1);
 
@@ -60,14 +60,14 @@ describe('readyAt', () => {
 
     h.now = T0 + 3 * HOUR;
     const approved = h.started(h.act({ type: 'approve', workItemId: 1 }).find((action) => action.type === 'start-session'));
-    expect(h.item(1)).toMatchObject({ status: 'running', readyAt: T0 + HOUR });
+    expect(h.item(1)).toMatchObject({ status: 'running', readyAt: null });
     h.act({ type: 'stop', workItemId: 1 });
     h.act({ type: 'stop-succeeded', sessionId: approved, reason: 'operator' });
-    expect(h.item(1)).toMatchObject({ status: 'blocked', readyAt: T0 + HOUR });
-    expect(groupOfItem(h, 1)).toBe('review');
+    expect(h.item(1)).toMatchObject({ status: 'blocked', readyAt: null });
+    expect(groupOfItem(h, 1)).toBe('blocked');
   });
 
-  it('keeps an approved work item queued in Ready for review, holding no slot until it starts', () => {
+  it('moves an approved work item out of Ready for review while it is queued, holding no slot until it starts', () => {
     const h = new Rig({ playbooks: playbooks(undefined, QUESTION) });
     const first = ready(h, '1', 1);
     running(h, '2', 2);
@@ -76,7 +76,7 @@ describe('readyAt', () => {
 
     expect(h.act({ type: 'approve', workItemId: 1 })).toEqual([]);
     expect(h.item(1).status).toBe('queued');
-    expect(groupOfItem(h, 1)).toBe('review');
+    expect(groupOfItem(h, 1)).toBe('unstarted');
     expect(usedSlots(liveSessions(h.store))).toBe(1);
 
     h.poll({ ...issue('1'), blockers: [] }, issue('2'));

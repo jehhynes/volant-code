@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PROMPT_SENDING, PROMPT_TAKEN, REVIEW_SESSION_GONE, approvable, approvalLine, approve, approvesInNewSession, keptWhenDone, promptTaken, promptUnsent, promptUnsentText, returnsToApproval } from '../../../../domain/src/transitions/approval.js';
+import { REVIEW_SESSION_GONE, approvable, approvalLine, approve, approvesInNewSession, keptWhenDone, promptUnsent, promptUnsentText, reviewError } from '../../../../domain/src/transitions/approval.js';
 import type { FlowAction } from '../../flow/flow.js';
 import type { WorkItemStatus } from '../../../../domain/src/model.js';
 import type { PolledTicket } from '../../../../domain/src/contract/source.js';
+import { LIMIT_TIMED_OUT } from '../../../../domain/src/transitions/observation.js';
+import { usedSlots } from '../../../../domain/src/transitions/starts.js';
+import { liveSessions } from '../startsStore.js';
 import { HOUR, Rig, T0, issue, playbooks } from '../../flow/test/flowRig.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
@@ -20,7 +23,7 @@ function running(h: Rig): { item: number; session: string } {
 }
 
 describe('the approval transitions, from their records alone', () => {
-  const approval = { workItemId: 3, prompt: '/publish', caption: null, summary: null, draft: null, state: 'none' as const, approved: false, sessionId: 's1', sending: null, taken: false };
+  const approval = { workItemId: 3, prompt: '/publish', caption: null, summary: null, draft: null, state: 'none' as const, approved: false, sessionId: 's1', sending: null };
   const item = { id: 3, status: 'in-review' as const, readyAt: 500, playbook: 'dev:publish' };
   const newSession = new Map([['dev:publish', { kind: 'task' as const, approveInNewSession: true as const }]]);
   const inSession = new Map([['dev:publish', { kind: 'task' as const }]]);
@@ -31,7 +34,7 @@ describe('the approval transitions, from their records alone', () => {
     const records = { item, approval, playbooks: newSession, session };
 
     expect(approve(records, event, 1000)).toEqual({
-      changes: { workItem: { id: 3, patch: { status: 'queued', queuedAt: 1000, error: null, statusAt: 1000 } }, approvalState: 'none', approved: true },
+      changes: { workItem: { id: 3, patch: { status: 'queued', queuedAt: 1000, error: null, statusAt: 1000, readyAt: null } }, message: null },
       fact: { type: 'approved' },
     });
     expect(approvalLine({ type: 'approved' })).toEqual({ category: 'you', icon: 'check', text: 'You approved it', tone: 'accent' });
@@ -41,11 +44,11 @@ describe('the approval transitions, from their records alone', () => {
     expect(approve({ ...records, item: { ...item, status: 'queued' } }, event, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
     expect(approve({ ...records, approval: null }, event, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
     // The session that reported it plays no part.
-    expect(approve({ ...records, session: null }, event, 1000)).toMatchObject({ changes: { approved: true } });
+    expect(approve({ ...records, session: null }, event, 1000)).toMatchObject({ changes: { message: null } });
   });
 
   it('send the prompt to the session that reported the review by default, for a work item without a playbook too, and refuse when that session cannot take it', () => {
-    const sent = { changes: { message: { sessionId: 's1', text: '/publish' } }, fact: { type: 'approved' } };
+    const sent = { changes: { workItem: { id: 3, patch: { status: 'running', error: null, statusAt: 1000, runStartedAt: 1000, readyAt: null } }, message: { sessionId: 's1', text: '/publish' } }, fact: { type: 'approved' } };
 
     expect(approve({ item, approval, playbooks: inSession, session }, event, 1000)).toEqual(sent);
     expect(approve({ item: { ...item, playbook: null }, approval, playbooks: newSession, session }, event, 1000)).toEqual(sent);
@@ -53,9 +56,6 @@ describe('the approval transitions, from their records alone', () => {
     expect(approve({ item, approval, playbooks: inSession, session: { ...session, refusesMessages: "Session ended; it can't be resumed." } }, event, 1000)).toEqual({
       refused: "The session that reported this review takes no message now: Session ended; it can't be resumed. Send the prompt in a reply, or Mark done.",
     });
-    // A prompt on its way holds Approve, in a new session too.
-    expect(approve({ item, approval: { ...approval, sending: 'm-1', taken: false }, playbooks: inSession, session }, event, 1000)).toEqual({ refused: PROMPT_SENDING });
-    expect(approve({ item, approval: { ...approval, sending: 'm-1', taken: false }, playbooks: newSession, session }, event, 1000)).toEqual({ refused: PROMPT_SENDING });
     expect([approvesInNewSession(item, newSession), approvesInNewSession(item, inSession), approvesInNewSession({ playbook: null }, newSession)]).toEqual([true, false, false]);
   });
 
@@ -63,56 +63,42 @@ describe('the approval transitions, from their records alone', () => {
     const unprompted = { ...approval, prompt: null };
 
     expect(approve({ item, approval: unprompted, playbooks: inSession, session }, event, 1000)).toEqual({ refused: 'This review has no prompt to approve; reply in the session.' });
-    expect([approvable(item, approval), approvable(item, unprompted), approvable({ status: 'running' }, approval), approvable(item, null), approvable(item, { ...approval, sending: 'm-1' })]).toEqual([true, false, false, false, false]);
+    expect([approvable(item, approval), approvable(item, unprompted), approvable({ status: 'running' }, approval), approvable(item, null)]).toEqual([true, false, false, false]);
   });
 
-  it('take a sent prompt once a turn started after it, or the agent received it and its turn ended', () => {
-    const sent = { at: 1000, delivery: 'sent' as const, provisional: true };
-    const idle = { state: 'idle' as const, stateAt: 900, turnAt: 800 };
-
-    const review = { status: 'in-review' as const };
-    const run = { status: 'running' as const };
-
-    expect(promptTaken(null, idle, review)).toBe(true);
-    expect(promptTaken({ ...sent, delivery: 'open' }, { ...idle, turnAt: 2000 }, run)).toBe(false);
-    // Delivered before the turn was observed: still held.
-    expect(promptTaken(sent, idle, review)).toBe(false);
-    expect(promptTaken(sent, { ...idle, state: 'running', stateAt: 1100, turnAt: 1100 }, run)).toBe(true);
-    // A turn first seen waiting on a permission prompt leaves the work item in review: still held.
-    expect(promptTaken(sent, { ...idle, state: 'waiting', stateAt: 1100, turnAt: 1100 }, review)).toBe(false);
-    // Queued behind a running turn: that turn's end does not end the hold until the agent received the prompt.
-    expect(promptTaken(sent, { state: 'running', stateAt: 500, turnAt: 500 }, review)).toBe(false);
-    expect(promptTaken(sent, { state: 'idle', stateAt: 1200, turnAt: 500 }, review)).toBe(false);
-    expect(promptTaken({ ...sent, provisional: false }, { state: 'running', stateAt: 500, turnAt: 500 }, review)).toBe(false);
-    expect(promptTaken({ ...sent, provisional: false }, { state: 'idle', stateAt: 1200, turnAt: 500 }, review)).toBe(true);
-  });
-
-  it('release an undelivered prompt with why and what to do, ending only the hold of the message that has it', () => {
+  it('open the review again for an undelivered prompt, with why and what to do, only for the message that used it', () => {
     const failed = { type: 'prompt-unsent', workItemId: 3, sessionId: 's1', messageId: 'm-1', delivery: 'not-sent', error: 'Claude Code is signed out.' } as const;
     const text = 'The approved prompt did not reach the session: Claude Code is signed out. Approve again, reply in the session, or Mark done.';
 
     expect(promptUnsentText('not-sent', 'Claude Code is signed out.')).toBe(text);
-    expect(promptUnsent(item, { sending: 'm-1' }, failed)).toEqual({ release: true, error: text, fact: { type: 'prompt-unsent', delivery: 'not-sent', error: 'Claude Code is signed out.' } });
-    expect(promptUnsent({ status: 'done' }, { sending: 'm-1' }, failed)).toMatchObject({ release: true, error: null });
+    const run = { status: 'running' as const, readyAt: null };
+    const idle = { state: 'idle' as const };
+
+    expect(promptUnsent(run, { sending: 'm-1' }, idle, failed, 1000)).toEqual({
+      release: true,
+      status: { patch: { status: 'in-review', error: text, statusAt: 1000, readyAt: 1000 }, approval: 'none' },
+      fact: { type: 'prompt-unsent', delivery: 'not-sent', error: 'Claude Code is signed out.' },
+    });
+    // The run failed first.
+    expect(promptUnsent({ ...run, status: 'blocked' }, { sending: 'm-1' }, { state: 'ended' }, failed, 1000)).toMatchObject({ status: { patch: { status: 'in-review', error: text }, approval: 'none' } });
+    // The current turn may be the prompt's, so Approve waits for its end.
+    expect((['running', 'waiting'] as const).map((state) => promptUnsent(run, { sending: 'm-1' }, { state }, failed, 1000)?.status)).toEqual([1, 2].map(() => ({ patch: { status: 'running', error: text }, approval: 'pending' })));
+    expect(promptUnsent({ ...run, status: 'done' }, { sending: 'm-1' }, idle, failed, 1000)).toMatchObject({ release: true, status: null });
     // An older prompt's failure is told in History alone, and changes no newer approval.
-    expect(promptUnsent(item, { sending: null }, failed)).toMatchObject({ release: false, error: null });
-    expect(promptUnsent({ status: 'running' }, { sending: 'm-2' }, failed)).toMatchObject({ release: false, error: null });
-    expect(promptUnsent(null, { sending: 'm-1' }, failed)).toBeNull();
-    expect(promptUnsent(item, { sending: 'm-1' }, { ...failed, delivery: 'uncertain' })?.error).toBe('The approved prompt may not have reached the session: Claude Code is signed out. Check its conversation before you Approve again.');
+    expect(promptUnsent(item, { sending: null }, idle, failed, 1000)).toMatchObject({ release: false, status: null });
+    expect(promptUnsent(run, { sending: 'm-2' }, idle, failed, 1000)).toMatchObject({ release: false, status: null });
+    expect(promptUnsent(null, { sending: 'm-1' }, null, failed, 1000)).toBeNull();
+    expect(promptUnsentText('uncertain', 'Claude Code is signed out.')).toBe('The approved prompt may not have reached the session: Claude Code is signed out. Check its conversation before you Approve again.');
+    // The run's own cause does not replace why the prompt did not arrive.
+    expect([reviewError({ error: text }, 'The turn failed.'), reviewError({ error: promptUnsentText('uncertain', 'x') }, null), reviewError({ error: 'Older.' }, 'The turn failed.'), reviewError({ error: 'Older.' }, null)]).toEqual([text, promptUnsentText('uncertain', 'x'), 'The turn failed.', null]);
     expect(approvalLine({ type: 'prompt-unsent', delivery: 'not-sent', error: 'Claude Code is signed out.' })).toEqual({ category: 'session', icon: 'warning', text, tone: 'warning' });
   });
 
-  it('return a run or a stop to the pending approval, and keep it at Done unless a done report covers it', () => {
+  it('keep an open review at Done unless a done report covers it', () => {
     const at = (status: WorkItemStatus) => ({ status });
-    const none = { state: 'none', approved: false } as const;
-    const pendingApproval = { state: 'pending', approved: false } as const;
-    const approved = { state: 'none', approved: true } as const;
-
-    expect(returnsToApproval(at('running'), pendingApproval)).toBe(true);
-    expect(returnsToApproval(at('in-review'), none)).toBe(true);
-    expect(returnsToApproval(at('queued'), none)).toBe(false);
-    expect(returnsToApproval(at('running'), none)).toBe(false);
-    expect(returnsToApproval(at('in-review'), null)).toBe(false);
+    const none = { state: 'none', approved: false, sending: null } as const;
+    const pendingApproval = { state: 'pending', approved: false, sending: null } as const;
+    const approved = { state: 'none', approved: true, sending: null } as const;
 
     expect(keptWhenDone(at('in-review'), none, false)).toBe(true);
     expect(keptWhenDone(at('running'), pendingApproval, false)).toBe(true);
@@ -122,6 +108,8 @@ describe('the approval transitions, from their records alone', () => {
     expect(keptWhenDone(at('queued'), null, false)).toBe(false);
     // Its approved run started.
     expect(keptWhenDone(at('running'), approved, false)).toBe(false);
+    // Its prompt went to the session.
+    expect(keptWhenDone(at('running'), { ...none, sending: 'm-1' }, false)).toBe(false);
     expect(keptWhenDone(at('in-review'), none, true)).toBe(false);
   });
 });
@@ -185,39 +173,41 @@ describe('Approve in the session that reported the review', () => {
     h.act({ type: 'state-observed', sessionId, state, detail: null });
   };
 
-  it('stores the prompt as the operator’s next message, held once a turn takes it until a new review, keeping the review open, then takes done', () => {
+  it('uses the review: the work item is In progress from the press, through turn ends and later messages, until a new review', () => {
     const h = rig();
     const { item, session } = reviewed(h);
 
-    expect(h.approval(item)).toMatchObject({ sessionId: session, sending: null, taken: false });
+    expect(h.item(item)).toMatchObject({ status: 'in-review', readyAt: expect.any(Number) });
     const messageId = approved(h, item);
 
     expect(h.store.conversations.message(messageId)).toMatchObject({ sessionId: session, workItemId: item, origin: 'typed', text: '/publish', delivery: 'open', opId: expect.stringMatching(/^approve-/), pastedAt: null });
-    expect(h.item(item)).toMatchObject({ status: 'in-review' });
-    expect(h.approval(item)).toMatchObject({ state: 'none', approved: false, prompt: '/publish', sending: messageId, taken: false });
+    expect(h.item(item)).toMatchObject({ status: 'running', readyAt: null, error: null });
+    expect(h.approval(item)).toMatchObject({ state: 'none', approved: false, prompt: '/publish', sending: messageId });
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'approve', refused: null, fact: { type: 'approved' } });
     expect(h.store.sessions.sessionsFor(item).map((one) => one.id)).toEqual([session]);
+    expect(h.send({ type: 'approve', workItemId: item })).toEqual({ refused: 'The work item is not awaiting approval.', actions: [] });
 
-    // A second Approve runs no second prompt: not while it is typed, nor once delivered before the session's turn is observed.
-    expect(h.send({ type: 'approve', workItemId: item })).toEqual({ refused: PROMPT_SENDING, actions: [] });
+    // Its turn ends without a report, then one for a later message, then its process: each leaves it In progress.
     h.store.conversations.updateMessage(messageId, { delivery: 'sent' });
-    h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'idle', detail: null }] });
-    expect(h.send({ type: 'approve', workItemId: item })).toEqual({ refused: PROMPT_SENDING, actions: [] });
 
-    // The prompt's turn holds the review, as a reply's does, and its end without a report returns to it without Approve: the prompt ran.
-    observed(h, session, 'running');
-    expect(h.item(item)).toMatchObject({ status: 'running' });
-    expect(h.approval(item)).toMatchObject({ state: 'pending', approved: false, sending: messageId, taken: true });
-    observed(h, session, 'idle');
-    expect(h.item(item)).toMatchObject({ status: 'in-review', error: null });
-    expect(approvable(h.item(item), h.approval(item))).toBe(false);
-    expect(h.send({ type: 'approve', workItemId: item })).toEqual({ refused: PROMPT_TAKEN, actions: [] });
+    for (let turn = 0; turn < 2; turn++) {
+      observed(h, session, 'running');
+      observed(h, session, 'idle');
+      expect(h.item(item)).toMatchObject({ status: 'running', readyAt: null, error: null });
+      expect(h.approval(item)).toMatchObject({ state: 'none', sending: messageId });
+      // Between turns it holds no slot.
+      expect(usedSlots(liveSessions(h.store))).toBe(0);
+    }
 
-    // A new review offers Approve for its own prompt.
+    h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
+    expect(h.item(item)).toMatchObject({ status: 'running', readyAt: null });
+
+    // Only a new review returns it to Ready for review, with Approve for its own prompt.
     observed(h, session, 'running');
     h.report(session, { kind: 'review', prompt: '/publish v2', caption: null, summary: 'Again.', report: null });
     observed(h, session, 'idle');
-    expect(h.approval(item)).toMatchObject({ prompt: '/publish v2', sending: null, taken: false });
+    expect(h.item(item)).toMatchObject({ status: 'in-review', readyAt: expect.any(Number) });
+    expect(h.approval(item)).toMatchObject({ prompt: '/publish v2', sending: null });
     expect(approvable(h.item(item), h.approval(item))).toBe(true);
     approved(h, item);
 
@@ -228,23 +218,61 @@ describe('Approve in the session that reported the review', () => {
     expect(h.approval(item)).toMatchObject({ approved: false });
   });
 
-  it('holds a prompt approved during the reporting turn through that turn’s end, until the agent receives it', () => {
+  it('uses the review during the turn that reported it too', () => {
     const h = rig();
     const { item, session } = reviewed(h, false);
-    const messageId = approved(h, item);
 
-    // Typed and queued behind the running turn.
-    h.store.conversations.updateMessage(messageId, { delivery: 'sent' });
-    observed(h, session, 'running');
+    approved(h, item);
     observed(h, session, 'idle');
-    expect(h.item(item)).toMatchObject({ status: 'in-review' });
-    expect(h.send({ type: 'approve', workItemId: item }).refused).toBe(PROMPT_SENDING);
+    expect(h.item(item)).toMatchObject({ status: 'running', readyAt: null });
+  });
 
-    // The agent received it in the turn that ended: that turn took it.
-    h.store.conversations.updateMessage(messageId, { provisional: false });
-    observed(h, session, 'idle');
-    expect(h.approval(item)).toMatchObject({ sending: messageId, taken: true });
-    expect(h.send({ type: 'approve', workItemId: item }).refused).toBe(PROMPT_TAKEN);
+  it('blocks the work item when the approved turn fails or the operator stops it, also after a done report the review replaced', () => {
+    for (const end of ['failed', 'stopped'] as const) {
+      const h = rig();
+      const { item, session } = reviewed(h);
+
+      h.store.sessions.updateSession(session, { outcome: 'done', outcomeDetail: null });
+      approved(h, item);
+      expect(h.store.sessions.session(session)).toMatchObject({ outcome: null });
+      observed(h, session, 'running');
+
+      if (end === 'failed') h.act({ type: 'state-observed', sessionId: session, state: 'failed', detail: 'API error' });
+      else h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
+      expect(h.item(item)).toMatchObject({ status: 'blocked', readyAt: null, error: expect.stringContaining(end === 'failed' ? 'API error' : 'Stopped by you') });
+    }
+  });
+
+  it('keeps why the prompt did not arrive, whichever of it and the end of the run comes first', () => {
+    const ends = {
+      turn: (h: Rig, session: string) => h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null }),
+      failure: (h: Rig, session: string) => h.act({ type: 'state-observed', sessionId: session, state: 'failed', detail: 'API error' }),
+      process: (h: Rig, session: string) => h.act({ type: 'session-ended', sessionId: session, cause: 'The process exited.' }),
+    };
+
+    for (const end of Object.values(ends)) {
+      for (const first of ['prompt', 'end'] as const) {
+        const h = rig();
+        const { item, session } = reviewed(h);
+        const messageId = approved(h, item);
+        const unsent = () => h.act({ type: 'prompt-unsent', workItemId: item, sessionId: session, messageId, delivery: 'unconfirmed', error: 'No transcript line showed it.' });
+
+        observed(h, session, 'running');
+
+        if (first === 'prompt') {
+          unsent();
+          expect(h.item(item)).toMatchObject({ status: 'running', error: promptUnsentText('unconfirmed', 'No transcript line showed it.') });
+          expect(h.send({ type: 'approve', workItemId: item }).refused).toBe('The work item is not awaiting approval.');
+          end(h, session);
+        } else {
+          end(h, session);
+          unsent();
+        }
+
+        expect(h.item(item)).toMatchObject({ status: 'in-review', readyAt: expect.any(Number), error: promptUnsentText('unconfirmed', 'No transcript line showed it.') });
+        expect(approvable(h.item(item), h.approval(item))).toBe(true);
+      }
+    }
   });
 
   it('shows a prompt that did not reach the session on the work item and in History, and offers Approve again', () => {
@@ -255,62 +283,76 @@ describe('Approve in the session that reported the review', () => {
 
     // Another message's outcome changes nothing.
     h.act({ type: 'prompt-unsent', workItemId: item, sessionId: session, messageId: 'm-other', delivery: 'not-sent', error });
-    expect(h.approval(item)).toMatchObject({ sending: messageId, taken: false });
+    expect(h.approval(item)).toMatchObject({ sending: messageId });
     // The conversation deletes a message not sent, then tells the flow.
     h.store.conversations.deleteMessage(messageId);
     h.act({ type: 'prompt-unsent', workItemId: item, sessionId: session, messageId, delivery: 'not-sent', error });
-    expect(h.approval(item)).toMatchObject({ sending: null, taken: false, approved: false });
+    expect(h.approval(item)).toMatchObject({ sending: null, approved: false });
     expect(h.item(item)).toMatchObject({ status: 'in-review', error: promptUnsentText('not-sent', error) });
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'prompt-unsent', refused: null, fact: { type: 'prompt-unsent', delivery: 'not-sent', error } });
     expect(approvable(h.item(item), h.approval(item))).toBe(true);
     expect(approved(h, item)).toMatch(/^m-approve-/);
   });
 
-  it('holds the prompt through a turn first seen waiting on a permission prompt, which leaves the work item in review', () => {
+  it('keeps why the prompt did not arrive when the turn turns out to have stopped at a usage limit', () => {
     const h = rig();
     const { item, session } = reviewed(h);
     const messageId = approved(h, item);
-
-    h.store.conversations.updateMessage(messageId, { delivery: 'sent' });
-    h.now += 1000;
-    h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: null });
-    expect(h.item(item)).toMatchObject({ status: 'in-review' });
-    expect(h.store.sessions.session(session)?.turnAt).toBe(h.now);
-    expect(h.send({ type: 'approve', workItemId: item })).toEqual({ refused: PROMPT_SENDING, actions: [] });
+    const error = promptUnsentText('unconfirmed', 'No transcript line showed it.');
 
     observed(h, session, 'running');
-    expect(h.item(item)).toMatchObject({ status: 'running' });
-    expect(h.approval(item)).toMatchObject({ state: 'pending', sending: messageId, taken: true });
+    h.act({ type: 'prompt-unsent', workItemId: item, sessionId: session, messageId, delivery: 'unconfirmed', error: 'No transcript line showed it.' });
+    observed(h, session, 'idle');
+    h.act({ type: 'limit-found', sessionId: session, limit: { kind: 'usage', window: null, resetsAt: h.now + HOUR, exact: true, cli: false, message: null } });
+    expect(h.item(item)).toMatchObject({ status: 'running', error });
+    expect(h.approval(item)).toMatchObject({ state: 'pending' });
+    h.act({ type: 'limit-skipped', sessionId: session, reason: 'typed' });
+    expect(h.item(item)).toMatchObject({ status: 'in-review', error });
+    expect(approvable(h.item(item), h.approval(item))).toBe(true);
   });
 
-  it('ends the hold of a prompt still on its way at Mark done, so Reopen offers Approve again, and keeps one the session took', () => {
+  it('returns to an open review when the usage-limit wait of a message’s turn times out, and blocks an approved one', () => {
+    for (const used of [false, true]) {
+      const h = rig();
+      const { item, session } = reviewed(h);
+
+      if (used) approved(h, item);
+      observed(h, session, 'running');
+      h.now += 1000;
+      h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null, limit: { kind: 'usage', window: null, resetsAt: h.now + HOUR, exact: true, cli: false, message: null } });
+      expect(h.item(item)).toMatchObject({ status: 'running' });
+      h.now += 30 * 24 * HOUR;
+      h.act({ type: 'tick' });
+      expect(h.item(item)).toMatchObject({ status: used ? 'blocked' : 'in-review', error: LIMIT_TIMED_OUT });
+    }
+  });
+
+  it('holds Approve through a message’s turn first seen waiting on a permission prompt', () => {
     const h = rig();
-    const sent = reviewed(h);
+    const { item, session } = reviewed(h);
 
-    approved(h, sent.item);
-    h.act({ type: 'mark-done', workItemId: sent.item });
-    expect(h.approval(sent.item)).toMatchObject({ sending: null, taken: false });
-    h.act({ type: 'reopen', workItemId: sent.item });
-    expect(approvable(h.item(sent.item), h.approval(sent.item))).toBe(true);
-
-    // Stopped during the turn that took it, then marked done and reopened, it stays held.
-    observed(h, sent.session, 'idle');
-    const messageId = approved(h, sent.item);
-
-    h.store.conversations.updateMessage(messageId, { delivery: 'sent' });
-    observed(h, sent.session, 'running');
-    h.act({ type: 'stop', workItemId: sent.item });
-    h.act({ type: 'stop-succeeded', sessionId: sent.session, reason: 'operator' });
-    expect(h.item(sent.item)).toMatchObject({ status: 'in-review' });
-    expect(h.approval(sent.item)).toMatchObject({ sending: messageId, taken: true });
-    expect(approvable(h.item(sent.item), h.approval(sent.item))).toBe(false);
-    h.act({ type: 'mark-done', workItemId: sent.item });
-    h.act({ type: 'reopen', workItemId: sent.item });
-    expect(h.approval(sent.item)).toMatchObject({ sending: messageId, taken: true });
-    expect(approvable(h.item(sent.item), h.approval(sent.item))).toBe(false);
+    h.now += 1000;
+    h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: null });
+    expect(h.item(item)).toMatchObject({ status: 'running' });
+    expect(h.approval(item)).toMatchObject({ state: 'pending' });
+    expect(h.send({ type: 'approve', workItemId: item }).refused).toBe('The work item is not awaiting approval.');
+    observed(h, session, 'idle');
+    expect(h.item(item)).toMatchObject({ status: 'in-review' });
+    expect(approvable(h.item(item), h.approval(item))).toBe(true);
   });
 
-  it('takes done after the prompt ran where the playbook sets Review before done, as the review stays open', () => {
+  it('drops a used review at Mark done, so Reopen does not return to it', () => {
+    const h = rig();
+    const { item } = reviewed(h);
+
+    approved(h, item);
+    h.act({ type: 'mark-done', workItemId: item });
+    h.act({ type: 'reopen', workItemId: item });
+    expect(h.item(item).status).not.toBe('in-review');
+    expect(h.approval(item)).toBeNull();
+  });
+
+  it('takes done after the prompt ran where the playbook sets Review before done, as the used review stays its review', () => {
     const h = new Rig({ playbooks: playbooks(undefined, { 'dev:reply': { description: 'Answer and post', reports: ['review', 'done'], reviewBeforeDone: true, template: 'Answer {{ticket.title}}.' } }) });
     const { item, session } = reviewed(h);
     const messageId = approved(h, item);
@@ -318,13 +360,12 @@ describe('Approve in the session that reported the review', () => {
     h.store.conversations.updateMessage(messageId, { delivery: 'sent' });
     observed(h, session, 'running');
     observed(h, session, 'idle');
-    expect(h.approval(item)).toMatchObject({ taken: true });
     observed(h, session, 'running');
     expect(h.report(session, { kind: 'done' }).refused).toBeNull();
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session' });
   });
 
-  it('tells an older prompt\'s late failure in History alone, leaving a newer taken prompt held', () => {
+  it('tells an older prompt\'s late failure in History alone, leaving a newer prompt’s review used', () => {
     const h = rig();
     const { item, session } = reviewed(h);
     const older = approved(h, item);
@@ -338,11 +379,11 @@ describe('Approve in the session that reported the review', () => {
     h.store.conversations.updateMessage(newer, { delivery: 'sent' });
     observed(h, session, 'running');
     observed(h, session, 'idle');
-    expect(h.approval(item)).toMatchObject({ sending: newer, taken: true });
+    expect(h.approval(item)).toMatchObject({ sending: newer });
     h.act({ type: 'prompt-unsent', workItemId: item, sessionId: session, messageId: older, delivery: 'unconfirmed', error: 'No transcript line showed it.' });
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'prompt-unsent' });
-    expect(h.approval(item)).toMatchObject({ sending: newer, taken: true });
-    expect(h.item(item)).toMatchObject({ status: 'in-review', error: null });
+    expect(h.approval(item)).toMatchObject({ sending: newer });
+    expect(h.item(item)).toMatchObject({ status: 'running', error: null });
   });
 
   it('sends it to the session the idle release ended, which the message resumes', () => {
@@ -357,9 +398,9 @@ describe('Approve in the session that reported the review', () => {
     h.store.conversations.updateMessage(messageId, { delivery: 'sent' });
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null }] });
     expect(h.item(item)).toMatchObject({ status: 'running' });
-    expect(h.approval(item)).toMatchObject({ state: 'pending', sending: messageId, taken: true });
+    expect(h.approval(item)).toMatchObject({ state: 'none', sending: messageId });
     h.act({ type: 'roster', sessions: [] });
-    expect(h.item(item)).toMatchObject({ status: 'in-review' });
+    expect(h.item(item)).toMatchObject({ status: 'running' });
   });
 
   it('makes the reporting session the work item’s session again when a later one replaced it', () => {
@@ -386,7 +427,7 @@ describe('Approve in the session that reported the review', () => {
     expect(h.send({ type: 'approve', workItemId: item })).toEqual({ refused: `The session that reported this review takes no message now: ${reason} Send the prompt in a reply, or Mark done.`, actions: [] });
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'approve', refused: expect.stringContaining(reason) });
     expect(h.item(item)).toMatchObject({ status: 'in-review' });
-    expect(h.approval(item)).toMatchObject({ sending: null, taken: false });
+    expect(h.approval(item)).toMatchObject({ sending: null });
     expect(h.store.conversations.conversation(session, null, 10).items).toEqual([]);
     h.noMessages.delete(session);
 
@@ -442,7 +483,7 @@ describe('a resumed session after a review report', () => {
 
     expect(h.report(session, { kind: 'review', prompt: null, caption: null, summary: 'Answer drafted.', report: null }).refused).toBeNull();
     expect(h.item(item)).toMatchObject({ status: 'in-review', error: null });
-    expect(h.approval(item)).toEqual({ workItemId: item, prompt: null, caption: null, summary: 'Answer drafted.', draft: null, state: 'none', approved: false, sessionId: session, sending: null, taken: false });
+    expect(h.approval(item)).toEqual({ workItemId: item, prompt: null, caption: null, summary: 'Answer drafted.', draft: null, state: 'none', approved: false, sessionId: session, sending: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'in-review' });
     expect(h.send({ type: 'approve', workItemId: item }).refused).toBe('This review has no prompt to approve; reply in the session.');
@@ -638,25 +679,25 @@ describe('a resumed session after a review report', () => {
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
   });
 
-  it('never holds an approval for a blocked work item resumed after Approve', () => {
+  it('keeps a work item whose approved session ends turns without a report in progress, and ignores the session it replaced', () => {
     const h = rig();
     const { item, session } = awaitingApproval(h);
     const start = only(h.act({ type: 'approve', workItemId: item }), 'start-session');
 
     h.started(start);
     h.act({ type: 'state-observed', sessionId: start.sessionId, state: 'idle', detail: null });
-    expect(h.item(item).status).toBe('blocked');
+    expect(h.item(item).status).toBe('running');
     h.act({ type: 'stop-succeeded', sessionId: start.sessionId, reason: 'release' });
 
     h.act({ type: 'roster', sessions: [{ sessionId: start.sessionId, state: 'running', detail: null }] });
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'none' });
     h.act({ type: 'state-observed', sessionId: start.sessionId, state: 'idle', detail: null });
-    expect(h.item(item).status).toBe('blocked');
+    expect(h.item(item).status).toBe('running');
 
     // The older approval session is not the latest, so its resume changes nothing.
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null }] });
-    expect(h.item(item)).toMatchObject({ status: 'blocked' });
+    expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'none' });
   });
 });

@@ -22,7 +22,7 @@ import { STOPPED } from '@volant/domain/transitions/sessionStop';
 import type { StopEvent, StopResultEvent, StopSession } from '@volant/domain/transitions/sessionStop';
 import { DONE_STILL_ASSIGNED } from '@volant/domain/transitions/doneCheck';
 import type { DoneCheckedEvent } from '@volant/domain/transitions/doneCheck';
-import { applyApprove, applyPromptUnsent, settleApprovedPrompt } from '../transitions/approvalStore.js';
+import { applyApprove, applyPromptUnsent } from '../transitions/approvalStore.js';
 import type { OperatorActionEvent } from '@volant/domain/transitions/operatorActions';
 import { applyOperatorAction, wakeSnoozes } from '../transitions/operatorActionsStore.js';
 import { applyDelete } from '../transitions/deletionStore.js';
@@ -172,7 +172,6 @@ export function handle(store: Store, given: FlowEvent, context: FlowContext): Fl
     }
 
     promoteCredentials(store, event);
-    settleApprovedPrompts(store, event);
     releaseUnownedClaims(store, context.now, (project) => managesProject(context, project));
     scheduleTriages(store, { playbooks: context.playbooks, sources: context.settings.sources, triage: context.settings.triage, manages: (project) => managesProject(context, project) }, flow.actions, context.now);
     scheduleStarts(store, flow.writes);
@@ -386,7 +385,7 @@ class Flow {
           ),
         );
       case 'prompt-unsent':
-        return applyPromptUnsent(store, store, event);
+        return applyPromptUnsent(store, store, event, context.now);
       case 'mark-done':
         return refuseWith(applyMarkDone(store, writes, event));
       case 'reopen':
@@ -451,17 +450,6 @@ function promoteCredentials(store: Store, event: FlowEvent): void {
     if (session?.launchId != null && session.state !== 'ended' && session.state !== 'starting') {
       store.credentials.promote(sessionId, session.launchId, event.type === 'roster');
     }
-  }
-}
-
-/** Records an approved prompt whose session the event observed taking it (`settleApprovedPrompt`), which keeps Approve held. */
-function settleApprovedPrompts(store: Store, event: FlowEvent): void {
-  const sessionIds = event.type === 'roster' ? event.sessions.map((entry) => entry.sessionId) : 'sessionId' in event && typeof event.sessionId === 'string' ? [event.sessionId] : [];
-
-  for (const sessionId of sessionIds) {
-    const session = store.sessions.session(sessionId);
-
-    if (session !== null) settleApprovedPrompt(store, session.workItemId);
   }
 }
 

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { activeChild, activeSession, asksApproval, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, blocksOnYou, failedAtTriage, groupOf, holdsSlot, inReview, markOf, needsYou, QUESTION_CARD, reviewOrder, sessionIcon, triageLabel, turnOf, waitingInBackground, waitsOnCard } from '../group.js';
+import { activeChild, activeSession, asksApproval, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, blocksOnYou, failedAtTriage, groupOf, holdsSlot, inReview, markOf, needsYou, openReview, QUESTION_CARD, reviewOrder, sessionIcon, triageLabel, turnOf, waitingInBackground, waitsOnCard } from '../group.js';
 import { MARK_ICONS, MARK_TONES, SESSION_ICONS, SESSION_TONES } from '@volant/shared/list/marks';
-import type { SessionOutcome, SessionState, WorkItemStatus } from '../../model.js';
+import type { Approval, SessionOutcome, SessionState, WorkItemStatus } from '../../model.js';
 import type { DoneReason } from '@volant/shared/list/marks';
+
+const REVIEW: Pick<Approval, 'prompt' | 'sending' | 'approved'> = { prompt: '/publish', sending: null, approved: false };
 
 /** What a harness's view says a session in `state` waits on, with no permission or start prompt. */
 const view = (state: SessionState) => ({ waitsOn: state === 'waiting' ? ('question' as const) : null });
@@ -207,9 +209,32 @@ describe('reviewOrder', () => {
   });
 });
 
+describe('a work item whose review Approve used', () => {
+  const used = [{ ...REVIEW, sending: 'm-1' }, { ...REVIEW, approved: true }];
+
+  it('stays in progress between turns, on nobody’s turn, and still asks for a question, a failure or a stop', () => {
+    for (const approval of used) {
+      const at = (status: WorkItemStatus, ...states: SessionState[]) => ({ ...item(status, ...states), approval, approvalSends: true, doneReason: null });
+
+      for (const state of ['idle', 'ended'] as const) {
+        expect([groupOf(at('running', state)), turnOf(at('running', state)), markOf(at('running', state))]).toEqual(['progress', null, 'idle']);
+      }
+
+      expect([turnOf(at('running', 'running')), markOf(at('running', 'running'))]).toEqual(['agent', 'running']);
+      expect([groupOf(at('running', 'waiting')), turnOf(at('running', 'waiting'))]).toEqual(['blocked', 'operator']);
+      expect([groupOf(at('blocked', 'idle')), turnOf(at('blocked', 'idle'))]).toEqual(['blocked', 'operator']);
+    }
+  });
+
+  it('has no open review, while an unused one is open in review and through a pending run', () => {
+    expect(used.map((approval) => openReview({ status: 'in-review' }, { ...approval, state: 'pending' }))).toEqual([false, false]);
+    expect([openReview({ status: 'in-review' }, { ...REVIEW, state: 'none' }), openReview({ status: 'running' }, { ...REVIEW, state: 'pending' }), openReview({ status: 'running' }, { ...REVIEW, state: 'none' }), openReview({ status: 'in-review' }, null)]).toEqual([true, true, false, false]);
+  });
+});
+
 describe('markOf', () => {
-  const marked = (status: WorkItemStatus, states: SessionState[] = [], patch: { approvalSends?: boolean; approval?: { prompt: string | null; taken: boolean } | null; doneReason?: DoneReason | null; readyAt?: number | null } = {}) =>
-    markOf({ ...item(status, ...states), approvalSends: false, approval: { prompt: '/publish', taken: false }, doneReason: null, ...patch });
+  const marked = (status: WorkItemStatus, states: SessionState[] = [], patch: { approvalSends?: boolean; approval?: Pick<Approval, 'prompt' | 'sending' | 'approved'> | null; doneReason?: DoneReason | null; readyAt?: number | null } = {}) =>
+    markOf({ ...item(status, ...states), approvalSends: false, approval: REVIEW, doneReason: null, ...patch });
 
   it('gives what the operator must do in Blocked on you, a question first', () => {
     expect(marked('in-review', ['waiting'], { approvalSends: true, readyAt: 1 })).toBe('question');
@@ -227,9 +252,7 @@ describe('markOf', () => {
     expect(marked('in-review', [], { readyAt: 1 })).toBe('review');
     expect(marked('in-review', [], { approvalSends: true, readyAt: 1 })).toBe('send');
     // Approve sends only a review with a prompt; one without waits for the operator's reply.
-    expect(marked('in-review', [], { approvalSends: true, approval: { prompt: null, taken: false }, readyAt: 1 })).toBe('review');
-    // A prompt the session already took is not sent again.
-    expect(marked('in-review', [], { approvalSends: true, approval: { prompt: '/publish', taken: true }, readyAt: 1 })).toBe('review');
+    expect(marked('in-review', [], { approvalSends: true, approval: { ...REVIEW, prompt: null }, readyAt: 1 })).toBe('review');
     expect(marked('finished', ['idle'], { readyAt: 1 })).toBe('finished');
     expect(marked('running', ['running'], { readyAt: 1 })).toBe('running');
     expect(marked('queued', [], { readyAt: 1 })).toBe('queued');

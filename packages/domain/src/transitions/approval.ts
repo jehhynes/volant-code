@@ -1,3 +1,4 @@
+import { openReview } from '../list/group.js';
 import { statusChangePatch } from './domain.js';
 import type { NewWorkItem, Outcome } from './domain.js';
 import type { HistoryLine } from './historyLine.js';
@@ -35,11 +36,18 @@ export function approvalLine(fact: ApprovalFact): HistoryLine {
   }
 }
 
+const UNSENT = 'The approved prompt ';
+
 /** Why an approved prompt did not surely reach its session, and what the operator can do: the work item's error and History's line. */
 export function promptUnsentText(delivery: PromptUnsentDelivery, error: string): string {
   return delivery === 'not-sent'
-    ? `The approved prompt did not reach the session: ${error} Approve again, reply in the session, or Mark done.`
-    : `The approved prompt may not have reached the session: ${error} Check its conversation before you Approve again.`;
+    ? `${UNSENT}did not reach the session: ${error} Approve again, reply in the session, or Mark done.`
+    : `${UNSENT}may not have reached the session: ${error} Check its conversation before you Approve again.`;
+}
+
+/** The error a work item returned to its review shows: why its approved prompt did not arrive, whether the run failed before or after that, else the run's cause. */
+export function reviewError(item: Pick<WorkItem, 'error'>, cause: string | null): string | null {
+  return item.error?.startsWith(UNSENT) === true ? item.error : cause;
 }
 
 /** What Approve reads: the event's work item, or null when it does not exist, its approval, and the playbooks. */
@@ -55,23 +63,20 @@ export interface ApproveRecords {
 }
 
 /**
- * What Approve writes: the prompt, sent as the operator's next message to the session that reported the review, which leaves the review open;
- * or, where the playbook runs it in a new session, the new status with the times that change with it, and the approval, approved and held by
- * no run.
+ * What Approve writes, which uses the review: the work item leaves Ready for review, running with the prompt sent as the operator's next message
+ * to the session that reported the review (`message`), or, where the playbook runs it in a new session, queued with the approval `approved`.
  */
-export type ApproveChanges =
-  | { message: { sessionId: string; text: string } }
-  | { workItem: { id: number; patch: Partial<NewWorkItem> }; approvalState: ApprovalState; approved: boolean };
+export interface ApproveChanges {
+  workItem: { id: number; patch: Partial<NewWorkItem> };
+  /** Null when the prompt runs in a new session. */
+  message: { sessionId: string; text: string } | null;
+}
 
 export const REVIEW_SESSION_GONE = 'The session that reported this review is gone; send the prompt in a reply, or Mark done.';
 
-export const PROMPT_SENDING = 'The approved prompt is on its way to the session; Approve again only if its delivery fails.';
-
-export const PROMPT_TAKEN = 'The session already took the approved prompt; reply in the session, or Mark done.';
-
 /**
- * Approve sends the review's prompt as the operator's next message to the session that reported it, as a reply does: its turn holds the review,
- * so a later `done` is accepted, and a turn that ends without a report returns the work item to Ready for review. Where the playbook sets
+ * Approve uses a review once: it sends the review's prompt as the operator's next message to the session that reported it, and the work item is In
+ * progress, also between turns, until a report, a failure or a question. The approval stays, so a later `done` is accepted. Where the playbook sets
  * `approveInNewSession`, Approve queues a task session that runs the prompt, as every later start of the work item does until it is done. A
  * review without a prompt waits for the operator's reply in the session instead.
  */
@@ -92,14 +97,9 @@ export function approve({ item, approval, playbooks, session }: ApproveRecords, 
     return { refused: 'This review has no prompt to approve; reply in the session.' };
   }
 
-  // Its prompt goes once: again only if its delivery fails, or for a new review's prompt.
-  if (approval.sending !== null) {
-    return { refused: approval.taken ? PROMPT_TAKEN : PROMPT_SENDING };
-  }
-
   if (approvesInNewSession(item, playbooks)) {
     return {
-      changes: { workItem: { id: item.id, patch: statusChangePatch(item, { status: 'queued', queuedAt: now, error: null }, now) }, approvalState: 'none', approved: true },
+      changes: { workItem: { id: item.id, patch: { ...statusChangePatch(item, { status: 'queued', queuedAt: now, error: null }, now), readyAt: null } }, message: null },
       fact: { type: 'approved' },
     };
   }
@@ -112,7 +112,13 @@ export function approve({ item, approval, playbooks, session }: ApproveRecords, 
     return { refused: `The session that reported this review takes no message now: ${session.refusesMessages} Send the prompt in a reply, or Mark done.` };
   }
 
-  return { changes: { message: { sessionId: session.id, text: approval.prompt } }, fact: { type: 'approved' } };
+  return {
+    changes: {
+      workItem: { id: item.id, patch: { ...statusChangePatch(item, { status: 'running', error: null }, now), readyAt: null } },
+      message: { sessionId: session.id, text: approval.prompt },
+    },
+    fact: { type: 'approved' },
+  };
 }
 
 /** Whether Approve runs the review's prompt in a new task session: the work item's playbook sets `approveInNewSession`. */
@@ -120,69 +126,45 @@ export function approvesInNewSession(item: Pick<WorkItem, 'playbook'>, playbooks
   return item.playbook !== null && playbooks.get(item.playbook)?.approveInNewSession === true;
 }
 
-/** Whether Approve is offered: the work item is in review with a prompt to approve that is neither on its way to the session nor taken by it. */
-export function approvable(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'prompt' | 'sending'> | null): boolean {
-  return item.status === 'in-review' && approval !== null && approval.prompt !== null && approval.sending === null;
+/** Whether Approve is offered: the work item is in review with a prompt to approve. */
+export function approvable(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'prompt'> | null): boolean {
+  return item.status === 'in-review' && approval !== null && approval.prompt !== null;
 }
 
-/** The states of a session in its turn (`TURN_IN_PROGRESS`), which starts.ts holds; importing it here would make an import cycle. */
-const IN_TURN: ReadonlySet<Session['state']> = new Set(['starting', 'running', 'waiting']);
-
-/**
- * Whether the session's turn took the approved prompt in `message`, which holds Approve until a new review: a turn started after it was sent and moved the
- * work item out of review, or the agent received it (`provisional` false) and its turn ended since. A turn first seen waiting on a prompt leaves
- * the work item in review, so it holds; a prompt queued behind a running turn stays held through that turn's end; a message that is gone settled
- * through `promptUnsent`.
- */
-export function promptTaken(
-  message: Pick<ConversationMessage, 'at' | 'delivery' | 'provisional'> | null,
-  session: Pick<Session, 'state' | 'stateAt' | 'turnAt'> | null,
-  item: Pick<WorkItem, 'status'> | null,
-): boolean {
-  if (message === null || session === null || item === null) {
-    return true;
-  }
-
-  if (message.delivery === 'open') {
-    return false;
-  }
-
-  return ((session.turnAt ?? 0) > message.at && item.status !== 'in-review') || (!message.provisional && !IN_TURN.has(session.state) && session.stateAt > message.at);
+/** What a prompt that did not arrive writes: its review is open again (`release`), with the work item's status and approval state unless it is done. */
+export interface PromptUnsentOutcome {
+  release: boolean;
+  status: { patch: Partial<NewWorkItem>; approval: ApprovalState } | null;
+  fact: ApprovalFact;
 }
 
 /**
- * What an approved prompt that did not surely reach its session changes: History says why; while it is still the approval's prompt, on its way
- * or taken, as a sent prompt its transcript never showed, its hold ends and a work item that is not done says why too. An older prompt's failure
- * changes no newer approval.
+ * What an approved prompt that did not surely reach its session changes: History says why; while the review was used for it, the review is the
+ * operator's again, with why. While the work item's current session is in a turn, which may be the prompt's, the review stays pending until that turn ends. An
+ * older prompt's failure changes no newer approval.
  */
-export function promptUnsent(item: Pick<WorkItem, 'status'> | null, approval: Pick<Approval, 'sending'> | null, event: PromptUnsentEvent): { release: boolean; error: string | null; fact: ApprovalFact } | null {
+export function promptUnsent(item: Pick<WorkItem, 'status' | 'readyAt'> | null, approval: Pick<Approval, 'sending'> | null, session: Pick<Session, 'state'> | null, event: PromptUnsentEvent, now: number): PromptUnsentOutcome | null {
   if (item === null) {
     return null;
   }
 
   const release = approval?.sending === event.messageId;
+  const inTurn = session?.state === 'running' || session?.state === 'waiting';
+  const error = promptUnsentText(event.delivery, event.error);
 
   return {
     release,
-    error: item.status === 'done' || !release ? null : promptUnsentText(event.delivery, event.error),
+    status: item.status === 'done' || !release ? null : { patch: statusChangePatch(item, { status: inTurn ? 'running' : 'in-review', error }, now), approval: inTurn ? 'pending' : 'none' },
     fact: { type: 'prompt-unsent', delivery: event.delivery, error: event.error },
   };
 }
 
 /**
- * Whether the end of a run of the work item, or its stop, returns it to its approval: the approval stayed pending during the run, or the work
- * item still waits on it. A stop is not a decision on the approval, so Approve stays offered.
- */
-export function returnsToApproval(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'state'> | null): boolean {
-  return approval !== null && (item.status === 'in-review' || approval.state === 'pending');
-}
-
-/**
- * Whether a work item becoming done keeps its approval for Reopen: it waited, it stayed pending during a run, or it was approved and not yet started.
+ * Whether a work item becoming done keeps its approval for Reopen: its review was open, or it was approved and not yet started.
  * A done report, settled or awaiting its recheck (`reported`), covers the publication.
  */
-export function keptWhenDone(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'state' | 'approved'> | null, reported: boolean): boolean {
-  return !reported && approval !== null && (returnsToApproval(item, approval) || (approval.approved && item.status === 'queued'));
+export function keptWhenDone(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'state' | 'sending' | 'approved'> | null, reported: boolean): boolean {
+  return !reported && approval !== null && (openReview(item, approval) || (approval.approved && item.status === 'queued'));
 }
 
 /** The playbooks the review gate and Approve read, by name. */

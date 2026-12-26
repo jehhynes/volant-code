@@ -1,4 +1,4 @@
-import { APPROVED_PROMPT, approve, promptTaken, promptUnsent } from '@volant/domain/transitions/approval';
+import { APPROVED_PROMPT, approve, promptUnsent } from '@volant/domain/transitions/approval';
 import type { ApprovalFact, ApproveEvent, GatePlaybooks, PromptUnsentEvent } from '@volant/domain/transitions/approval';
 import type { FactLog } from '@volant/domain/transitions/historyLine';
 import type { Session } from '@volant/domain/model';
@@ -11,8 +11,8 @@ import type { StatusContext } from './statusStore.js';
 
 /** What Approve reads and writes: a reply's pick of the session that reported the review, and the message carrying the prompt. */
 type ApprovalStore = PickStore & {
-  work: Pick<WorkQueries, 'workItem' | 'approval' | 'updateWorkItem' | 'setApprovalState' | 'setApproved' | 'setSending' | 'setTaken'>;
-  sessions: Pick<SessionQueries, 'session'>;
+  work: Pick<WorkQueries, 'workItem' | 'approval' | 'updateWorkItem' | 'setApprovalState' | 'setApproved' | 'setSending'>;
+  sessions: Pick<SessionQueries, 'session' | 'sessionsFor' | 'updateSession' | 'endDoneCheck'>;
   conversations: Pick<ConversationQueries, 'addMessage'>;
 };
 
@@ -44,7 +44,7 @@ export function applyApprove(store: ApprovalStore, log: FactLog<ApprovalFact>, c
 
   const { changes } = outcome;
 
-  if ('message' in changes) {
+  if (changes.message !== null) {
     const picked = applyPickSession(store, { ...context, refusesMessages: (session) => context.refusesPrompt(session) }, { type: 'pick-session', workItemId: event.workItemId, sessionId: changes.message.sessionId });
 
     if ('refused' in picked) {
@@ -70,6 +70,11 @@ export function applyApprove(store: ApprovalStore, log: FactLog<ApprovalFact>, c
       launch: reporter!.launchId ?? null,
       answers: [],
     });
+    // The review's session starts new work, so its done report from before the review no longer settles the work item, as at a turn's start.
+    store.sessions.updateSession(reporter!.id, { outcome: null, outcomeDetail: null });
+    store.sessions.endDoneCheck(reporter!.id);
+    store.work.updateWorkItem(event.workItemId, changes.workItem.patch);
+    store.work.setApprovalState(event.workItemId, 'none');
     store.work.setSending(event.workItemId, id);
     // An event has one fact: History says the operator approved it, not that the reply moved to that session.
     log.recordFact(outcome.fact);
@@ -78,16 +83,16 @@ export function applyApprove(store: ApprovalStore, log: FactLog<ApprovalFact>, c
   }
 
   store.work.updateWorkItem(changes.workItem.id, changes.workItem.patch);
-  store.work.setApprovalState(changes.workItem.id, changes.approvalState);
-  store.work.setApproved(changes.workItem.id, changes.approved);
+  store.work.setApprovalState(changes.workItem.id, 'none');
+  store.work.setApproved(changes.workItem.id, true);
   log.recordFact(outcome.fact);
   return null;
 }
 
-/** An approved prompt that did not surely reach its session (`promptUnsent`): its hold ends, and the work item and History say why and what to do. */
-export function applyPromptUnsent(store: Pick<ApprovalStore, 'work'>, log: FactLog<ApprovalFact>, event: PromptUnsentEvent): void {
+/** An approved prompt that did not surely reach its session (`promptUnsent`): its review is open again, and the work item and History say why and what to do. */
+export function applyPromptUnsent(store: Pick<ApprovalStore, 'work' | 'sessions'>, log: FactLog<ApprovalFact>, event: PromptUnsentEvent, now: number): void {
   const item = store.work.workItem(event.workItemId);
-  const outcome = promptUnsent(item, item === null ? null : store.work.approval(item.id), event);
+  const outcome = promptUnsent(item, item === null ? null : store.work.approval(item.id), item === null ? null : (store.sessions.sessionsFor(item.id).at(-1) ?? null), event, now);
 
   if (outcome === null) {
     return;
@@ -97,30 +102,10 @@ export function applyPromptUnsent(store: Pick<ApprovalStore, 'work'>, log: FactL
     store.work.setSending(event.workItemId, null);
   }
 
-  if (outcome.error !== null) {
-    store.work.updateWorkItem(event.workItemId, { error: outcome.error });
+  if (outcome.status !== null) {
+    store.work.updateWorkItem(event.workItemId, outcome.status.patch);
+    store.work.setApprovalState(event.workItemId, outcome.status.approval);
   }
 
   log.recordFact(outcome.fact);
-}
-
-/**
- * Records that the session's turn took the work item's approved prompt (`promptTaken`), which keeps Approve held until a new review; a failed
- * delivery of that message still releases it by its ID.
- */
-export function settleApprovedPrompt(store: Pick<ApprovalStore, 'work' | 'sessions'> & { conversations: Pick<ConversationQueries, 'message'> }, workItemId: number): void {
-  const approval = store.work.approval(workItemId);
-
-  if (approval === null || approval.sending === null || approval.taken) {
-    return;
-  }
-
-  const message = store.conversations.message(approval.sending);
-
-  if (message === null) {
-    // A message that is gone settled not sent, which `prompt-unsent` reports in the same step.
-    store.work.setSending(workItemId, null);
-  } else if (promptTaken(message, store.sessions.session(message.sessionId), store.work.workItem(workItemId))) {
-    store.work.setTaken(workItemId);
-  }
 }

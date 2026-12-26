@@ -1,6 +1,6 @@
+import { openReview } from '../list/group.js';
 import type { Session, WorkItem } from '../model.js';
 import type { StopAction, StopReason, StopTarget } from '../contract/harness.js';
-import { returnsToApproval } from './approval.js';
 import type { Outcome } from './domain.js';
 import { block, restoreApproval } from './observation.js';
 import type { EndRecords, SessionStep } from './observation.js';
@@ -139,7 +139,7 @@ export function stopSucceeded({ session, item, approval }: EndRecords, event: Ex
     return { changes: [...steps, { type: 'work', item, step: { type: 'done' } }] };
   }
 
-  return { changes: [...steps, returnsToApproval(item, approval) ? restoreApproval(item, STOPPED) : block(item, STOPPED)] };
+  return { changes: [...steps, openReview(item, approval) ? restoreApproval(item, STOPPED) : block(item, STOPPED)] };
 }
 
 /** The session stays as it was, so the operator can stop it again; a held session whose release failed is still held, so a later turn end or the idle limit can end it. */

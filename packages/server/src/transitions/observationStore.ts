@@ -1,12 +1,11 @@
 import type { SessionQueries } from '../db/sessions.js';
 import type { ChildResultQueries } from '../db/childResults.js';
-import { activeChild, QUESTION_CARD } from '@volant/domain/list/group';
+import { activeChild, QUESTION_CARD, openReview } from '@volant/domain/list/group';
 import type { LimitReading, Session, WorkItem } from '@volant/domain/model';
 import { itemHarness } from '@volant/domain/transitions/starts';
 import { adoptIdentity, childrenSettled, idleRelease, LIMIT_SKIPPED, ofLaunch, switchStale, switchStepped, limitAttempted, limitFound, limitTimeout, listedSession, modelSwitched, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
 import type { ObservedSession } from '@volant/domain/contract/harness';
 import type { FlowView, ObservationEvent, SessionChanges, SessionStep, SettledItem, StateRecords } from '@volant/domain/transitions/observation';
-import { isSession } from '@volant/domain/sources/builtInSources';
 import { sessionStarted, startFailed, startPending, startUnconfirmed } from '@volant/domain/transitions/sessionStart';
 import type { StartEvent } from '@volant/domain/transitions/sessionStart';
 import { limitFact } from '@volant/domain/transitions/sessionHistory';
@@ -18,7 +17,7 @@ import { stop, stopFailed, stopSucceeded } from '@volant/domain/transitions/sess
 import type { StopCandidate, StopEvent, StopResultEvent } from '@volant/domain/transitions/sessionStop';
 import { liveWorktree, startSession } from './startsStore.js';
 import type { StartContext, StartStore } from './startsStore.js';
-import { block, endHeld, endRun, fail, markDone, queue, release, restoreApproval, returnsToItsApproval, setStatus, stopOf, waitsOnChildren } from './statusStore.js';
+import { block, endHeld, endRun, fail, markDone, queue, release, restoreApproval, setStatus, settled, stopOf, waitsOnChildren } from './statusStore.js';
 
 /** What the session observation transitions read and write. */
 export interface ObservationStore extends StartStore {
@@ -39,11 +38,6 @@ export function latest(store: Pick<ObservationStore, 'work' | 'sessions'>, sessi
   const item = store.work.workItem(session.workItemId)!;
 
   return item.status !== 'done' && store.sessions.sessionsFor(item.id).at(-1)?.id === session.id ? item : null;
-}
-
-/** The work item with whether it is a session work item, which settles as `SettledItem` says. */
-function settled(store: Pick<ObservationStore, 'work'>, item: WorkItem): SettledItem {
-  return { ...item, session: isSession(item, store.work.ticket(item.ticketId)!) };
 }
 
 /** The session's work item while it is not done. */
@@ -152,13 +146,13 @@ export function ended(store: ObservationStore, context: ObservationContext, sess
   } else if (session.outcome === 'done') {
     return;
   } else if (item.status === 'running') {
-    const own = settled(store, item).session;
-    const held = returnsToItsApproval(store, item);
+    const open = settled(store, item).staysOpen;
+    const held = openReview(item, store.work.approval(item.id));
 
-    // A session work item's session that ends without a report leaves it open for a resume, except while its question card waits: then it
+    // A work item that stays open waits for a resume, except while its session's question card waits: then it
     // is blocked, still the operator's turn, even while a child works, since the parent's end has cleared the card's wait. The ended session
     // passed here keeps the detail its end clears.
-    if (own && !held && session.stateDetail === QUESTION_CARD) {
+    if (open && !held && session.stateDetail === QUESTION_CARD) {
       block(store, context.now, item.id, null);
       return;
     }
@@ -169,7 +163,7 @@ export function ended(store: ObservationStore, context: ObservationContext, sess
 
     if (held) {
       restoreApproval(store, context.now, item.id, null);
-    } else if (!own) {
+    } else if (!open) {
       endRun(store, context.now, item.id, session, false);
     }
   }
@@ -293,7 +287,7 @@ export function applyObservation(store: ObservationStore, context: ObservationCo
       write(store, context, limitAttempted(session, now));
       break;
     case 'limit-skipped':
-      write(store, context, session !== null && waitsOnLimit(session) ? stopWaiting(session, latest(store, session), LIMIT_SKIPPED) : []);
+      write(store, context, session !== null && waitsOnLimit(session) ? stopWaiting(session, latest(store, session), store.work.approval(session.workItemId), LIMIT_SKIPPED) : []);
       break;
     case 'session-ended': {
       const item = session === null ? null : latest(store, session);
@@ -395,7 +389,7 @@ export function applyLimitsDue(store: ObservationStore, context: ObservationCont
     if (waitsOnLimit(session) && timedOut(session.rateLimit!, now)) {
       const item = latest(store, session);
 
-      write(store, context, limitTimeout(session, item, { worktree: item !== null && liveWorktree(store.work, context.isFolder, item.ticketId) !== null, held: context.stopTarget(session) !== null }));
+      write(store, context, limitTimeout(session, item, store.work.approval(session.workItemId), { worktree: item !== null && liveWorktree(store.work, context.isFolder, item.ticketId) !== null, held: context.stopTarget(session) !== null }));
     }
   }
 }

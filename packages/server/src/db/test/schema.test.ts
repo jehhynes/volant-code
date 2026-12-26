@@ -61,7 +61,7 @@ describe('the current schema', () => {
     const current = schemaOf(SCHEMA);
 
     try {
-      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 163]);
+      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 164]);
       expect(shape(current)).toEqual(shape(recorded));
     } finally {
       current.close();
@@ -99,6 +99,49 @@ describe('the current schema', () => {
     } finally {
       current.close();
       recorded.close();
+    }
+  });
+});
+
+describe('migration 164', () => {
+  it('puts a work item whose review Approve used in progress, keeps a failure shown, and drops a used review kept for Reopen', () => {
+    const db = schemaOf(`
+      CREATE TABLE workItems (id INTEGER PRIMARY KEY, status TEXT NOT NULL, error TEXT, readyAt INTEGER);
+      CREATE TABLE approvals (workItemId INTEGER, state TEXT NOT NULL, approved INTEGER NOT NULL, sending TEXT, taken INTEGER NOT NULL DEFAULT 0 CHECK (taken IN (0, 1) AND (taken = 0 OR sending IS NOT NULL)));
+    `);
+    const rows: [string, string | null, number | null, string, number, string | null, number][] = [
+      ['in-review', null, 5, 'none', 0, null, 0], // open
+      ['running', null, 5, 'pending', 0, null, 0], // open, a reply's turn
+      ['in-review', null, 5, 'none', 0, 'm-1', 0], // on its way
+      ['in-review', null, 5, 'none', 0, 'm-1', 1], // between turns
+      ['running', null, 5, 'pending', 0, 'm-1', 1], // in its turn
+      ['in-review', 'The turn failed.', 5, 'none', 0, 'm-1', 1],
+      ['blocked', 'Still assigned.', 5, 'none', 0, 'm-1', 1],
+      ['queued', null, 5, 'none', 1, null, 0], // approved in a new session
+      ['done', null, 5, 'kept', 0, 'm-1', 1],
+      ['done', null, 5, 'kept', 0, null, 0], // open when it became done
+    ];
+
+    try {
+      rows.forEach(([status, error, readyAt, state, approved, sending, taken], id) => {
+        db.prepare('INSERT INTO workItems VALUES (?, ?, ?, ?)').run(id, status, error, readyAt);
+        db.prepare('INSERT INTO approvals VALUES (?, ?, ?, ?, ?)').run(id, state, approved, sending, taken);
+      });
+      db.exec(MIGRATIONS[164 - FIRST_VERSION - 1]!);
+      expect(db.prepare('SELECT status, readyAt, state, sending FROM workItems JOIN approvals ON workItemId = id ORDER BY id').all().map((row) => Object.values(row))).toEqual([
+        ['in-review', 5, 'none', null],
+        ['running', 5, 'pending', null],
+        ['running', null, 'none', 'm-1'],
+        ['running', null, 'none', 'm-1'],
+        ['running', null, 'none', 'm-1'],
+        ['blocked', null, 'none', 'm-1'],
+        ['blocked', null, 'none', 'm-1'],
+        ['queued', null, 'none', null],
+        ['done', 5, 'none', 'm-1'],
+        ['done', 5, 'kept', null],
+      ]);
+    } finally {
+      db.close();
     }
   });
 });
