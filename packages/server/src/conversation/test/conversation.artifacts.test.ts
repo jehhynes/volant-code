@@ -11,6 +11,8 @@ import { BACKGROUND_DETAIL, ClaudeTitles, ClaudeTranscripts, PERMISSION_PROMPT, 
 import { threadRecord } from '@volant/codex';
 import { HolderClient } from '@volant/holder';
 import { Host } from '@volant/holder/host';
+import { RESULT_SETTLE_MS } from '@volant/domain/conversation/childResults';
+import { ChildResults } from '../childResults.js';
 import { sessionView, typedText } from '../conversation.js';
 import { Activity } from '../../activity.js';
 import type { ConversationAdapter, ConversationChanged } from '@volant/domain/contract/conversation';
@@ -43,7 +45,7 @@ useTempDir();
 
 describe('ConversationService artifacts', () => {
   /** World 2 and 3 as in `world`, with their sessions in this test's folder, so their artifact folders are real. */
-  function setup() {
+  function setup(results?: ClaudeServiceDeps['results']) {
     const w12 = join(dir, 'w12');
     const w3 = join(dir, 'w3');
     const done = item(1, { status: 'done', worktrees: [worktree(w12)], sessions: [session({ id: 's1', workItemId: 1, cwd: w12, state: 'ended' })] });
@@ -75,6 +77,7 @@ describe('ConversationService artifacts', () => {
       newId: () => 'id',
       volantFolder: join(dir, '.volant'),
       artifactTagged: (cwd, real) => tagged.push([cwd, real]),
+      ...(results === undefined ? {} : { results }),
       log: (line) => logged.push(line),
     }));
 
@@ -111,6 +114,26 @@ describe('ConversationService artifacts', () => {
 
     return { w12, w3, view, service, pageEvents, open, put, scopes, store, openPage, tag, logged, tagged };
   }
+
+  it("finishes a child's result with the file its reply only announces, though the turn's end stood long enough before that reply was read", () => {
+    const sent: string[] = [];
+    let results: ChildResults | null = null;
+    const { store, tag, w12 } = setup({ check: () => results?.check(), announced: (id, path) => results?.announced(id, path), lost: () => {} });
+    let clock = NOW;
+
+    mkdirSync(w12, { recursive: true });
+    const report = join(realpathSync.native(w12), 'report.md');
+
+    writeFileSync(report, '# Report');
+    store.sessions.insertSession({ ...store.sessions.session('s2')!, id: 'c1', kind: 'child', parentId: 's2', state: 'running', startedAt: NOW, currentAt: undefined as never, currents: undefined as never });
+    results = new ChildResults({ results: store.results, sessions: store.sessions, work: store.work, conversations: store.conversations, harnessLabel: () => 'Claude', message: (_from, _to, text) => (sent.push(text), { queued: false, id: 'm1' }), note: () => {}, folder: dir, writeFile: () => {}, now: () => clock, later: () => {}, settle: () => {}, log: () => {} });
+    results.opened('c1', 's2', null);
+    store.sessions.updateSession('c1', { state: 'idle', stateAt: NOW + 1 });
+    clock = NOW + 1 + RESULT_SETTLE_MS;
+    tag('c1', [{ path: 'report.md' }]);
+    expect(sent).toEqual([expect.stringMatching(/^\[from child Claude session c1\] finished:/)]);
+    expect(sent[0]).toContain(report);
+  });
 
   it("lists the files a reply's artifact tags name on its work item's pages only, follows their changes, and serves only them and the files under their folders", async () => {
     const { pageEvents, service, store, openPage, tag, logged, tagged, w12, scopes } = setup();

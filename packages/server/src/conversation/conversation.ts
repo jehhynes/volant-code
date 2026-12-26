@@ -1105,13 +1105,13 @@ export class ConversationService {
       return;
     }
 
+    // Recorded before the results are checked, since a reply that only announces a file has no text to find.
+    if (change.type === 'artifacts') this.#tagged(sessionId, change.replyId, change.artifacts);
+
     // A reply or a message's delivery may end a child's result.
     this.deps.results?.check();
 
-    if (change.type === 'artifacts') {
-      this.#tagged(sessionId, change.replyId, change.artifacts);
-      return;
-    }
+    if (change.type === 'artifacts') return;
 
     const item = change.type === 'message' ? this.#messageView(change.message) : itemView({ type: 'reply', ...change.reply });
     const keys = new Set(this.deps.pageScopes.showing(sessionId));

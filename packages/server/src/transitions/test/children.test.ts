@@ -88,6 +88,21 @@ describe('child sessions', () => {
   });
 });
 
+describe('a turn a restart cut off, as the roster read reports it', () => {
+  const cut = (sessionId: string) => ({ type: 'roster' as const, sessions: [{ sessionId, state: 'failed' as const, detail: 'The turn was interrupted.' }], checked: [sessionId] });
+
+  it("blocks a task's work item with why, and fails a child without settling its parent's", () => {
+    const { h, parent } = withChild();
+
+    h.store.results.openFor('c1', parent, 0, h.now);
+    h.act(cut('c1'));
+    expect(h.store.sessions.session('c1')).toMatchObject({ state: 'failed', stateDetail: 'The turn was interrupted.' });
+    expect(h.status(1)).toBe('running');
+    h.act(cut(parent));
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: expect.stringContaining('The turn was interrupted.') });
+  });
+});
+
 describe('a work item with a child session settles', () => {
   it("once its child's turn ends, not at its parent's turn end while the child runs", () => {
     const { h, parent } = withChild();

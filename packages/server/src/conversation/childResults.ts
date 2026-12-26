@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { frozenNow, turnEnd, PARENT_STOPPED, RESULT_REPLY_BYTES, RESULT_SETTLE_MS, resultMessage, undeliveredNote } from '@volant/domain/conversation/childResults';
+import { frozenNow, NO_REPLY, turnEnd, PARENT_STOPPED, RESULT_REPLY_BYTES, RESULT_SETTLE_MS, resultMessage, undeliveredNote } from '@volant/domain/conversation/childResults';
 import type { ChildResult, TurnEnd } from '@volant/domain/conversation/childResults';
 import { redactCredentials } from '@volant/domain/reports/credential';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
@@ -256,7 +256,7 @@ export class ChildResults {
 
   /**
    * Freezes the result with the child's last reply of its span, which ends before the first message after the turn's end that its parent did not
-   * send, as the operator's next one. A credential in the reply or the cause, as from quoted output, goes nowhere.
+   * send, as the operator's next one; with neither a reply nor a file, a finished turn's result fails. A credential in the reply or the cause, as from quoted output, goes nowhere.
    */
   #freeze(result: ChildResult, outcome: NonNullable<ChildResult['outcome']>, cause: string | null, end: TurnEnd | null = null): void {
     this.#ends.delete(result.id);
@@ -267,6 +267,11 @@ export class ChildResults {
     const found = this.deps.conversations.lastReplyAfter(result.childId, result.fromOrd, after?.ord ?? null)?.opening ?? null;
     const reply = found === null ? null : redactCredentials(found);
     let kept = reply;
+
+    // A turn cut off or interrupted can end idle, as one that finished does.
+    if (outcome === 'done' && found === null && result.artifacts.length === 0) {
+      [outcome, cause] = ['failed', NO_REPLY];
+    }
 
     if (reply !== null && Buffer.byteLength(reply) > RESULT_REPLY_BYTES) {
       const path = join(this.deps.folder, `${result.childId}-${result.id}.md`);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { RESULT_REPLY_BYTES, RESULT_SETTLE_MS } from '@volant/domain/conversation/childResults';
+import { NO_REPLY, RESULT_REPLY_BYTES, RESULT_SETTLE_MS } from '@volant/domain/conversation/childResults';
 import { QUESTION_CARD } from '@volant/domain/list/group';
 import type { Store } from '../../db/store.js';
 import { migrated } from '../../test/migrated.js';
@@ -14,6 +14,7 @@ afterEach(() => {
 });
 
 const FINISHED = '[from child Codex session c1] finished:';
+const FAILED = '[from child Codex session c1] failed:';
 
 /** Codex child c1 of Claude parent s1 in work item 1, both idle since time 10, with the results service at time `clock.now`. */
 function resulting() {
@@ -135,7 +136,39 @@ describe('ChildResults', () => {
     results.check();
     settled();
     // No reply after m3.
-    expect(sent[1]).toEqual(['c1', 's1', `${FINISHED}\n(no reply)`]);
+    expect(sent[1]).toEqual(['c1', 's1', `${FAILED} ${NO_REPLY}`]);
+  });
+
+  it('fails a turn that ended with no reply, also after an update on its way, and passes on why a turn failed', () => {
+    const { results, clock, reply, turn, settled, sent } = resulting();
+    const ends = (state: 'idle' | 'failed', update: string) => {
+      results.opened('c1', 's1', null);
+      turn('running');
+      reply(update, 'aside');
+      clock.now += 10;
+      turn(state);
+      results.check();
+      settled();
+      clock.now += 10;
+    };
+
+    ends('idle', 'I will review the plan.');
+    ends('failed', 'Reading the diff.');
+    expect(sent.map(([, , text]) => text)).toEqual([`${FAILED} ${NO_REPLY}`, expect.stringMatching(/^\[from child Codex session c1\] failed: The turn failed/)]);
+  });
+
+  it('finishes a turn whose reply only announces a file, with the file', () => {
+    const { results, clock, reply, turn, settled, sent } = resulting();
+
+    results.opened('c1', 's1', null);
+    turn('running');
+    results.announced('c1', 'D:/acme/.wip/review.md');
+    reply('');
+    clock.now += 10;
+    turn('idle');
+    results.check();
+    settled();
+    expect(sent).toEqual([['c1', 's1', `${FINISHED}\n(no reply)\n\nArtifacts:\n- D:/acme/.wip/review.md`]]);
   });
 
   it('cuts a long reply, writing the whole of it to a file it names, and pushes a failure for a message that never reached the child', () => {

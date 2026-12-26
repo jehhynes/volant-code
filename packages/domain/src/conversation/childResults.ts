@@ -34,6 +34,9 @@ export interface ChildResult {
 /** How many UTF-8 bytes of a result's reply its message carries; a longer one is cut, and the whole text written to a file. */
 export const RESULT_REPLY_BYTES = 16 * 1024;
 
+/** Why a result fails whose turn ended with neither a reply nor a file, as one cut off or interrupted. */
+export const NO_REPLY = 'Its turn ended with no reply that Volant Code could read.';
+
 export const CHILD_STOPPED = 'stopped by the operator';
 
 export const PARENT_STOPPED = 'stopped by its parent';
