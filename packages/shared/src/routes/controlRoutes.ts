@@ -10,6 +10,9 @@ import type { Schema } from './schema.js';
 import { DEVICES, PAIR } from './deviceRoutes.js';
 import type { DeviceView, Pairing } from './deviceRoutes.js';
 import type { HeldView } from './heldRoutes.js';
+import { issuesSchema, SETTINGS_SAVE } from './settingsRoutes.js';
+import type { SettingsSaved } from './settingsRoutes.js';
+import type { Issue } from '../settings/issue.js';
 
 /** A report the server takes at `/report`: its session, its kind and the arguments its tool declares. */
 export type ReportBody = { sessionId: string; kind: string } & Record<string, unknown>;
@@ -323,3 +326,53 @@ export function reportRoute(tools: Registry<ReportCommand>): ControlRoute<Sessio
     access: token,
   };
 }
+
+/** A `{settings}` body, a draft of settings.json, with what `fields` reads beside it. */
+function draftBody<I>(expected: string, fields: (body: Record<string, unknown>) => I | null): Schema<{ settings: unknown } & I> {
+  return {
+    parse: (body) => {
+      const own = isObject(body) && 'settings' in body ? fields(body) : null;
+
+      return own === null || !isObject(body) ? { error: expected } : { value: { ...own, settings: body['settings'] } };
+    },
+  };
+}
+
+/** `server.js settings read`: settings.json as it is now, without secrets, and the version a save of a draft made from it names; null for no file. */
+export const DRAFT_READ: ControlRoute<Record<string, never>, { settings: unknown; version: string | null }, 'POST'> = {
+  method: 'POST',
+  path: '/settings/read',
+  input: anything,
+  response: { parse: (value) => (isObject(value) && 'settings' in value && (value['version'] === null || typeof value['version'] === 'string') ? { value: { settings: value['settings'], version: value['version'] } } : { error: 'Expected {settings, version}.' }) },
+  access: token,
+};
+
+/** `server.js settings check`: what Settings would report for the draft. */
+export const DRAFT_CHECK: ControlRoute<{ settings: unknown }, { issues: Issue[] }, 'POST'> = {
+  method: 'POST',
+  path: '/settings/check',
+  input: draftBody('Expected {settings}.', () => ({})),
+  response: objectOf<{ issues: Issue[] }>({ issues: issuesSchema }),
+  access: token,
+};
+
+/** `server.js settings save`: saves the draft as Settings does; 409 when settings.json changed since `version` or the draft has errors. */
+export const DRAFT_SAVE: ControlRoute<{ settings: unknown; version: string | null }, SettingsSaved, 'POST'> = {
+  method: 'POST',
+  path: '/settings/save',
+  input: draftBody('Expected {settings, version}.', ({ version }) => (version === null || typeof version === 'string' ? { version } : null)),
+  response: SETTINGS_SAVE.response,
+  access: token,
+};
+
+/** A ticket `source check` lists: `other` for one the source reads that is neither the operator's nor in the pool. */
+export type DraftTicket = { ref: string; title: string; url: string; state: 'assigned' | 'pool' | 'other' };
+
+/** `server.js source check`: the tickets the draft's source `name` reads now, storing nothing; 409 with why it cannot. */
+export const SOURCE_CHECK: ControlRoute<{ settings: unknown; name: string }, { tickets: DraftTicket[] }, 'POST'> = {
+  method: 'POST',
+  path: '/source/check',
+  input: draftBody('Expected {settings, name}.', ({ name }) => (typeof name === 'string' && name !== '' ? { name } : null)),
+  response: objectOf<{ tickets: DraftTicket[] }>({ tickets: arrayOf(objectOf<DraftTicket>({ ref: stringSchema, title: stringSchema, url: stringSchema, state: oneOf('assigned', 'pool', 'other') })) }),
+  access: token,
+};

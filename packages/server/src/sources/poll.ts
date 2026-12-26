@@ -1,6 +1,6 @@
 import { absentOr, arrayOf, booleanSchema, isObject, nullOr, numberSchema, objectOf, stringSchema } from '@volant/shared/routes/schema';
-import type { PolledTicket, PollResult, TicketLookup } from '@volant/domain/contract/source';
-import type { TicketBlocker } from '@volant/domain/model';
+import type { PolledTicket, PollResult, Source, TicketLookup } from '@volant/domain/contract/source';
+import type { Ticket, TicketBlocker } from '@volant/domain/model';
 import type { Schema } from '@volant/shared/routes/schema';
 
 const ticket = objectOf<PolledTicket>({
@@ -29,6 +29,17 @@ export const pollResult: Schema<PollResult> = {
     return conflict === -1 ? parsed : { error: `tickets[${conflict}]: a ticket cannot be assigned and in the pool.` };
   },
 };
+
+/** One poll of `source`, checked: a poll that throws or answers something else fails like one that returns an error. */
+export async function readPoll(source: Pick<Source, 'poll'>, current: readonly Ticket[]): Promise<PollResult> {
+  try {
+    const parsed = pollResult.parse(await source.poll(current));
+
+    return 'error' in parsed ? { error: `Invalid source poll: ${parsed.error}` } : parsed.value;
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
 
 /** A plugin's ticket lookup is checked as its poll is. */
 export const lookupResult: Schema<TicketLookup> = {

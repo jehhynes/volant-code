@@ -137,6 +137,9 @@ const SCOPES: readonly string[] = ['file', 'source', 'playbook', 'warning'] sati
 
 const isIssue = (value: unknown): value is Issue => isObject(value) && typeof value['path'] === 'string' && typeof value['message'] === 'string' && SCOPES.includes(value['scope'] as string);
 
+/** A draft's issues. */
+export const issuesSchema: Schema<Issue[]> = { parse: (value) => (Array.isArray(value) && value.every(isIssue) ? { value } : { error: 'Expected issues, each with path, message and scope.' }) };
+
 /** `version` is the written file's, so the editor's next save names it. */
 export interface SettingsSaved {
   saved: true;

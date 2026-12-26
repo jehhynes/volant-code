@@ -1,6 +1,7 @@
 import { clone, OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
-import type { EnvironmentInfo, Json, PluginInfo } from '@volant/shared/routes/settingsRoutes';
+import type { EnvironmentInfo, Json, PluginInfo, SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { ThemeView } from '@volant/shared/routes/themeRoutes';
+import type { Issue } from '@volant/shared/settings/issue';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
@@ -58,18 +59,46 @@ const LOCAL_ONLY_REPLY = {
   body: { error: 'Do this from the page on the computer that runs Volant Code.', code: REFUSAL.localOnly },
 };
 
+/** What checking and saving a draft made on this computer reads. */
+export type DraftDeps = Pick<SettingsRoutesDeps, 'configDir' | 'harnesses' | 'plugins' | 'enabled' | 'recorded' | 'git' | 'activate'>;
+
+/** The issues of a draft made on this computer, by its page or a command. */
+export async function checkDraft({ configDir, harnesses, plugins, enabled, recorded, git }: DraftDeps, settings: unknown): Promise<Issue[]> {
+  const draft = await plugins.check(pluginEntries(settings, harnesses) ?? []);
+  const bases = await repoBaseIssues(settings, harnesses, git);
+
+  return [...checkIssues(settings, harnesses, enabled(), recorded(), draft, readSettingsFile(configDir).value ?? null), ...bases];
+}
+
+/** Saves a draft made on this computer over `version` and puts it in force, or says why it is refused. */
+export async function saveDraft(deps: DraftDeps, value: unknown, version: string | null): Promise<{ errors: string[] } | SettingsSaved> {
+  const { configDir, harnesses, plugins, enabled, recorded } = deps;
+  const draft = await plugins.check(pluginEntries(value, harnesses) ?? []);
+  // By the draft's manifests, for a plugin it adds, and by those in force, for one whose folder it moves or takes out.
+  const secrets = [...secretsIn(value, draft), ...secretsIn(value, plugins.current)];
+
+  if (secrets.length > 0) {
+    return { errors: [...new Set(secrets.map(({ id, key }) => `plugins.${id}.${key} is a secret, which settings.json does not hold. Enter it on the plugin's page.`))] };
+  }
+
+  const result = saveSettings(configDir, value, version, harnesses, enabled(), recorded(), draft);
+
+  return result.version === null ? { errors: result.errors } : inForce(deps, result.version);
+}
+
+/** A save's answer once the file is in force, with why it did not take effect where it was refused. */
+async function inForce({ activate }: Pick<DraftDeps, 'activate'>, version: string): Promise<SettingsSaved> {
+  const refused = (await activate?.()) ?? null;
+
+  return { saved: true, version, ...(refused === null ? {} : { problem: `settings.json was saved, but it did not take effect: ${refused}` }) };
+}
+
 /** The Settings editor's routes: settings.json read with what the editor offers, a draft checked, and saved. */
-export function settingsRoutes({ configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, setIcon, git, rename, pluginInfos, themes, activate }: SettingsRoutesDeps): RouteHandler[] {
+export function settingsRoutes(deps: SettingsRoutesDeps): RouteHandler[] {
+  const { configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, setIcon, git, rename, pluginInfos, themes } = deps;
   // A plugin's fields come with the plugins in force, so the tree is built for each request.
   const remoteAllow = () => buildRemoteAllowTree(harnesses, plugins.current);
   const cleared = (value: unknown): unknown => withoutSecrets(value, plugins.current);
-
-  /** A save's answer once the file is in force, with why it did not take effect where it was refused. */
-  const saved = async (version: string): Promise<{ saved: true; version: string; problem?: string }> => {
-    const refused = (await activate?.()) ?? null;
-
-    return { saved: true, version, ...(refused === null ? {} : { problem: `settings.json was saved, but it did not take effect: ${refused}` }) };
-  };
 
   /** Why a write from a Settings window that read another config folder is refused, or null; a body without `configDir` names none. */
   const movedFrom = (read: unknown): string | null =>
@@ -127,10 +156,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
         return { status: 200, body: { issues: checkIssues(merged, harnesses, enabled(), recorded(), draft, onDisk ?? null) } };
       }
 
-      const draft = await plugins.check(pluginEntries(settings, harnesses) ?? []);
-      const bases = await repoBaseIssues(settings, harnesses, git);
-
-      return { status: 200, body: { issues: [...checkIssues(settings, harnesses, enabled(), recorded(), draft, readSettingsFile(configDir).value ?? null), ...bases] } };
+      return { status: 200, body: { issues: await checkDraft(deps, settings) } };
     }),
     handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read, shape }, context): Promise<ReplyTo<typeof SETTINGS_SAVE>> => {
       if (shape !== SETTINGS_SHAPE) {
@@ -157,24 +183,12 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
           return { status: 409, body: { errors: result.errors } };
         }
 
-        return { status: 200, body: await saved(result.version) };
+        return { status: 200, body: await inForce(deps, result.version) };
       }
 
-      const draft = await plugins.check(pluginEntries(value, harnesses) ?? []);
-      // By the draft's manifests, for a plugin it adds, and by those in force, for one whose folder it moves or takes out.
-      const secrets = [...secretsIn(value, draft), ...secretsIn(value, plugins.current)];
+      const result = await saveDraft(deps, value, version);
 
-      if (secrets.length > 0) {
-        return { status: 409, body: { errors: [...new Set(secrets.map(({ id, key }) => `plugins.${id}.${key} is a secret, which settings.json does not hold. Enter it on the plugin's page.`))] } };
-      }
-
-      const result = saveSettings(configDir, value, version, harnesses, enabled(), recorded(), draft);
-
-      if (result.version === null) {
-        return { status: 409, body: { errors: result.errors } };
-      }
-
-      return { status: 200, body: await saved(result.version) };
+      return 'errors' in result ? { status: 409, body: result } : { status: 200, body: result };
     }),
     handleRoute(SETTINGS_PROJECT_RENAME, async ({ from, to, version, configDir: read, shape }): Promise<ReplyTo<typeof SETTINGS_PROJECT_RENAME>> => {
       if (shape !== SETTINGS_SHAPE) {
@@ -339,7 +353,7 @@ function secretsIn(value: unknown, set: PluginSet): Array<{ id: string; key: str
 }
 
 /** `value`, settings.json as the file holds it, without the plugins' secrets, so no page reads one, and a save from what a page read takes them out. */
-function withoutSecrets(value: unknown, set: PluginSet): unknown {
+export function withoutSecrets(value: unknown, set: PluginSet): unknown {
   const secrets = secretsIn(value, set);
 
   if (secrets.length === 0) return value;

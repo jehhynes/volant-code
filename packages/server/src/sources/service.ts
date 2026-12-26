@@ -1,5 +1,5 @@
 import { builtInSource } from '@volant/domain/sources/builtInSources';
-import type { AssignmentLookup, PolledTicket, Source, TicketLookup } from '@volant/domain/contract/source';
+import type { AssignmentLookup, PolledTicket, PollResult, Source, TicketLookup } from '@volant/domain/contract/source';
 import type { Ticket } from '@volant/domain/model';
 import type { FlowEvent } from '../flow/flow.js';
 import type { Store } from '../db/store.js';
@@ -11,7 +11,7 @@ import type { Activity } from '../activity.js';
 import { noKind } from './plugins.js';
 import { listWorktrees } from '../git/worktrees.js';
 import type { Git } from '../git/command.js';
-import { lookupResult, pollResult } from './poll.js';
+import { lookupResult, readPoll } from './poll.js';
 
 /** How many failed polls in a row show a source's error. */
 export const POLL_FAILURES_SHOWN = 2;
@@ -489,7 +489,7 @@ export class SourcesService {
 
     const store = this.deps.store;
     const lookup = !this.manages(name);
-    let result: Awaited<ReturnType<Source['poll']>>;
+    let result: PollResult;
     let lookupFailed: string | null = null;
 
     if (lookup) {
@@ -498,13 +498,7 @@ export class SourcesService {
       result = { tickets: round.tickets };
       lookupFailed = round.failed;
     } else {
-      // A poll that throws fails like one that returns an error.
-      try {
-        const parsed = pollResult.parse(await source.poll(store.work.currentTickets(name)));
-        result = 'error' in parsed ? { error: `Invalid source poll: ${parsed.error}` } : parsed.value;
-      } catch (error) {
-        result = { error: error instanceof Error ? error.message : String(error) };
-      }
+      result = await readPoll(source, store.work.currentTickets(name));
     }
     const assignments: NonNullable<Extract<SourceEvent, { type: 'poll' }>['assignments']> = [];
     // A copy, so the source's result is not changed.

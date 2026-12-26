@@ -131,6 +131,7 @@ import { SessionStarts, folderRefusal } from './sessions/sessionStarts.js';
 import { harnessRoots, sessionOpsOf, sessionResumes } from './sessions/sessionOps.js';
 import { ConfigService } from './settings/configService.js';
 import { readSettingsFile } from './settings/config.js';
+import { draftRoutes } from './settings/draftRoutes.js';
 import { autoStartSetter, pluginEntryWriter, pluginRepositoriesOf, pluginRepositoriesWriter, settingsRoutes } from './settings/settingsRoutes.js';
 import { seedModel } from './settings/modelSeed.js';
 import type { HarnessModels } from '@volant/shared/models';
@@ -1031,6 +1032,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       themes: () => ({ themes: appearance.list(), themesFolder: appearance.folder }),
       activate: () => activatePlugins(),
     }),
+    ...draftRoutes({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded, git, activate: () => activatePlugins(), currentTickets: (name, kind) => (settings().sources[name]?.kind === kind ? store.work.currentTickets(name) : []), makeSource: options.deps?.makeSource ?? ((name, source) => plugins.makeSource(name, source, linkKinds)) }),
     ...themeRoutes(appearance, () => pageSettings.fileChanged(), () => findVsCodeThemes(homedir(), process.env)),
     ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true), activate: () => activatePlugins(), includes: (id) => plugins.includes(id), enabled: pluginOn, secrets, repositories: { get: () => pluginRepositoriesOf(configDir), set: pluginRepositoriesWriter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }) }, releases, index: pluginIndex, environments: () => linkSender.paired().map(({ machine }) => shortName(machine)) }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),

@@ -1,11 +1,11 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { serverRecordPath } from '@volant/core/folders/paths';
 import { describe, expect, it } from 'vitest';
 import { USAGE } from '../cli.js';
-import { home, useTestHome, start, startWith } from './serverProcess.js';
+import { home, recorded, useTestHome, start, startWith, stopAndWait } from './serverProcess.js';
 
 useTestHome();
 
@@ -192,6 +192,27 @@ describe('server entry point', () => {
     } finally {
       httpServer.close();
     }
+  });
+
+  it('checks a draft of settings.json and saves it through the running server', async () => {
+    const running = start('--idle-ms=60000');
+    await recorded();
+    const file = join(home, '.volant', 'settings.json');
+    const draft = join(home, 'draft.json');
+    const read = await start('settings', 'read', draft).exited;
+    const version = /^version: ([0-9a-f]{64})\n$/.exec(read.stdout)?.[1];
+
+    expect(read).toMatchObject({ code: 0, stderr: '' });
+    expect(JSON.parse(readFileSync(draft, 'utf8'))).toEqual(JSON.parse(readFileSync(file, 'utf8')));
+    writeFileSync(draft, JSON.stringify({ ...(JSON.parse(readFileSync(draft, 'utf8')) as object), ui: { extremeEffort: true } }));
+    expect(await start('settings', 'check', draft).exited).toMatchObject({ code: 0, stdout: 'No issues.\n', stderr: '' });
+    expect(await start('settings', 'save', draft, '--version', version!).exited).toMatchObject({ code: 0, stdout: expect.stringMatching(/^saved\nversion: [0-9a-f]{64}\n$/) });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ ui: { extremeEffort: true } });
+    expect(await start('settings', 'save', draft, '--version', version!).exited).toMatchObject({ code: 3, stderr: expect.stringContaining('changed on disk') });
+    expect(await start('source', 'check', 'work', draft).exited).toMatchObject({ code: 3, stderr: 'Refused: The draft has no source named work.\n' });
+
+    await stopAndWait();
+    expect((await running.exited).code).toBe(0);
   });
 
   it('refuses server.js autostart usage errors before reading or changing any login start', async () => {

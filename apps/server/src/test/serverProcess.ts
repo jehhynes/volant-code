@@ -190,7 +190,7 @@ export function launch(entry: string, extra: Record<string, string | undefined>,
     delete env[key];
   }
 
-  const child = spawn(process.execPath, [entry, ...args, `--home=${home}`, ...(['report', 'session', 'holder', 'restart', 'install', 'autostart', 'config'].includes(args[0] ?? '') ? [] : ['--extension-port=0', '--page-port=0'])], { windowsHide: true, env });
+  const child = spawn(process.execPath, [entry, ...args, `--home=${home}`, ...(['report', 'session', 'holder', 'restart', 'install', 'autostart', 'config', 'settings', 'source'].includes(args[0] ?? '') ? [] : ['--extension-port=0', '--page-port=0'])], { windowsHide: true, env });
   let stdout = '';
   let stderr = '';
 
