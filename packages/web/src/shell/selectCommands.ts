@@ -132,8 +132,8 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       tabs.clearChoices();
       // On a phone, a conversation opened from the list is a history entry of its own, which the browser's back, as Android's back button, leaves.
       // Behind the phone's list the address stays the list's (keepRoute). If Server was open over the list, or the worktree browser over
-      // the list or a conversation, replace its entry.
-      if (!stay && ((listing && viewEntry(history.state) === 'task-manager') || worktreesEntry(history.state) !== null)) {
+      // the list or a conversation, or Settings, as a work item started from it opens, replace its entry.
+      if (!stay && ((listing && viewEntry(history.state) === 'task-manager') || viewEntry(history.state) === 'settings' || worktreesEntry(history.state) !== null)) {
         history.replaceState({ [CONVERSATION_ENTRY]: true }, '', hash);
       } else if (!stay && listing && !conversationEntry(history.state)) {
         history.replaceState(history.state, '', LIST_HASH);

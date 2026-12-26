@@ -7,6 +7,8 @@ import { UpdateDialogView } from './updateDialog.js';
 import type { UpdateDialog } from './updateDialog.js';
 import { SetupDialogView } from '../setup/setupDialog.js';
 import type { SetupDialog } from '../setup/setupDialog.js';
+import { PluginBuildView } from '../setup/pluginBuildDialog.js';
+import type { PluginBuildDialog } from '../setup/pluginBuildDialog.js';
 import { EnvironmentsDialogView } from './environmentsDialog.js';
 import type { EnvironmentsDialog } from './environmentsDialog.js';
 import type { PageEnvironments } from '../connection/environments.js';
@@ -19,6 +21,7 @@ export interface HeaderDialogsProps {
   restart: RestartHolder;
   update: UpdateDialog;
   setup: SetupDialog;
+  pluginBuild: PluginBuildDialog;
   /** The server's latest list header, for the holder's question. */
   header: PageHeader | null;
   /** Whether the page is this computer's. */
@@ -29,8 +32,8 @@ export interface HeaderDialogsProps {
   newLocal?: boolean | undefined;
 }
 
-/** The dialog that shows: New session's folder browser, Restart held sessions, Update, Environments, or Connect your process. */
-export function HeaderDialogs({ dialogs, newSession, restart, update, setup, header, local, environmentsDialog, environments, newLocal }: HeaderDialogsProps) {
+/** The dialog that shows: New session's folder browser, Restart held sessions, Update, Environments, Connect your process, or Build a plugin…. */
+export function HeaderDialogs({ dialogs, newSession, restart, update, setup, pluginBuild, header, local, environmentsDialog, environments, newLocal }: HeaderDialogsProps) {
   // Keyed by kind, so each dialog opens with its own focus.
   switch (dialogs.shown()) {
     case 'new': {
@@ -46,6 +49,8 @@ export function HeaderDialogs({ dialogs, newSession, restart, update, setup, hea
       return <EnvironmentsDialogView key="environments" dialog={environmentsDialog} environments={environments} />;
     case 'setup':
       return <SetupDialogView key="setup" dialog={setup} />;
+    case 'plugin-build':
+      return <PluginBuildView key="plugin-build" dialog={pluginBuild} />;
     case null:
       return null;
   }

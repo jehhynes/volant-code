@@ -23,6 +23,17 @@ Turn one on or off with the switch on its card in Settings › Plugins. The swit
 
 A dictation plugin also has to be chosen: in Settings › Display, under **Dictation**.
 
+## Have an agent build one
+
+If no plugin reads your ticket service, one of your agents can write one that does.
+
+1. In Settings › Plugins, open the **⋯** menu and select **Build a plugin…**.
+2. Name the service, choose the agent and press **Start**. The agent builds the plugin in `~/volant-plugins` on this computer.
+3. When it asks, add the plugin and enter the service's key in Settings, never in the conversation.
+4. Check that the tickets it finds are yours, then turn the source on with its icon above the list.
+
+The plugin only reads tickets, and stays on your computer unless you ask to publish it.
+
 ## Install a listed plugin
 
 The Volant Code plugin index lists plugins that others have made. You need the GitHub CLI (`gh`), signed in.

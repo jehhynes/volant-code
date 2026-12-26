@@ -179,6 +179,8 @@ export interface Handlers {
   installUpdate(version: string): void;
   /** Opens Connect your process. */
   connectProcess(): void;
+  /** Opens Build a plugin…. */
+  buildPlugin(): void;
   /** Sets the shown playbook's Model and harness: its harness, model, effort and speed, each it leaves out removed. */
   editPlaybookChoice(choice: ModelPreference): void;
 }

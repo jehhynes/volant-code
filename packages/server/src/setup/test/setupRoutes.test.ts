@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SETUP_SKIP, SETUP_START } from '@volant/shared/routes/setupRoutes';
+import { PLUGIN_BUILD, SETUP_SKIP, SETUP_START } from '@volant/shared/routes/setupRoutes';
 import { setupRoutes } from '../setupRoutes.js';
 import { declared } from '../../routes/test/declared.js';
 import { migrated } from '../../test/migrated.js';
@@ -19,8 +19,10 @@ function setup({ skills = true, refuse = false } = {}) {
 
   dirs.push(skillsFolder);
   if (skills) {
-    mkdirSync(join(skillsFolder, 'setup'));
-    writeFileSync(join(skillsFolder, 'setup', 'SKILL.md'), '# Setup');
+    for (const skill of ['setup', 'plugin']) {
+      mkdirSync(join(skillsFolder, skill));
+      writeFileSync(join(skillsFolder, skill, 'SKILL.md'), '# Skill');
+    }
   }
 
   const started: Array<{ project: string; folder: string; harness: string; model: unknown; prompt: string | null; mode: unknown; levels: unknown; title: string | undefined }> = [];
@@ -53,7 +55,7 @@ function setup({ skills = true, refuse = false } = {}) {
     return handler.answer({ pageKey: key, ...body }, { key, remote: false }).then((reply) => declared(handler.route, reply));
   };
 
-  return { start: (body: Record<string, unknown>, key?: string) => answer(SETUP_START.path, { opId: 'a1', mode: 'suggest', harness: 'one', permissionMode: 'ask', ...body }, key), skip: () => answer(SETUP_SKIP.path, {}), started, shown, skillsFolder, ended: () => ended };
+  return { start: (body: Record<string, unknown>, key?: string) => answer(SETUP_START.path, { opId: 'a1', mode: 'suggest', harness: 'one', permissionMode: 'ask', ...body }, key), skip: () => answer(SETUP_SKIP.path, {}), build: (body: Record<string, unknown>) => answer(PLUGIN_BUILD.path, { opId: 'b1', service: 'Linear', project: 'contoso', harness: 'one', permissionMode: 'auto', ...body }), started, shown, skillsFolder, ended: () => ended };
 }
 
 describe('setupRoutes', () => {
@@ -90,6 +92,17 @@ describe('setupRoutes', () => {
     expect([started.length, none.started.length, ended(), none.ended(), refused.ended()]).toEqual([0, 0, 0, 0, 0]);
   });
 
+  it('builds a plugin for the named service in the chosen project, and leaves the offer of setup alone', async () => {
+    const { build, started, shown, skillsFolder, ended } = setup();
+
+    expect(await build({ service: ' Linear\n  Cloud ' })).toEqual({ status: 200, body: { workItemId: 41 } });
+    expect(started).toEqual([expect.objectContaining({ project: 'contoso', folder: '/config', title: 'Connect Linear Cloud', prompt: `Read ${join(skillsFolder, 'plugin', 'SKILL.md')} and follow it. Service: Linear Cloud. Project: contoso.` })]);
+    expect(shown).toEqual([['k1', 41]]);
+    expect(await build({ opId: 'b2', service: '  ' })).toMatchObject({ status: 400 });
+    expect(await build({ opId: 'b3', harness: 'two', permissionMode: undefined })).toEqual({ status: 409, body: { error: 'Two is signed out.' } });
+    expect([started.length, ended()]).toEqual([1, 0]);
+  });
+
   it('names no session mode for a harness whose modes do not switch', async () => {
     const { start, started } = setup();
 
@@ -98,6 +111,6 @@ describe('setupRoutes', () => {
   });
 
   it('is only for the page on the computer that runs Volant Code', () => {
-    expect([SETUP_START, SETUP_SKIP].map((route) => route.access.localOnly)).toEqual([true, true]);
+    expect([SETUP_START, SETUP_SKIP, PLUGIN_BUILD].map((route) => route.access.localOnly)).toEqual([true, true, true]);
   });
 });

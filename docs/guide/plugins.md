@@ -8,6 +8,8 @@ The contract can change with any version of Volant Code. Rebuild your plugin aga
 
 For what a user sees, see [Installing plugins](installing-plugins.md); for how the server loads a plugin, [architecture.md](../architecture.md#extension-points-and-plugin-architecture).
 
+To have an agent write a ticket source for you, see [Have an agent build one](installing-plugins.md#have-an-agent-build-one).
+
 ## Folder and manifest
 
 ```json

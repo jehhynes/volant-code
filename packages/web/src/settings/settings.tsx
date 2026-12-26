@@ -76,6 +76,8 @@ export interface SettingsDeps {
   update?(version: string, done: () => void): void;
   /** Opens Connect your process. */
   connectProcess?(): void;
+  /** Opens Build a plugin…. */
+  buildPlugin?(): void;
   /** The projects other environments the page reaches run, which New project offers to join; none when left out. */
   catalog?(): readonly ProjectJoin[];
   /** The projects the list shows, in the selector's order, among which Settings' project picker chooses; none when left out. */
@@ -1853,6 +1855,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       draw();
     },
     connectProcess: () => deps.connectProcess?.(),
+    buildPlugin: () => deps.buildPlugin?.(),
     installUpdate: (version) => {
       const read = state;
 

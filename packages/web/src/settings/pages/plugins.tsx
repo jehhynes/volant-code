@@ -404,8 +404,8 @@ function TrustNotice() {
 }
 
 /**
- * Settings › Plugins: on this computer's page the Installed and Browse tabs, then the search and the ⋯ menu with Add plugin folder… and Add from
- * GitHub…, the trust notice and the tab's cards; on a paired device the notice and the installed plugins' cards alone.
+ * Settings › Plugins: on this computer's page the Installed and Browse tabs, then the search and the ⋯ menu with Build a plugin…, Add plugin folder…
+ * and Add from GitHub…, the trust notice and the tab's cards; on a paired device the notice and the installed plugins' cards alone.
  */
 export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }) {
   const browse = state.pluginBrowse;
@@ -424,7 +424,7 @@ export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }
   const cards =
     tab === 'installed' ? (
       pluginsOf(state).length === 0 ? (
-        <p class="settings-help">{state.local ? 'No plugins. Browse lists plugins to install; the ⋯ menu adds one from its folder or a GitHub repository.' : 'No plugins.'}</p>
+        <p class="settings-help">{state.local ? 'No plugins. Browse lists plugins to install; the ⋯ menu builds one with an agent, or adds one from its folder or a GitHub repository.' : 'No plugins.'}</p>
       ) : installed.length === 0 ? (
         <p class="settings-help">{`No installed plugin matches “${browse.search.trim()}”.`}</p>
       ) : (
@@ -464,6 +464,7 @@ export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }
           <MenuButton as="span" anchor="menu-anchor plugin-more" look="icon" action="plugin-more" name="Plugin actions" title="Plugin actions" icon="ellipsis" menu="">
             {(close) => (
               <>
+                <MenuRow action="build-plugin" icon="sparkle" label="Build a plugin…" onClick={() => (close(false), on.buildPlugin())} />
                 <MenuRow action="add-plugin" icon="folder-opened" label="Add plugin folder…" onClick={() => (close(false), void on.button({ command: 'add-plugin', label: 'Add plugin folder…' }))} />
                 <MenuRow action="add-repository" icon="github" label="Add from GitHub…" onClick={() => (close(false), void on.button({ command: 'add-repository', label: 'Add from GitHub…' }))} />
               </>

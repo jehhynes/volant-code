@@ -5,6 +5,7 @@ import { pageLayout } from '../pageLayout.js';
 import { selectCommands } from '../selectCommands.js';
 import { selection as selectionSlice } from '../selection.js';
 import type { Target } from '../selection.js';
+import { conversationEntry, viewEntry, viewState } from '../route.js';
 import { Store } from '../store.js';
 import { pageKey } from '../../test/pageKeys.js';
 
@@ -74,7 +75,7 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
     },
   );
 
-  return { commands, selection, layout, done, entries, sent };
+  return { commands, selection, layout, done, entries, sent, history };
 };
 
 describe('the selection commands', () => {
@@ -179,5 +180,15 @@ describe('the selection commands', () => {
 
     commands.openSession(2, 's9');
     expect([selection.placeholder(), sent, entries.at(-1)?.url]).toEqual([{ workItemId: 2, error: null }, [{ workItemId: 2, sessionId: 's9' }], '#w=2']);
+  });
+
+  it("replaces Settings' entry on a phone as a work item started from it opens, so closing Settings goes back over nothing", () => {
+    const { commands, history, entries } = setup({ phone: true });
+
+    history.state = viewState('settings');
+    commands.select(9, null, false, null);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]!.how).toBe('replace');
+    expect([viewEntry(history.state), conversationEntry(history.state)]).toEqual([null, true]);
   });
 });
