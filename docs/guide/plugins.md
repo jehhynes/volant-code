@@ -1,6 +1,12 @@
 # Writing a plugin
 
-A plugin is a folder with a `volant-plugin.json` manifest. It can add source kinds, its own settings, server routes, and a page module that draws an app and a gauge in the page or turns speech into words for its mics. Its server code runs inside the Volant Code server, and its page module inside the page, each with your account's access, and nothing restricts either. Nothing in this contract is a compatibility promise: a plugin rebuilds against the Volant Code it runs in, and one that no longer fits fails to load, start or draw, which its card shows with "Update the plugin." See [product.md](../product.md) (Plugins) for what the operator sees, and [architecture.md](../architecture.md#extension-points-and-plugin-architecture) for how the server loads it.
+A plugin is a folder with a `volant-plugin.json` manifest. It can add source kinds, its own settings, server routes, and a page module that draws an app and a gauge in the page or turns speech into words for its mics.
+
+Its server code runs inside the Volant Code server, and its page module inside the page, each with your account's access, and nothing restricts either.
+
+The contract can change with any version of Volant Code. Rebuild your plugin against the version it runs in; one that no longer fits does not load, and its card says "Update the plugin."
+
+For what a user sees, see [Installing plugins](installing-plugins.md); for how the server loads a plugin, [architecture.md](../architecture.md#extension-points-and-plugin-architecture).
 
 ## Folder and manifest
 
@@ -35,7 +41,18 @@ The module's default export is `{ sources?, create?, parse? }`:
 
 - `sources`: source kinds, each a `SourcePlugin` (`kind`, `label`, `settings: { fields, parse }`, `create`, and optional `icon`, `keyLabel` and `describe`). A source in settings.json whose `kind` names one is built with its `create`.
 - `parse(options)`: checks across the plugin's own keys that the field types cannot express. It answers `{ value, issues: [] }`, or `{ value: null, issues: [{ path, text }] }`.
-- `create(settings, { log, pages, usage, secret })`: runs when the plugin loads, again after its keys change, and after Reload of a changed module. It answers `{ routes?, stop? }`. `stop` ends what `create` started, such as timers and sockets, before the next `create` and at shutdown. `log.info`, `log.warn` and `log.error` write server log lines under the plugin's ID. `pages.opened(handler(key, send))` and `pages.closed(handler(key))` hear each page's stream open and close, `pages.pages()` lists those open now, and `pages.send(key, data)` or the handler's `send(data)` sends `data` to that page as the plugin's event; its handlers go when the instance stops. `usage.holder()` and `usage.sessions()` give Volant Code's own memory, which only the server knows. `secret(key)` gives the manifest's `secret` field as it is now, or null; read it at each use, and put it in no answer, error or log line.
+- `create(settings, { log, pages, usage, secret })`: runs when the plugin loads, after its keys change, and after Reload of a changed module. It answers `{ routes?, stop? }`. `stop` ends what `create` started, such as timers and sockets, before the next `create` and at shutdown.
+
+`create` is given:
+
+| Name | Use |
+|---|---|
+| `log.info`, `log.warn`, `log.error` | Write a line to the server log under the plugin's ID. |
+| `pages.opened(handler(key, send))`, `pages.closed(handler(key))` | Hear each page connect and disconnect. The handlers go when the instance stops. |
+| `pages.pages()` | The pages connected now. |
+| `pages.send(key, data)`, or the handler's `send(data)` | Sends `data` to that page as the plugin's event. |
+| `usage.holder()`, `usage.sessions()` | Volant Code's own memory use. |
+| `secret(key)` | A `secret` field's value now, or null. Read it at each use, and never put it in an answer, an error or a log line. |
 
 A server module that adds one source kind, where `openTickets` and `describe` are your own calls to the tracker:
 
@@ -73,11 +90,40 @@ export default function start(host) {
 
 - `App({ environment, projects, phone })`: the app's view, for the environment its picker chose. Reload and a new choice draw it anew.
 - `gauge`: `Strip` in the icon strip's gauge area, and optional `Line({ address })` above Server's sessions, inside Sessions' frame, which names its environment (a line laid out by `@container sessions`, compact under 700 px) and `note(address)` in Server's environment picker. Every plugin with a gauge draws its `Strip` in load order; the first with `Line` or `note` draws those.
-- `server`: `{ label, Page }`, an entry named `label` in Server's navigation after Server log, on every layout, whose page draws `Page({ address })` for the environment Server log's picker chose, with no picker of its own in its bar, edge to edge with no side padding of the pane, so it lays out its own. A page whose plugin goes away shows Sessions in its place. Only the page's own environment's modules run, so the entry shows only where that environment runs the plugin; a module there that collects nothing itself can still draw what a paired environment sends.
-- `dictation`: what turns speech into words for the page's mics once the operator chooses the plugin in Settings › Display, a `DictationProvider` ([dictationProvider.ts](../../packages/web/src/plugins/dictationProvider.ts)). The page draws the mics and places the words; the provider hears them. `start({ language }, events)` runs in the press itself, so it may open the microphone, and answers `{ stop, cancel }`. It tells the page `listening()`, `interim(text)`, the words that may still change, in place of those before, and `final(text)`, words that will not; then, once, `ended({ reason, error? })`, `stopped` after `stop` and the last words, `paused` when it stopped listening by itself, or `failed`. The page keeps the interim words left at an end. After `stop` it has to end by its own time limit; after `cancel` it says nothing more. A provider whose words trail the speech sets `trails`, so Send, a hold's release and a question card's Send wait for its last words first, and send nothing when it fails. `release()` lets go of what it holds between dictations once another provider is chosen. The page logs nothing about a dictation: a plugin that needs a record calls a route of its server module, whose `log` writes to the server log, and never puts words in it.
+- `server`: `{ label, Page }`, an entry named `label` in Server's navigation, which draws `Page({ address })` for the chosen environment. The page has no padding of its own. It shows only where the page's own environment runs the plugin.
+- `dictation`: turns speech into words for the page's mics. See [A dictation provider](#a-dictation-provider).
 - `stop()`: ends what `start` began, before a new build starts and when the plugin goes off.
 
-`host` holds `slice(name, initial)` (a store slice kept across restarts), `style(css)`, `choices()` (the environments Server's picker offers, which run a checked project), `environments()` (every one the page is connected to), `connected(address)`, `state(address)` (`on`, `off`, `problem`, `absent` or `older`), `on(handler(environment, data))` for the plugin's events from every reached environment, `hello(handler(environment, { key, host }))`, `call(route, input, address?)`, `openServer(address)`, `openWorkItem(address, id)`, `projects()` and `phone()`. Events and `hello`s that arrive while the module imports are given to it, the latest of each environment, once it starts.
+`host` gives the module:
+
+| Name | Use |
+|---|---|
+| `style(css)` | Adds the plugin's styles. |
+| `slice(name, initial)` | State that is kept when the plugin restarts. |
+| `call(route, input, address?)` | Calls a route of the server module. |
+| `on(handler(environment, data))` | Hears the plugin's events from every environment the page reaches. |
+| `hello(handler(environment, { key, host }))` | Hears each environment's page stream connect. |
+| `environments()`, `choices()` | Every environment the page is connected to, and those Server's picker offers. |
+| `connected(address)`, `state(address)` | Whether an environment is connected, and the plugin's state there: `on`, `off`, `problem`, `absent` or `older`. |
+| `openServer(address)`, `openWorkItem(address, id)` | Go to Server or to a work item. |
+| `projects()`, `phone()` | The checked projects, and whether this is the phone layout. |
+
+Events that arrive while the module loads are given to it once it starts, the latest from each environment.
+
+### A dictation provider
+
+Set `"dictation": true` in the manifest and return a `DictationProvider` ([dictationProvider.ts](../../packages/web/src/plugins/dictationProvider.ts)) from the page module. Your provider turns speech into words; Volant Code shows the mics and inserts the text.
+
+- `start({ language }, events)` runs in the press itself, so it may open the microphone. It answers `{ stop, cancel }`.
+- The provider calls `listening()`; `interim(text)` for words that may still change, in place of those before; and `final(text)` for words that will not.
+- It ends once, with `ended({ reason, error? })`: `stopped` after `stop` and the last words, `paused` when it stopped listening by itself, or `failed`. The page keeps any interim words.
+- After `stop`, it must end within a time limit of its own. After `cancel`, it says nothing more.
+- Set `trails` when the words come later than the speech, so that Send waits for the last of them.
+- `release()` lets go of what it holds once another provider is chosen.
+
+The page logs nothing about a dictation. If the plugin keeps a record, never put the words in it.
+
+### Build the page module
 
 The module renders with the page's own Preact. Build it with [tools/plugin-page.mjs](../../tools/plugin-page.mjs), which bundles everything else and reads `@volant/page`, `preact`, `preact/hooks` and `preact/jsx-runtime` from the page ([exports.ts](../../packages/web/src/plugins/exports.ts)); a `.css` import comes as text for `host.style`. A module that fails to import or start, or a contribution that throws while it draws, shows why in its place and in its row.
 
@@ -88,20 +134,12 @@ The module renders with the page's own Preact. Build it with [tools/plugin-page.
 3. After each build, press Reload on the plugin's card in Settings › Plugins. The server imports the changed module again, without a restart, and makes its instance again. Node keeps each earlier import in memory until the server restarts.
 4. The On switch turns a plugin off on Save: its keys stay, nothing of it loads or is served, and its sources warn that it is off. Remove… takes it out of settings.json on Save; its folder and link stay.
 
-Settings checks a draft as data only. Until Save puts a new, moved or turned-on plugin in force, its module is not imported or run, and a source of a kind it adds shows a warning that the plugin loads when settings are saved. If the saved file then turns out invalid, such as for a source kind that clashes with another plugin's, Save says so and the settings before it stay in force. Only Reload imports a rebuilt server module; a save, or a change to settings.json, keeps that build in force. A rebuilt page module is read again whenever the plugins load, a save included, and the page imports it by its new hash.
+Good to know:
+
+- Nothing of a new plugin runs until you save. If the saved settings turn out invalid, such as for a source kind that another plugin already has, Save says so and the earlier settings stay.
+- Only Reload imports a rebuilt server module; saving does not. A rebuilt page module loads after either.
 
 Add plugin folder…, the On switch, Reload and Remove… are on this computer's page only, because they choose the code the server runs. A paired device shows the plugins and edits their own fields.
-
-## Included plugins
-
-A plugin can ship inside Volant Code's install, built from this repository, with the contract above, so it can move to its own repository later unchanged. To add one:
-
-1. Create `plugins/<id>/` with a `package.json` named `@volant/plugin-<id>`, private, whose `build` script writes the plugin's folder to `plugins/<id>/dist/` (its `volant-plugin.json`, a bundled server module and its files).
-2. Add `plugins/<id>` to the root `package.json` workspaces and `@volant/plugin-<id>` to `apps/server/package.json` dependencies, so `npm run build` builds it before the server.
-
-A plugin that streams the microphone to a recognizer bundles `@volant/dictation` ([packages/dictation](../../packages/dictation)): its page module calls `registerCapture()` as it loads and gives `streamedDictation(host, import.meta.url, name)`, and its server module's `create` answers `dictationServer(recognizer, log)`. Its messages reach the operator and the server log, so a `Recognizer` puts no address or remote message that may hold a key in them.
-
-The server's carried build ([carried.cjs](../../apps/server/carried.cjs)) copies each `plugins/*/dist` into its `included/<id>`, with Volant Code's version in the manifest, and fails without a built manifest of that ID; `npm run install-local` and the release build install them in `~/.volant/included/<build>`. An included plugin is off in each environment until turned on in Settings › Plugins, unless its manifest says `"defaultOn": true`. The load meter ([plugins/load-meter](../../plugins/load-meter)) draws a gauge, Zoho Desk ([plugins/zoho](../../plugins/zoho)), off by default, adds the `zoho` source kind, and Browser dictation ([plugins/browser-dictation](../../plugins/browser-dictation)) dictates with the browser's speech recognition. Speech server ([plugins/speech-server](../../plugins/speech-server/README.md)), off by default, dictates through a sherpa-onnx streaming server, and Gemini dictation ([plugins/gemini-dictation](../../plugins/gemini-dictation/README.md)), off by default, through Google's live transcription. Their tests run with the other workspaces', and [boundaries.mjs](../../tools/boundaries.mjs) holds an included plugin to what a plugin of its own repository has: `@volant/page`, `preact`, `preact/hooks`, `preact/jsx-runtime`, the bundled `@volant/dictation` and Node's modules, and as types `@volant/core`'s root and `packages/web/src`.
 
 ## Testing
 
@@ -109,15 +147,23 @@ Test the module's routes and source kinds with Vitest in the plugin's repository
 
 ## Release
 
-Publish a release on GitHub that is not a prerelease, with the tag `v<x.y.z>` and two files: `<id>-<x.y.z>.zip`, holding `volant-plugin.json` at its root and the built files (Volant Code runs no build or package script), and `checksums.txt` in `sha256sum` format listing the zip. The zip must meet the archive rules in [archive.mjs](../../packages/server/src/plugins/archive.mjs): only files and folders, stored or deflated; relative paths that Windows and macOS keep apart; at most 10 MB, 2,000 entries and 30 MB unpacked; `server` a `.mjs` file, or a `.js` file under a `package.json` with `"type": "module"`; `page` a `.mjs` file in the zip.
+Publish a release on GitHub, not a prerelease, with the tag `v<x.y.z>` and two files:
 
-To install a release that the plugin index does not list, such as a private repository's, choose Add from GitHub… in the ⋯ menu of Settings › Plugins on the computer that runs Volant Code and type the repository as `owner/name`: your `gh` must read it and its latest release must be a plugin release. It adds the repository to Browse (settings.json's `pluginRepositories`, which environments sharing the file each read with their own `gh`) and installs nothing. Its listing page reads the latest release, checks and unpacks it without running it, and its Install… shows what it holds. Install and turn on installs it into `~/.volant/plugins/<id>/<zip SHA-256>` and pins the release in settings.json. Installing a later release of the same repository replaces the one installed, and the earlier one runs again where the later one fails to start. A plugin may keep its development folder beside its release; each computer runs the one it chose on the plugin's card. Set release pin… on a development plugin's card pins a release beside its folder without installing it here, for the environments that run the release.
+- `<id>-<x.y.z>.zip`, with `volant-plugin.json` at its root and the built files. Volant Code runs no build or package script.
+- `checksums.txt`, in `sha256sum` format, listing the zip.
 
-A plugin's page, for one with its own settings, checks the repository's latest release when it opens, and Settings › Plugins at most once a day, and offers Update to a later one; nothing updates by itself. Since environments share settings.json, a computer whose release is not the pinned one says so, such as "Runs v1.0.0; settings pin v1.1.0", with Update here or Install here, which install the pinned tag; a tag or zip changed since it was pinned or installed is shown with both digests before it installs. The confirm's "Also update my other environments", unchecked by default, installs the same pin on each paired environment once it runs here; each one installs it only where its own settings.json pins the plugin from that repository and it runs the release, and the outcome lists what each did.
+The zip must meet the rules in [archive.mjs](../../packages/server/src/plugins/archive.mjs):
+
+- only files and folders, stored or deflated, with relative paths that Windows and macOS keep apart;
+- at most 10 MB, 2,000 entries, and 30 MB unpacked;
+- `server` is a `.mjs` file, or a `.js` file under a `package.json` with `"type": "module"`;
+- `page` is a `.mjs` file in the zip.
+
+Users can now install it with [Add from GitHub…](installing-plugins.md#add-a-plugin-that-is-not-listed), also from a private repository that their `gh` can read. While you develop, **Set release pin…** on the plugin's card pins a release for your other computers, and yours keeps running the folder.
 
 ## Listing
 
-The [plugin index](https://github.com/jehhynes/volant-plugin-index) lists plugins by their repository's numeric GitHub ID; its README has the entry format and its bot's checks, and its maintainer merges entries at his discretion. Settings › Plugins › Browse shows the listed plugins, each with its availability and its open, unverified reports. Volant Code installs a listed plugin's release only with a valid scan record, so scan each release from your release workflow at its tag:
+The [plugin index](https://github.com/jehhynes/volant-plugin-index) lists plugins by their repository's numeric GitHub ID; its README has the entry format and the checks, and the maintainer decides what is merged. Settings › Plugins › Browse shows the listed plugins. Volant Code installs a listed plugin's release only with a valid scan record, so scan each release from your release workflow at its tag:
 
 ```yaml
 scan:
@@ -129,4 +175,17 @@ scan:
     ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-The [scan](../../tools/plugin-scan/) checks the zip under the archive rules, reads every text file with one Claude Opus 5.5 pass and fixed checks, and attests the result for that zip, tag and commit. A file it cannot read (a native module, `.wasm`, an archive or another binary that is not an image or a font) makes the scan incomplete, so such a plugin can only be installed unlisted. The confirm of a listed release shows the scan line, such as "Author-run automated scan (v1, Claude Opus 5.5 via Anthropic) reported no findings", with each finding, unexplained hit and unread file, the scan version and the policy revision this Volant Code bundles ([scan-versions.json](../../tools/plugin-scan/scan-versions.json)). Without a valid record, or with one from a withdrawn or unknown scan version, it says why and installs nothing. An unlisted plugin needs no scan.
+The [scan](../../tools/plugin-scan/) checks the zip against the rules above, reviews its text files with a Claude model and fixed checks, and signs the result for that zip, tag and commit. The user sees the result, with each finding, before installing.
+
+A file the scan cannot read, such as a native module, `.wasm` or an archive, makes it incomplete, and the plugin can then only be installed unlisted. An unlisted plugin needs no scan.
+
+## Plugins included with Volant Code
+
+A plugin can ship inside Volant Code, built from its repository. It follows the same contract, so it can move to a repository of its own later. To add one:
+
+1. Create `plugins/<id>/` with a private `package.json` named `@volant/plugin-<id>`, whose `build` script writes the plugin's folder to `plugins/<id>/dist/`.
+2. Add `plugins/<id>` to the root `package.json` workspaces, and `@volant/plugin-<id>` to the dependencies of `apps/server/package.json`.
+
+It is off until the user turns it on, unless its manifest says `"defaultOn": true`. [boundaries.mjs](../../tools/boundaries.mjs) limits what it may import to what an outside plugin could.
+
+The plugins in [plugins/](../../plugins) are examples: the load meter draws a gauge, Zoho Desk adds a source kind, and Browser dictation is a dictation provider. For one that streams the microphone to a recognizer, use [packages/dictation](../../packages/dictation), as Speech server and Gemini dictation do.

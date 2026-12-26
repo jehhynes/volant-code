@@ -1,71 +1,67 @@
-# Installing the browser extension on another computer
+# Browser extension
 
-The browser extension shows Volant Code on GitHub project boards, opens a card's work item on the web UI from Open in Volant Code or its pill, and, while Embedded browser tabs is on in the extension's host, keeps the links the web UI opens outside its embedded tabs in a Volant Code tab group, one tab per kind. On the computer that runs Volant Code, load `~/.volant/web/chrome`, which `npm run install-local` replaces with each build; it serves both this computer's `127.0.0.1` page and its page at its tailnet name. Once Tailscale names the computer, the server writes that name into the folder's manifest and logs `browser extension: lets https://<name> reach it`: reload the extension in `chrome://extensions` then, and after each `install-local`. On another computer that uses the web UI over Tailscale, install it from the page:
+The browser extension is optional. With it:
 
-1. Pair the computer's browser with the web UI, if it is not paired yet: on the computer that runs Volant Code, open More Actions › Pair a device…, choose Pair a device… on the Devices page it opens, and open the link or type the code in that browser.
-2. In the paired page, turn on **Embedded browser tabs** under Settings → Embedded browser, then select Download under Get the browser extension.
-3. Extract `volant-extension.zip`.
-4. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge and turn on Developer mode.
-5. Select Load unpacked and choose the extracted `volant-extension` folder.
+- Cards on a GitHub project board show their work item in Volant Code, and open it.
+- A work item's issue, pull request and other links open as tabs inside it, with your browser's sign-in.
+- Volant Code can open in a window of its own, with an icon on your taskbar or dock.
 
-Load it in the same browser and profile as the paired page: the extension reaches the server through the page's address with that browser's sign-in, and holds no key of its own. It stops working when the device is signed out, and works again once the browser pairs again.
+It needs Chrome or Edge 145 or later on a computer. Firefox and phones open links the usual way instead.
 
-## Troubleshooting
+## Install it
 
-- **No pills on the board:** open the web UI in the same browser. A page that asks for a pairing code means the browser is not signed in; pair it again.
-- **The tailnet page says the extension did not answer, or offers no Open in the extension:** on the computer that runs Volant Code, reload the extension loaded from `~/.volant/web/chrome`, which reads its manifest again. A copy downloaded for another device serves only that device's page address.
-- **The download answers that the server has no browser extension:** the installed build was made without `extensions/chrome`. Run `npx volant-code@latest`, or `npm run install-local` in the repository.
-- **After a Volant Code update:** download the extension again, replace the folder's files and select the extension's reload button in `chrome://extensions`. An unpacked extension does not update itself.
-- **Extension tab says “127.0.0.1 refused to connect”:** update the server, then reload that tab. If the refusal remains, hard-reload the ordinary Volant Code page with Ctrl+Shift+R and reload the extension tab. An older cached framing policy can cause this refusal.
-- **Firefox:** not offered. Release Firefox installs only a signed copy, and the signed build is made from the repository ([Building and releasing from the repository](#building-and-releasing-from-the-repository)).
+Do this in the browser you use Volant Code in, with Volant Code open and signed in. On another computer, [pair its browser](devices.md#pair-a-device) first.
+
+1. In Settings › Embedded browser, turn on **Embedded browser tabs** and select **Save**.
+2. Under Get the browser extension, select **Download**, then extract the zip. Keep the folder: the browser runs the extension from it.
+3. Open `chrome://extensions`, or `edge://extensions` in Edge, and turn on **Developer mode**.
+4. Select **Load unpacked** and choose the extracted `volant-extension` folder.
+
+The extension does not update itself. After you update Volant Code, download it again, replace the folder's files and press the extension's reload button in `chrome://extensions`.
 
 ## Embedded browser tabs
 
-Enable **Embedded browser tabs** (`web.iframeBrowser`, off by default during rollout) under Settings → Embedded browser, then reload. Reload `~/.volant/web/chrome` on the computer that runs Volant Code, or download a fresh copy from the paired page after updating the server. Use Chrome or Edge 145 or later in the same profile as the signed-in Volant Code page. No separate extension pairing is needed.
+In the list header, open **More actions** (⋯) and choose **Open in the extension**. Links open as tabs only in the page this opens, or in an [app window](#an-app-window-with-its-own-icon) made from it.
 
-Embedded tabs work only where Volant Code is opened through the extension's host, as from the app shortcut below or More actions › Open in the extension in the list's header, which an ordinary page offers while the extension is installed in that browser; an ordinary Volant Code page shows no Browser tab and opens links as with the setting off. Ctrl+click a work item's link pill to open the linked site outside and sign in using the same profile, then close and reopen its link tab. The hosted view fills the tab content area without an extra toolbar or hint. Scroll the link strip with a trackpad or Shift+wheel; keyboard focus also reveals clipped tabs. Each link has a closable tab; visited frames keep their navigation, scroll position and forms while another tab shows. Closing a link or selecting another work item disposes its frame. Selecting a work item creates tabs for its ticket URL and every attached HTTP or HTTPS link. A normal link-pill click selects its work item and opens or focuses that tab. Ctrl+click (or Meta+click) opens externally without selecting: in the default browser on this computer, or an outside tab on a paired device.
+- Each work item has a tab for its ticket and for every link attached to it. Select a link to open its tab.
+- A tab keeps its place and anything you typed while you look at another. Closing it, or choosing another work item, ends it.
+- Ctrl+click a link, or Cmd+click on a Mac, to open it outside Volant Code. Use this where a site's sign-in does not work inside a tab, then reopen the tab.
 
-The extension requests access to HTTP and HTTPS sites, declarative header rules and cleanup alarms. After updating, approve the browser's changed site-access request if prompted. Header exceptions remove a website's entire Content-Security-Policy and framing header only for the current tab list's hosts when opened by the extension or navigated within the same host in a verified, signed-in tab while the setting is enabled, preserving Volant Code's own CSP. Cookies are not copied or rewritten. The host opens as a normal browser tab; desktop notification prompts require the ordinary page. GitHub sign-in evidence and remaining browser limits are in [docs/research/browser-extension.md](../research/browser-extension.md). Nested cross-site frames and cross-site navigation started by a website keep their framing restrictions. Volant Code links open outside. Other sites can have additional sign-in requirements; Ctrl+click its link pill if a flow cannot finish embedded.
+### What the extension may access
 
-In a hosted page whose extension stops answering, select Retry in the Browser pane; reload after changing the setting. Turning it off in the host returns to the ordinary page. Firefox and phones without extension support use external links. The native Chrome pane, its pane helper and its pairing menu were removed; an old `web.chromePane` value loads with a warning that it can be removed. Old helper build folders and `pane-helper.json` may be removed after the old server exits, and an old pane window can be closed normally.
+The browser asks you to allow access to all sites, because a link can lead to any site. Many sites refuse to show inside another page. For the sites whose tabs you open, and only there, the extension removes the headers that refuse it, including the site's content security policy. It does not copy or change your cookies.
 
-### App shortcut on Windows
+## An app window with its own icon
 
-On the computer where you want the shortcut:
+The form that makes the shortcut is in Settings › Embedded browser. Keep the `Volant Code` folder that it puts in your Downloads: it holds the icon. Download a new shortcut if Volant Code's address, the browser profile or that folder changes.
 
-1. Open the signed-in Volant Code web UI, including its paired HTTPS page on a remote computer.
-2. With **Embedded browser tabs** on, open Settings → Embedded browser and find the app shortcut form.
-3. Select Chrome or Edge and its profile directory, then Download shortcut. Use the last folder in Profile Path on `chrome://version` or `edge://version`, such as `Default` or `Profile 1`. Choose the profile with the extension and Volant Code sign-in.
-4. Extract `volant-shortcut.zip` and move its `Volant Code.lnk` to your desktop. Then right-click the shortcut, choose Properties, select Unblock on the General tab and choose OK, or run `Unblock-File "$HOME\Desktop\Volant Code.lnk"` in PowerShell. Windows shows a blank page instead of the Volant Code icon on a shortcut it marks as downloaded.
-5. Keep `Volant Code/volant.ico` in your browser's Downloads folder. The extension saves it there and includes its actual location in the shortcut, including a custom Downloads location.
-6. Pin the Volant Code shortcut to the taskbar, then open it. Remove an old Edge-only pin first; an existing pin does not inherit the new shortcut's arguments or identity.
+Make it in the browser profile that has the extension and is signed in to Volant Code. If the icon cannot be saved, reload the extension in `chrome://extensions` and accept the access it asks for.
 
-No installer, Node or local server is needed. The file opens this page's server through the browser extension in an app window, with no browser tabs or address bar. The extension must be installed and Embedded browser tabs enabled on the server. Reload an older extension before downloading; the Chrome/Edge extension now needs Downloads permission to save the icon. The shortcut carries the server origin and client-side icon location, never a pairing token or path on the server computer. You can move the shortcut while leaving its icon in Downloads. Download a new shortcut if the server origin, browser profile or icon location changes.
+### On Windows
 
-For a browser installed only for your Windows user or in the other Program Files folder, expand Browser installation and choose its location. If Windows cannot find the browser, choose the matching location and download again. Environment variables resolve these locations on the computer opening the file. An extension cannot read the native profile directory automatically.
+1. Under Download app shortcut, choose Windows, then your browser and its **Profile directory**. That is the last folder of Profile Path on `chrome://version` or `edge://version`, such as `Default`.
+2. Select **Download shortcut**, extract the zip and move `Volant Code.lnk` to your desktop.
+3. Right-click the shortcut, choose **Properties**, select **Unblock** and choose **OK**, so that it shows its icon.
+4. Pin the shortcut to the taskbar.
 
-The shortcut has Volant Code's icon and a Windows app identity matched to the selected browser profile. The extension host supplies a multi-size icon for its window. This does not register an installed PWA or write your Start menu automatically. Each launch can create another window.
+If Windows cannot find the browser, choose where it is installed under **Browser installation** and download the shortcut again.
 
-### App shortcut on Linux
+### On Linux
 
-On a Linux computer with GNOME on Wayland and Google Chrome:
+This works with Google Chrome on GNOME on Wayland.
 
-1. Open the signed-in Volant Code web UI in Chrome, in the profile with the extension.
-2. In the same app shortcut form, select Linux, enter the profile directory as for Windows and select Download shortcut.
-3. Extract `volant-shortcut.zip` and move `volant.desktop` to `~/.local/share/applications`.
-4. Keep `Volant Code/volant.png` in your Downloads folder; the launcher names its actual location.
-5. Open Volant Code from Activities, then right-click its dock icon and choose Pin to Dash.
+1. Under Download app shortcut, choose Linux and enter the **Profile directory**, as on Windows.
+2. Select **Download shortcut**, extract the zip and move `volant.desktop` to `~/.local/share/applications`.
+3. Open Volant Code from your apps, then right-click its icon and pin it.
 
-The launcher runs `google-chrome` from your PATH. Its window groups under the launcher's icon because the launcher names the window's app ID, which follows the profile directory; download a new launcher if the server origin, profile or icon location changes. A Chrome web app installed from the address bar is a separate app without embedded browser tabs; remove it if you use this launcher. Chromium, Edge, Flatpak or Snap builds of Chrome, X11 sessions and other desktops are not supported.
+### On macOS
 
-Open the app once while connected to verify the server and warm its shell cache. Later offline starts and reloads may show that cached shell for the verified origin; it contains no work items or conversations. Website frames stay hidden until live origin, setting and sign-in checks pass again. An unknown origin or explicit refusal cannot use the offline fallback; a refusal forgets the earlier verification. When connectivity returns, the open app verifies again and reconnects. Desktop notification permission must still be granted from the ordinary page.
+There is no shortcut to download. Use **Open in the extension** instead.
 
-### App shortcut on macOS
+## Troubleshooting
 
-The form makes no macOS shortcut. On a Mac, open the hosted app window from an ordinary Volant Code page with More actions › Open in the extension.
-
-## Building and releasing from the repository
-
-For changes to `extensions/chrome` or `extensions/firefox`, run `npm run build` and `npm run lint --workspace @volant/firefox` (which must report no errors). Reload `extensions/chrome/dist` in `chrome://extensions` or load `extensions/firefox/dist/manifest.json` temporarily in `about:debugging`.
-
-`npm run sign --workspace @volant/firefox` signs and releases the Firefox build only from a pushed commit (using AMO keys in `~/.volant/amo.env`); install the resulting `extensions/firefox/volant-firefox-signed.xpi` from `about:addons`.
+- **A GitHub board shows nothing from Volant Code:** open Volant Code in the same browser. If it asks for a pairing code, pair the browser.
+- **The extension does not answer, or More actions has no Open in the extension:** press the extension's reload button in `chrome://extensions`, then reload the page.
+- **A tab says "127.0.0.1 refused to connect":** update Volant Code, then reload its page with Ctrl+Shift+R.
+- **No desktop notifications:** allow them in an ordinary Volant Code page, not the one the extension opens.
+- **The download says there is no browser extension:** run `npx volant-code@latest`.

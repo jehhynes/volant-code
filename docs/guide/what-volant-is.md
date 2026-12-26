@@ -1,0 +1,32 @@
+# What Volant Code is
+
+Volant Code is one place to run and follow all the work your coding agents do. It is built around the work item: a piece of work with everything about it.
+
+## A work item
+
+Come back to a bug after a week and everything about it is still together.
+
+- **Every session:** the plan, the build, the review, next week's follow-up. Claude Code, Codex and Antigravity can all work on the same item. Watch a running session work, open a terminal session's console, or send a message at any time; a message to an ended session resumes it.
+- **Everything they made:** plans, mockups, reports and screenshots, each in its own tab.
+- **Every change:** the diffs and files, even across several worktrees.
+- **Every link:** the issue, the pull request and the rest. When you open Volant Code through the optional [browser extension](install-browser-extension.md#embedded-browser-tabs) with Embedded browser tabs turned on, those pages open as tabs inside the work item.
+
+The list groups work items by state, with whatever is waiting on you first. See [The work list](work-list.md).
+
+## Your agents, your computers, your data
+
+- **Your agents:** the same Claude Code, Codex and Antigravity you already run, with your sign-ins, skills and rules.
+- **Your computers:** the laptop, desktop or server you already work on, with your repositories and tools. See [Several computers](several-computers.md).
+- **Your data:** your work, history and settings are stored on your own machines, free of accounts and telemetry.
+- **Your process:** Volant Code comes with no playbooks. Issues assigned to you come in on their own, each is matched to one of your [playbooks](playbooks.md), and that playbook sets the steps and how much agents do alone: check in at every step, or go all the way to merged.
+
+## The same on every device
+
+Your phone, tablet and computer all get the whole of Volant Code: every conversation, change, file and plan, even the live console. It is all web, so there is no lite mobile version and no separate iOS app lagging behind. [Open it on your phone](devices.md).
+
+## What Volant Code is not
+
+- **Not another agent or harness:** you already have good ones. Volant Code is where you run them from.
+- **Not a software factory:** you are the engineer, and the process is yours. Volant Code keeps you on top of it, however much you automate.
+- **Not another issue tracker:** keep the one you have. Volant Code reads your tickets and leaves them where they are.
+- **Not a team platform:** it is built around one developer: you. There are no seats, roles or admin screens to set up.

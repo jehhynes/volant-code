@@ -79,7 +79,7 @@ When the work is done, read the changes next to the conversation, quote a line t
 
 **Nothing cut down.** Your phone, tablet and computer all get the same Volant: every conversation, change, file and plan, even the live console. There is no lite mobile version, and no separate iOS app lagging behind.
 
-**Nothing to install.** It is all web, so it works the same on iOS, Android, Windows, macOS and Linux. Scan a code to open it on your phone, over your own private [Tailscale](https://tailscale.com/) network. [Set it up once](https://github.com/jehhynes/volant-code/blob/main/docs/guide/getting-started.md#open-it-on-your-phone).
+**Nothing to install.** It is all web, so it works the same on iOS, Android, Windows, macOS and Linux. Scan a code to open it on your phone, over your own private [Tailscale](https://tailscale.com/) network. [Set it up once](https://github.com/jehhynes/volant-code/blob/main/docs/guide/devices.md).
 
 **All your computers at once.** Run agents on your laptop, desktop and server, and work across them as one.
 
@@ -113,7 +113,7 @@ Volant brings the setup you already have together, and puts you in control of al
 
 1. **Install:** `npx volant-code@latest`
 2. **Try it:** in Settings, create a project, add a repository and save. Then press **+** above the list and describe a task.
-3. **Connect GitHub:** follow [Getting started](https://github.com/jehhynes/volant-code/blob/main/docs/guide/getting-started.md#work-on-github-issues) to add your first playbooks, with a complete example to copy. You need the [GitHub CLI](https://cli.github.com/), a GitHub Projects board, and Claude Code or Codex to sort incoming issues.
+3. **Connect GitHub:** follow [Connect GitHub](https://github.com/jehhynes/volant-code/blob/main/docs/guide/connect-github.md) to add your first playbooks, with a complete example to copy. You need the [GitHub CLI](https://cli.github.com/), a GitHub Projects board, and Claude Code or Codex to sort incoming issues.
 
 Zoho Desk is an included plugin you turn on in Settings. macOS is tested only in CI so far, so please [report what you find](https://github.com/jehhynes/volant-code/issues).
 

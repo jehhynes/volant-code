@@ -1,0 +1,37 @@
+# The work list
+
+The list shows every work item, grouped by what it needs from you. Look at the top first: that is where you are needed.
+
+## What the groups mean
+
+| Group | What it means for you |
+|---|---|
+| Ready for review | The agent asked for a review, or stopped without saying how the work ended. Look at the work, then approve it, reply or mark it done. |
+| Blocked on you | An agent asks a question, needs a permission, or failed. It waits until you act. |
+| In progress | An agent is working. |
+| Not started | It waits for you to press **Start**, for triage, or for a free slot. The row says which. |
+| Snoozed | You set it aside for now. |
+| Done | It is finished. |
+
+An amber dot on a row's agent mark means a question waits. Press the dot to go straight to it.
+
+## Set work aside, or keep it at hand
+
+Open a row's menu, or the menu in the work item's header:
+
+- **Snooze…** hides a work item until a time you choose. It starts nothing and sends no alerts until then. **Unsnooze** brings it back early.
+- **Pin…** keeps it at the top of the list and on the icon strip. You can pin five.
+- **Customize…** gives it a name, an icon and a color of your own.
+- **Add comment…** adds a note for yourself.
+
+None of these changes the ticket it came from.
+
+## Get an alert when you are needed
+
+Press the bell above the list and choose what this device does under **This device**:
+
+- **In-app alerts** shows a card on the page. On by default.
+- **Alert sound** plays a chime. On by default.
+- **Notifications** shows a system notification, also while you look at something else. Off by default; the browser asks for permission when you turn it on.
+
+Volant Code has to be open on the device, in a browser or as an installed app. You get no alert for the conversation you are looking at.
