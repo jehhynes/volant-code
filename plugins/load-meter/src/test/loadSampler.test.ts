@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PluginPorts } from '@volant/core';
+import { memoryReader } from '../memory.js';
 import { LoadSampler, LOAD_MS } from '../server.js';
 
 const GB = 1024 ** 3;
@@ -8,10 +9,10 @@ const GB = 1024 ** 3;
 const cores = (busy: number, idle: number) => [0, 1].map(() => ({ times: { user: busy / 2, nice: 0, sys: busy / 4, irq: busy / 4, idle } }));
 
 /**
- * A sampler on a machine whose CPU times are read from `times` in turn, with 16 GB of which 4 GB is free, over the pages `open` opens, which hear
- * what it sends them; `open` before the sampler is made stands for a page open as the plugin is turned on.
+ * A sampler on a machine whose CPU times are read from `times` in turn, with 16 GB of which `freemem` reads the free part, over the pages `page`
+ * opens, which hear what it sends them; `before` names the pages open as the plugin is turned on.
  */
-function setup(times: Array<ReturnType<typeof cores>>, before: string[] = []) {
+function setup(times: Array<ReturnType<typeof cores>>, before: string[] = [], freemem = () => 4 * GB) {
   const reads = { cpus: 0 };
   const open = new Map<string, unknown[]>(before.map((key) => [key, []]));
   const opened: Array<(key: string, send: (data: unknown) => void) => void> = [];
@@ -25,7 +26,7 @@ function setup(times: Array<ReturnType<typeof cores>>, before: string[] = []) {
   const machine = {
     cpus: () => times[Math.min(reads.cpus++, times.length - 1)]!,
     totalmem: () => 16 * GB,
-    freemem: () => 4 * GB,
+    freemem,
     rss: () => 300 * 1024 ** 2,
   };
   const sampler = new LoadSampler({ pages, usage: { holder: () => 140 * 1024 ** 2, sessions: () => ({ bytes: 2 * GB, count: 3 }) } }, machine);
@@ -69,6 +70,18 @@ describe('LoadSampler', () => {
 
     vi.advanceTimersByTime(LOAD_MS);
     expect(one.sent.at(-1)).toEqual({ ...first, cpu: 25 });
+  });
+
+  it.each([
+    ['darwin', 6],
+    ['win32', 12],
+    ['linux', 12],
+  ] as const)('on %s, with 4 GB free and 10 GB available, reads %i GB of RAM in use', (platform, used) => {
+    const { page } = setup([cores(0, 0), cores(200, 200)], [], memoryReader(platform, { freemem: () => 4 * GB, availableMemory: () => 10 * GB }));
+    const { sent } = page('p1');
+
+    vi.advanceTimersByTime(LOAD_MS);
+    expect(sent).toEqual([expect.objectContaining({ memUsed: used * GB, memTotal: 16 * GB })]);
   });
 
   it('gives a page that opens the last reading at once', () => {

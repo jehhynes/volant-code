@@ -1,8 +1,9 @@
 // The load meter's server module (docs/product.md § Load meter): while one or more pages have a stream open, every `LOAD_MS` the CPU in use
 // since the last reading, the RAM in use and Volant Code's own memory, sent to every page as the plugin's event; a page that opens gets the last
 // one at once. Nothing runs while no page is open, and nothing is kept.
-import { cpus, freemem, totalmem } from 'node:os';
+import { cpus, totalmem } from 'node:os';
 import type { PluginModule, PluginPorts } from '@volant/core';
+import { memoryReader } from './memory.js';
 import type { LoadSample } from './sample.js';
 
 /** How often the machine is read while a page is open. */
@@ -11,7 +12,7 @@ export const LOAD_MS = 5_000;
 /** Each core's times since boot, as `os.cpus()` gives them, in milliseconds. */
 type CoreTimes = ReadonlyArray<{ times: { user: number; nice: number; sys: number; idle: number; irq: number } }>;
 
-/** The machine; Node's `os` and the server's own resident memory by default. */
+/** The machine; Node's readings and the server's own resident memory by default. */
 export interface Machine {
   cpus(): CoreTimes;
   totalmem(): number;
@@ -19,7 +20,7 @@ export interface Machine {
   rss(): number;
 }
 
-const NODE_MACHINE: Machine = { cpus, totalmem, freemem, rss: () => process.memoryUsage.rss() };
+const NODE_MACHINE: Machine = { cpus, totalmem, freemem: memoryReader(), rss: () => process.memoryUsage.rss() };
 
 /** The busy and total milliseconds of every core together. */
 function totals(cores: CoreTimes): { busy: number; total: number } {
