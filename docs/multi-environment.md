@@ -236,7 +236,6 @@ The conversation, artifact, Changes, Files, History and Console tabs do not chan
 
 - **One session in a turn per ticket is withdrawn** (operator decision 2026-12-02). A ticket may have more than one session in a turn, so no environment needs to know what another runs for a ticket. Today the scheduler holds a queued work item while another session of its ticket is in a turn, and its row shows that session as a wait reason (`queueWaits` in [starts.ts](../packages/domain/src/transitions/starts.ts)); it drops that rule and that wait reason. The rule's reason was that a ticket's work items share one worktree: two sessions in different environments work in different checkouts, and two in one environment's worktree are the operator's to keep apart. The wait on the queued work item's own earlier session stays (operator decision 2026-12-12): both sessions are in one environment and one worktree, which can always see both.
 - **Moving a row within Ready for review is withdrawn** (operator decision 2026-12-02), because an order the operator sets would be kept per environment, and two environments' orders cannot be merged. This is already built: the group is ordered by when each work item became ready, and History still shows the moves an earlier server recorded.
-- [product.md](product.md)'s opening, Scope and Non-goals change as this document's first paragraph says, and its Terms gain the terms above.
 
 ## What stays as it is
 

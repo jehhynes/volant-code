@@ -118,6 +118,6 @@ To remove Volant Code, see [Update and uninstall](https://github.com/jehhynes/vo
 
 - [The docs](https://volantcode.dev/docs/): how to use everything
 - [Build from source](https://github.com/jehhynes/volant-code/blob/main/docs/guide/build-from-source.md): to change Volant Code itself
-- For contributors: [product spec](https://github.com/jehhynes/volant-code/blob/main/docs/product.md), [architecture](https://github.com/jehhynes/volant-code/blob/main/docs/architecture.md) and [testing](https://github.com/jehhynes/volant-code/blob/main/docs/testing.md)
+- For contributors: [product goals and principles](https://github.com/jehhynes/volant-code/blob/main/docs/product.md), [architecture](https://github.com/jehhynes/volant-code/blob/main/docs/architecture.md) and [testing](https://github.com/jehhynes/volant-code/blob/main/docs/testing.md)
 
 [MIT](https://github.com/jehhynes/volant-code/blob/main/LICENSE)

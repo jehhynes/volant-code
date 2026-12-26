@@ -314,7 +314,7 @@ Two smaller examples are worth reading. [Happier](https://github.com/happier-dev
 
 ## Implications for Volant Code
 
-Proposal, not a decision; product.md (R96) and architecture.md still describe the screen copy.
+Proposal, not a decision; architecture.md still describes the screen copy.
 
 - **Stop publishing screen copies of replies.** X2 found no app that publishes reply text read from the screen as a reply; the three that read it treat it as a preview that the authoritative copy clears (cmux, clideck) or as a fallback source (adhdev). Volant Code publishes a screen copy as a reply, matches it to its transcript copy by letters and digits through Markdown, links, nested list numbering and tables (M120, M130, M171 and M175 in [claude-code-terminal.md](claude-code-terminal.md)), withdraws it when no transcript copy comes, and takes over waiting copies after a server restart. M85 measured the gain at 0.6 s for one reply before a 6-second tool call. Dropping the screen copy would leave the transcript as the conversation's only source of replies; if early text is wanted, a preview like cmux's, shown apart from the conversation and cleared when the transcript line lands, needs none of the matching, withdrawal or restart handling.
 - **Keep reading the screen for typing and prompts.** Every app that types into a terminal session reads its screen for the same guards Volant Code has (X3); that use is the norm.
