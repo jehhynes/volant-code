@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renameSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
 import { mediaOf } from '../../changes/changes.js';
-import { allowedPath, LOCAL_DIR_MAX, LOCAL_TEXT_MAX_BYTES, localRoots, localTarget, mainCheckout, openLocalFile, openPageFile, rawMime } from '../localFiles.js';
+import { allowedPath, artifactRoots, LOCAL_DIR_MAX, LOCAL_TEXT_MAX_BYTES, localRoots, localTarget, mainCheckout, openLocalFile, openPageFile, rawMime } from '../localFiles.js';
 import { claudeTempName, scratchpadRoots } from '@volant/claude';
 import type { LocalRoots } from '../localFiles.js';
 import { UPLOADED_NAME } from '../../conversation/uploads.js';
@@ -194,6 +194,46 @@ describe('allowedPath', () => {
     // Nor through a root that holds it, as a session working in the home folder makes its .volant one.
     expect(await allowedPath({ ...roots, cwd: dir, folders: [dir], never: [join(dir, '.volant')] }, keys)).toBeNull();
     expect(await allowedPath({ ...roots, cwd: dir, folders: [dir], never: [join(dir, '.volant')] }, join(dir, 'outside', 'secret.txt'))).toBe(await realpath(join(dir, 'outside', 'secret.txt')));
+  });
+
+  it('reads the artifacts in a never folder, but no link there to its other files, and nothing through a link in place of the artifact folder', async () => {
+    const volant = join(dir, '.volant');
+    const note = join(volant, 'artifacts', 'w1', 'note.md');
+
+    mkdirSync(join(volant, 'artifacts', 'w1'), { recursive: true });
+    mkdirSync(join(volant, 'artifacts', 'other'));
+    writeFileSync(note, 'note');
+    writeFileSync(join(volant, 'artifacts', 'loose.md'), 'loose');
+    writeFileSync(join(volant, 'server.json'), '{"token":"fake"}');
+    symlinkSync(volant, join(volant, 'artifacts', 'w2'), 'junction');
+
+    const folders = await artifactRoots('', volant);
+    const open = (path: string, more: string[] = []) => allowedPath({ ...roots, folders: [...folders, ...more], never: [volant] }, path);
+
+    expect(folders).toEqual([join(volant, 'artifacts', 'w1')]);
+    expect(await open(note)).toBe(await realpath(note));
+    // Even through a root that holds the whole folder.
+    expect(await open(join(volant, 'artifacts', 'loose.md'), [dir])).toBeNull();
+    expect(await open(join(volant, 'artifacts', 'w2', 'server.json'), [dir])).toBeNull();
+    expect(await open(join(volant, 'server.json'), [dir])).toBeNull();
+    expect(await open(volant, [dir])).toBeNull();
+
+    // A link in place of the folder makes no root, and opens none of the Volant Code folder's own files.
+    const moved = join(dir, 'moved', '.volant');
+
+    mkdirSync(join(moved, 'w1'), { recursive: true });
+    writeFileSync(join(moved, 'server.json'), '{"token":"fake"}');
+    writeFileSync(join(moved, 'w1', 'key'), 'fake');
+    symlinkSync(moved, join(moved, 'artifacts'), 'junction');
+    expect(await artifactRoots('', moved)).toEqual([]);
+    expect(await allowedPath({ ...roots, cwd: dir, folders: [dir], never: [moved] }, join(moved, 'artifacts', 'w1', 'key'))).toBeNull();
+
+    // The operator's own folder gives its work item folders alone; a relative one is in each session's folder already.
+    mkdirSync(join(dir, 'shared', 'w12'), { recursive: true });
+    mkdirSync(join(dir, 'shared', 'work'));
+    expect(await artifactRoots(join(dir, 'shared'), volant)).toEqual([join(dir, 'shared', 'w12')]);
+    expect(await artifactRoots('.wip/artifacts', volant)).toEqual([]);
+    expect(await artifactRoots(join(dir, 'missing'), volant)).toEqual([]);
   });
 
   it('refuses a link or junction that leads out of the folders, and anything in .git', async () => {

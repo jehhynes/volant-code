@@ -209,7 +209,7 @@ describe('ConversationService artifacts', () => {
   });
 
   it("names an approval's draft by its artifact, announcing its file, in the artifact folder or elsewhere, as a tag does, keeping a tag's title", async () => {
-    const { service, store, openPage, put, tag, w12, logged, tagged } = setup();
+    const { service, store, openPage, put, tag, w12, logged, tagged, scopes } = setup();
     const real = realpathSync.native(dir);
     const review = put(w12, 2, 'review-pr/review.md', '# Review', 1_000_000);
     const reply = join(real, 'drafts', 'reply.md');
@@ -236,6 +236,23 @@ describe('ConversationService artifacts', () => {
     expect(service.artifactNamed(2, w12, join(real, 'drafts', 'gone.md'))).toEqual({ why: 'no such file' });
     expect(service.artifactNamed(2, w12, join(real, 'drafts'))).toEqual({ why: 'not a file' });
     expect(service.artifactNamed(2, w12, join(real, '.volant', 'server.json'))).toEqual({ why: 'in the Volant Code folder' });
+    // The artifact folder in the Volant Code folder is the exception, but not a link there that leads to a key.
+    const kept = join(real, '.volant', 'artifacts', 'w2', 'note.md');
+
+    mkdirSync(join(kept, '..'), { recursive: true });
+    writeFileSync(kept, '# Kept');
+    symlinkSync(join(real, '.volant'), join(kept, '..', 'up'), 'junction');
+    expect(service.artifactNamed(2, w12, kept)).toEqual({ name: '@4/note.md' });
+    // Nor a file beside the work items' folders, whose own folder holds them all.
+    writeFileSync(join(real, '.volant', 'artifacts', 'loose.md'), '# Loose');
+    expect(service.artifactNamed(2, w12, join(real, '.volant', 'artifacts', 'loose.md'))).toEqual({ why: 'in the Volant Code folder' });
+    expect(service.artifactNamed(2, w12, join(kept, '..', 'up', 'server.json'))).toEqual({ why: 'in the Volant Code folder' });
+    await vi.waitFor(() => expect(mine.frames.filter((frame) => frame.type === 'artifact').map((frame) => (frame['artifact'] as { path: string }).path)).toContain('@4/note.md'), { timeout: 5_000 });
+
+    const file = onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, '@4/note.md'));
+
+    expect(file !== null && 'fd' in file).toBe(true);
+    closeSync((file as { fd: number }).fd);
     expect(service.artifactNamed(9, w12, reply)).toEqual({ why: 'its work item is gone' });
     // A dotfile is no name the artifact route serves.
     writeFileSync(join(real, 'drafts', '.reply.md'), '# Hidden');

@@ -1,6 +1,6 @@
 import { realpathSync, statSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { realPathWithin, sameSpelling } from './pathRules.js';
 
 /** The real path of `path`, with every link and junction on the way resolved; null when it does not exist. */
@@ -46,6 +46,16 @@ export function sameReal(one: string, other: string): boolean {
 /** Whether `real` lies under `root` and is not `root` itself, both real paths. */
 export function strictlyUnder(root: string, real: string): boolean {
   return relative(root, real) !== '' && under(root, real);
+}
+
+/**
+ * Whether `real` is or lies in the Volant Code folder `top`, both real paths, where the server's keys and sign-ins are, but for its work items'
+ * artifact folders, `artifacts/w<ID>`, matched as spelled. A link in one, or in place of one, that leads elsewhere gives a real path outside it.
+ */
+export function inVolantFolder(top: string, real: string): boolean {
+  const [folder, workItem] = relative(top, real).split(sep);
+
+  return under(top, real) && !(folder === 'artifacts' && /^w\d+$/.test(workItem ?? ''));
 }
 
 /** What {@link realInside} takes besides its paths. */

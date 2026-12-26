@@ -40,7 +40,7 @@ describe("the page's local files", () => {
         sessions: { sessionsFor: () => [] },
         conversations: { artifacts: () => [] },
       },
-      settings: () => ({}) as never,
+      settings: () => ({ sessions: { artifactsFolder: '' } }) as never,
       harnessRoots: async () => [],
       volantFolder: join(dir, 'volant'),
       artifactAt: () => null,
@@ -61,5 +61,13 @@ describe("the page's local files", () => {
 
     expect((await open(scope(2), other, false))?.real).toBe(await realpath(other));
     expect(await open(scope(2), own, false)).toBeNull();
+
+    // Any work item's file in the shared artifact folder opens on this computer alone.
+    const shared = join(deps.volantFolder, 'artifacts', 'w2', 'note.md');
+
+    mkdirSync(join(shared, '..'), { recursive: true });
+    writeFileSync(shared, 'note');
+    expect((await open(scope(1), shared, false))?.real).toBe(await realpath(shared));
+    expect(await open(scope(1), shared, true)).toBeNull();
   });
 });

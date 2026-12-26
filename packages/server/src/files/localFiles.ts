@@ -6,8 +6,9 @@ import { basename, dirname, isAbsolute, join, parse, resolve, sep } from 'node:p
 import { looksBinary, rawMime } from '../changes/changes.js';
 import { readLimited } from './byteLimit.js';
 import type { LocalFileView } from '@volant/shared/routes/fileRoutes';
+import { defaultArtifactsFolder } from '@volant/core/folders/paths';
 import { openFile } from './openFile.js';
-import { realPath, sameReal, under } from './realPath.js';
+import { inVolantFolder, realPath, sameReal, under } from './realPath.js';
 
 /** The most bytes of a text, code or Markdown file the page is sent. */
 export const LOCAL_TEXT_MAX_BYTES = 4 * 1024 * 1024;
@@ -35,7 +36,7 @@ export interface LocalRoots {
    * Nothing else in the upload folder is read, whatever other root holds it. Outside Windows, `owner` is the user ID both folders must belong to.
    */
   uploads?: { root: string; folder: string; names: RegExp; owner?: number };
-  /** Folders nothing is read from, through `files` or any root, such as the Volant Code folder, which holds the server's keys and sign-ins. */
+  /** Volant Code folders, which hold the server's keys and sign-ins: nothing but their artifacts is read from one, through `files` or any root. */
   never?: string[];
   /** Whether a folder's entries may be listed; false for a paired device. */
   listFolders?: boolean;
@@ -163,7 +164,7 @@ async function singleFile(roots: LocalRoots, real: string): Promise<boolean> {
     const top = await realPath(folder);
 
     // A folder that cannot be resolved may still hold the file under another spelling, so it refuses.
-    if (top === null || under(top, real)) {
+    if (top === null || inVolantFolder(top, real)) {
       return false;
     }
   }
@@ -209,11 +210,11 @@ export async function allowedPath(roots: LocalRoots, target: string): Promise<st
     return null;
   }
 
-  // Nothing in a never folder, such as the Volant Code folder a session's home folder holds, through any root.
+  // Nothing in a never folder, which a session's home folder may hold, through any root, but its artifacts.
   for (const folder of roots.never ?? []) {
     const top = await realPath(folder);
 
-    if (top !== null && under(top, real)) {
+    if (top !== null && inVolantFolder(top, real)) {
       return null;
     }
   }
@@ -238,6 +239,23 @@ export async function allowedPath(roots: LocalRoots, target: string): Promise<st
   }
 
   return null;
+}
+
+/**
+ * Every work item's artifact folder, the `w<ID>` folders in the default folder or in the absolute one the operator set (`set`), and nothing else
+ * there; none for a relative one, which each session's own folder holds. A link in place of the default folder, or of a `w<ID>`, is none.
+ */
+export async function artifactRoots(set: string, volantFolder: string): Promise<string[]> {
+  const folder = set.trim();
+  const parent = folder || defaultArtifactsFolder(volantFolder);
+
+  if (!isAbsolute(parent) || (folder === '' && (await lstat(parent).catch(() => null))?.isDirectory() !== true)) {
+    return [];
+  }
+
+  const entries = await readdir(parent, { withFileTypes: true }).catch(() => []);
+
+  return entries.filter((entry) => entry.isDirectory() && /^w\d+$/.test(entry.name)).map((entry) => join(parent, entry.name));
 }
 
 const slashed = (path: string): string => path.split(sep).join('/');

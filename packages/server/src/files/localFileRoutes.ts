@@ -10,7 +10,7 @@ import type { Settings } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
 import { readInScope, scopeChanged } from '../access/pageScopes.js';
 import type { ScopeRefusal, WorkItemScope } from '../access/pageScopes.js';
-import { LOCAL_FILES_PAIRED_ONLY, localRoots, mainCheckout, openPageFile, rawMime } from './localFiles.js';
+import { LOCAL_FILES_PAIRED_ONLY, artifactRoots, localRoots, mainCheckout, openPageFile, rawMime } from './localFiles.js';
 import type { LocalOpened } from './localFiles.js';
 
 /**
@@ -24,7 +24,7 @@ export interface PageLocalFilesDeps {
   settings(): Settings;
   /** The folders a session's harness keeps its files in, such as its scratchpad. */
   harnessRoots(session: Session): Promise<readonly string[]>;
-  /** The Volant Code folder, which no link reaches. */
+  /** The Volant Code folder, where a link reaches only artifacts. */
   volantFolder: string;
   /** The artifact the page's work item has at a real path, which opens as that artifact's tab; null for none. */
   artifactAt(scope: WorkItemScope, real: string): string | null;
@@ -37,7 +37,7 @@ export interface PageLocalFilesDeps {
 
 /**
  * Opens what a link in the page's selected conversation names, inside the conversation's folders: its own, each of its work item's sessions'
- * working folder and scratchpad, and its ticket's worktree and repository root; for a paired device, only the current
+ * working folder and scratchpad, every work item's artifact folder, and its ticket's worktree and repository root; for a paired device, only the current
  * session's working folder and those checkouts. A file that is one of the work item's artifacts opens as that artifact, an external
  * artifact's file, such as an approval's draft, opens wherever it is, and so does a file a page attached in the work item (`uploads`), on any
  * device.
@@ -53,7 +53,10 @@ export function pageLocalFiles({ store, settings, harnessRoots, volantFolder, ar
     // Each by its kept real path, so one a link has since replaced, or a folder of which, leads elsewhere and is no artifact (`singleFile`).
     const files = store.conversations.artifacts(scope.workItemId).map((entry) => entry.path);
 
-    return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, harnessRoots), files, never: [volantFolder], ...(uploads === undefined ? {} : { uploads: { ...uploads, folder: uploads.folder(scope.workItemId) } }) }, target, (real) => artifactAt(scope, real));
+    const roots = localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, harnessRoots);
+    const folders = paired ? roots.folders : [...roots.folders, ...(await artifactRoots(settings().sessions.artifactsFolder, volantFolder))];
+
+    return openPageFile({ ...roots, folders, files, never: [volantFolder], ...(uploads === undefined ? {} : { uploads: { ...uploads, folder: uploads.folder(scope.workItemId) } }) }, target, (real) => artifactAt(scope, real));
   };
 }
 

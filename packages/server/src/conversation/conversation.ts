@@ -47,7 +47,7 @@ import { LOCAL_RAW_MAX_BYTES, localTarget } from '../files/localFiles.js';
 import { closeSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import { openFileSync } from '../files/openFile.js';
-import { realPathSync, under } from '../files/realPath.js';
+import { inVolantFolder, realPathSync } from '../files/realPath.js';
 import { EARLIER_SESSION, NOT_IN_SESSION } from '../access/pageScopes.js';
 import type { ChildResults } from './childResults.js';
 import type { PageScope, PageScopes, SessionScope, WorkItemScope } from '../access/pageScopes.js';
@@ -360,7 +360,7 @@ export interface ConversationServiceDeps {
   listChanged?(): void;
   /** A session as its harness shows it: its short ID, whether it takes messages, and why not. */
   harnessView(session: Session): HarnessSessionView;
-  /** The Volant Code folder, whose files an artifact tag never makes artifacts, since it holds the server's keys and sign-ins. */
+  /** The Volant Code folder, where an artifact tag makes only the files in its artifact folder artifacts, since it holds the server's keys and sign-ins. */
   volantFolder?: string;
   /** Hears each file an artifact tag named, by real path, with its session's folder, so Explore learns its ignored folder (`learnExplorerFolder`). */
   artifactTagged?(cwd: string, real: string): void;
@@ -1213,7 +1213,7 @@ export class ConversationService {
 
   /**
    * An artifact's file, or a file an artifact uses, of the page's selected work item, by its name `@<id>/<rest>`, while the artifact is listed:
-   * by real path under its file's folder (`artifactFile`), never in a `.git` folder or the Volant Code folder; a file it uses at most
+   * by real path under its file's folder (`artifactFile`), never in a `.git` folder or the Volant Code folder but for its artifacts; a file it uses at most
    * `LOCAL_RAW_MAX_BYTES`. It is opened here and checked to
    * be the file found, so a file swapped for a link after the check is not served; the caller streams from `fd` and the stream closes it.
    */
@@ -1222,7 +1222,7 @@ export class ConversationService {
     const entry = named === null ? null : (this.#artifacts.get(scope.workItemId)?.entry(Number(named[1])) ?? null);
     const real = entry === null ? null : artifactFile(entry, named![2]!);
 
-    if (real === null || 'why' in taggedFile(real, null, [{ dir: this.deps.volantFolder, why: 'Volant Code folder' }])) {
+    if (real === null || 'why' in taggedFile(real, null, this.deps.volantFolder)) {
       return null;
     }
 
@@ -1252,7 +1252,7 @@ export class ConversationService {
   /**
    * Announces the files a reply's artifact tags name as artifacts of its session's work item, at the reply's time, so a reply read again moves
    * nothing: by real path, a relative path against the session's folder, only an existing file outside any `.git` folder and the Volant Code
-   * folder. A tag that names anything else is logged and dropped.
+   * folder, or in its artifact folder. A tag that names anything else is logged and dropped.
    */
   #tagged(sessionId: string, replyId: string, tags: ArtifactTag[]): void {
     const session = this.deps.sessions.session(sessionId);
@@ -1263,11 +1263,10 @@ export class ConversationService {
 
     const workItemId = session.workItemId;
     const at = this.deps.conversations.reply(replyId)?.at ?? this.deps.now();
-    const refused = [{ dir: this.deps.volantFolder, why: 'in the Volant Code folder' }];
     let changed = false;
 
     for (const tag of tags) {
-      const named = taggedFile(tag.path, session.cwd || null, refused);
+      const named = taggedFile(tag.path, session.cwd || null, this.deps.volantFolder);
       // The artifact route serves a file only by a name of `ARTIFACT_SEGMENT`s, so a dotfile is no artifact.
       const found = 'why' in named || ARTIFACT_SEGMENT.test(basename(named.real)) ? named : { why: 'its file name cannot name an artifact' };
 
@@ -1311,7 +1310,7 @@ export class ConversationService {
    * now, keeping the title and kind an earlier announcement gave it; or why it is none.
    */
   artifactNamed(workItemId: number, cwd: string | null, path: string): { name: string } | { why: string } {
-    const found = taggedFile(path, cwd || null, [{ dir: this.deps.volantFolder, why: 'in the Volant Code folder' }]);
+    const found = taggedFile(path, cwd || null, this.deps.volantFolder);
 
     if ('why' in found) {
       return found;
@@ -2680,8 +2679,8 @@ function sessionEntry(session: Session, title: string, shown: HarnessSessionView
   return { sessionId: session.id, title, state: view.state, startedAt: session.startedAt, harness: session.harness, ...(session.parentId == null ? {} : { parentId: session.parentId }) };
 }
 
-/** The real path of the file an artifact tag names, or why it is no artifact: none, not a file, in a `.git` folder, or in one of `refused`. */
-export function taggedFile(path: string, cwd: string | null, refused: ReadonlyArray<{ dir: string | undefined; why: string }>): { real: string } | { why: string } {
+/** The real path of the file an artifact tag names, or why it is no artifact: none, not a file, in a `.git` folder, or in the Volant Code folder but for its artifacts. */
+export function taggedFile(path: string, cwd: string | null, volantFolder: string | undefined): { real: string } | { why: string } {
   const wanted = localTarget(path, cwd);
 
   if (wanted === null) {
@@ -2709,14 +2708,8 @@ export function taggedFile(path: string, cwd: string | null, refused: ReadonlyAr
     return { why: 'in a .git folder' };
   }
 
-  for (const { dir, why } of refused) {
-    // A folder that does not exist holds nothing.
-    const top = dir === undefined ? null : realPathSync(dir);
+  // A folder that does not exist holds nothing.
+  const top = volantFolder === undefined ? null : realPathSync(volantFolder);
 
-    if (top !== null && under(top, real)) {
-      return { why };
-    }
-  }
-
-  return { real };
+  return top !== null && inVolantFolder(top, real) ? { why: 'in the Volant Code folder' } : { real };
 }
