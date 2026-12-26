@@ -3,7 +3,7 @@
 // page reads from its screen. Its `interactions` slice holds what the page draws of them; only this module writes it.
 import { SEND_CHANGED } from './dictation.js';
 import type { CardDraft as SharedDraft, LedgerCard, QuestionsView } from '@volant/shared/routes/questionRoutes';
-import type { ScreenPrompt } from '@volant/shared/routes/sessionRoutes';
+import type { ScreenPrompt, WaitingSession } from '@volant/shared/routes/sessionRoutes';
 import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
 import { PROMPT } from '@volant/shared/routes/sessionRoutes';
@@ -26,6 +26,10 @@ import type { SessionSlice } from './sessionSlice.js';
 import { pageQuestions } from './pageQuestions.js';
 import { arrived, sentMessage } from './sentMessage.js';
 import { soon } from '../shell/soon.js';
+
+/** A session's prompts as this conversation shows them. */
+type AskedBy = Pick<WaitingSession, 'id' | 'launch' | 'permissions' | 'requests'>;
+const NO_WAITING: readonly WaitingSession[] = [];
 
 /** How long typing in a card's Comment field pauses before the server hears it. */
 export const COMMENT_SETTLE_MS = 400;
@@ -433,15 +437,30 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       setDraft(key, single && draft.picks[slug]?.letters.includes(letter) === true ? moveStep(card, draft, 'next') : draft);
     }
   };
+  /** A session with prompts this conversation shows: its own, or with `sessionId` a waiting session's beside it; null once it has none here. */
+  const askedBy = (sessionId?: string): AskedBy | null => {
+    const current = session.session();
+
+    if (current === null) return null;
+    if (sessionId !== undefined) return current.waitingSessions?.find((one) => one.id === sessionId) ?? null;
+
+    return { id: current.id, launch: current.launch, permissions: current.permissions ?? [], requests: current.interactions.filter((one) => one.shape === 'request') };
+  };
+  /** Every session whose prompts this conversation shows, its own first. */
+  const asking = (): AskedBy[] => {
+    const own = askedBy();
+
+    return own === null ? [] : [own, ...(session.session()?.waitingSessions ?? [])];
+  };
   /**
    * Answers a request: a permission with its decision, with the operator's reason when the decision takes one and the field holds some; questions with
-   * every answer given. The server checks it is still pending.
+   * every answer given. The server checks it is still pending. `sessionId` names a waiting session beside the one shown (`waitingSessions`).
    */
-  const answerRequest = async (requestId: string, decision: string | null): Promise<void> => {
-    const current = session.session();
-    const request = current?.interactions.find((one) => one.shape === 'request' && one.id === requestId);
+  const answerRequest = async (requestId: string, decision: string | null, sessionId?: string): Promise<void> => {
+    const current = askedBy(sessionId);
+    const request = current?.requests.find((one) => one.id === requestId);
 
-    if (request?.shape !== 'request' || current == null) {
+    if (request === undefined || current === null) {
       return;
     }
 
@@ -476,17 +495,17 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
    * Answers a permission card of the session shown with one of its decisions, with the card's reason when the decision takes one and the field
    * holds some; the server checks it is still the request the card shows, and says why not.
    */
-  const answerPermission = async (requestId: string, decision: string): Promise<string | null> => {
-    const current = session.session();
-    const card = current?.permissions?.find((one) => one.id === requestId);
+  const answerPermission = async (requestId: string, decision: string, sessionId?: string): Promise<string | null> => {
+    const current = askedBy(sessionId);
+    const card = current?.permissions.find((one) => one.id === requestId);
     const chosen = card?.decisions.find((one) => one.id === decision);
 
-    if (current == null || chosen === undefined) {
+    if (current === null || chosen === undefined) {
       return 'This prompt has changed; answer the card again.';
     }
 
     const target = cardTarget()!;
-    const typed = chosen.reason === undefined ? '' : (slice.get().requestValues.get(slotOf(target.owner, `${requestId}:reason`))?.trim() ?? '');
+    const typed = chosen.reason === undefined ? '' : (slice.get().requestValues.get(slotOf(keyOf(current.id), `${requestId}:reason`))?.trim() ?? '');
     const op = newOp();
     const reply = await callRetrying(PERMISSION_ANSWER, () => ({ scopeGen: scopeGenOf(target), opId: op, sessionId: current.id, launch: current.launch, requestId, decision, ...(typed === '' ? {} : { reason: typed }) }), SEND_RETRY_MS);
 
@@ -611,30 +630,37 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     clearTimeout(commentTimers.get(slot)?.timer);
     commentTimers.set(slot, { target, key, timer: setTimeout(() => setDraft(key, shownCard(slot).local ?? draft, true, target), COMMENT_SETTLE_MS) });
   };
-  /** Drops what was typed for the shown session's requests and permission cards that ended, so a secret answer goes with its request. */
+  /** The sessions beside the shown one whose prompts it had, by owner, so what was typed for one that waits no more goes too. */
+  let beside: { owner: string | null; owners: string[] } = { owner: null, owners: [] };
+  /** Drops what was typed for the shown sessions' requests and permission cards that ended, so a secret answer goes with its request. */
   const dropEnded = (): void => {
-    const current = session.session();
+    const own = shownOwner();
+    const before = beside.owner === own ? beside.owners : [];
+    const shown = asking();
+
+    beside = { owner: own, owners: shown.slice(1).map((one) => keyOf(one.id)) };
+
     const all = slice.get().requestValues;
 
-    if (current === null || all.size === 0) {
+    if (own === null || all.size === 0) {
       return;
     }
 
-    const prefix = slotOf(keyOf(current.id), '');
-    const open = [...current.interactions.flatMap((one) => (one.shape === 'request' ? [one.id] : [])), ...(current.permissions ?? []).map((one) => one.id)].map((id) => `${prefix}${id}:`);
-    const kept = new Map([...all].filter(([slot]) => !slot.startsWith(prefix) || open.some((field) => slot.startsWith(field))));
+    const prefixes = [...new Set([own, ...before, ...beside.owners])].map((owner) => slotOf(owner, ''));
+    const open = shown.flatMap((one) => [...one.requests, ...one.permissions].map((each) => `${slotOf(keyOf(one.id), each.id)}:`));
+    const kept = new Map([...all].filter(([slot]) => !prefixes.some((prefix) => slot.startsWith(prefix)) || open.some((field) => slot.startsWith(field))));
 
     if (kept.size !== all.size) {
       write({ ...slice.get(), requestValues: kept });
     }
   };
-  /** The owner shown last and its secret questions' fields, whose answers are dropped once the page shows another session. */
+  /** The owner shown last and the slots of the secret questions it showed, whose answers are dropped once the page shows another session. */
   let left: { owner: string | null; secret: string[] } = { owner: null, secret: [] };
   const leaveSecrets = (): void => {
     const owner = shownOwner();
 
     if (owner !== left.owner && left.owner !== null && left.secret.length > 0) {
-      const gone = new Set(left.secret.map((field) => slotOf(left.owner!, field)));
+      const gone = new Set(left.secret);
       const all = slice.get().requestValues;
 
       if ([...gone].some((slot) => all.has(slot))) {
@@ -642,11 +668,12 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       }
     }
 
-    const secret = (session.session()?.interactions ?? []).flatMap((one) => (one.shape === 'request' ? one.questions.filter((question) => question.secret === true).map((question) => `${one.id}:${question.id}`) : []));
+    const secret = asking().flatMap((one) => one.requests.flatMap((request) => request.questions.filter((question) => question.secret === true).map((question) => slotOf(keyOf(one.id), `${request.id}:${question.id}`))));
 
     left = { owner, secret };
   };
   let flushing: Promise<unknown> | null = null;
+  let besideMemo: { waiting: readonly WaitingSession[]; valuesFrom: ReadonlyMap<string, string>; values: ReadonlyMap<string, ReadonlyMap<string, string>> } | null = null;
   let shownMemo: { owner: string | null; cardsFrom: ReadonlyMap<string, CardDraft>; valuesFrom: ReadonlyMap<string, string>; cards: ReadonlyMap<string, CardDraft>; requestValues: ReadonlyMap<string, string> } | null = null;
 
   // The server's drafts hold what this page changed once they carry the draft it sent last; the prompt is read again for each session shown.
@@ -694,6 +721,17 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       }
 
       return shownMemo;
+    },
+    /** The fields of the waiting sessions the session shown has beside it, by session ID; the same map while they stay. */
+    besides: (): ReadonlyMap<string, ReadonlyMap<string, string>> => {
+      const waiting = session.session()?.waitingSessions ?? NO_WAITING;
+      const { requestValues } = slice.get();
+
+      if (besideMemo === null || besideMemo.waiting !== waiting || besideMemo.valuesFrom !== requestValues) {
+        besideMemo = { waiting, valuesFrom: requestValues, values: new Map(waiting.map((one) => [one.id, ownedBy(requestValues, keyOf(one.id))])) };
+      }
+
+      return besideMemo.values;
     },
     /** Runs `listener` after each change the page has to draw; a change it already shows, as a comment typed, runs none. */
     subscribe: (listener: (next: Asked, before: Asked) => void): (() => void) => slice.subscribe((next, before) => quiet || listener(next, before)),
@@ -784,8 +822,8 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     },
     pressPromptKey,
     /** A request's option chosen, drawn at once, or its field typed in, which the field already shows. */
-    requestValue: (field: string, value: string, redraw: boolean): void => {
-      const owner = shownOwner();
+    requestValue: (field: string, value: string, redraw: boolean, sessionId?: string): void => {
+      const owner = sessionId === undefined ? shownOwner() : keyOf(sessionId);
 
       if (owner !== null) {
         const requestValues = new Map(slice.get().requestValues);

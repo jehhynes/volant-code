@@ -45,7 +45,7 @@ export interface TimelineOwners {
   readonly connection: Pick<ConnectionSlice, 'connected' | 'key'>;
   readonly settings: Pick<WebSettingsSlice, 'get'>;
   readonly list: Pick<ListSlice, 'shownHeader'>;
-  readonly asked: Pick<Interactions, 'get' | 'owner' | 'shown' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest' | 'answerPermission' | 'answerServerRequest'>;
+  readonly asked: Pick<Interactions, 'get' | 'owner' | 'shown' | 'cards' | 'pressPromptKey' | 'besides' | 'requestValue' | 'answerRequest' | 'answerPermission' | 'answerServerRequest'>;
   /** The session's Console tab: whether it shows, and choosing it. */
   readonly console: { shows(): boolean; open(): void };
   readonly composer: Pick<ComposerFeature, 'giveBack' | 'keyOf' | 'pending'> & Partial<Pick<ComposerFeature, 'modelLabel'>> & { readonly drafts: Pick<ComposerFeature['drafts'], 'drafting'>; readonly start?: Pick<ComposerFeature['start'], 'summary'> };
@@ -136,9 +136,9 @@ export function timelineView(
     earlier: () => earlier.read(),
     toolCalls: (chapterId, before) => calls.read(chapterId, before),
     promptKey: (key) => asked.pressPromptKey(key),
-    requestValue: (field, value, redraw) => asked.requestValue(field, value, redraw),
-    answerRequest: (requestId, decision) => asked.answerRequest(requestId, decision),
-    answerPermission: (requestId, decision) => asked.answerPermission(requestId, decision),
+    requestValue: (field, value, redraw, sessionId) => asked.requestValue(field, value, redraw, sessionId),
+    answerRequest: (requestId, decision, sessionId) => asked.answerRequest(requestId, decision, sessionId),
+    answerPermission: (requestId, decision, sessionId) => asked.answerPermission(requestId, decision, sessionId),
     answerServerRequest: (requestId, decision) => asked.answerServerRequest(requestId, decision),
     get openConsole() {
       return consoleTab.shows() ? () => consoleTab.open() : null;
@@ -272,6 +272,7 @@ export function timelineView(
       owner: asked.owner(),
       cards: owned.cards,
       requestValues: owned.requestValues,
+      besideValues: asked.besides(),
       dictation: dictation.view(),
       open: folds.get(),
       place: placeOf(shown.scope),

@@ -3,7 +3,7 @@
  * answers, a Deny's reason, the agent's own deadline, and the Console for what the card leaves out. Allow always saves a rule for later prompts,
  * so it takes two presses: the first arms it, the second sends it; any change of the card, or a press elsewhere, disarms it.
  */
-import type { VNode } from 'preact';
+import type { ComponentChildren, VNode } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PermissionCard, PermissionDecision } from '@volant/shared/conversation/permission';
 import type { ServerRequest } from '@volant/shared/routes/sessionRoutes';
@@ -59,9 +59,9 @@ function Countdown({ expires, now }: { expires: number; now: () => number }): VN
 const ORDER: Record<PermissionDecision['kind'], number> = { 'allow-once': 0, 'allow-always': 1, deny: 2 };
 
 /**
- * `title` replaces the line naming who asks, for a card Volant Code itself asks.
+ * `title` replaces the line naming who asks, for a card Volant Code itself asks or another session's.
  */
-export function PermissionCardView({ card, who, values, actions, now, title }: { card: PermissionCard; who: string; values: ReadonlyMap<string, string>; actions: PermissionCardActions; now: () => number; title?: string }): VNode {
+export function PermissionCardView({ card, who, values, actions, now, title }: { card: PermissionCard; who: string; values: ReadonlyMap<string, string>; actions: PermissionCardActions; now: () => number; title?: ComponentChildren }): VNode {
   const shape = JSON.stringify(card);
   // The decision armed, with the card as it was then, so a card that changed since never takes the second press as a confirmation.
   const [armedAt, setArmed] = useState<{ id: string; shape: string } | null>(null);

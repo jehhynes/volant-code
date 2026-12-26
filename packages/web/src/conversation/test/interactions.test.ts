@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
+import type { PermissionCard } from '@volant/shared/conversation/permission';
 import { PROMPT } from '@volant/shared/routes/sessionRoutes';
-import { PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
+import type { NativeRequest, WaitingSession } from '@volant/shared/routes/sessionRoutes';
+import { ANSWER, PERMISSION_ANSWER, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
 import { Store } from '../../shell/store.js';
 import { COMMENT_SETTLE_MS, interactions } from '../interactions.js';
 import type { InteractionServer } from '../interactions.js';
@@ -255,5 +257,58 @@ describe('the interactions slice (interactions.ts)', () => {
     answers[1]!();
     await tick();
     expect(feature.get().prompt?.sending).toBe(false);
+  });
+
+  describe('prompts of sessions waiting beside the one shown', () => {
+    const card = (id: string): PermissionCard => ({ id, tool: 'Bash', summary: 'npm test', detail: null, asker: { kind: 'main' }, why: null, since: 0, expires: null, decisions: [{ id: 'no', kind: 'deny', label: 'Deny', reason: { placeholder: 'Why' } }], more: false, notNow: null });
+    const form: NativeRequest = { shape: 'request', id: 'f1', title: 'Codex asks', kind: 'question', questions: [{ id: 'q', question: 'Key?', options: [], secret: true }], decisions: [] };
+    const waiting = (id: string, patch: Partial<WaitingSession> = {}): WaitingSession => ({ id, name: id, launch: `launch-${id}`, permissions: [], requests: [], ...patch });
+
+    function beside(...sessions: WaitingSession[]) {
+      const page = new AbortController();
+      const shown = sessionSlice(new Store());
+      const calls: Array<{ route: unknown; input: Record<string, unknown> }> = [];
+      const server: InteractionServer = {
+        callRoute: (async (route: unknown, input: Record<string, unknown>) => (calls.push({ route, input }), { value: { answered: true } })) as InteractionServer['callRoute'],
+        callRetrying: (async (route: unknown, input: () => Record<string, unknown>) => (calls.push({ route, input: input() }), { value: { answered: true } })) as unknown as InteractionServer['callRetrying'],
+        newOp: () => 'op',
+      };
+      const show = (id: string, waitingSessions: WaitingSession[]) => shown.apply({ type: 'hello', key: 'k', groups: [], scope: { ...scope, sessionId: id }, sessions: [session({ id, ...(waitingSessions.length === 0 ? {} : { waitingSessions }) })], items: [], questions: null, more: false, state: null, artifacts: [] });
+
+      pages.push(page);
+      const feature = interactions(new Store(), server, page.signal, shown, { connected: () => true }, { takeUnsent: () => undefined });
+
+      show('s', sessions);
+      return { feature, calls, show };
+    }
+
+    it("answers each session's card under its own ID and launch, with the words typed in its own field", async () => {
+      // Two children whose harnesses give their requests the same ID.
+      const { feature, calls } = beside(waiting('c1', { permissions: [card('r')] }), waiting('c2', { permissions: [card('r')] }));
+
+      feature.requestValue('r:reason', 'Use pnpm.', false, 'c1');
+      feature.requestValue('r:reason', 'Not now.', false, 'c2');
+      expect([...feature.besides()].map(([id, values]) => [id, values.get('r:reason')])).toEqual([['c1', 'Use pnpm.'], ['c2', 'Not now.']]);
+      expect(await feature.answerPermission('r', 'no', 'c2')).toBeNull();
+      expect(calls).toEqual([{ route: PERMISSION_ANSWER, input: expect.objectContaining({ sessionId: 'c2', launch: 'launch-c2', requestId: 'r', decision: 'no', reason: 'Not now.' }) }]);
+      // The session shown has no such card itself.
+      expect(await feature.answerPermission('r', 'no')).toBe('This prompt has changed; answer the card again.');
+    });
+
+    it("answers a session's question form, and drops what was typed once the form ends or the page leaves a secret one", async () => {
+      const { feature, calls, show } = beside(waiting('c1', { requests: [form] }));
+      const typed = () => feature.besides().get('c1')?.get('f1:q');
+
+      feature.requestValue('f1:q', 'hunter2', false, 'c1');
+      await feature.answerRequest('f1', null, 'c1');
+      expect(calls).toEqual([{ route: ANSWER, input: expect.objectContaining({ sessionId: 'c1', requestId: 'f1', answer: { q: 'hunter2' } }) }]);
+      show('s', []);
+      show('s', [waiting('c1', { requests: [form] })]);
+      expect(typed()).toBeUndefined();
+      feature.requestValue('f1:q', 'hunter2', false, 'c1');
+      show('other', []);
+      show('s', [waiting('c1', { requests: [form] })]);
+      expect(typed()).toBeUndefined();
+    });
   });
 });

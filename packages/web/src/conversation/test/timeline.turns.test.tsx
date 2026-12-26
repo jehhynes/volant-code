@@ -313,7 +313,7 @@ describe('Focus mode and the folds the operator toggled', () => {
       connection: { connected: () => true, key: () => pageKey('k') },
       settings,
       list: { shownHeader: () => null },
-      asked: { get: () => ({ cards: new Map(), requestValues: new Map(), prompt: null }), owner: () => null, shown: () => ({ cards: new Map(), requestValues: new Map(), prompt: null }), cards: { pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), dictated: vi.fn(), key: vi.fn() }, pressPromptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn(), answerPermission: vi.fn(async () => null), answerServerRequest: vi.fn(async () => null) },
+      asked: { get: () => ({ cards: new Map(), requestValues: new Map(), prompt: null }), owner: () => null, besides: () => new Map(), shown: () => ({ cards: new Map(), requestValues: new Map(), prompt: null }), cards: { pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismiss: vi.fn(), comment: vi.fn(), dictated: vi.fn(), key: vi.fn() }, pressPromptKey: vi.fn(), requestValue: vi.fn(), answerRequest: vi.fn(), answerPermission: vi.fn(async () => null), answerServerRequest: vi.fn(async () => null) },
       console: { shows: () => false, open: vi.fn() },
       composer: { giveBack: vi.fn(), keyOf: String, pending: () => [], drafts: { drafting: () => false } },
       cards: { goto: vi.fn(), gotoMessage: vi.fn() },

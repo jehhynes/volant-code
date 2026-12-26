@@ -8,7 +8,7 @@ import { LaunchStage } from '../shell/launchStage.js';
 import { showWorking } from '../shell/working.js';
 import { CopyButton } from '../shell/copyButton.js';
 import { deliveryMark, HoverTime, MetaLine, StampTime, stamped, voiceMark } from './messageMeta.js';
-import { PermissionCardView, ServerRequestView } from './permissionCard.js';
+import { askerText, PermissionCardView, ServerRequestView } from './permissionCard.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
 import { replyText } from './questionDisplay.js';
 import { TOOL_CALLS_MORE } from '@volant/shared/routes/conversationRoutes';
@@ -18,7 +18,7 @@ import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import { hasTag } from '@volant/shared/conversation/questions';
 import type { CardDraft as SharedDraft, LedgerCard, LedgerQuestion, QuestionsView } from '@volant/shared/routes/questionRoutes';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
-import type { NativeRequest, SessionView, ScreenPrompt } from '@volant/shared/routes/sessionRoutes';
+import type { NativeRequest, SessionView, ScreenPrompt, WaitingSession } from '@volant/shared/routes/sessionRoutes';
 import { CARD_MIC_OFF } from './cardDictation.js';
 import type { CardDictationState } from './cardDictation.js';
 import { allClosed, CardActionsContext, QuestionCard } from './questionCard.js';
@@ -62,12 +62,15 @@ export interface TimelineActions {
   toolCalls(chapterId: string, before: number | null): Promise<ToolCallsRead | null>;
   /** Presses one key of the prompt a session waits on in its terminal. */
   promptKey(key: string): Promise<void> | void;
-  /** A request's option chosen, or its field typed in, by `<request ID>:<question ID>`. */
-  requestValue(field: string, value: string, draw: boolean): void;
+  /**
+   * A request's option chosen, or its field typed in, by `<request ID>:<question ID>`. Here and in the answers, `sessionId` names a waiting
+   * session beside the one shown (`waitingSessions`).
+   */
+  requestValue(field: string, value: string, draw: boolean, sessionId?: string): void;
   /** Answers a request: a permission with its decision, questions (null) with every answer given; resolves once the server answered. */
-  answerRequest(requestId: string, decision: string | null): Promise<void> | void;
+  answerRequest(requestId: string, decision: string | null, sessionId?: string): Promise<void> | void;
   /** Answers a permission card with one of its decisions, with its reason when it takes one; resolves once the server answered. */
-  answerPermission(requestId: string, decision: string): Promise<string | null>;
+  answerPermission(requestId: string, decision: string, sessionId?: string): Promise<string | null>;
   /** Answers a message Volant Code holds for the operator's Allow; resolves with why the server refused it, or null once it answered. */
   answerServerRequest(requestId: number, decision: 'allow' | 'deny'): Promise<string | null>;
   /** Opens the session's Console tab; null while it has none. */
@@ -792,6 +795,8 @@ export interface TimelineData {
   readonly owner: string | null;
   readonly cards: ReadonlyMap<string, CardDraft>;
   readonly requestValues: ReadonlyMap<string, string>;
+  /** The fields of the waiting sessions beside the one shown, by session ID; left out with none. */
+  readonly besideValues?: ReadonlyMap<string, ReadonlyMap<string, string>>;
   /** The cards' mic (cardDictation.ts); null where dictation is off or cannot run. */
   readonly dictation: CardDictationState | null;
   /**
@@ -1000,7 +1005,54 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
         : shownPrompt?.prompt != null && terminalPrompt !== undefined
           ? <Prompt prompt={shownPrompt.prompt} title={terminalPrompt.title} waitingFor={state.session.waitingFor} sending={shownPrompt.sending} />
           : null}
+      {(state.session.waitingSessions ?? []).map((one) => (
+        <WaitingSessionView key={`${state.owner ?? ''} ${one.id}`} waiting={one} workItemId={state.scope?.workItemId ?? null} values={state.besideValues?.get(one.id) ?? NO_VALUES} />
+      ))}
     </>
+  );
+}
+
+const NO_VALUES: ReadonlyMap<string, string> = new Map();
+
+/**
+ * Another session of the work item that waits on the operator: its prompts, answered here as the shown session's own are, each titled with its
+ * name, which opens it; with none to answer here, a line that says it waits.
+ */
+function WaitingSessionView({ waiting, workItemId, values }: { waiting: WaitingSession; workItemId: number | null; values: ReadonlyMap<string, string> }): VNode {
+  const actions = TimelineActionsContext.use();
+  const { id, name } = waiting;
+  // Its console is its own conversation's, which Open shows.
+  const own: TimelineActions = {
+    ...actions,
+    openConsole: null,
+    requestValue: (field, value, draw) => actions.requestValue(field, value, draw, id),
+    answerRequest: (requestId, decision) => actions.answerRequest(requestId, decision, id),
+    answerPermission: (requestId, decision) => actions.answerPermission(requestId, decision, id),
+  };
+
+  const opener = (
+    <button type="button" class="waiting-session-name" data-action="open-waiting-session" data-tip={`Open ${name}`} onClick={() => workItemId !== null && actions.openSession(workItemId, id)}>
+      {name}
+    </button>
+  );
+
+  return (
+    <section class="waiting-session" data-session={id} aria-label={`${name} waits on you`}>
+      {waiting.permissions.length + waiting.requests.length > 0 ? null : (
+        <p class="waiting-session-line">
+          <span class="codicon codicon-question" aria-hidden="true"></span>
+          <span>{opener} waits on you</span>
+        </p>
+      )}
+      <TimelineActionsContext.Provider value={own}>
+        {waiting.permissions.map((card) => (
+          <PermissionCardView key={card.id} card={card} who={name} title={<>{opener}{askerText(card, '')}</>} values={values} actions={own} now={() => Date.now()} />
+        ))}
+        {waiting.requests.map((request) => (
+          <Request key={request.id} request={request} values={values} from={opener} />
+        ))}
+      </TimelineActionsContext.Provider>
+    </section>
   );
 }
 
@@ -1136,7 +1188,8 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
  * harness takes one, a field whose text goes with one of them, such as a Deny's reason; or questions
  * with their options and a field for a typed answer, a secret one hidden; one the page cannot answer says to answer it in the terminal.
  */
-function Request({ request, values }: { request: NativeRequest; values: ReadonlyMap<string, string> }): VNode {
+/** `from`: the waiting session it is of, where the conversation shown is another's. */
+function Request({ request, values, from }: { request: NativeRequest; values: ReadonlyMap<string, string>; from?: VNode }): VNode {
   const actions = TimelineActionsContext.use();
   // From a press of a decision, or of Submit (null), until the server answers: the request takes no other press meanwhile.
   const [sending, setSending] = useState(false);
@@ -1147,7 +1200,7 @@ function Request({ request, values }: { request: NativeRequest; values: Readonly
     });
   const head = (
     <div class="request-title">
-      <span class={`codicon codicon-${request.kind === 'permission' ? 'shield' : 'question'}`} aria-hidden="true"></span> {request.title}
+      <span class={`codicon codicon-${request.kind === 'permission' ? 'shield' : 'question'}`} aria-hidden="true"></span> <span>{from === undefined ? null : <>{from}: </>}{request.title}</span>
     </div>
   );
   const key = `request-${request.id}`;

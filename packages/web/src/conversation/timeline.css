@@ -5,7 +5,7 @@
    at its left edge. It reaches into the scroller's padding by equal negative margins, so its margin box stays the scroller's content box and the
    conversation never pans sideways. Where the composer is as wide as the screen, the column stops at the scroller's gutters, text keeps
    the scroller's padding (--vc-text-pad) and cards reach across it. */
-.timeline, .still-open, .request, .pane-box > p.notice { --vc-column: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad)); --vc-text-pad: max(0px, var(--vc-scroll-pad) - var(--vc-composer-pad)); box-sizing: border-box; width: var(--vc-column); max-width: none; margin-left: calc((100% - var(--vc-column)) / 2); margin-right: calc((100% - var(--vc-column)) / 2); }
+.timeline, .still-open, .request, .waiting-session-line, .pane-box > p.notice { --vc-column: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad)); --vc-text-pad: max(0px, var(--vc-scroll-pad) - var(--vc-composer-pad)); box-sizing: border-box; width: var(--vc-column); max-width: none; margin-left: calc((100% - var(--vc-column)) / 2); margin-right: calc((100% - var(--vc-column)) / 2); }
 .timeline, .still-open, .pane-box > p.notice { padding: 0 var(--vc-text-pad); }
 /* What is drawn keeps its place while a turn runs: an item's room depends on itself and what stands above it, never on its state or what comes
    later (timelineLayout.int.test.ts streams a conversation to check it).
@@ -294,6 +294,13 @@
 @container conversation (max-width: 600px) {
   .scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline) { --vc-scroll-pad: calc(var(--vc-space) * 2); padding-left: var(--vc-scroll-pad); padding-right: var(--vc-scroll-pad); }
   .message .bubble { max-width: calc(100% - 24px); }
+}
+/* Another session of the work item that waits on the operator: its name, which opens it, in its cards' titles or in a line of its own. */
+.waiting-session-line { display: flex; align-items: center; gap: var(--vc-gap-inline); margin-top: var(--vc-gap-stack); margin-bottom: 0; font-weight: var(--vc-weight-medium);
+  & .codicon { flex: none; color: var(--vc-warning); }
+}
+.waiting-session-name { min-height: var(--vc-target, auto); margin-block: calc((1lh - var(--vc-target, 1lh)) / 2); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer;
+  @media (hover: hover) { &:hover { text-decoration: underline; } }
 }
 /* A prompt a session waits on in its terminal: the screen's lines as the terminal draws them, then a button per option. */
 .prompt-screen { margin: calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5); max-height: 40vh; overflow: auto; border-radius: var(--vc-radius-control); background: var(--vc-terminal-background); color: var(--vc-terminal-foreground); font-family: var(--vc-code-font, monospace); font-size: calc(var(--vc-font-size) * 12 / 13); line-height: 1.35; white-space: pre; }

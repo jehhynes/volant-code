@@ -25,6 +25,8 @@ A permission card says what the agent wants to do and why.
 
 A message you send meanwhile waits until you have answered.
 
+When a session that another session started needs you, its card shows in the main session's conversation too, titled with its name. Answer it there, or press the name to open that session.
+
 ## Decide how often an agent asks
 
 The permission mode sets what a session may do without asking:
