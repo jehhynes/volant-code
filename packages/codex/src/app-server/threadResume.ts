@@ -3,6 +3,7 @@ import { CANNOT_RESUME, NOT_LATEST } from '@volant/domain/harnesses/harness';
 import type { HarnessEvent, SessionRunner, SessionLanesPort, SessionOperation } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { isThread } from '../view.js';
+import { CodexRestarting } from './appServer.js';
 
 /** The ports resuming an ended Codex app-server session uses. */
 export interface ThreadResumePorts {
@@ -124,8 +125,9 @@ export class ThreadResume {
       if (operation.current()) {
         this.ports.log(`session ${sessionId} could not resume in the Codex daemon: ${String(error)}`, 'warn');
 
-        // A join that subscribed before it failed is left, so a retry joins with no subscriber and delivers its own credential.
-        if (written) await this.#leave(sessionId, session.nativeSessionId, 'release', session.launchId ?? null);
+        // A join that subscribed before it failed is left, so a retry joins with no subscriber and delivers its own credential. A daemon that
+        // shuts down drops it itself, and may exit before it answers.
+        if (written && !(error instanceof CodexRestarting)) await this.#leave(sessionId, session.nativeSessionId, 'release', session.launchId ?? null);
 
         return `Codex could not resume the session: ${String(error)}`;
       }

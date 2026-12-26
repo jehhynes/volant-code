@@ -7,7 +7,7 @@ import { CREDENTIAL_VARIABLE } from '@volant/domain/reports/credential';
 import { isThread, PERMISSION_PROMPT } from '../view.js';
 import { isCodexPermissionMode } from '../settings.js';
 import type { PermissionModeId } from '@volant/domain/harnesses/harness';
-import { AppServer, AppServerError, object } from './appServer.js';
+import { AppServer, AppServerError, CodexRestarting, object } from './appServer.js';
 import type { Json } from './appServer.js';
 import { codexPrompt } from '../args.js';
 import { answeredSettings, startSettings } from './threadSettings.js';
@@ -519,13 +519,13 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   }
 
   /** The thread's turns, oldest first; none for a thread Codex has not materialized yet, before its first user message. */
-  async history(threadId: string): Promise<Json[]> {
+  async history(threadId: string, check?: () => string | null): Promise<Json[]> {
     const turns: Json[] = [];
     let cursor: string | undefined;
     do {
       let page: Json;
       try {
-        page = await this.deps.appServer.request('thread/turns/list', { threadId, sortDirection: 'asc', itemsView: 'full', limit: 100, ...(cursor === undefined ? {} : { cursor }) });
+        page = await this.deps.appServer.request('thread/turns/list', { threadId, sortDirection: 'asc', itemsView: 'full', limit: 100, ...(cursor === undefined ? {} : { cursor }) }, check);
       } catch (error) {
         if (turns.length === 0 && notMaterialized(error)) return [];
         throw error;
@@ -555,14 +555,15 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     try {
       let generation: number;
       try {
-        // A thread joined on a connection since lost, as after a daemon restart, or whose rejoin did not finish, is rejoined first: a new
-        // connection's turn/start loads it without Volant Code's resume (codex.md M203). A thread that `resumeThread` left unjoined is not.
+        // A thread this connection did not start or join, as after a restart of the daemon or the server, or whose rejoin did not finish, is joined
+        // first: a new daemon refuses its turn/start as not found, or loads it without Volant Code's resume (codex.md M203, M211). A thread that
+        // `resumeThread` left unjoined is not.
         await this.deps.appServer.ready();
         generation = this.deps.appServer.generation;
         const subscribed = this.#subscribed.get(threadId);
         const joined = this.#joined.get(threadId);
         if (session != null && !session.released && session.state !== 'ended'
-          && ((subscribed !== undefined && subscribed !== generation) || (joined !== undefined && joined !== generation) || this.#rejoins.has(threadId))) {
+          && (subscribed !== generation || (joined !== undefined && joined !== generation) || this.#rejoins.has(threadId))) {
           this.#rejoins.add(threadId);
           await this.configure(session, check);
           this.#rejoins.delete(threadId);
@@ -630,12 +631,10 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
         if ((state.state === 'idle' && !known) || (systemError && !(known && last?.state === 'failed' && last.detail !== SYSTEM_ERROR))) {
           const result = await this.deps.appServer.request('thread/turns/list', { threadId: session.nativeSessionId, sortDirection: 'desc', itemsView: 'notLoaded', limit: 1 });
           const tail = Array.isArray(result['data']) ? object(result['data'][0]) : null;
-          last = undefined;
-          listedLimit = tail?.['status'] === 'failed' ? turnLimit(object(tail['error']), this.#resetsAt()) : null;
-          if (listedLimit !== null) last = { state: 'failed', detail: 'rate_limit' };
-          else if (tail?.['status'] === 'failed' || tail?.['status'] === 'interrupted') last = { state: 'failed', detail: String(object(tail['error'])['message'] ?? 'The turn was interrupted.') };
+          const failure = this.#failure(tail);
+          listedLimit = failure?.limit ?? null;
           // A turn still in progress has not failed yet; its turn/completed or a later read settles it.
-          else if (systemError && tail?.['status'] === 'inProgress') last = { state: 'running', detail: null };
+          last = failure !== null ? { state: failure.state, detail: failure.detail } : systemError && tail?.['status'] === 'inProgress' ? { state: 'running', detail: null } : undefined;
         }
         if (notifiedSince()) { notifiedState(); continue; }
         // The listed turn read no limit, so the failure replays as one only from a later turn's reading.
@@ -650,6 +649,13 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
         observed.push({ sessionId: session.id, ...state, ...(replayed === undefined ? {} : { limit: replayed }), ...(session.state === 'ended' ? { launchId: randomUUID() } : {}) });
         } catch (error) {
           if (error instanceof AppServerError && error.refused && notifiedSince()) { notifiedState(); continue; }
+          if (error instanceof CodexRestarting) {
+            const drained = await this.#drained(session.nativeSessionId, error.generation);
+
+            if (drained === null) unobserved.push(session.id);
+            else observed.push({ sessionId: session.id, ...drained });
+            continue;
+          }
           // A new thread whose rollout Codex has not written yet cannot be read: its state is not known yet, not failed.
           if (rolloutEmpty(error)) { unobserved.push(session.id); continue; }
           if (error instanceof AppServerError && error.refused) {
@@ -661,6 +667,28 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
       }
       return { sessions: observed, ...(unobserved.length > 0 ? { unobserved } : {}) };
     } catch (error) { return { error: String(error) }; }
+  }
+
+  /** How a listed turn failed, with the limit it stopped at; null for one that did not fail. */
+  #failure(turn: Json | null): { state: 'failed'; detail: string; limit?: LimitReading } | null {
+    const limit = turn?.['status'] === 'failed' ? turnLimit(object(turn['error']), this.#resetsAt()) : null;
+    if (limit !== null) return { state: 'failed', detail: 'rate_limit', limit };
+    return turn?.['status'] === 'failed' || turn?.['status'] === 'interrupted' ? { state: 'failed', detail: String(object(turn['error'])['message'] ?? 'The turn was interrupted.') } : null;
+  }
+
+  /**
+   * The state of a thread whose daemon refused to join it as it shuts down, read on that connection alone: the daemon after it says `idle` of a
+   * turn it never ran. Null when it cannot tell, for the next read, which joins the thread once a new daemon runs.
+   */
+  async #drained(threadId: string, generation: number): Promise<{ state: LiveState; detail: string | null; limit?: LimitReading } | null> {
+    const same = this.#on(generation);
+    try {
+      const state = threadState(object(object((await this.deps.appServer.request('thread/read', { threadId }, same))['thread'])['status']));
+      if (state === null || state.state === 'running' || state.state === 'waiting') return state;
+      const listed = await this.deps.appServer.request('thread/turns/list', { threadId, sortDirection: 'desc', itemsView: 'notLoaded', limit: 1 }, same);
+      const turn = Array.isArray(listed['data']) ? object(listed['data'][0]) : null;
+      return this.#failure(turn) ?? (turn?.['status'] === 'completed' ? { state: 'idle', detail: null } : null);
+    } catch { return null; }
   }
 
   /**

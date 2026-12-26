@@ -531,6 +531,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     conversations: store.conversations,
     harnessLabel: (harness) => services.harnesses.get(harness)?.label ?? harness,
     message: (from, to, text) => conversation.sessionMessage(from, to, text),
+    restarting: (session) => conversation.restarting(session),
     note: (sessionId, text) => conversation.sessionNote(sessionId, text),
     folder: join(volantFolder, 'results'),
     writeFile: (path, text) => {

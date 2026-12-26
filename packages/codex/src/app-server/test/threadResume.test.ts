@@ -5,6 +5,7 @@ import type { Session } from '@volant/domain/model';
 import { ThreadResume } from '../threadResume.js';
 import type { ThreadResumePorts } from '../threadResume.js';
 import { threadRecord } from '../../sessions/record.js';
+import { CodexRestarting } from '../appServer.js';
 
 function session(patch: Partial<Session> = {}): Session {
   return {
@@ -74,6 +75,24 @@ function ports(stored: Session | null, patch: Partial<ThreadResumePorts> = {}) {
 }
 
 describe('ThreadResume', () => {
+  it('answers at once that a daemon which shuts down refused the join, asking that daemon for nothing more', async () => {
+    const p = ports(session());
+
+    p.runner.resumeThread.mockImplementation(async (_session, check) => {
+      check?.();
+      throw new CodexRestarting(1);
+    });
+    expect(await new ThreadResume(p.ports).resume('s1')).toContain('Codex is restarting and finishes its running turns first.');
+    expect(p.runner.stop).not.toHaveBeenCalled();
+    // Any other failure after its write leaves the thread it may have joined.
+    p.runner.resumeThread.mockImplementation(async (_session, check) => {
+      check?.();
+      throw new Error('Codex refused the instructions.');
+    });
+    await new ThreadResume(p.ports).resume('s1');
+    expect(p.runner.stop).toHaveBeenCalledTimes(1);
+  });
+
   it('resumes an ended thread once for resumes made together, and holds it again under a new launch', async () => {
     const h = ports(session());
     const threads = new ThreadResume(h.ports);

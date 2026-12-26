@@ -29,7 +29,7 @@ function peer(handler: (method: string, params: Json) => unknown = () => ({}), l
       const method = String(message['method']);
       let result: unknown;
       try { result = method === 'initialize' ? {} : handler(method, object(message['params'])); }
-      catch (error) { queueMicrotask(() => receive({ id: message['id'], error: { message: String(error) } })); return; }
+      catch (error) { queueMicrotask(() => receive({ id: message['id'], error: error instanceof Error || typeof error !== 'object' ? { message: String(error) } : error })); return; }
       if (result !== undefined) void Promise.resolve(result).then(value => receive({ id: message['id'], result: value }), (error: unknown) => receive({ id: message['id'], error: { message: String(error) } }));
     } };
   });
@@ -753,6 +753,76 @@ describe('Codex app-server runner', () => {
     const ended={...good,id:'s3',nativeSessionId:'historical',state:'ended' as const};
     expect(await p.runner.observe([p.session,good,ended])).toEqual({sessions:[{sessionId:'s2',state:'running',detail:null}]});
     expect(p.sent.some(m=>object(m['params'])['threadId']==='historical')).toBe(false);
+  });
+
+  describe('while the daemon shuts down', () => {
+    /** Codex's refusal of a thread's join, start or turn as it shuts down (M211). */
+    const DRAINING = { code: -32600, message: 'Server is draining; retry after reconnecting', data: { reason: 'serverShuttingDown' } };
+    const RESTARTING = 'Codex is restarting and finishes its running turns first. Try again in a moment.';
+
+    /** A session recorded running, whose daemon refuses to join its thread and gives its status and last turn as `now` says. */
+    function draining() {
+      const now = { status: 'active', turns: [{ id: 'turn-1', status: 'inProgress' }] as Json[], refuses: true, read: (): void => {} };
+      const p = setup((method) => {
+        if (now.refuses && ['thread/resume', 'thread/start', 'turn/start'].includes(method)) throw DRAINING;
+        if (method === 'thread/turns/list') return { data: now.turns };
+        if (method === 'thread/read') now.read();
+        return { thread: { id: 'thread-1', status: { type: now.status } } };
+      });
+
+      Object.assign(p.session, { nativeSessionId: 'thread-1', state: 'running' });
+      return { ...p, now };
+    }
+
+    it.each([
+      ['completed', { state: 'idle', detail: null }],
+      ['interrupted', { state: 'failed', detail: 'The turn was interrupted.' }],
+    ])('keeps a turn running while it runs, and reads its end, %s, though the daemon still runs for another', async (ending, observed) => {
+      const p = draining();
+
+      expect(await p.runner.observe([p.session])).toEqual({ sessions: [{ sessionId: 's1', state: 'running', detail: null }] });
+      Object.assign(p.now, { status: 'idle', turns: [{ id: 'turn-1', status: ending }] });
+      expect(await p.runner.observe([p.session])).toEqual({ sessions: [{ sessionId: 's1', ...observed }] });
+    });
+
+    it('says nothing of a turn when the daemon is replaced during the read, until the thread is joined on the new one', async () => {
+      const p = draining();
+
+      // The new daemon has not loaded the thread, which reads as idle with no turn.
+      Object.assign(p.now, { status: 'notLoaded', turns: [], read: () => p.disconnect() });
+      expect(await p.runner.observe([p.session])).toEqual({ sessions: [], unobserved: ['s1'] });
+      Object.assign(p.now, { read: () => {} });
+      expect(await p.runner.observe([p.session])).toEqual({ sessions: [], unobserved: ['s1'] });
+      Object.assign(p.now, { refuses: false, status: 'idle', turns: [{ id: 'turn-1', status: 'interrupted', error: null }] });
+      expect(await p.runner.observe([p.session])).toEqual({ sessions: [{ sessionId: 's1', state: 'failed', detail: 'The turn was interrupted.' }] });
+    });
+
+    it('joins a thread this server never joined before sending to it, as the first message after a restart, on a daemon that has not loaded it', async () => {
+      const loaded = new Set<string>();
+      const p = setup((method, params) => {
+        if (method === 'thread/resume') loaded.add(String(params['threadId']));
+        if (method === 'turn/start' && !loaded.has(String(params['threadId']))) throw { code: -32600, message: `thread not found: ${String(params['threadId'])}` };
+        return { thread: { id: 'thread-1', status: { type: 'idle' } } };
+      });
+
+      Object.assign(p.session, { nativeSessionId: 'thread-1', state: 'idle' });
+      await p.runner.send('thread-1', 'm1', 'hello');
+      expect(p.sent.map((m) => m['method']).filter((method) => method === 'thread/resume' || method === 'turn/start')).toEqual(['thread/resume', 'turn/start']);
+    });
+
+    it('says so for a start, a message and a join, which the Console needs, and keeps the words of any other refusal', async () => {
+      const p = draining();
+
+      expect(await p.runner.start(p.action)).toEqual({ error: expect.stringContaining(RESTARTING) });
+      await expect(p.runner.send('thread-1', 'm1', 'hello')).rejects.toMatchObject({ message: RESTARTING, refused: true });
+      await expect(p.runner.follow(p.session)).rejects.toThrow(RESTARTING);
+      // Known for the connection until the daemon exits, which closes it.
+      expect(p.appServer.restarting).toBe(true);
+      p.disconnect();
+      expect(p.appServer.restarting).toBe(false);
+      const other = setup(() => { throw { code: -32600, message: 'Invalid request: missing field' }; });
+      await expect(other.runner.send('thread-1', 'm1', 'hello')).rejects.toMatchObject({ message: 'Invalid request: missing field', refused: true });
+    });
   });
 
   describe('a turn whose end this connection did not see', () => {

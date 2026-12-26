@@ -16,6 +16,17 @@ export class AppServerError extends Error {
   constructor(message: string, readonly refused = false, readonly notSent = false) { super(redactCredentials(message)); }
 }
 
+export const CODEX_RESTARTING = 'Codex is restarting and finishes its running turns first. Try again in a moment.';
+
+/**
+ * A refusal of a daemon that is shutting down: it joins and starts nothing, but runs its turns to their end and still answers reads of them
+ * (codex.md M211).
+ */
+export class CodexRestarting extends AppServerError {
+  /** `generation`: the connection that refused, which alone answers for the thread until it is joined on the next one. */
+  constructor(readonly generation: number) { super(CODEX_RESTARTING, true); }
+}
+
 export interface RpcConnection {
   send(message: Json): void | Promise<void>;
   /** True once the peer answers, false when it does not answer in time; rejects when the connection closes first. */
@@ -46,6 +57,7 @@ export class AppServer {
   #generation = 0;
   /** A random ID of the current connection, so a request ID of one connection is never taken for another's, after a restart too. */
   #connectionId = '';
+  #restarting = false;
   #seq = 0;
   #pending = new Map<number, { resolve(value: Json): void; reject(error: Error): void; timer: NodeJS.Timeout }>();
   #listeners = new Set<(message: Json) => void>();
@@ -69,6 +81,9 @@ export class AppServer {
   }
 
   get generation(): number { return this.#generation; }
+
+  /** Whether the daemon of this connection refused a request because it shuts down; it closes the connection as it exits. */
+  get restarting(): boolean { return this.#restarting; }
 
   /** The current connection's random ID; empty before the first. */
   get connection(): string { return this.#connectionId; }
@@ -137,7 +152,11 @@ export class AppServer {
         if (pending === undefined) return;
         this.#pending.delete(message['id']);
         clearTimeout(pending.timer);
-        if (message['error'] !== undefined) pending.reject(new AppServerError(String(object(message['error'])['message'] ?? 'Codex refused the request.'), true));
+        const error = message['error'] === undefined ? null : object(message['error']);
+        if (error !== null && object(error['data'])['reason'] === 'serverShuttingDown') {
+          this.#restarting = true;
+          pending.reject(new CodexRestarting(generation));
+        } else if (error !== null) pending.reject(new AppServerError(String(error['message'] ?? 'Codex refused the request.'), true));
         else pending.resolve(object(message['result']));
       } else {
         if (typeof message['method'] === 'string') auditShape(this.deps.log, 'codex', message['method'], CODEX_READ, CODEX_IGNORED);
@@ -179,6 +198,7 @@ export class AppServer {
     const connection = this.#connection;
     this.#connection = null;
     this.#connectionId = '';
+    this.#restarting = false;
     ++this.#generation;
     connection?.close();
     if (connection !== null) for (const listener of this.#lostListeners) listener();

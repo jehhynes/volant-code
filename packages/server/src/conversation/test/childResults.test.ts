@@ -39,6 +39,7 @@ function resulting() {
     work: store.work,
     conversations: store.conversations,
     harnessLabel: (harness) => (harness === 'codex' ? 'Codex' : 'Claude'),
+    restarting: () => null,
     message: (from, to, text) => (busy.refused !== null ? { refused: busy.refused } : (sent.push([from, to, text]), { queued: false, id: `m-${sent.length}` })),
     note: (sessionId, text) => void notes.push([sessionId, text]),
     folder: 'C:/home/.volant/results',

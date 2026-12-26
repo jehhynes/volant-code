@@ -1818,7 +1818,12 @@ export class ConversationService {
 
   /** Why the session takes no message the server types now: its view's reason, or its adapter's while it has not ended, as `send` checks. */
   refusesTyped(session: Session): string | null {
-    return this.refusesMessages(session) ?? (session.state === 'ended' ? null : (this.#adapter(session)?.cannotSend(session) ?? null));
+    return this.refusesMessages(session) ?? (session.state === 'ended' ? this.restarting(session) : (this.#adapter(session)?.cannotSend(session) ?? null));
+  }
+
+  /** Why the session's harness takes no message, nor resumes the session, until its program is replaced; null while it does. */
+  restarting(session: Session): string | null {
+    return this.#adapters.get(session.harness)?.restarting?.() ?? null;
   }
 
   /**

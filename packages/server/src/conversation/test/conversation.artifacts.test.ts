@@ -126,7 +126,7 @@ describe('ConversationService artifacts', () => {
 
     writeFileSync(report, '# Report');
     store.sessions.insertSession({ ...store.sessions.session('s2')!, id: 'c1', kind: 'child', parentId: 's2', state: 'running', startedAt: NOW, currentAt: undefined as never, currents: undefined as never });
-    results = new ChildResults({ results: store.results, sessions: store.sessions, work: store.work, conversations: store.conversations, harnessLabel: () => 'Claude', message: (_from, _to, text) => (sent.push(text), { queued: false, id: 'm1' }), note: () => {}, folder: dir, writeFile: () => {}, now: () => clock, later: () => {}, settle: () => {}, log: () => {} });
+    results = new ChildResults({ results: store.results, sessions: store.sessions, work: store.work, conversations: store.conversations, harnessLabel: () => 'Claude', restarting: () => null, message: (_from, _to, text) => (sent.push(text), { queued: false, id: 'm1' }), note: () => {}, folder: dir, writeFile: () => {}, now: () => clock, later: () => {}, settle: () => {}, log: () => {} });
     results.opened('c1', 's2', null);
     store.sessions.updateSession('c1', { state: 'idle', stateAt: NOW + 1 });
     clock = NOW + 1 + RESULT_SETTLE_MS;

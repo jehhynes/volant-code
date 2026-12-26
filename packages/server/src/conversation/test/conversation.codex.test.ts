@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { sessionViewOf } from '@volant/domain/harnesses/harness';
-import { AppServerError, CodexConversationAdapter, threadRecord } from '@volant/codex';
+import { AppServerError, CodexConversationAdapter, CodexRestarting, threadRecord } from '@volant/codex';
 import type { AppServer, AppServerRunner, Json } from '@volant/codex';
 import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import type { Reservation } from '@volant/domain/contract/conversation';
@@ -12,6 +12,7 @@ import { PageScopes } from '../../access/pageScopes.js';
 import { item, session, snapshot } from '../../test/viewFixtures.js';
 import { answerVia, commandsVia, declaredAnswers, permissionAnswerVia, scopedBy, sendVia } from './sessionRouteCalls.js';
 import { PermissionAnswers } from '../permissions.js';
+import { ChildResults } from '../childResults.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService, questionsOf } from '../../test/claudeService.js';
 import { pageEventsOf } from './conversationFixtures.js';
@@ -38,7 +39,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
   scopes.select(key,1);
   scopes.select(other,2);
   let receive=(_event:Json):void=>{};
-  const appServer={generation:1,connection:'1',listen:(listener:(event:Json)=>void)=>{receive=listener;return ()=>{};},listenLost:()=>()=>{},request:vi.fn(async()=>({data:[]})),respond:vi.fn(async()=>{})};
+  const appServer={generation:1,connection:'1',restarting:false,listen:(listener:(event:Json)=>void)=>{receive=listener;return ()=>{};},listenLost:()=>()=>{},request:vi.fn(async()=>({data:[]})),respond:vi.fn(async()=>{})};
   let turns:Json[]=[];
   let start:Json|null={model:null,approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'};
   const runner={startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async(_session:{id:string}):Promise<Json>=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
@@ -62,6 +63,36 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(hello[0]).toMatchObject({type:'hello',sessions:[{id:'s2',conversation:'none'}],items:[]});
     expect(p.runner.history).not.toHaveBeenCalled();
     expect(p.appServer.request).not.toHaveBeenCalled();
+  });
+  it.each([['between turns',{}],['released, which its message would resume',{state:'ended',endedAt:1_000,released:true}]] as const)("keeps a child's result for a parent %s while Codex restarts, though it refuses the message only once sent, and delivers it after",async(_name,patch)=>{
+    let results:ChildResults|null=null;
+    const notes:string[]=[];
+    const refusal=()=>{p.appServer.restarting=true;return new CodexRestarting(1);};
+    const resume=vi.fn(async():Promise<string|null>=>`Codex could not resume the session: ${String(refusal())}`);
+    const p=setup(resume,undefined,{results:{check:()=>results?.check(),announced:()=>{},lost:(message,error)=>results?.lost(message,error)}});
+    p.store.sessions.updateSession('s1',{state:'idle',...patch});
+    p.store.sessions.insertSession({...p.store.sessions.session('s1')!,id:'c1',kind:'child',parentId:'s1',nativeSessionId:'thread-c',shortId:'thread-c',state:'idle',endedAt:null,released:false,currentAt:undefined as never,currents:undefined as never});
+    results=new ChildResults({results:p.store.results,sessions:p.store.sessions,work:p.store.work,conversations:p.store.conversations,harnessLabel:()=>'Codex',message:(from,to,text)=>p.service.sessionMessage(from,to,text),restarting:(one)=>p.service.restarting(one),note:(_id,text)=>void notes.push(text),folder:'/unused',writeFile:()=>{},now:()=>1_000,later:()=>{},settle:()=>{},log:()=>{}});
+    const open=p.store.results.openFor('c1','s1',0,1_000);
+    p.store.results.freeze(open.id,'done','Two findings.',null,1_000);
+    p.runner.send.mockImplementation(async()=>{throw refusal();});
+    results.check();
+    await vi.waitFor(()=>expect(p.appServer.restarting).toBe(true));
+    await vi.waitFor(()=>expect(p.store.results.undelivered()).toHaveLength(1));
+    results.check();
+    expect(p.store.results.undelivered()).toHaveLength(1);
+    expect(p.store.results.pending('s1')).toBe(true);
+    expect(notes).toEqual([]);
+
+    // The daemon exits, and the next one takes messages.
+    p.appServer.restarting=false;
+    p.runner.send.mockImplementation(async()=>{});
+    resume.mockImplementation(async()=>{p.store.sessions.updateSession('s1',{state:'idle',endedAt:null,released:false});return null;});
+    p.service.sessionsChanged();
+    await vi.waitFor(()=>expect(p.runner.send).toHaveBeenLastCalledWith('thread-1',expect.any(String),expect.stringContaining('Two findings.'),expect.anything(),undefined,expect.anything()));
+    await vi.waitFor(()=>expect(p.store.results.pending('s1')).toBe(false));
+    expect(p.store.results.undelivered()).toEqual([]);
+    expect(notes).toEqual([]);
   });
   it('names no session or work item after a thread name Codex gives',async()=>{
     const p=setup();

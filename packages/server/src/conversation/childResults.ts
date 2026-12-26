@@ -19,6 +19,8 @@ export interface ChildResultsDeps {
   harnessLabel(harness: string): string;
   /** Sends `text` from session `from` to session `to` on the operator's message path (`ConversationService.sessionMessage`). */
   message(from: string, to: string, text: string): { queued: boolean; id: string } | { refused: string };
+  /** Why the session's harness takes no message until its program, which shuts down, is replaced; null while it does (`ConversationService.restarting`). */
+  restarting(session: Session): string | null;
   /** Adds a note to the session's conversation. */
   note(sessionId: string, text: string): void;
   conversations: Pick<ConversationQueries, 'message' | 'messagesFrom' | 'lastReplyAfter' | 'firstMessageSince'>;
@@ -106,7 +108,8 @@ export class ChildResults {
 
   /**
    * A message from a session never reached its recipient, and nothing resends it. A parent's message to its child fails the child's result. A
-   * result's message to its parent leaves the parent the note that it did not arrive, and lets the work item settle. Another message leaves its
+   * result's message to its parent leaves the parent the note that it did not arrive, and lets the work item settle; while the parent's harness restarts, the result waits
+   * instead. Another message leaves its
  * sender the note that it did not arrive.
    */
   lost(message: ConversationMessage, error: string): void {
@@ -121,6 +124,12 @@ export class ChildResults {
     const carried = message.fromSession === undefined ? null : this.deps.results.carried(message.id, message.fromSession, message.sessionId);
     const parent = this.deps.sessions.session(message.sessionId);
     const child = carried === null ? null : this.deps.sessions.session(carried.childId);
+
+    // The change that ends the wait runs `check` again, which delivers it.
+    if (carried !== null && parent !== null && this.deps.restarting(parent) !== null) {
+      this.deps.results.unclaim(carried.id);
+      return;
+    }
 
     if (carried !== null && parent !== null && child !== null) {
       this.deps.results.carriedBy(carried.id, message.id);

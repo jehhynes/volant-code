@@ -14,7 +14,7 @@ import { redactCredentials } from '@volant/domain/reports/credential';
 import type { NativeRequest, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionDecision } from '@volant/shared/conversation/permission';
 import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
-import { AppServerError, object } from '../app-server/appServer.js';
+import { AppServerError, CODEX_RESTARTING, CodexRestarting, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';
 import { ROLLOUT_WAIT_MS, items, networkAccess, notMaterialized, rolloutEmpty } from '../app-server/appServerRunner.js';
 import type { AppServerRunner, TurnOverrides } from '../app-server/appServerRunner.js';
@@ -235,7 +235,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
     };
   }
   supports(session: Session): boolean { return isThread(session); }
-  cannotSend(session: Session): string | null { return this.#errors.get(session.id) ?? null; }
+  cannotSend(session: Session): string | null { return this.#errors.get(session.id) ?? this.restarting(); }
+  restarting(): string | null { return this.deps.appServer.restarting ? CODEX_RESTARTING : null; }
   close(): void { this.#closed = true; this.#unlisten(); this.#unlistenLost(); this.#logs.clear(); this.#requests.clear(); this.#approvals.clear(); this.#running.clear(); }
   commands(session: Session): SlashCommand[] { return this.#commands.get(session.id) ?? []; }
   /** The tool calls the session's launch runs now, as the turn row shows them; null for none. */
@@ -329,6 +330,14 @@ export class CodexConversationAdapter implements ConversationAdapter {
           if (!this.#closed) this.deps.viewChanged();
           continue;
         }
+        // The daemon still answers reads, so what its turn writes shows until a new daemon takes the thread.
+        if (error instanceof CodexRestarting) {
+          await this.#history(session, this.#onConnection(error.generation)).catch(() => []);
+          this.#errors.delete(session.id);
+          this.#retryAt.set(session.id, this.deps.now() + 5_000);
+          if (!this.#closed) this.deps.viewChanged();
+          continue;
+        }
         const message = `Codex conversation unavailable: ${String(error)}`;
         if (this.#errors.get(session.id) !== message) this.deps.log(message, 'warn');
         this.#errors.set(session.id, message);
@@ -346,7 +355,16 @@ export class CodexConversationAdapter implements ConversationAdapter {
   /** Follows the session's thread and imports its history and the live items held for it now, as a poll does, so its last reply is stored. */
   async catchUp(session: Session): Promise<void> {
     if (!this.pending(session)) return;
-    const thread = await this.deps.runner.follow(session);
+    try {
+      await this.deps.runner.follow(session);
+    } catch (error) {
+      if (!(error instanceof CodexRestarting)) throw error;
+      // Read where the turn ran: the next daemon lists no turn until the thread is joined there, which a daemon that exits meanwhile leaves to do.
+      const same = this.#onConnection(error.generation);
+      if (await this.#history(session, same).then(() => true, (failed: unknown) => { if (same() === null) throw failed; return false; })) return;
+      if (this.#closed) return;
+      return this.catchUp(session);
+    }
     if (this.#closed) return;
     await this.#history(session);
     if (this.#closed) return;
@@ -365,8 +383,13 @@ export class CodexConversationAdapter implements ConversationAdapter {
     }).catch(error => { this.#followed.delete(session.id); this.deps.log(`Codex history unavailable: ${String(error)}`, 'warn'); });
   }
 
-  async #history(session: Session): Promise<Json[]> {
-    const turns = await this.deps.runner.history(session.nativeSessionId!);
+  /** Refuses a request once the connection is another than `generation`. */
+  #onConnection(generation: number): () => string | null {
+    return () => (this.deps.appServer.generation === generation ? null : 'The connection to Codex was replaced.');
+  }
+
+  async #history(session: Session, check?: () => string | null): Promise<Json[]> {
+    const turns = await this.deps.runner.history(session.nativeSessionId!, check);
     if (this.#closed) return turns;
     const read = turns.flatMap(turn => items(turn).map(item => ({ item, at: Number(turn['startedAt'] ?? 0) * 1_000 })));
     for (const [nth, { item, at }] of read.entries()) {

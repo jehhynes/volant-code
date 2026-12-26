@@ -248,6 +248,8 @@ export interface ConversationAdapter {
   resolve(message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: ResolveGuard): void;
   commands(session: Session): SlashCommand[] | Promise<SlashCommand[]>;
   cannotSend(session: Session): string | null;
+  /** Why no session of the harness takes a message or resumes until its program, which shuts down, is replaced; null while they do. */
+  restarting?(): string | null;
   close(): void;
   requests?(session: Session): NativeRequest[];
   /** What the session's running turn does now, such as the tool it runs, for a harness that reads it live; null when not known. Not stored. */

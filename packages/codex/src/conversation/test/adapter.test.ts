@@ -5,7 +5,7 @@ import type { Session } from '@volant/domain/model';
 import type { ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitch } from '@volant/domain/contract/conversation';
 import type { MessageHold, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import type { ResolveGuard } from '@volant/domain/contract/conversation';
-import { AppServerError } from '../../app-server/appServer.js';
+import { AppServerError, CodexRestarting } from '../../app-server/appServer.js';
 import type { AppServer, Json } from '../../app-server/appServer.js';
 import type { AppServerRunner } from '../../app-server/appServerRunner.js';
 import { CodexConversationAdapter } from '../adapter.js';
@@ -41,6 +41,7 @@ function setup(sessions: Session[] = [thread()]) {
   const appServer = {
     generation: 1,
     connection: 'c1',
+    restarting: false,
     listen: (listener: (event: Json) => void) => ((receive = listener), () => {}),
     listenLost: (listener: () => void) => ((lose = listener), () => {}),
     request: vi.fn(async (_method: string, _params?: Json, _check?: () => string | null): Promise<Json> => ({ data: [] })),
@@ -52,7 +53,12 @@ function setup(sessions: Session[] = [thread()]) {
     startSettings: vi.fn((): typeof START | null => START),
     subscription: () => 0,
     follow: vi.fn(async (): Promise<Json> => ({ status: { type: 'idle' } })),
-    history: vi.fn(async (_threadId: string) => turns),
+    history: vi.fn(async (_threadId: string, check?: () => string | null) => {
+      const why = check?.() ?? null;
+
+      if (why !== null) throw new AppServerError(why, false, true);
+      return turns;
+    }),
     restoreInstructions: vi.fn(async () => {}),
     configure: vi.fn(async () => {}),
     send: vi.fn(async (..._args: unknown[]) => {}),
@@ -867,5 +873,82 @@ describe("Codex's tool calls", () => {
     expect(await c.adapter.toolCalls(thread())).toBeNull();
     c.runner.history.mockRejectedValueOnce(new AppServerError('Codex is not connected.', false, true));
     await expect(c.adapter.toolCalls(thread())).rejects.toThrow('not connected');
+  });
+});
+
+describe('a conversation whose daemon shuts down', () => {
+  const RESTARTING = 'Codex is restarting and finishes its running turns first. Try again in a moment.';
+  const turn = (...texts: string[]): Json[] => [{ id: 'turn-1', startedAt: 1, items: texts.map((text, nth) => ({ type: 'agentMessage', id: `r${nth}`, text })) }];
+
+  it('stores what its turn writes, says why it takes no message, and joins the thread once a new daemon runs', async () => {
+    const running = thread({ state: 'running' });
+    const t = setup([running]);
+
+    t.runner.follow.mockRejectedValue(new CodexRestarting(1));
+    t.appServer.restarting = true;
+    t.turns(turn('Looking.'));
+    await t.adapter.poll([running]);
+    expect(t.written).toEqual(['s1 reply r0 Looking.']);
+    expect(t.adapter.cannotSend(running)).toBe(RESTARTING);
+    // Its turn's end first reads the reply written since.
+    t.turns(turn('Looking.', 'Done.'));
+    expect(t.adapter.pending(running)).toBe(true);
+    await t.adapter.catchUp(running);
+    expect(t.written).toContain('s1 reply r1 Done.');
+    expect(t.adapter.pending(running)).toBe(true);
+
+    t.runner.follow.mockResolvedValue({ status: { type: 'idle' } });
+    t.appServer.restarting = false;
+    t.advance(5_000);
+    await t.adapter.poll([running]);
+    expect(t.adapter.cannotSend(running)).toBeNull();
+    expect(t.adapter.pending(running)).toBe(false);
+  });
+
+  it('reads the last reply on the next daemon, once joined there, when the one its turn ended on exits before it is read', async () => {
+    const running = thread({ state: 'running' });
+    const t = setup([running]);
+
+    // The daemon exits as it is asked for the history; the next one lists the turn only once the thread is joined.
+    t.turns([]);
+    t.runner.follow.mockRejectedValueOnce(new CodexRestarting(1)).mockImplementationOnce(async () => {
+      t.turns(turn('Done.'));
+      return { status: { type: 'idle' } };
+    });
+    t.runner.history.mockImplementationOnce(async () => {
+      t.appServer.generation++;
+      throw new AppServerError('The connection to Codex closed.');
+    });
+    await t.adapter.catchUp(running);
+    expect(t.written).toEqual(['s1 reply r0 Done.']);
+    expect(t.adapter.pending(running)).toBe(false);
+  });
+
+  it('reads no history of the next daemon before the join when the one that refused it is gone already', async () => {
+    const running = thread({ state: 'running' });
+    const t = setup([running]);
+
+    t.turns([]);
+    t.runner.follow
+      .mockImplementationOnce(async () => {
+        // Replaced after its refusal came and before the caller hears of it.
+        t.appServer.generation = 2;
+        throw new CodexRestarting(1);
+      })
+      .mockImplementationOnce(async () => {
+        t.turns(turn('Done.'));
+        return { status: { type: 'idle' } };
+      });
+    await t.adapter.catchUp(running);
+    expect(t.runner.follow).toHaveBeenCalledTimes(2);
+    expect(t.written).toEqual(['s1 reply r0 Done.']);
+  });
+
+  it('gives a message back with the reason and records no switch it carried', async () => {
+    const t = setup();
+
+    t.runner.send.mockRejectedValue(new CodexRestarting(1));
+    expect(await t.send(thread(), t.message('m1'), 'Go on', { switch: { model: { requested: { id: 'gpt-b' }, id: 'gpt-b' } } })).toEqual({ delivery: 'not-sent', error: RESTARTING });
+    expect(t.switched).toEqual([]);
   });
 });

@@ -101,8 +101,8 @@ export class ChildResultQueries {
     return Number(this.#statements.prepared('UPDATE childResults SET deliveredAt = ? WHERE id = ? AND outcome IS NOT NULL AND deliveredAt IS NULL').run(at, id).changes) > 0;
   }
 
-  /** Gives back a claim whose delivery never began, so a later run delivers the result. */
+  /** Gives back a claim whose message never reached the parent, so a later run delivers the result. */
   unclaim(id: number): void {
-    this.#statements.prepared('UPDATE childResults SET deliveredAt = NULL WHERE id = ?').run(id);
+    this.#statements.prepared('UPDATE childResults SET deliveredAt = NULL, messageId = NULL WHERE id = ?').run(id);
   }
 }

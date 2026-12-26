@@ -100,6 +100,7 @@ describe('a message from another session', { timeout: 20_000 }, () => {
       work: store.work,
       conversations: store.conversations,
       harnessLabel: (harness) => harness,
+      restarting: () => null,
       message: (from, to, text) => service!.sessionMessage(from, to, text),
       note: (sessionId, text) => void notes.push([sessionId, text]),
       folder: 'C:/results',

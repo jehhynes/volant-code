@@ -1195,6 +1195,7 @@ describe('a Codex child whose turn starts while the roster reads it', () => {
       work: h.store.work,
       conversations: h.store.conversations,
       harnessLabel: (harness) => (harness === 'codex' ? 'Codex' : 'Claude'),
+      restarting: () => null,
       message: (_from, _to, text) => (sent.push(text), { queued: false, id: `m-${sent.length}` }),
       note: () => {},
       folder: join(home, 'results'),

@@ -19,6 +19,7 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - [M204. What the app-server sends for a turn refused at a usage limit, 2026-12-19](#m204-what-the-app-server-sends-for-a-turn-refused-at-a-usage-limit-2026-12-19)
 - [M206. Subagent threads in rollouts, 2026-12-20](#m206-subagent-threads-in-rollouts-2026-12-20)
 - [M210. What a rejoin says of a turn cut off by a restart, 2026-12-26](#m210-what-a-rejoin-says-of-a-turn-cut-off-by-a-restart-2026-12-26)
+- [M211. A daemon that shuts down with a turn running, 2026-12-26](#m211-a-daemon-that-shuts-down-with-a-turn-running-2026-12-26)
 
 ## M42. Codex triage
 
@@ -189,3 +190,14 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - **Method:** the thread's rollout, which ends in a tool call's output with no `task_complete` or `turn_aborted`, cut there and copied to a scratch `CODEX_HOME` with no sign-in, then `codex app-server` over stdio.
 - **Result:** `thread/read` answered `status.type: "notLoaded"` and `thread/turns/list` no turns. `thread/resume` sent `thread/status/changed` `{type: "idle"}` and then answered `idle`; `thread/turns/list` then gave the turn with `status: "interrupted"`, `error: null` and `completedAt: null`.
 - **Current use:** the runner takes an `idle` status as a turn's end only for a thread it followed on that connection; for any other session recorded in a turn it asks for a roster read, which reads the last turn (`packages/codex/src/app-server/appServerRunner.ts`).
+
+## M211. A daemon that shuts down with a turn running, 2026-12-26
+
+- **Versions:** Codex CLI and managed daemon 0.178.0, Linux.
+- **Method:** a scratch `CODEX_HOME` whose `model_provider` was a local server that answered each turn after a set time or never, clients through `codex app-server proxy`, and SIGTERM to the daemon. No sign-in or folder of the operator was used.
+- **How long:** an idle daemon exited within 0.6 s. One with a turn running stayed until the turn ended: past 42 s for a turn never answered, and 7.8 s for one that ended then, as `completed`. An open connection was answered throughout and closed as the daemon exited.
+- **What it takes meanwhile:** `daemon start` succeeded and left it in place, and a new connection's `initialize` succeeded. `thread/read`, `thread/turns/list` and `model/list` were answered. `thread/resume`, `turn/start` and `thread/start` were refused: code -32600, "Server is draining; retry after reconnecting", `data.reason` `"serverShuttingDown"`.
+- **Two turns:** while the second kept the daemon up, `thread/read` gave the first thread `idle` as its turn ended, and `thread/turns/list` gave that turn `completed` with its reply; `thread/resume` stayed refused for both.
+- **The next daemon:** a `turn/start` for a thread it had not loaded, sent by a restarted server that had not joined it, was refused with "thread not found", unlike M203's; after `thread/resume` it ran.
+- **Not verified:** Windows and macOS; a turn waiting on an approval; how long a service manager waits before it kills the daemon.
+- **Current use:** `CodexRestarting` ([appServer.ts](../../packages/codex/src/app-server/appServer.ts)): the runner reads such a thread's state, and the conversation its history, on the connection that refused the join, and both join it once a new daemon runs.
