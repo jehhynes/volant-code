@@ -11,7 +11,8 @@ import { logLine } from '@volant/core/log';
 import { LOG_FILE } from '@volant/holder';
 import { postToServer } from '../lifecycle/client.js';
 import { findServer, readServerRecord, recordedServerPid } from '../lifecycle/discover.js';
-import { lockAddress } from '../lifecycle/processLock.js';
+import { lockAddress, namedLock } from '../lifecycle/processLock.js';
+import { guardedListen } from '../lifecycle/serverLock.js';
 import { loadConfigFolder } from '../settings/configFolder.js';
 import type { HostCommand } from './hosts.js';
 import { bundleBuilds, readHolder, readServer } from './services.js';
@@ -32,13 +33,19 @@ export function trayOffPath(home: string): string {
   return join(volantFolderOf(home), 'tray-off');
 }
 
-/** The tray's lock, beside the server's, so a second tray finds it and exits. */
+/** The tray's lock, beside the server's, so a second tray finds it and exits: a socket file where the platform has no named locks. */
 export function trayAddress(home: string): string {
-  return lockAddress(volantFolderOf(home), 'tray');
+  const folder = volantFolderOf(home);
+
+  return namedLock() ? lockAddress(folder, 'tray') : join(folder, 'tray.sock');
 }
 
 /** Holds the tray lock of a Volant Code folder, or null when another tray holds it. */
 export function holdTrayLock(home: string): Promise<Server | null> {
+  if (!namedLock()) {
+    return guardedListen(volantFolderOf(home), 'tray', trayAddress(home));
+  }
+
   return new Promise((done, fail) => {
     const lock = createServer((socket) => socket.destroy());
 

@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { answers } from '@volant/core/folders/answers';
 import { volantFolderOf } from '@volant/core/folders/paths';
-import { holdTrayLock, runTrayCommand, Tray, trayOffPath } from '../tray.js';
+import { holdTrayLock, runTrayCommand, Tray, trayAddress, trayOffPath } from '../tray.js';
 import type { HostIo, TrayDeps } from '../tray.js';
 import type { HostCommand } from '../hosts.js';
 import type { HolderState, ServerState, TrayIcon } from '../state.js';
@@ -323,6 +324,21 @@ describe('runTrayCommand', () => {
     expect(await on.done).toBe(0);
     expect(existsSync(trayOffPath(home))).toBe(false);
     expect(on.deps.startTray).toHaveBeenCalledTimes(1);
+  });
+
+  it.runIf(process.platform === 'darwin')('takes the lock over the socket file a killed tray left, and holds it until it is closed', async () => {
+    const home = testHome();
+
+    writeFileSync(trayAddress(home), '');
+
+    const lock = await holdTrayLock(home);
+
+    expect(lock).not.toBeNull();
+    expect(await answers(trayAddress(home))).toBe(true);
+    expect(await holdTrayLock(home)).toBeNull();
+
+    await new Promise((done) => lock!.close(done));
+    expect(await answers(trayAddress(home))).toBe(false);
   });
 
   it('starts no second tray while one holds the lock, and runs the tray otherwise, starting the new build\'s tray after a new build ends it', async () => {

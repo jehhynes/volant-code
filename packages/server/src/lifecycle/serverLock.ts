@@ -47,7 +47,7 @@ export async function holdServerLock(home: string, platform: NodeJS.Platform = p
 }
 
 /** Listens on the socket file `address` while holding the flock `name` in `folder`: null when another process holds the flock. */
-async function guardedListen(folder: string, name: string, address: string, platform: NodeJS.Platform): Promise<Server | null> {
+export async function guardedListen(folder: string, name: string, address: string, platform: NodeJS.Platform = process.platform): Promise<Server | null> {
   mkdirSync(folder, { recursive: true });
 
   const guard = await takeLock(folder, name, 0, platform);
