@@ -312,3 +312,11 @@ Linux, agy 1.5.32 and Chrome 158.0.8127.107. The isolated server used a scratch 
 - **Message and Deny: pass.** A message to the parent got its reply while the card stayed open. Deny with "The operator says no curl today." reached the child as the reason.
 - **After the review fixes and the operator's change to the title: pass.** Build `12c24575d7b094f3`: the line above the card is gone, the card reads "Finder asks to use Bash" with the name a link, beside the parent's own open card at 1280 and 393 px. Allow once from the parent ran the command and cleared the child's card, the parent's own staying open.
 - **Not run:** a terminal child, Codex and Antigravity children, and the chime.
+
+## A Codex child's turn cut off by a restart, 2026-12-26
+
+- **Setup:** Linux, Node.js 26.15.0, Claude Code 2.1.358 (Haiku 5.5, low, Bypass permissions), Codex CLI 0.178.0 (GPT-6.3-Astra, low, Bypass permissions). An isolated server from `fix/unfinished-turns`, build `170146bb49f13724`, in its own home under `/tmp` with temporary copies of the Claude and Codex sign-ins, Antigravity off. A Claude parent started a Codex child that ran `sleep 90`.
+- **Everything stopped mid-turn: pass.** The server and terminal host got SIGTERM and the Codex daemon SIGKILL, then the server started again. The child showed as failed, and the parent got "[from child Codex session …] failed: The turn failed: The turn was interrupted."
+- **Codex still draining: seen, not part of this change.** With the daemon sent only SIGTERM, it stayed up and refused the new server with "Server is draining; retry after reconnecting", and the child failed with those words.
+- **Not run:** a Codex task session, and an interrupted Claude or Antigravity child.
+
