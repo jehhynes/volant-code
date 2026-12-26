@@ -110,7 +110,7 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
   const reach = (key: string): void => show(() => cardPlace(key), () => cardNamed(key, '.question-card.qc'));
   /**
    * Shows the card wanted: the oldest open card of the work item whose row's waiting questions were pressed, once its session's questions
-   * have come, or the card a link goes to, reading earlier pages while the page does not hold its reply.
+   * have come, or with none the first prompt of a session waiting beside it, or the card a link goes to, reading earlier pages while the page does not hold its reply.
    */
   const showWanted = (): void => {
     const state = session.get();
@@ -136,6 +136,9 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
 
     if (key === null) {
       wanted = null;
+
+      // No question of its own waits: the row's press was for a child's prompt, which this conversation has.
+      if ((state.session?.waitingSessions?.length ?? 0) > 0) show(() => document.querySelector<HTMLElement>('.waiting-session'));
       return;
     }
 

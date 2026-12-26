@@ -490,11 +490,11 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       void selecting.select(workItemId, null, false, rowOf(key)?.environment ?? null);
     },
     // A row's waiting questions open its work item at its oldest open card, within a few seconds of its conversation coming; in the background
-    // session whose prompt they wait in, when the row names one.
+    // session whose prompt they wait in, when the row names one whose prompt the current conversation does not have.
     questions: (key, workItemId) => {
       listFocus = key;
       const row = rowOf(key);
-      const background = row?.questionSession ?? null;
+      const background = row?.questionsInCurrent === true ? null : (row?.questionSession ?? null);
 
       if (selecting.select(workItemId, background, false, row?.environment ?? null)) cards.forRow(workItemId, background);
     },

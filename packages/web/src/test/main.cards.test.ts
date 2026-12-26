@@ -186,6 +186,34 @@ describe('the page in use', () => {
     }
   });
 
+  it("goes to a child's prompt in the current conversation from another tab when no question of its own is open", async () => {
+    window.innerWidth = 700;
+
+    const { page, source } = start();
+    const scrolled: string[] = [];
+    const waitingSessions = [{ id: 'c1', name: 'Finder', launch: 'l1', permissions: [], requests: [] }];
+
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.dataset['session'] ?? '');
+    };
+
+    try {
+      await hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1, questionSession: 'c1', questionsInCurrent: true, harness: { id: 'claude', live: true } })])], sessions: [session({ waitingSessions })], items: [reply('r1', 2, { opening: 'Started a review.' })], questions: { sessionId: 's', open: 0, oldest: null, drafts: {} } });
+      root.querySelector<HTMLElement>('[data-action="diff-tab"]')!.click();
+      await rendered();
+      expect(root.classList.contains('off-conversation')).toBe(true);
+      await click('[data-work-item="1"] .questions');
+      await flush();
+      expect(root.classList.contains('off-conversation')).toBe(false);
+      expect(posts.filter((post) => post.url.endsWith('/select')).every((post) => post.body['sessionId'] === undefined)).toBe(true);
+      expect(scrolled).toEqual(['c1']);
+      expect(root.querySelector('.waiting-session')!.textContent).toContain('Finder waits on you');
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+      page.close();
+    }
+  });
+
   it("goes to the oldest open card a waiting-questions press asked for once its questions come, though another tab was chosen while they were coming", async () => {
     window.innerWidth = 700;
 

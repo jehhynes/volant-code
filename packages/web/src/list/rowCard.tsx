@@ -151,7 +151,7 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
                 <span class="rc-ask needs-you" aria-hidden="true">?</span>
                 <div>
                   <b>{waiting === 1 ? 'A question waits' : `${waiting} questions wait`}</b>
-                  {row.questionSession === undefined ? null : <span class="rc-muted"> in an earlier session</span>}
+                  {row.questionSession === undefined || row.questionsInCurrent === true ? null : <span class="rc-muted"> in an earlier session</span>}
                 </div>
               </div>
             )}

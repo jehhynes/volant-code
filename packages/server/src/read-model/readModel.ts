@@ -8,7 +8,7 @@ import type { InfoNotice, PageNotice, PageProject, PageRow as WirePageRow, PageR
 import { autoStartOf } from '@volant/domain/settings/settings';
 import type { ProjectSettings, Settings } from '@volant/domain/settings/settings';
 import { stateStale } from '@volant/domain/conversation/conversation';
-import { markOf, openReview, ownPrompt, turnOf } from '@volant/domain/list/group';
+import { markOf, openReview, ownPrompt, turnOf, waitingInBackground } from '@volant/domain/list/group';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
 import { AUTO_START_OFF, NOTHING_NEW } from '@volant/domain/transitions/triage';
 import { MARK_GLYPHS, MARK_TITLES } from '@volant/shared/list/marks';
@@ -151,11 +151,18 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
   };
 }
 
+/** The session beside the current one a row's questions wait in, and whether the current conversation has its prompt too, as a child's. */
+export function questionSession(item: Pick<WorkItemView, 'status' | 'sessions'>): Pick<WirePageRow, 'questionSession' | 'questionsInCurrent'> {
+  const waiting = waitingInBackground(item);
+
+  return waiting === null ? {} : { questionSession: waiting.id, ...(waiting.kind === 'child' ? { questionsInCurrent: true as const } : {}) };
+}
+
 /**
  * The page's list: the read model's groups, each work item's row with its waiting questions as `questions` counts them (`Questions.waiting`)
- * and the background session they wait in, which the row's questions open.
+ * and the background session they wait in (`questionSession`).
  */
-export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapshot, 'workItems'>, questions: (item: WorkItemView) => { count: number; session: string | null } = () => ({ count: 0, session: null })): PageListGroup[] {
+export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapshot, 'workItems'>, questions: (item: WorkItemView) => number = () => 0): PageListGroup[] {
   const items = new Map(snapshot.workItems.map((item) => [item.id, item]));
 
   return model.groups.map((group) => ({
@@ -165,9 +172,9 @@ export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapsh
         return row;
       }
 
-      const waiting = questions(items.get(row.workItemId)!);
+      const item = items.get(row.workItemId)!;
 
-      return { ...row, questions: waiting.count, ...(waiting.session === null ? {} : { questionSession: waiting.session }) };
+      return { ...row, questions: questions(item), ...questionSession(item) };
     }),
   }));
 }

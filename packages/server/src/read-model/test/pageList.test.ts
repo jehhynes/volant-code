@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { approvalOf, item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';
-import { actionRowOf, pageList, pageHeader, pageProject, projectCatalog, readModel, rowsOf } from '../readModel.js';
+import { actionRowOf, pageList, pageHeader, pageProject, projectCatalog, questionSession, readModel, rowsOf } from '../readModel.js';
 import { runAction } from '../../work-item-actions/workActions.js';
 import type { RowOperatorEvent } from '../rows.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -38,12 +38,12 @@ describe('pageList', () => {
     expect(shown).toMatchObject({ workItemId: 1, ticketId: null, title: 'Fix the badge', priority: null, time: { text: '0m', label: 'Started working', at: NOW }, ticket: 'gh 101', ref: '#101', sourceKind: 'github', url: 'https://github.com/o/r/issues/101', playbook: 'dev:develop', links: [], returned: 0, comment: null, mark: { kind: 'running', title: 'Working' }, details: [{ text: 'Working', title: null, tone: null }], stripe: null, dim: false, main: null, opens: [{ label: 'Open in VS Code', icon: 'vscode' }], search: 'Fix the badge · gh 101 · dev:develop · In progress', band: null, questions: 0, history: { ticketId: 1, key: 'gh 101' } });
     expect(shown.actions.map((one) => one.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Customize…', 'Pin…', 'Add comment…', 'Delete']);
     // Each work item's row carries its waiting questions as counted.
-    const counted = pageList(projection, view, (one) => (one.id === 4 ? { count: 3, session: 'background' } : { count: 0, session: null })).flatMap((group) => group.rows);
+    const counted = pageList(projection, view, (one) => (one.id === 4 ? 3 : 0)).flatMap((group) => group.rows);
 
-    expect(counted.map((row) => [row.workItemId, row.questions, row.questionSession]).sort()).toEqual([
-      [1, 0, undefined],
-      [4, 3, 'background'],
-      [5, 0, undefined],
+    expect(counted.map((row) => [row.workItemId, row.questions]).sort()).toEqual([
+      [1, 0],
+      [4, 3],
+      [5, 0],
     ]);
     expect(shown).not.toHaveProperty('voice');
     // Its actions see the listed work item with its key; a work item no group lists has no row to act on.
@@ -52,6 +52,18 @@ describe('pageList', () => {
     // Each row in the read model's group, in its order, with its ordinary playbook.
     expect(list.map((group) => group.rows.map((row) => row.workItemId))).toEqual([[], [1, 4, 5], [], []]);
     expect(list.some((group) => (group.key as string) === 'conversations')).toBe(false);
+  });
+});
+
+describe("the session a row's waiting questions open", () => {
+  const task = session({ id: 's1', workItemId: 1, state: 'idle' });
+  const earlier = session({ id: 's0', workItemId: 1, state: 'waiting' });
+  const child = session({ id: 'c1', workItemId: 1, kind: 'child', parentId: 's1', state: 'waiting' });
+
+  it("is the one that waits, marked for a child, whose prompt the current conversation has too", () => {
+    expect(questionSession(item(1, { sessions: [earlier, task] }))).toEqual({ questionSession: 's0' });
+    expect(questionSession(item(1, { sessions: [child, task] }))).toEqual({ questionSession: 'c1', questionsInCurrent: true });
+    expect(questionSession(item(1, { sessions: [task] }))).toEqual({});
   });
 });
 

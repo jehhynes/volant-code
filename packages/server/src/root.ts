@@ -70,7 +70,6 @@ import { PagePrompts, pagePromptRoutes } from './sessions/terminalPrompts.js';
 import { PermissionAnswers, permissionAnswerRoutes } from './conversation/permissions.js';
 import { localFileRoutes, pageLocalFiles } from './files/localFileRoutes.js';
 import { FlowRunner } from './flow/flowRunner.js';
-import { waitingInBackground } from '@volant/domain/list/group';
 import type { Git } from './git/command.js';
 import { nodeGit } from './git/command.js';
 import { gitProcess } from './git/gitProcess.js';
@@ -809,7 +808,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const firstProject = (): string[] => (Object.keys(settings().projects).length === 0 ? [''] : Object.keys(settings().projects).slice(0, 1));
   // The page's list, as `PAGE_LIST` answers it and the list stream sends it.
   const listNow = () =>
-    pageList(views().model, views().snapshot, (item) => ({ count: questions.waiting(item), session: waitingInBackground(item)?.id ?? null }));
+    pageList(views().model, views().snapshot, (item) => questions.waiting(item));
   const questions = new Questions({
     index: questionIndex(store),
     conversations: store.conversations,

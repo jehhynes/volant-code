@@ -83,6 +83,8 @@ export interface PageRow {
   questions?: number;
   /** A session other than the current one whose prompt the questions wait in, which they open; absent for the current session. */
   questionSession?: string;
+  /** The prompt of `questionSession`, a child, shows in the work item's current conversation too, which the questions open; a page of an earlier build opens the child. */
+  questionsInCurrent?: true;
   /** The ticket whose History the row's menu opens: its ID and key; null when the row offers none. */
   history: { ticketId: number; key: string } | null;
   /** The harness of the work item's latest session, whose mark ends line 3, muted once the session has ended or failed; absent with no session. */
