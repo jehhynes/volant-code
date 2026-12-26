@@ -1,4 +1,5 @@
 import { linuxHost } from './hosts/linux.js';
+import { macosHost } from './hosts/macos.js';
 import { windowsHost } from './hosts/windows.js';
 import type { TrayIcon } from './state.js';
 
@@ -10,7 +11,7 @@ export interface HostCommand {
   icons: Record<TrayIcon, string>;
 }
 
-/** This platform's tray host, or why there is none: Windows and Linux in a desktop session have one; macOS has none yet. */
+/** This platform's tray host, or why there is none: Windows, macOS and Linux in a desktop session have one. */
 export function trayHost(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): HostCommand | { unsupported: string } {
   if (platform === 'win32') {
     return windowsHost(env);
@@ -21,5 +22,9 @@ export function trayHost(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = pro
     return env['WAYLAND_DISPLAY'] || env['DISPLAY'] ? linuxHost() : { unsupported: 'no desktop session (neither WAYLAND_DISPLAY nor DISPLAY is set)' };
   }
 
-  return { unsupported: `the tray icon works on Windows and Linux, not yet on ${platform}` };
+  if (platform === 'darwin') {
+    return macosHost();
+  }
+
+  return { unsupported: `the tray icon works on Windows, macOS and Linux, not on ${platform}` };
 }

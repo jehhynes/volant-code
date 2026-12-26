@@ -9,8 +9,8 @@ The commands are for Linux and macOS. On Windows, write `"$HOME\.volant\server.j
 The first install turns on autostart, so Volant Code starts at login on Windows and macOS and at boot on Linux, and starts again if it stops unexpectedly. Later installs keep your choice.
 
 - To install without it, run `npx volant-code@latest --no-autostart`.
-- On Windows and Linux, turn it on and off with the tray icon's **Start automatically**.
-- On any system, use a terminal:
+- Turn it on and off with the tray icon's **Start automatically**.
+- Or use a terminal:
 
 ```bash
 node ~/.volant/server.js autostart        # show the current state
@@ -36,7 +36,7 @@ macOS says that background items were added. Keep them allowed in System Setting
 
 ## The tray icon
 
-On Windows and in a Linux desktop session, a tray icon shows whether Volant Code runs. On Windows, a left click opens Volant Code and a right click opens the menu. There is no tray icon on macOS.
+On Windows, in the macOS menu bar and in a Linux desktop session, a tray icon shows whether Volant Code runs. On Windows and macOS, a left click opens Volant Code and a right click opens the menu; on macOS, so does a Control-click.
 
 | Icon state | Meaning |
 |---|---|
@@ -59,6 +59,7 @@ To remove the icon, run `node ~/.volant/server.js tray off`; `tray on` brings it
 
 ### If you do not see the icon
 
+- **macOS:** a full menu bar hides icons, on some MacBooks behind the camera notch. Quit an app that has one to make room. On macOS 26 or newer, also check that System Settings › Menu Bar allows it.
 - **Windows 11:** it may be under the **^** beside the clock. Drag it onto the taskbar to keep it in view.
 - **GNOME:** it needs the "AppIndicator and KStatusNotifierItem Support" extension, which Ubuntu includes.
 - **A minimal Ubuntu install:** run `sudo apt install python3-gi gir1.2-gtk-3.0`.

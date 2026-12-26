@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { trayHost } from '../hosts.js';
-import { TRAY_ICOS, TRAY_PNGS } from '../icons.js';
+import { TRAY_ICOS, TRAY_PNGS, TRAY_TEMPLATES } from '../icons.js';
 
 describe('trayHost', () => {
   it('runs Windows PowerShell with the .ico files on Windows', () => {
@@ -13,8 +13,12 @@ describe('trayHost', () => {
     }
   });
 
-  it('has no host on Linux without a desktop session, as over SSH, or on macOS', () => {
+  it('runs osascript with the template images on macOS', () => {
+    expect(trayHost({}, 'darwin')).toMatchObject({ command: '/usr/bin/osascript', args: ['-l', 'JavaScript', '-e', expect.stringContaining('NSStatusBar')], icons: TRAY_TEMPLATES });
+  });
+
+  it('has no host on Linux without a desktop session, as over SSH, or on another system', () => {
     expect(trayHost({ WAYLAND_DISPLAY: '', DISPLAY: '' }, 'linux')).toEqual({ unsupported: 'no desktop session (neither WAYLAND_DISPLAY nor DISPLAY is set)' });
-    expect(trayHost({ DISPLAY: ':0' }, 'darwin')).toEqual({ unsupported: 'the tray icon works on Windows and Linux, not yet on darwin' });
+    expect(trayHost({ DISPLAY: ':0' }, 'freebsd')).toEqual({ unsupported: 'the tray icon works on Windows, macOS and Linux, not on freebsd' });
   });
 });
