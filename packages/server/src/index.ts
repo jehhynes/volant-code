@@ -46,3 +46,4 @@ export * from './tray/tray.js';
 export { NPM_REGISTRY } from './updates/updates.js';
 export { trayHost } from './tray/hosts.js';
 export { browserCommand } from './launch.js';
+export { gitProblem } from './git/command.js';

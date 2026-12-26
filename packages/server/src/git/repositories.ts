@@ -1,5 +1,5 @@
 import { basename } from 'node:path';
-import { nodeGit } from './command.js';
+import { gitRefusal, nodeGit } from './command.js';
 import type { Git } from './command.js';
 import { isFolder, parseWorktrees } from './worktrees.js';
 import type { GitWorktree } from './worktrees.js';
@@ -33,6 +33,12 @@ export const ALLOWED_MS = 30_000;
 
 const LIST_TIMEOUT_MS = 15_000;
 
+/** A folder's git common directory, or null with what git said. */
+interface CommonRead {
+  common: string | null;
+  stderr: string;
+}
+
 /**
  * The worktree browser's bound: the repositories in Settings › Repositories, each listed with `git worktree list`, grouped by git's common
  * directory so two entries of one repository list once. A listing is kept {@link ALLOWED_MS} to answer whether a folder is one of their
@@ -42,7 +48,7 @@ export class Repositories {
   /** The kept listing, with the `#bound` of the Settings it listed. */
   #listed: { at: number; listed: Listed; bound: string } | null = null;
   /** The common-directory reads running, by folder. */
-  readonly #reading = new Map<string, Promise<string | null>>();
+  readonly #reading = new Map<string, Promise<CommonRead>>();
   /** The listing running, with the `#bound` of the Settings it lists. */
   #listing: { promise: Promise<Listed>; bound: string } | null = null;
   /** Each folder's git common directory, which never changes for a folder. */
@@ -176,10 +182,14 @@ export class Repositories {
   }
 
   async #commonDir(folder: string): Promise<string | null> {
+    return (await this.#commonRead(folder)).common;
+  }
+
+  async #commonRead(folder: string): Promise<CommonRead> {
     const key = this.#key(folder);
 
     if (this.#common.has(key)) {
-      return this.#common.get(key)!;
+      return { common: this.#common.get(key)!, stderr: '' };
     }
 
     // A read of the same folder already running is shared, so a cold poll starts one git per folder.
@@ -195,7 +205,7 @@ export class Repositories {
     return reading;
   }
 
-  async #readCommonDir(folder: string, key: string): Promise<string | null> {
+  async #readCommonDir(folder: string, key: string): Promise<CommonRead> {
     const result = await this.#git(['rev-parse', '--path-format=absolute', '--git-common-dir'], folder, { timeoutMs: LIST_TIMEOUT_MS });
     const common = result.code === 0 ? result.stdout.toString('utf8').trim() || null : null;
 
@@ -204,7 +214,7 @@ export class Repositories {
       this.#common.set(key, common);
     }
 
-    return common;
+    return { common, stderr: result.stderr };
   }
 
   async #list(): Promise<Listed> {
@@ -218,10 +228,10 @@ export class Repositories {
         continue;
       }
 
-      const common = await this.#commonDir(folder);
+      const { common, stderr } = await this.#commonRead(folder);
 
       if (common === null) {
-        errors.push({ root: folder, error: `${folder} is not a git repository.` });
+        errors.push({ root: folder, error: gitRefusal({ stderr }, `${folder} is not a git repository.`) });
         continue;
       }
 

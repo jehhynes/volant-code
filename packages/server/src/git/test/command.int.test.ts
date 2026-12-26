@@ -1,6 +1,11 @@
 import { tmpdir } from 'node:os';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { nodeGit } from '../command.js';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnExec } from '@volant/core/exec';
+import { GIT_MISSING, GIT_STUB, gitProblem, gitRefusal, nodeGit } from '../command.js';
+import { readChanges } from '../../changes/changes.js';
+import { Repositories } from '../repositories.js';
 import { isolateGit, removeRepos } from '../../changes/test/gitFixture.js';
 
 beforeAll(() => isolateGit());
@@ -34,5 +39,40 @@ describe('nodeGit', () => {
 
     expect(result.code).toBe(128);
     expect(result.stderr).toMatch(/not a git repository/);
+  });
+
+  it('says git is missing, in Worktrees and Changes too, but not for a missing folder', gitTimeout, async () => {
+    const path = process.env['PATH'];
+    const folder = mkdtempSync(join(tmpdir(), 'vc-nogit-'));
+
+    process.env['PATH'] = folder;
+    try {
+      expect(await nodeGit(['--version'], folder)).toMatchObject({ code: null, stderr: GIT_MISSING });
+      expect(await new Repositories({ repos: () => [{ name: 'one', folder }], now: () => 0 }).list()).toEqual({ repos: [], errors: [{ root: folder, error: GIT_MISSING }] });
+      expect(await readChanges(folder)).toEqual({ error: GIT_MISSING });
+      expect((await nodeGit(['--version'], join(folder, 'gone'))).stderr).not.toBe(GIT_MISSING);
+    } finally {
+      process.env['PATH'] = path;
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(process.platform === 'win32')("tells macOS's placeholder for git from git", gitTimeout, async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'vc-stub-'));
+    const file = join(folder, 'git');
+
+    try {
+      writeFileSync(file, '#!/bin/sh\necho "xcode-select: note: No developer tools were found, requesting install." >&2\nexit 1\n');
+      chmodSync(file, 0o755);
+      expect(await gitProblem(spawnExec, { file, args: [], program: file })).toBe(GIT_STUB);
+      writeFileSync(file, '#!/bin/sh\necho broken >&2\nexit 1\n');
+      expect(await gitProblem(spawnExec, { file, args: [], program: file })).toBe(`${file} --version failed: broken`);
+      writeFileSync(file, '#!/bin/sh\necho git version 2.50.0\n');
+      expect(await gitProblem(spawnExec, { file, args: [], program: file })).toBeNull();
+      expect(gitRefusal({ stderr: "fatal: '/code/xcrun: tools' is not a repository" }, 'other')).toBe('other');
+      expect(gitRefusal({ stderr: 'fatal: not a git repository' }, 'other')).toBe('other');
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });

@@ -7,7 +7,7 @@ import { hiddenPath, insideFolders } from './explorer.js';
 import { readLimited } from '../files/byteLimit.js';
 import { openFile } from '../files/openFile.js';
 import { realInside, sameReal } from '../files/realPath.js';
-import { nodeGit } from '../git/command.js';
+import { gitRefusal, nodeGit } from '../git/command.js';
 import type { Git, GitResult } from '../git/command.js';
 import { readInTarget } from '../access/tabsTarget.js';
 import type { TabsTarget } from '../access/tabsTarget.js';
@@ -463,7 +463,7 @@ export async function readChanges(
   const root = top.stdout.toString('utf8').trim();
 
   if (top.code !== 0 || root === '') {
-    return { error: `${folder} is not in a git repository.` };
+    return { error: gitRefusal(top, `${folder} is not in a git repository.`) };
   }
 
   // Only the folder's own repository: a folder inside another repository, such as a scratch folder in a checkout, shows nothing of it, as the
@@ -1044,7 +1044,7 @@ async function topOf(folder: string, git: Git): Promise<{ root: string } | { err
   const root = top.stdout.toString('utf8').trim();
 
   if (top.code !== 0 || root === '') {
-    return { error: `${folder} is not in a git repository.` };
+    return { error: gitRefusal(top, `${folder} is not in a git repository.`) };
   }
 
   const [realRoot, realFolder] = await Promise.all([realpath(root).catch(() => root), realpath(folder).catch(() => folder)]);

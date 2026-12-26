@@ -3,6 +3,7 @@ import { parseInvocation, USAGE } from './cli.js';
 import { runSession } from './sessionCommand.js';
 import { dirname, join, resolve } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
+import { spawnExec } from '@volant/core/exec';
 import { findProgram, programResolver } from '@volant/core/program';
 import { holderLockAddress } from '@volant/holder';
 import { serverBundlePath, serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
@@ -24,7 +25,7 @@ import { githubLinkKinds } from '@volant/github/links';
 import { execFile, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { NPM_REGISTRY, databaseVersion, FIRST_VERSION, SCHEMA_VERSION, runUninstall, workingSessions, autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isGitProcess, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runGitProcess, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
+import { gitProblem, NPM_REGISTRY, databaseVersion, FIRST_VERSION, SCHEMA_VERSION, runUninstall, workingSessions, autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColorOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isGitProcess, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, reportProblem, runHolder, runAutostart, runGitProcess, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
 
 declare const __VOLANT_VERSION__: string | undefined;
 /** The build of the plugins included with this bundle (apps/server/carried.cjs); absent from the plain tsc build, which includes none. */
@@ -604,6 +605,11 @@ async function programsFound(): Promise<string> {
   const lines = await Promise.all(
     programs.map(async ({ name, command, candidates, get }) => {
       const found = await findProgram({ command, override: '', candidates }, process.env, programResolver());
+
+      // A Mac's own git can be there and only ask for Apple's tools.
+      const problem = command === 'git' && process.platform === 'darwin' && 'launch' in found ? await gitProblem(spawnExec, found.launch) : null;
+
+      if (problem !== null) return `  missing  ${name}: ${problem}\n`;
 
       return 'launch' in found ? `  found    ${name}\n` : `  missing  ${name}: ${get}\n`;
     }),

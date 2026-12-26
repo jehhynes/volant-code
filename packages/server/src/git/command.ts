@@ -1,5 +1,8 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { runLaunch } from '@volant/core/program';
+import type { Exec, Launch } from '@volant/domain/contract/harness';
 
 /**
  * The server's git: every git command the server runs starts here, read-only, in an explicit folder, with a cleaned
@@ -30,6 +33,23 @@ export type Git = (args: string[], cwd: string, options?: GitOptions) => Promise
 
 /** Starts a process the way node's `spawn` does; tests replace it. */
 export type SpawnGit = (command: string, args: string[], options: SpawnOptions) => ChildProcess;
+
+/** What `stderr` says when the server finds no git. */
+export const GIT_MISSING = "Git was not found on Volant Code's PATH. Install it from https://git-scm.com/downloads, then stop Volant Code and start it from a new terminal.";
+/** What a Mac needs when its `/usr/bin/git` only asks for Apple's tools. */
+export const GIT_STUB = "Git needs Apple's Command Line Tools: run xcode-select --install in a terminal.";
+
+/** Why a git command failed: git is missing, or is macOS's placeholder for it; else `otherwise`. */
+export function gitRefusal(result: Pick<GitResult, 'stderr'>, otherwise: string): string {
+  return result.stderr === GIT_MISSING ? GIT_MISSING : /^(xcode-select|xcrun): /m.test(result.stderr) ? GIT_STUB : otherwise;
+}
+
+/** Why the `git` found on PATH does not run, as macOS's placeholder for it does not; null when it does. */
+export async function gitProblem(exec: Exec, launch: Launch): Promise<string | null> {
+  const result = await runLaunch(exec, launch, ['--version']);
+
+  return result.code === 0 ? null : gitRefusal(result, `${launch.file} --version failed: ${result.stderr.trim() || (result.timedOut ? 'no answer in time' : `exit ${String(result.code)}`)}`);
+}
 
 const GIT_TIMEOUT_MS = 30_000;
 const GIT_MAX_BYTES = 64 * 1024 * 1024;
@@ -108,6 +128,7 @@ export const nodeGit: Git = (args, cwd, options = {}) =>
     child.stderr!.on('data', (chunk: Buffer) => {
       stderr = (stderr + chunk.toString('utf8')).slice(0, STDERR_MAX_CHARS);
     });
-    child.on('error', (error) => finish(null, error.message));
+    // A missing working folder fails with ENOENT too.
+    child.on('error', (error: NodeJS.ErrnoException) => finish(null, error.code === 'ENOENT' && existsSync(cwd) ? GIT_MISSING : error.message));
     child.on('close', (code) => finish(code, code === 0 ? '' : `git exited with code ${String(code)}.`));
   });
