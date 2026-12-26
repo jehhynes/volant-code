@@ -45,7 +45,7 @@ import type { Activity } from '../activity.js';
 import { artifactMime } from '../files/artifactFiles.js';
 import { LOCAL_RAW_MAX_BYTES, localTarget } from '../files/localFiles.js';
 import { closeSync, statSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { openFileSync } from '../files/openFile.js';
 import { inVolantFolder, realPathSync } from '../files/realPath.js';
 import { EARLIER_SESSION, NOT_IN_SESSION } from '../access/pageScopes.js';
@@ -1252,7 +1252,7 @@ export class ConversationService {
   /**
    * Announces the files a reply's artifact tags name as artifacts of its session's work item, at the reply's time, so a reply read again moves
    * nothing: by real path, a relative path against the session's folder, only an existing file outside any `.git` folder and the Volant Code
-   * folder, or in its artifact folder. A tag that names anything else is logged and dropped.
+   * folder, or in its artifact folder. A tag that names anything else is logged, and noted once in the conversation.
    */
   #tagged(sessionId: string, replyId: string, tags: ArtifactTag[]): void {
     const session = this.deps.sessions.session(sessionId);
@@ -1272,6 +1272,15 @@ export class ConversationService {
 
       if ('why' in found) {
         this.deps.log(`session ${sessionId}: artifact tag ${JSON.stringify(tag.path)} ignored: ${found.why}`, 'debug');
+
+        // A reply read again after its file was deleted: the reply, or a later one, announced it.
+        const target = localTarget(tag.path, session.cwd || null);
+        const path = target === null ? null : join(realPathSync(dirname(target)) ?? dirname(target), basename(target));
+
+        if (!this.deps.conversations.artifacts(workItemId).some((entry) => entry.path === path && entry.announcedAt >= at)) {
+          this.#noteLog(session).note(`Artifact not shown: ${tag.path} (${found.why}).`, null, `artifact:${replyId}:${tag.path}`);
+        }
+
         continue;
       }
 

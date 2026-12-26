@@ -90,7 +90,7 @@ describe('ConversationService artifacts', () => {
 
       return { key, frames };
     };
-    const tag = (sessionId: string, artifacts: Array<{ path: string; title?: string; kind?: string }>) => changed!(sessionId, { type: 'artifacts', replyId: 'r1', artifacts: artifacts.map((one) => ({ title: null, kind: null, ...one })) });
+    const tag = (sessionId: string, artifacts: Array<{ path: string; title?: string; kind?: string }>, replyId = 'r1') => changed!(sessionId, { type: 'artifacts', replyId, artifacts: artifacts.map((one) => ({ title: null, kind: null, ...one })) });
 
     const open = (workItemId: number | null) => {
       const key = workItemId === null ? scopes.openPage() : pageOn(scopes, view.view, workItemId);
@@ -205,6 +205,31 @@ describe('ConversationService artifacts', () => {
     // Not necessarily the last frame: where watches start late, the read of top.md's new size can follow it.
     await vi.waitFor(() => expect(mine.frames.slice(sent)).toContainEqual(expect.objectContaining({ type: 'artifact', artifact: expect.objectContaining({ path: '@1/summary.md' }), removed: true })), { timeout: 5_000 });
     expect(served('@1/summary.md')).toBeNull();
+    service.stop();
+  });
+
+  it('notes a tag that names no artifact once in its conversation, but none for a reply read again after its file was deleted', () => {
+    const { service, store, tag, w12 } = setup();
+    const file = join(realpathSync.native(dir), 'w12', 'plan.md');
+    const notes = () => store.conversations.latestReplies('s2', 50).filter((reply) => reply.kind === 'note').map((reply) => reply.opening);
+
+    mkdirSync(w12, { recursive: true });
+    mkdirSync(join(dir, '.volant'), { recursive: true });
+    writeFileSync(join(dir, '.volant', 'server.json'), '{}');
+    writeFileSync(file, '# Plan');
+    tag('s2', [{ path: file }, { path: '~/.volant/server.json' }, { path: join(dir, '.volant', 'server.json') }]);
+    tag('s2', [{ path: join(dir, '.volant', 'server.json') }]);
+    expect(notes().sort().reverse()).toEqual(['Artifact not shown: ~/.volant/server.json (no such file).', `Artifact not shown: ${join(dir, '.volant', 'server.json')} (in the Volant Code folder).`]);
+
+    // Read again by the same reply, also through a link to its folder.
+    symlinkSync(w12, join(dir, 'linked'), 'junction');
+    rmSync(file);
+    tag('s2', [{ path: file }, { path: join(dir, 'linked', 'plan.md') }]);
+    expect(notes()).toHaveLength(2);
+    // A later reply that names the deleted file.
+    store.conversations.addReply({ id: 'r2', sessionId: 's2', workItemId: 2, at: NOW + 1, kind: 'reply', answers: null, opening: 'Done.', source: 'transcript', withdrawn: false, transcriptUuid: null });
+    tag('s2', [{ path: file }], 'r2');
+    expect(notes()).toContain(`Artifact not shown: ${file} (no such file).`);
     service.stop();
   });
 
