@@ -19,6 +19,7 @@ export function packageJson(version) {
     version,
     description: 'Control plane for coding agents: runs on your machine, triages tickets into playbooks and launches sessions in Claude Code, Codex and Antigravity.',
     license: 'MIT',
+    homepage: 'https://volantcode.dev',
     repository: { type: 'git', url: 'git+https://github.com/jehhynes/volant-code.git' },
     bin: { 'volant-code': 'bin.js' },
     files: ['bin.js', 'release', 'THIRD-PARTY-LICENSES'],
