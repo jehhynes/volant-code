@@ -252,6 +252,9 @@ export function launchPermissions(launch: string, sessionId: string | null, line
   return { requests, idleSince };
 }
 
+/** A dialog's row without the " │ " Claude Code draws before each row of a long or multi-line command (seen in 2.1.354 to 2.1.356 and 2.1.358). */
+const ungutter = (row: string): string => row.replace(/^ │ ?/, '');
+
 /** The text a dialog shows of a request's input, by which the two are matched: a command, a file's name, a URL's host. */
 function shownInput(request: TrackedRequest): string | null {
   const input = (typeof request.input === 'object' && request.input !== null ? request.input : {}) as Json;
@@ -285,8 +288,9 @@ export function shows(dialog: PermissionDialog, request: TrackedRequest): boolea
   const asker = request.agent === null ? dialog.agentType === null : dialog.agentType === request.agentType;
   const input = shownInput(request);
   const bare = (value: string) => value.replace(/\s+/g, '');
+  const shown = dialog.text.split('\n').map(ungutter).join('');
 
-  return tool && asker && (input === null || bare(dialog.text).includes(bare(input)));
+  return tool && asker && (input === null || bare(shown).includes(bare(input)));
 }
 
 /** The call's body as a dialog draws it between its two dotted rules ("╌╌╌"); null when it shows no such block. */
@@ -294,7 +298,20 @@ function callBody(dialog: PermissionDialog): string[] | null {
   const lines = dialog.text.split('\n');
   const rules = lines.flatMap((line, index) => (/^\s*╌{10,}/.test(line) ? [index] : []));
 
-  return rules.length < 2 ? null : lines.slice(rules[0]! + 1, rules[1]).map((line) => line.trim()).filter((line) => line !== '');
+  return rules.length < 2 ? null : lines.slice(rules[0]! + 1, rules[1]).map((line) => ungutter(line).trim()).filter((line) => line !== '');
+}
+
+/** Whether the rows draw this whole command, tabs as spaces to 8-column stops: only where a row ends can its whitespace differ, as a wrap hides it. */
+function drawsCommand(rows: readonly string[], command: string): boolean {
+  let rest = command.split('\n').map((line) => line.split('\t').reduce((drawn, part) => drawn.padEnd(drawn.length + 8 - (drawn.length % 8)) + part)).join('\n');
+
+  for (const row of rows) {
+    rest = rest.trimStart();
+    if (!rest.startsWith(row)) return false;
+    rest = rest.slice(row.length);
+  }
+
+  return rest.trim() === '';
 }
 
 /**
@@ -305,14 +322,13 @@ function callBody(dialog: PermissionDialog): string[] | null {
 export function identifies(dialog: PermissionDialog, request: TrackedRequest): boolean {
   const body = callBody(dialog);
   const input = inputOf(request);
-  const bare = (value: string) => value.replace(/\s+/g, '');
 
   if (!shows(dialog, request) || body === null || request.input === null) return false;
 
   switch (request.tool) {
     case 'Bash':
     case 'PowerShell':
-      return text(input['command']) !== null && bare(body.join('')) === bare(text(input['command'])!);
+      return text(input['command']) !== null && drawsCommand(body, text(input['command'])!);
     case 'WebFetch':
       return text(input['url']) !== null && body.some((line) => line === `url: ${text(input['url'])}`);
     default:

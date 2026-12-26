@@ -311,8 +311,8 @@ export function readPermissionDialog(rows: readonly string[], now: number): Read
   const options = menu.prompt.options.map((option) => {
     const known = optionOf(option.label);
 
-    // A label that wraps is not read whole, so its rule could be broader than the card would say.
-    return known === null || continuations(lines, option.key).length > 0 ? null : { key: option.key, kind: known.kind, shown: option.label, label: known.label, selected: option.selected };
+    // A label that wraps is not read whole, so its rule could be broader than the card would say; an option the card leaves out has none to say.
+    return known === null || (known.kind !== 'left-out' && continuations(lines, option.key).length > 0) ? null : { key: option.key, kind: known.kind, shown: option.label, label: known.label, selected: option.selected };
   });
   const countdown = lines.map((line) => COUNTDOWN.exec(line)).find((match) => match !== null);
   // The countdown's clock does not make it another dialog; the cursor does, as keys go by where it is.

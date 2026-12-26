@@ -200,6 +200,16 @@ describe('readPermissionDialog', () => {
     expect(readPermissionDialog(wrapped, 0)?.options).toBeNull();
   });
 
+  it('offers the options of a narrow dialog where only one the card leaves out wraps', () => {
+    // Recorded from Claude Code 2.1.356 at 60 columns (M188).
+    expect(options('permission-gutter-wrapped')).toEqual([
+      ['1', 'allow-once', 'Allow once'],
+      ['2', 'allow-always', 'Allow `node *` in this project'],
+      ['3', 'left-out', ''],
+      ['4', 'deny', 'Deny'],
+    ]);
+  });
+
   it('reads "Tab to amend" as Claude Code writes it in either case', () => {
     expect(readPermissionDialog(screen('permission'), 0)?.amend).toBe(true);
   });

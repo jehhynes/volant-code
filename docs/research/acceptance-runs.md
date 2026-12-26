@@ -19,6 +19,7 @@ Recorded live acceptance runs with dates, CLI/browser versions, and results.
 - [Session review gate: in-session Approve, 2026-12-19](#session-review-gate-in-session-approve-2026-12-19)
 - [Turn activity: running tool calls and turn chapters, 2026-12-20](#turn-activity-running-tool-calls-and-turn-chapters-2026-12-20)
 - [Long commands in permission cards, 2026-12-26](#long-commands-in-permission-cards-2026-12-26)
+- [Permission cards for long commands (permission check 1), 2026-12-26](#permission-cards-for-long-commands-permission-check-1-2026-12-26)
 
 ## M84. Live acceptance of Code Mode sessions, 2026-11-19
 
@@ -290,3 +291,14 @@ Linux, agy 1.5.32 and Chrome 158.0.8127.107. The isolated server used a scratch 
 - **Permission prompts 1, terminal subagent: not reached.** The session's first prompt, for its own `report title` command, showed the terminal's screen with "Volant Code cannot tell this prompt is the request it logged; answer in the Console.", so the subagent never started. Claude Code drew the command between two dashed lines with a `│` before it. The code that matches prompts is not part of this change; whether earlier Claude Code versions draw the same was not checked.
 - **Seen, not part of this change:** the terminal host and its two Claude sessions outlived `--stop` and were stopped by hand.
 - **Not run:** Permission prompts 2 to 13, whose code this change does not touch, and Codex and Antigravity cards. The correction after c59f58b7d, which keeps Show less when the terminal's screen takes the command's place and it comes back, has only its unit test.
+
+## Permission cards for long commands (permission check 1), 2026-12-26
+
+- **Setup:** Linux, Node.js 26.15.0, Claude Code 2.1.356 (Haiku 5.5, medium effort, Accept edits, terminal), headless Chrome through the Playwright CLI at 1280 × 720 and as iPhone 15. An isolated server installed into its own home under `/tmp` with its own page port, a scratch `CLAUDE_CONFIG_DIR` with a temporary copy of the Claude sign-in, Codex and Antigravity off, and a scratch Git repository. The global Claude, Codex and Antigravity hook files hashed the same before the run and after `--stop`.
+- **Before the fix (main at `86d732de1`): fail, reproduced.** A main-thread `node -e "…"` of 105 characters, drawn with a `│` gutter, showed the terminal's screen and Open console with no decision of its own.
+- **After the fix: pass.** After an install and `server.js restart` with that prompt still open, its card offered Allow once, "Allow `node *` in this project" and Deny; Allow once ran the command.
+- **Permission check 1, a background subagent's long command: pass.** The card named the general-purpose agent and the command, and the row stood in Blocked on you. A message sent meanwhile showed "Waits for your answer to the permission prompt" and went after Allow once, with one "You allowed Bash: … (from Linux · Chrome)" note. A second prompt started the chime once on a page showing the list and not on the page showing the conversation (counted by its audio contexts, not heard).
+- **Wrapped command: pass.** With the command wrapped onto a second gutter row, the phone's Deny with no words ended the call.
+- **Phone-width terminal: pass.** After typing in the phone's Console, which gives the session the phone's width, the command took three rows and "Yes, and switch to auto mode …" two; the card kept its decisions and Allow once ran the command.
+- **After the review correction, Claude Code 2.1.358: pass.** With the match exact within each row, a subagent's 112-character command with two spaces in its quoted text and two of the main thread's title reports, one of them queued behind it, were each allowed once from their cards; the queued card gained its buttons after the first answer.
+- **Not run:** permission checks 2 to 13.

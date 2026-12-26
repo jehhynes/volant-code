@@ -79,6 +79,33 @@ describe('shows and identifies', () => {
     expect(shows(dialog('permission-powershell'), request('Bash', { command: "Start-Sleep -Seconds 45; 'slept'" }))).toBe(false);
   });
 
+  // Recorded from Claude Code 2.1.356 (M188): it draws "│" before each row of a long or multi-line command.
+  it.each([
+    ['permission-gutter', 'node "/tmp/vc-prompt-probe/none.js" report title 0ee495ce "Run one echo-only background subagent"'],
+    ['permission-gutter-wrapped', 'node "/tmp/vc-prompt-probe/none.js" report title 0ee495ce "Run one echo-only background subagent"'],
+    ['permission-gutter-lines', 'node -e "\nconst a = 1;\n\n  console.log(a)\n"'],
+    ['permission-gutter-tabs', 'node -e "\n\tconst a = 1;\n\tif (a)\t{ console.log(\'x\ty  z\') }\n"'],
+  ])('answers the dialog %s, whose command has a gutter, only for its own command', (name, command) => {
+    const own = request('Bash', { command });
+    const longer = request('Bash', { command: `${command} --more` });
+
+    expect([shows(dialog(name), own), identifies(dialog(name), own)]).toEqual([true, true]);
+    expect([shows(dialog(name), longer), identifies(dialog(name), longer)]).toEqual([false, false]);
+  });
+
+  it('leaves a dialog to the Console for a request whose command differs only in the whitespace within a row', () => {
+    expect(identifies(dialog('permission-gutter'), request('Bash', { command: 'node "/tmp/vc-prompt-probe/none.js" report title 0ee495ce "Run one echo-only  background subagent"' }))).toBe(false);
+    expect(identifies(dialog('permission-gutter'), request('Bash', { command: 'node "/tmp/vc-prompt-probe/none.js" report title 0ee495ce "Run one echo-onlybackground subagent"' }))).toBe(false);
+  });
+
+  it("reads a command's own row of dotted rule or bar behind the gutter as part of the command", () => {
+    const rule = '╌'.repeat(20);
+    const shown = { ...dialog('permission-gutter-lines'), text: [rule, ' │ echo a', ` │ ${rule}`, ' │ │ b', rule].join('\n') };
+
+    expect(identifies(shown, request('Bash', { command: `echo a\n${rule}\n│ b` }))).toBe(true);
+    expect(identifies(shown, request('Bash', { command: 'echo a' }))).toBe(false);
+  });
+
   it("takes an Overwrite, Edit notebook or Read dialog for the request of its tool and file, and leaves its answer to the Console", () => {
     const overwrite = request('Write', { file_path: 'D:\\git\\widgets\\existing.txt', content: 'new' });
     const notebook = request('NotebookEdit', { notebook_path: 'D:\\git\\widgets\\nb.ipynb', cell_id: 'c1', new_source: 'print(2)' });
