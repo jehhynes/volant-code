@@ -257,7 +257,7 @@ export class Tray {
       await this.#act('open');
     } else if (typeof message['menu'] === 'string') {
       await this.#act(message['menu'] as TrayAction);
-    } else if (message['confirmed'] === 'end-holder' && this.#holder.kind === 'not-answering' && this.#holder.pid !== null) {
+    } else if (this.#holder.kind === 'not-answering' && this.#holder.pid !== null && message['confirmed'] === `end-holder ${this.#holder.pid}`) {
       const pid = this.#holder.pid;
       const failed = await this.deps.killTree(pid);
 
@@ -342,7 +342,8 @@ export class Tray {
         if (this.#holder.kind === 'not-answering') {
           const pid = this.#holder.pid === null ? '' : ` (pid ${this.#holder.pid})`;
 
-          deps.host.send({ confirm: { id: 'end-holder', title: 'Volant Code', text: `End the terminal host? It is not answering${pid}. The sessions it holds end, and the server starts a new terminal host with the next session.`, ok: 'End terminal host' } });
+          // The ID names the process, so confirming ends no terminal host that has replaced it.
+          deps.host.send({ confirm: { id: `end-holder ${this.#holder.pid}`, title: 'Volant Code', text: `End the terminal host? It is not answering${pid}. The sessions it holds end, and the server starts a new terminal host with the next session.`, ok: 'End terminal host' } });
         }
 
         return;

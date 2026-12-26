@@ -237,13 +237,27 @@ describe('Tray', () => {
     one.host.say({ menu: 'end-holder' });
     await vi.waitFor(() =>
       expect(one.host.sent).toContainEqual({
-        confirm: { id: 'end-holder', title: 'Volant Code', text: 'End the terminal host? It is not answering (pid 9120). The sessions it holds end, and the server starts a new terminal host with the next session.', ok: 'End terminal host' },
+        confirm: { id: 'end-holder 9120', title: 'Volant Code', text: 'End the terminal host? It is not answering (pid 9120). The sessions it holds end, and the server starts a new terminal host with the next session.', ok: 'End terminal host' },
       }),
     );
     expect(one.deps.killTree).not.toHaveBeenCalled();
-    one.host.say({ confirmed: 'end-holder' });
+    one.host.say({ confirmed: 'end-holder 9120' });
     await vi.waitFor(() => expect(one.deps.killTree).toHaveBeenCalledWith(9120));
     await quit(one);
+  });
+
+  it('ends no terminal host that replaced the one the confirm named', async () => {
+    const one = fixture({ server: RUNNING, holder: { kind: 'not-answering', pid: 9120 } });
+
+    await vi.waitFor(() => expect(one.host.sent).toHaveLength(1));
+    one.host.say({ menu: 'end-holder' });
+    await vi.waitFor(() => expect(one.host.sent).toContainEqual({ confirm: expect.objectContaining({ id: 'end-holder 9120' }) }));
+    one.current.holder = { kind: 'not-answering', pid: 9121 };
+    one.host.say({ menu: 'folder' });
+    await vi.waitFor(() => expect(JSON.stringify(one.host.sent.at(-1))).toContain('pid 9121'));
+    one.host.say({ confirmed: 'end-holder 9120' });
+    await quit(one);
+    expect(one.deps.killTree).not.toHaveBeenCalled();
   });
 
   it('quits on Quit tray by telling the host and closing its stdin', async () => {
