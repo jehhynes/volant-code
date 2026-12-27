@@ -1,9 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { DRAFT_CHECK, DRAFT_READ, DRAFT_SAVE, SOURCE_CHECK } from '@volant/shared/routes/controlRoutes';
+import { DRAFT_CHECK, DRAFT_READ, DRAFT_SAVE, PLUGIN_LOAD, SOURCE_CHECK } from '@volant/shared/routes/controlRoutes';
 import type { ControlRoute } from '@volant/shared/routes/route';
 import { jsonProblem } from '@volant/shared/jsonProblem';
 
-/** What `server.js settings` and `server.js source` run against: the server's control port and the caller's files. */
+/** What `server.js settings`, `source` and `plugin` run against: the server's control port and the caller's files. */
 export interface SettingsCommandDeps {
   /** Posts to the running server: its status, refusal and body; null when no server answered. */
   post(path: string, body: unknown): Promise<{ status: number; error: string | null; body: unknown } | null>;
@@ -23,6 +23,8 @@ export const SETTINGS_USAGE = `Usage: server.js settings read <file>            
 `;
 
 export const SOURCE_USAGE = 'Usage: server.js source check <name> <file>    Lists the tickets a source of a settings.json draft reads now, changing nothing\n';
+
+export const PLUGIN_USAGE = 'Usage: server.js plugin reload <id>    Loads the plugins\' files as they are now, and says whether plugin <id> runs\n';
 
 /** What `--version` names for a settings.json that does not exist yet. */
 const NO_FILE = 'none';
@@ -145,5 +147,27 @@ export async function runSource(argv: readonly string[], deps: SettingsCommandDe
   const { tickets } = answer.value;
 
   deps.out(tickets.length === 0 ? 'No tickets.\n' : tickets.map((ticket) => `${ticket.state}\t${ticket.ref}\t${ticket.title}\t${ticket.url}\n`).join(''));
+  return 0;
+}
+
+/** `server.js plugin reload`. Exit codes as {@link runSettings}, 3 also for a plugin that does not run. */
+export async function runPlugin(argv: readonly string[], deps: SettingsCommandDeps): Promise<number> {
+  const [verb, id, ...extra] = argv;
+
+  if (verb !== 'reload' || id === undefined || extra.length > 0) {
+    deps.err(PLUGIN_USAGE);
+    return 1;
+  }
+
+  const answer = await post(PLUGIN_LOAD, { id }, deps);
+
+  if ('code' in answer) return answer.code;
+
+  if (answer.value.problem !== null) {
+    deps.err(`${id} does not run: ${answer.value.problem}\n`);
+    return 3;
+  }
+
+  deps.out(`${id} runs.\n`);
   return 0;
 }

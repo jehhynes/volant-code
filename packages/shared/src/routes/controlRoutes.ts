@@ -380,3 +380,12 @@ export const SOURCE_CHECK: ControlRoute<{ settings: unknown; name: string }, { t
   response: objectOf<{ tickets: DraftTicket[] }>({ tickets: arrayOf(objectOf<DraftTicket>({ ref: stringSchema, title: stringSchema, url: stringSchema, state: oneOf('assigned', 'pool', 'other') })) }),
   access: token,
 };
+
+/** `server.js plugin reload`: imports each plugin's module changed since, as Settings' Reload does; `problem` is why plugin `id` does not run then, or null. */
+export const PLUGIN_LOAD: ControlRoute<{ id: string }, { problem: string | null }, 'POST'> = {
+  method: 'POST',
+  path: '/plugin/reload',
+  input: expecting('Expected {id}.', objectOf<{ id: string }>({ id: nonEmpty })),
+  response: objectOf<{ problem: string | null }>({ problem: nullOr(stringSchema) }),
+  access: token,
+};

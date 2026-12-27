@@ -11,7 +11,7 @@ const RECORDED = [
 ];
 const CONFIG = { user: 'me', statuses: ['Open'] };
 
-test("only the operator's tickets in a chosen status are assigned", () => {
+test("only the user's tickets in a chosen status are assigned", () => {
   assert.deepEqual(ticketsFrom(RECORDED, CONFIG).map((ticket) => [ticket.ref, ticket.assigned]), [['T-7', true], ['T-8', false], ['T-9', false]]);
 });
 

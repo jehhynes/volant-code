@@ -117,7 +117,7 @@ export function PluginBuildView({ dialog }: { dialog: PluginBuildDialog }) {
         </>
       }
     >
-      <p class="setup-lead">An agent builds a plugin that brings your tickets from a service into Volant Code. It asks you to add the plugin and enter its key.</p>
+      <p class="setup-lead">An agent builds a plugin that brings your tickets from a service into Volant Code. It asks before it adds the plugin, and you enter the key in Settings.</p>
       <div class="dialog-field">
         <label class="dialog-label" for="plugin-build-service">
           Service

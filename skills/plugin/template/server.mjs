@@ -2,19 +2,19 @@
 
 const TIMEOUT_MS = 30_000;
 
-/** REPLACE: the address's `default` in volant-plugin.json, which settings leave out while the operator keeps it. */
+/** REPLACE: the address's `default` in volant-plugin.json, which settings leave out while the user keeps it. */
 const DEFAULT_URL = 'https://tracker.example.com';
 
 /**
  * The service's address and the plugin's secrets, which `create` gives. The key goes only to the address in the plugin's settings, which the
- * operator saves, never to one a source names; it is read at each use, so a key entered or changed later is used at once.
+ * user saves, never to one a source names; it is read at each use, so a key entered or changed later is used at once.
  */
 let service = { url: null, secret: () => null };
 
 /** Whether the key may travel to `url`: over HTTPS, or to this computer. */
 const safe = (url) => URL.canParse(url) && (new URL(url).protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname));
 
-/** One read of the service: its answer as JSON; throws with what the operator can act on, and never with the key. */
+/** One read of the service: its answer as JSON; throws with what the user can act on, and never with the key. */
 async function read(path) {
   const key = service.secret('apiKey');
 
@@ -35,7 +35,7 @@ async function read(path) {
   return response.json();
 }
 
-/** REPLACE: the service's tickets as Volant Code reads them. `assigned` is the operator's own; a ticket is never both `assigned` and `pool`. */
+/** REPLACE: the service's tickets as Volant Code reads them. `assigned` is the user's own; a ticket is never both `assigned` and `pool`. */
 export function ticketsFrom(items, config) {
   return items.map((item) => ({
     sourceKey: String(item.id),
@@ -58,7 +58,7 @@ export function contextFrom(item) {
   return [`${item.key}: ${item.title}`, item.description ?? '', ...comments].filter((part) => part !== '').join('\n\n');
 }
 
-/** Every page of the operator's open tickets. A poll must be complete, because a ticket missing from it is no longer the operator's. */
+/** Every page of the user's open tickets. A poll must be complete, because a ticket missing from it is no longer the user's. */
 async function openTickets(config) {
   const items = [];
 

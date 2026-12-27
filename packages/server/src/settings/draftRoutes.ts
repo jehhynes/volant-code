@@ -3,7 +3,7 @@ import type { SourceSettings } from '@volant/domain/settings/settings';
 import type { Source } from '@volant/domain/contract/source';
 import type { Ticket } from '@volant/domain/model';
 import { jsonProblem } from '@volant/shared/jsonProblem';
-import { DRAFT_CHECK, DRAFT_READ, DRAFT_SAVE, SOURCE_CHECK } from '@volant/shared/routes/controlRoutes';
+import { DRAFT_CHECK, DRAFT_READ, DRAFT_SAVE, PLUGIN_LOAD, SOURCE_CHECK } from '@volant/shared/routes/controlRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import { readPoll } from '../sources/poll.js';
@@ -16,9 +16,13 @@ export interface DraftRoutesDeps extends DraftDeps {
   makeSource(name: string, settings: SourceSettings): { source: Source } | { error: string } | null;
   /** The tickets the store holds for the source in force of this name and kind, which its poll gets; none for another. */
   currentTickets(name: string, kind: string): readonly Ticket[];
+  /** Imports the plugins' changed modules and puts settings.json in force; why the file was refused, or null. */
+  reloadPlugins(): Promise<string | null>;
+  /** Why plugin `id` does not run now, or null. */
+  pluginFailure(id: string): string | null;
 }
 
-/** `server.js settings` and `server.js source`: a settings.json draft checked and saved, and the tickets one of its sources reads. */
+/** `server.js settings`, `source` and `plugin`: a settings.json draft checked and saved, the tickets one of its sources reads, and a plugin loaded again. */
 export function draftRoutes(deps: DraftRoutesDeps): RouteHandler[] {
   return [
     // One read gives the draft's base and its version, so a save made in between is refused, not overwritten.
@@ -33,6 +37,7 @@ export function draftRoutes(deps: DraftRoutesDeps): RouteHandler[] {
 
       return 'errors' in result ? { status: 409, body: { error: result.errors.join('\n') } } : { status: 200, body: result };
     }),
+    handleRoute(PLUGIN_LOAD, async ({ id }) => ({ status: 200, body: { problem: (await deps.reloadPlugins()) ?? deps.pluginFailure(id) } })),
     // The source is built for this read alone, so the settings in force, their polls and the store stay as they are.
     handleRoute(SOURCE_CHECK, async ({ settings, name }) => {
       const parsed = parseSettings(JSON.stringify(settings), deps.harnesses);

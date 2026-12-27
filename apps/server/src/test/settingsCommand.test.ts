@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runSettings, runSource, SETTINGS_USAGE, SOURCE_USAGE } from '../settingsCommand.js';
+import { PLUGIN_USAGE, runPlugin, runSettings, runSource, SETTINGS_USAGE, SOURCE_USAGE } from '../settingsCommand.js';
 import type { SettingsCommandDeps } from '../settingsCommand.js';
 
 /** Runs a command against a server stub that answers `reply`, with `draft.json` holding `{"ui":{}}`. */
@@ -96,5 +96,13 @@ describe('runSource', () => {
   it('refuses bad usage and passes on why the source could not be read', async () => {
     expect(await run(runSource, ['check', 'work'], null)).toEqual({ code: 1, posted: [], out: '', err: SOURCE_USAGE });
     expect(await run(runSource, ['check', 'work', 'draft.json'], { status: 409, error: 'gh is signed out.', body: null })).toMatchObject({ code: 3, err: 'Refused: gh is signed out.\n' });
+  });
+});
+
+describe('runPlugin', () => {
+  it('says that the plugin runs, or why it does not', async () => {
+    expect(await run(runPlugin, ['reload', 'acme'], ok({ problem: null }))).toEqual({ code: 0, posted: [{ path: '/plugin/reload', body: { id: 'acme' } }], out: 'acme runs.\n', err: '' });
+    expect(await run(runPlugin, ['reload', 'acme'], ok({ problem: 'url must be set.' }))).toMatchObject({ code: 3, out: '', err: 'acme does not run: url must be set.\n' });
+    expect(await run(runPlugin, ['reload'], null)).toEqual({ code: 1, posted: [], out: '', err: PLUGIN_USAGE });
   });
 });

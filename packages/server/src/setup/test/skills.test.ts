@@ -1,9 +1,9 @@
-import { cpSync, readFileSync } from 'node:fs';
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DRAFT_CHECK, SOURCE_CHECK } from '@volant/shared/routes/controlRoutes';
+import { DRAFT_CHECK, DRAFT_READ, DRAFT_SAVE, PLUGIN_LOAD, SOURCE_CHECK } from '@volant/shared/routes/controlRoutes';
 import { PLUGIN_SECRET } from '@volant/shared/routes/settingsRoutes';
 import { checkIssues } from '../../settings/config.js';
 import { PluginRegistry, pluginSet } from '../../sources/plugins.js';
@@ -56,6 +56,28 @@ describe('the plugin skill', () => {
     const draft = { projects: { p: { name: 'P' } }, plugins: { 'my-tracker': { path: '~/my-tracker' } }, sources: { work: { projectKey: 'p', kind: 'my-tracker', user: 'me', statuses: ['Open'] } } };
 
     expect(await routeOf(app, DRAFT_CHECK.path)({ settings: draft })).toEqual({ status: 200, body: { issues: [] } });
+  });
+
+  it('gives a plugin that a saved draft adds and loads, and that a reload runs again after its files change', async () => {
+    const folder = join(temp.home, 'volant-plugins', 'my-tracker');
+    const file = join(folder, 'server.mjs');
+
+    cpSync(join(ROOT, 'skills', 'plugin', 'template'), folder, { recursive: true });
+
+    const app = await start();
+    const { settings, version } = (await routeOf(app, DRAFT_READ.path)({})).body as { settings: Record<string, unknown>; version: string | null };
+    const reload = () => routeOf(app, PLUGIN_LOAD.path)({ id: 'my-tracker' });
+
+    expect(await reload()).toMatchObject({ body: { problem: 'settings.json does not name it.' } });
+    expect(await routeOf(app, DRAFT_SAVE.path)({ settings: { ...settings, plugins: { 'my-tracker': { path: '~/volant-plugins/my-tracker' } } }, version })).toMatchObject({ status: 200, body: { saved: true } });
+    expect(await reload()).toEqual({ status: 200, body: { problem: null } });
+
+    const good = readFileSync(file, 'utf8');
+
+    writeFileSync(file, `${good}\nthrow new Error('Broken build.');`);
+    expect(await reload()).toMatchObject({ body: { problem: expect.stringContaining('Broken build.') } });
+    writeFileSync(file, `${good}\n// fixed`);
+    expect(await reload()).toEqual({ status: 200, body: { problem: null } });
   });
 
   it('gives a template that loads as a plugin, reads the key kept in Settings at each use, and lists every page', async () => {

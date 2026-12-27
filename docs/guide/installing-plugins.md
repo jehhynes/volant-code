@@ -29,7 +29,7 @@ If no plugin reads your ticket service, one of your agents can write one that do
 
 1. In Settings › Plugins, open the **⋯** menu and select **Build a plugin…**.
 2. Name the service, choose the agent and press **Start**. The agent builds the plugin in `~/volant-plugins` on this computer.
-3. When it asks, add the plugin and enter the service's key in Settings, never in the conversation.
+3. When it asks, approve adding the plugin. Then enter the service's key on the plugin's page in Settings, never in the conversation.
 4. Check that the tickets it finds are yours, then turn the source on with its icon above the list.
 
 The plugin only reads tickets, and stays on your computer unless you ask to publish it.

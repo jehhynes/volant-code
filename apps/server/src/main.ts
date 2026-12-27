@@ -1,7 +1,7 @@
 import { homedir, uptime } from 'node:os';
 import { parseInvocation, USAGE } from './cli.js';
 import { runSession } from './sessionCommand.js';
-import { runSettings, runSource } from './settingsCommand.js';
+import { runPlugin, runSettings, runSource } from './settingsCommand.js';
 import type { SettingsCommandDeps } from './settingsCommand.js';
 import { dirname, join, resolve } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
@@ -147,7 +147,7 @@ async function report(home: string, argv: readonly string[], credential: string 
   return 0;
 }
 
-/** What `settings` and `source` run against; a source's read can take minutes, as a poll of several pages does. */
+/** What `settings`, `source` and `plugin` run against; a source's read can take minutes, as a poll of several pages does. */
 const draftDeps = (home: string): SettingsCommandDeps => ({
   post: (path, body) => postCommand(home, path, body, DRAFT_TIMEOUT_MS),
   noServer: () => noServer(home),
@@ -870,7 +870,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const home = flag(argv, 'home') || bundleHome(bundle, homedir());
     const rest = argv.slice(1).filter((argument) => argument !== '--home' && !argument.startsWith('--home='));
 
-    const commands = { report: (home: string, rest: readonly string[]) => report(home, rest, credential), session: (home: string, rest: readonly string[]) => session(home, rest, credential), settings: (home: string, rest: readonly string[]) => runSettings(rest, draftDeps(home)), source: (home: string, rest: readonly string[]) => runSource(rest, draftDeps(home)), holder, web, restart, start, autostart, tray, config, supervise, uninstall, install: (home: string, rest: readonly string[]) => install(home, rest, bundle), setup: (home: string, rest: readonly string[]) => setup(home, rest, bundle) };
+    const commands = { report: (home: string, rest: readonly string[]) => report(home, rest, credential), session: (home: string, rest: readonly string[]) => session(home, rest, credential), settings: (home: string, rest: readonly string[]) => runSettings(rest, draftDeps(home)), source: (home: string, rest: readonly string[]) => runSource(rest, draftDeps(home)), plugin: (home: string, rest: readonly string[]) => runPlugin(rest, draftDeps(home)), holder, web, restart, start, autostart, tray, config, supervise, uninstall, install: (home: string, rest: readonly string[]) => install(home, rest, bundle), setup: (home: string, rest: readonly string[]) => setup(home, rest, bundle) };
 
     return commands[invocation.command](home, rest);
   }

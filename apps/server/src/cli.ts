@@ -1,5 +1,5 @@
 /** The commands `server.js` runs; any other first word is unknown. */
-export const COMMANDS = ['report', 'session', 'holder', 'web', 'restart', 'install', 'setup', 'uninstall', 'start', 'autostart', 'tray', 'config', 'settings', 'source', 'supervise'] as const;
+export const COMMANDS = ['report', 'session', 'holder', 'web', 'restart', 'install', 'setup', 'uninstall', 'start', 'autostart', 'tray', 'config', 'settings', 'source', 'plugin', 'supervise'] as const;
 
 /** The `--name[=value]` flags a serving `server.js` takes. */
 export const SERVE_FLAGS = ['home', 'config', 'stop', 'idle-ms', 'wait-ms', 'idle-release-ms', 'extension-port', 'page-port', 'takeover'] as const;
@@ -25,6 +25,7 @@ Commands:
   config                                Shows or sets the config folder
   settings                              Reads, checks or saves a draft of settings.json
   source                                Lists the tickets a source of a settings.json draft reads
+  plugin                                Loads the plugins' changed files
   supervise                             Runs the supervisor that restarts a crashed server
 `;
 
