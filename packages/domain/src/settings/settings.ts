@@ -116,6 +116,8 @@ export interface ViewSettings {
   holdToTalk: boolean;
   /** The key held to talk (`web.holdToTalkKey`), such as `Ctrl+Space`. */
   holdToTalkKey: string;
+  /** The language the page shows, or `system` (`web.language`). */
+  language: string;
   /** The color scheme the page shows (`web.appearance.scheme`). */
   scheme: SchemeChoice;
   /** Each color scheme's background image: its Dim and Blur (`web.background.<scheme>`), and its version, or null with none. */
@@ -172,6 +174,8 @@ export interface WebSettings {
   holdToTalk: boolean;
   /** The key held to talk, `Ctrl+Space` by default. */
   holdToTalkKey: string;
+  /** The language every device shows, or `system` for each browser's own. */
+  language: string;
   /** The color scheme every device shows. */
   appearance: AppearanceSettings;
   /** How each color scheme's background image, when one is set, shows behind the page on every device. */

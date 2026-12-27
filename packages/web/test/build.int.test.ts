@@ -6,7 +6,7 @@ import * as source from '@volant/web';
 
 // Unit tests read the page's files from source.mjs, whose scripts substitute for their bundles (docs/testing.md); this checks the build's.
 const SCRIPTS = ['page.js', 'console.js', 'qr.js', 'sw.js'];
-const LAZY = ['console.js', 'xterm.css', 'qr.js', 'work-icons.json'];
+const LAZY = ['console.js', 'xterm.css', 'qr.js', 'work-icons.json', 'language-en-XA.json'];
 
 describe('the built page', () => {
   it('carries the files the unit tests read from source, the same except for the scripts and the page that names them', () => {
@@ -21,7 +21,7 @@ describe('the built page', () => {
     const html = built.PAGE_ASSETS['index.html']!.body;
 
     expect(html).toBe(source.PAGE_ASSETS['index.html']!.body.replaceAll(source.PAGE_ASSETS['page.js']!.hashed!, built.PAGE_ASSETS['page.js']!.hashed!));
-    expect(html).not.toMatch(/\{\{(?!build|appearance)[^}]*\}\}/);
+    expect(html).not.toMatch(/\{\{(?!build|appearance|language)[^}]*\}\}/);
   });
 
   it('bundles each script, and names the diff viewer, the console, its styles and the shell files the build made', () => {
@@ -38,6 +38,7 @@ describe('the built page', () => {
     expect(asset('page.js').body).toContain(asset('console.js').hashed);
     expect(asset('page.js').body).toContain(asset('xterm.css').hashed);
     expect(asset('page.js').body).toContain(asset('work-icons.json').hashed);
+    expect(asset('page.js').body).toContain(asset('language-en-XA.json').hashed);
     // jsQR and its license notice are in the QR reader alone.
     expect(asset('page.js').body).toContain(asset('qr.js').hashed);
     expect(asset('qr.js').body).toContain('Apache License, Version 2.0');

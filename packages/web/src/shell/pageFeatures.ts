@@ -78,6 +78,8 @@ import { THEME_COPY } from '@volant/shared/routes/themeRoutes';
 import { pageBackground } from './pageBackground.js';
 import { applyScheme, isSchemeChoice, lightScheme, SCHEME_KEY } from './scheme.js';
 import { applyAppearance } from './appearance.js';
+import { resolveLanguage } from '@volant/shared/language/language';
+import { pageLanguage, t } from '../language/pageTexts.js';
 import { soon } from './soon.js';
 import { getAt, isObject } from '../settings/fields.js';
 import type { Json } from '@volant/shared/routes/settingsRoutes';
@@ -681,6 +683,23 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   signal.addEventListener('abort', settingsPane.subscribe(showScheme));
   signal.addEventListener('abort', () => applyScheme('system'));
   showScheme();
+
+  // The page keeps the language it started in (pageTexts.ts) and never reloads by itself, so nothing typed is lost: while the server names
+  // another, as after a change in Settings on any device, a card offers the reload, once for each language, and goes when the choice is changed back.
+  let offeredLanguage: string | null = null;
+  const showLanguage = (): void => {
+    const choice = settingsShown.language();
+    const wanted = choice === null ? pageLanguage() : resolveLanguage(choice, navigator.languages);
+    const other = wanted === pageLanguage() ? null : wanted;
+
+    if (other === offeredLanguage) return;
+    offeredLanguage = other;
+    if (other === null) toastBox.remove(t('common.languageNeedsReload.note'));
+    else toastBox.show(t('common.languageNeedsReload.note'), 'primary', { action: { label: t('common.reload.label'), run: () => link.reload(), stays: true }, icon: 'globe', sticky: true });
+  };
+
+  signal.addEventListener('abort', settingsShown.subscribe(showLanguage));
+  showLanguage();
 
   // The themes' stylesheet the server names (appearance.ts), and each reason a chosen theme did not load as a sticky failure with Appearance as
   // its action, once per page load, so a broken theme file says so on every load until it is fixed.

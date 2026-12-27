@@ -12,6 +12,7 @@ function viewSettings(web: WebSettings, images: Readonly<Record<BackgroundScheme
     dictation: web.dictation,
     holdToTalk: web.holdToTalk,
     holdToTalkKey: web.holdToTalkKey,
+    language: web.language,
     scheme: web.appearance.scheme,
     background: { light: { ...web.background.light, image: images.light }, dark: { ...web.background.dark, image: images.dark } },
     appearance: { href: appearance.href, tokens: appearance.tokens, failures: appearance.failures },

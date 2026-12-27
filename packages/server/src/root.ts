@@ -161,6 +161,7 @@ import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
 import { backgroundImages, backgroundRoutes, backgroundVersions } from './settings/background.js';
 import { Appearance, themeRoutes, withAppearance } from './appearance/appearance.js';
+import { withLanguage } from './page/pageLanguage.js';
 import { findVsCodeThemes } from './appearance/vsCodeThemes.js';
 import { PageListStream } from './read-model/pageListStream.js';
 import { pickerFilesRoute } from './files/filePicker.js';
@@ -1247,7 +1248,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       pageAccess,
       relayedBy,
       attachEndSignIn: (end) => (endSignIn = end),
-      link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, notices, pageEvents, conversation, pageConsole, asset: (name) => (name === 'index.html' ? withAppearance(pageAsset(name, volantFolder), appearance) : (appearance.asset(name) ?? pluginPage(name) ?? pageAsset(name, volantFolder))), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
+      link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, notices, pageEvents, conversation, pageConsole, asset: (name) => (name === 'index.html' ? withLanguage(withAppearance(pageAsset(name, volantFolder), appearance), settings().web.language, options.release === undefined) : (appearance.asset(name) ?? pluginPage(name) ?? pageAsset(name, volantFolder))), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
     pagePort: () => settings().web.port,
     extensionRoutes: extensionReads({ work: store.work, model: () => views().model, iframeEnabled: () => settings().web.iframeBrowser, pageUrl: () => address.url(), ownAddress: () => remote.ownAddress(), now }),
     started,

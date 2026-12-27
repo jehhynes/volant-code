@@ -53,6 +53,8 @@ export interface PageSettings {
   holdToTalk?: boolean;
   /** The key held to talk (`web.holdToTalkKey`), such as `Ctrl+Space`. */
   holdToTalkKey?: string;
+  /** The language the page shows, or `system` (`web.language`). */
+  language?: string;
   /** The color scheme the page shows (`web.appearance.scheme`). */
   scheme?: SchemeChoice;
   background?: PageBackgrounds;
@@ -67,6 +69,7 @@ const settings = objectOf<PageSettings>({
   dictation: absentOr(stringSchema),
   holdToTalk: absentOr(booleanSchema),
   holdToTalkKey: absentOr(stringSchema),
+  language: absentOr(stringSchema),
   scheme: absentOr(oneOf<SchemeChoice>(...SCHEME_CHOICES)),
   background: absentOr(objectOf<PageBackgrounds>({ light: pageBackground, dark: pageBackground })),
   appearance: absentOr(pageAppearanceSchema),

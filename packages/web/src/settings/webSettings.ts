@@ -18,6 +18,8 @@ export interface WebSettings {
   /** The key held to talk, such as `Ctrl+Space`. */
   readonly holdToTalkKey: string;
   /** The color scheme the page shows; null until the server names it, while the page keeps the one boot.js set. */
+  /** `web.language`, null before the server named it. */
+  readonly language: string | null;
   readonly scheme: SchemeChoice | null;
   /** Each scheme's background image's Dim, Blur and version; null until the server names them. */
   readonly background: Readonly<PageBackgrounds> | null;
@@ -27,7 +29,7 @@ export interface WebSettings {
 
 /** Adds the web settings slice to the store and gives its selectors and the page's writes from its stream. */
 export function webSettings(store: Store) {
-  const slice = store.own<'webSettings', WebSettings>('webSettings', { focusMode: true, messageTimes: false, iframeBrowser: false, dictation: null, holdToTalk: false, holdToTalkKey: DEFAULT_HOLD_KEY, scheme: null, background: null, appearance: null });
+  const slice = store.own<'webSettings', WebSettings>('webSettings', { focusMode: true, messageTimes: false, iframeBrowser: false, dictation: null, holdToTalk: false, holdToTalkKey: DEFAULT_HOLD_KEY, language: null, scheme: null, background: null, appearance: null });
 
   return {
     // ---- Selectors ----
@@ -42,6 +44,8 @@ export function webSettings(store: Store) {
     holdToTalk: (): boolean => slice.get().holdToTalk,
     /** The key held to talk. */
     holdToTalkKey: (): string => slice.get().holdToTalkKey,
+    /** The language chosen, or `system`; null before the server named it. */
+    language: (): string | null => slice.get().language,
     /** The color scheme the page shows, or null before the server named it. */
     scheme: (): SchemeChoice | null => slice.get().scheme,
     /** Each scheme's background image's Dim, Blur and version, or null before the server named them. */
@@ -62,6 +66,7 @@ export function webSettings(store: Store) {
           dictation: event.settings?.dictation ?? now.dictation,
           holdToTalk: event.settings?.holdToTalk === true,
           holdToTalkKey: event.settings?.holdToTalkKey ?? now.holdToTalkKey,
+          language: event.settings?.language ?? now.language,
           scheme: event.settings?.scheme ?? now.scheme,
           background: event.settings?.background ?? now.background,
           appearance: event.settings?.appearance ?? now.appearance,
@@ -74,6 +79,7 @@ export function webSettings(store: Store) {
           dictation: event.settings?.dictation ?? null,
           holdToTalk: event.settings?.holdToTalk === true,
           holdToTalkKey: event.settings?.holdToTalkKey ?? DEFAULT_HOLD_KEY,
+          language: event.settings?.language ?? 'system',
           scheme: event.settings?.scheme ?? 'system',
           background: event.settings?.background ?? null,
           appearance: event.settings?.appearance ?? null,

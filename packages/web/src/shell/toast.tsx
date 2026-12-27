@@ -105,6 +105,8 @@ export interface Toast {
   working(text: string): ToastWork;
   /** Closes every card, or every card of `tone`. */
   clear(tone?: ToastTone): void;
+  /** Closes the card that shows `text`. */
+  remove(text: string): void;
   /** Shows why something was refused or failed, or with null closes the refusals shown. */
   refuse(text: string | null): void;
   /** The newest card, or null. */
@@ -246,6 +248,9 @@ export function toast(host: HTMLElement): Toast {
     },
     clear: (tone) => {
       for (const card of shownCards()) if (tone === undefined || card.tone === tone) leave(card.id);
+    },
+    remove: (text) => {
+      for (const card of shownCards()) if (card.text === text) leave(card.id);
     },
     refuse: (text) => (text === null ? box.clear('danger') : box.show(text, 'danger')),
     current: () => {

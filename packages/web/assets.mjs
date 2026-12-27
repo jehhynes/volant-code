@@ -5,6 +5,9 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extraIconCss, ICON_FONT, ICONS_DIR } from '@volant/core/list/icons';
+import { PSEUDO } from '@volant/shared/language/language';
+import { ENGLISH_MESSAGES } from '@volant/shared/language/messages';
+import { pseudoText } from '@volant/shared/language/pseudo';
 import { adaptTheme, builtInTheme } from '@volant/domain/theme/adapter';
 import { readThemeMap } from '@volant/domain/theme/themeMap';
 
@@ -104,9 +107,12 @@ export async function pageAssets(bundle, diffBuild) {
   // The work item icons, loaded only when the icon picker opens, by the hashed name of this build.
   const workIcons = workIconFile();
   const workIconsName = hashedName('work-icons.json', workIcons);
-  // The page imports the diff viewer, the console, the QR reader and the work item icons from the build it was built with (`__DIFF_BUILD__`,
-  // `__CONSOLE_JS__`, `__XTERM_CSS__`, `__QR_JS__`, `__WORK_ICONS__`).
-  const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild), __CONSOLE_JS__: JSON.stringify(consoleName), __XTERM_CSS__: JSON.stringify(xtermName), __QR_JS__: JSON.stringify(qrName), __WORK_ICONS__: JSON.stringify(workIconsName) });
+  // The languages but English, which is in page.js, each loaded before the page starts in it, by the hashed name of this build.
+  const languages = { [PSEUDO]: JSON.stringify(Object.fromEntries(Object.entries(ENGLISH_MESSAGES).map(([key, text]) => [key, pseudoText(text)]))) };
+  const languageNames = Object.fromEntries(Object.entries(languages).map(([language, body]) => [language, hashedName(`language-${language}.json`, body)]));
+  // The page imports the diff viewer, the console, the QR reader, the work item icons and its language from the build it was built with (`__DIFF_BUILD__`,
+  // `__CONSOLE_JS__`, `__XTERM_CSS__`, `__QR_JS__`, `__WORK_ICONS__`, `__LANGUAGES__`).
+  const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild), __CONSOLE_JS__: JSON.stringify(consoleName), __XTERM_CSS__: JSON.stringify(xtermName), __QR_JS__: JSON.stringify(qrName), __WORK_ICONS__: JSON.stringify(workIconsName), __LANGUAGES__: JSON.stringify(languageNames) });
   const pageCss = ['src/tokens.css', 'src/shell/shell.css', 'src/conversation/bubbles.css', 'src/conversation/composer.css', 'src/conversation/picker.css', 'src/shell/menu.css', 'src/conversation/questionCard.css', 'src/shell/emptyState.css', 'src/list/list.css', 'src/list/rowCard.css', 'src/list/newSession.css', 'src/models/modelPicker.css', 'src/dialogs/dialogs.css', 'src/setup/setup.css', 'src/conversation/header.css', 'src/tabs/tabs.css', 'src/conversation/timeline.css', 'src/markdown/markdown.css', 'src/conversation/lightbox.css', 'src/files/files.css', 'src/log/log.css', 'src/console/heldSessions.css', 'src/console/console.css', 'src/history/history.css', 'src/shell/toast.css', 'src/shell/tip.css', 'src/pwa/installInvite.css', 'src/connection/connection.css', 'src/shell/opening.css', 'src/tabs/browser.css', 'src/settings/settings.css', 'src/changes/changes.css', 'src/worktrees/worktrees.css', 'src/plugins/plugins.css'].map((name) => read(name, 'utf8')).join('');
 
   shell['codicon.css'] = hashedName('codicon.css', codiconCss);
@@ -138,6 +144,7 @@ export async function pageAssets(bundle, diffBuild) {
     'qr.js': { ...text('text/javascript; charset=utf-8', qrJs), hashed: qrName },
     // Lucide's icons for work items (`WorkIconFile`), with its license; the server reads it too, to check an icon's name and draw it in rows.
     'work-icons.json': { ...text('application/json', workIcons), hashed: workIconsName },
+    ...Object.fromEntries(Object.entries(languages).map(([language, body]) => [`language-${language}.json`, { ...text('application/json', body), hashed: languageNames[language] }])),
     'page.css': shellText('page.css', 'text/css; charset=utf-8', pageCss),
     'theme.css': shellText('theme.css', 'text/css; charset=utf-8', theme),
     'codicon.css': shellText('codicon.css', 'text/css; charset=utf-8', codiconCss),

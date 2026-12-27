@@ -180,10 +180,12 @@ describe('Settings on the web page', () => {
     expect(await shown('display')).toEqual({ title: 'Display', headings: ['Conversations', 'Dictation'], labels: ['Show message times and notes', 'Focus mode', 'Dictation', 'Hold to talk (experimental)', 'Hold to talk key'] });
     expect(await shown('browser')).toEqual({ title: 'Embedded browser', headings: [], labels: ['Embedded browser tabs'] });
     expect(host.querySelector('#settings-page-lede')?.textContent).toBe('Links opened in tabs beside conversations, through the browser extension, and its app shortcut.');
-    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Theme', 'Background image'], labels: ['Color scheme', 'Light theme', 'Dark theme'] });
-    expect(host.querySelector('#settings-page-lede')?.textContent).toBe('The color scheme every device shows, and the theme and background image for each scheme.');
-    // The scheme comes first, above the themes, System selected while settings.json leaves it unset.
-    expect(host.querySelector('.settings-section')!.querySelector('[data-path="web.appearance.scheme"]')).not.toBeNull();
+    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Theme', 'Background image'], labels: ['Language', 'Color scheme', 'Light theme', 'Dark theme'] });
+    expect(host.querySelector('#settings-page-lede')?.textContent).toBe('The language and color scheme every device shows, and the theme and background image for each scheme.');
+    // The scheme comes under the language, above the themes, System selected while settings.json leaves it unset.
+    expect(host.querySelectorAll('.settings-section')[1]!.querySelector('[data-path="web.appearance.scheme"]')).not.toBeNull();
+    // The page is a release's, which does not offer the pseudo-language.
+    expect([...field<HTMLSelectElement>('web.language').options].map((option) => option.textContent)).toEqual(['System', 'English']);
     expect([...field<HTMLSelectElement>('web.appearance.scheme').options].map((option) => [option.value, option.textContent])).toEqual([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]);
     expect(field<HTMLSelectElement>('web.appearance.scheme').value).toBe('system');
     expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Environments', 'Remote access', 'Advanced'], labels: ['Tailscale', 'Auto pairing'] });
@@ -217,6 +219,7 @@ describe('Settings on the web page', () => {
     ['triage', 'triage.timeoutSeconds', '60', 60],
     ['display', 'web.focusMode', false, false],
     ['display', 'web.holdToTalk', true, true],
+    ['appearance', 'web.language', 'en', 'en'],
     ['browser', 'web.iframeBrowser', true, true],
     ['devices', 'web.tailscale', true, true],
     ['devices', 'web.allowedHosts', 'pc.tail.ts.net', ['pc.tail.ts.net']],

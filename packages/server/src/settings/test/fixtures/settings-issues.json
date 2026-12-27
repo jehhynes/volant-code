@@ -63,6 +63,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -160,6 +161,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -260,6 +262,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -366,6 +369,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -477,6 +481,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -612,6 +617,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -744,6 +750,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -881,6 +888,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -989,6 +997,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -1108,6 +1117,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -1251,6 +1261,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -1363,6 +1374,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -1471,6 +1483,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -1578,6 +1591,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -1683,6 +1697,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -1813,6 +1828,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -1935,6 +1951,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -2071,6 +2088,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -2237,6 +2255,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -2390,6 +2409,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -2543,6 +2563,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -2803,6 +2824,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -3007,6 +3029,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -3161,6 +3184,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -3328,6 +3352,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -3482,6 +3507,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -3608,6 +3634,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -3749,6 +3776,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -3884,6 +3912,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -4045,6 +4074,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -4211,6 +4241,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -4500,6 +4531,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -4699,6 +4731,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -5156,6 +5189,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -5440,6 +5474,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {
@@ -5782,6 +5817,7 @@
           "dictation": "browser-dictation",
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
+          "language": "system",
           "appearance": {
             "scheme": "system",
             "theme": {

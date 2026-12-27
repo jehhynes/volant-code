@@ -139,8 +139,8 @@ describe('the installable page', () => {
     expect(html).toContain('<link rel="manifest" href="manifest.webmanifest">');
     // A browser takes the first theme-color whose media matches, so the light one comes first and Dark Modern's is the fallback.
     expect(html).toContain(`<meta name="theme-color" media="(prefers-color-scheme: light)" content="${lightBars}">\n<meta name="theme-color" content="${bars}">`);
-    // The server fills in its build and the themes' stylesheet (appearance.ts).
-    expect(html).not.toMatch(/\{\{(?!build|appearance)[^}]*\}\}/);
+    // The server fills in its build, the language chosen and the themes' stylesheet (appearance.ts).
+    expect(html).not.toMatch(/\{\{(?!build|appearance|language)[^}]*\}\}/);
     expect(lightBars).not.toBe(bars);
 
     const worker = PAGE_ASSETS['sw.js']!.body;

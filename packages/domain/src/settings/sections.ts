@@ -1,6 +1,7 @@
 // The settings.json sections the server owns: one declaration of each key, which the server's parse and the web page's Settings
 // both read. Sources' and harnesses' own keys come from their declarations (`SourcePlugin.settings.fields`, `HarnessSettings.fields`).
 import { BACKGROUND_SCHEMES, SCHEME_CHOICES } from '@volant/shared/settings/backgroundScheme';
+import { LANGUAGE_CHOICES, LANGUAGES } from '@volant/shared/language/language';
 import type { Field } from '@volant/shared/settings/field';
 import { DEFAULT_HOLD_KEY } from '@volant/shared/settings/keyCombo';
 
@@ -138,6 +139,15 @@ export const WEB_FIELDS: readonly Field[] = [
     type: 'key',
     help: 'Hold it and speak, release to send; a quick press turns dictation on or off. Click the field and press the keys to change it. Ctrl+Space by default.',
     default: DEFAULT_HOLD_KEY,
+  },
+  {
+    key: 'language',
+    label: 'Language',
+    type: 'select',
+    help: "The language every device shows; a page changes when it reloads. System follows each browser's language.",
+    default: 'system',
+    options: LANGUAGE_CHOICES,
+    optionLabels: { system: 'System', ...LANGUAGES },
   },
 ];
 

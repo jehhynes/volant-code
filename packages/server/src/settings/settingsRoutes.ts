@@ -415,6 +415,7 @@ function buildRemoteAllowTree(harnesses: HarnessDeclarations, plugins: PluginSet
       dictation: true,
       holdToTalk: true,
       holdToTalkKey: true,
+      language: true,
       appearance: true,
       background: true,
     },
