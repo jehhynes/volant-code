@@ -428,9 +428,10 @@ it('fixes a row menu to the viewport at its row, inside it near its right edge, 
   vi.spyOn(entry, 'getBoundingClientRect').mockReturnValue({ left: 900, right: 1240, top: 780, bottom: 830, width: 340, height: 50 } as DOMRect);
   await rightClick(el('.row'), { clientX: 1200, clientY: 820 });
   expect([el('.row-menu-anchor').style.left, el('.row-menu-anchor').style.top]).toEqual(['1000px', '800px']);
-  // page.css: the anchor is fixed, so the list's scroll box does not clip it, and the list rises to the header menus' layer while one is open.
+  // page.css: the anchor is fixed, and the list is no stacking context while one is open, or WebKit would clip it; the list's column rises to the header menus' layer instead.
   expect(css).toMatch(/\.row-menu-anchor \{ position: fixed;/);
-  expect(css).toContain('#list:has(.row-menu) { position: relative; z-index: var(--vc-z-bar-menu); }');
+  expect(css).toContain('#list:has(.row-menu) { isolation: auto; }');
+  expect(css).toContain('.side:has(.row-menu) { z-index: var(--vc-z-bar-menu); }');
 });
 
 it('walks headings, rows and Done bands, focusing and revealing each row without selecting it, with no wrap or modified arrows', async () => {

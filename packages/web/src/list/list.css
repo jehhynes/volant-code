@@ -128,7 +128,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 #list, .wt-scroll { isolation: isolate; }
 #list { flex: 1; padding-bottom: calc(var(--vc-pane-padding-narrow) + var(--vc-end));
   & > .empty { padding: 0 var(--vc-pane-padding); }
-  &:has(.row-menu) { position: relative; z-index: var(--vc-z-bar-menu); }
+  &:has(.row-menu) { isolation: auto; }
 }
 .work-list {
   & ul { list-style: none; margin: 0; padding: 0; }
@@ -336,7 +336,11 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 .icon-strip-gauge-group { display: contents;
   & > .icon-strip-gauge:empty, & > .icon-strip-gauge:empty + .icon-strip-rule { display: none; }
 }
-.icon-strip-gauge { display: flex; flex-direction: column; align-items: center; gap: var(--vc-space); }
+.icon-strip-gauge { display: flex; flex-direction: column; align-items: center; gap: var(--vc-space);
+  & .menu { z-index: var(--vc-z-icon-strip); }
+}
+/* A gauge's open card is fixed beside the strip and takes the strip's layer, as WebKit clips it to a scroller that is its stacking context. */
+.icon-strip:has(.icon-strip-gauge .menu) { z-index: auto; }
 .icon-strip-button { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: var(--vc-radius-container); background: transparent; color: var(--vc-muted); cursor: pointer;
   & > .codicon { font-size: calc(var(--vc-font-size) * 24 / 13); line-height: 1; }
   @media (hover: hover) { &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); } }
@@ -405,9 +409,11 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
   @media (hover: hover) { &:hover { outline: none; background: var(--vc-hover); color: inherit; } }
 }
 .list-row { position: relative; }
-/* A row's menu is fixed to the viewport, placed at its row (`placeRowMenus`, list/listFeature.ts), so the list's scroll box does not clip it; the list rises
-   above the conversation and its column while one is open, as a header with an open menu does. */
-.row-menu-anchor { position: fixed; z-index: var(--vc-z-popover); top: 0; left: 0;
+/* A row's menu is fixed to the viewport, placed at its row (`placeRowMenus`, list/listFeature.ts), so the list's scroll box does not clip it. WebKit
+   clips even a fixed box to a scroller that is its stacking context, so while a menu is open the list is none, and its column rises above the
+   conversation instead, with the menu over the list's header. */
+.side:has(.row-menu) { z-index: var(--vc-z-bar-menu); }
+.row-menu-anchor { position: fixed; z-index: var(--vc-z-bar-menu); top: 0; left: 0;
   & > .row-menu { top: 0; left: 0;
     &.flip-x { left: auto; right: 0; }
     &.flip-y { top: auto; bottom: 0; }
