@@ -5,6 +5,10 @@
 .plugin-app-title { flex: 1; min-width: 0; margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #panel.plugin-app-pane { display: flex; flex-direction: column; background: var(--vc-content); padding-bottom: var(--vc-end); }
 .plugin-app-body { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+/* A plugin's work item tab (pluginTabs.tsx): no padding of the pane's, so the plugin lays out its own; why it failed, padded, in its place. */
+.scroll.plugin-tab-pane { padding: 0;
+  & > .error { margin: 0; padding: calc(var(--vc-space) * 3); color: var(--vc-error); }
+}
 /* A gauge that threw, in its place on the strip. */
 .plugin-gauge-error { color: var(--vc-warning); align-self: center; }
 .plugin-empty .error { color: var(--vc-error); }

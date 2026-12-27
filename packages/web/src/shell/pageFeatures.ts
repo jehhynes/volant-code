@@ -65,6 +65,7 @@ import { fontReloader } from '../pwa/fonts.js';
 import { installInvite } from '../pwa/installInvite.js';
 import type { InviteBrowser } from '../pwa/installInvite.js';
 import { pluginApps } from '../plugins/pluginApps.js';
+import { pluginTabs, tabItemOf } from '../plugins/pluginTabs.js';
 import { pluginPages } from '../plugins/pluginPages.js';
 import { settings } from '../settings/settings.js';
 import { webSettings } from '../settings/webSettings.js';
@@ -1005,12 +1006,25 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // Server leaves a plugin's page for Sessions once no plugin adds that page.
   signal.addEventListener('abort', plugins.subscribe(() => held.keep(plugins.serverPages().map(({ plugin }) => `plugin:${plugin}` as const))));
 
-  const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
+  // The plugins' work item tabs (pluginTabs.tsx), for the shown work item's row and its environment.
+  const pluginTab = pluginTabs(store, {
+    pages: plugins,
+    item: () => {
+      const row = listed.row();
+      const workItem = row === null ? null : tabItemOf(row);
+
+      return row === null || workItem === null ? null : { address: row.environment ?? own.environment.address, workItem };
+    },
+    pick: (kind) => tabs.pick(kind),
+    choose: (kind) => tabs.choose(kind),
+    chosen: () => Object.values(choice.kept()).includes(pluginTab.kind.id),
+  });
+  const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, pluginTab.kind, consoleKind];
   // Which tab each pane shows. The column's fallbacks: History while it is open, else the kind that opens as the column's fallback
   // (`TabKind.openAsFallback`), Changes.
   const choice = tabs.register({ home: conversationKind, kinds: tabKinds, fallbacks: [historyKind, ...tabKinds.filter((kind) => kind.openAsFallback !== undefined)] });
   // Each work item's tabs as this device left them (tabSets.ts): the tabs chosen and each feature's part, by its name.
-  const keptTabs = tabSets({ storage: device, choice, keyOf: shown.keyOf, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs, console: consoles.tabs } });
+  const keptTabs = tabSets({ storage: device, choice, keyOf: shown.keyOf, parts: { repository: repository.tabs, history: historyTab.tabs, links: links.tabs, documents: documents.tabs, plugins: pluginTab.tabs, console: consoles.tabs } });
 
   // Each work item's tabs as it opens and as the operator leaves them (workItemTabs.ts).
   const workTabs = workItemTabs(keptTabs, choice, tabKinds, { session, opened, routing, selection, layout: shownLayout, tabs, pool: links.pool, opening: () => openingShown() });

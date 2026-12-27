@@ -123,6 +123,27 @@ describe('the choice of tabs', () => {
     expect(choice.named('nothing')).toBeNull();
   });
 
+  it("leaves the opening's choice in place of a kept kind whose kept choice lapsed", () => {
+    const { choice, chat, changes } = setup();
+    let lapsed = true;
+    const plugin = kind('plugin', { everyLayout: true, lapsed: () => lapsed });
+    const withPlugin = tabChoice({ home: chat, kinds: [chat, changes, plugin], fallbacks: [changes] }, { wide: () => true }, new Store());
+
+    withPlugin.open(null);
+    withPlugin.restore({ side: 'plugin', tab: 'plugin' });
+    expect([withPlugin.kept(), withPlugin.by]).toEqual([{ side: 'changes', tab: 'conversation' }, 'rules']);
+    // Beside the conversation, as a device most often keeps it: the opening rules still apply.
+    withPlugin.restore({ side: 'plugin', tab: 'conversation' });
+    expect(withPlugin.by).toBe('rules');
+    withPlugin.choose(changes);
+    withPlugin.restore({ side: 'plugin', tab: 'plugin' });
+    expect([withPlugin.kept(), withPlugin.by]).toEqual([{ side: 'changes', tab: 'conversation' }, 'operator']);
+    lapsed = false;
+    withPlugin.restore({ side: 'plugin', tab: 'plugin' });
+    expect(withPlugin.kept()).toEqual({ side: 'plugin', tab: 'plugin' });
+    expect(choice.kept().side).toBe('history');
+  });
+
   it("replaces the column's kind only where it shows it", () => {
     const { choice, history, console, changes } = setup();
 

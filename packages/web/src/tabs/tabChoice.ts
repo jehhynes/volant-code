@@ -147,16 +147,20 @@ export function tabChoice({ home, kinds, fallbacks }: TabKindSet, layout: Pick<P
       put({ tab: home });
     },
     restore(set) {
+      // A kind whose kept choice lapsed is no choice: the opening's stays in its place.
+      const live = (kind: TabKind | null): kind is TabKind => kind !== null && kind.lapsed?.() !== true;
       const kept = named(set.side);
       const shown = named(set.tab);
+      // A set that put back nothing but lapsed choices is no choice either, so the opening rules still apply (`TabCommands.ready`).
+      const lapsedOnly = [kept, shown].some((kind) => kind !== null && !live(kind)) && !(live(kept) && kept !== home) && !(wide() && live(shown) && shown !== home);
 
       put({
         // The column never shows the home kind, which keeps its own pane beside it.
-        ...(kept !== null && kept !== home ? { side: kept } : {}),
+        ...(live(kept) && kept !== home ? { side: kept } : {}),
         // Where the column folds into the conversation's strip, every opening shows the home kind, or the kind that opens in its place;
         // the column's tab waits.
-        tab: wide() && shown !== null ? shown : folded(),
-        by: 'kept',
+        ...(!wide() ? { tab: folded() } : live(shown) ? { tab: shown } : shown === null ? { tab: folded() } : {}),
+        ...(lapsedOnly ? {} : { by: 'kept' as const }),
       });
     },
     kept: () => ({ side: slice.get().side, tab: slice.get().tab }),

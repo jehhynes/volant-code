@@ -62,6 +62,38 @@ export interface AppProps {
   readonly phone: boolean;
 }
 
+/** The work item a plugin's tab shows, as the page's list row has it, read-only; a field the row lacks, as from an older server, is null. */
+export interface WorkItemTabItem {
+  readonly id: number;
+  /** Its name, else its ticket's title. */
+  readonly title: string;
+  readonly project: string | null;
+  /**
+   * Its ticket: the source kind, such as `github` or a plugin's, its key as the list shows it, such as `acme/app#18`, its URL (null for an ad-hoc
+   * ticket) and its reference in its source, such as `#18941`.
+   */
+  readonly ticket: { readonly kind: string; readonly key: string; readonly url: string | null; readonly ref: string | null };
+  /** The playbook triage chose or a run named; null before triage and while something stands in for one, such as `ad-hoc`. */
+  readonly playbook: string | null;
+  readonly links: ReadonlyArray<{ readonly label: string; readonly url: string }>;
+  /** The branch of its newest worktree. */
+  readonly branch: string | null;
+}
+
+/** A plugin's work item tab's props: the address of the environment that holds the work item, and the work item. */
+export interface WorkItemTabProps {
+  readonly address: string;
+  readonly workItem: WorkItemTabItem;
+}
+
+/** A tab in each work item, beside Agent, Changes and the rest: its label, its codicon's name, its pane, and which work items have it (every one without `shows`). */
+export interface WorkItemTab {
+  readonly label: string;
+  readonly icon: string;
+  readonly Tab: ComponentType<WorkItemTabProps>;
+  shows?(workItem: WorkItemTabItem, address: string): boolean;
+}
+
 /** What a page module contributes; each is optional. */
 export interface PluginPage {
   App?: ComponentType<AppProps>;
@@ -69,6 +101,8 @@ export interface PluginPage {
   gauge?: { Strip: ComponentType; Line?: ComponentType<{ address: string }>; note?(address: string): VNode | undefined };
   /** A page in Server's navigation, after Server log: its entry's label, and the page for the environment Server's picker chose. */
   server?: { label: string; Page: ComponentType<{ address: string }> };
+  /** A tab in each work item it applies to. */
+  workItem?: WorkItemTab;
   /** What turns speech into words for the page's mics, where the operator chose this plugin for them; its manifest says `"dictation": true`. */
   dictation?: DictationProvider;
   /** Ends what `start` began, as the module stops. */
@@ -77,6 +111,8 @@ export interface PluginPage {
 
 interface Loaded {
   readonly hash: string;
+  /** Which start of a module this is, new each time the plugin loads, so what a start's contribution did is told from the next one's. */
+  readonly run: number;
   readonly events: Array<(environment: Environment, data: unknown) => void>;
   readonly hellos: Array<(environment: Environment, hello: PluginHello) => void>;
   readonly sheets: HTMLStyleElement[];
@@ -99,6 +135,7 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
   // Counts each module that starts or fails, so the page draws what it contributes.
   const drawn = store.own<'pluginPages', number>('pluginPages', 0);
   const loaded = new Map<string, Loaded>();
+  let runs = 0;
   // Each environment's latest `hello`, and each plugin's latest event from each environment since that `hello`'s key, which a module that starts
   // later, or again, gets first.
   const hellos = new Map<string, { environment: Environment; hello: PluginHello }>();
@@ -223,6 +260,16 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
         throw new Error('its server page needs a label and a Page');
       }
 
+      if (!validWorkItemTab(page.workItem as unknown)) {
+        try {
+          page.stop?.();
+        } catch {
+          // A module that fails to stop is gone all the same.
+        }
+
+        throw new Error('its work item tab needs a label, an icon and a Tab');
+      }
+
       one.page = page;
       for (const { environment, hello } of hellos.values()) for (const handler of one.hellos) deliver(id, one, () => handler(environment, hello));
       for (const { environment, data } of latest.get(id)?.values() ?? []) for (const handler of one.events) deliver(id, one, () => handler(environment, data));
@@ -259,7 +306,7 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
         if (existing !== undefined) {
           next.set(id, existing);
         } else {
-          const one: Loaded = { hash, events: [], hellos: [], sheets: [], page: null, error: null };
+          const one: Loaded = { hash, run: (runs += 1), events: [], hellos: [], sheets: [], page: null, error: null };
 
           next.set(id, one);
           startedNow.push([id, one]);
@@ -298,6 +345,18 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
     /** Every started plugin's gauge, in the order the environment lists its plugins, or why one failed since. */
     gauges: (): Array<{ plugin: string; gauge: NonNullable<PluginPage['gauge']> } | { plugin: string; error: string }> =>
       [...loaded].flatMap(([plugin, one]) => (one.page?.gauge === undefined ? [] : [one.error !== null ? { plugin, error: one.error } : { plugin, gauge: one.page.gauge }])),
+    /**
+     * Every started plugin's work item tab, in the order the environment lists its plugins, with which start of its module gave it (`run`); one
+     * that failed since keeps it with why.
+     */
+    workItemTabs: (): Array<{ plugin: string; run: number; tab: WorkItemTab; error: string | null }> =>
+      [...loaded].flatMap(([plugin, one]) => (one.page?.workItem === undefined ? [] : [{ plugin, run: one.run, tab: one.page.workItem, error: one.error }])),
+    /** Whether plugin `id`'s page module is importing or starting here: it runs here, and has neither started nor failed. */
+    starting: (id: string): boolean => {
+      const one = loaded.get(id);
+
+      return one !== undefined && one.page === null && one.error === null;
+    },
     /** Every started plugin's Server page, in the order the environment lists its plugins; one that failed since keeps its entry. */
     serverPages: (): Array<{ plugin: string; server: NonNullable<PluginPage['server']>; error: string | null }> =>
       [...loaded].flatMap(([plugin, one]) => (one.page?.server === undefined ? [] : [{ plugin, server: one.page.server, error: one.error }])),
@@ -319,6 +378,16 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
 }
 
 export type PluginPages = ReturnType<typeof pluginPages>;
+
+/** Whether a page module's `workItem` is absent or well formed: a label, an icon, a `Tab`, and `shows` a function where given. */
+function validWorkItemTab(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (typeof value !== 'object' || value === null) return false;
+
+  const tab = value as Record<string, unknown>;
+
+  return typeof tab['label'] === 'string' && tab['label'] !== '' && typeof tab['icon'] === 'string' && tab['icon'] !== '' && typeof tab['Tab'] === 'function' && (tab['shows'] === undefined || typeof tab['shows'] === 'function');
+}
 
 /** A failure already worded for the operator. */
 class PluginError extends Error {}

@@ -62,6 +62,16 @@ describe('TabChoice', async () => {
     expect(ofTabs(phone.frames).at(-1)).not.toHaveProperty('opId');
   });
 
+  it("keeps a plugin's tab, plugin:<id>, and sends it in a new page's hello", async () => {
+    const { store, ids, pageEvents, choose, openPage } = setup();
+    const workItemId = ids[0]!;
+    const page = openPage(workItemId);
+
+    expect((await choose(page.key, { workItemId, tab: 'plugin:week-log' })).status).toBe(200);
+    expect(store.pageState.pageTabs(workItemId)).toEqual({ tab: 'plugin:week-log', closed: [] });
+    expect(pageEvents.hello(openPage(workItemId).key)['tabs']).toEqual({ tab: 'plugin:week-log', closed: [] });
+  });
+
   it("refuses another work item's tabs, a page with none selected and a key no page holds, keeping nothing", async () => {
     const { store, ids, pageEvents, choose, openPage } = setup();
     const page = openPage(ids[1]!);

@@ -1,6 +1,6 @@
 # Writing a plugin
 
-A plugin is a folder with a `volant-plugin.json` manifest. It can add source kinds, its own settings, server routes, and a page module that draws an app and a gauge in the page or turns speech into words for its mics.
+A plugin is a folder with a `volant-plugin.json` manifest. It can add source kinds, its own settings, server routes, and a page module that draws an app, a gauge, a page in Server or a tab in each work item, or turns speech into words for its mics.
 
 Its server code runs inside the Volant Code server, and its page module inside the page, each with your account's access, and nothing restricts either.
 
@@ -91,13 +91,14 @@ The page imports the module from its own environment only, at `/page/plugin/<id>
 ```js
 export default function start(host) {
   host.style(css);
-  return { App, gauge: { Strip, Line, note }, server: { label, Page } };
+  return { App, gauge: { Strip, Line, note }, server: { label, Page }, workItem: { label, icon, Tab, shows } };
 }
 ```
 
 - `App({ environment, projects, phone })`: the app's view, for the environment its picker chose. Reload and a new choice draw it anew.
 - `gauge`: `Strip` in the icon strip's gauge area, and optional `Line({ address })` above Server's sessions, inside Sessions' frame, which names its environment (a line laid out by `@container sessions`, compact under 700 px) and `note(address)` in Server's environment picker. Every plugin with a gauge draws its `Strip` in load order; the first with `Line` or `note` draws those.
 - `server`: `{ label, Page }`, an entry named `label` in Server's navigation, which draws `Page({ address })` for the chosen environment. The page has no padding of its own. It shows only where the page's own environment runs the plugin.
+- `workItem`: `{ label, icon, Tab, shows? }`, a tab in each work item, after its artifact and file tabs. See [A work item tab](#a-work-item-tab).
 - `dictation`: turns speech into words for the page's mics. See [A dictation provider](#a-dictation-provider).
 - `stop()`: ends what `start` began, before a new build starts and when the plugin goes off.
 
@@ -116,6 +117,24 @@ export default function start(host) {
 | `projects()`, `phone()` | The checked projects, and whether this is the phone layout. |
 
 Events that arrive while the module loads are given to it once it starts, the latest from each environment.
+
+### A work item tab
+
+Return `workItem: { label, icon, Tab, shows? }` to add a tab named `label`, with the codicon `icon`, to each work item it applies to. A tab shows what your plugin works out about the work item, such as figures from another tool for its ticket; the ticket's own page already opens in a link tab, so a tab does not repeat it.
+
+```js
+const Tab = ({ address, workItem }) => <p>{workItem.ticket.key} on {address}</p>;
+
+export default function start(host) {
+  return { workItem: { label: 'Week log', icon: 'calendar', Tab, shows: (workItem) => workItem.ticket.kind === 'github' } };
+}
+```
+
+- `Tab({ address, workItem })` draws the tab's pane, edge to edge with no padding. `address` is the environment that holds the work item, and `workItem` the work item as the list shows it, read-only: `id`, `title`, `project`, `ticket` (`kind`, the source kind; `key`, as the list shows it; `url`; `ref`, such as `#18941`), `playbook`, `links` (`label`, `url`) and `branch`. A field the list lacks, as from an older Volant Code, is `null`. The type is `WorkItemTabItem` in [pluginPages.tsx](../../packages/web/src/plugins/pluginPages.tsx).
+- `shows(workItem, address)` says which work items get the tab; without it every work item does. Keep it cheap, since the page asks at each draw.
+- The tab is chosen, kept and linked to like the others: the address `#w=<id>&t=plugin:<id>` opens it, and the work item opens on it again while it still applies, unless a device kept another tab for it. On a phone a work item opens as it always does there, and the tab is in its tab strip or **More**.
+- The page runs your module only from its own environment, so another environment's work item gets the tab only where the page's environment runs your plugin. Before calling a route at `address`, check `host.state(address)` is `on`; elsewhere, draw from `workItem` alone.
+- A `Tab` that throws shows why in its pane and on its card in Settings › Plugins. A `shows` that throws hides the tab until the plugin starts again.
 
 ### A dictation provider
 

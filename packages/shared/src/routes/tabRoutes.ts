@@ -18,7 +18,7 @@ const pathSchema: Schema<string> = { parse: (value) => (typeof value === 'string
 /** A change to the tabs the server keeps for the page's work item; a field left out keeps what is kept. */
 export type TabsChange = {
   workItemId: number;
-  /** The column's tab for the work item, `console` or `artifact:<path>`, or null for none. */
+  /** The column's tab for the work item, `console`, `artifact:<path>` or a plugin's `plugin:<id>`, or null for none. */
   tab?: string | null;
   /** An artifact's tab closed at its version. */
   close?: { path: string; updatedAt: number };
@@ -39,7 +39,7 @@ export const PAGE_TABS: Route<TabsChange, { tabs: PageTabs }> = {
     'Expected {pageKey, workItemId, tab?, close?, reopen?}.',
     objectOf<TabsChange>({
       workItemId: integerSchema,
-      tab: absentOr(nullOr({ parse: (value) => (typeof value === 'string' && /^(console|artifact:.{1,500})$/s.test(value) ? { value } : { error: 'Expected console or artifact:<path>.' }) })),
+      tab: absentOr(nullOr({ parse: (value) => (typeof value === 'string' && /^(console|artifact:.{1,500}|plugin:[a-z0-9][a-z0-9-]*)$/s.test(value) ? { value } : { error: 'Expected console, artifact:<path> or plugin:<id>.' }) })),
       close: absentOr(objectOf<{ path: string; updatedAt: number }>({ path: pathSchema, updatedAt: numberSchema })),
       reopen: absentOr(pathSchema),
       // Another type of opId is left out, so the `tabs` event carries none.

@@ -227,6 +227,41 @@ describe('pluginPages', () => {
     expect(stopped).toHaveBeenCalledTimes(1);
   });
 
+  it('refuses a malformed work item tab at start, and lists the well-formed ones in load order, keeping a failed one with why', async () => {
+    const Tab = () => null;
+    const odd: Record<string, unknown> = {
+      nolabel: { icon: 'book', Tab },
+      noicon: { label: 'Log', Tab },
+      notab: { label: 'Log', icon: 'book' },
+      badshows: { label: 'Log', icon: 'book', Tab, shows: true },
+      string: 'tab',
+    };
+    let finish!: () => void;
+    const { pages } = pagesOf(async (url) => {
+      const id = /plugin\/([a-z-]+)\.mjs/.exec(url)![1]!;
+
+      if (id === 'slow') await new Promise<void>((done) => (finish = done));
+      return { default: (): PluginPage => (id in odd ? ({ workItem: odd[id] } as never) : { workItem: { label: id, icon: 'book', Tab, ...(id === 'week' ? { shows: () => true } : {}) } }) };
+    });
+
+    pages.sync(['nolabel', 'noicon', 'notab', 'badshows', 'string', 'week', 'notes', 'slow'].map((id, at) => slot(id, `h${at}`)));
+    expect([pages.starting('week'), pages.starting('gone')]).toEqual([true, false]);
+    await settle();
+
+    const refused = 'its work item tab needs a label, an icon and a Tab. Update the plugin.';
+
+    expect(Object.fromEntries(pages.failures())).toEqual({ nolabel: refused, noicon: refused, notab: refused, badshows: refused, string: refused });
+    expect(pages.workItemTabs().map(({ plugin, tab, error }) => [plugin, tab.label, error])).toEqual([['week', 'week', null], ['notes', 'notes', null]]);
+    expect([pages.starting('week'), pages.starting('nolabel'), pages.starting('slow')]).toEqual([false, false, true]);
+    finish();
+    await settle();
+    expect(pages.starting('slow')).toBe(false);
+
+    // A tab that throws while it draws fails its plugin, which keeps its tab with why.
+    pages.failed('notes', 'no notes. Update the plugin.');
+    expect(pages.workItemTabs().map(({ plugin, error }) => [plugin, error])).toEqual([['week', null], ['notes', 'no notes. Update the plugin.'], ['slow', null]]);
+  });
+
   it("gives a started plugin's dictation provider, and none once it goes, for a module without one or for a plugin it does not run", async () => {
     const { pages } = pagesOf(async (url) => ({ default: () => (url.includes('speech') ? { dictation: fakeDictation } : {}) }));
 

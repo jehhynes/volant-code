@@ -2457,6 +2457,7 @@ describe('the web page routes', () => {
       // A closed tab's other fields are dropped, and an opId that is not text is left out.
       [PAGE_TABS.path, { opId: 12, workItemId: 4, close: { path: 'chat/old.md', updatedAt: 5, extra: 1 } }, { workItemId: 4, close: { path: 'chat/old.md', updatedAt: 5 } }],
       [PAGE_TABS.path, { opId: 'o13', workItemId: 4, reopen: 'chat/old.md' }, { workItemId: 4, reopen: 'chat/old.md', opId: 'o13' }],
+      [PAGE_TABS.path, { opId: 'o14', workItemId: 4, tab: 'plugin:week-log' }, { workItemId: 4, tab: 'plugin:week-log', opId: 'o14' }],
     ];
 
     for (const [path, body, input] of allowed) {
@@ -2488,6 +2489,8 @@ describe('the web page routes', () => {
       [TICKET_HISTORY.path, { Cookie: ada }, { pageKey: 'page-1', ticketId: 'one' }, 400, { error: 'Expected {pageKey, ticketId}.', code: 'invalid-input' }],
       [PAGE_TABS.path, { Cookie: ada }, { pageKey: 'page-1', workItemId: 4, tab: 'status' }, 400, { error: tabs, code: 'invalid-input' }],
       [PAGE_TABS.path, { Cookie: ada }, { pageKey: 'page-1', workItemId: 4, tab: 'conversation' }, 400, { error: tabs, code: 'invalid-input' }],
+      [PAGE_TABS.path, { Cookie: ada }, { pageKey: 'page-1', workItemId: 4, tab: 'plugin:' }, 400, { error: tabs, code: 'invalid-input' }],
+      [PAGE_TABS.path, { Cookie: ada }, { pageKey: 'page-1', workItemId: 4, tab: 'plugin:Week_Log' }, 400, { error: tabs, code: 'invalid-input' }],
       [PAGE_TABS.path, { Cookie: ada }, { pageKey: 'page-1', workItemId: 4, close: { path: 3 } }, 400, { error: tabs, code: 'invalid-input' }],
       [PAGE_TABS.path, { Cookie: ada }, { pageKey: 'page-1', workItemId: 4, reopen: '' }, 400, { error: tabs, code: 'invalid-input' }],
       [PAGE_TABS.path, { Cookie: ada }, { pageKey: 'page-1', workItemId: 'x', tab: 'console' }, 400, { error: tabs, code: 'invalid-input' }],
