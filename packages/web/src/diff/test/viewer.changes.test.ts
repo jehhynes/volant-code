@@ -229,6 +229,7 @@ describe('mountChanges', () => {
     (view.options['onPostRender'] as (node: HTMLElement, instance: unknown) => void)(node, { fileDiff: placeholder });
     expect(node.getAttribute('data-vc-item')).toBe('placeholder');
     expect((view.options['renderHeaderFilenameSuffix'] as (diff: unknown) => Element)(placeholder).textContent).toBe('+3 · −1 · Loading…');
+    expect((view.options['renderHeaderFilenameSuffix'] as (diff: unknown) => Element)(placeholder).querySelector('.codicon-modifier-spin')!.nextSibling!.textContent).toBe('Loading…');
     expect((view.options['renderHeaderFilenameSuffix'] as (diff: unknown) => Element | null)(view.items[2]!.fileDiff)!.textContent).toBe('binary · Loading…');
     // A collapsed file is not read, so it does not say it is loading.
     mount.setCollapsed('a.ts', true);
@@ -240,6 +241,44 @@ describe('mountChanges', () => {
 
     (view.options['onLineNumberClick'] as (props: unknown, context: unknown) => void)({ lineNumber: 4, annotationSide: 'deletions' }, { item: { id: 'b.ts' } });
     expect(onLine).toHaveBeenCalledWith('b.ts', 'old', 4);
+  });
+
+  it('asks what to read again after the layout that a set or collapsed row, or a layout change, queues', () => {
+    const queued = new Map<number, () => void>();
+    let id = 0;
+
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => (queued.set(++id, run), id));
+    vi.stubGlobal('cancelAnimationFrame', (one: number) => queued.delete(one));
+
+    try {
+      const { mount, view } = mounted();
+      const order: string[] = [];
+      const update = view.updateItem.bind(view);
+      const flush = (): string[] => {
+        const runs = [...queued.values()];
+
+        queued.clear();
+        runs.forEach((run) => run());
+        return order.splice(0);
+      };
+
+      // As Pierre does: the row's new height is laid out in the next frame.
+      view.updateItem = (item) => (requestAnimationFrame(() => order.push('layout')), update(item));
+      mount.onWant(() => order.push('want'));
+
+      mount.setCollapsed('a.ts', true);
+      expect(flush()).toEqual(['layout', 'want']);
+      mount.setRow('b.ts', { note: 'x' });
+      expect(flush()).toEqual(['layout', 'want']);
+      mount.set('split', false);
+      expect(flush()).toEqual(['want']);
+      // A frame asked for before, as by a scroll, waits for the layout too.
+      view.scrollListener!();
+      mount.setRow('b.ts', { note: 'y' });
+      expect(flush()).toEqual(['layout', 'want']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('follows Pierre\'s row tops when navigating', () => {

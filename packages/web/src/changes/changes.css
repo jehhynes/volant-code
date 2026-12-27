@@ -160,7 +160,9 @@
 /* In a pane under 600 px, as on a phone or in the side column, a file's Viewed tick is its box alone, so its name keeps the header's room. */
 @container (max-width: 599px) { .diff-viewed-label { display: none; } }
 /* A placeholder's counts and state after its name give way first, so the name keeps the header's room. */
-.vc-loading { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-loading { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  &:has(.codicon) { display: flex; align-items: center; gap: var(--vc-space); }
+}
 /* A diff's moved lines after its name, giving way as a placeholder's counts do; the row that opens each moved block, under the line before it,
    with the other end's path and lines as a link. */
 .vc-moved { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vc-muted); }

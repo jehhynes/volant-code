@@ -425,8 +425,8 @@ export function visibleRange(count: number, top: (index: number) => number, scro
 }
 
 /**
- * Each kind's look inside Pierre's shadow DOM: a placeholder's text and counts hidden, its lines shimmering; a note's line plain and its number
- * hidden; an intent's heading a note whose line, its summary, reads as prose.
+ * Each kind's look inside Pierre's shadow DOM: a placeholder's text and counts hidden; a note's line plain and its number hidden; an
+ * intent's heading a note whose line, its summary, reads as prose.
  */
 const CHANGES_CSS = `
 :host([data-vc-item="placeholder"]) [data-deletions-count], :host([data-vc-item="placeholder"]) [data-additions-count],
@@ -436,11 +436,8 @@ const CHANGES_CSS = `
 :host([data-vc-item="intent"]) pre { display: block !important; }
 :host([data-vc-item="intent"]) [data-title] { font-weight: 600; }
 :host([data-vc-item="intent"]) [data-line-type] { padding-inline: 8px; background: transparent !important; font-family: var(--diffs-header-font-family, inherit); white-space: normal; }
-:host([data-vc-item="placeholder"]) pre { animation: vc-loading 1.2s ease-in-out infinite alternate; }
 :host([data-vc-item="placeholder"]) [data-line-type] { background: transparent !important; }
 :host([data-vc-item="note"]) [data-line-type] { background: transparent !important; font-style: italic; color: var(--diffs-fg-number, inherit); font-family: var(--diffs-header-font-family, inherit); }
-@keyframes vc-loading { from { opacity: 0.25; } to { opacity: 0.6; } }
-@media (prefers-reduced-motion: reduce) { :host([data-vc-item="placeholder"]) pre { animation: none; opacity: 0.4; } }
 `;
 
 /** What a collapsed unread file says it is, briefly, so its name keeps the header's room; its tooltip says expanding reads it. */
@@ -492,7 +489,18 @@ function headerSuffix(fileDiff: FileDiffMetadata, collapsed: ReadonlySet<string>
     span.dataset.tip = `${reason === 'large' ? 'More than 1,500 changed lines' : reason === 'generated' ? 'A generated file' : 'A binary file'}: expand it to read its diff.`;
   }
 
-  span.textContent = [...(binary ? ['binary'] : counts), ...state].join(' · ');
+  const shown = [...(binary ? ['binary'] : counts), ...state];
+
+  span.textContent = shown.join(' · ');
+
+  if (!collapsed.has(kind.path)) {
+    const spinner = document.createElement('span');
+
+    spinner.className = 'codicon codicon-loading codicon-modifier-spin';
+    spinner.setAttribute('aria-hidden', 'true');
+    span.replaceChildren(shown.slice(0, -1).map((one) => `${one} · `).join(''), spinner, shown.at(-1)!);
+  }
+
   return span;
 }
 
@@ -526,13 +534,10 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
   const withCollapse = (item: CodeViewDiffItem<undefined>): CodeViewDiffItem<undefined> => ({ ...item, id: item.id, collapsed: collapsed.has(item.id) });
   const listeners: (() => void)[] = [];
   let frame = 0;
+  // Asked again, the frame moves to the end of the queue, so it runs after the layout that Pierre queues for its next frame.
   const want = (): void => {
-    if (frame === 0) {
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        listeners.forEach((listener) => listener());
-      });
-    }
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => listeners.forEach((listener) => listener()));
   };
   let currentLayout = mount.layout;
   let currentWrap = mount.wrap;
@@ -694,6 +699,7 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
         item = withCollapse(item);
         items.set(path, item);
         view.updateItem(item);
+        want();
       }
     },
     setCollapsed(path, value) {
@@ -710,6 +716,7 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
 
         items.set(path, next);
         view.updateItem(next);
+        want();
       }
     },
     scrollToFile(path) {
@@ -772,6 +779,7 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
       metrics = hostMetrics(host);
       lastMetrics = metricsKey(metrics);
       view.setOptions(optionsFor(layout, wrap, metrics));
+      want();
     },
     dispose: () => {
       cancelAnimationFrame(frame);
