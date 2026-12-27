@@ -1,0 +1,22 @@
+{
+  "name": "@volant/plugin-follow-main",
+  "version": "0.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Follow main, a plugin included with Volant Code: a server built from source installs main when a paired one did.",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@volant/core": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

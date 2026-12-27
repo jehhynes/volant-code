@@ -23,6 +23,7 @@
     "extensions/firefox",
     "plugins/browser-dictation",
     "plugins/cpa-quotas",
+    "plugins/follow-main",
     "plugins/gemini-dictation",
     "plugins/load-meter",
     "plugins/speech-server",

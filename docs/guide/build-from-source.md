@@ -57,6 +57,23 @@ node "$HOME\.volant\server.js" web
 
 `web` prints a sign-in link for your browser. To start the server with your computer, see [Autostart and the tray icon](autostart-and-tray.md).
 
+## Keep several computers on main
+
+With the **Follow main** plugin, installing a new `main` on one computer installs it on your others too. They must be [paired with each other](several-computers.md), and each must run a build made from its own checkout.
+
+1. On each computer, check out `main`, pull, and run `npm run install-local`.
+2. On each computer's own page, turn on **Follow main** in Settings › Plugins.
+
+From then on, a computer that starts a new build tells the others which commit it runs. Each of them pulls `main` from its own `origin`, builds it and installs it without asking, and restarts once it is quiet. Every computer also checks when it starts and once an hour, in case it missed a message.
+
+It leaves your work alone. The bell says why when it skips an update:
+
+- **You are testing a build:** a build made with uncommitted changes or from a branch is not replaced. Install `main` to follow it again.
+- **The checkout is in use:** it has uncommitted changes, is on another branch or has commits you have not pushed.
+- **A step failed:** the installed build stays. It tries again at the next check.
+
+A push that changes only documentation installs nothing. A build that installs and starts but has a fault reaches every computer that follows `main`; to go back, push a fix or a revert.
+
 ## When the build fails
 
 - **`npm run install-local` ends with exit code 3:** `node-pty` is missing, so there is no terminal host. It comes prebuilt for Windows and macOS. Where npm has to build it, install Python and a C++ toolchain: the Visual Studio C++ build tools on Windows, `build-essential` on Linux, or `xcode-select --install` on macOS. Then run `npm ci` and `npm run install-local` again.

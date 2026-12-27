@@ -17,6 +17,7 @@ These come with Volant Code and update with it.
 | [Speech server](../../plugins/speech-server/README.md) | Dictates through a speech server that you run on your network. | Off |
 | [Gemini dictation](../../plugins/gemini-dictation/README.md) | Dictates through Google's Gemini, with your own API key. | Off |
 | Zoho Desk | Brings in tickets from Zoho Desk. See [Sources](sources.md#add-a-zoho-desk-source). | Off |
+| Follow main | Keeps several computers that build Volant Code from source on the same version. See [Build from source](build-from-source.md#keep-several-computers-on-main). | Off |
 | CLI Proxy API quotas | Shows how much quota is left on a CLI Proxy API on your computer. | Off |
 
 Turn one on or off with the switch on its card in Settings › Plugins. The switch covers that computer only. To set up a plugin that has settings, such as Gemini dictation, select its name.
