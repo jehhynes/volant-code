@@ -2,7 +2,7 @@
 
 A playbook tells an agent how to do one kind of work, such as fixing a bug or reviewing a pull request. It holds the prompt, the agent and model to use, and how much the agent may do alone.
 
-Volant Code comes with none, because the process is yours. For a first set, see [Connect GitHub](connect-github.md).
+Volant Code comes with none, because the process is yours. For a first set made from the skills you already use, see [Connect your process](getting-started.md#let-an-agent-connect-your-process). To write them by hand, see [Connect GitHub](connect-github.md).
 
 ## Add a playbook
 

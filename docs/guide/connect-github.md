@@ -2,6 +2,8 @@
 
 Have the issues assigned to you turn into work items, each matched to one of your playbooks.
 
+One of your agents can do all of this for you: see [Connect your process](getting-started.md#let-an-agent-connect-your-process). To do it by hand, follow this page.
+
 You need:
 
 - the GitHub CLI (`gh`), signed in;

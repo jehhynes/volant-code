@@ -4,7 +4,7 @@ A source is where your tickets come from: a GitHub project board, Zoho Desk, or 
 
 Volant Code only reads your tickets. It never changes a status, comment, label or assignee; when work needs that, a session does it with a skill of yours.
 
-New to this? Start with [Connect GitHub](connect-github.md), which sets up a source and its playbooks together.
+New to this? [Connect your process](getting-started.md#let-an-agent-connect-your-process) has an agent set up a source and its playbooks together, and [Connect GitHub](connect-github.md) shows how to do it by hand. For a tracker that no plugin reads, [an agent can build one](installing-plugins.md#have-an-agent-build-one).
 
 ## Add a GitHub source
 

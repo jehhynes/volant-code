@@ -4,7 +4,7 @@ Run your first session. If Volant Code is not installed yet, install it on [Wind
 
 ## Let an agent connect your process
 
-On a new install, Volant Code opens **Connect your process**. Choose how the agent should help and press **Continue**. It asks which service holds your tickets, which repositories and skills you use and where you want to approve work, then proposes the settings.
+On a new install, Volant Code opens **Connect your process**. Choose how the agent should help and press **Continue**. The agent asks which service holds your tickets, which repositories and skills you use and where you want to approve work, then proposes the settings.
 
 Nothing is applied until you press **Apply**, and the playbooks it adds wait for you to press Start. If Volant Code cannot read your ticket service yet, the agent offers to [build a plugin](installing-plugins.md) for it.
 

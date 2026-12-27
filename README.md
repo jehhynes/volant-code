@@ -85,7 +85,7 @@ Your phone, tablet and computer all get the same Volant. There is no lite mobile
 
 Bring your VS Code theme. Then write a plugin, or have one of your agents write it for you:
 
-- **Your own sources:** bring in work from your issue tracker, help desk or inbox.
+- **Your own sources:** bring in work from your issue tracker, help desk or inbox. If Volant cannot read yours yet, [an agent builds the plugin](https://github.com/jehhynes/volant-code/blob/main/docs/guide/installing-plugins.md#have-an-agent-build-one).
 - **Your own views:** build a dashboard, a report or a whole tool inside Volant.
 - **Your own dictation:** plug in the speech recognition you prefer.
 
@@ -99,9 +99,11 @@ Bring your VS Code theme. Then write a plugin, or have one of your agents write 
 
 ## Get started
 
-1. **Install:** run `npx volant-code@latest`. When Volant opens, it offers to have one of your agents connect the tickets, repositories and skills you already work with. Accept, or set it up yourself with the steps below.
-2. **Try it:** in Settings, add a project and its repository. Then press **+** above the list and describe a task.
-3. **Bring in your issues:** [connect GitHub](https://github.com/jehhynes/volant-code/blob/main/docs/guide/connect-github.md), with a complete example to copy. For Zoho Desk, see [Sources](https://github.com/jehhynes/volant-code/blob/main/docs/guide/sources.md#add-a-zoho-desk-source).
+1. **Install:** run `npx volant-code@latest`. It installs Volant and opens it.
+2. **Connect your process:** press **Continue**, and one of your agents connects the tickets, repositories and skills you already work with. Nothing is applied until you approve it.
+3. **Start:** press **Start** on a ticket, or press **+** above the list and describe a task.
+
+Prefer to set it up yourself? See [Getting started](https://github.com/jehhynes/volant-code/blob/main/docs/guide/getting-started.md) and [Connect GitHub](https://github.com/jehhynes/volant-code/blob/main/docs/guide/connect-github.md), which has a complete example to copy. For Zoho Desk, see [Sources](https://github.com/jehhynes/volant-code/blob/main/docs/guide/sources.md#add-a-zoho-desk-source).
 
 To remove Volant Code, see [Update and uninstall](https://github.com/jehhynes/volant-code/blob/main/docs/guide/update-and-uninstall.md).
 

@@ -53,7 +53,7 @@ Your phone, tablet and computer all get the same Volant. There is no lite mobile
 
 Bring your VS Code theme. Then write a plugin, or have one of your agents write it for you.
 
-- **Your own sources:** bring in work from your issue tracker, help desk or inbox.
+- **Your own sources:** bring in work from your issue tracker, help desk or inbox. If Volant cannot read yours yet, [an agent builds the plugin](../guide/installing-plugins.md#have-an-agent-build-one).
 - **Your own views:** build a dashboard, a report or a whole tool inside Volant.
 - **Your own steps:** your [playbooks](../guide/playbooks.md) decide what agents do, and how much they do alone.
 
@@ -78,7 +78,7 @@ npx volant-code@latest
 You need [Node.js](https://nodejs.org/) 24 or newer, Git, and Claude Code, Codex or Antigravity, signed in.
 
 1. Run the command. It installs Volant Code and opens it.
-2. In Settings, create a project, add a repository and save.
-3. Press **+** above the list and describe a task.
+2. Press **Continue**, and one of your agents connects the tickets, repositories and skills you already work with. Nothing is applied until you approve it.
+3. Press **Start** on a ticket, or press **+** above the list and describe a task.
 
-Then [connect GitHub](../guide/connect-github.md). Install guides: [Windows](../guide/install-windows.md), [Linux](../guide/install-linux.md) and [macOS](../guide/install-macos.md).
+Prefer to set it up yourself? See [Getting started](../guide/getting-started.md). Install guides: [Windows](../guide/install-windows.md), [Linux](../guide/install-linux.md) and [macOS](../guide/install-macos.md).
