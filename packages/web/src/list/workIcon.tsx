@@ -5,6 +5,7 @@ import type { VNode } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { characters, COMMON_ICONS, DEFAULT_TILE_COLOR, TILE_COLORS, tileLetter } from '@volant/shared/list/workLook';
 import type { IconShapes, TileColor, WorkIconFile } from '@volant/shared/list/workLook';
+import { formatNumber } from '../language/pageTexts.js';
 import { IconGrid } from '../shell/iconGrid.js';
 import type { IconChoice } from '../shell/iconGrid.js';
 
@@ -253,7 +254,7 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, req
           label="Icons"
           choose={choose}
           search={{
-            placeholder: `Search ${Object.keys(file.icons).length.toLocaleString('en-US')} icons…`,
+            placeholder: `Search ${formatNumber(Object.keys(file.icons).length)} icons…`,
             find: (query) => {
               const matches = iconMatches(file.icons, query);
 

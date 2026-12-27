@@ -6,7 +6,7 @@ import { MARK_ICONS, MARK_TITLES, SPINNING_MARKS } from '@volant/shared/list/mar
 import { modelName } from '@volant/shared/models';
 import type { LinkState, PageHeader, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
-import { timeAgo, timeAt } from '@volant/shared/time';
+import { timeAgo, timeAt } from '../language/pageTexts.js';
 import { MachineIcon } from '../connection/machineIcon.js';
 import { effortLabel } from '../models/pickerRows.js';
 import { HarnessMark } from '../shell/harnessIcons.js';

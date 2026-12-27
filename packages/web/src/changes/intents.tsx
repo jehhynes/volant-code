@@ -4,7 +4,7 @@ import type { VNode } from 'preact';
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import { GROUP_INTENTS, INTENTS } from '@volant/shared/routes/changeRoutes';
 import type { Intent, IntentsView } from '@volant/shared/routes/changeRoutes';
-import { timeAgo } from '@volant/shared/time';
+import { timeAgo } from '../language/pageTexts.js';
 import { call, read } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { PageKey } from '../connection/environment.js';

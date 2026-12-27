@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'preact';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
-import { timeAt } from '@volant/shared/time';
+import { timeAt } from '../../language/pageTexts.js';
 import { TIP_DELAY_MS, TIP_WARM_MS } from '../../shell/tip.js';
 import { listRow } from '../../test/pageFixtures.js';
 import { AIM_MS, cardPlace, detailLines, RowCard, rowCards, towardCard } from '../rowCard.js';

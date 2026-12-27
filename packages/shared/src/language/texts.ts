@@ -18,6 +18,8 @@ export interface Message {
 export interface Texts {
   /** The language of the texts, a key of `LANGUAGES`. */
   readonly language: string;
+  /** The locale that writes the dates and numbers beside them. */
+  readonly locale: string;
   /** The text of `key`. A number among the values is written as the locale groups it; give a number that is a name, such as a status code, as a string. */
   t<K extends MessageKey>(key: K, ...values: ValuesOf<K>): string;
   /** The text of a message from another build, or null for a key this build does not have. */
@@ -50,6 +52,7 @@ export function createTexts(language: string, messages: Readonly<Record<string, 
 
   return {
     language,
+    locale,
     t: (key, ...values) => text(key, values[0] ?? undefined),
     read: (key, values) => (texts.exists(key, { ...values }) ? text(key, values) : null),
   };

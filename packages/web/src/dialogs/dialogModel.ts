@@ -1,5 +1,6 @@
 import type { PageAction, PageForm, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import { snoozeChoices } from '@volant/shared/list/snooze';
+import { pageLocale } from '../language/pageTexts.js';
 import type { SnoozeChoice } from '@volant/shared/list/snooze';
 
 /**
@@ -60,7 +61,7 @@ const tiled = (dialog: FormDialog): boolean => dialog.form.fields.some((field, i
 export function formDialog(row: string, action: PageAction, form: PageForm, now: number): FormDialog {
   const values = form.fields.map(givenValue);
 
-  return { row, action, form, values, day: '', days: form.fields.some((field) => field.kind === 'wake') ? snoozeChoices(new Date(now)) : [] };
+  return { row, action, form, values, day: '', days: form.fields.some((field) => field.kind === 'wake') ? snoozeChoices(new Date(now), pageLocale()) : [] };
 }
 
 /** Whether the form has a main text box, which its question names and Ctrl+Enter sends: one of several lines or of one line. */

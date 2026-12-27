@@ -34,7 +34,7 @@ import type { ReplyPlace } from '../files/localLinks.js';
 import { pageQuestions } from './pageQuestions.js';
 import type { PageQuestions } from './pageQuestions.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
-import { timeAgo as ago } from '@volant/shared/time';
+import { timeAgo as ago } from '../language/pageTexts.js';
 import { dayLabel } from './timelineText.js';
 import type { CardDraft } from './cardDraft.js';
 import type { ShownPrompt } from './interactions.js';

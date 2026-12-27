@@ -34,18 +34,18 @@ export function nextMonday(now: Date): Date {
   return daysFrom(now, ((8 - start.getDay()) % 7) || 7);
 }
 
-/** The wake time as the snooze choices and the list show it, such as `Mon, Oct 12, 6:00 AM`. */
-export function wakeText(time: number): string {
-  return new Date(time).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+/** The wake time as the snooze choices and the list show it, such as `Mon, Oct 12, 6:00 AM`; in the server's text as `en-US` writes it. */
+export function wakeText(time: number, locale = 'en-US'): string {
+  return new Date(time).toLocaleString(locale, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 /**
- * The snooze picker's choices: days wake at 6am that many days on, Next week on the first Monday after the current day,
+ * The snooze picker's choices, their times as `locale` writes them: days wake at 6am that many days on, Next week on the first Monday after the current day,
  * In 2 weeks and In 4 weeks 14 and 28 days on, and Never, which only Unsnooze ends. A choice that wakes when an earlier one does is left out, as
  * Next week is on a Saturday, where In 2 days is that Monday.
  */
-export function snoozeChoices(now: Date): SnoozeChoice[] {
-  const timed = (label: string, date: Date): SnoozeChoice => ({ label, description: wakeText(date.getTime()), until: date.getTime() });
+export function snoozeChoices(now: Date, locale = 'en-US'): SnoozeChoice[] {
+  const timed = (label: string, date: Date): SnoozeChoice => ({ label, description: wakeText(date.getTime(), locale), until: date.getTime() });
   const choices = [
     timed('Tomorrow', daysFrom(now, 1)),
     timed('In 2 days', daysFrom(now, 2)),

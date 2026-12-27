@@ -1,5 +1,5 @@
 import type { LinkCode, LinksView } from '@volant/shared/routes/linkRoutes';
-import { timeAt } from '@volant/shared/time';
+import { timeAt } from '../../language/pageTexts.js';
 import { CopyValue, PairCode } from '../../dialogs/copyValue.js';
 import type { Handlers } from '../settingsView.js';
 import { showWorking } from '../../shell/working.js';

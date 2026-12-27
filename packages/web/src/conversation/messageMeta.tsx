@@ -5,7 +5,7 @@
  * Show less always shows, with its Copy except on a touch screen.
  */
 import type { VNode } from 'preact';
-import { timeAt } from '@volant/shared/time';
+import { timeAt } from '../language/pageTexts.js';
 import type { MessageHold, MessageView } from '@volant/shared/routes/conversationRoutes';
 import { fullTime } from '../shell/formatTime.js';
 

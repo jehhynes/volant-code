@@ -16,7 +16,7 @@ import { branchName, commitCount } from './rangeModel.js';
 import { commitDates, commitTime } from './commitDate.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
-import { timeAgo as ago } from '@volant/shared/time';
+import { timeAgo as ago } from '../language/pageTexts.js';
 
 const short = (sha: string): string => sha.slice(0, 7);
 

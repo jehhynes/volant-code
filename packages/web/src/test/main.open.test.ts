@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { timeAt } from '@volant/shared/time';
+import { timeAt } from '../language/pageTexts.js';
 import { timeline } from '../conversation/timelineModel.js';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';

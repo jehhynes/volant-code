@@ -2,7 +2,7 @@ import qrcode from 'qrcode-generator';
 import { DEVICE_NAME_CHARS, deviceName, relayedSwitch } from '@volant/shared/routes/deviceRoutes';
 import type { DeviceView, Pairing } from '@volant/shared/routes/deviceRoutes';
 import { WEB_FIELDS } from '@volant/domain/settings/sections';
-import { timeAt } from '@volant/shared/time';
+import { timeAt } from '../../language/pageTexts.js';
 import { type Section, declaredAt } from '../fields.js';
 import { fixedPage } from '../settingsPage.js';
 import { CopyValue, PairCode } from '../../dialogs/copyValue.js';

@@ -1,7 +1,7 @@
 import { ENGLISH, PSEUDO } from '@volant/shared/language/language';
 import { english } from '@volant/shared/language/texts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { hiddenLanguage, loadLanguage, pageLanguage, startLanguage, t } from '../pageTexts.js';
+import { formatNumber, hiddenLanguage, loadLanguage, pageLanguage, startLanguage, t, timeAgo, timeAt } from '../pageTexts.js';
 
 const KEY = 'common.languageNeedsReload.note';
 
@@ -61,4 +61,22 @@ it('hides the pseudo-language in a release, and no other language', () => {
   expect([hiddenLanguage(PSEUDO), hiddenLanguage(ENGLISH)]).toEqual([true, false]);
   chosen('system', true);
   expect(hiddenLanguage(PSEUDO)).toBe(false);
+});
+
+it("writes dates and numbers for the browser's region beside English text", async () => {
+  chosen('system');
+
+  const at = new Date(2026, 10, 24, 20, 5).getTime();
+  const later = new Date(2026, 10, 27).getTime();
+
+  expect([formatNumber(2181), timeAt(at, later)]).toEqual(['2,181', 'Tue, Nov 24, 8:05 PM']);
+  startLanguage(await loadLanguage(answers({}) as unknown as typeof fetch, ['fr-FR', 'en-ZA']));
+  expect(formatNumber(2181)).toBe('2\u00a0181');
+  expect(timeAt(at, later)).toMatch(/24 Nov.*20:05/);
+});
+
+it('says how long ago in the largest whole unit', () => {
+  const now = new Date(2026, 10, 27, 15, 30).getTime();
+
+  expect([20_000, 60_000, 59 * 60_000, 2 * 3_600_000, 23 * 3_600_000, 25 * 3_600_000, 72 * 3_600_000].map((ago) => timeAgo(now - ago, now))).toEqual(['just now', '1 min ago', '59 min ago', '2 h ago', '23 h ago', '1 d ago', '3 d ago']);
 });

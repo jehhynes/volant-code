@@ -1,7 +1,7 @@
 // What the page shows of its connection: a dot in the heads, a banner once offline, and a screen in the page's place when it never connected
 // or is signed out. Nothing changes during the grace period.
 import type { VNode } from 'preact';
-import { timeAt } from '@volant/shared/time';
+import { timeAt } from '../language/pageTexts.js';
 import { DEVICE_OFF } from '@volant/shared/routes/deviceRoutes';
 import type { ConnectionState, Outdated } from './connection.js';
 

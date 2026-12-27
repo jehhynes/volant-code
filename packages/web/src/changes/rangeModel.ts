@@ -1,6 +1,6 @@
 // What the Changes tab compares: a range's kind and names, the order of a branch's points,
 // which ranges Compare can show, and what its picker offers, as pure functions of the list and the stack read.
-import { timeAgo } from '@volant/shared/time';
+import { timeAgo } from '../language/pageTexts.js';
 import type { ChangesList, CommitInfo, StackData } from '@volant/shared/routes/changeRoutes';
 import { commitTime } from './commitDate.js';
 import { short } from '../files/repositoryModel.js';

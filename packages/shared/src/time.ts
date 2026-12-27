@@ -1,29 +1,36 @@
 /**
- * The two ways Volant Code writes a time: how long ago, and when. Imports nothing, for browser bundles.
+ * How Volant Code writes a time. Imports nothing, for browser bundles.
  */
 
-const CLOCK = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
-const DATED = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const DATED_YEAR = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-
-/** How long ago, in the largest whole unit: "just now", "4 min ago", "2 h ago", "3 d ago". */
-export function timeAgo(at: number, now: number): string {
-  const minutes = Math.floor((now - at) / 60_000);
-
-  return minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} min ago` : minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} d ago`;
+/** The times and dates of one locale. */
+export interface Times {
+  /**
+   * When, in local time, as `en-US` writes it: "8:44 AM" on `now`'s day, "Tue, Nov 24, 8:44 AM" on another day of its year, and "Tue, Nov
+   * 24, 2025, 8:44 AM" in another year. `time` gives the time alone, under a heading that names the day; `dated` always gives the day.
+   */
+  timeAt(at: number, now: number, form?: 'auto' | 'time' | 'dated'): string;
+  /** The day alone: "Tue, Nov 24" in `now`'s year, else "Tue, Nov 24, 2025". */
+  dayAt(at: number, now: number): string;
+  /** The date with its year and no weekday: "Nov 24, 2025". */
+  dateAt(at: number): string;
 }
 
-/**
- * When, in local time: "8:44 AM" on `now`'s day, "Tue, Nov 24, 8:44 AM" on another day of its year, and "Tue, Nov 24, 2025, 8:44 AM" in
- * another year. `time` gives the time alone, under a heading that names the day; `dated` always gives the day.
- */
-export function timeAt(at: number, now: number, form: 'auto' | 'time' | 'dated' = 'auto'): string {
-  const date = new Date(at);
-  const today = new Date(now);
+export function timesIn(locale: string): Times {
+  const clock = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' });
+  const dated = new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const datedYear = new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const day = new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' });
+  const dayYear = new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' });
+  const sameYear = (at: number, now: number): boolean => new Date(at).getFullYear() === new Date(now).getFullYear();
 
-  if (form === 'time' || (form === 'auto' && date.toDateString() === today.toDateString())) {
-    return CLOCK.format(at);
-  }
-
-  return (date.getFullYear() === today.getFullYear() ? DATED : DATED_YEAR).format(at);
+  return {
+    timeAt: (at, now, form = 'auto') =>
+      form === 'time' || (form === 'auto' && new Date(at).toDateString() === new Date(now).toDateString()) ? clock.format(at) : (sameYear(at, now) ? dated : datedYear).format(at),
+    dayAt: (at, now) => (sameYear(at, now) ? day : dayYear).format(at),
+    dateAt: (at) => date.format(at),
+  };
 }
+
+/** The time in the text the server writes, which is English for every page. */
+export const { timeAt } = timesIn('en-US');

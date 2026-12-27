@@ -6,7 +6,7 @@ import { MODELS_DEFAULT_FIELDS, UI_FIELDS } from '@volant/domain/settings/sectio
 import { ENABLED_KEY, MODELS_KEY, PATH_KEY, PROVIDERS_KEY } from '@volant/domain/harnesses/harness';
 import { familyNewest, modelsShown, olderModel, shownSwitches } from '@volant/domain/harnesses/models';
 import type { ShownModel } from '@volant/shared/models';
-import { timeAt } from '@volant/shared/time';
+import { timeAt } from '../../language/pageTexts.js';
 import { CopyValue } from '../../dialogs/copyValue.js';
 import { device } from '../../shell/deviceStorage.js';
 import { HarnessMark } from '../../shell/harnessIcons.js';

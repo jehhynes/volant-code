@@ -1,7 +1,7 @@
 // The list header's bell: the page's own notices (pageNotices.ts), then the notices of every environment of a checked project, each with its
 // time, its machine while two or more run the project, its action and, where its server allows it, ×; then this device's alert switches.
 import type { NoticeAction, PageNotice } from '@volant/shared/routes/listHeaderRoutes';
-import { timeAgo, timeAt } from '@volant/shared/time';
+import { timeAgo, timeAt } from '../language/pageTexts.js';
 import { useState } from 'preact/hooks';
 import { MachineIcon } from '../connection/machineIcon.js';
 import { device } from '../shell/deviceStorage.js';

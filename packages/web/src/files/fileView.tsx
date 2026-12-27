@@ -10,7 +10,7 @@ import type { Markup } from '../markdown/markdown.js';
 import { fullTime } from '../shell/formatTime.js';
 import { usePanePlace } from '../shell/panes.js';
 import { useReadDelay } from '../shell/readDelay.js';
-import { timeAgo as ago } from '@volant/shared/time';
+import { timeAgo as ago } from '../language/pageTexts.js';
 import { copyText } from '../shell/clipboard.js';
 import { CopyButton } from '../shell/copyButton.js';
 import { FileIcon } from './fileIcons.js';

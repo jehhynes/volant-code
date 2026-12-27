@@ -6,7 +6,7 @@ import { HarnessMark } from '../shell/harnessIcons.js';
 import { sessionIcon } from '@volant/domain/list/group';
 import { SESSION_ICONS, SESSION_TONES } from '@volant/shared/list/marks';
 import type { IconTone, SessionIcon } from '@volant/shared/list/marks';
-import { timeAgo as ago, timeAt } from '@volant/shared/time';
+import { timeAgo as ago, timeAt } from '../language/pageTexts.js';
 import { LINK_LABEL_MAX, ListShownContext, rowKey, titleTooltip } from '../list/listState.js';
 import type { ListRow } from '../list/listState.js';
 import { ConnectionDot } from '../connection/connectionView.js';

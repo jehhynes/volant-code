@@ -5,7 +5,7 @@ import type { SourceIcon, PageRow } from '@volant/shared/routes/listHeaderRoutes
 import type { StateView } from '@volant/shared/routes/conversationRoutes';
 import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, HistoryView } from '@volant/shared/routes/historyRoutes';
 import { fullTime } from '../shell/formatTime.js';
-import { timeAt, timeAgo as ago } from '@volant/shared/time';
+import { timeAt, timeAgo as ago } from '../language/pageTexts.js';
 import { SourceLogo } from '../list/listHeader.js';
 import { dayLabel } from '../conversation/timelineText.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';

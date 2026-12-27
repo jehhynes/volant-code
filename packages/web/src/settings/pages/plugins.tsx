@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import type { EnvironmentInstall, IndexPlugin, PluginInfo, PluginRelease, PluginUpdate, ReleaseInspection } from '@volant/shared/routes/settingsRoutes';
+import { dateAt } from '../../language/pageTexts.js';
 import { ModalFrame, pressPrimary } from '../../dialogs/modalFrame.js';
 import { AppIcon } from '../../plugins/pluginApps.js';
 import { MenuButton, MenuRow } from '../../shell/menu.js';
@@ -215,8 +216,8 @@ export function listings(state: EditorState): Listing[] {
 export const installedOf = (state: EditorState, listing: Listing): PluginInfo | undefined =>
   pluginsOf(state).find((one) => one.release?.installed === true && (listing.added ? repoOf(one.release.repository).toLowerCase() === listing.repo.toLowerCase() : String(one.release.repoId) === listing.key));
 
-/** "Released 9 Dec 2026", from GitHub's publication time; null for none. */
-const released = (at: string | null | undefined): string | null => (at == null || Number.isNaN(Date.parse(at)) ? null : `Released ${new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`);
+/** "Released Dec 9, 2026", from GitHub's publication time; null for none. */
+const released = (at: string | null | undefined): string | null => (at == null || Number.isNaN(Date.parse(at)) ? null : `Released ${dateAt(Date.parse(at))}`);
 
 /** Whether every word typed is in the name, description or owner. */
 const matches = (search: string, ...parts: Array<string | null | undefined>): boolean => {

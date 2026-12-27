@@ -8,6 +8,8 @@
 import { ENGLISH, formatLocale, PSEUDO, resolveLanguage } from '@volant/shared/language/language';
 import { createTexts, english } from '@volant/shared/language/texts';
 import type { Texts } from '@volant/shared/language/texts';
+import { timesIn } from '@volant/shared/time';
+import type { Times } from '@volant/shared/time';
 
 /** The built files of the languages but English, by language (assets.mjs). */
 declare const __LANGUAGES__: Record<string, string> | undefined;
@@ -16,9 +18,31 @@ declare const __LANGUAGES__: Record<string, string> | undefined;
 export const LANGUAGE_MS = 3_000;
 
 let texts: Texts = english;
+let times: Times = timesIn(english.locale);
+let numbers = new Intl.NumberFormat(english.locale);
 
 /** The text of a key in the page's language. */
 export const t: Texts['t'] = (key, ...values) => texts.t(key, ...values);
+
+/** A number as the browser's region groups it. */
+export const formatNumber = (value: number): string => numbers.format(value);
+
+/** When, as the browser's region writes it (`Times`). */
+export const timeAt: Times['timeAt'] = (...args) => times.timeAt(...args);
+export const dayAt: Times['dayAt'] = (...args) => times.dayAt(...args);
+export const dateAt: Times['dateAt'] = (...args) => times.dateAt(...args);
+
+/** How long ago, in the largest whole unit: "just now", "4 min ago", "2 h ago", "3 d ago". */
+export function timeAgo(at: number, now: number): string {
+  const minutes = Math.floor((now - at) / 60_000);
+
+  if (minutes < 1) return t('common.justNow.label');
+  if (minutes < 60) return t('common.minutesAgo.label', { count: minutes });
+  return minutes < 1440 ? t('common.hoursAgo.label', { count: Math.floor(minutes / 60) }) : t('common.daysAgo.label', { count: Math.floor(minutes / 1440) });
+}
+
+/** The locale that writes the page's dates and numbers. */
+export const pageLocale = (): string => texts.locale;
 
 /** The language the page shows. */
 export const pageLanguage = (): string => texts.language;
@@ -26,6 +50,8 @@ export const pageLanguage = (): string => texts.language;
 /** Sets the page's language, before it first draws. */
 export function startLanguage(shown: Texts): void {
   texts = shown;
+  times = timesIn(shown.locale);
+  numbers = new Intl.NumberFormat(shown.locale);
 }
 
 const meta = (): Element | null => document.querySelector('meta[name="volant-language"]');

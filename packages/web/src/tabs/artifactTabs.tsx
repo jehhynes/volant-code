@@ -5,7 +5,7 @@ import { artifactIconPath, artifactType } from '../files/artifactIcon.js';
 import { byChange, changedAt } from '../files/artifactState.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { FileTab } from '../files/localFiles.js';
-import { timeAgo as ago } from '@volant/shared/time';
+import { timeAgo as ago } from '../language/pageTexts.js';
 import { MenuRow } from '../shell/menu.js';
 import { FIT_REST } from './tabs.js';
 import type { PaneContext, StripKind, TabKind, TabPane, TabView } from './tabs.js';
