@@ -33,7 +33,7 @@ Choose one computer whose page you open on your phone, here `desktop`. Then let 
 This lets in the devices of every computer that `laptop` is paired with.
 
 - To shut a device out, turn it off in `desktop`'s Devices list. `laptop` follows in about an hour. If you also paired the device with `laptop` itself, turn it off there too.
-- Without Auto pairing, add each computer on each device: open **More actions** (⋯) above the list, choose **Environments…**, enter its address and a code from its **Pair a device…**, and select **Add**.
+- Without Auto pairing, add each computer on each device: open **More actions** (⋯) above the list, choose **Environments…**, select **Add an environment…**, enter its address and a code from its **Pair a device…**, and select **Add**.
 
 ## Run one project on several computers
 

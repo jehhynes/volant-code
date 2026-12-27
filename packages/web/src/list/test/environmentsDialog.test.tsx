@@ -146,6 +146,7 @@ describe('the Environments dialog', () => {
     const { dialog } = build({ status: 403, body: { error: 'That code is wrong or has expired.' } });
     const host = document.body.appendChild(document.createElement('div'));
 
+    dialog.showForm();
     dialog.type('address', 'http://laptop.example.ts.net');
     dialog.type('code', 'X');
     await dialog.add();
@@ -174,6 +175,28 @@ describe('the Environments dialog', () => {
     environments.clients[1]!.link.shown = view({ state: 'offline' });
     render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host);
     expect(states()).toEqual(['Connected', 'Not reachable: check that the computer is on and Volant Code runs there.']);
+    render(null, host);
+    host.remove();
+  });
+
+  it('shows the form that adds an environment only after Add an environment…, and hides it when the dialog opens again', () => {
+    const { dialog, environments } = build({ status: 200, body: {} }, fakeCamera(false), environmentsOf(TAILNET_OWN));
+    const host = document.body.appendChild(document.createElement('div'));
+    const draw = () => act(() => render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host));
+    const address = () => host.querySelector('[data-field="environment-address"]');
+    const add = () => host.querySelector('[data-action="environment-add"]');
+    const show = () => host.querySelector<HTMLElement>('[data-action="environment-show-form"]');
+
+    dialog.open();
+    draw();
+    expect([address(), add(), document.activeElement === show()]).toEqual([null, null, true]);
+    act(() => show()!.click());
+    draw();
+    expect([show(), add() !== null, document.activeElement === address()]).toEqual([null, true, true]);
+    dialog.close();
+    dialog.open();
+    draw();
+    expect([address(), show() !== null]).toEqual([null, true]);
     render(null, host);
     host.remove();
   });
@@ -234,6 +257,7 @@ describe('the Environments dialog', () => {
       };
 
       built.dialog.open();
+      built.dialog.showForm();
       await vi.waitFor(() => expect(camera.present).toHaveBeenCalled());
       await Promise.resolve();
       draw();
@@ -296,7 +320,10 @@ describe('the Environments dialog', () => {
       expect([camera.stop.mock.calls.length, field('address').value, field('code').value, field('address').disabled, host.querySelector('[role="status"]')?.textContent]).toEqual([2, 'https://laptop.example.ts.net', 'KX4P-9TQM', true, 'Read the QR code. Adding https://laptop.example.ts.net…']);
       await vi.waitFor(() => expect(environments.add).toHaveBeenCalledWith(otherEnvironment('https://laptop.example.ts.net', 'id-1')));
       draw();
-      expect([posted, field('address').value, field('code').value, host.querySelector('[role="status"]'), host.querySelector('[data-action="environment-scan"]') !== null]).toEqual([['https://laptop.example.ts.net/v1/page/pair-page'], '', '', null, true]);
+      // Added: the list shows it, and the form is behind its button again, empty.
+      expect([posted, field('address'), host.querySelector('[role="status"]'), host.querySelector('[data-environment="https://laptop.example.ts.net"]') !== null]).toEqual([['https://laptop.example.ts.net/v1/page/pair-page'], null, null, true]);
+      await press('[data-action="environment-show-form"]');
+      expect([field('address').value, field('code').value]).toEqual(['', '']);
     });
 
     it('keeps the fields read with why pairing failed, and says why the camera did not start', async () => {

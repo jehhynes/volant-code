@@ -21,6 +21,8 @@ import { HelpTip } from '../settings/helpTip.js';
 import type { Camera } from './qrScan.js';
 
 interface EnvironmentsForm {
+  /** Whether the form that adds an environment shows, which Add an environment… opens. */
+  readonly adding: boolean;
   readonly address: string;
   readonly code: string;
   readonly busy: boolean;
@@ -51,7 +53,7 @@ export interface Unreached {
 
 const NONE_UNREACHED: Unreached = { names: [], page: null };
 
-const EMPTY: EnvironmentsForm = { address: '', code: '', busy: false, error: null, camera: false, scanning: false, scanned: false, listed: [], relays: {} };
+const EMPTY: EnvironmentsForm = { adding: false, address: '', code: '', busy: false, error: null, camera: false, scanning: false, scanned: false, listed: [], relays: {} };
 
 /** Why a QR code read is not taken. */
 export const NOT_PAIRING = 'This QR code is not a pairing code from Volant Code. Scan the one in Pair a device.';
@@ -224,7 +226,7 @@ export function environmentsDialog(
       setRelay(address, null);
       reached.link.retryNow();
       keep();
-      slice.set({ ...slice.get(), address: '', code: '', busy: false, error: null, scanned: false });
+      slice.set({ ...slice.get(), adding: false, address: '', code: '', busy: false, error: null, scanned: false });
       return;
     }
 
@@ -238,7 +240,7 @@ export function environmentsDialog(
 
     deps.environments.add(paired.environment);
     keep();
-    slice.set({ ...slice.get(), address: '', code: '', busy: false, error: null, scanning: false, scanned: false });
+    slice.set({ ...slice.get(), adding: false, address: '', code: '', busy: false, error: null, scanning: false, scanned: false });
   };
 
   return {
@@ -348,7 +350,9 @@ export function environmentsDialog(
         void relay(client);
       }
     },
-    /** Opens the dialog with an empty form, and shows Scan QR code… once the page finds a camera. */
+    /** Shows the form that adds an environment. */
+    showForm: (): void => slice.set({ ...slice.get(), adding: true }),
+    /** Opens the dialog without its form, and shows Scan QR code… once the page finds a camera. */
     open: (): void => {
       slice.set({ ...EMPTY, listed: slice.get().listed, relays: slice.get().relays });
       deps.dialogs.open('environments');
@@ -395,7 +399,7 @@ export function environmentsDialog(
 export type EnvironmentsDialog = ReturnType<typeof environmentsDialog>;
 
 export function EnvironmentsDialogView({ dialog, environments }: { dialog: EnvironmentsDialog; environments: PageEnvironments }) {
-  const { address, code, busy, error, camera, scanning, scanned } = dialog.get();
+  const { adding, address, code, busy, error, camera, scanning, scanned } = dialog.get();
   // The 127.0.0.1 page reaches no other environment: no environment's cookie reaches its origin.
   const loopback = !environments.own.environment.address.startsWith('https://');
   // While scanning, Escape and the backdrop go back to the form.
@@ -405,7 +409,7 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
     <Frame
       title="Environments"
       dismiss={dismiss}
-      focus={scanning ? "[data-action='environment-scan-cancel']" : loopback ? "[data-action='list-dialog-cancel']" : "[data-field='environment-address']"}
+      focus={scanning ? "[data-action='environment-scan-cancel']" : loopback ? "[data-action='list-dialog-cancel']" : !adding ? "[data-action='environment-show-form']" : "[data-field='environment-address']"}
       buttons={
         scanning ? (
           <button type="button" class="dialog-button" data-action="environment-scan-cancel" data-dismiss onClick={dialog.cancelScan}>
@@ -416,7 +420,7 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
             <button type="button" class="dialog-button" data-action="list-dialog-cancel" data-dismiss disabled={busy} onClick={dialog.close}>
               Close
             </button>
-            {loopback ? null : (
+            {loopback || !adding ? null : (
               <button type="button" class="dialog-button primary" data-action="environment-add" disabled={busy || address.trim() === '' || code.trim() === ''} onClick={(event) => showWorking(event.currentTarget, dialog.add)}>
                 Add
               </button>
@@ -472,6 +476,10 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
                 </button>
               )}
             </>
+          ) : !adding ? (
+            <button type="button" class="dialog-button emphasis" data-action="environment-show-form" onClick={dialog.showForm}>
+              Add an environment…
+            </button>
           ) : (
             <>
               {camera ? (
