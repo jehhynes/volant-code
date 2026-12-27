@@ -10,7 +10,9 @@
 
 /* The centered launch stage (#root.launch-open: New session, a pool ticket's start, a not-started work item's Agent tab): #panel, #note and #composer share a 680 px column positioned in the upper-middle of .main,
    with a flexible spacer below that collapses when the screen or on-screen keyboard is short. */
-#root.launch-open > .main { --chat-width: 680px; --vc-composer-pad: var(--vc-pane-padding);
+/* The cap is on the pane's contents, not on the pane, whose width the conversation's sash sets. */
+#root.launch-open > .main > * { --chat-width: 680px; }
+#root.launch-open > .main { --vc-composer-pad: var(--vc-pane-padding);
   &::after { content: ''; flex: 3 1 0; min-height: env(safe-area-inset-bottom); pointer-events: none; }
   @media (max-width: 600px) { --vc-composer-pad: var(--vc-pane-padding-narrow); }
 }

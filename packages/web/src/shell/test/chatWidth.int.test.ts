@@ -54,6 +54,13 @@ describe('the conversation\'s width', () => {
     expect([timeline, composer]).toEqual([main, main]);
   });
 
+  it('sets the pane beside the column on the launch stage too, whose contents stay at most 680 px', async () => {
+    const wide = await widths(1700, 900, 'wide work-item-open launch-open');
+
+    expect([wide.main, wide.composer]).toEqual([900, 680]);
+    expect((await widths(1400, 500, 'wide work-item-open launch-open')).main).toBe(500);
+  });
+
   it('stays at most 940 px without the column on a wider page', async () => {
     expect((await widths(1300, 1200, 'drawers work-item-open')).composer).toBe(940);
   });
