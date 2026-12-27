@@ -26,7 +26,7 @@ export function noticeTime(at: number, now: number): string {
   return now - at < 24 * 60 * 60_000 ? timeAgo(Math.min(at, now), now) : timeAt(at, now);
 }
 
-/** A page notice's button: the Environments dialog, this computer's page at its tailnet name, or a project's page in Settings. */
+/** A page notice's button: the Your environments dialog, this computer's page at its tailnet name, or a project's page in Settings. */
 export type LocalAction = { kind: 'environments'; label: string } | { kind: 'tailnet'; label: string } | { kind: 'project-settings'; label: string; project: string };
 
 /**

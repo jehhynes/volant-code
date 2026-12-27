@@ -234,7 +234,7 @@ interface MoreActions {
   poll(): void;
   /** Opens Volant Code in the extension's host; left out where More actions does not offer it. */
   openInExtension?: (() => void) | undefined;
-  /** Opens the Environments dialog. */
+  /** Opens the Your environments dialog. */
   environments(): void;
 }
 
@@ -259,7 +259,7 @@ function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHe
       </li>
       <Separator />
       <MoreRow action="list-poll" icon="refresh" label="Check sources now" run={actions.poll} />
-      <MoreRow action="list-environments" icon="server-environment" label="Environments…" run={actions.environments} />
+      <MoreRow action="list-environments" icon="server-environment" label="Your environments…" run={actions.environments} />
       {actions.openInExtension === undefined ? null : <MoreRow action="list-open-in-extension" icon="link-external" label="Open in the extension" run={actions.openInExtension} />}
     </ul>
   );
@@ -301,7 +301,7 @@ export interface ListHeaderProps {
    * where it is not offered (`Links.hostLaunch`).
    */
   openInExtension?: (() => Promise<string | null>) | undefined;
-  /** More actions' Environments…: the environments this page reaches. */
+  /** More actions' Your environments…: the environments this page reaches. */
   openEnvironments(): void;
   /** The page's own notices, which the bell lists first, and the list's Why?, which opens it. */
   local?: (Pick<PageNotices, 'notices' | 'act' | 'asked'> & { unreached: Pick<EnvironmentsDialog['unreached'], 'get' | 'subscribe'> }) | undefined;

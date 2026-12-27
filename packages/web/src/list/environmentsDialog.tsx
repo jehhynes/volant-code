@@ -1,4 +1,4 @@
-// The Environments dialog (docs/multi-environment.md § The web UI): the environments this page reaches, each with its state, adding one by its
+// The Your environments dialog (docs/multi-environment.md § The web UI): the environments this page reaches, each with its state and build, adding one by its
 // address and a pairing code from it, typed or read from its Pair a device's QR code, and removing one. It sits outside Settings, so a paired
 // device reaches it. It also reaches the environments the page's own environment lists as paired with it, and asks that environment for a
 // pairing code from one it is not signed in to (multi-environment.md § Auto pairing).
@@ -9,7 +9,9 @@ import { REFUSAL } from '@volant/shared/routes/route';
 import type { ConnectionView } from '../connection/connectionView.js';
 import { environmentAddress, keepEnvironments, keptEnvironments, pairEnvironment, pairingLink } from '../connection/deviceEnvironments.js';
 import type { EnvironmentStorage } from '../connection/deviceEnvironments.js';
+import { MachineIcon } from '../connection/machineIcon.js';
 import { environmentName, otherEnvironment } from '../connection/environment.js';
+import type { Environment } from '../connection/environment.js';
 import type { EnvironmentClient, PageEnvironments } from '../connection/environments.js';
 import type { RequestDeps } from '../connection/request.js';
 import type { Store } from '../shell/store.js';
@@ -21,8 +23,10 @@ import { HelpTip } from '../settings/helpTip.js';
 import type { Camera } from './qrScan.js';
 
 interface EnvironmentsForm {
-  /** Whether the form that adds an environment shows, which Add an environment… opens. */
+  /** Whether the form shows in place of the list, which Add an environment… and Sign in… open. */
   readonly adding: boolean;
+  /** The name of the environment Sign in… opened the form for; null for one to add. */
+  readonly signingIn: string | null;
   readonly address: string;
   readonly code: string;
   readonly busy: boolean;
@@ -53,27 +57,35 @@ export interface Unreached {
 
 const NONE_UNREACHED: Unreached = { names: [], page: null };
 
-const EMPTY: EnvironmentsForm = { adding: false, address: '', code: '', busy: false, error: null, camera: false, scanning: false, scanned: false, listed: [], relays: {} };
+const EMPTY: EnvironmentsForm = { adding: false, signingIn: null, address: '', code: '', busy: false, error: null, camera: false, scanning: false, scanned: false, listed: [], relays: {} };
 
 /** Why a QR code read is not taken. */
 export const NOT_PAIRING = 'This QR code is not a pairing code from Volant Code. Scan the one in Pair a device.';
 
-/** What an environment's connection says to the operator, with the build a connected one runs or what fixes one not connected; `listed` for one the page's own environment lists, which is not removed here. */
-export function environmentState(view: ConnectionView, listed = false, build: string | null = null): string {
+/** An environment's connection as the operator reads it: its state in a word or two, and what fixes one that is a problem. */
+export interface EnvironmentState {
+  readonly label: string;
+  readonly tone: 'live' | 'waiting' | 'problem';
+  readonly fix: string | null;
+}
+
+export function environmentState(view: ConnectionView): EnvironmentState {
+  const problem = (label: string, fix: string): EnvironmentState => ({ label, tone: 'problem', fix });
+
   switch (view.state) {
     case 'live':
-      return build === null ? 'Connected' : `Connected · ${build}`;
+      return { label: 'Connected', tone: 'live', fix: null };
     case 'connecting':
     case 'reconnecting':
-      return 'Connecting…';
+      return { label: 'Connecting…', tone: 'waiting', fix: null };
     case 'offline':
-      return 'Not reachable: check that the computer is on and Volant Code runs there.';
+      return problem('Not reachable', 'Check that the computer is on and Volant Code runs there.');
     case 'signedOut':
-      return view.deviceOff === true ? 'Turned off: turn this device on in Settings › Devices on that computer.' : listed ? 'Not signed in: add it with a new code.' : 'Not signed in: remove it and add it again with a new code.';
+      return view.deviceOff === true ? problem('Turned off', 'Turn this device on in Settings › Devices on that computer.') : problem('Not signed in', 'Sign in with a new code from that computer.');
     case 'incompatible':
-      return view.outdated === 'page' ? 'Runs a newer Volant Code: update Volant Code on this computer.' : 'Runs an older Volant Code: update Volant Code on that computer.';
+      return view.outdated === 'page' ? problem('Newer version', 'It runs a newer Volant Code. Update Volant Code on this computer.') : problem('Older version', 'It runs an older Volant Code. Update Volant Code on that computer.');
     case 'otherEnvironment':
-      return 'Another environment answers at this address: remove it and add the one there with a new code.';
+      return problem('Wrong environment', 'Another environment answers at this address. Remove this one, then add the one there with a new code.');
   }
 }
 
@@ -100,6 +112,12 @@ export function environmentsDialog(
   },
 ) {
   const slice = store.own<'environmentsDialog', EnvironmentsForm>('environmentsDialog', EMPTY);
+  /** The form, empty but for `patch`; the camera and the listed environments stay. */
+  const reset = (patch: Partial<EnvironmentsForm> = {}): void => {
+    const { camera, listed: listedNow, relays } = slice.get();
+
+    slice.set({ ...EMPTY, camera, listed: listedNow, relays, ...patch });
+  };
   // Apart from the form, which Open empties.
   const unreached = store.own<'environmentsUnreached', Unreached>('environmentsUnreached', NONE_UNREACHED);
   let opening = false;
@@ -226,7 +244,7 @@ export function environmentsDialog(
       setRelay(address, null);
       reached.link.retryNow();
       keep();
-      slice.set({ ...slice.get(), adding: false, address: '', code: '', busy: false, error: null, scanned: false });
+      slice.set({ ...slice.get(), adding: false, signingIn: null, address: '', code: '', busy: false, error: null, scanned: false });
       return;
     }
 
@@ -240,7 +258,7 @@ export function environmentsDialog(
 
     deps.environments.add(paired.environment);
     keep();
-    slice.set({ ...slice.get(), adding: false, address: '', code: '', busy: false, error: null, scanning: false, scanned: false });
+    slice.set({ ...slice.get(), adding: false, signingIn: null, address: '', code: '', busy: false, error: null, scanning: false, scanned: false });
   };
 
   return {
@@ -350,11 +368,19 @@ export function environmentsDialog(
         void relay(client);
       }
     },
-    /** Shows the form that adds an environment. */
-    showForm: (): void => slice.set({ ...slice.get(), adding: true }),
-    /** Opens the dialog without its form, and shows Scan QR code… once the page finds a camera. */
+    /** Shows the form that adds an environment in place of the list. */
+    showForm: (): void => reset({ adding: true }),
+    /** Shows the form for a new code from an environment this page is signed out of. */
+    signIn: (environment: Pick<Environment, 'address'>): void => reset({ adding: true, signingIn: environmentName(environment), address: environment.address }),
+    /** Goes back from the form to the list, unless a pairing runs, whose failure the form shows. */
+    back: (): void => {
+      if (!slice.get().busy) {
+        reset();
+      }
+    },
+    /** Opens the dialog on its list, and shows Scan QR code… once the page finds a camera. */
     open: (): void => {
-      slice.set({ ...EMPTY, listed: slice.get().listed, relays: slice.get().relays });
+      reset({ camera: false });
       deps.dialogs.open('environments');
       void deps.camera.present().then((camera) => {
         if (camera) {
@@ -384,6 +410,13 @@ export function environmentsDialog(
         return;
       }
 
+      const { signingIn, address } = slice.get();
+
+      if (signingIn !== null && link.address !== address) {
+        slice.set({ ...slice.get(), scanning: false, error: `This QR code is from ${link.address}. Scan the one in Pair a device on ${signingIn}.` });
+        return;
+      }
+
       slice.set({ ...slice.get(), ...link, scanning: false, scanned: true, error: null });
       await add();
     },
@@ -398,115 +431,155 @@ export function environmentsDialog(
 
 export type EnvironmentsDialog = ReturnType<typeof environmentsDialog>;
 
-export function EnvironmentsDialogView({ dialog, environments }: { dialog: EnvironmentsDialog; environments: PageEnvironments }) {
-  const { adding, address, code, busy, error, camera, scanning, scanned } = dialog.get();
-  // The 127.0.0.1 page reaches no other environment: no environment's cookie reaches its origin.
-  const loopback = !environments.own.environment.address.startsWith('https://');
-  // While scanning, Escape and the backdrop go back to the form.
-  const dismiss = scanning ? dialog.cancelScan : dialog.close;
+/** One environment: its icon, name and state, then the build a connected one runs or what fixes a problem, its address and what the operator can do. */
+function EnvironmentRow({ dialog, client, canPair }: { dialog: EnvironmentsDialog; client: EnvironmentClient; canPair: boolean }) {
+  const { environment, link } = client;
+  const listed = dialog.listed(client);
+  const relay = dialog.get().relays[environment.address];
+  const asking = relay !== undefined && 'asking' in relay;
+  const failed = relay !== undefined && 'error' in relay ? relay.error : null;
+  const through = dialog.through();
+  const view = link.view();
+  const state: EnvironmentState = asking ? { label: 'Pairing…', tone: 'waiting', fix: null } : environmentState(view);
+  const detail = failed ?? state.fix ?? (state.tone === 'live' ? link.build() : null);
+  const signIn = canPair && !asking && view.state === 'signedOut' && view.deviceOff !== true;
+  const removable = !environment.own && !listed;
 
   return (
-    <Frame
-      title="Environments"
-      dismiss={dismiss}
-      focus={scanning ? "[data-action='environment-scan-cancel']" : loopback ? "[data-action='list-dialog-cancel']" : !adding ? "[data-action='environment-show-form']" : "[data-field='environment-address']"}
-      buttons={
-        scanning ? (
-          <button type="button" class="dialog-button" data-action="environment-scan-cancel" data-dismiss onClick={dialog.cancelScan}>
-            Cancel
-          </button>
-        ) : (
-          <>
-            <button type="button" class="dialog-button" data-action="list-dialog-cancel" data-dismiss disabled={busy} onClick={dialog.close}>
-              Close
+    <li class="environment" data-environment={environment.address}>
+      <MachineIcon icon={link.icon()} />
+      <span class="environment-name">
+        {environmentName(environment)}
+        {environment.own ? (
+          <span class="environment-note">this page</span>
+        ) : listed ? (
+          <span class="environment-note" data-tip={`To stop reaching it, forget the pairing in Settings › Devices on ${through}.`}>
+            through {through}
+          </span>
+        ) : null}
+      </span>
+      <span class="environment-state" data-tone={state.tone}>{state.label}</span>
+      {detail === null ? null : <span class="environment-detail" data-tone={state.tone}>{detail}</span>}
+      <span class="environment-address">{new URL(environment.address).host}</span>
+      {failed !== null || signIn || removable ? (
+        <span class="environment-actions">
+          {failed === null ? null : (
+            <button type="button" class="dialog-button" data-action="environment-relay-retry" onClick={() => dialog.retryRelay(environment.address)}>
+              Try again
             </button>
-            {loopback || !adding ? null : (
-              <button type="button" class="dialog-button primary" data-action="environment-add" disabled={busy || address.trim() === '' || code.trim() === ''} onClick={(event) => showWorking(event.currentTarget, dialog.add)}>
-                Add
-              </button>
-            )}
-          </>
-        )
-      }
-    >
-      {scanning ? (
-        <ScanView camera={dialog.camera} read={(text) => void dialog.scanned(text)} failed={dialog.scanFailed} />
-      ) : (
-        <>
-          <ul class="environment-list">
-            {environments.all().map((client) => {
-              const { environment, link } = client;
-              const listed = dialog.listed(client);
-              const relay = dialog.get().relays[environment.address];
-              const through = dialog.through();
-
-              return (
-                <li class="environment" data-environment={environment.address} key={environment.address}>
-                  <span class="environment-address" data-tip={listed ? `Reached through ${through}. To stop reaching it, forget the pairing in Settings › Devices on ${through}.` : undefined}>
-                    {environment.address}
-                    {environment.own ? ' (this page)' : listed ? ` through ${through}` : ''}
-                  </span>
-                  {relay !== undefined && 'asking' in relay ? (
-                    <span class="dialog-note environment-state">Pairing through {through}…</span>
-                  ) : relay !== undefined ? (
-                    <span class="dialog-note environment-state environment-relay-error">
-                      {relay.error}{' '}
-                      <button type="button" class="dialog-button" data-action="environment-relay-retry" onClick={() => dialog.retryRelay(environment.address)}>
-                        Try again
-                      </button>
-                    </span>
-                  ) : (
-                    <span class="dialog-note environment-state">{environmentState(link.view(), listed, link.build())}</span>
-                  )}
-                  {environment.own || listed ? null : (
-                    <button type="button" class="dialog-button danger" data-action="environment-remove" onClick={() => dialog.remove(environment.address)}>
-                      Remove
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          {loopback ? (
-            <>
-              <p class="dialog-detail">At {environments.own.environment.address}, this page reaches only this computer. To add another environment, open this computer's page at its tailnet name.</p>
-              {dialog.unreached.get().page === null ? null : (
-                <button type="button" class="dialog-button emphasis" data-action="environment-open-tailnet" onClick={() => void dialog.openTailnet()}>
-                  Open {dialog.unreached.get().page}
-                </button>
-              )}
-            </>
-          ) : !adding ? (
-            <button type="button" class="dialog-button emphasis" data-action="environment-show-form" onClick={dialog.showForm}>
-              Add an environment…
-            </button>
-          ) : (
-            <>
-              {camera ? (
-                <button type="button" class="dialog-button emphasis scan-button" data-action="environment-scan" disabled={busy} onClick={dialog.scan}>
-                  <ScanIcon />
-                  Scan QR code…
-                </button>
-              ) : null}
-              <label class="dialog-field">
-                <span class="dialog-label">Address <HelpTip id="environment-address-help" label="Address">{camera ? "Open Pair a device on that computer's own page, then scan its QR code, or give its address and code here." : "Take a code from Pair a device on that computer's own page, then give its address and the code here."}</HelpTip></span>
-                <input class="dialog-select" data-field="environment-address" type="url" placeholder="https://laptop.example.ts.net" value={address} disabled={busy} onInput={(event) => dialog.type('address', event.currentTarget.value)} />
-              </label>
-              <label class="dialog-field">
-                <span class="dialog-label">Pairing code</span>
-                <input class="dialog-select" data-field="environment-code" autocomplete="one-time-code" placeholder="ABCD-EFGH" value={code} disabled={busy} onInput={(event) => dialog.type('code', event.currentTarget.value)} />
-              </label>
-              {busy && scanned ? (
-                <p class="dialog-note scan-read" role="status">
-                  Read the QR code. Adding {address}…
-                </p>
-              ) : null}
-              {error === null ? null : <p class="dialog-error" role="alert">{error}</p>}
-            </>
           )}
-        </>
-      )}
-    </Frame>
+          {signIn ? (
+            <button type="button" class="dialog-button emphasis" data-action="environment-sign-in" onClick={() => dialog.signIn(environment)}>
+              Sign in…
+            </button>
+          ) : null}
+          {removable ? (
+            <button type="button" class="dialog-button danger" data-action="environment-remove" onClick={() => dialog.remove(environment.address)}>
+              Remove
+            </button>
+          ) : null}
+        </span>
+      ) : null}
+    </li>
   );
 }
 
+export function EnvironmentsDialogView({ dialog, environments }: { dialog: EnvironmentsDialog; environments: PageEnvironments }) {
+  const { adding, signingIn, address, code, busy, error, camera, scanning, scanned } = dialog.get();
+  // The 127.0.0.1 page reaches no other environment: no environment's cookie reaches its origin.
+  const loopback = !environments.own.environment.address.startsWith('https://');
+
+  if (scanning) {
+    return (
+      <Frame
+        title="Scan QR code"
+        dismiss={dialog.cancelScan}
+        focus="[data-action='environment-scan-cancel']"
+        buttons={
+          <button type="button" class="dialog-button" data-action="environment-scan-cancel" data-dismiss onClick={dialog.cancelScan}>
+            Cancel
+          </button>
+        }
+      >
+        <ScanView camera={dialog.camera} read={(text) => void dialog.scanned(text)} failed={dialog.scanFailed} />
+      </Frame>
+    );
+  }
+
+  if (adding) {
+    return (
+      <Frame
+        title={signingIn === null ? 'Add an environment' : `Sign in to ${signingIn}`}
+        dismiss={dialog.back}
+        focus={signingIn === null ? "[data-field='environment-address']" : "[data-field='environment-code']"}
+        buttons={
+          <>
+            <button type="button" class="dialog-button" data-action="environment-back" data-dismiss disabled={busy} onClick={dialog.back}>
+              Back
+            </button>
+            <button type="button" class="dialog-button primary" data-action="environment-add" disabled={busy || address.trim() === '' || code.trim() === ''} onClick={(event) => showWorking(event.currentTarget, dialog.add)}>
+              {signingIn === null ? 'Add' : 'Sign in'}
+            </button>
+          </>
+        }
+      >
+        {camera ? (
+          <button type="button" class="dialog-button emphasis scan-button" data-action="environment-scan" disabled={busy} onClick={dialog.scan}>
+            <ScanIcon />
+            Scan QR code…
+          </button>
+        ) : null}
+        <label class="dialog-field">
+          <span class="dialog-label">Address <HelpTip id="environment-address-help" label="Address">{camera ? "Open Pair a device on that computer's own page, then scan its QR code, or give its address and code here." : "Take a code from Pair a device on that computer's own page, then give its address and the code here."}</HelpTip></span>
+          <input class="dialog-select" data-field="environment-address" type="url" placeholder="https://laptop.example.ts.net" value={address} disabled={busy || signingIn !== null} onInput={(event) => dialog.type('address', event.currentTarget.value)} />
+        </label>
+        <label class="dialog-field">
+          <span class="dialog-label">Pairing code</span>
+          <input class="dialog-select" data-field="environment-code" autocomplete="one-time-code" placeholder="ABCD-EFGH" value={code} disabled={busy} onInput={(event) => dialog.type('code', event.currentTarget.value)} />
+        </label>
+        {busy && scanned ? (
+          <p class="dialog-note scan-read" role="status">
+            Read the QR code. {signingIn === null ? 'Adding' : 'Signing in to'} {address}…
+          </p>
+        ) : null}
+        {error === null ? null : <p class="dialog-error" role="alert">{error}</p>}
+      </Frame>
+    );
+  }
+
+  return (
+    <Frame
+      title="Your environments"
+      dismiss={dialog.close}
+      focus={loopback ? "[data-action='list-dialog-cancel']" : "[data-action='environment-show-form']"}
+      buttons={
+        <>
+          {loopback ? null : (
+            <button type="button" class="dialog-button emphasis environment-show-form" data-action="environment-show-form" onClick={dialog.showForm}>
+              Add an environment…
+            </button>
+          )}
+          <button type="button" class="dialog-button" data-action="list-dialog-cancel" data-dismiss onClick={dialog.close}>
+            Close
+          </button>
+        </>
+      }
+    >
+      <ul class="environment-list">
+        {environments.all().map((client) => (
+          <EnvironmentRow key={client.environment.address} dialog={dialog} client={client} canPair={!loopback} />
+        ))}
+      </ul>
+      {loopback ? (
+        <>
+          <p class="dialog-detail">At {environments.own.environment.address}, this page reaches only this computer. To add another environment, open this computer's page at its tailnet name.</p>
+          {dialog.unreached.get().page === null ? null : (
+            <button type="button" class="dialog-button emphasis" data-action="environment-open-tailnet" onClick={() => void dialog.openTailnet()}>
+              Open {dialog.unreached.get().page}
+            </button>
+          )}
+        </>
+      ) : null}
+    </Frame>
+  );
+}

@@ -33,7 +33,7 @@ Choose one computer whose page you open on your phone, here `desktop`. Then let 
 This lets in the devices of every computer that `laptop` is paired with.
 
 - To shut a device out, turn it off in `desktop`'s Devices list. `laptop` follows in about an hour. If you also paired the device with `laptop` itself, turn it off there too.
-- Without Auto pairing, add each computer on each device: open **More actions** (⋯) above the list, choose **Environments…**, select **Add an environment…**, enter its address and a code from its **Pair a device…**, and select **Add**.
+- Without Auto pairing, add each computer on each device: open **More actions** (⋯) above the list, choose **Your environments…**, select **Add an environment…**, enter its address and a code from its **Pair a device…**, and select **Add**.
 
 ## Run one project on several computers
 
@@ -65,7 +65,7 @@ If a computer was off during the change, that computer keeps the old setting. Wh
 
 ## See which build each computer runs
 
-Open **More actions** (⋯) above the list and choose **Environments…**. Each connected computer shows its version and when that version was built, such as `1.2.0 (Sun, Dec 20, 8:45 AM)`. One [built from source](build-from-source.md) shows its commit and the commit's time instead. If the build had uncommitted changes, the commit is unknown and the build's own ID shows. Times are in the time zone of the device you are looking at.
+Open **More actions** (⋯) above the list and choose **Your environments…**. Each connected computer shows its version and when that version was built, such as `1.2.0 · Dec 20, 8:45 AM`. One [built from source](build-from-source.md) shows its commit and the commit's time instead. If the build had uncommitted changes, the commit is unknown and the build's own ID shows. Times are in the time zone of the device you are looking at.
 
 ## Choose where work runs
 
@@ -88,9 +88,9 @@ A line above the list says which computer is not shown. Select **Why?** for the 
 | Reason | What to do |
 |---|---|
 | Not reachable | Check that the computer is on and runs Volant Code. |
-| Not signed in | Add it again with a new code. |
+| Not signed in | In **Your environments…**, select **Sign in…** and enter a new code from that computer's **Pair a device…**. |
 | Turned off | On that computer, turn this device on in Settings › Devices. |
-| Runs a newer or older Volant Code | Update the computer that the notice names. |
+| Newer version or Older version | Update the computer that the notice names. |
 
 Its agents keep working meanwhile.
 

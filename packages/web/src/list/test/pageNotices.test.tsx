@@ -55,18 +55,18 @@ function fixture() {
 }
 
 describe("the page's own notices", () => {
-  it('lists each added environment that is not reached and not still connecting or pairing, with Open Environments, keeping when it first showed', () => {
+  it('lists each added environment that is not reached and not still connecting or pairing, with Open Your environments, keeping when it first showed', () => {
     const one = fixture();
     const shown = () => one.notices.notices().map(({ id, text, at, machine, action }) => [id, text, at, machine?.name ?? null, action?.label ?? null]);
 
-    expect(shown()).toEqual([[`environment:${LAPTOP}`, "laptop's work items are not shown. Not reachable: check that the computer is on and Volant Code runs there.", 1_000, 'laptop', 'Open Environments']]);
+    expect(shown()).toEqual([[`environment:${LAPTOP}`, "laptop's work items are not shown. Not reachable. Check that the computer is on and Volant Code runs there.", 1_000, 'laptop', 'Open Your environments']]);
     // Unrelated updates keep its time; once it clears and comes back, it counts from its return.
     one.tick(5_000);
     expect(shown()[0]![2]).toBe(1_000);
     one.states[LAPTOP] = view({});
     expect(shown()).toEqual([]);
     one.states[LAPTOP] = view({ state: 'incompatible', outdated: 'page' });
-    expect(shown()).toEqual([[`environment:${LAPTOP}`, "laptop's work items are not shown. Runs a newer Volant Code: update Volant Code on this computer.", 6_000, 'laptop', 'Open Environments']]);
+    expect(shown()).toEqual([[`environment:${LAPTOP}`, "laptop's work items are not shown. Newer version. It runs a newer Volant Code. Update Volant Code on this computer.", 6_000, 'laptop', 'Open Your environments']]);
 
     // Pairing through the page's own environment is no notice; its refusal, auto pairing off there included, is one, saying why.
     one.relays[LAPTOP] = { asking: true };
@@ -74,7 +74,7 @@ describe("the page's own notices", () => {
     one.relays[LAPTOP] = { error: 'Auto pairing is off on laptop.', off: true };
     expect(shown()[0]![1]).toBe("laptop's work items are not shown. Auto pairing is off on laptop.");
 
-    one.notices.act({ kind: 'environments', label: 'Open Environments' });
+    one.notices.act({ kind: 'environments', label: 'Open Your environments' });
     expect(one.dialog.open).toHaveBeenCalled();
   });
 

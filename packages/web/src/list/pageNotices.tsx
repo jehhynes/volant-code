@@ -60,8 +60,9 @@ export function pageNotices(store: Store, deps: PageNoticesDeps) {
       .filter((client) => !pending(client))
       .map((client) => {
         const relay = relayOf(client);
-        const why = relay !== undefined && 'error' in relay ? relay.error : environmentState(client.link.view(), deps.dialog.listed(client));
-        const action: LocalAction = { kind: 'environments', label: 'Open Environments' };
+        const { label, fix } = environmentState(client.link.view());
+        const why = relay !== undefined && 'error' in relay ? relay.error : fix === null ? label : `${label}. ${fix}`;
+        const action: LocalAction = { kind: 'environments', label: 'Open Your environments' };
 
         return { id: idOf(client.environment.address), text: `${environmentName(client.environment)}'s work items are not shown. ${why}`, machine: machine(client), action };
       });
@@ -77,7 +78,7 @@ export function pageNotices(store: Store, deps: PageNoticesDeps) {
       return [
         managedTwice ? { id: `project:${key}:managers`, text: `${name} has more than one managing environment set: ${listed(managers)}. Choose one managing environment on ${name}'s "General" page in Settings.`, machine: null, action: settings(ownDeclares) } : null,
         managerLeftOut.length === 0 ? null : { id: `project:${key}:left-out`, text: `${name}'s managing environment is not set on ${listed(managerLeftOut)}, so ${name}'s tickets can start only on the managing environment. Choose the managing environment on ${name}'s "General" page in Settings.`, machine: null, action: settings(ownDeclares) },
-        unmanaged ? { id: `project:${key}:unmanaged`, text: `${name}'s managing environment${unreachedManagers.length > 1 ? 's' : ''}${unreachedManagers.length === 0 ? '' : `, ${listed(unreachedManagers)},`} ${unreachedManagers.length > 1 ? 'are' : 'is'} not reached; its sources can't be changed now.`, machine: null, action: { kind: 'environments', label: 'Open Environments' } as const } : null,
+        unmanaged ? { id: `project:${key}:unmanaged`, text: `${name}'s managing environment${unreachedManagers.length > 1 ? 's' : ''}${unreachedManagers.length === 0 ? '' : `, ${listed(unreachedManagers)},`} ${unreachedManagers.length > 1 ? 'are' : 'is'} not reached; its sources can't be changed now.`, machine: null, action: { kind: 'environments', label: 'Open Your environments' } as const } : null,
       ].filter((one) => one !== null);
     });
 

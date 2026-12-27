@@ -862,7 +862,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       history.replaceState(history.state, '', '#');
     }
   };
-  // The Environments dialog (environmentsDialog.tsx): the environments this page reaches, added by address and pairing code.
+  // The Your environments dialog (environmentsDialog.tsx): the environments this page reaches, added by address and pairing code.
   const environmentsView = environmentsDialog(store, {
     environments,
     storage: device,

@@ -7,7 +7,7 @@ import type { Hello } from '@volant/shared/routes/pageEvents';
  */
 export function buildShown({ release, source, build }: { release: { version: string; released: number | null } | null; source: BuildSource | null; build: string }): Pick<Hello, 'build' | 'buildAt'> {
   if (release !== null) return { build: release.version, ...(release.released === null ? {} : { buildAt: release.released }) };
-  if (source?.commit == null) return { build: `Built from source, commit unknown (build ${build})` };
+  if (source?.commit == null) return { build: `Built from source · commit unknown (build ${build})` };
 
-  return { build: `Built from source, commit ${source.commit.slice(0, 9)}`, ...(source.committedAt === undefined ? {} : { buildAt: source.committedAt }) };
+  return { build: `Built from source · ${source.commit.slice(0, 9)}`, ...(source.committedAt === undefined ? {} : { buildAt: source.committedAt }) };
 }

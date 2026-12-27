@@ -131,14 +131,25 @@ a.dialog-button { display: inline-flex; align-items: center; text-decoration: no
 }
 .dialog-check { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); min-height: var(--vc-target, auto); cursor: pointer; }
 
-/* The Environments dialog's list: each environment's address and state, with Remove beside them. */
-.environment-list { display: grid; gap: var(--vc-space); margin: 0 0 var(--vc-space); padding: 0; list-style: none; }
-.environment { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--vc-space);
-  & .environment-address { overflow-wrap: anywhere; }
-  & .environment-state { grid-column: 1; margin: 0; }
-  & [data-action="environment-remove"] { grid-row: 1 / span 2; grid-column: 2; }
+/* The Your environments dialog's list: each environment's icon beside its name and state, then its build or what fixes a problem, its address and
+   its buttons. */
+.environment-list { margin: 0 0 calc(var(--vc-space) * 3); padding: 0; list-style: none; }
+.environment { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--vc-space) calc(var(--vc-space) * 3); padding: calc(var(--vc-space) * 3) 0; border-top: 1px solid var(--vc-border);
+  &:first-child { padding-top: 0; border-top: none; }
+  & > .machine-icon { width: 20px; height: 20px; }
+  & .environment-name { min-width: 0; overflow-wrap: anywhere; font-weight: var(--vc-weight-strong); }
+  & .environment-note { margin-left: calc(var(--vc-space) * 1.5); font-size: var(--vc-text-secondary); font-weight: normal; color: var(--vc-muted); }
+  & .environment-state { font-size: var(--vc-text-secondary); color: var(--vc-muted);
+    &[data-tone="live"] { color: var(--vc-success); }
+    &[data-tone="problem"] { color: var(--vc-error); }
+  }
+  & :is(.environment-detail, .environment-address, .environment-actions) { grid-column: 2 / -1; }
+  & :is(.environment-detail, .environment-address) { overflow-wrap: anywhere; font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+  & .environment-detail[data-tone="problem"] { color: var(--vc-foreground); }
+  & .environment-actions { display: flex; flex-wrap: wrap; gap: var(--vc-gap-stack); margin-top: var(--vc-space); }
 }
-/* The Environments dialog's Scan QR code… (list/qrScan.tsx): the button, across the sheet on a phone, and the camera's picture, 3:4 on a phone,
+.environment-show-form { margin-right: auto; }
+/* The Your environments dialog's Scan QR code… (list/qrScan.tsx): the button, across the sheet on a phone, and the camera's picture, 3:4 on a phone,
    with an aiming frame whose corners are marked and outside which the picture is dimmed. */
 .scan-button { display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 2); margin: 0 0 calc(var(--vc-space) * 4);
   & > .scan-icon { flex: none; width: 16px; height: 16px; }

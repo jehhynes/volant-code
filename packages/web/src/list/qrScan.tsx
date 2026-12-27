@@ -1,4 +1,4 @@
-// The Environments dialog's Scan QR code…: the rear camera's picture, read for a QR code about 5 times a second on the page's own thread.
+// The Your environments dialog's Scan QR code…: the rear camera's picture, read for a QR code about 5 times a second on the page's own thread.
 import { useEffect, useRef } from 'preact/hooks';
 import type { readQr } from './qrEntry.js';
 

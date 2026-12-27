@@ -304,7 +304,7 @@ describe('two environments', () => {
       return (answer.body as { code: string }).code;
     };
 
-    // The page redeems it at the desk, as the Environments dialog's Add does.
+    // The page redeems it at the desk, as the Your environments dialog's Add does.
     const pairPage = (body: unknown, cookie?: string) =>
       new Promise<{ status: number; cookie: string; body: { error?: string } }>((resolve, reject) => {
         const outgoing = request(

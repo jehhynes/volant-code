@@ -21,6 +21,7 @@ interface FakeLink {
   state: () => ConnectionView['state'];
   id: () => string | null;
   build: () => string | null;
+  icon: () => 'laptop';
   capabilities: () => readonly string[];
   retryNow: ReturnType<typeof vi.fn<() => void>>;
   shown: ConnectionView;
@@ -34,7 +35,8 @@ const fakeLink = (environment: Environment, patch: Partial<ConnectionView> = {})
     view: () => link.shown,
     state: () => link.shown.state,
     id: () => environment.id,
-    build: () => (environment.own ? '1.2.0' : 'Built from source, commit 38f952d2c'),
+    icon: () => 'laptop',
+    build: () => (environment.own ? '1.2.0' : 'Built from source · 38f952d2c'),
     capabilities: () => link.caps,
     retryNow: vi.fn<() => void>(),
   };
@@ -112,7 +114,7 @@ function build(answer: { status: number; body: unknown }, camera: Camera = fakeC
   return { dialog, dialogs, environments, kept, posted };
 }
 
-describe('the Environments dialog', () => {
+describe('the Your environments dialog', () => {
   it('adds an environment by its address and a pairing code, keeps it on the device, and removes it', async () => {
     const { dialog, dialogs, environments, kept, posted } = build({ status: 200, body: { environment: 'id-1', protocol: PROTOCOL } });
 
@@ -153,9 +155,13 @@ describe('the Environments dialog', () => {
     expect(dialog.get().error).toBe("Type the environment's page address, such as https://laptop.example.ts.net.");
     dialog.type('address', 'laptop.example.ts.net');
     await dialog.add();
-    render(<EnvironmentsDialogView dialog={dialog} environments={environmentsOf(TAILNET_OWN)} />, host);
+    const draw = () => render(<EnvironmentsDialogView dialog={dialog} environments={environmentsOf(TAILNET_OWN)} />, host);
+
+    draw();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('That code is wrong or has expired.');
-    expect(host.querySelector(`[data-environment="${TAILNET_OWN.address}"]`)?.textContent).toContain('(this page)Connected · 1.2.0');
+    dialog.back();
+    draw();
+    expect([...host.querySelectorAll(`[data-environment="${TAILNET_OWN.address}"] > span`)].map((one) => one.textContent)).toEqual(['pcthis page', 'Connected', '1.2.0', 'pc.example.ts.net']);
     expect(host.querySelector('[data-action="environment-remove"]')).toBeNull();
     render(null, host);
     host.remove();
@@ -165,21 +171,58 @@ describe('the Environments dialog', () => {
     const { dialog } = build({ status: 200, body: {} });
     const environments = environmentsOf(TAILNET_OWN);
     const host = document.body.appendChild(document.createElement('div'));
-    const states = () => [...host.querySelectorAll('.environment-state')].map((one) => one.textContent);
+    const states = () => [...host.querySelectorAll('.environment')].map((one) => [one.querySelector('.environment-state')?.textContent, one.querySelector('.environment-detail')?.textContent]);
 
     environments.add(otherEnvironment('https://laptop.example.ts.net', 'id-1'));
     render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host);
-    expect(states()).toEqual(['Connected · 1.2.0', 'Connected · Built from source, commit 38f952d2c']);
+    expect(states()).toEqual([['Connected', '1.2.0'], ['Connected', 'Built from source · 38f952d2c']]);
 
     environments.clients[0]!.link.build = () => null;
     environments.clients[1]!.link.shown = view({ state: 'offline' });
     render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host);
-    expect(states()).toEqual(['Connected', 'Not reachable: check that the computer is on and Volant Code runs there.']);
+    expect(states()).toEqual([['Connected', undefined], ['Not reachable', 'Check that the computer is on and Volant Code runs there.']]);
     render(null, host);
     host.remove();
   });
 
-  it('shows the form that adds an environment only after Add an environment…, and hides it when the dialog opens again', () => {
+  it('signs in again to an environment it is signed out of, with its address filled in, and keeps the environment', async () => {
+    const LAPTOP = 'https://laptop.example.ts.net';
+    const { dialog, environments, posted } = build({ status: 200, body: { environment: 'id-1', protocol: PROTOCOL } }, fakeCamera(false), environmentsOf(TAILNET_OWN));
+    const host = document.body.appendChild(document.createElement('div'));
+    const draw = () => act(() => render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host));
+    const buttons = () => [...host.querySelectorAll('.environment-actions button')].map((one) => one.textContent);
+
+    environments.add(otherEnvironment(LAPTOP, 'id-1'));
+    environments.add.mockClear();
+    const link = environments.clients[1]!.link;
+
+    dialog.open();
+    draw();
+    expect(buttons()).toEqual(['Remove']);
+    // Turned off on that computer, a new code does not help.
+    link.shown = view({ state: 'signedOut', deviceOff: true });
+    draw();
+    expect(buttons()).toEqual(['Remove']);
+    link.shown = view({ state: 'signedOut' });
+    draw();
+    expect(buttons()).toEqual(['Sign in…', 'Remove']);
+
+    act(() => host.querySelector<HTMLElement>('[data-action="environment-sign-in"]')!.click());
+    draw();
+    expect([host.querySelector('.dialog-title')?.textContent, host.querySelector<HTMLInputElement>('[data-field="environment-address"]')?.value, (document.activeElement as HTMLElement).dataset['field']]).toEqual(['Sign in to laptop', LAPTOP, 'environment-code']);
+    // Another computer's code adds nothing in its place.
+    await dialog.scanned(`https://other.example.ts.net/page?t=${'a'.repeat(64)}&c=KX4P-9TQM`);
+    draw();
+    expect([posted, host.querySelector('[role="alert"]')?.textContent, host.querySelector<HTMLInputElement>('[data-field="environment-address"]')!.value, host.querySelector<HTMLInputElement>('[data-field="environment-address"]')!.disabled]).toEqual([[], 'This QR code is from https://other.example.ts.net. Scan the one in Pair a device on laptop.', LAPTOP, true]);
+    dialog.type('code', 'ABCD-EFGH');
+    await dialog.add();
+    draw();
+    expect([posted, link.retryNow.mock.calls.length, environments.add.mock.calls.length, host.querySelector('.dialog-title')?.textContent]).toEqual([[`${LAPTOP}/v1/page/pair-page`], 1, 0, 'Your environments']);
+    render(null, host);
+    host.remove();
+  });
+
+  it('shows the form that adds an environment only after Add an environment…, and goes back to the list on Back, Escape or opening again', () => {
     const { dialog, environments } = build({ status: 200, body: {} }, fakeCamera(false), environmentsOf(TAILNET_OWN));
     const host = document.body.appendChild(document.createElement('div'));
     const draw = () => act(() => render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host));
@@ -193,6 +236,16 @@ describe('the Environments dialog', () => {
     act(() => show()!.click());
     draw();
     expect([show(), add() !== null, document.activeElement === address()]).toEqual([null, true, true]);
+    act(() => void address()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    draw();
+    expect([address(), show() !== null]).toEqual([null, true]);
+    act(() => show()!.click());
+    draw();
+    act(() => host.querySelector<HTMLElement>('[data-action="environment-back"]')!.click());
+    draw();
+    expect([address(), show() !== null]).toEqual([null, true]);
+    act(() => show()!.click());
+    draw();
     dialog.close();
     dialog.open();
     draw();
@@ -286,7 +339,7 @@ describe('the Environments dialog', () => {
       expect(camera.start).toHaveBeenCalledWith(host.querySelector('.scan-view video'), expect.any(Function));
       expect([host.querySelector('.scan-help')?.textContent, host.querySelector('[data-field="environment-address"]'), buttons()]).toEqual(['Scan the code from Pair a device.', null, ['Cancel']]);
       await press('[data-action="environment-scan-cancel"]');
-      expect([camera.stop.mock.calls.length, host.querySelector('.scan-view'), buttons()]).toEqual([1, null, ['Close', 'Add']]);
+      expect([camera.stop.mock.calls.length, host.querySelector('.scan-view'), buttons()]).toEqual([1, null, ['Back', 'Add']]);
 
       await press('[data-action="environment-scan"]');
       act(() => void host.querySelector('.scan-view')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
@@ -334,7 +387,7 @@ describe('the Environments dialog', () => {
       act(() => camera.read(LINK));
       await vi.waitFor(() => expect(failing.dialog.get().busy).toBe(false));
       failing.draw();
-      expect([failing.host.querySelector<HTMLInputElement>('[data-field="environment-code"]')!.value, failing.host.querySelector('[role="alert"]')?.textContent, failing.buttons()]).toEqual(['KX4P-9TQM', 'That code is wrong or has expired.', ['Close', 'Add']]);
+      expect([failing.host.querySelector<HTMLInputElement>('[data-field="environment-code"]')!.value, failing.host.querySelector('[role="alert"]')?.textContent, failing.buttons()]).toEqual(['KX4P-9TQM', 'That code is wrong or has expired.', ['Back', 'Add']]);
 
       const refused = await shown({ status: 200, body: {} }, fakeCamera(true, new DOMException('Permission denied', 'NotAllowedError')));
 
@@ -347,9 +400,9 @@ describe('the Environments dialog', () => {
 
   it('names what fixes each state, and which computer to update', () => {
     expect([environmentState(view({ state: 'incompatible', outdated: 'environment' })), environmentState(view({ state: 'incompatible', outdated: 'page' })), environmentState(view({ state: 'otherEnvironment' }))]).toEqual([
-      'Runs an older Volant Code: update Volant Code on that computer.',
-      'Runs a newer Volant Code: update Volant Code on this computer.',
-      'Another environment answers at this address: remove it and add the one there with a new code.',
+      { label: 'Older version', tone: 'problem', fix: 'It runs an older Volant Code. Update Volant Code on that computer.' },
+      { label: 'Newer version', tone: 'problem', fix: 'It runs a newer Volant Code. Update Volant Code on this computer.' },
+      { label: 'Wrong environment', tone: 'problem', fix: 'Another environment answers at this address. Remove this one, then add the one there with a new code.' },
     ]);
   });
 
@@ -377,7 +430,7 @@ describe('the Environments dialog', () => {
 
       expect(environments.add).toHaveBeenCalledWith(otherEnvironment(LAPTOP, 'id-n'));
       render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host);
-      expect(host.querySelector(`[data-environment="${LAPTOP}"] .environment-address`)?.textContent).toBe(`${LAPTOP} through desktop`);
+      expect(host.querySelector(`[data-environment="${LAPTOP}"] .environment-name`)?.textContent).toBe('laptopthrough desktop');
       expect(host.querySelector(`[data-environment="${LAPTOP}"] [data-action="environment-remove"]`)).toBeNull();
 
       // Listed again, it is not added twice; a device-added environment keeps its place in storage.
@@ -524,7 +577,7 @@ describe('the Environments dialog', () => {
       environments.changed();
       await vi.waitFor(() => expect(dialog.get().relays[LAPTOP]).toMatchObject({ off: true }));
       draw();
-      expect(host.querySelector(`[data-environment="${LAPTOP}"] .environment-state`)?.textContent).toBe('Auto pairing is off on laptop. Add it with a code, or turn it on in Settings › Devices on laptop. Try again');
+      expect(host.querySelector(`[data-environment="${LAPTOP}"] .environment-detail`)?.textContent).toBe('Auto pairing is off on laptop. Add it with a code, or turn it on in Settings › Devices on laptop.');
 
       answer = { failed: { status: 409, body: { error: 'laptop.example.ts.net could not be reached.' } } };
       host.querySelector<HTMLElement>('[data-action="environment-relay-retry"]')!.click();

@@ -549,7 +549,7 @@ describe('the list header', () => {
     await hello(source);
     await click('.more-actions');
     expect(root.querySelector('.more-actions')?.getAttribute('aria-expanded')).toBe('true');
-    expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Show item numbers', '-', 'Check sources now', 'Environments…']);
+    expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Show item numbers', '-', 'Check sources now', 'Your environments…']);
     // The source rows are for a phone and a header too narrow for the icons: page.css hides them outside the phone's layout while the icons are in the header.
     expect([...root.querySelectorAll('.more-menu .more-source')]).toHaveLength(4);
     expect(root.querySelector('.more-menu [data-source="help"]')?.getAttribute('aria-checked')).toBe('false');
@@ -560,7 +560,7 @@ describe('the list header', () => {
 
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ sources: [] }) });
     await rendered();
-    expect(menuRows()).toEqual(['Show item numbers', '-', 'Check sources now', 'Environments…']);
+    expect(menuRows()).toEqual(['Show item numbers', '-', 'Check sources now', 'Your environments…']);
 
     // Check sources now polls, its card showing until the server took it; chosen again meanwhile, it sends nothing.
     const icon = () => [root.querySelector('.toast-text')?.textContent, /codicon-(loading|check)/.exec(root.querySelector('.toast-icon')?.className ?? '')?.[1]];
@@ -1121,7 +1121,7 @@ describe('the list header', () => {
     expect(root.querySelector('#list-dialog')!.parentElement).toBe(root);
     await click('.more-actions');
     await press('[data-action="list-environments"]');
-    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Environments');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Your environments');
     expect(root.querySelector('.side')!.closest('[inert]')).not.toBeNull();
     expect(root.querySelector('#list-dialog')!.hasAttribute('inert')).toBe(false);
     await press('#list-dialog [data-action="list-dialog-cancel"].dialog-button');
