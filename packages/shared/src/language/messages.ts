@@ -1,23 +1,80 @@
 // Written by `npm run texts:sync` from en/*.json. Change the text there.
+import common from './en/common.json' with { type: 'json' };
+import log from './en/log.json' with { type: 'json' };
 
 /** The values each message takes, by its key; null for none. */
 export interface Messages {
-  "common.daysAgo.label": { count: number };
-  "common.hoursAgo.label": { count: number };
-  "common.justNow.label": null;
-  "common.languageNeedsReload.note": null;
-  "common.minutesAgo.label": { count: number };
-  "common.reload.label": null;
-  "refusals.serverLogRead.error": null;
+  'common.copied.status': null;
+  'common.daysAgo.label': { count: number };
+  'common.done.label': null;
+  'common.filters.label': null;
+  'common.filtersChanged.label': { count: number };
+  'common.hoursAgo.label': { count: number };
+  'common.justNow.label': null;
+  'common.languageNeedsReload.note': null;
+  'common.minutesAgo.label': { count: number };
+  'common.reload.label': null;
+  'common.reset.label': null;
+  'log.allAreas.label': null;
+  'log.area.label': null;
+  'log.area.menuHead': null;
+  'log.copyFailed.error': null;
+  'log.copyShown.label': null;
+  'log.defaultLevels.tip': null;
+  'log.earlierGone.note': null;
+  'log.errorsInLoaded.label': { count: number };
+  'log.errorsOnly.tip': null;
+  'log.filter.label': null;
+  'log.filter.placeholder': null;
+  'log.filters.label': null;
+  'log.jumpToLatest.label': null;
+  'log.levels.debug.label': null;
+  'log.levels.error.label': null;
+  'log.levels.info.label': null;
+  'log.levels.label': null;
+  'log.levels.menuHead': null;
+  'log.levels.warn.label': null;
+  'log.live.status': null;
+  'log.liveChecked.status': { seconds: string | number };
+  'log.liveLastLine.status': { time: string | number };
+  'log.liveLastLineChecked.status': { seconds: string | number; time: string | number };
+  'log.loadEarlier.label': null;
+  'log.loaded.status': { count: number };
+  'log.loading.status': null;
+  'log.matches.status': { shown: string | number; total: string | number };
+  'log.newestOnly.note': { lines: string | number };
+  'log.noFile.empty': null;
+  'log.noLines.empty': null;
+  'log.noMatch.empty': null;
+  'log.notUpdating.status': { why: string | number };
+  'log.options.label': null;
+  'log.output.label': null;
+  'log.pause.label': null;
+  'log.paused.status': null;
+  'log.pausedNewLines.status': { count: number };
+  'log.pausedSkipped.status': null;
+  'log.phone.liveLastLine.status': { time: string | number };
+  'log.phone.matches.status': { shown: string | number; total: string | number };
+  'log.phone.noMatch.empty': null;
+  'log.phone.paused.status': null;
+  'log.phone.pausedNewLines.status': { count: number };
+  'log.phone.pausedSkipped.status': null;
+  'log.replaced.note': null;
+  'log.resetFilters.label': null;
+  'log.resume.label': null;
+  'log.searchFurther.note': null;
+  'log.skipped.note': null;
+  'log.skippedWhilePaused.note': null;
+  'log.source.label': null;
+  'log.sourceShown.label': { source: string | number };
+  'log.sources.holder.label': null;
+  'log.sources.server.label': null;
+  'log.tailOnly.empty': null;
+  'log.tailOnly.note': null;
+  'log.tailOnly.tip': null;
+  'log.unreadable.error': null;
+  'log.wrap.label': null;
 }
 
 /** The English text by key, a plural form's with its suffix. */
-export const ENGLISH_MESSAGES: Readonly<Record<string, string>> = {
-  "common.daysAgo.label_other": "{{count}} d ago",
-  "common.hoursAgo.label_other": "{{count}} h ago",
-  "common.justNow.label": "just now",
-  "common.languageNeedsReload.note": "Reload the page to change its language.",
-  "common.minutesAgo.label_other": "{{count}} min ago",
-  "common.reload.label": "Reload",
-  "refusals.serverLogRead.error": "The server log could not be read.",
-};
+export const ENGLISH_MESSAGES: Readonly<Record<string, string>> = { ...common, ...log };

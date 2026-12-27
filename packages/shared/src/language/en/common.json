@@ -1,20 +1,13 @@
 {
-  "daysAgo": {
-    "label_other": "{{count}} d ago"
-  },
-  "hoursAgo": {
-    "label_other": "{{count}} h ago"
-  },
-  "justNow": {
-    "label": "just now"
-  },
-  "languageNeedsReload": {
-    "note": "Reload the page to change its language."
-  },
-  "minutesAgo": {
-    "label_other": "{{count}} min ago"
-  },
-  "reload": {
-    "label": "Reload"
-  }
+  "common.copied.status": "Copied.",
+  "common.daysAgo.label_other": "{{count}} d ago",
+  "common.done.label": "Done",
+  "common.filters.label": "Filters",
+  "common.filtersChanged.label_other": "Filters, {{count}} changed",
+  "common.hoursAgo.label_other": "{{count}} h ago",
+  "common.justNow.label": "just now",
+  "common.languageNeedsReload.note": "Reload the page to change its language.",
+  "common.minutesAgo.label_other": "{{count}} min ago",
+  "common.reload.label": "Reload",
+  "common.reset.label": "Reset"
 }

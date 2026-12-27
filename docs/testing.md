@@ -40,6 +40,7 @@ Follow the [CI results rule](../.agents/skills/volant-ship/SKILL.md#ci-results) 
 - **Git config guard ([tools/git-guard.mjs](../tools/git-guard.mjs)):** Runs checks without caller `GIT_*` variables and fails if a test mutates shared git config (or HEAD/index during pre-commit).
 - **Slice ownership (`packages/web`):** Web typecheck verifies slice ownership rules ([check-slice-ownership.mjs](../packages/web/scripts/check-slice-ownership.mjs)).
 - **Tooltips (`packages/web`):** Web typecheck fails on a `title` attribute on an element, which the page's tooltip replaces with `data-tip`; an iframe's and an option's title stay ([check-tips.mjs](../packages/web/scripts/check-tips.mjs)).
+- **UI text in code (`packages/web`):** Web typecheck fails on UI text written in the code of a folder whose text is in the language files ([check-texts.mjs](../packages/web/scripts/check-texts.mjs)).
 
 ## Writing tests
 

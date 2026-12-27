@@ -374,16 +374,16 @@ export function MenuButton({ as, attrs, place, closeOn, rows, openOn, focusOnOpe
 }
 
 /**
- * A bar's Filters dropdown with the feature's own class: the filter icon, Filters, and the count of filters set apart from the default, marked
- * `on` and named for a screen reader with `counted`, such as `hidden`.
+ * A bar's Filters dropdown with the feature's own class: the filter icon, `label`, and the count of filters set apart from the default, marked
+ * `on`; `name` names it with the count for a screen reader.
  */
-export const filtersLook = (own: string, count: number, counted: string) => ({
+export const filtersLook = (own: string, count: number, { label, name }: { label: string; name: string }) => ({
   look: 'bar' as const,
   class: count === 0 ? own : `${own} on`,
   icon: 'filter',
-  label: 'Filters',
+  label,
   count,
-  name: count === 0 ? 'Filters' : `Filters, ${count} ${counted}`,
+  name,
 });
 
 /** The unread mark's dot, named for a screen reader and on hover. */

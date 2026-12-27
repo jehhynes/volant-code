@@ -48,13 +48,15 @@ export function createTexts(language: string, messages: Readonly<Record<string, 
       interpolation: { escapeValue: false, alwaysFormat: true },
     });
 
-  const text = (key: string, values: Readonly<Record<string, unknown>> = {}): string => texts.t(key, values);
+  /** i18next's options for a text's values: under `replace`, so a value named as an option, such as `lng` or `context`, is only a value. */
+  const optionsOf = (values: Readonly<Record<string, unknown>> = {}): Record<string, unknown> => ({ replace: values, ...(typeof values['count'] === 'number' ? { count: values['count'] } : {}) });
+  const text = (key: string, values?: Readonly<Record<string, unknown>>): string => texts.t(key, optionsOf(values));
 
   return {
     language,
     locale,
     t: (key, ...values) => text(key, values[0] ?? undefined),
-    read: (key, values) => (texts.exists(key, { ...values }) ? text(key, values) : null),
+    read: (key, values) => (texts.exists(key, optionsOf(values)) ? text(key, values) : null),
   };
 }
 

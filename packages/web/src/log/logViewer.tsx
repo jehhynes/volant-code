@@ -1,6 +1,7 @@
 import { createPortal } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ModalFrame } from '../dialogs/modalFrame.js';
+import { pageLocale, refusalText, t } from '../language/pageTexts.js';
 import { copyText } from '../shell/clipboard.js';
 import { filtersLook, MenuButton, MenuRow, PopupButton } from '../shell/menu.js';
 import { useReadDelay, WORKING_MS } from '../shell/readDelay.js';
@@ -17,8 +18,8 @@ const MATCH = 5;
 /** `file` names the file read and `size` its length, so a rotated, replaced or cut file starts the view again. */
 type Tail = { text: string; more: boolean; limited: boolean; missing: boolean; file?: string; size?: number };
 
-/** The logs the view can show, each read through the same route. */
-export const LOG_SOURCES = [{ value: 'server', label: 'Server' }, { value: 'holder', label: 'Terminal host' }] as const;
+/** The logs the view can show, each read through the same route, with its label's key. */
+export const LOG_SOURCES = [{ value: 'server', label: 'log.sources.server.label' }, { value: 'holder', label: 'log.sources.holder.label' }] as const;
 type Source = (typeof LOG_SOURCES)[number]['value'];
 
 /** A read's lines without their line endings, and whether the last one has no newline yet. */
@@ -67,7 +68,8 @@ export function earlierLines(held: readonly string[], read: readonly string[]): 
 const STAMP = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s/;
 
 export type Level = 'error' | 'warn' | 'info' | 'debug';
-const LEVELS: ReadonlyArray<{ level: Level; label: string }> = [{ level: 'error', label: 'Errors' }, { level: 'warn', label: 'Warnings' }, { level: 'info', label: 'Info' }, { level: 'debug', label: 'Details' }];
+/** The levels, each with its label's key. */
+const LEVELS = [{ level: 'error', label: 'log.levels.error.label' }, { level: 'warn', label: 'log.levels.warn.label' }, { level: 'info', label: 'log.levels.info.label' }, { level: 'debug', label: 'log.levels.debug.label' }] as const;
 const DEFAULT_LEVELS: readonly Level[] = ['error', 'warn', 'info'];
 const LINE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z) (?:(error|warn|info|debug) +)?(.*)$/;
 
@@ -94,7 +96,7 @@ export function parseRows(lines: readonly string[]): LogRow[] {
 function lastTime(rows: readonly string[]): string | null {
   for (let i = rows.length - 1; i >= 0; i--) {
     const stamp = STAMP.exec(rows[i]!)?.[1];
-    if (stamp !== undefined) return new Date(stamp).toLocaleTimeString();
+    if (stamp !== undefined) return new Date(stamp).toLocaleTimeString(pageLocale());
   }
   return null;
 }
@@ -186,7 +188,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
     const now = model.current;
     setPaused(false);
     setScrolledUp(false);
-    update({ ...now, drawn: now.latest, waiting: 0, gap: false, note: now.gap ? 'Some lines were skipped while paused; showing the newest.' : null });
+    update({ ...now, drawn: now.latest, waiting: 0, gap: false, note: now.gap ? t('log.skippedWhilePaused.note') : null });
   };
 
   const apply = (tail: Tail, earlier: boolean): void => {
@@ -195,7 +197,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
     const base = { ...now, limited: tail.limited, missing: tail.missing, loaded: true, file: tail.file ?? '', size: tail.size ?? 0 };
     const replaced = now.loaded && !now.missing && !tail.missing && ((tail.file ?? '') !== now.file || (tail.size ?? 0) < now.size);
     if (tail.missing || (!now.loaded && !earlier) || replaced) {
-      update({ ...base, drawn: rows, latest: rows, partial, waiting: 0, gap: false, atStart: !tail.more, note: replaced && !earlier ? 'The log was replaced or cut; showing the new file.' : null });
+      update({ ...base, drawn: rows, latest: rows, partial, waiting: 0, gap: false, atStart: !tail.more, note: replaced && !earlier ? t('log.replaced.note') : null });
       if (replaced && !earlier) {
         setPaused(false);
         setScrolledUp(false);
@@ -205,7 +207,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
     if (earlier) {
       const before = earlierLines(now.drawn, rows);
       if (before === null) {
-        update({ ...base, note: 'Earlier lines are no longer in the file; it was replaced or cut since they were read.' });
+        update({ ...base, note: t('log.earlierGone.note') });
         return;
       }
       // The read starts at the file's first line only when nothing earlier is left.
@@ -225,7 +227,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
       atStart = false;
     }
     if (followingRef.current) {
-      update({ ...base, drawn: latest, latest, partial, waiting: 0, gap: false, atStart, note: merged.gap && now.drawn.length > 0 ? 'Some lines were skipped; showing the newest.' : now.note });
+      update({ ...base, drawn: latest, latest, partial, waiting: 0, gap: false, atStart, note: merged.gap && now.drawn.length > 0 ? t('log.skipped.note') : now.note });
     } else {
       update({ ...base, latest, partial, waiting: now.gap || merged.gap ? Math.max(now.waiting + Math.max(added, 0), 1) : now.waiting + Math.max(added, 0), gap: now.gap || merged.gap, atStart: merged.gap ? now.atStart : atStart });
     }
@@ -246,7 +248,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
         const response = await read(`/v1/page/server-log?lines=${lines}${source === 'server' ? '' : `&log=${source}`}`, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
         const body = await response.json();
         if (closed || pending !== controller) return;
-        if (!response.ok) throw new Error(body.error ?? 'The server log could not be read.');
+        if (!response.ok) throw new Error(refusalText(body, t('log.unreadable.error')));
         if (earlier) askEarlier(false);
         apply(body as Tail, earlier);
         setError(null);
@@ -296,22 +298,26 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
   }, []);
 
   const copy = async (): Promise<void> => {
-    if (await copyText(shown.map((line) => `${line}\n`).join(''))) showToast('Copied.', 'default', { icon: 'check' });
-    else showToast('Copy failed. Select the log text to copy it.');
+    if (await copyText(shown.map((line) => `${line}\n`).join(''))) showToast(t('common.copied.status'), 'default', { icon: 'check' });
+    else showToast(t('log.copyFailed.error'));
   };
 
   const canLoadEarlier = m.loaded && !m.missing && !m.atStart && !m.limited && m.latest.length < LOG_MAX_LINES;
   const time = lastTime(m.drawn);
+  const seconds = checkedAt === null ? null : Math.max(0, Math.round((clock - checkedAt) / 1000));
+  const liveStatus = seconds === null
+    ? time === null ? t('log.live.status') : t('log.liveLastLine.status', { time })
+    : time === null ? t('log.liveChecked.status', { seconds }) : t('log.liveLastLineChecked.status', { time, seconds });
   const live = error !== null
-    ? <span class="server-log-failing">Not updating — {error}; retrying</span>
+    ? <span class="server-log-failing">{t('log.notUpdating.status', { why: error })}</span>
     : following
-      ? <span>● Live{time === null ? '' : ` — last line ${time}`}{checkedAt === null ? '' : `, checked ${Math.max(0, Math.round((clock - checkedAt) / 1000))} s ago`}</span>
+      ? <span>{liveStatus}</span>
       : m.waiting > 0
-        ? <span>Paused — {m.gap ? 'new lines, some skipped' : `${m.waiting.toLocaleString()} new line${m.waiting === 1 ? '' : 's'}`}</span>
-        : <span>Paused — no new lines</span>;
-  const empty = !m.loaded ? 'Loading…' : m.missing ? 'No log yet.' : m.drawn.length === 0 ? m.limited ? 'No complete lines fit in the last 4 MiB.' : 'The log is empty.' : null;
-  const matches = empty !== null ? empty : !selecting ? `${m.drawn.length.toLocaleString()} lines` : shown.length === 0 ? 'No lines match in the loaded lines.' : `${shown.length.toLocaleString()} of ${m.drawn.length.toLocaleString()} lines match`;
-  const further = selecting && canLoadEarlier ? ' · Load earlier lines to search further' : '';
+        ? <span>{m.gap ? t('log.pausedSkipped.status') : t('log.pausedNewLines.status', { count: m.waiting })}</span>
+        : <span>{t('log.paused.status')}</span>;
+  const empty = !m.loaded ? t('log.loading.status') : m.missing ? t('log.noFile.empty') : m.drawn.length === 0 ? m.limited ? t('log.tailOnly.empty') : t('log.noLines.empty') : null;
+  const matches = empty !== null ? empty : !selecting ? t('log.loaded.status', { count: m.drawn.length }) : shown.length === 0 ? t('log.noMatch.empty') : t('log.matches.status', { shown: shown.length, total: m.drawn.length });
+  const further = selecting && canLoadEarlier ? ` · ${t('log.searchFurther.note')}` : '';
   // From the latest set, so clicks between renders all count.
   const toggle = (level: Level): void => setLevels((now) => {
     const next = new Set(now);
@@ -332,13 +338,13 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
     setArea('');
     setSource(next);
   };
-  const sourceLabel = LOG_SOURCES.find((one) => one.value === source)!.label;
-  const sourceOptions = LOG_SOURCES.map((one) => <option value={one.value}>{one.label}</option>);
-  const levelChips = LEVELS.map(({ level, label }) => <button type="button" class={`chip server-log-chip level-${level}`} aria-pressed={levels.has(level)} onClick={() => toggle(level)}>{label}</button>);
-  const areaOptions = [<option value="">All areas</option>, ...areas.map((one) => <option value={one}>{one}</option>)];
+  const sourceLabel = t(LOG_SOURCES.find((one) => one.value === source)!.label);
+  const sourceOptions = LOG_SOURCES.map((one) => <option value={one.value}>{t(one.label)}</option>);
+  const levelChips = LEVELS.map(({ level, label }) => <button type="button" class={`chip server-log-chip level-${level}`} aria-pressed={levels.has(level)} onClick={() => toggle(level)}>{t(label)}</button>);
+  const areaOptions = [<option value="">{t('log.allAreas.label')}</option>, ...areas.map((one) => <option value={one}>{one}</option>)];
   // Pressed, it shows only the errors; pressed again, the default levels.
   const errorsOnly = levels.size === 1 && levels.has('error');
-  const errorsButton = errors === 0 ? null : <button type="button" class="server-log-errors" aria-pressed={errorsOnly} data-tip={errorsOnly ? 'Show the default levels again' : 'Show only the errors'} onClick={() => setLevels(new Set<Level>(errorsOnly ? DEFAULT_LEVELS : ['error']))}>{errors === 1 ? '1 error' : `${errors.toLocaleString()} errors`} in loaded lines</button>;
+  const errorsButton = errors === 0 ? null : <button type="button" class="server-log-errors" aria-pressed={errorsOnly} data-tip={errorsOnly ? t('log.defaultLevels.tip') : t('log.errorsOnly.tip')} onClick={() => setLevels(new Set<Level>(errorsOnly ? DEFAULT_LEVELS : ['error']))}>{t('log.errorsInLoaded.label', { count: errors })}</button>;
   // The filters that differ from the default: the levels as one and the area, and in the phone's sheet the log too.
   const filtered = (levels.size === DEFAULT_LEVELS.length && DEFAULT_LEVELS.every((one) => levels.has(one)) ? 0 : 1) + (area === '' ? 0 : 1);
   const changed = (source === 'server' ? 0 : 1) + filtered;
@@ -347,26 +353,28 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
     setLevels(new Set<Level>(DEFAULT_LEVELS));
     setArea('');
   };
+  /** Filters' label and its name with the count of filters changed. */
+  const filterNames = (count: number) => ({ label: t('common.filters.label'), name: count === 0 ? t('common.filters.label') : t('common.filtersChanged.label', { count }) });
   const sync = sheetHost?.sync;
 
   useLayoutEffect(() => sync?.(), [sheetShown, sync]);
 
   // The phone's status names the newest line's time and the count alone, on one line that ellipsizes.
   const phoneLive = error !== null
-    ? <span class="server-log-failing">Not updating — {error}; retrying</span>
+    ? <span class="server-log-failing">{t('log.notUpdating.status', { why: error })}</span>
     : following
-      ? <span>● Live{time === null ? '' : ` · ${time}`}</span>
-      : <span>Paused{m.waiting === 0 ? '' : m.gap ? ' · new lines, some skipped' : ` · ${m.waiting.toLocaleString()} new line${m.waiting === 1 ? '' : 's'}`}</span>;
-  const phoneMatches = empty !== null ? empty : !selecting ? `${m.drawn.length.toLocaleString()} lines` : shown.length === 0 ? 'No lines match' : `${shown.length.toLocaleString()} of ${m.drawn.length.toLocaleString()} lines`;
-  const resume = m.waiting > 0 ? 'Jump to latest' : 'Resume';
+      ? <span>{time === null ? t('log.live.status') : t('log.phone.liveLastLine.status', { time })}</span>
+      : <span>{m.waiting === 0 ? t('log.phone.paused.status') : m.gap ? t('log.phone.pausedSkipped.status') : t('log.phone.pausedNewLines.status', { count: m.waiting })}</span>;
+  const phoneMatches = empty !== null ? empty : !selecting ? t('log.loaded.status', { count: m.drawn.length }) : shown.length === 0 ? t('log.phone.noMatch.empty') : t('log.phone.matches.status', { shown: shown.length, total: m.drawn.length });
+  const resume = m.waiting > 0 ? t('log.jumpToLatest.label') : t('log.resume.label');
   const pause = following
-    ? <button type="button" class="icon server-log-pause" data-tip="Pause" aria-label="Pause" onClick={() => setPaused(true)}><span class="codicon codicon-debug-pause" aria-hidden="true"></span></button>
+    ? <button type="button" class="icon server-log-pause" data-tip={t('log.pause.label')} aria-label={t('log.pause.label')} onClick={() => setPaused(true)}><span class="codicon codicon-debug-pause" aria-hidden="true"></span></button>
     : <button type="button" class="icon server-log-pause" data-tip={resume} aria-label={resume} onClick={toLatest}><span class="codicon codicon-play" aria-hidden="true"></span></button>;
-  const filterBox = <input class="dialog-input" type="search" aria-label="Filter log" placeholder="Filter log…" value={filter} onInput={(event) => setFilter(event.currentTarget.value)} />;
+  const filterBox = <input class="dialog-input" type="search" aria-label={t('log.filter.label')} placeholder={t('log.filter.placeholder')} value={filter} onInput={(event) => setFilter(event.currentTarget.value)} />;
   const phoneBar = <>
     <div class="server-log-bar">
       {filterBox}
-      <PopupButton {...filtersLook('server-log-filters', changed, 'changed')} popup="dialog" open={sheetShown} onClick={() => setSheetOpen(true)} />
+      <PopupButton {...filtersLook('server-log-filters', changed, filterNames(changed))} popup="dialog" open={sheetShown} onClick={() => setSheetOpen(true)} />
       {pause}
     </div>
     <p class="server-log-note server-log-status" role="status">{phoneLive}{' · '}{phoneMatches}</p>
@@ -375,14 +383,14 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
   // one row, the status with the errors under it.
   const bar = <>
     <div class="server-log-bar">
-      <MenuButton as="span" anchor="server-log-anchor" look="bar" class="server-log-source" name={`Log: ${sourceLabel}`} menuName="Log" icon="output" label={sourceLabel} menu="">
+      <MenuButton as="span" anchor="server-log-anchor" look="bar" class="server-log-source" name={t('log.sourceShown.label', { source: sourceLabel })} menuName={t('log.source.label')} icon="output" label={sourceLabel} menu="">
         {(close) =>
           LOG_SOURCES.map((one) => (
             <MenuRow
               check="radio"
               checked={one.value === source}
               data={{ 'data-source': one.value }}
-              label={one.label}
+              label={t(one.label)}
               onClick={() => {
                 choose(one.value);
                 close(true);
@@ -392,19 +400,19 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
         }
       </MenuButton>
       {filterBox}
-      <MenuButton as="span" anchor="server-log-anchor" {...filtersLook('server-log-filters', filtered, 'changed')} menuName="Log filters" menu="server-log-filters-menu">
+      <MenuButton as="span" anchor="server-log-anchor" {...filtersLook('server-log-filters', filtered, filterNames(filtered))} menuName={t('log.filters.label')} menu="server-log-filters-menu">
         {(close) => [
-          <p class="menu-head">SHOW LINES</p>,
-          LEVELS.map(({ level, label }) => <MenuRow check="box" checked={levels.has(level)} data={{ 'data-level': level }} label={label} onClick={() => toggle(level)} />),
-          <p class="menu-head">AREA</p>,
-          <MenuRow check="radio" checked={area === ''} data={{ 'data-area': '' }} label="All areas" onClick={() => setArea('')} />,
+          <p class="menu-head">{t('log.levels.menuHead')}</p>,
+          LEVELS.map(({ level, label }) => <MenuRow check="box" checked={levels.has(level)} data={{ 'data-level': level }} label={t(label)} onClick={() => toggle(level)} />),
+          <p class="menu-head">{t('log.area.menuHead')}</p>,
+          <MenuRow check="radio" checked={area === ''} data={{ 'data-area': '' }} label={t('log.allAreas.label')} onClick={() => setArea('')} />,
           areas.map((one) => <MenuRow check="radio" checked={area === one} data={{ 'data-area': one }} label={one} onClick={() => setArea(one)} />),
           <div class="menu-separator" role="separator"></div>,
           <MenuRow
             action="log-reset"
             disabled={filtered === 0}
             icon="discard"
-            label="Reset filters"
+            label={t('log.resetFilters.label')}
             onClick={() => {
               setLevels(new Set<Level>(DEFAULT_LEVELS));
               setArea('');
@@ -414,14 +422,14 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
         ]}
       </MenuButton>
       {pause}
-      <MenuButton as="span" anchor="server-log-anchor" look="icon" class="server-log-more" name="Log options" title="Log options" icon="ellipsis" menu="server-log-options-menu">
+      <MenuButton as="span" anchor="server-log-anchor" look="icon" class="server-log-more" name={t('log.options.label')} title={t('log.options.label')} icon="ellipsis" menu="server-log-options-menu">
         {(close) => [
-          <MenuRow check="box" checked={wrap} action="log-wrap" label="Wrap long lines" onClick={() => setWrap(!wrap)} />,
+          <MenuRow check="box" checked={wrap} action="log-wrap" label={t('log.wrap.label')} onClick={() => setWrap(!wrap)} />,
           <MenuRow
             action="log-copy"
             disabled={shown.length === 0}
             icon="copy"
-            label="Copy shown lines"
+            label={t('log.copyShown.label')}
             onClick={() => {
               void copy();
               close(true);
@@ -435,38 +443,38 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
   const closeSheet = (): void => setSheetOpen(false);
   const sheet = !sheetShown ? null : (
     <ModalFrame
-      title="Log filters"
+      title={t('log.filters.label')}
       titleId="server-log-filters-title"
       dismiss={closeSheet}
       escape={closeSheet}
       wide="server-log-sheet"
       buttons={<>
-        <button type="button" class="dialog-button" disabled={changed === 0} onClick={reset}>Reset</button>
-        <button type="button" class="dialog-button primary" onClick={closeSheet}>Done</button>
+        <button type="button" class="dialog-button" disabled={changed === 0} onClick={reset}>{t('common.reset.label')}</button>
+        <button type="button" class="dialog-button primary" onClick={closeSheet}>{t('common.done.label')}</button>
       </>}
     >
       <div class="dialog-field">
-        <label class="dialog-label" for="server-log-sheet-source">Log</label>
+        <label class="dialog-label" for="server-log-sheet-source">{t('log.source.label')}</label>
         <select id="server-log-sheet-source" class="dialog-select" value={source} onChange={(event) => choose(event.currentTarget.value as Source)}>
           {sourceOptions}
         </select>
       </div>
       <fieldset class="dialog-field">
-        <legend>Show lines</legend>
+        <legend>{t('log.levels.label')}</legend>
         <div class="server-log-levels">{levelChips}</div>
         {errorsButton}
       </fieldset>
       <div class="dialog-field">
-        <label class="dialog-label" for="server-log-sheet-area">Area</label>
+        <label class="dialog-label" for="server-log-sheet-area">{t('log.area.label')}</label>
         <select id="server-log-sheet-area" class="dialog-select" value={area} onChange={(event) => setArea(event.currentTarget.value)}>
           {areaOptions}
         </select>
       </div>
       <div class="dialog-field dialog-card">
-        <label class="dialog-choice"><input type="checkbox" checked={wrap} onChange={(event) => setWrap(event.currentTarget.checked)} /><span class="dialog-choice-label">Wrap long lines</span></label>
+        <label class="dialog-choice"><input type="checkbox" checked={wrap} onChange={(event) => setWrap(event.currentTarget.checked)} /><span class="dialog-choice-label">{t('log.wrap.label')}</span></label>
       </div>
       <div class="dialog-buttons server-log-sheet-actions">
-        <button type="button" class="dialog-button" onClick={() => void copy()} disabled={shown.length === 0}>Copy shown lines</button>
+        <button type="button" class="dialog-button" onClick={() => void copy()} disabled={shown.length === 0}>{t('log.copyShown.label')}</button>
       </div>
     </ModalFrame>
   );
@@ -477,7 +485,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
     <div class="server-log">
       {phone ? phoneBar : bar}
       {m.note === null ? null : <p class="dialog-detail">{m.note}</p>}
-      <div class={`server-log-output${wrap ? ' wrap' : ''}`} ref={output} tabIndex={0} role="log" aria-label="Server log text" onScroll={(event) => {
+      <div class={`server-log-output${wrap ? ' wrap' : ''}`} ref={output} tabIndex={0} role="log" aria-label={t('log.output.label')} onScroll={(event) => {
         const node = event.currentTarget;
         const atEnd = node.scrollHeight - node.scrollTop - node.clientHeight < 24;
         if (atEnd && scrolledUp) {
@@ -489,17 +497,17 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
         {canLoadEarlier || m.limited || (m.latest.length >= LOG_MAX_LINES && !m.atStart)
           ? <div class="server-log-earlier">
             {m.latest.length >= LOG_MAX_LINES
-              ? <span class="dialog-detail">Showing the newest {LOG_MAX_LINES.toLocaleString()} lines.</span>
+              ? <span class="dialog-detail">{t('log.newestOnly.note', { lines: LOG_MAX_LINES })}</span>
               : m.limited
-                ? <span class="dialog-detail" data-tip="Earlier and very long lines are left out.">Last 4 MiB only</span>
+                ? <span class="dialog-detail" data-tip={t('log.tailOnly.tip')}>{t('log.tailOnly.note')}</span>
                 : <button type="button" class="dialog-button" disabled={earlierAsked} aria-busy={earlierWorking ? 'true' : undefined} onClick={() => {
                 askEarlier(true);
                 kick.current();
-              }}>Load earlier lines</button>}
+              }}>{t('log.loadEarlier.label')}</button>}
           </div>
           : null}
         {shownRows.map((row) => {
-          const date = row.at === null ? '' : row.at.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+          const date = row.at === null ? '' : row.at.toLocaleDateString(pageLocale(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
           const divider = date !== '' && date !== day && !row.continued ? <div class="server-log-day">{date}</div> : null;
           if (date !== '' && !row.continued) day = date;
           return (
@@ -507,7 +515,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
               {divider}
               {row.continued || row.at === null
                 ? <div class={`server-log-line continued level-${row.level}`}>{row.raw}</div>
-                : <div class={`server-log-line level-${row.level}`} data-tip={row.at.toISOString()}><span class="server-log-time">{row.at.toLocaleTimeString()}</span> <span class="server-log-level">{row.level.padEnd(5)}</span> {row.text}</div>}
+                : <div class={`server-log-line level-${row.level}`} data-tip={row.at.toISOString()}><span class="server-log-time">{row.at.toLocaleTimeString(pageLocale())}</span> <span class="server-log-level">{row.level.padEnd(5)}</span> {row.text}</div>}
             </>
           );
         })}

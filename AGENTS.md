@@ -60,10 +60,12 @@ Use clear, direct wording everywhere in this repository (code, comments, prompts
 
 [architecture.md](docs/architecture.md#ui-text) says where UI text is kept and lists the kinds a key ends in.
 
+- In the folders [check-texts.mjs](packages/web/scripts/check-texts.mjs) lists, put UI text in `packages/shared/src/language/en/`, not in code.
+- Put a text that one feature uses in that feature's file, whether the page or the server writes the text, and a text that several features use in `common.json`.
 - Name in the key the condition, state or action the text describes, in the fewest words that tell the key apart from the other keys in its file and, together with the text, give its full meaning: `log.skipped.note` is enough for "Some lines were skipped while paused; showing the newest."
 - When only a long key would give the full meaning, improve the text instead.
 - Use a general error text only as the shared fallback for a failure that gives no reason, and keep that text once, in `common.json`. Where the code knows what failed or why, say so in the text.
-- Rename the key when its condition, state or action changes.
+- Rename the key when its condition, state or action changes, and also when a message the server sends takes other values, because an open page of another build shows a key it knows with the values it is sent.
 - Do not repeat the English words in the key, so that a rewording keeps the key.
 
 ## Example data

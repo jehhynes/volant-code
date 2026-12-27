@@ -7,7 +7,7 @@
 // Read `t` where the text is drawn, never while a module loads, which is before the language is set.
 import { ENGLISH, formatLocale, PSEUDO, resolveLanguage } from '@volant/shared/language/language';
 import { createTexts, english } from '@volant/shared/language/texts';
-import type { Texts } from '@volant/shared/language/texts';
+import type { Message, Texts } from '@volant/shared/language/texts';
 import { timesIn } from '@volant/shared/time';
 import type { Times } from '@volant/shared/time';
 
@@ -23,6 +23,17 @@ let numbers = new Intl.NumberFormat(english.locale);
 
 /** The text of a key in the page's language. */
 export const t: Texts['t'] = (key, ...values) => texts.t(key, ...values);
+
+/**
+ * Why the server refused, from a refusal's body: its message in the page's language, else its English text, as from a build whose key this one
+ * does not have, else `fallback`.
+ */
+export function refusalText(body: unknown, fallback: string): string {
+  const { error, message } = (typeof body === 'object' && body !== null ? body : {}) as { error?: unknown; message?: Partial<Message> | null };
+  const own = typeof message?.key === 'string' ? texts.read(message.key, message.values) : null;
+
+  return own ?? (typeof error === 'string' ? error : fallback);
+}
 
 /** A number as the browser's region groups it. */
 export const formatNumber = (value: number): string => numbers.format(value);

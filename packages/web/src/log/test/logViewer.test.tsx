@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { render } from 'preact';
 import { earlierLines, LogViewer, LOG_POLL_MS, mergeTail, parseRows, splitLines } from '../logViewer.js';
+import { t } from '../../language/pageTexts.js';
 import { expectWorking } from '../../test/working.js';
 import { toast } from '../../shell/toast.js';
 import type { Toast } from '../../shell/toast.js';
@@ -113,29 +114,29 @@ describe('the server log sheet', () => {
     expect(host.querySelector('.server-log-line.level-error:not(.continued)')!.textContent).toContain('boom');
     expect(host.querySelector('.continued')!.classList.contains('level-error')).toBe(true);
     // The levels and the area are in Filters' menu, which counts the filters changed from the default.
-    await choose('Filters', 'Details');
+    await choose(t('common.filters.label'), t('log.levels.debug.label'));
     expect(lines()).toHaveLength(6);
-    expect(host.querySelector('.server-log-filters')!.getAttribute('aria-label')).toBe('Filters, 1 changed');
-    expect(status()).toContain('6 lines');
-    await click('1 error in loaded lines');
+    expect(host.querySelector('.server-log-filters')!.getAttribute('aria-label')).toBe(t('common.filtersChanged.label', { count: 1 }));
+    expect(status()).toContain(t('log.loaded.status', { count: 6 }));
+    await click(t('log.errorsInLoaded.label', { count: 1 }));
     expect(lines()).toEqual([expect.stringContaining('boom'), '    at main (server.js:1)']);
-    expect(status()).toContain('2 of 6 lines match');
+    expect(status()).toContain(t('log.matches.status', { shown: 2, total: 6 }));
     // Pressed again, it shows the default levels; pressed once more, only the errors.
-    await click('1 error in loaded lines');
+    await click(t('log.errorsInLoaded.label', { count: 1 }));
     expect(lines()).toHaveLength(5);
-    await click('1 error in loaded lines');
+    await click(t('log.errorsInLoaded.label', { count: 1 }));
     expect(lines()).toHaveLength(2);
     // Clicks between renders all count.
-    await openMenu('Filters');
-    await act(() => { for (const label of ['Errors', 'Info', 'Warnings', 'Details']) button(label)!.click(); });
-    expect(['Errors', 'Warnings', 'Info', 'Details'].map((label) => button(label)!.getAttribute('aria-checked'))).toEqual(['false', 'true', 'true', 'true']);
+    await openMenu(t('common.filters.label'));
+    await act(() => { for (const label of ['log.levels.error.label', 'log.levels.info.label', 'log.levels.warn.label', 'log.levels.debug.label'] as const) button(t(label))!.click(); });
+    expect((['log.levels.error.label', 'log.levels.warn.label', 'log.levels.info.label', 'log.levels.debug.label'] as const).map((label) => button(t(label))!.getAttribute('aria-checked'))).toEqual(['false', 'true', 'true', 'true']);
     expect([...host.querySelectorAll<HTMLElement>('.server-log-filters-menu [data-area]')].map((one) => one.dataset['area'])).toEqual(['', 'server', 'sessions', 'voice']);
     await click('voice');
     expect(lines()).toEqual([expect.stringContaining('now for session'), expect.stringContaining('an old line with no level')]);
     // Copy, in Log options, keeps the file's own text.
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    await choose('Log options', 'Copy shown lines');
+    await choose(t('log.options.label'), t('log.copyShown.label'));
     expect(writeText).toHaveBeenCalledWith('2026-11-25T10:00:01.000Z debug voice: now for session s1\n2026-11-26T10:00:04.000Z voice: an old line with no level\n');
   });
 
@@ -153,23 +154,23 @@ describe('the server log sheet', () => {
     await act(() => { filter.value = 'error'; filter.dispatchEvent(new Event('input', { bubbles: true })); });
     expect(lines()).toHaveLength(1);
     expect(lines()[0]).toContain('ERROR <img src=x>');
-    expect(status()).toContain('1 of 2 lines match · Load earlier lines to search further');
-    await choose('Log options', 'Wrap long lines');
+    expect(status()).toContain(`${t('log.matches.status', { shown: 1, total: 2 })} · ${t('log.searchFurther.note')}`);
+    await choose(t('log.options.label'), t('log.wrap.label'));
     expect(output().classList.contains('wrap')).toBe(true);
-    expect(button('Wrap long lines')!.getAttribute('aria-checked')).toBe('true');
-    await click('Copy shown lines');
+    expect(button(t('log.wrap.label'))!.getAttribute('aria-checked')).toBe('true');
+    await click(t('log.copyShown.label'));
     await flush();
     expect(writeText).toHaveBeenCalledWith('2026-11-22T12:02:00Z ERROR <img src=x>\n');
     // The toast says it, and a refused copy says why.
-    expect(cards.current()).toMatchObject({ text: 'Copied.', tone: 'default', icon: 'check' });
+    expect(cards.current()).toMatchObject({ text: t('common.copied.status'), tone: 'default', icon: 'check' });
     writeText.mockRejectedValueOnce(new Error('denied'));
-    await choose('Log options', 'Copy shown lines');
+    await choose(t('log.options.label'), t('log.copyShown.label'));
     await flush();
-    expect(cards.current()).toMatchObject({ text: 'Copy failed. Select the log text to copy it.', tone: 'danger' });
+    expect(cards.current()).toMatchObject({ text: t('log.copyFailed.error'), tone: 'danger' });
     await act(() => { filter.value = 'absent'; filter.dispatchEvent(new Event('input', { bubbles: true })); });
-    expect(status()).toContain('No lines match in the loaded lines.');
-    await openMenu('Log options');
-    expect(button('Copy shown lines')!.disabled).toBe(true);
+    expect(status()).toContain(t('log.noMatch.empty'));
+    await openMenu(t('log.options.label'));
+    expect(button(t('log.copyShown.label'))!.disabled).toBe(true);
   });
 
   it('says it is live with the newest line\'s local time and how long ago it checked', async () => {
@@ -177,11 +178,11 @@ describe('the server log sheet', () => {
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     const time = new Date('2026-11-22T12:00:05.000Z').toLocaleTimeString();
-    expect(status()).toContain(`● Live — last line ${time}, checked 0 s ago`);
+    expect(status()).toContain(t('log.liveLastLineChecked.status', { time, seconds: 0 }));
     // A stalled read shows the check aging.
     read.mockImplementation(() => new Promise(() => {}));
     await tick(LOG_POLL_MS + 5_000);
-    expect(status()).toMatch(/checked [67] s ago/);
+    expect([6, 7].some((seconds) => status().includes(t('log.liveLastLineChecked.status', { time, seconds })))).toBe(true);
   });
 
   it('polls without overlapping, stops while hidden, and aborts when closed', async () => {
@@ -206,20 +207,20 @@ describe('the server log sheet', () => {
     const read = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: '', more: false, limited: false, missing: true, file: '', size: 0 }) });
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
-    expect(status()).toContain('No log yet.');
+    expect(status()).toContain(t('log.noFile.empty'));
     read.mockResolvedValueOnce(reply('kept\n'));
     await tick();
     read.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Access to the server log ended.' }) });
     await tick();
-    expect(status()).toContain('Not updating — Access to the server log ended.; retrying');
+    expect(status()).toContain(t('log.notUpdating.status', { why: 'Access to the server log ended.' }));
     expect(host.querySelector('.server-log-failing')).not.toBeNull();
     expect(lines()).toEqual(['kept']);
     read.mockResolvedValueOnce({ ok: true, json: async () => ({ text: 'kept\nnew\n', more: true, limited: true, missing: false, file: 'f1', size: size += 100 }) });
     await tick();
-    expect(status()).not.toContain('Not updating');
+    expect(host.querySelector('.server-log-failing')).toBeNull();
     expect(lines()).toEqual(['kept', 'new']);
-    expect(host.querySelector<HTMLElement>('.server-log-earlier .dialog-detail')?.textContent).toBe('Last 4 MiB only');
-    expect(button('Load earlier lines')).toBeUndefined();
+    expect(host.querySelector<HTMLElement>('.server-log-earlier .dialog-detail')?.textContent).toBe(t('log.tailOnly.note'));
+    expect(button(t('log.loadEarlier.label'))).toBeUndefined();
   });
 
   it('does not overlap a slow read or apply its answer after the sheet closes', async () => {
@@ -270,7 +271,7 @@ describe('the server log sheet', () => {
     expect(earlier.compareDocumentPosition(host.querySelector('.server-log-line')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(host.querySelector('.server-log-line')!.textContent).toContain('line 11');
     read.mockResolvedValueOnce(reply(numbered(1, 21), false));
-    await click('Load earlier lines');
+    await click(t('log.loadEarlier.label'));
     await flush();
     expect(read.mock.calls.at(-1)![0]).toBe('/v1/page/server-log?lines=510');
     expect(lines()[0]).toContain('line 1');
@@ -278,11 +279,11 @@ describe('the server log sheet', () => {
     // Ten lines of 20 px were drawn above: the view moved down by 200 px, so line 14 is still at the top.
     expect(output().scrollTop).toBe(260);
     // The read started at the file's first line, so there is nothing earlier.
-    expect(button('Load earlier lines')).toBeUndefined();
+    expect(button(t('log.loadEarlier.label'))).toBeUndefined();
     // A newer line is held back, since the view is scrolled up.
     read.mockResolvedValue(reply(numbered(11, 21), true));
     await tick();
-    expect(status()).toContain('Paused — 1 new line');
+    expect(status()).toContain(t('log.pausedNewLines.status', { count: 1 }));
   });
 
   it('shows Load earlier lines as working from the press, while the poll on its way before it still runs, until they come', async () => {
@@ -296,10 +297,10 @@ describe('the server log sheet', () => {
     await expectWorking(host, '.server-log-earlier button');
     await act(async () => answers[0]!(reply(numbered(11, 20), true)));
     await tick(0);
-    expect([read.mock.calls.at(-1)![0], button('Load earlier lines')!.ariaBusy]).toEqual(['/v1/page/server-log?lines=510', 'true']);
+    expect([read.mock.calls.at(-1)![0], button(t('log.loadEarlier.label'))!.ariaBusy]).toEqual(['/v1/page/server-log?lines=510', 'true']);
     await act(async () => answers[1]!(reply(numbered(5, 20), true)));
     await flush();
-    expect([lines()[0], button('Load earlier lines')!.ariaBusy, button('Load earlier lines')!.disabled]).toEqual([expect.stringContaining('line 5'), null, false]);
+    expect([lines()[0], button(t('log.loadEarlier.label'))!.ariaBusy, button(t('log.loadEarlier.label'))!.disabled]).toEqual([expect.stringContaining('line 5'), null, false]);
   });
 
   it('gives Load earlier lines back once its read fails, and polls on as usual', async () => {
@@ -307,9 +308,9 @@ describe('the server log sheet', () => {
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     read.mockRejectedValueOnce(new Error('Failed to fetch'));
-    await click('Load earlier lines');
+    await click(t('log.loadEarlier.label'));
     await flush();
-    expect([button('Load earlier lines')!.disabled, host.textContent]).toEqual([false, expect.stringContaining('Failed to fetch')]);
+    expect([button(t('log.loadEarlier.label'))!.disabled, host.textContent]).toEqual([false, expect.stringContaining('Failed to fetch')]);
     const asked = read.mock.calls.length;
     await tick(0);
     expect(read).toHaveBeenCalledTimes(asked);
@@ -322,9 +323,9 @@ describe('the server log sheet', () => {
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     read.mockResolvedValueOnce(reply(numbered(30, 40), true));
-    await click('Load earlier lines');
+    await click(t('log.loadEarlier.label'));
     await flush();
-    expect(host.textContent).toContain('Earlier lines are no longer in the file');
+    expect(host.textContent).toContain(t('log.earlierGone.note'));
     expect(lines()[0]).toContain('line 11');
   });
 
@@ -339,14 +340,14 @@ describe('the server log sheet', () => {
     await tick();
     expect(lines()).toHaveLength(10);
     expect(output().scrollTop).toBe(40);
-    expect(status()).toContain('Paused — 2 new lines');
+    expect(status()).toContain(t('log.pausedNewLines.status', { count: 2 }));
     read.mockResolvedValue(reply(numbered(1, 13)));
     await tick();
-    expect(status()).toContain('Paused — 3 new lines');
-    await click('Jump to latest');
+    expect(status()).toContain(t('log.pausedNewLines.status', { count: 3 }));
+    await click(t('log.jumpToLatest.label'));
     expect(lines()).toHaveLength(13);
     expect(output().scrollTop).toBe(260);
-    expect(status()).toContain('● Live');
+    expect(button(t('log.pause.label'))).toBeDefined();
   });
 
   it('pauses with Pause, resumes with Resume, and follows again when scrolled to the end', async () => {
@@ -354,17 +355,17 @@ describe('the server log sheet', () => {
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     layout();
-    await click('Pause');
-    expect(status()).toContain('Paused — no new lines');
+    await click(t('log.pause.label'));
+    expect(status()).toContain(t('log.paused.status'));
     read.mockResolvedValue(reply(numbered(1, 11)));
     await tick();
     expect(lines()).toHaveLength(10);
-    expect(status()).toContain('Paused — 1 new line');
-    await click('Jump to latest');
+    expect(status()).toContain(t('log.pausedNewLines.status', { count: 1 }));
+    await click(t('log.jumpToLatest.label'));
     expect(lines()).toHaveLength(11);
-    await click('Pause');
-    await click('Resume');
-    expect(status()).toContain('● Live');
+    await click(t('log.pause.label'));
+    await click(t('log.resume.label'));
+    expect(button(t('log.pause.label'))).toBeDefined();
     // Scrolled up and back to the end, the waiting lines are drawn.
     await scrollTo(0);
     read.mockResolvedValue(reply(numbered(1, 12)));
@@ -372,7 +373,7 @@ describe('the server log sheet', () => {
     expect(lines()).toHaveLength(11);
     await scrollTo(output().scrollHeight - 100);
     expect(lines()).toHaveLength(12);
-    expect(status()).toContain('● Live');
+    expect(button(t('log.pause.label'))).toBeDefined();
   });
 
   it('starts again with a note when the file is replaced, cut, or more lines came than one read holds', async () => {
@@ -382,11 +383,11 @@ describe('the server log sheet', () => {
     read.mockResolvedValue(reply('2026-11-22T13:00:00.000Z fresh\n', false, { file: 'f2' }));
     await tick();
     expect(lines()).toEqual([expect.stringContaining('fresh')]);
-    expect(host.textContent).toContain('The log was replaced or cut; showing the new file.');
+    expect(host.textContent).toContain(t('log.replaced.note'));
     read.mockResolvedValue(reply(numbered(30, 40), true, { file: 'f2' }));
     await tick();
     expect(lines()[0]).toContain('line 30');
-    expect(host.textContent).toContain('Some lines were skipped; showing the newest.');
+    expect(host.textContent).toContain(t('log.skipped.note'));
   });
 
   it('draws a partial last line completed while paused once the view is back at its end', async () => {
@@ -398,7 +399,7 @@ describe('the server log sheet', () => {
     read.mockResolvedValue(reply(numbered(1, 10) + 'two\n'));
     await tick();
     expect(lines().at(-1)).toBe('tw');
-    expect(status()).toContain('Paused — no new lines');
+    expect(status()).toContain(t('log.paused.status'));
     await scrollTo(output().scrollHeight - 100);
     expect(lines().at(-1)).toBe('two');
   });
@@ -418,20 +419,20 @@ describe('the server log sheet', () => {
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     // The log is a dropdown of its own on the bar, named by the log shown.
-    await openMenu('Log');
-    expect([...host.querySelectorAll('[data-source]')].map((one) => one.textContent)).toEqual(['Server', 'Terminal host']);
+    await openMenu(t('log.source.label'));
+    expect([...host.querySelectorAll('[data-source]')].map((one) => one.textContent)).toEqual([t('log.sources.server.label'), t('log.sources.holder.label')]);
     read.mockResolvedValue(reply('2026-11-26T01:00:00.000Z info  Listening on 127.0.0.1:1\n', false, { file: 'h1' }));
-    await click('Terminal host');
-    expect(host.querySelector('.server-log-source')!.getAttribute('aria-label')).toBe('Log: Terminal host');
+    await click(t('log.sources.holder.label'));
+    expect(host.querySelector('.server-log-source')!.getAttribute('aria-label')).toBe(t('log.sourceShown.label', { source: t('log.sources.holder.label') }));
     await flush();
     expect(read.mock.calls.at(-1)![0]).toBe('/v1/page/server-log?lines=500&log=holder');
     expect(lines()).toEqual([expect.stringContaining('Listening on 127.0.0.1:1')]);
     // A new file of another log is no replacement: no note says the log was cut.
-    expect(host.textContent).not.toContain('replaced or cut');
+    expect(host.textContent).not.toContain(t('log.replaced.note'));
     read.mockResolvedValue({ ok: true, json: async () => ({ text: '', more: false, limited: false, missing: true, file: '', size: 0 }) });
-    await choose('Log', 'Server');
+    await choose(t('log.source.label'), t('log.sources.server.label'));
     await flush();
-    expect(status()).toContain('No log yet.');
+    expect(status()).toContain(t('log.noFile.empty'));
   });
 
   it('retries an interrupted Load earlier lines after returning', async () => {
@@ -440,7 +441,7 @@ describe('the server log sheet', () => {
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     read.mockImplementationOnce(() => new Promise<Response>(() => {}));
-    await click('Load earlier lines');
+    await click(t('log.loadEarlier.label'));
     const signal = read.mock.calls.at(-1)![1].signal as AbortSignal;
     hidden.mockReturnValue(true);
     await act(() => { document.dispatchEvent(new Event('visibilitychange')); });
@@ -452,6 +453,25 @@ describe('the server log sheet', () => {
     expect(read.mock.calls.at(-1)![0]).toBe('/v1/page/server-log?lines=501');
     expect(lines()).toEqual(['older', 'recent']);
   });
+});
+
+it('says its main states in English', async () => {
+  const read = vi.fn().mockResolvedValue(reply(numbered(1, 10), true));
+  await act(() => render(<LogViewer fetch={read} />, host));
+  await flush();
+  const time = new Date('2026-11-22T12:00:10.000Z').toLocaleTimeString();
+  expect(status()).toBe(`● Live — last line ${time}, checked 0 s ago · 10 of 10 lines match · Load earlier lines to search further`);
+  await act(() => host.querySelector<HTMLElement>('.server-log-pause')!.click());
+  expect(status()).toBe('Paused — no new lines · 10 of 10 lines match · Load earlier lines to search further');
+  read.mockResolvedValue(reply(numbered(1, 12), true));
+  await tick();
+  expect(status()).toBe('Paused — 2 new lines · 10 of 10 lines match · Load earlier lines to search further');
+  const filter = host.querySelector<HTMLInputElement>('input[type=search]')!;
+  await act(() => { filter.value = 'line 1'; filter.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(status()).toBe('Paused — 2 new lines · 2 of 10 lines match · Load earlier lines to search further');
+  read.mockRejectedValue(new Error('Failed to fetch'));
+  await tick();
+  expect(status()).toContain('Not updating — Failed to fetch; retrying');
 });
 
 describe('the server log on a phone', () => {
@@ -470,26 +490,26 @@ describe('the server log on a phone', () => {
     const read = vi.fn().mockResolvedValue(reply(text));
     await act(() => render(<LogViewer fetch={read} phone />, host));
     await flush();
-    expect([...host.querySelector('.server-log-bar')!.children].map((one) => one.getAttribute('aria-label'))).toEqual(['Filter log', 'Filters', 'Pause']);
+    expect([...host.querySelector('.server-log-bar')!.children].map((one) => one.getAttribute('aria-label'))).toEqual([t('log.filter.label'), t('common.filters.label'), t('log.pause.label')]);
     expect(host.querySelector('select, .server-log-chip, input[type=checkbox]')).toBeNull();
-    expect(button('Copy shown lines')).toBeUndefined();
+    expect(button(t('log.copyShown.label'))).toBeUndefined();
     expect(filters().querySelector('.bar-dropdown-count')).toBeNull();
     const time = new Date('2026-11-26T10:00:04.000Z').toLocaleTimeString();
-    expect(status()).toBe(`● Live · ${time} · 3 of 4 lines`);
+    expect(status()).toBe(`${t('log.phone.liveLastLine.status', { time })} · ${t('log.phone.matches.status', { shown: 3, total: 4 })}`);
     expect(host.querySelector('.server-log-status')).not.toBeNull();
     const filter = host.querySelector<HTMLInputElement>('input[type=search]')!;
     await act(() => { filter.value = 'server'; filter.dispatchEvent(new Event('input', { bubbles: true })); });
-    expect(status()).toBe(`● Live · ${time} · 2 of 4 lines`);
+    expect(status()).toBe(`${t('log.phone.liveLastLine.status', { time })} · ${t('log.phone.matches.status', { shown: 2, total: 4 })}`);
     // Pause turns into Play, which resumes.
     const pause = host.querySelector<HTMLButtonElement>('.server-log-pause')!;
     expect(pause.querySelector('.codicon-debug-pause')).not.toBeNull();
     await act(() => pause.click());
     const play = host.querySelector<HTMLButtonElement>('.server-log-pause')!;
-    expect(play.getAttribute('aria-label')).toBe('Resume');
+    expect(play.getAttribute('aria-label')).toBe(t('log.resume.label'));
     expect(play.querySelector('.codicon-play')).not.toBeNull();
-    expect(status()).toBe('Paused · 2 of 4 lines');
+    expect(status()).toBe(`${t('log.phone.paused.status')} · ${t('log.phone.matches.status', { shown: 2, total: 4 })}`);
     await act(() => play.click());
-    expect(host.querySelector('.server-log-pause')!.getAttribute('aria-label')).toBe('Pause');
+    expect(host.querySelector('.server-log-pause')!.getAttribute('aria-label')).toBe(t('log.pause.label'));
   });
 
   it('opens the filters in a sheet that applies each change at once, counts the changed ones on Filters, and resets them', async () => {
@@ -501,34 +521,34 @@ describe('the server log on a phone', () => {
     expect(sheet()).toBeNull();
     await act(() => filters().click());
     expect(sheet()!.getAttribute('aria-modal')).toBe('true');
-    expect(sheet()!.querySelector('.dialog-title')!.textContent).toBe('Log filters');
-    expect([...sheet()!.querySelectorAll('.dialog-label, legend')].map((one) => one.textContent)).toEqual(['Log', 'Show lines', 'Area']);
-    expect(foot('Reset').disabled).toBe(true);
+    expect(sheet()!.querySelector('.dialog-title')!.textContent).toBe(t('log.filters.label'));
+    expect([...sheet()!.querySelectorAll('.dialog-label, legend')].map((one) => one.textContent)).toEqual([t('log.source.label'), t('log.levels.label'), t('log.area.label')]);
+    expect(foot(t('common.reset.label')).disabled).toBe(true);
     expect(filters().getAttribute('aria-expanded')).toBe('true');
 
     // The levels count as one filter, the area as another.
-    await click('Details');
+    await click(t('log.levels.debug.label'));
     expect(lines()).toHaveLength(4);
-    await click('Warnings');
-    expect(filters().getAttribute('aria-label')).toBe('Filters, 1 changed');
+    await click(t('log.levels.warn.label'));
+    expect(filters().getAttribute('aria-label')).toBe(t('common.filtersChanged.label', { count: 1 }));
     await pick(sheet()!.querySelector<HTMLSelectElement>('#server-log-sheet-area')!, 'server');
     expect(lines()).toEqual([expect.stringContaining('boom'), expect.stringContaining('listening')]);
-    expect(filters().getAttribute('aria-label')).toBe('Filters, 2 changed');
+    expect(filters().getAttribute('aria-label')).toBe(t('common.filtersChanged.label', { count: 2 }));
     expect(filters().querySelector('.bar-dropdown-count')!.textContent).toBe('2');
 
     // Wrap is a choice row; Copy shown lines says it copied in the toast.
     const wrap = sheet()!.querySelector<HTMLLabelElement>('.dialog-card > label.dialog-choice')!;
-    expect(wrap.textContent).toBe('Wrap long lines');
+    expect(wrap.textContent).toBe(t('log.wrap.label'));
     await act(() => wrap.querySelector('input')!.click());
     expect(output().classList.contains('wrap')).toBe(true);
-    await click('Copy shown lines');
+    await click(t('log.copyShown.label'));
     await flush();
     expect(writeText).toHaveBeenCalledWith('2026-11-26T10:00:03.000Z error server: unexpected error: boom\n2026-11-26T10:00:04.000Z info  server: listening\n');
-    expect(cards.current()?.text).toBe('Copied.');
+    expect(cards.current()?.text).toBe(t('common.copied.status'));
 
     // Reset restores the log, the levels and the area, and leaves Wrap.
-    await act(() => foot('Reset').click());
-    expect(filters().getAttribute('aria-label')).toBe('Filters');
+    await act(() => foot(t('common.reset.label')).click());
+    expect(filters().getAttribute('aria-label')).toBe(t('common.filters.label'));
     expect(lines()).toHaveLength(3);
     expect(output().classList.contains('wrap')).toBe(true);
 
@@ -537,8 +557,8 @@ describe('the server log on a phone', () => {
     await pick(sheet()!.querySelector<HTMLSelectElement>('#server-log-sheet-source')!, 'holder');
     await flush();
     expect(read).toHaveBeenLastCalledWith('/v1/page/server-log?lines=500&log=holder', expect.anything());
-    expect(filters().getAttribute('aria-label')).toBe('Filters, 1 changed');
-    await act(() => foot('Done').click());
+    expect(filters().getAttribute('aria-label')).toBe(t('common.filtersChanged.label', { count: 1 }));
+    await act(() => foot(t('common.done.label')).click());
     expect(sheet()).toBeNull();
     expect(filters().getAttribute('aria-expanded')).toBe('false');
     await act(() => filters().click());
@@ -560,7 +580,7 @@ describe('the server log on a phone', () => {
     expect(sheetHost.querySelector('.dialog.server-log-sheet')).not.toBeNull();
     expect(host.querySelector('.dialog')).toBeNull();
     expect(sync).toHaveBeenCalledTimes(1);
-    await act(() => foot('Done').click());
+    await act(() => foot(t('common.done.label')).click());
     expect(sheetHost.querySelector('.dialog')).toBeNull();
     expect(sync).toHaveBeenCalledTimes(2);
   });
@@ -582,7 +602,7 @@ describe('the server log on a phone', () => {
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     // One row: the log, the filter, Filters, Pause and Log options, each menu button a bar dropdown but Log options' ⋯; no sheet.
-    expect([...host.querySelector('.server-log-bar')!.querySelectorAll(':scope > *, :scope > .server-log-anchor > button')].map((one) => one.getAttribute('aria-label')).filter((one) => one !== null)).toEqual(['Log: Server', 'Filter log', 'Filters', 'Pause', 'Log options']);
+    expect([...host.querySelector('.server-log-bar')!.querySelectorAll(':scope > *, :scope > .server-log-anchor > button')].map((one) => one.getAttribute('aria-label')).filter((one) => one !== null)).toEqual([t('log.sourceShown.label', { source: t('log.sources.server.label') }), t('log.filter.label'), t('common.filters.label'), t('log.pause.label'), t('log.options.label')]);
     expect(host.querySelector('select, .server-log-chip, input[type=checkbox]')).toBeNull();
     await act(() => filters().click());
     expect(sheet()).toBeNull();

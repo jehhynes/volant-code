@@ -158,7 +158,7 @@ Every piece of state has one authoritative owner; projections, caches, and Histo
 
 ## UI text
 
-The text of the converted parts of the UI is in `packages/shared/src/language/en/`, one JSON file per feature. The rest is still in code. A key is `<file>.<path>.<kind>`, and a plural form adds i18next's suffix (`_one`, `_other`):
+The text of the converted parts of the UI is in `packages/shared/src/language/en/`, one JSON file per feature, with each text on one line under its whole key. The rest is still in code. A key is `<file>.<path>.<kind>`, and a plural form adds i18next's suffix (`_one`, `_other`):
 
 | Kind | What the text is |
 |---|---|
@@ -172,8 +172,9 @@ The text of the converted parts of the UI is in `packages/shared/src/language/en
 | `note` | Something the operator should know, with nothing to fix |
 | `error` | What failed, and why |
 
-- After you change a text, run `npm run texts:sync`, which writes `messages.ts`: the texts, and each key's values as types. `npm run texts:list -- --kind error` prints each text with the code around its uses. The code writes a key whole, in single quotes, so that this list finds it.
+- After you add, remove or rename a key, or change the values a text takes, run `npm run texts:sync`, which writes each key's values as types to `messages.ts`. `npm run texts:list -- --kind error` prints each text with the code around its uses. The code writes a key whole, in single quotes, so that this list finds it.
 - Logs, prompts, and text that agents read stay in code, in English.
+- The page reads its text, dates and numbers from [pageTexts.ts](../packages/web/src/language/pageTexts.ts), whose language is set once, before the page first draws. That is the one exception to design rule 11; the reason is in the file.
 - The server does not translate. It sends a refusal's message (`{ key, values }`) beside its English text ([refusal.ts](../packages/server/src/routes/refusal.ts)), since pages in several languages, and of older builds, read the same server.
 
 ## Theme variables

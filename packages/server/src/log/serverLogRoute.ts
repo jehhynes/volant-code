@@ -10,7 +10,7 @@ export function serverLogRoute(read: (lines: number, name: LogName) => Promise<L
   return handleRoute(SERVER_LOG, async ({ lines, name }) =>
     read(lines, name).then(
       (tail): RouteReply<LogTail> => ({ status: 200, body: tail, noStore: true }),
-      () => ({ status: 500, body: refusal('refusals.serverLogRead.error') }),
+      () => ({ status: 500, body: refusal('log.unreadable.error') }),
     ),
   );
 }

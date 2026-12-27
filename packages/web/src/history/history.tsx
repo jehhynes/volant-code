@@ -578,7 +578,7 @@ function FilterBox({ ui }: { ui: HistoryUi }) {
 function Toolbar({ ui, categories, phone }: { ui: HistoryUi; categories: readonly HistoryCategory[]; phone: boolean }) {
   const actions = HistoryActionsContext.use();
   const hidden = ui.hidden.length;
-  const filters = { ...filtersLook('filters-button', hidden, 'hidden'), action: 'history-chips', title: hidden === 0 ? 'Choose the types of entry to show' : `${hidden} ${hidden === 1 ? 'type' : 'types'} of entry hidden` };
+  const filters = { ...filtersLook('filters-button', hidden, { label: 'Filters', name: hidden === 0 ? 'Filters' : `Filters, ${hidden} hidden` }), action: 'history-chips', title: hidden === 0 ? 'Choose the types of entry to show' : `${hidden} ${hidden === 1 ? 'type' : 'types'} of entry hidden` };
 
   return (
     <div class="hist-toolbar">

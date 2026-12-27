@@ -1,5 +1,5 @@
 // The UI's text (docs/architecture.md § UI text): packages/shared/src/language/en holds it, one JSON file per feature, and messages.ts beside it
-// is generated from those files, with each key's values as types.
+// is generated from those files: each key's values as types, so a new wording alone does not change it.
 //
 //   npm run texts:sync              writes messages.ts
 //   npm run texts:list [-- --kind error]   prints each key with its text and the code around each use, for whoever rewrites or translates it
@@ -25,20 +25,24 @@ const CONTRACTION = /\b[a-z]+(?:n['’]t|['’](?:re|ve|ll|d|m))\b|\b(?:it|that|
 const baseOf = (key) => key.replace(PLURAL, '');
 const kindOf = (key) => baseOf(key).split('.').at(-1);
 
-/** Each key with its text, in file and key order: `<file>.<path>`, a plural form's with its suffix. */
+/** Each key with its text, in file and key order; a plural form's with its suffix. */
 export function readTexts(root) {
   const folder = join(root, FOLDER, 'en');
   const texts = new Map();
 
   if (!existsSync(folder)) return texts;
 
-  const add = (path, value) => {
-    if (typeof value === 'string') texts.set(path, value);
-    else if (typeof value === 'object' && value !== null && !Array.isArray(value)) for (const [key, inner] of Object.entries(value)) add(`${path}.${key}`, inner);
-    else throw new Error(`${FOLDER}/en: ${path} is not a text or an object of texts.`);
-  };
+  for (const file of readdirSync(folder).filter((name) => name.endsWith('.json')).sort()) {
+    const source = readFileSync(join(folder, file), 'utf8');
+    const entries = Object.entries(JSON.parse(source));
+    const wrong = entries.find(([key, text]) => typeof text !== 'string' || !key.startsWith(`${file.slice(0, -'.json'.length)}.`));
 
-  for (const file of readdirSync(folder).filter((name) => name.endsWith('.json')).sort()) add(file.slice(0, -'.json'.length), JSON.parse(readFileSync(join(folder, file), 'utf8')));
+    if (wrong !== undefined) throw new Error(`${FOLDER}/en/${file}: ${wrong[0]} is not a text whose key starts with the file's name.`);
+    // JSON keeps the last of two equal keys without a word, as a merge can leave them.
+    if (entries.length !== [...source.matchAll(/^\s*"[\w.]+":/gm)].length) throw new Error(`${FOLDER}/en/${file}: write each key once, on a line of its own.`);
+    for (const [key, text] of entries) texts.set(key, text);
+  }
+
   return texts;
 }
 
@@ -57,22 +61,22 @@ function valuesByKey(texts) {
   return keys;
 }
 
-/** What messages.ts holds for `texts`. */
+/** What messages.ts holds for `texts`: each key's values as types, and the files put together. */
 export function messagesFile(texts) {
   const type = (names) => (names.size === 0 ? 'null' : `{ ${[...names].sort().map((name) => `${name}: ${name === 'count' ? 'number' : 'string | number'}`).join('; ')} }`);
+  const files = [...new Set([...texts.keys()].map((key) => key.split('.')[0]))];
 
   return [
     '// Written by `npm run texts:sync` from en/*.json. Change the text there.',
+    ...files.map((file) => `import ${file} from './en/${file}.json' with { type: 'json' };`),
     '',
     '/** The values each message takes, by its key; null for none. */',
     'export interface Messages {',
-    ...[...valuesByKey(texts)].map(([key, names]) => `  ${JSON.stringify(key)}: ${type(names)};`),
+    ...[...valuesByKey(texts)].map(([key, names]) => `  '${key}': ${type(names)};`),
     '}',
     '',
-    '/** The English text by key, a plural form\'s with its suffix. */',
-    'export const ENGLISH_MESSAGES: Readonly<Record<string, string>> = {',
-    ...[...texts].map(([key, text]) => `  ${JSON.stringify(key)}: ${JSON.stringify(text)},`),
-    '};',
+    "/** The English text by key, a plural form's with its suffix. */",
+    `export const ENGLISH_MESSAGES: Readonly<Record<string, string>> = { ${files.map((file) => `...${file}`).join(', ')} };`,
     '',
   ].join('\n');
 }
