@@ -21,6 +21,7 @@ import { claude } from '@volant/claude';
 import { codex } from '@volant/codex';
 import { antigravity } from '@volant/antigravity';
 import { githubCodeHost, githubPlugin } from '@volant/github';
+import type { BuildSource } from '@volant/domain/contract/plugin';
 import type { SourcePlugin } from '@volant/domain/contract/source';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { AutostartCli, Contributions } from '@volant/server';
@@ -34,10 +35,13 @@ import { gitProblem, NPM_REGISTRY, databaseVersion, FIRST_VERSION, SCHEMA_VERSIO
 declare const __VOLANT_VERSION__: string | undefined;
 /** The build of the plugins included with this bundle (apps/server/carried.cjs); absent from the plain tsc build, which includes none. */
 declare const __VOLANT_INCLUDED__: string | undefined;
+/** Where a build from source comes from (tools/source.mjs); null in the npm package's bundle. */
+declare const __VOLANT_SOURCE__: BuildSource | null | undefined;
 
 /** The esbuild builds (apps/server/carried.cjs) define the version, 0.0.0 for one from source; the plain tsc build used by spawn tests does not. */
 const VERSION = typeof __VOLANT_VERSION__ === 'string' ? __VOLANT_VERSION__ : '0.0.0-dev';
 const INCLUDED = typeof __VOLANT_INCLUDED__ === 'string' ? __VOLANT_INCLUDED__ : null;
+const SOURCE = typeof __VOLANT_SOURCE__ === 'object' ? __VOLANT_SOURCE__ : null;
 
 const BUILT_IN_PLUGINS: readonly SourcePlugin[] = [githubPlugin];
 
@@ -977,7 +981,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const configDir = loaded.dir;
-  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ contributions: CONTRIBUTIONS, home, configDir, log, includedFolder: included, sourcePlugins: BUILT_IN_PLUGINS, ...(/^0\.0\.0/.test(VERSION) ? {} : { release: { version: VERSION, registry: process.env['VOLANT_NPM_REGISTRY'] || NPM_REGISTRY, tar: systemTar() } }), codeHosts: (sources) => [githubCodeHost(sources)], ...(idleRelease === null ? {} : { idleReleaseMs: Number(idleRelease) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle), gitScript: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
+  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ contributions: CONTRIBUTIONS, home, configDir, log, build, source: SOURCE, includedFolder: included, sourcePlugins: BUILT_IN_PLUGINS, ...(/^0\.0\.0/.test(VERSION) ? {} : { release: { version: VERSION, registry: process.env['VOLANT_NPM_REGISTRY'] || NPM_REGISTRY, tar: systemTar() } }), codeHosts: (sources) => [githubCodeHost(sources)], ...(idleRelease === null ? {} : { idleReleaseMs: Number(idleRelease) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle), gitScript: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
 
   if ('existing' in result) {
     log(`server: a second start found the server already running on port ${result.existing.port}; it exited`, 'debug');

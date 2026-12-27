@@ -175,7 +175,7 @@ function copyIncluded(outdir, version, root = ROOT) {
  * The esbuild configs of the server bundle and the terminal holder, written under `outdir`. Every config builds from
  * apps/server, so the server bundle is the same file, and the same build, wherever it is written.
  */
-function carriedConfigs(outdir, version, included) {
+function carriedConfigs(outdir, version, included, source) {
   const out = path.resolve(outdir);
   // jsonc-parser's main, a UMD build, requires its parts at run time, which a bundle cannot follow; its ESM build is bundled instead.
   const common = { absWorkingDir: __dirname, bundle: true, format: 'cjs', platform: 'node', target: 'node22', logLevel: 'info', alias: { 'jsonc-parser': 'jsonc-parser/lib/esm/main.js' } };
@@ -185,7 +185,7 @@ function carriedConfigs(outdir, version, included) {
   const release = after('release', () => writeRelease(out));
 
   return [
-    { ...common, entryPoints: { server: 'src/main.ts' }, define: { __VOLANT_VERSION__: JSON.stringify(version), __VOLANT_INCLUDED__: JSON.stringify(included) }, outdir: out, sourcemap: true, plugins: [release] },
+    { ...common, entryPoints: { server: 'src/main.ts' }, define: { __VOLANT_VERSION__: JSON.stringify(version), __VOLANT_INCLUDED__: JSON.stringify(included), __VOLANT_SOURCE__: JSON.stringify(source) }, outdir: out, sourcemap: true, plugins: [release] },
     // The terminal holder runs on the operator's Node.js because node-pty is a native module.
     // node-pty stays outside the bundle: it loads its binaries, a worker script and a console-list agent from its own folder.
     // After each build, watch mode included, the folder gets node-pty and a new manifest, so it can be installed.
@@ -194,13 +194,13 @@ function carriedConfigs(outdir, version, included) {
 }
 
 /**
- * Writes the carried builds and their release manifest into `outdir`, in the layout installRelease reads (packages/server/src/install/release.ts). With `watch`, keeps rebuilding the
- * server and holder builds until the process ends.
+ * Writes the carried builds and their release manifest into `outdir`, in the layout installRelease reads (packages/server/src/install/release.ts). The server bundle names `source`, the
+ * checkout and commit of a build from source (tools/source.mjs). With `watch`, keeps rebuilding the server and holder builds until the process ends.
  */
-async function buildCarried(outdir, { version, watch = false }) {
+async function buildCarried(outdir, { version, source = null, watch = false }) {
   copyWebAssets(outdir);
 
-  const configs = carriedConfigs(outdir, version, copyIncluded(outdir, version));
+  const configs = carriedConfigs(outdir, version, copyIncluded(outdir, version), source);
 
   if (watch) {
     for (const config of configs) {

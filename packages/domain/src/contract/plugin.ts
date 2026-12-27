@@ -85,6 +85,17 @@ export interface PluginPorts {
   usage: { holder(): number | null; sessions(): { bytes: number; count: number } };
   /** The value the operator gave the manifest's `secret` field `key` in this environment, read at each use since it may change; null for none. */
   secret(key: string): string | null;
+  /**
+   * This server: the folder whose `.volant` it is installed in, where a build from source comes from (null for one from npm), its build and that of
+   * the installed server.js, which it restarts onto once quiet (null while none is installed).
+   */
+  server: { home: string; source: BuildSource | null; build: string; installedBuild(): string | null };
+}
+
+/** The main checkout a build from source was made in, or whose worktree it was, and its commit: null for one with uncommitted changes. */
+export interface BuildSource {
+  checkout: string;
+  commit: string | null;
 }
 
 /** The server module's default export. */

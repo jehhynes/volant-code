@@ -12,11 +12,12 @@ import { spawnExec } from '@volant/core/exec';
 import { Store } from './db/store.js';
 import { deviceName } from '@volant/shared/routes/deviceRoutes';
 import { isProfileFolder } from '@volant/core/folders/hookFolders';
-import { artifactsDir, volantFolderOf } from '@volant/core/folders/paths';
+import { artifactsDir, serverBundlePath, volantFolderOf } from '@volant/core/folders/paths';
 import { harnessValues, sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { Session } from '@volant/domain/model';
 import type { CodeHost } from '@volant/domain/contract/codeHost';
 import type { Exec } from '@volant/domain/contract/harness';
+import type { BuildSource } from '@volant/domain/contract/plugin';
 import type { FlowEvent, FlowResult } from './flow/flow.js';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { ReportTool } from '@volant/domain/reports/reports';
@@ -110,6 +111,7 @@ import type { RouteHandler } from './routes/routeHandler.js';
 import { consoleRoute, PageConsole } from './sessions/console.js';
 import { HeldSessions } from './sessions/heldSessions.js';
 import { heldRoutes } from './sessions/heldRoutes.js';
+import { installedBuild } from './lifecycle/restart.js';
 import { updateRoutes } from './updates/updateRoutes.js';
 import { Updates } from './updates/updates.js';
 import { HolderLink } from './sessions/holder.js';
@@ -495,6 +497,9 @@ export interface AppOptions {
   linkPost?: LinkPost;
   /** The version this server was released as, the npm registry that has later ones and the tar that unpacks them; none for a build from source, which never checks. */
   release?: { version: string; registry: string; tar: string };
+  /** This server's build (`buildOf`) and, for one from source, its checkout and commit. */
+  build?: string;
+  source?: BuildSource | null;
 }
 
 /**
@@ -933,7 +938,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       return { bytes: live.reduce((sum, one) => sum + one.memoryBytes!, 0), count: new Set(live.map((one) => one.session)).size };
     },
   };
-  const pluginHost = new PluginHost({ log, workItems: (projects) => pluginWorkItems(views().snapshot, projects), events: pageEvents, usage, secret: secrets.get });
+  const pluginHost = new PluginHost({ log, workItems: (projects) => pluginWorkItems(views().snapshot, projects), events: pageEvents, usage, secret: secrets.get, server: { home: options.home, source: options.source ?? null, build: options.build ?? 'unknown', installedBuild: installedBuild(serverBundlePath(options.home)) } });
   // Settings › Plugins' Save and Reload answer once the plugins the file names are imported and running.
   // settings.json's `plugins` as the file holds it, so an entry the parser leaves out for a typo is not taken for a removal.
   const pluginsNamed = (): unknown => {

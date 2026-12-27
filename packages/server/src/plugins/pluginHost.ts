@@ -19,7 +19,11 @@ export interface PluginHostDeps {
   usage?: PluginPorts['usage'];
   /** The secret kept for plugin `id`'s field `key`; null for none. */
   secret?(id: string, key: string): string | null;
+  server?: PluginPorts['server'];
 }
+
+/** The server of a host given none, as in tests. */
+const NO_SERVER: PluginPorts['server'] = { home: '', source: null, build: 'unknown', installedBuild: () => null };
 
 interface Running {
   readonly plugin: LoadedPlugin;
@@ -183,7 +187,7 @@ export class PluginHost implements HelloPart {
     const usage = this.deps.usage ?? { holder: () => null, sessions: () => ({ bytes: 0, count: 0 }) };
 
     try {
-      const made = plugin.module!.create!(plugin.settings!, { log: { info: log('info'), warn: log('warn'), error: log('error') }, pages, usage, secret: (key) => this.deps.secret?.(id, key) ?? null }) as PluginInstance | null;
+      const made = plugin.module!.create!(plugin.settings!, { log: { info: log('info'), warn: log('warn'), error: log('error') }, pages, usage, secret: (key) => this.deps.secret?.(id, key) ?? null, server: this.deps.server ?? NO_SERVER }) as PluginInstance | null;
 
       instance = typeof made === 'object' && made !== null ? made : {};
     } catch (thrown) {

@@ -46,6 +46,14 @@ it("reads a plugin its own secret as it is at each use", async () => {
   expect(await made.call('week-log', 'read', null, PAGE)).toEqual({ value: ['second', null] });
 });
 
+it('gives a plugin its server: the home it serves, the build it runs and the one installed, and where a build from source comes from', async () => {
+  const server = { home: '/home/alex', source: { checkout: '/home/alex/volant-code', commit: 'c1' }, build: 'b1', installedBuild: () => 'b2' };
+  const made = new PluginHost({ log: () => {}, workItems: () => [], server });
+
+  await made.sync(pluginSet([loaded({ create: (_settings, ports) => ({ routes: { server: async () => ({ ...ports.server, installed: ports.server.installedBuild() }) } }) })]));
+  expect(await made.call('week-log', 'server', null, PAGE)).toEqual({ value: { home: '/home/alex', source: server.source, build: 'b1', installed: 'b2' } });
+});
+
 describe('PluginHost', () => {
   it("runs a declared route with the page's projects' work items, filtered by group and time", async () => {
     const { made, asked } = host();

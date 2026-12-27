@@ -7,6 +7,7 @@ import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadWorkspaces } from './check-plan.mjs';
+import { readSource } from './source.mjs';
 
 /**
  * Runs `start(workspace)` (resolving to an exit code) for each of `workspaces` (`{ name, deps }`, in dependency
@@ -47,9 +48,9 @@ export async function buildInOrder(workspaces, start, { limit = availableParalle
 }
 
 /** `npm run build` in `dir` under `root`, its output printed whole when it ends; resolves to its exit code. */
-function npmBuild(root, { name, dir }, started) {
+function npmBuild(root, { name, dir }, started, env) {
   return new Promise((resolve) => {
-    const child = spawn('npm', ['run', 'build'], { cwd: join(root, dir), shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn('npm', ['run', 'build'], { cwd: join(root, dir), env, shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
     const chunks = [];
 
     child.stdout.on('data', (chunk) => chunks.push(chunk));
@@ -79,7 +80,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 
   const chosen = workspaces.filter((w) => w.scripts.build && (asked.length === 0 || asked.includes(w.name)));
   const started = Date.now();
-  const failed = await buildInOrder(chosen, (w) => npmBuild(root, w, started));
+  // Read before the first build, for apps/server's build, which reads it again at its end.
+  const env = asked.length === 0 ? { ...process.env, VOLANT_SOURCE: JSON.stringify(readSource(root)) } : process.env;
+  const failed = await buildInOrder(chosen, (w) => npmBuild(root, w, started, env));
 
   if (failed.length > 0) {
     console.error(`\nbuild: ${failed.join(', ')} failed or did not start`);
