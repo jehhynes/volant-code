@@ -89,7 +89,8 @@ export async function pack(root, out, version) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(release, { recursive: true });
   writeFileSync(join(release, 'package.json'), '{ "type": "commonjs" }\n');
-  await buildCarried(release, { version });
+  // The package cannot know when npm publishes it, which the release workflow does after its checks.
+  await buildCarried(release, { version, released: Date.now() });
   rmSync(join(release, 'server.js.map'));
 
   const problem = releaseProblem(Object.values(JSON.parse(readFileSync(join(release, 'release.json'), 'utf8')).parts).flatMap((part) => Object.keys(part)));

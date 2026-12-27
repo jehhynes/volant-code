@@ -347,7 +347,7 @@ describe('createServerApp', () => {
     const frames: string[] = [];
 
     app.conversation!(app.page!.opened(), (frame) => frames.push(frame));
-    expect(JSON.parse(/^data: (.*)$/m.exec(frames[0]!)![1]!)).toMatchObject({ type: 'hello', host: 'desk' });
+    expect(JSON.parse(/^data: (.*)$/m.exec(frames[0]!)![1]!)).toMatchObject({ type: 'hello', host: 'desk', build: 'Built from source, commit unknown (build unknown)' });
   });
 
   it("sends a page's views the web settings in its hello, and again as settings to an open stream when they change", async () => {

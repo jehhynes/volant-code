@@ -108,6 +108,8 @@ export interface PluginPorts {
 export interface BuildSource {
   checkout: string;
   commit: string | null;
+  /** When `commit` was committed, in milliseconds; means nothing without one. */
+  committedAt?: number;
 }
 
 /** The server module's default export. */

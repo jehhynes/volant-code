@@ -84,7 +84,7 @@ export function EnvironmentBlock({ machine, build, environment, error, choose }:
           </ValueRow>
         </>
       )}
-      {build === null ? null : <ValueRow id="settings-environment-build" label="Build" help="The build of Volant Code this environment's server runs." value={build} mono />}
+      {build === null ? null : <ValueRow id="settings-environment-build" label="Build" help="The build of Volant Code this environment's server runs." value={build} />}
       {environment === undefined ? null : <ValueRow id="settings-environment-os" label="Operating system" help="The system and processor this environment's server runs on." value={environment.os} />}
     </>
   );

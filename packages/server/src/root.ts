@@ -112,6 +112,7 @@ import { consoleRoute, PageConsole } from './sessions/console.js';
 import { HeldSessions } from './sessions/heldSessions.js';
 import { heldRoutes } from './sessions/heldRoutes.js';
 import { installedBuild } from './lifecycle/restart.js';
+import { buildShown } from './updates/buildShown.js';
 import { updateRoutes } from './updates/updateRoutes.js';
 import { Updates } from './updates/updates.js';
 import { HolderLink } from './sessions/holder.js';
@@ -495,8 +496,8 @@ export interface AppOptions {
   launch?: Launcher;
   /** How this server posts to another environment's link routes; tests replace it. */
   linkPost?: LinkPost;
-  /** The version this server was released as, the npm registry that has later ones and the tar that unpacks them; none for a build from source, which never checks. */
-  release?: { version: string; registry: string; tar: string };
+  /** The version this server was released as, when it was packed, the npm registry that has later ones and the tar that unpacks them; none for a build from source, which never checks. */
+  release?: { version: string; released: number | null; registry: string; tar: string };
   /** This server's build (`buildOf`) and, for one from source, its checkout and commit. */
   build?: string;
   source?: BuildSource | null;
@@ -991,7 +992,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // Each page hears of the plugins once they are made again, so a plugin added, removed or fixed shows without a reload.
   config.onReload(() => void pluginHost.sync(plugins.current).then(() => pageEvents.pages().forEach((key) => pageEvents.notify(key, PLUGINS, { plugins: pluginSlots(plugins.current, pluginHost) }))));
   // The short host name names the page's own environment on a loopback address, as in the load meter.
-  pageEvents.register({ hello: () => ({ plugins: pluginSlots(plugins.current, pluginHost), host: shortName(hostname()) }) });
+  const build = buildShown({ release: options.release ?? null, source: options.source ?? null, build: options.build ?? 'unknown' });
+
+  pageEvents.register({ hello: () => ({ plugins: pluginSlots(plugins.current, pluginHost), host: shortName(hostname()), ...build }) });
   pageEvents.register(pluginHost);
   const setupOffer = new SetupOffer(store.pageState, pageEvents, config.current(), newInstall);
 

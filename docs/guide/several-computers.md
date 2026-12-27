@@ -63,6 +63,10 @@ If another project on `laptop` already uses the name of a source, playbook, sche
 
 If a computer was off during the change, that computer keeps the old setting. When the computer is back on, the bell shows a notice if the computers have different managing computers set. Open the project's **General** page and select **Set on every environment**, then **Change**.
 
+## See which build each computer runs
+
+Open **More actions** (⋯) above the list and choose **Environments…**. Each connected computer shows its version and when that version was built, such as `1.2.0 (Sun, Dec 20, 8:45 AM)`. One [built from source](build-from-source.md) shows its commit and the commit's time instead. If the build had uncommitted changes, the commit is unknown and the build's own ID shows. Times are in the time zone of the device you are looking at.
+
 ## Choose where work runs
 
 **Start** uses the computer that last worked on the ticket, if it can take it again, and otherwise the manager. If that is not the computer whose row you see, the button names it, as in **Start in laptop**.

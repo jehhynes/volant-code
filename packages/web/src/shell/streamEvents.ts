@@ -1,5 +1,6 @@
 // The page's stream: each event it sends, applied to the page's slices in the order the page needs, then
 // announced as the `event` moment, once every slice it changes is written and a `hello`'s work item has its kept tabs and its route's tab back.
+import { buildText } from '../connection/buildText.js';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@volant/shared/routes/pageEvents';
 import type { NeedsItem, PairedEnvironment } from '@volant/shared/routes/pageEvents';
@@ -149,7 +150,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     const link = own.link;
     const keyBefore = link.key();
 
-    if (data.type === 'hello') link.hello(data.key, data.environment, data.icon, data.plugins);
+    if (data.type === 'hello') link.hello(data.key, data.environment, data.icon, data.plugins, data.build === undefined ? undefined : buildText(data.build, data.buildAt));
     if (data.type === 'plugins') link.pluginsChanged(data.plugins);
     if (environment.own && (data.type === 'hello' || data.type === 'plugins')) owners.plugins.sync(data.plugins);
     if (data.type === 'hello') owners.plugins.hello(environment, { key: data.key ?? null, host: data.host ?? null });

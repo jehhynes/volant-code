@@ -26,6 +26,8 @@ interface PageConnection {
   readonly icon: EnvironmentIcon;
   /** The plugins its last `hello` listed; none before one. */
   readonly plugins: readonly PluginSlots[];
+  /** The build its last `hello` named; null before one, and from an older server. */
+  readonly build: string | null;
 }
 
 export interface ConnectionSliceDeps extends Omit<ConnectionDeps, 'changed' | 'environment' | 'open' | 'event'> {
@@ -73,7 +75,7 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
     let last: PageConnection | undefined;
     const own = (): PageConnection => (last = slice.get().get(environment.address) ?? last)!;
 
-    slice.set(new Map(slice.get()).set(environment.address, { view: viewOf(connection), connected: false, key: null, id: environment.id, capabilities: [], icon: connection.icon, plugins: [] }));
+    slice.set(new Map(slice.get()).set(environment.address, { view: viewOf(connection), connected: false, key: null, id: environment.id, capabilities: [], icon: connection.icon, plugins: [], build: null }));
 
     // Brought back to the front, online again or out of the back-forward cache, the page checks its stream at once rather than wait for the
     // watchdog: in a task of its own, so the commands the page's other listeners send for the same event go first, with the page key of the
@@ -111,6 +113,8 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
       icon: (): EnvironmentIcon => own().icon,
       /** The plugins the environment loaded, as its last `hello` listed them. */
       plugins: (): readonly PluginSlots[] => own().plugins,
+      /** The build the environment's server runs, in words, as its last `hello` named it; null before one, and from an older server. */
+      build: (): string | null => own().build,
       /** Whether the page is the environment's own page on its computer, which may pair devices and open VS Code: as its server last said, else by the page's address. */
       local: (): boolean => own().view.local ?? environment.local,
       /** Runs `listener` after each change of this connection, its page key or whether commands can go. */
@@ -121,10 +125,10 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
 
       // ---- Operations ----
       /** The stream's `hello` came: its page key, the environment's ID and its icon, when it names them, and commands can go. */
-      hello: (key: string | undefined, id?: string, icon?: string, plugins?: readonly PluginSlots[]): void => {
+      hello: (key: string | undefined, id?: string, icon?: string, plugins?: readonly PluginSlots[], build?: string): void => {
         // A later ping keeps the icon `hello` gave.
         connection.icon = icon === undefined ? connection.icon : environmentIcon(icon);
-        update((before) => ({ ...before, key: key === undefined || key === before.key?.value ? before.key : { environment, value: key }, id: id ?? before.id, icon: connection.icon, connected: true, plugins: plugins ?? before.plugins }));
+        update((before) => ({ ...before, key: key === undefined || key === before.key?.value ? before.key : { environment, value: key }, id: id ?? before.id, icon: connection.icon, connected: true, plugins: plugins ?? before.plugins, build: build ?? null }));
       },
       /** Shows the icon this page just chose for the environment, before its next ping or `hello` names it. */
       iconChosen: (icon: EnvironmentIcon): void => {

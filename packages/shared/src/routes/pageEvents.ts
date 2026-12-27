@@ -89,6 +89,10 @@ export interface Hello {
   icon?: string;
   /** The machine's short host name, such as `laptop`, which names this computer in the load meter; absent from an older server. */
   host?: string;
+  /** The build the server runs, in words: a release's version, or where a build from source comes from; absent from an older server. */
+  build?: string;
+  /** When that version was packed or that commit made, in milliseconds; absent when the server does not know. */
+  buildAt?: number;
   groups?: PageGroup[];
   header?: PageHeader;
   /** The projects the environment runs, which the selector's menu lists; absent from an older server. */
@@ -125,6 +129,8 @@ export const HELLO: StreamEvent<'hello', Hello> = {
     environment: absentOr(stringSchema),
     icon: absentOr(stringSchema),
     host: absentOr(stringSchema),
+    build: absentOr(stringSchema),
+    buildAt: absentOr(numberSchema),
     groups: absentOr(arrayOf(pageGroupSchema)),
     header: absentOr(pageHeaderSchema),
     projects: absentOr(arrayOf(projectEntrySchema)),

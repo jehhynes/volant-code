@@ -20,6 +20,7 @@ interface FakeLink {
   view: () => ConnectionView;
   state: () => ConnectionView['state'];
   id: () => string | null;
+  build: () => string | null;
   capabilities: () => readonly string[];
   retryNow: ReturnType<typeof vi.fn<() => void>>;
   shown: ConnectionView;
@@ -33,6 +34,7 @@ const fakeLink = (environment: Environment, patch: Partial<ConnectionView> = {})
     view: () => link.shown,
     state: () => link.shown.state,
     id: () => environment.id,
+    build: () => (environment.own ? '1.2.0' : 'Built from source, commit 38f952d2c'),
     capabilities: () => link.caps,
     retryNow: vi.fn<() => void>(),
   };
@@ -152,8 +154,26 @@ describe('the Environments dialog', () => {
     await dialog.add();
     render(<EnvironmentsDialogView dialog={dialog} environments={environmentsOf(TAILNET_OWN)} />, host);
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('That code is wrong or has expired.');
-    expect(host.querySelector(`[data-environment="${TAILNET_OWN.address}"]`)?.textContent).toContain('(this page)Connected');
+    expect(host.querySelector(`[data-environment="${TAILNET_OWN.address}"]`)?.textContent).toContain('(this page)Connected · 1.2.0');
     expect(host.querySelector('[data-action="environment-remove"]')).toBeNull();
+    render(null, host);
+    host.remove();
+  });
+
+  it('names the build of each connected environment, and none for one not connected or an older server', () => {
+    const { dialog } = build({ status: 200, body: {} });
+    const environments = environmentsOf(TAILNET_OWN);
+    const host = document.body.appendChild(document.createElement('div'));
+    const states = () => [...host.querySelectorAll('.environment-state')].map((one) => one.textContent);
+
+    environments.add(otherEnvironment('https://laptop.example.ts.net', 'id-1'));
+    render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host);
+    expect(states()).toEqual(['Connected · 1.2.0', 'Connected · Built from source, commit 38f952d2c']);
+
+    environments.clients[0]!.link.build = () => null;
+    environments.clients[1]!.link.shown = view({ state: 'offline' });
+    render(<EnvironmentsDialogView dialog={dialog} environments={environments} />, host);
+    expect(states()).toEqual(['Connected', 'Not reachable: check that the computer is on and Volant Code runs there.']);
     render(null, host);
     host.remove();
   });

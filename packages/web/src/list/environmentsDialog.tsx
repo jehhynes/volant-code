@@ -56,11 +56,11 @@ const EMPTY: EnvironmentsForm = { address: '', code: '', busy: false, error: nul
 /** Why a QR code read is not taken. */
 export const NOT_PAIRING = 'This QR code is not a pairing code from Volant Code. Scan the one in Pair a device.';
 
-/** What an environment's connection says to the operator, with what fixes it; `listed` for one the page's own environment lists, which is not removed here. */
-export function environmentState(view: ConnectionView, listed = false): string {
+/** What an environment's connection says to the operator, with the build a connected one runs or what fixes one not connected; `listed` for one the page's own environment lists, which is not removed here. */
+export function environmentState(view: ConnectionView, listed = false, build: string | null = null): string {
   switch (view.state) {
     case 'live':
-      return 'Connected';
+      return build === null ? 'Connected' : `Connected · ${build}`;
     case 'connecting':
     case 'reconnecting':
       return 'Connecting…';
@@ -452,7 +452,7 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
                       </button>
                     </span>
                   ) : (
-                    <span class="dialog-note environment-state">{environmentState(link.view(), listed)}</span>
+                    <span class="dialog-note environment-state">{environmentState(link.view(), listed, link.build())}</span>
                   )}
                   {environment.own || listed ? null : (
                     <button type="button" class="dialog-button danger" data-action="environment-remove" onClick={() => dialog.remove(environment.address)}>

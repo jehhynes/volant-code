@@ -8,7 +8,7 @@ import { buildWithSource, readSource } from '../source.mjs';
 let root: string;
 let checkout: string;
 
-const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=Alex', '-c', 'user.email=alex@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
+const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=Alex', '-c', 'user.email=alex@example.com', ...args], { cwd, encoding: 'utf8', env: { ...process.env, GIT_COMMITTER_DATE: '2026-03-04T12:00:00Z' } }).trim();
 /** The source with its checkout as this system writes it. */
 const read = (dir: string) => {
   const source = readSource(dir);
@@ -26,13 +26,13 @@ beforeEach(() => {
 
 afterEach(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
 
-it("names the checkout and its commit, a worktree's own commit with the main checkout, and no commit with uncommitted changes", () => {
+it("names the checkout, its commit and that commit's time, a worktree's own commit with the main checkout, and no commit with uncommitted changes", () => {
   const worktree = join(root, 'feature');
 
-  expect(read(checkout)).toEqual({ checkout, commit: git(checkout, 'rev-parse', 'HEAD') });
+  expect(read(checkout)).toEqual({ checkout, commit: git(checkout, 'rev-parse', 'HEAD'), committedAt: Date.parse('2026-03-04T12:00:00Z') });
   git(checkout, 'worktree', 'add', '-q', '-b', 'feature', worktree);
   git(worktree, 'commit', '-q', '--allow-empty', '-m', 'two');
-  expect(read(worktree)).toEqual({ checkout, commit: git(worktree, 'rev-parse', 'HEAD') });
+  expect(read(worktree)).toEqual({ checkout, commit: git(worktree, 'rev-parse', 'HEAD'), committedAt: Date.parse('2026-03-04T12:00:00Z') });
   expect(git(worktree, 'rev-parse', 'HEAD')).not.toBe(git(checkout, 'rev-parse', 'HEAD'));
 
   writeFileSync(join(checkout, 'new.txt'), '');

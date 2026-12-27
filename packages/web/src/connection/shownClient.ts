@@ -43,6 +43,7 @@ export function shownClient(environments: Pick<PageEnvironments, 'own' | 'of' | 
     id: () => current().link.id(),
     capabilities: () => current().link.capabilities(),
     plugins: () => current().link.plugins(),
+    build: () => current().link.build(),
     pluginsChanged: (plugins) => current().link.pluginsChanged(plugins),
     local: () => current().link.local(),
     subscribe: (listener) => {
@@ -52,7 +53,7 @@ export function shownClient(environments: Pick<PageEnvironments, 'own' | 'of' | 
     },
     icon: () => current().link.icon(),
     iconChosen: (icon) => current().link.iconChosen(icon),
-    hello: (key, id, icon, plugins) => current().link.hello(key, id, icon, plugins),
+    hello: (key, id, icon, plugins, build) => current().link.hello(key, id, icon, plugins, build),
     check: () => current().link.check(),
     start: () => current().link.start(),
     retryNow: () => current().link.retryNow(),
