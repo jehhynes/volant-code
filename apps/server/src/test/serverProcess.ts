@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, symlinkSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -113,7 +113,8 @@ export function startWith(extra: Record<string, string | undefined>, ...args: st
 
 /**
  * A folder of this worker's own that holds Node.js alone, a hard link to it or else a copy. Node's own folder can hold a real `claude` or
- * `codex` too, as npm's global installs do on Linux.
+ * `codex` too, as npm's global installs do on Linux. On macOS a symlink: with a hard link, dyld can take the link's path for any start of
+ * that Node on the computer, and Homebrew's then does not find its libnode.
  */
 function nodeOnly(): string {
   const dir = join(tmpdir(), `node-only-${process.pid}`);
@@ -123,7 +124,7 @@ function nodeOnly(): string {
     mkdirSync(dir, { recursive: true });
 
     try {
-      linkSync(process.execPath, node);
+      (process.platform === 'darwin' ? symlinkSync : linkSync)(process.execPath, node);
     } catch {
       // Another volume than Node's.
       copyFileSync(process.execPath, node);
