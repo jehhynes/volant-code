@@ -11,6 +11,12 @@
 }
 
 #panel.task-manager-pane { display: flex; flex-direction: column; background: var(--vc-content); padding: calc(var(--vc-space) * 4) calc(var(--vc-space) * 5) calc(calc(var(--vc-space) * 4) + var(--vc-end)); }
+/* On a phone the page keeps the narrow padding, and its framed boxes, the load lines, the sessions and the log, run edge to edge. */
+:where(html.phone) #panel.task-manager-pane { padding: var(--vc-pane-padding-narrow) var(--vc-pane-padding-narrow) calc(var(--vc-pane-padding-narrow) + var(--vc-end));
+  & :is(.server-loads, .hs-table, .server-log-output) { margin-inline: calc(var(--vc-pane-padding-narrow) * -1); border-inline: none; border-radius: 0; }
+  & .server-log-output { padding-inline: var(--vc-pane-padding-narrow); border-bottom: none; }
+  &:has(.log-active) { padding-bottom: var(--vc-end); }
+}
 /* A plugin's page runs edge to edge and keeps its own side padding. */
 #panel.task-manager-pane:has(.server-plugin-page) { padding-left: 0; padding-right: 0; }
 /* Sessions lays its table out by the page's own width, so a narrow pane beside the list gets the list as a phone does. */
