@@ -698,6 +698,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     changed: () => builder.schedule(),
     paired: (id) => toOwnPages({ access: store.access, scopes, pageEvents })(ENVIRONMENT_PAIRED, { id }),
     installPlugin: (id, release) => releases.installPin(id, release),
+    pluginMessage: (id, machine, data) => pluginHost.receive(id, machine, data),
     sessionList: (project) => services.sessionCommands.peerList(project),
     sessionMessage: (peer, machine, input) => services.sessionCommands.peerMessage(peer, machine, input),
     sessionNew: (peer, machine, input) => (settings().projects[input.project] === undefined ? { refused: `This environment does not run project ${input.project}.` } : services.sessionCommands.peerNew(peer, machine, input)),
@@ -714,7 +715,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     log,
   });
   const builder = new SnapshotBuilder({
-    inputs: () => ({ ...services.snapshotInputs(), linkStates: linkStates.entries(), link: linkSender.reports(), update: updates?.notice() ?? null }),
+    inputs: () => ({ ...services.snapshotInputs(), linkStates: linkStates.entries(), link: linkSender.reports(), update: updates?.notice() ?? null, pluginNotices: pluginHost.notices() }),
     defect,
     inThread: (inputs) => {
       const snapshot = buildSnapshot(store, inputs, registered.all(), defect);
@@ -938,7 +939,14 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       return { bytes: live.reduce((sum, one) => sum + one.memoryBytes!, 0), count: new Set(live.map((one) => one.session)).size };
     },
   };
-  const pluginHost = new PluginHost({ log, workItems: (projects) => pluginWorkItems(views().snapshot, projects), events: pageEvents, usage, secret: secrets.get, server: { home: options.home, source: options.source ?? null, build: options.build ?? 'unknown', installedBuild: installedBuild(serverBundlePath(options.home)) } });
+  let started: () => void = () => {};
+  const up = new Promise<void>((resolve) => (started = resolve));
+  const pluginHost = new PluginHost({ log, workItems: (projects) => pluginWorkItems(views().snapshot, projects), events: pageEvents, usage, secret: secrets.get, server: { home: options.home, source: options.source ?? null, build: options.build ?? 'unknown', installedBuild: installedBuild(serverBundlePath(options.home)) },
+    sendToEnvironments: (id, data) => Promise.all(linkSender.paired().map(async ({ environment: peer }) => ({ machine: linkSender.machineName(peer), error: await linkSender.pluginMessage(peer, id, data) }))),
+    up,
+    run: (label, work) => activity.run(label, work),
+    noticesChanged: () => builder.schedule(),
+  });
   // Settings › Plugins' Save and Reload answer once the plugins the file names are imported and running.
   // settings.json's `plugins` as the file holds it, so an entry the parser leaves out for a typo is not taken for a removal.
   const pluginsNamed = (): unknown => {
@@ -1205,6 +1213,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, notices, pageEvents, conversation, pageConsole, asset: (name) => (name === 'index.html' ? withAppearance(pageAsset(name, volantFolder), appearance) : (appearance.asset(name) ?? pluginPage(name) ?? pageAsset(name, volantFolder))), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
     pagePort: () => settings().web.port,
     extensionRoutes: extensionReads({ work: store.work, model: () => views().model, iframeEnabled: () => settings().web.iframeBrowser, pageUrl: () => address.url(), ownAddress: () => remote.ownAddress(), now }),
+    started,
     busy: () => store.sessions.activeSessions().length > 0,
     pause: () => activity.pause(),
     // Stops admitting operations, stops the timers and watchers, waits for the running operations, conversation reads among them, and the

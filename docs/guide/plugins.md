@@ -43,7 +43,7 @@ The module's default export is `{ sources?, create?, parse? }`:
 
 - `sources`: source kinds, each a `SourcePlugin` (`kind`, `label`, `settings: { fields, parse }`, `create`, and optional `icon`, `keyLabel` and `describe`). A source in settings.json whose `kind` names one is built with its `create`.
 - `parse(options)`: checks across the plugin's own keys that the field types cannot express. It answers `{ value, issues: [] }`, or `{ value: null, issues: [{ path, text }] }`.
-- `create(settings, { log, pages, usage, secret })`: runs when the plugin loads, after its keys change, and after Reload of a changed module. It answers `{ routes?, stop? }`. `stop` ends what `create` started, such as timers and sockets, before the next `create` and at shutdown.
+- `create(settings, { log, pages, usage, secret, environments, notice, run, server })`: runs when the plugin loads, after its keys change, and after Reload of a changed module. It answers `{ routes?, stop? }`. `stop` ends what `create` started, such as timers and sockets, before the next `create` and at shutdown.
 
 `create` is given:
 
@@ -55,6 +55,11 @@ The module's default export is `{ sources?, create?, parse? }`:
 | `pages.send(key, data)`, or the handler's `send(data)` | Sends `data` to that page as the plugin's event. |
 | `usage.holder()`, `usage.sessions()` | Volant Code's own memory use. |
 | `secret(key)` | A `secret` field's value now, or null. Read it at each use, and never put it in an answer, an error or a log line. |
+| `environments.send(data)` | Sends `data`, JSON of at most 15,000 characters, to the same plugin on every paired environment, once this server is up. It answers `{ machine, error }` for each: `error` is null, or why that one did not take it, such as the plugin being off there. Nothing is queued or sent again. |
+| `environments.received(handler(machine, data))` | Hears what the same plugin on a paired environment sent. Check `data` as you would any request. |
+| `notice(text)` | Shows `text` in the bell under the plugin's name, in place of its notice before. `null` takes it away. |
+| `run(label, work)` | Runs `work` as one of the server's operations: a restart onto a new build waits for its end, and names `label` meanwhile. |
+| `server` | `home`, the folder whose `.volant` holds this server; `build`, the build it runs; `installedBuild()`, the build it restarts onto once quiet; and `source`, the `checkout` and `commit` of a build from source, null for one from npm. |
 
 A server module that adds one source kind, where `openTickets` and `describe` are your own calls to the tracker:
 

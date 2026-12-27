@@ -41,6 +41,23 @@ describe('runServer', () => {
     expect(await findServer(home)).toEqual(record);
   });
 
+  it('tells its app it started once its record names it, and never when the app fails to open', async () => {
+    const seen: unknown[] = [];
+
+    await expect(serve({ app: async () => Promise.reject(new Error('no database')) })).rejects.toThrow('no database');
+    // The failed start holds the lock until its process ends, so the next one is of another home.
+    const other = tempHome();
+
+    try {
+      const { record, stop } = served(await runServer({ home: other.home, version: '0.1.0', build: 'b1', configDir: 'C:/cfg', log: () => {}, exit: vi.fn(), browserPort: null, app: async () => ({ busy: () => false, close: () => {}, started: () => seen.push(parseServerRecord(readFileSync(serverRecordPath(other.home), 'utf8'))) }) }));
+
+      expect(seen).toEqual([record]);
+      await stop('test ended');
+    } finally {
+      other.remove();
+    }
+  });
+
   it.runIf(process.platform !== 'win32')('writes the record, which holds the server token, readable only by its user', async () => {
     // A record an older server left readable, and a temporary file of this process ID left by a crash.
     mkdirSync(dirname(serverRecordPath(home)), { recursive: true });

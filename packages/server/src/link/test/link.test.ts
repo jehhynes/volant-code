@@ -22,7 +22,7 @@ import { fetchPost, LinkSender, machineNameIn } from '../linkSender.js';
 import { listenHttp } from '../../routes/http.js';
 import { handleRoute } from '../../routes/routeHandler.js';
 import { PageAccess } from '../../access/pageAccess.js';
-import { LINK_CHALLENGE, LINK_CODE, LINK_DEVICES, LINK_FORGET, LINK_FORGET_ENVIRONMENT, LINK_INSTALL_MS, LINK_PAIR, LINK_PAIR_AT, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_SESSION_NEW, LINK_TAKE_MESSAGES, LINK_TAKE_WORK, LINKS } from '@volant/shared/routes/linkRoutes';
+import { LINK_CHALLENGE, LINK_CODE, LINK_DEVICES, LINK_FORGET, LINK_FORGET_ENVIRONMENT, LINK_INSTALL_MS, LINK_PAIR, LINK_PAIR_AT, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_PLUGIN_MESSAGE, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_SESSION_NEW, LINK_TAKE_MESSAGES, LINK_TAKE_WORK, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkReleasePin, LinkSessionMessageInput, LinkSessionNewInput } from '@volant/shared/routes/linkRoutes';
 import { PAGE_PAIR_CODE } from '@volant/shared/routes/pageRoutes';
 import type { RouteHandler } from '../../routes/routeHandler.js';
@@ -59,6 +59,8 @@ class Manager {
   /** The plugin installs asked of it, and what it logged. */
   readonly installs: [string, LinkReleasePin][] = [];
   readonly logged: string[] = [];
+  /** The messages its plugins were given; only week-log takes them. */
+  readonly pluginMessages: unknown[][] = [];
   /** The session lists and messages its sessions were asked for, with the pairing's environment and machine for a message. */
   readonly lists: string[] = [];
   readonly messages: [string, string, Omit<LinkSessionMessageInput, 'token' | 'protocol'>][] = [];
@@ -95,6 +97,11 @@ class Manager {
       installPlugin: async (id, release) => {
         this.installs.push([id, release]);
         return { done: true, message: `${release.tag} is on.` };
+      },
+      pluginMessage: (id, machine, data) => {
+        if (id !== 'week-log') return false;
+        this.pluginMessages.push([id, machine, data]);
+        return true;
       },
       sessionList: (project) => {
         this.lists.push(project);
@@ -946,6 +953,40 @@ describe('plugin installs', () => {
     expect(phone).toMatchObject({ status: 403, body: { error: OTHER_MACHINE } });
 
     expect(manager.installs).toEqual([]);
+  });
+});
+
+describe("plugins' messages", () => {
+  it('reach the same plugin on the paired environment once the pairing is proven, and say when it is not on there', async () => {
+    const one = await paired();
+
+    expect(await one.pluginMessage(M_ID, 'week-log', { commit: 'c1' })).toBeNull();
+    expect(manager.calls.slice(-2)).toEqual(['/v1/link/challenge', LINK_PLUGIN_MESSAGE.path]);
+    expect(manager.pluginMessages).toEqual([['week-log', 'laptop', { commit: 'c1' }]]);
+    expect(await one.pluginMessage(M_ID, 'notes', 1)).toBe('The plugin notes is not on, or takes no messages, on desk.');
+  });
+
+  it('name an older build and an unreachable machine, and are refused without the pairing and from another machine', async () => {
+    expect(await sender().pluginMessage(M_ID, 'week-log', 1)).toBe(`This environment holds no pairing with environment ${M_ID}.`);
+
+    await paired();
+    const token = laptopRow()!.token;
+    const phone = await servePost(() => port, { 'X-Forwarded-For': '100.64.0.3' })(`${DESK}${LINK_PLUGIN_MESSAGE.path}`, { token, id: 'week-log', data: 1, protocol: PROTOCOL });
+
+    expect(phone).toMatchObject({ status: 403, body: { error: OTHER_MACHINE } });
+    expect(await sender(async () => Promise.reject(new Error('offline'))).pluginMessage(M_ID, 'week-log', 1)).toBe('desk.example.ts.net could not be reached: offline');
+
+    // A desk of a build before plugin-message proves the pairing with that build's protocol.
+    const old = { ...PROTOCOL, capabilities: PROTOCOL.capabilities.filter((one) => one !== 'plugin-message') };
+    const { secret } = laptopRow()!;
+    const older = sender(async (url, body) => {
+      const { nonce } = body as { nonce: string };
+
+      return { status: 200, body: { protocol: old, proof: linkProof(secret, { manager: M_ID, sender: S_ID, origin: new URL(url).origin, nonce, protocol: old }) } };
+    });
+
+    expect(await older.pluginMessage(M_ID, 'week-log', 1)).toBe("desk does not take plugins' messages. Update Volant Code on desk.");
+    expect(manager.pluginMessages).toEqual([]);
   });
 });
 

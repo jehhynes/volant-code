@@ -27,6 +27,7 @@ import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import type { HolderState } from '../sessions/held.js';
 import type { UpdateNotice } from '../updates/updates.js';
+import type { PluginNotice } from '../plugins/pluginHost.js';
 import { doneSince } from './rows.js';
 import type { KeyLabels, RepoKeys } from './rows.js';
 
@@ -74,6 +75,8 @@ export interface SnapshotInputs {
   linkStates?: Array<[string, LinkState]>;
   /** The newer version of Volant Code to install or restart onto; null with none. */
   update?: UpdateNotice | null;
+  /** The plugins' notices in the bell. */
+  pluginNotices?: PluginNotice[];
 }
 
 /** A session as rows and the read model show it, with its harness's view of it. */
@@ -197,6 +200,8 @@ export interface Snapshot {
   linkStates?: Record<string, LinkState>;
   /** The newer version of Volant Code to install or restart onto; absent with none. */
   update?: UpdateNotice;
+  /** The plugins' notices in the bell; absent with none. */
+  pluginNotices?: PluginNotice[];
 }
 
 
@@ -428,6 +433,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, harnesses: H
     ...(inputs.holder === null ? {} : { holder: inputs.holder }),
     ...(inputs.linkStates === undefined || inputs.linkStates.length === 0 ? {} : { linkStates: Object.fromEntries(inputs.linkStates) }),
     ...(inputs.update == null ? {} : { update: inputs.update }),
+    ...(inputs.pluginNotices === undefined || inputs.pluginNotices.length === 0 ? {} : { pluginNotices: inputs.pluginNotices }),
   };
 }
 

@@ -86,6 +86,18 @@ export interface PluginPorts {
   /** The value the operator gave the manifest's `secret` field `key` in this environment, read at each use since it may change; null for none. */
   secret(key: string): string | null;
   /**
+   * The same plugin on the paired environments: `send` sends each of them `data`, JSON of at most 15,000 characters, once this server is up, and answers why
+   * each did not take it, or null; nothing is queued or sent again. `received` hears what they send, each from the machine named.
+   */
+  environments: {
+    send(data: unknown): Promise<Array<{ machine: string; error: string | null }>>;
+    received(handler: (machine: string, data: unknown) => void): void;
+  };
+  /** Shows `text` in the bell under the plugin's name, in place of its notice before; null, and the instance's stop, takes it away. */
+  notice(text: string | null): void;
+  /** Runs `work` as one of the server's operations, named by `label` where a restart or stop waits for it; rejects without running it once the server restarts. */
+  run<T>(label: string, work: () => Promise<T>): Promise<T>;
+  /**
    * This server: the folder whose `.volant` it is installed in, where a build from source comes from (null for one from npm), its build and that of
    * the installed server.js, which it restarts onto once quiet (null while none is installed).
    */

@@ -1,13 +1,13 @@
 // The answering side of the link between environments (docs/multi-environment.md § The link between servers): another environment pairs with
 // this one, asks it to prove the pairing's secret, sends it notices, each a claim from that environment, asks it for a device's pairing code,
-// asks which devices it relayed are still on, asks it to install a plugin release it pins, lists and messages its sessions for its own sessions,
+// asks which devices it relayed are still on, asks it to install a plugin release it pins, sends its plugins' messages, lists and messages its sessions for its own sessions,
 // and tells it the pairing ended.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { PROTOCOL, protocolFit } from '@volant/shared/routes/pageRoutes';
 import type { Protocol } from '@volant/shared/routes/pageRoutes';
-import { LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_SESSION_NEW } from '@volant/shared/routes/linkRoutes';
-import type { LinkDevicesInput, LinkForgetInput, LinkPairCodeInput, LinkPairInput, LinkPluginInstallInput, LinkReleasePin, LinkSessionLine, LinkSessionListInput, LinkSessionMessageAnswer, LinkSessionMessageInput, LinkSessionNewAnswer, LinkSessionNewInput, NoticeAnswer, NoticeInput, RelayedDeviceState } from '@volant/shared/routes/linkRoutes';
+import { LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_PLUGIN_MESSAGE, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_SESSION_NEW } from '@volant/shared/routes/linkRoutes';
+import type { LinkDevicesInput, LinkForgetInput, LinkPairCodeInput, LinkPairInput, LinkPluginInstallInput, LinkPluginMessageInput, LinkReleasePin, LinkSessionLine, LinkSessionListInput, LinkSessionMessageAnswer, LinkSessionMessageInput, LinkSessionNewAnswer, LinkSessionNewInput, NoticeAnswer, NoticeInput, RelayedDeviceState } from '@volant/shared/routes/linkRoutes';
 import type { AssignmentLookup } from '@volant/domain/contract/source';
 import type { Schema } from '@volant/shared/routes/schema';
 import { linkProof, otherMachine } from '../access/linkAccess.js';
@@ -58,6 +58,8 @@ export interface LinkRoutesDeps {
   paired(environment: string): void;
   /** Installs pin `release` of plugin `id` where this environment's settings.json pins it from that repository (`PluginReleases.installPin`). */
   installPlugin(id: string, release: LinkReleasePin): Promise<{ done: boolean; message: string }>;
+  /** Gives plugin `id` here a message from the same plugin on `machine` (`PluginHost.receive`); whether it runs here and takes messages. */
+  pluginMessage(id: string, machine: string, data: unknown): boolean;
   /** The live sessions here that a session of project `project` on another environment may message (`SessionCommands.peerList`), or why none. */
   sessionList(project: string): { sessions: LinkSessionLine[] } | { refused: string };
   /** Delivers a message from session `input.from` of the paired environment `peer` on `machine` (`SessionCommands.peerMessage`), or why not. */
@@ -90,7 +92,7 @@ export const shortName = (host: string): string => host.split('.')[0] ?? host;
 /**
  * The link routes. Each call is admitted by `linkCaller` before its body counts: through `tailscale serve`, from another machine of the
  * tailnet that Tailscale names. Pairing uses up a link code; the challenge answers only the machine a pairing was made with; the notice, the
- * pairing code, the device check, the session list, message and new work item and the forget take the pairing's token from that machine, and their sender is the pairing's, never the
+ * pairing code, the device check, a plugin's message, the session list, message and new work item and the forget take the pairing's token from that machine, and their sender is the pairing's, never the
  * message's.
  */
 export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMessage, response: ServerResponse, path: string): void } {
@@ -301,6 +303,23 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     return { status: 200, body: installed };
   };
 
+  // Both sides' operators turned the plugin on, which is what lets it hear the other.
+  const pluginMessage = (caller: LinkCallerIdentity, input: LinkPluginMessageInput): LinkReply => {
+    const pairing = held(input.token, caller);
+
+    if (!('peer' in pairing)) {
+      return pairing;
+    }
+
+    const unfit = incompatible(PROTOCOL, input.protocol, caller.machine);
+
+    if (unfit !== null) {
+      return refusal(409, unfit, REFUSAL.incompatible);
+    }
+
+    return deps.pluginMessage(input.id, deps.machineName(pairing.peer), input.data) ? { status: 200, body: { taken: true } } : refusal(409, `The plugin ${input.id} is not on, or takes no messages, on ${shortName(caller.host)}.`);
+  };
+
   /**
    * The pairing a session list or message (`messages`) or a new work item (`work`) comes through, once its caller names the capability and this
    * environment's operator let that pairing's sessions do it here; or the refusal to answer.
@@ -384,7 +403,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
 
   return {
     answer(request, response, path) {
-      const route = [LINK_PAIR, LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR_CODE, LINK_DEVICES, LINK_FORGET, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_SESSION_NEW].find((one) => one.path === path) ?? null;
+      const route = [LINK_PAIR, LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR_CODE, LINK_DEVICES, LINK_FORGET, LINK_PLUGIN_INSTALL, LINK_PLUGIN_MESSAGE, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_SESSION_NEW].find((one) => one.path === path) ?? null;
 
       if (request.method !== 'POST' || route === null) {
         request.resume();
@@ -434,6 +453,12 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
             const input = LINK_PLUGIN_INSTALL.input.parse(body);
 
             return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : pluginInstall(caller, input.value);
+          }
+
+          if (route === LINK_PLUGIN_MESSAGE) {
+            const input = LINK_PLUGIN_MESSAGE.input.parse(body);
+
+            return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : pluginMessage(caller, input.value);
           }
 
           if (route === LINK_SESSION_LIST) {

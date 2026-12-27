@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PluginModule, PluginWorkItem } from '@volant/domain/contract/plugin';
+import type { PluginModule, PluginPorts, PluginWorkItem } from '@volant/domain/contract/plugin';
 import { PLUGIN_ANSWER_MAX } from '@volant/shared/routes/pluginRoutes';
 import { pluginSet } from '../../sources/plugins.js';
 import type { LoadedPlugin } from '../../sources/plugins.js';
@@ -52,6 +52,74 @@ it('gives a plugin its server: the home it serves, the build it runs and the one
 
   await made.sync(pluginSet([loaded({ create: (_settings, ports) => ({ routes: { server: async () => ({ ...ports.server, installed: ports.server.installedBuild() }) } }) })]));
   expect(await made.call('week-log', 'server', null, PAGE)).toEqual({ value: { home: '/home/alex', source: server.source, build: 'b1', installed: 'b2' } });
+});
+
+describe("a plugin's messages, notice and tracked work", () => {
+  /** A host whose server is up once `up` is called, with what it sent, ran and how often the notices changed. */
+  function linked(sendToEnvironments = async (id: string, data: unknown) => [{ machine: 'laptop', error: `${id} ${JSON.stringify(data)}` }] as Array<{ machine: string; error: string | null }>) {
+    let up: () => void = () => {};
+    const seen = { sent: 0, ran: [] as string[], changes: 0 };
+    const made = new PluginHost({
+      log: () => {},
+      workItems: () => [],
+      up: new Promise<void>((resolve) => (up = resolve)),
+      sendToEnvironments: (id, data) => (seen.sent++, sendToEnvironments(id, data)),
+      run: (label, work) => (seen.ran.push(label), work()),
+      noticesChanged: () => seen.changes++,
+    });
+
+    return { made, seen, up: () => up() };
+  }
+
+  it('sends once the server is up, with each answer, and nothing once the instance stopped', async () => {
+    const { made, seen, up } = linked();
+    let ports!: PluginPorts;
+
+    await made.sync(pluginSet([loaded({ create: (_settings, given) => ((ports = given), {}) })]));
+
+    const first = ports.environments.send({ commit: 'c1' });
+
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(seen.sent).toBe(0);
+    up();
+    expect(await first).toEqual([{ machine: 'laptop', error: 'week-log {"commit":"c1"}' }]);
+    await made.sync(pluginSet([]));
+    expect(await ports.environments.send(1)).toEqual([]);
+    expect(seen.sent).toBe(1);
+  });
+
+  it('gives a message to the running plugin that takes them, and says when none does', async () => {
+    const { made } = linked();
+    const heard: unknown[] = [];
+
+    await made.sync(pluginSet([loaded({ create: (_settings, { environments }) => (environments.received((machine, data) => heard.push([machine, data])), {}) })]));
+    expect([made.receive('week-log', 'laptop', { commit: 'c1' }), made.receive('notes', 'laptop', 1)]).toEqual([true, false]);
+    await made.sync(pluginSet([]));
+    expect(made.receive('week-log', 'laptop', 2)).toBe(false);
+    await made.sync(pluginSet([loaded({ create: () => ({}) })]));
+    expect(made.receive('week-log', 'laptop', 3)).toBe(false);
+    expect(heard).toEqual([['laptop', { commit: 'c1' }]]);
+  });
+
+  it('keeps one notice a plugin, which its null and its stop take away, and runs its work as an operation of the server', async () => {
+    const { made, seen } = linked();
+    let ports!: PluginPorts;
+    const plugin = loaded({ create: (_settings, given) => ((ports = given), {}) });
+
+    await made.sync(pluginSet([plugin]));
+    ports.notice('One.');
+    ports.notice('Two.');
+    ports.notice('Two.');
+    expect([made.notices(), seen.changes]).toEqual([[{ id: 'week-log', name: 'Week log', text: 'Two.' }], 2]);
+    ports.notice(null);
+    expect([made.notices(), seen.changes]).toEqual([[], 3]);
+    expect(await ports.run('the week is being logged', async () => 7)).toBe(7);
+    expect(seen.ran).toEqual(['the week is being logged']);
+    ports.notice('Three.');
+    await made.sync(pluginSet([]));
+    ports.notice('Late.');
+    expect([made.notices(), seen.changes]).toEqual([[], 5]);
+  });
 });
 
 describe('PluginHost', () => {

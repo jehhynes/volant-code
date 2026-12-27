@@ -220,6 +220,24 @@ export const LINK_PLUGIN_INSTALL = {
   timeoutMs: LINK_INSTALL_MS,
 } satisfies Route<LinkPluginInstallInput, { done: boolean; message: string }, 'POST'>;
 
+/** `POST /v1/link/plugin-message`: plugin `id` of the paired environment sends the same plugin here `data`; refused where it is off here. */
+export interface LinkPluginMessageInput {
+  token: string;
+  id: string;
+  data: unknown;
+  protocol: Protocol;
+}
+
+export const LINK_PLUGIN_MESSAGE = {
+  method: 'POST',
+  path: '/v1/link/plugin-message',
+  input: objectOf<LinkPluginMessageInput>({ token: hex64, id: textOf(100), data: { parse: (value) => ({ value }) }, protocol: protocolSchema }),
+  response: objectOf<{ taken: boolean }>({ taken: booleanSchema }),
+  // Served to another environment's server through tailscale serve; `linkCaller` checks the caller, not a page sign-in.
+  access: { scope: 'none', localOnly: false },
+  timeoutMs: LINK_TIMEOUT_MS,
+} satisfies Route<LinkPluginMessageInput, { taken: boolean }, 'POST'>;
+
 /** `POST /v1/link/forget`: the other side of a pairing ended it, so this side drops its own row of it and changes nothing else. */
 export interface LinkForgetInput {
   token: string;
@@ -364,7 +382,7 @@ export const LINK_SESSION_NEW = {
 } satisfies Route<LinkSessionNewInput, LinkSessionNewAnswer, 'POST'>;
 
 /** The paths of the link routes, which the page port answers before a page's sign-in. */
-export const LINK_PATHS: readonly string[] = [LINK_PAIR.path, LINK_CHALLENGE.path, LINK_NOTICE.path, LINK_PAIR_CODE.path, LINK_DEVICES.path, LINK_FORGET.path, LINK_PLUGIN_INSTALL.path, LINK_SESSION_LIST.path, LINK_SESSION_MESSAGE.path, LINK_SESSION_NEW.path];
+export const LINK_PATHS: readonly string[] = [LINK_PAIR.path, LINK_CHALLENGE.path, LINK_NOTICE.path, LINK_PAIR_CODE.path, LINK_DEVICES.path, LINK_FORGET.path, LINK_PLUGIN_INSTALL.path, LINK_PLUGIN_MESSAGE.path, LINK_SESSION_LIST.path, LINK_SESSION_MESSAGE.path, LINK_SESSION_NEW.path];
 
 /** A link code for another environment: the code, the host it pairs through and when it stops working. */
 export interface LinkCode {

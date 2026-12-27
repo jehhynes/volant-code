@@ -8,7 +8,7 @@ import { manages } from '@volant/domain/settings/settings';
 import type { ManagedBy, ProjectSettings } from '@volant/domain/settings/settings';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import type { Protocol } from '@volant/shared/routes/pageRoutes';
-import { environmentAddress, LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_INSTALL_MS, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_SESSION_NEW, LINK_TIMEOUT_MS } from '@volant/shared/routes/linkRoutes';
+import { environmentAddress, LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_INSTALL_MS, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_PLUGIN_MESSAGE, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_SESSION_NEW, LINK_TIMEOUT_MS } from '@volant/shared/routes/linkRoutes';
 import type { LinkDevicesAnswer, LinkPairingView, LinkReleasePin, LinkSessionLine, LinkSessionMessageAnswer, LinkSessionMessageInput, LinkSessionNewAnswer, LinkSessionNewInput, NoticeAnswer } from '@volant/shared/routes/linkRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { proofHolds, tokenHash } from '../access/linkAccess.js';
@@ -403,6 +403,15 @@ export class LinkSender {
     const answer = LINK_PLUGIN_INSTALL.response.parse(sent.response.body);
 
     return 'error' in answer ? { done: false, message: 'The other environment answered in another form.' } : answer.value;
+  }
+
+  /** Sends plugin `id` on the environment `environment` `data` from the same plugin here, once: why it was not taken, or null. */
+  async pluginMessage(environment: string, id: string, data: unknown): Promise<string | null> {
+    const sent = await this.#call(environment, LINK_PLUGIN_MESSAGE.path, { id, data }, (protocol, machine) =>
+      protocol.capabilities.includes('plugin-message') ? null : `${machine} does not take plugins' messages. Update Volant Code on ${machine}.`,
+    );
+
+    return 'error' in sent ? sent.error : null;
   }
 
   /**

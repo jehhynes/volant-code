@@ -1,6 +1,7 @@
 // The plugins' server code running in this process: each loaded plugin's instance, made by its module's `create` with its checked keys and
 // its ports, made again after its keys or module change and stopped at shutdown; a page's call of one of its routes; and the pages' streams
-// opening and closing, which an instance that asked hears of and sends its page events on.
+// opening and closing, which an instance that asked hears of and sends its page events on; its messages to and from the same plugin on the paired
+// environments; and its notice in the bell.
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { PluginCall, PluginInstance, PluginPorts, PluginWorkItem } from '@volant/domain/contract/plugin';
 import { PLUGIN_ANSWER_MAX, PLUGIN_EVENT } from '@volant/shared/routes/pluginRoutes';
@@ -20,6 +21,20 @@ export interface PluginHostDeps {
   /** The secret kept for plugin `id`'s field `key`; null for none. */
   secret?(id: string, key: string): string | null;
   server?: PluginPorts['server'];
+  /** Sends `data` to plugin `id` on each paired environment. */
+  sendToEnvironments?(id: string, data: unknown): ReturnType<PluginPorts['environments']['send']>;
+  /** Resolves once this server is up; without it, a plugin's messages go at once. */
+  up?: Promise<void>;
+  run?: PluginPorts['run'];
+  /** A plugin's notice changed, so the bell's are built again. */
+  noticesChanged?(): void;
+}
+
+/** A running plugin's notice in the bell. */
+export interface PluginNotice {
+  id: string;
+  name: string;
+  text: string;
 }
 
 /** The server of a host given none, as in tests. */
@@ -35,6 +50,9 @@ interface Running {
   /** What `create` asked to hear of the pages' streams. */
   readonly opened: Array<(key: string, send: (data: unknown) => void) => void>;
   readonly closed: Array<(key: string) => void>;
+  /** What `create` asked to hear of the same plugin's messages from the paired environments. */
+  readonly received: Array<(machine: string, data: unknown) => void>;
+  readonly notice: { text: string | null };
   /** Whether it may still send: not once it stopped or its create threw. */
   readonly live: { on: boolean };
 }
@@ -65,6 +83,19 @@ export class PluginHost implements HelloPart {
     for (const [id, running] of this.#running) {
       for (const handler of running.closed) this.#guarded(id, () => handler(key));
     }
+  }
+
+  /** Gives plugin `id` what the same plugin on the paired environment `machine` sent; whether it runs here and takes messages. */
+  receive(id: string, machine: string, data: unknown): boolean {
+    const received = this.#running.get(id)?.received ?? [];
+
+    for (const handler of received) this.#guarded(id, () => handler(machine, data));
+    return received.length > 0;
+  }
+
+  /** The running plugins' notices. */
+  notices(): PluginNotice[] {
+    return [...this.#running].flatMap(([id, { plugin, notice }]) => (notice.text === null ? [] : [{ id, name: plugin.manifest?.name ?? id, text: notice.text }]));
   }
 
   /** Runs a plugin's handler, logging what it throws, so one plugin never stops the pages' streams. */
@@ -174,6 +205,8 @@ export class PluginHost implements HelloPart {
     const opened: Running['opened'] = [];
     const live = { on: true };
     const closed: Running['closed'] = [];
+    const received: Running['received'] = [];
+    const notice: Running['notice'] = { text: null };
     const events = this.deps.events;
     const pages: PluginPorts['pages'] = {
       opened: (handler) => void opened.push(handler),
@@ -184,10 +217,23 @@ export class PluginHost implements HelloPart {
         if (live.on) events?.notify(key, PLUGIN_EVENT, { plugin: id, data });
       },
     };
+    const environments: PluginPorts['environments'] = {
+      send: async (data) => {
+        await this.deps.up;
+        return live.on ? ((await this.deps.sendToEnvironments?.(id, data)) ?? []) : [];
+      },
+      received: (handler) => void received.push(handler),
+    };
+    const show = (text: string | null): void => {
+      if (!live.on || text === notice.text) return;
+      notice.text = text;
+      this.deps.noticesChanged?.();
+    };
+    const run: PluginPorts['run'] = (label, work) => this.deps.run?.(label, work) ?? work();
     const usage = this.deps.usage ?? { holder: () => null, sessions: () => ({ bytes: 0, count: 0 }) };
 
     try {
-      const made = plugin.module!.create!(plugin.settings!, { log: { info: log('info'), warn: log('warn'), error: log('error') }, pages, usage, secret: (key) => this.deps.secret?.(id, key) ?? null, server: this.deps.server ?? NO_SERVER }) as PluginInstance | null;
+      const made = plugin.module!.create!(plugin.settings!, { log: { info: log('info'), warn: log('warn'), error: log('error') }, pages, usage, secret: (key) => this.deps.secret?.(id, key) ?? null, server: this.deps.server ?? NO_SERVER, environments, notice: show, run }) as PluginInstance | null;
 
       instance = typeof made === 'object' && made !== null ? made : {};
     } catch (thrown) {
@@ -196,10 +242,12 @@ export class PluginHost implements HelloPart {
       // What it registered or sent before it threw never runs.
       opened.length = 0;
       closed.length = 0;
+      received.length = 0;
+      notice.text = null;
       live.on = false;
     }
 
-    this.#running.set(id, { plugin, keys: JSON.stringify(plugin.settings), instance, error, opened, closed, live });
+    this.#running.set(id, { plugin, keys: JSON.stringify(plugin.settings), instance, error, opened, closed, received, notice, live });
   }
 
   async #stop(id: string): Promise<void> {
@@ -207,6 +255,7 @@ export class PluginHost implements HelloPart {
 
     this.#running.delete(id);
     if (running !== undefined) running.live.on = false;
+    if (running !== undefined && running.notice.text !== null) this.deps.noticesChanged?.();
 
     try {
       await running?.instance?.stop?.();

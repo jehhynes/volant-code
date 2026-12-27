@@ -38,6 +38,8 @@ export interface ServerApp {
   attachRemote?(changed: () => void): void;
   /** Gives the app the local web page's URL once it is served, which a needs-you system notification opens. */
   attachPageUrl?(url: () => Promise<string>): void;
+  /** The server holds its lock and record and answers requests. */
+  started?(): void;
   /** While true, the server does not exit for lack of clients. */
   busy(): boolean;
   /**
@@ -384,6 +386,8 @@ export async function runServer(options: ServeOptions): Promise<ServeResult> {
   };
 
   log(`server: started on build ${build}, local control port on 127.0.0.1:${http.port} as pid ${process.pid}`);
+
+  app?.started?.();
 
   return { served: { record, stop } };
 }

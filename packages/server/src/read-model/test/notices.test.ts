@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../../db/store.js';
 import { describe, expect, it } from 'vitest';
-import { DISMISSALS_KEPT, DISMISSED_PREF, INFO_SHOWN_MS, keptDismissals, noticeHash, Notices } from '../notices.js';
+import { DISMISSALS_KEPT, DISMISSED_PREF, INFO_SHOWN_MS, keptDismissals, noticeHash, Notices, pluginNotices } from '../notices.js';
 import type { Notice } from '../notices.js';
 import type { InfoNotice } from '@volant/shared/routes/listHeaderRoutes';
 import { migrated } from '../../test/migrated.js';
@@ -54,6 +54,18 @@ describe('Notices header', () => {
       ['holder-older:b1', 5000],
       ['settings', 9000],
     ]);
+  });
+});
+
+describe("a plugin's notice", () => {
+  it('shows under the plugin\'s name, and a dismissal lasts until its text changes', () => {
+    const { notices } = server();
+    const shown = (text: string) => pluginNotices({ pluginNotices: [{ id: 'week-log', name: 'Week log', text }] });
+
+    expect(notices.header(shown('No board.'))).toEqual([{ id: `plugin:week-log:${noticeHash('No board.')}`, class: 'action', text: 'Week log: No board.', at: 1000, dismissible: true }]);
+    expect(notices.dismiss(shown('No board.'), null)).toBeNull();
+    expect(notices.header(shown('No board.'))).toEqual([]);
+    expect(notices.header(shown('No token.')).map((one) => one.text)).toEqual(['Week log: No token.']);
   });
 });
 
