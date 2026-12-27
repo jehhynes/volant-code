@@ -32,11 +32,29 @@ Edit `.agents/skills/volant-*/SKILL.md`, run `npm run skills:sync` and commit th
 
 ## Wording
 
-Use concise, direct wording everywhere in this repository (code, comments, prompts, docs, tests, logs, and UI):
+Use clear, direct wording everywhere in this repository (code, comments, prompts, docs, tests, logs, and UI). A reader must understand each sentence on the first reading.
 
-- State actions, facts, and constraints directly using familiar words; cut filler, repetition, boilerplate, and metaphors.
-- Use the terms in [product.md](docs/product.md#terms) — ticket, work item, playbook, triage, session — consistently.
-- Comments explain non-obvious behavior or constraints, not what the code already says or change history.
+### All text
+
+- Prefer Simplified Technical English words and sentence structures.
+- Use precise, literal terms, without metaphors, personification or exaggeration: "This ticket will remain unstarted", not "The start waits".
+- Use the same term for the same concept.
+- Use the terms in [product.md](docs/product.md#terms), such as ticket, work item, playbook, triage and session.
+- State one fact or one instruction in each sentence, together with its conditions.
+- Write a complete sentence where a shorter text would be ambiguous.
+- Repeat the noun instead of writing "it", "one", "this", "those", "another", "here" or "there" wherever the sentence does not make clear which noun the word refers to.
+- Leave out explanations the reader does not need.
+- Write comments only for behavior or constraints that the code does not make obvious.
+- Leave change history out of comments.
+
+### UI text and user docs
+
+- Use the future tense for a result that has not happened yet.
+- Give the reason when Volant Code cannot do what the operator asked.
+- Write the name of a button, field, list, page or other UI element exactly as the UI shows the name.
+- Put the name of a UI element in double quotes in UI text, errors and logs: `select "Turn on sources"`.
+- Put the name of a UI element in bold in the guide and website: `select **Turn on sources**`.
+- Leave the name Settings and a settings path unmarked, such as Settings › Plugins.
 
 ## Example data
 
