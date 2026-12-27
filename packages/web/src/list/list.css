@@ -332,8 +332,9 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 }
 .icon-strip-brand-name { font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: 1.15; text-align: center; color: var(--vc-muted); }
 .icon-strip-bottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: var(--vc-space); width: 100%; }
-.icon-strip-gauge-group { display: flex; flex-direction: column; align-items: center; gap: var(--vc-space);
-  &:has(> .icon-strip-gauge:empty) { display: none; }
+/* A plugin's gauge and the rule after it lie in the strip's bottom column; an empty gauge hides both. */
+.icon-strip-gauge-group { display: contents;
+  & > .icon-strip-gauge:empty, & > .icon-strip-gauge:empty + .icon-strip-rule { display: none; }
 }
 .icon-strip-gauge { display: flex; flex-direction: column; align-items: center; gap: var(--vc-space); }
 .icon-strip-button { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: var(--vc-radius-container); background: transparent; color: var(--vc-muted); cursor: pointer;
