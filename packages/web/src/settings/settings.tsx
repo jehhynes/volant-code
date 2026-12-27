@@ -26,9 +26,8 @@ import { THEME_SCHEME_FIELDS, type ThemeDialogAction, type ThemeImport } from '.
 import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINK_TAKE_MESSAGES, LINK_TAKE_WORK, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
 import { applyPlaybookField, setPlaybook, withPlaybook, withPlaybookChoice } from './pages/playbooks.js';
-import { managedHere, managerOf, offSources, type ProjectJoin, type ProjectRunner } from './pages/projects.js';
+import { managedHere, managerOf, type ProjectJoin, type ProjectRunner } from './pages/projects.js';
 import type { ProjectLook } from '../list/listState.js';
-import { SOURCE_SET } from '@volant/shared/routes/listHeaderRoutes';
 import type { EnvironmentInfo } from '@volant/shared/routes/settingsRoutes';
 import { UPDATE_CHECK } from '@volant/shared/routes/updateRoutes';
 import { environmentName } from '../connection/environment.js';
@@ -1348,27 +1347,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     await load();
   };
 
-  /** Turns on this environment's sources of a project another environment manages; the server's next reload shows them on. */
-  const sourcesOn = async (key: string): Promise<void> => {
-    const current = state;
-
-    if (current === null) return;
-
-    for (const name of offSources(current, key)) {
-      const answer = await call(deps.post, SOURCE_SET, { name, enabled: true });
-
-      if (state !== current) return;
-
-      if ('failed' in answer) {
-        current.copied = { key, error: `The source ${name} was not turned on: ${String(answer.failed.body['error'] ?? 'the server did not answer.')}` };
-        draw();
-        return;
-      }
-    }
-
-    await load();
-  };
-
   /** This environment by its machine's name, or its place while it has no address. */
   const ownName = ({ address }: EnvironmentInfo): string => (address === null ? 'this environment' : environmentName({ address }));
 
@@ -1573,8 +1551,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       }
       case 'copy-project':
         return copyFrom(pressed.argument!);
-      case 'sources-on':
-        return sourcesOn(pressed.argument!);
       case 'rename-project':
         view.ask = { kind: 'rename', from: pressed.argument!, to: '', error: null, busy: false, saves: state!.dirty };
         draw();

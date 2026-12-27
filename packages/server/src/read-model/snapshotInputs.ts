@@ -14,7 +14,7 @@ import type { SnapshotInputs } from './snapshot.js';
 
 export interface SnapshotInputsDeps {
   config(): Config;
-  sources: Pick<SourcesService, 'enabled' | 'view'>;
+  sources: Pick<SourcesService, 'inUse' | 'view'>;
   held: Pick<HeldSessions, 'sessions' | 'state' | 'guarded'>;
   lanes: Pick<SessionLanes, 'resumingIds'>;
   hooks: Pick<HookInstalls, 'errors'>;
@@ -58,7 +58,7 @@ export function snapshotInputsOf(deps: SnapshotInputsDeps): () => SnapshotInputs
       playbooks: [...playbooks],
       settingsError,
       playbookErrors: playbookErrors.map(({ name, error }) => ({ name, error })),
-      enabled: [...deps.sources.enabled()],
+      enabled: [...deps.sources.inUse()],
       ...deps.sources.view(),
       ...(deps.environment === undefined ? {} : { environment: deps.environment() }),
       held: deps.held.sessions(),

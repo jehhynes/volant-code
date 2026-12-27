@@ -642,7 +642,8 @@ export function setupNotices(snapshot: Snapshot): Notice[] {
   const notice = (id: string, text: string, action?: NoticeAction): Notice => ({ id, class: 'action', text, dismiss: null, ...(action === undefined ? {} : { action }) });
 
   return [
-    ...(snapshot.sources.length > 0
+    // A source that is on but failed has its own notice.
+    ...(snapshot.sources.length > 0 || snapshot.sourceStates.some((source) => source.enabled)
       ? []
       : snapshot.sourceStates.length > 0
         ? [notice('setup:sources', 'No source is on.', { kind: 'sources', label: 'Turn on a source…' })]

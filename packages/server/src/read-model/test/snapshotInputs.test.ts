@@ -20,7 +20,7 @@ describe('snapshotInputsOf', () => {
     const config = (): Config => ({ settings: { repos, sources: {} }, playbooks: new Map(), settingsError: null, playbookErrors: [] }) as unknown as Config;
     const inputs = snapshotInputsOf({
       config,
-      sources: { enabled: () => [], view: () => ({ sources: [], sourceErrors: {} }) },
+      sources: { inUse: () => new Set(), view: () => ({ sources: [], sourceErrors: {} }) },
       held: { sessions: () => [], state: () => null, guarded: () => [] },
       lanes: { resumingIds: () => [] },
       hooks: { errors: () => ({ nodeError: null, hookErrors: {} }) },

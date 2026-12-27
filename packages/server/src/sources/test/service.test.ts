@@ -365,8 +365,32 @@ describe('SourcesService', () => {
       vi.useRealTimers();
     }
 
-    // A source of a project another environment manages is only looked up, never polled now.
-    expect(setup(config(), {}, false).service.pollNow(['p'])).toBe('No source is on.');
+    // A source of a project another environment manages is read again too, only to look tickets up.
+    const joined = setup(config(), {}, false);
+
+    joined.service.start();
+    expect(joined.service.pollNow(['p'])).toBeNull();
+    joined.service.stop();
+    expect(joined.source.polls).toBe(0);
+  });
+
+  it("uses a source of a project another environment manages without its being turned on, only to look tickets up", async () => {
+    const used = (manages: boolean) => {
+      const made = setup(config(), {}, manages);
+
+      made.store.setSourceEnabled('github', false);
+      made.service.reload();
+      return made;
+    };
+    const joined = used(false);
+
+    expect([joined.service.view().sources, [...joined.service.inUse()], [...joined.service.enabled()]]).toEqual([['github'], ['github'], []]);
+    await joined.service.poll('github');
+    expect(joined.source.polls).toBe(0);
+
+    const managed = used(true);
+
+    expect([managed.service.view().sources, [...managed.service.inUse()]]).toEqual([[], []]);
   });
 
   it('names the build error on Refresh when the only source that is on cannot be built', () => {

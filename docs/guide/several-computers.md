@@ -46,7 +46,6 @@ To add a project from `desktop` to `laptop`:
 3. Enter the folder of each repository on `laptop`, then select **Save**.
 4. On `laptop`, open the project's **General** page. If **Managing environment** says **Not set on desktop**, select **Set on every environment**, then **Change**.
 5. On `laptop`, sign in to the services the sources use, such as GitHub with `gh`.
-6. On the project's **General** page, select **Turn on sources**. Do not use the source icons above the list: those icons turn sources on and off on the managing computer.
 
 **Join** copies the settings once. If you later change a setting on `desktop`, the setting on `laptop` stays the same. To copy settings that are still missing from `laptop`, open the project's **General** page on `laptop`, select **Copy settings from desktop**. Enter the folder of each repository the page adds, then select **Save**. Settings already on `laptop` stay the same.
 

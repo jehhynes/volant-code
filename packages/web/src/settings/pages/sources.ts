@@ -4,6 +4,7 @@ import { SOURCE_FIELDS } from '@volant/domain/settings/sections';
 import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
 import { type Field, type Section, declaredAt, declaredField, getAt, isObject, setAt, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
+import { managerOf } from './projects.js';
 import { repoOptions } from './repos.js';
 import { type NavEntry, type SettingsPage, add, entryPages, group, item, named, newPage, settingsPage } from '../settingsPage.js';
 
@@ -79,7 +80,9 @@ export const SOURCES: SettingsPage = {
   holds: (page) => page === 'new-source' || named(page, 'source:') !== null,
   entry: (state) => {
     const sources = state.sourceNames;
-    const entries: NavEntry[] = sources.map((name) => item(state, `source:${name}`, sourceTitle(state, name), state.config.enabled[name] === true ? undefined : 'Off'));
+    // Only the managing environment's sources turn on and off.
+    const joined = state.project !== null && managerOf(state, state.project).other;
+    const entries: NavEntry[] = sources.map((name) => item(state, `source:${name}`, sourceTitle(state, name), joined || state.config.enabled[name] === true ? undefined : 'Off'));
 
     // A kind's shortcut names its source after the kind, so it is offered only while no project has a source of that name.
     const taken = isObject(state.value?.['sources']) ? Object.keys(state.value['sources']) : [];

@@ -84,9 +84,8 @@ export function projectRunners(environments: { all(): ReadonlyArray<CatalogEnvir
 /** The projects New project offers to join: those other environments run that the settings being edited do not name. */
 export const joinable = (state: Pick<EditorState, 'catalog' | 'projectKeys'>): ProjectJoin[] => state.catalog().filter((one) => !state.projectKeys.includes(one.key));
 
-/** What the page of a project another environment manages says while it has no source here, or some are off, as each new one is: a ticket starts here only while its source is on. The list's source icons act on the managing environment, so the page has its own button. */
+/** What the page of a project another environment manages says while it has no source here. */
 export const JOINED_SOURCES = "This project has no sources on this environment, so this environment cannot start the project's tickets. Add sources with the same names and kinds as on the managing environment.";
-const sourcesOff = (names: readonly string[], saved: boolean): string => `These sources are turned off on this environment: ${names.join(', ')}. This environment cannot start tickets from a source that is off. Sign in to the services the sources use, such as GitHub. ${saved ? 'Then' : 'Select "Save", then'} select "Turn on sources".`;
 
 const LEDE = 'A project groups the sources, repositories, playbooks and schedules whose work shows together.';
 
@@ -180,17 +179,6 @@ const sourcesOf = (state: EditorState, key: string): string[] => {
   return isObject(sources) ? Object.entries(sources).flatMap(([name, entry]) => (isObject(entry) && entry[PROJECT_ENTRY_KEY] === key ? [name] : [])) : [];
 };
 
-/** The saved sources of `key` that are off here. */
-export const offSources = (state: EditorState, key: string): string[] => sourcesOf(state, key).filter((name) => state.config.enabled[name] === false);
-
-/** What a joined project's page says of its sources here, or none. */
-const sourceNotes = (state: EditorState, key: string): string[] => {
-  const names = sourcesOf(state, key);
-  const off = names.filter((name) => state.config.enabled[name] !== true);
-
-  return names.length === 0 ? [JOINED_SOURCES] : off.length === 0 ? [] : [sourcesOff(off, offSources(state, key).length === off.length)];
-};
-
 export const PROJECTS: SettingsPage = {
   category: 'Project',
   key: 'projects',
@@ -214,7 +202,6 @@ export const PROJECTS: SettingsPage = {
       const elsewhere = state.config.environment !== undefined && manager.id !== state.config.environment.id ? state.catalog().find((one) => one.key === key) : undefined;
       const buttons: PageButton[] = [
         ...(elsewhere === undefined ? [] : [{ command: 'copy-project' as const, label: `Copy settings from ${elsewhere.from.name}`, argument: key, tip: 'Add the sources, playbooks, schedules and repositories that are missing from this environment. Settings already on this environment will stay the same.' }]),
-        ...(manager.other && offSources(state, key).length > 0 ? [{ command: 'sources-on' as const, label: 'Turn on sources', argument: key, tip: "Turn on this project's sources on this environment." }] : []),
         {
           command: 'remove-project',
           label: 'Remove project…',
@@ -223,7 +210,7 @@ export const PROJECTS: SettingsPage = {
           tip: 'Take this project out of settings.json on this environment.',
         },
       ];
-      const page = settingsPage(state, 'General', projectFields(state, key), buttons, [...state.copyNotes(key), ...(manager.other ? sourceNotes(state, key) : [])], LEDE);
+      const page = settingsPage(state, 'General', projectFields(state, key), buttons, [...state.copyNotes(key), ...(manager.other && sourcesOf(state, key).length === 0 ? [JOINED_SOURCES] : [])], LEDE);
       const failed = state.copyError(key);
 
       return failed === null ? page : { ...page, errors: [failed, ...page.errors] };

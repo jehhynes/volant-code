@@ -527,13 +527,15 @@ describe('errorNotices and setupNotices', () => {
     ]);
     expect(errorNotices(snapshot([]))).toEqual([]);
     expect(setupNotices(snapshot([]))).toEqual([]);
-    expect(setupNotices(snapshot([], { sources: [], playbooks: [] })).map(({ id, text, action }) => ({ id, text, action }))).toEqual([
+    // One that is on but could not be built, as a joined project's without its plugin, is not named as off.
+    expect(setupNotices(snapshot([], { sources: [], sourceStates: [{ name: 'forum', project: 'p', kind: 'forum', label: 'Forum', enabled: true }] }))).toEqual([]);
+    expect(setupNotices(snapshot([], { sources: [], sourceStates: [{ name: 'github', project: 'p', kind: 'github', label: 'GitHub', enabled: false }], playbooks: [] })).map(({ id, text, action }) => ({ id, text, action }))).toEqual([
       { id: 'setup:sources', text: 'No source is on.', action: { kind: 'sources', label: 'Turn on a source…' } },
       { id: 'setup:playbooks', text: 'No task playbooks are loaded. Add them under playbooks in C:\\Users\\me\\.claude\\volant\\settings.json.', action: { kind: 'settings', label: 'Open Settings' } },
     ]);
     expect(setupNotices(snapshot([], { sources: [], sourceStates: [] })).map((one) => one.text)).toEqual(['No source is configured. Add one in C:\\Users\\me\\.claude\\volant\\settings.json.']);
     expect(setupNotices(snapshot([], { sources: [], sourceStates: [], configDir: '/home/me/.claude/volant' })).map((one) => one.text)).toEqual(['No source is configured. Add one in /home/me/.claude/volant/settings.json.']);
-    expect(setupNotices(snapshot([], { sources: [], playbooks: [] })).every((one) => one.dismiss === null)).toBe(true);
+    expect(setupNotices(snapshot([], { sources: [], sourceStates: [{ name: 'github', project: 'p', kind: 'github', label: 'GitHub', enabled: false }], playbooks: [] })).every((one) => one.dismiss === null)).toBe(true);
   });
 });
 

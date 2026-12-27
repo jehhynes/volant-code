@@ -196,12 +196,14 @@ describe('two environments', () => {
     closers.push(() => laptopHome.remove());
     mkdirSync(join(laptopHome.home, '.volant'), { recursive: true });
     migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
-    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ harnesses: CHOSEN, sources, playbooks, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
+    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ harnesses: CHOSEN, sources: { ...sources, forum: { kind: 'forum', projectKey: 'acme' } }, playbooks, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
 
     const laptop = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: source(false) }) }, linkPost: servePost({ 'desk.example.ts.net': () => http.port }) });
 
     closers.push(() => laptop.close());
-    await toggleSource(laptop, { name: 'github', enabled: true });
+    // The laptop's sources work without being turned on, and one whose plugin is missing refuses no save, though turned on before.
+    await toggleSource(laptop, { name: 'forum', enabled: true });
+    expect(await routeOf(laptop, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 200, body: { done: true } });
 
     const laptopId = laptop.store.environment.get()!.id;
     const code = (await routeOf(desk, LINK_CODE.path)({})) as { status: number; body: { code: string } };

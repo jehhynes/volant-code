@@ -267,6 +267,20 @@ describe('the list slice', () => {
       expect(list.hiddenEnvironments()).toEqual([]);
     });
 
+    it('shows no source to turn on or off while the managing environment is not reached', () => {
+      const laptop = { on: true };
+      const { environments, changed } = two(laptop);
+      const list = listSlice(new Store(), environments, { scope: () => null });
+      const managed = [{ ...catalog[0]!, managedBy: 'env-b' }];
+
+      list.apply(OWN, { type: 'list', groups: [], header: project('acme', 'env-b'), projects: managed });
+      list.apply(LAPTOP, { type: 'list', groups: [], header: project('acme', 'env-b'), projects: managed });
+      expect(list.get().header?.sources).toHaveLength(1);
+      laptop.on = false;
+      changed();
+      expect(list.get().header?.sources).toEqual([]);
+    });
+
     it("names the sources and schedules of an earlier build's header, which name no project, by that environment's one project", () => {
       const { environments } = two({ on: true });
       const list = listSlice(new Store(), environments, { scope: () => null });

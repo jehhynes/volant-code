@@ -358,7 +358,8 @@ export function listSlice(
     const mine = <T extends { project?: string }>(entries: readonly T[], part: (typeof parts)[number]): T[] =>
       entries.filter((entry) => (entry.project ?? part.at.runs[0]) === part.key).map((entry) => (entry.project === undefined ? { ...entry, project: part.key } : entry));
     // A group keeps its server's tooltip while none of its sources is another project's; one it lost a source of has none, so it is made again.
-    const sources = parts.flatMap((part) => part.header.sources.map((group) => ((own) => ({ ...group, sources: own, ...(own.length === group.sources.length ? {} : { title: '' }) }))(mine(group.sources, part))).filter((group) => group.sources.length > 0));
+    // Only a managing environment's sources turn on and off, so a project whose manager is not reached shows none.
+    const sources = parts.filter((part) => managingOf(part.key, all) !== null).flatMap((part) => part.header.sources.map((group) => ((own) => ({ ...group, sources: own, ...(own.length === group.sources.length ? {} : { title: '' }) }))(mine(group.sources, part))).filter((group) => group.sources.length > 0));
 
     return {
       ...first.header,

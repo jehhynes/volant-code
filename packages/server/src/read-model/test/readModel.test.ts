@@ -118,7 +118,7 @@ describe('readModel', () => {
   });
 
   it('lists configuration errors, then what an unconfigured Volant Code folder lacks, as notices that cannot be dismissed', () => {
-    expect(readModel(snapshot([], { sources: [], errors: { settings: 'bad JSON', playbooks: [], hooks: null, sources: {} } }), NOW, W, LINK_KINDS, WORK_ACTIONS).notices).toEqual([
+    expect(readModel(snapshot([], { sources: [], sourceStates: [{ name: 'github', project: 'p', kind: 'github', label: 'GitHub', enabled: false }], errors: { settings: 'bad JSON', playbooks: [], hooks: null, sources: {} } }), NOW, W, LINK_KINDS, WORK_ACTIONS).notices).toEqual([
       { id: 'settings', class: 'action', text: 'Settings: bad JSON', dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
       { id: 'setup:sources', class: 'action', text: 'No source is on.', dismiss: null, action: { kind: 'sources', label: 'Turn on a source…' } },
     ]);

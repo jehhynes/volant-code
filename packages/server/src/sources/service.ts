@@ -48,7 +48,7 @@ export interface SourcesDeps {
 type LookedUp = { entry: PolledTicket; assignmentKey: string | null } | { error: string };
 
 /**
- * The sources the operator turned on, built from settings: polls each on its interval, one read at a time per source, drops a read that ends after
+ * The sources in use, built from settings: polls each on its interval, one read at a time per source, drops a read that ends after
  * its source was turned off or rebuilt, leaves out an issue another source stores, and links worktrees by branch after a poll.
  */
 export class SourcesService {
@@ -112,12 +112,12 @@ export class SourcesService {
   }
 
   /**
-   * Check sources now: polls each source that is on now, of `projects` and managed here, and restarts its poll interval; returns why it could not,
+   * Check sources now: reads each source in use now, of `projects`, and restarts its poll interval; returns why it could not,
    * or null.
    */
   pollNow(projects: readonly string[]): string | null {
     const sources = this.deps.config().settings.sources;
-    const polled = (name: string): boolean => this.manages(name) && projects.includes(sources[name]?.project ?? '');
+    const polled = (name: string): boolean => projects.includes(sources[name]?.project ?? '');
     const names = [...this.sources.keys()].filter(polled);
 
     if (names.length === 0) {
@@ -130,9 +130,16 @@ export class SourcesService {
     return null;
   }
 
-  /** The sources the operator turned on in the list's header. */
+  /** The sources of the projects this environment manages that the operator turned on. A save is refused while one has an error, so a joined project's sources, which the operator cannot turn off, are left out. */
   enabled(): Set<string> {
-    return this.deps.store.enabledSources();
+    return new Set([...this.deps.store.enabledSources()].filter((name) => this.manages(name)));
+  }
+
+  /** The sources that read: those `enabled`, and every source of a project another environment manages, which only looks up tickets (operator decision 2026-12-27). */
+  inUse(): Set<string> {
+    const joined = Object.keys(this.deps.config().settings.sources).filter((name) => !this.manages(name));
+
+    return new Set([...this.enabled(), ...joined]);
   }
 
   /** Reads an assignment and applies it before the next read of that source, refusing a changed source. */
@@ -431,10 +438,10 @@ export class SourcesService {
       }
     }
 
-    const enabled = this.deps.store.enabledSources();
+    const inUse = this.inUse();
 
     for (const [name, source] of Object.entries(settings.sources)) {
-      if (!enabled.has(name)) {
+      if (!inUse.has(name)) {
         continue;
       }
 

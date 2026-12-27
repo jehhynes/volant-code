@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
 import type { SettingsDeps } from '../../settings.js';
 import { JOINED_SOURCES, joinable, projectJoins } from '../projects.js';
-import { SOURCE_SET } from '@volant/shared/routes/listHeaderRoutes';
 import { harnessSettings } from '../../test/harnessSettings.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
@@ -306,26 +305,15 @@ describe("Settings › a project's General page", () => {
     expect([value('settings-environment-address'), help('settings-environment-address')]).toEqual(['None', 'Where other environments and devices reach this one: none while Tailscale is off or has not answered.']);
   });
 
-  it("asks to turn on the joined project's sources that are off here", async () => {
-    const enabled: Record<string, boolean> = { board: true, forum: false };
-
+  it("shows no source of a joined project as off, since only the managing environment's turn on and off", async () => {
     links['links'] = { status: 200, body: { paired: [] } };
-    await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } }, sources: { board: { kind: 'github', projectKey: 'acme-storefront' }, forum: { projectKey: 'acme-storefront' }, other: { projectKey: 'harbor' } } }, HERE, true, [], {}, { enabled });
+    await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } }, sources: { forum: { projectKey: 'acme-storefront' } } }, HERE, true, [], {}, { enabled: { forum: false } });
     await projectPage('acme-storefront');
-    expect(texts('.settings-note')).toEqual(['These sources are turned off on this environment: forum. This environment cannot start tickets from a source that is off. Sign in to the services the sources use, such as GitHub. Then select "Turn on sources".']);
-
-    // Turned on on this environment, never through the list's icon, which acts on the managing one.
-    links[SOURCE_SET.path.split('/').at(-1)!] = { status: 409, body: { error: 'No such source.' } };
-    press('Turn on sources');
-    await vi.advanceTimersByTimeAsync(0);
-    expect(texts('.settings-error')).toEqual(['The source forum was not turned on: No such source.']);
-    links[SOURCE_SET.path.split('/').at(-1)!] = { status: 200, body: { done: true } };
-    enabled['forum'] = true;
-    enabled['board'] = true;
-    press('Turn on sources');
-    await vi.advanceTimersByTimeAsync(0);
-    await shown!.reload();
     expect([texts('.settings-note'), buttons().includes('Turn on sources')]).toEqual([[], false]);
+    host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-key="sources"]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(host.querySelector('.settings-nav-entry[data-key="source:forum"]')).not.toBeNull();
+    expect(host.querySelector('.settings-nav-entry[data-key="source:forum"] .settings-nav-note')).toBeNull();
   });
 
   describe('choosing the managing environment', () => {
