@@ -204,7 +204,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   }
 
   const id = context.newSessionId();
-  const values = templateValues(ticket, repoOf(settings, ticket), store.work.triagesFor(item.id).filter((entry) => entry.playbook !== null).at(-1)?.context ?? '', context.report);
+  const values = templateValues(ticket, repoOf(settings, ticket), store.work.triagesFor(item.id).filter((entry) => entry.playbook !== null).at(-1)?.context ?? '');
   const session = isSession(item, ticket);
   let prompt: string;
 
@@ -302,7 +302,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   const launch = context.prepare(harness, mode);
   // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it.
   const guided = kind === 'task' && !approved && fresh === null;
-  const full = sessionPrompt(prompt, id, guided ? item.guidance : null);
+  const full = sessionPrompt(prompt, id, context.report, guided ? item.guidance : null);
 
   if (kind === 'task' && playbook !== null && fresh === null) {
     store.work.updateWorkItem(item.id, { taskPrompt: full });

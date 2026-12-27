@@ -166,8 +166,13 @@ export function preference(model: ModelRef | null | undefined, effort: string | 
   return { ...(harness == null ? {} : { harness }), ...(model == null ? {} : { model }), ...(effort == null || effort === '' ? {} : { effort }), ...(speed == null || speed === '' ? {} : { speed }) };
 }
 
-/** The template variables of a session's prompt but its ID, from its ticket, the ticket's repository, its triage's context and the report command. */
-export function templateValues(ticket: Ticket, repo: string, context: string, report: string): Record<Exclude<TemplateVariable, 'session.id'>, string> {
+/** What a task playbook's Run as gives a start: its harness, else the default harness, and its model, effort and speed. */
+export function runAs(settings: Pick<Settings, 'models'>, playbook: TaskPlaybook | null): ModelPreference {
+  return preference(playbook?.model, playbook?.effort, playbook?.speed, playbook?.harness ?? settings.models.default.harness);
+}
+
+/** The template variables of a session's prompt but its ID and report command, from its ticket, the ticket's repository and its triage's context. */
+export function templateValues(ticket: Ticket, repo: string, context: string): Record<Exclude<TemplateVariable, 'session.id' | 'report'>, string> {
   return {
     'ticket.source': ticket.source,
     'ticket.sourceKey': ticket.sourceKey,
@@ -177,7 +182,6 @@ export function templateValues(ticket: Ticket, repo: string, context: string, re
     'ticket.title': ticket.title,
     'ticket.url': ticket.url,
     'ticket.context': context,
-    report,
   };
 }
 

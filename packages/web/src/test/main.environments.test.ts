@@ -261,6 +261,8 @@ describe('a page that reaches two environments', () => {
   });
 
   describe('starting a ticket of the managing environment in another', () => {
+    /** The triage the page fixture's start draft answers. */
+    const TRIAGE = { playbook: 'dev:build', context: 'The cache is stale.', immediacy: null, severity: null, focus: null, links: [] };
     const URL7 = 'https://github.com/acme/app/issues/7';
     /** Each environment's header: this computer (env-a) manages ACME, and each looks up the board's tickets. */
     const managed = (managedBy: string | null): PageHeader => ({ ...header('acme'), sources: [{ kind: 'github', enabled: true, title: 'GitHub', sources: [{ name: 'board', enabled: true, lookup: true }] }], project: { key: 'acme', name: 'ACME', managedBy } });
@@ -292,11 +294,12 @@ describe('a page that reaches two environments', () => {
       const main = root.querySelector<HTMLButtonElement>('.row-main')!;
 
       expect([main.textContent, main.dataset['tip']]).toEqual(['Start in laptop', 'Start in laptop']);
-      // The guidance typed in the start draft goes with the start to the laptop.
+      // The playbook's prompt fills the box as for a start here, and goes to the laptop as edited.
       const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
 
+      await vi.waitFor(() => expect(box.value).toBe('Build the change.'));
       act(() => {
-        box.value = 'Mind the cache.';
+        box.value = 'Build the change. Mind the cache.';
         box.dispatchEvent(new Event('input', { bubbles: true }));
       });
       await rendered();
@@ -304,16 +307,16 @@ describe('a page that reaches two environments', () => {
         ['start', 'Start in laptop'],
         ['start-options', 'Start with options…'],
       ]);
-      // The composer's start draft starts it there too, its button's tooltip naming where, its Playbook chip naming the laptop's triage, and its
-      // box taking guidance, as the laptop fills the prompt.
-      expect([root.querySelector('#composer .send')?.getAttribute('aria-label'), root.querySelector<HTMLElement>('#composer .send')?.dataset['tip'], root.querySelector('#composer [data-action="start-playbook"]')?.textContent, box.placeholder, root.querySelector('#note .start-strip')]).toEqual(['Start', 'Start in laptop (Enter)', expect.stringContaining('Chosen by triage in laptop'), 'laptop fills the prompt at start. Guidance (optional)', null]);
+      // The composer's start draft starts it there too, its button's tooltip naming where, its Playbook chip and box
+      // as for a start here.
+      expect([root.querySelector('#composer .send')?.getAttribute('aria-label'), root.querySelector<HTMLElement>('#composer .send')?.dataset['tip'], root.querySelector('#composer .start-playbook-plain')?.textContent, box.placeholder, root.querySelector('#note .start-strip')]).toEqual(['Start', 'Start in laptop (Enter)', 'dev:build', 'The prompt the session runs', null]);
       await click('.actions-menu [data-id="start"]');
       await vi.waitFor(() => expect(starts()).toHaveLength(1));
 
       const sent = starts()[0]!;
 
       expect(sent.url).toBe(`${LAPTOP}/v1/conversation/start-ticket`);
-      expect(sent.body).toEqual({ pageKey: 'k', opId: expect.any(String), project: 'acme', source: 'board', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:build', playbook: null, guidance: 'Mind the cache.' });
+      expect(sent.body).toEqual({ pageKey: 'k', opId: expect.any(String), project: 'acme', source: 'board', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:build', playbook: 'dev:build', triage: TRIAGE, prompt: 'Build the change. Mind the cache.', model: { harness: 'claude' } });
       expect(posts.filter((one) => one.url.endsWith('/row-action'))).toEqual([]);
       // While the answer is out the row offers no Start and says where it went, also once snoozed, when it no longer offers a start elsewhere.
       expect([root.querySelector('.row-main'), root.querySelector('#list .row[data-row="item:1"]')?.textContent]).toEqual([null, expect.stringContaining('Starting in laptop…')]);
@@ -343,63 +346,18 @@ describe('a page that reaches two environments', () => {
       page.close();
     });
 
-    it('fills the box again when the start moves by itself, and holds edits for Replace whichever way it moved', async () => {
-      const { page, own, laptop } = await start();
-      const box = () => root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
-      const send = () => root.querySelector<HTMLButtonElement>('#composer .send')!;
-      const { workedIn: _laptop, ...here } = waiting;
-      const type = async (text: string) => {
-        act(() => {
-          box().value = text;
-          box().dispatchEvent(new Event('input', { bubbles: true }));
-        });
-        await rendered();
-      };
-
-      await both(own, laptop);
-      await click('#list .row[data-row="item:1"]');
-      await shows(own, 'Fix the cache');
-      // Last worked on the laptop, which fills the prompt: the box takes guidance.
-      expect([box().value, box().getAttribute('aria-label')]).toEqual(['', 'Guidance']);
-
-      // No longer last worked there, an untouched box takes this environment's prompt.
-      act(() => own.emit('list', { groups: [listGroup('unstarted', [here])] }));
-      await vi.waitFor(() => expect(box().value).toBe('Build the change.'));
-      expect(box().getAttribute('aria-label')).toBe('Prompt');
-
-      // Edited, a move back to the laptop holds Start until Replace, so the prompt never goes there as guidance.
-      await type('Build it my way.');
-      act(() => own.emit('list', { groups: [listGroup('unstarted', [waiting])] }));
-      await rendered();
-      expect([box().value, send().disabled, root.querySelector('#note .start-note .session-note-text')?.textContent]).toEqual(['Build it my way.', true, 'Your prompt was written for this environment; this starts on laptop.']);
-      await click('#note [data-action="start-prompt-replace"]');
-      expect([box().value, send().disabled]).toEqual(['', false]);
-
-      // Guidance typed for the laptop holds Start the same way when the start moves here.
-      await type('Mind the cache.');
-      act(() => own.emit('list', { groups: [listGroup('unstarted', [here])] }));
-      await rendered();
-      expect([box().value, send().disabled, root.querySelector('#note .start-note .session-note-text')?.textContent]).toEqual(['Mind the cache.', true, 'Your guidance was written for another environment; this starts here.']);
-      await click('#note [data-action="start-prompt-replace"]');
-      expect(box().value).toBe('Build the change.');
-      page.close();
-    });
-
-    it('holds files attached to a start here when the start moves to another environment, which takes none, until they are removed', async () => {
-      answer = (url) => (url.endsWith('/start-draft') ? Promise.resolve({ status: 200, body: { playbook: 'dev:build', playbooks: [{ name: 'dev:build', runAs: { harness: 'claude' } }], own: null, mode: null, prompt: 'Build the change.', files: true } }) : undefined);
+    it('keeps the prompt, its edits and its files when the start moves to another environment, and sends them there', async () => {
+      answer = (url) =>
+        url.endsWith('/start-draft')
+          ? Promise.resolve({ status: 200, body: { playbook: 'dev:build', playbooks: [{ name: 'dev:build', runAs: { harness: 'claude' } }], own: null, mode: null, prompt: 'Build the change.', triage: TRIAGE, files: true } })
+          : url.endsWith('/start-ticket')
+            ? Promise.resolve({ status: 200, body: { workItemId: 4 } })
+            : undefined;
 
       const { page, own, laptop } = await start();
       const box = () => root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
       const send = () => root.querySelector<HTMLButtonElement>('#composer .send')!;
-      const attached = () => [...root.querySelectorAll('#composer .attachment-name')].map((one) => one.textContent);
       const { workedIn: _laptop, ...here } = waiting;
-      const paste = () => {
-        const event = new Event('paste', { bubbles: true, cancelable: true });
-
-        Object.defineProperty(event, 'clipboardData', { value: { files: [new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'image.png', { type: 'image/png' })], types: ['Files'] } });
-        act(() => void box().dispatchEvent(event));
-        return event.defaultPrevented;
-      };
 
       act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('unstarted', [here])], header: managed('env-a'), scope: null }));
       act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [], header: managed('env-a'), scope: null }));
@@ -407,21 +365,23 @@ describe('a page that reaches two environments', () => {
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');
       await vi.waitFor(() => expect(box().value).toBe('Build the change.'));
-      expect(paste()).toBe(true);
-      await rendered();
-      expect(attached()).toEqual(['image.png']);
 
-      // Moved to the laptop by itself: the files stay in view, the box takes no more, and Start waits until they are removed.
-      act(() => own.emit('list', { groups: [listGroup('unstarted', [waiting])] }));
+      const paste = new Event('paste', { bubbles: true, cancelable: true });
+
+      Object.defineProperty(paste, 'clipboardData', { value: { files: [new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'image.png', { type: 'image/png' })], types: ['Files'] } });
+      act(() => void box().dispatchEvent(paste));
+      act(() => {
+        box().value = 'Build it my way.';
+        box().dispatchEvent(new Event('input', { bubbles: true }));
+      });
       await rendered();
-      expect([attached(), root.querySelector('#composer .attach')!.hasAttribute('disabled'), send().disabled, root.querySelector('#note .start-note .session-note-text')?.textContent]).toEqual([
-        ['image.png'],
-        true,
-        true,
-        'Files go only with a start in this environment. Remove them to start on laptop.',
-      ]);
-      await click('#composer .attachment-remove');
-      expect([attached(), send().disabled]).toEqual([[], false]);
+
+      act(() => own.emit('list', { groups: [listGroup('unstarted', [waiting])] }));
+      await vi.waitFor(() => expect(send().disabled).toBe(false));
+      expect([box().value, send().dataset['tip'], root.querySelector('#note .start-note'), root.querySelector('.dialog')]).toEqual(['Build it my way.', 'Start in laptop (Enter)', null, null]);
+      await click('#composer .send');
+      await vi.waitFor(() => expect(starts()).toHaveLength(1));
+      expect(starts()[0]!.body).toMatchObject({ playbook: 'dev:build', prompt: 'Build it my way.', files: [{ name: 'image.png', base64: 'iVBORw==' }] });
       page.close();
     });
 
@@ -484,9 +444,43 @@ describe('a page that reaches two environments', () => {
       expect(root.querySelector<HTMLButtonElement>('#composer .send')?.disabled).toBe(false);
       await click('#composer .send');
       await vi.waitFor(() => expect(starts()).toHaveLength(1));
-      // At the effort the chip shows, so the laptop's playbook Run as, which this page does not read, fills in none.
-      expect(starts()[0]!.body).toMatchObject({ playbook: null, model: { harness: 'claude', model: { id: 'opus-9' }, effort: 'low' } });
+      // At the effort the chip shows, so the laptop's own playbook decides none of it.
+      expect(starts()[0]!.body).toMatchObject({ playbook: 'dev:build', triage: TRIAGE, model: { harness: 'claude', model: { id: 'opus-9' }, effort: 'low' } });
       expect(starts()[0]!.body).not.toHaveProperty('mode');
+      page.close();
+    });
+
+    it("fills the model from this environment's playbook wherever the start goes, sends all of it, and lets the operator change it", async () => {
+      const model = (id: string, label: string) => ({ harness: 'claude', id, label, coding: null, efforts: ['low', 'high'], defaultEffort: 'low', speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' });
+
+      answer = (url) =>
+        url.endsWith('/start-draft')
+          ? Promise.resolve({ status: 200, body: { playbook: 'dev:build', playbooks: [{ name: 'dev:build', runAs: { harness: 'claude', model: { id: 'opus-9' }, effort: 'high' } }], own: null, mode: null, prompt: 'Build the change.', triage: TRIAGE, files: true } })
+          : url.endsWith('/harnesses')
+            ? Promise.resolve({ status: 200, body: { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {}, lists: { claude: { providers: [], models: [model('opus-9', 'Opus 9'), model('sonnet-9', 'Sonnet 9')] } }, defaults: { claude: { harness: 'claude', model: { id: 'sonnet-9' }, effort: 'low' } } } })
+            : url.endsWith('/start-ticket')
+              ? Promise.resolve({ status: 409, body: { error: 'Try again.' } })
+              : undefined;
+
+      const { page, own, laptop } = await start();
+      const chip = () => root.querySelector('#composer [data-action="model-picker"]')?.textContent;
+
+      await both(own, laptop);
+      await click('#list .row[data-row="item:1"]');
+      await shows(own, 'Fix the cache');
+      expect(root.querySelector('#composer [data-action="start-environment"]')?.textContent).toBe('laptop');
+      await vi.waitFor(() => expect(chip()).toBe('Opus 9 · High'));
+      await click('#composer .send');
+      await vi.waitFor(() => expect(starts()).toHaveLength(1));
+      expect(starts()[0]!.body['model']).toEqual({ harness: 'claude', model: { id: 'opus-9' }, effort: 'high' });
+
+      await vi.waitFor(() => expect(root.querySelector<HTMLButtonElement>('#composer .send')?.disabled).toBe(false));
+      await click('#composer [data-action="model-picker"]');
+      await click('.mp-row[data-model="sonnet-9"]');
+      expect(chip()).toBe('Sonnet 9 · High');
+      await click('#composer .send');
+      await vi.waitFor(() => expect(starts()).toHaveLength(2));
+      expect(starts()[1]!.body['model']).toEqual({ harness: 'claude', model: { id: 'sonnet-9' }, effort: 'high' });
       page.close();
     });
 
@@ -526,9 +520,9 @@ describe('a page that reaches two environments', () => {
       page.close();
     });
 
-    it('shows the one place a ticket can start with why, and keeps the model chip read-only for an environment that takes no model choice', async () => {
-      // The laptop names no `start-choice`, as an earlier build.
-      const older = { ...PROTOCOL, capabilities: ['notice', 'start-elsewhere'] };
+    it('shows the one place a ticket can start with why, as for an environment on an earlier build', async () => {
+      // The laptop names no `start-ticket`, as an earlier build.
+      const older = { ...PROTOCOL, capabilities: ['notice', 'start-elsewhere', 'start-choice'] };
 
       answer = (url) => (url === `${LAPTOP}/page/ping` ? Promise.resolve({ status: 200, body: { build: '', signedIn: true, environment: 'env-b', protocol: older } }) : undefined);
 
@@ -537,7 +531,9 @@ describe('a page that reaches two environments', () => {
       await both(own, laptop);
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');
-      expect(root.querySelector('#composer [data-action="model-picker"]')?.getAttribute('data-tip')).toBe('laptop needs a newer Volant Code to choose a model.');
+      await click('#composer [data-action="start-environment"]');
+      expect(root.querySelector('.start-choice-menu [data-value="env-b"]')?.textContent).toContain('Needs a newer Volant Code');
+      await click('#composer [data-action="start-environment"]');
 
       // A snoozed ticket starts only in its managing environment: the Environment chip still lists the laptop, disabled with why.
       const { startElsewhere: _gone, ...snoozed } = waiting;

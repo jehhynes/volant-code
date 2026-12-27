@@ -39,7 +39,7 @@ export interface ModelPickerProps {
   readonly base: ModelPreference | null;
   /** What the absent fields give in a harness other than the base's, by harness: its model, effort and speed in Settings. */
   readonly bases?: Readonly<Record<string, ModelPreference>>;
-  /** The closed field's text while no model is known here, as a start that another environment's settings decide ("Set by fix-bug in laptop"). */
+  /** The closed field's text while no model is known here, as for a ticket whose triage chooses the playbook ("Chosen by triage"). */
   readonly unresolved?: string;
   /** What the closed chip shows after {@link READ_DELAY_MS} while its lists load; quiet before that instead of "Choose a model". */
   readonly reading?: string | undefined;

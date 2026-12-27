@@ -7,6 +7,8 @@ import { modelPreferenceSchema } from '../models.js';
 import type { ModelPreference } from '../models.js';
 import { sessionModeSchema } from '../sessionMode.js';
 import type { SessionMode } from '../sessionMode.js';
+import { ticketTriageSchema } from './startTicketRoutes.js';
+import type { TicketTriage } from './startTicketRoutes.js';
 
 /** A playbook a start may run, with what its Run as gives: its harness, else the default harness, and its model, effort and speed. */
 export interface StartPlaybook {
@@ -29,6 +31,8 @@ export interface StartDraft {
   readonly guidance?: string | null;
   /** The asked playbook's template filled for the work item's ticket, as its task session would get it before the guidance; null for none. */
   readonly prompt: string | null;
+  /** What triage gave, which a start in another environment sends there; null without a triage, absent from an environment too old to send it. */
+  readonly triage?: TicketTriage | null;
   /** Whether Start takes files with its prompt (`row-action`'s `files`); absent from an environment too old to save them. */
   readonly files?: true;
 }
@@ -52,6 +56,7 @@ export const START_DRAFT: Route<StartDraftInput, StartDraft> = {
     startChoice: absentOr(nullOr(modelPreferenceSchema)),
     guidance: absentOr(nullOr(stringSchema)),
     prompt: nullOr(stringSchema),
+    triage: absentOr(nullOr(ticketTriageSchema)),
     files: absentOr(trueSchema),
   }),
   access: { localOnly: false, scope: 'work-item' },

@@ -1,3 +1,6 @@
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TicketLookup } from '@volant/domain/contract/source';
 import type { ProjectSettings } from '@volant/domain/settings/settings';
@@ -16,14 +19,15 @@ afterEach(() => {
   for (const store of stores.splice(0)) store.close();
 });
 
-const INPUT = { opId: 'op-1', project: 'acme', source: 'github', kind: 'github', sourceKey: '4', url: 'https://github.com/acme/widgets/issues/4', shown: 'dev:develop', playbook: null, guidance: null };
+const INPUT = { opId: 'op-1', project: 'acme', source: 'github', kind: 'github', sourceKey: '4', url: 'https://github.com/acme/widgets/issues/4', shown: 'dev:develop', playbook: 'dev:develop', triage: null, prompt: 'Fix it.' };
 const ASSIGNED: Extract<TicketLookup, { assignmentKey: string | null }> = { ticket: { sourceKey: '4', ref: '#4', repo: '', sourceId: null, title: 'Issue 4', url: INPUT.url, assigned: true, pool: false, sortAt: null, enteredAt: null, keyed: true }, assignmentKey: 'I4:a1' };
 
 /** The route on environment HERE, whose project names MANAGER, with a lookup answer and a flow that makes work item 9 unless told to refuse. */
-function setup(over: { project?: ProjectSettings; lookup?: TicketLookup | { error: string; retry: boolean }; refuse?: string; owner?: string; sourceProject?: string } = {}) {
+function setup(over: { project?: ProjectSettings; lookup?: TicketLookup | { error: string; retry: boolean }; refuse?: string; owner?: string; sourceProject?: string; uploadDir?: string } = {}) {
   const store = migrated.open();
   stores.push(store);
   const events: FlowEvent[] = [];
+  const prompts: string[] = [];
   const notices: unknown[] = [];
   let sends = 0;
   const lookup = over.lookup ?? ASSIGNED;
@@ -35,6 +39,7 @@ function setup(over: { project?: ProjectSettings; lookup?: TicketLookup | { erro
     ticketByUrl: () => (over.owner === undefined ? null : { source: over.owner }),
     send: (event, done) => {
       events.push(event);
+      if (event.type === 'start-ticket') prompts.push(event.prompt(9));
       if (over.refuse !== undefined) return { actions: [], refused: over.refuse };
       store.transaction(() => done({ actions: [], refused: null, made: { workItemId: 9 } }));
       return { actions: [], refused: null, made: { workItemId: 9 } };
@@ -44,11 +49,12 @@ function setup(over: { project?: ProjectSettings; lookup?: TicketLookup | { erro
     operations: store.operations,
     actor: (key) => (key === 'gone' ? null : 'sign-in-a'),
     now: () => 1_000,
+    ...(over.uploadDir === undefined ? {} : { uploadDir: over.uploadDir }),
   };
   const [handler] = startTicketRoutes(deps);
   const answer = (body: Record<string, unknown> = {}, key = 'k1') => handler!.answer({ pageKey: key, ...INPUT, ...body }, { key, remote: true }).then((reply) => declared(handler!.route, reply));
 
-  return { answer, events, notices, current, sends: () => sends };
+  return { answer, events, prompts, notices, current, sends: () => sends };
 }
 
 describe('start-ticket on an environment that does not manage the project', () => {
@@ -56,16 +62,16 @@ describe('start-ticket on an environment that does not manage the project', () =
     const r = setup();
 
     expect(await r.answer()).toEqual({ status: 200, body: { workItemId: 9 } });
-    expect(r.events).toEqual([{ type: 'start-ticket', project: 'acme', source: 'github', ticket: ASSIGNED.ticket, playbook: null, shown: 'dev:develop', guidance: null, choice: null, mode: null }]);
+    expect(r.events).toEqual([{ type: 'start-ticket', project: 'acme', source: 'github', ticket: ASSIGNED.ticket, playbook: 'dev:develop', triage: null, shown: 'dev:develop', choice: null, prompt: expect.any(Function) }]);
     expect(r.notices).toEqual([{ project: 'acme', source: 'github', sourceKey: '4', url: INPUT.url, key: 'I4:a1' }]);
     expect(r.sends()).toBe(1);
 
     expect(await r.answer({}, 'k2')).toEqual({ status: 200, body: { workItemId: 9 } });
     expect(r.events).toHaveLength(1);
-    expect(await r.answer({ guidance: 'other' })).toMatchObject({ status: 409 });
+    expect(await r.answer({ prompt: 'Other.' })).toMatchObject({ status: 409 });
   });
 
-  it('passes a model choice on, and keys the request as before for a start without one, so a repeat across the upgrade answers it', async () => {
+  it('passes a model choice on, and keys the request with it', async () => {
     const r = setup();
     const model = { harness: 'codex', effort: 'high' };
 
@@ -81,18 +87,33 @@ describe('start-ticket on an environment that does not manage the project', () =
     expect(chose.events).toEqual([expect.objectContaining({ type: 'start-ticket', choice: model })]);
   });
 
-  it('passes a mode on, and keys a start without one as before', async () => {
+  it("passes the managing environment's triage on, and keys the request with it", async () => {
     const r = setup();
+    const triage = { playbook: 'dev:develop', context: 'Context 4', immediacy: 'URGENT', severity: null, focus: null, links: [] };
 
-    expect(await r.answer()).toEqual({ status: 200, body: { workItemId: 9 } });
-    // No mode and a null one are the same request; another mode is not.
-    expect(await r.answer({ mode: null })).toEqual({ status: 200, body: { workItemId: 9 } });
-    expect(await r.answer({ mode: 'structured' })).toMatchObject({ status: 409 });
+    expect(await r.answer({ playbook: 'dev:develop', triage })).toEqual({ status: 200, body: { workItemId: 9 } });
+    expect(r.events).toEqual([expect.objectContaining({ type: 'start-ticket', playbook: 'dev:develop', triage })]);
+    expect(await r.answer({ playbook: 'dev:develop', triage: { ...triage, context: 'Other' } })).toMatchObject({ status: 409 });
+  });
 
-    const chose = setup();
+  it('saves files under the work item with their mentions after the prompt, and deletes them when the start is refused', async () => {
+    const uploadDir = mkdtempSync(join(tmpdir(), 'volant-start-ticket-'));
+    const files = [{ name: 'image.png', base64: 'iVBORw0KGgo=' }];
 
-    expect(await chose.answer({ opId: 'op-2', mode: 'structured' })).toEqual({ status: 200, body: { workItemId: 9 } });
-    expect(chose.events).toEqual([expect.objectContaining({ type: 'start-ticket', mode: 'structured' })]);
+    try {
+      const r = setup({ uploadDir });
+
+      expect(await r.answer({ files })).toEqual({ status: 200, body: { workItemId: 9 } });
+      expect(r.prompts).toEqual([expect.stringMatching(/^Fix it\. @.*pasted-.*\.png/)]);
+      const saved = readdirSync(uploadDir, { recursive: true }).length;
+
+      expect(saved).toBeGreaterThan(0);
+      expect(await setup({ uploadDir, refuse: 'No.' }).answer({ files })).toEqual({ status: 409, body: { error: 'No.' } });
+      expect(readdirSync(uploadDir, { recursive: true })).toHaveLength(saved);
+      expect(await setup({ uploadDir }).answer({ files: [{ name: 'a.png', base64: '!' }] })).toEqual({ status: 409, body: { error: 'a.png is not a valid attachment.' } });
+    } finally {
+      rmSync(uploadDir, { recursive: true, force: true });
+    }
   });
 
   it('refuses a project managed here or left without managedBy, another source kind, and a ticket not assigned, keyless, missing or owned by another source', async () => {

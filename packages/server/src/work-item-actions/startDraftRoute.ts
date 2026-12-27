@@ -2,13 +2,14 @@
 // task session's start fills it (startsStore.ts).
 import { START_DRAFT } from '@volant/shared/routes/startDraftRoutes';
 import type { StartDraft } from '@volant/shared/routes/startDraftRoutes';
+import type { TicketTriage } from '@volant/shared/routes/startTicketRoutes';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import { playbookChoices, taskPlaybook } from '@volant/domain/settings/playbook';
 import type { Settings } from '@volant/domain/settings/settings';
-import type { Ticket, WorkItem } from '@volant/domain/model';
+import type { Link, Ticket, Triage, WorkItem } from '@volant/domain/model';
 import { repoOf } from '@volant/domain/git/repo';
 import { renderTaskPrompt } from '@volant/domain/settings/template';
-import { preference, templateValues } from '@volant/domain/transitions/sessionStart';
+import { preference, runAs, templateValues } from '@volant/domain/transitions/sessionStart';
 import { handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 
@@ -16,10 +17,9 @@ export interface StartDraftDeps {
   config(): { settings: Settings; playbooks: ReadonlyMap<string, Playbook> };
   workItem(id: number): WorkItem | null;
   ticket(id: number): Ticket | null;
-  /** The context of the work item's latest triage that chose a playbook; '' for none. */
-  triageContext(workItemId: number): string;
-  /** The report command a session's prompt names. */
-  report(): string;
+  /** The work item's latest triage that chose a playbook; null for none. */
+  triage(workItemId: number): Triage | null;
+  links(ticketId: number): Link[];
 }
 
 /**
@@ -37,11 +37,6 @@ export function startDraft(deps: StartDraftDeps, workItemId: number, asked: stri
   const { settings, playbooks } = deps.config();
   const fallback = settings.models.default.harness;
   const pending = { mode: item.mode ?? null, startChoice: item.startChoice ?? null, guidance: item.guidance };
-  const runAs = (name: string) => {
-    const playbook = taskPlaybook(playbooks, name);
-
-    return preference(playbook?.model, playbook?.effort, playbook?.speed, playbook?.harness ?? fallback);
-  };
 
   if (item.playbook === null) {
     return { playbook: null, playbooks: [], own: preference(item.model, item.effort, item.speed, item.harness ?? fallback), ...pending, prompt: null };
@@ -54,7 +49,7 @@ export function startDraft(deps: StartDraftDeps, workItemId: number, asked: stri
 
   // A playbook settings moved to another project renders no prompt, and the draft offers the ticket's project's playbooks in its place.
   if (playbook === null && asked === null && choices.length > 0) {
-    return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(one) })), own: null, ...pending, prompt: null };
+    return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(settings, taskPlaybook(playbooks, one)) })), own: null, ...pending, prompt: null };
   }
 
   if (playbook === null) {
@@ -63,21 +58,35 @@ export function startDraft(deps: StartDraftDeps, workItemId: number, asked: stri
 
   // A started work item's draft is New session in this work item…'s, which needs no prompt, so a template that does not fill refuses nothing.
   if (item.status !== 'unstarted' && item.status !== 'queued') {
-    return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(one) })), own: null, ...pending, prompt: null };
+    return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(settings, taskPlaybook(playbooks, one)) })), own: null, ...pending, prompt: null };
   }
 
   // A queued start's edited prompt runs in place of its playbook's template while the playbook stays (startsStore.ts).
   if (item.startPrompt != null && name === item.playbook) {
-    return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(one) })), own: null, ...pending, prompt: item.startPrompt };
+    return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(settings, taskPlaybook(playbooks, one)) })), own: null, ...pending, prompt: item.startPrompt };
   }
 
-  const rendered = renderTaskPrompt(playbook.template, templateValues(ticket, repoOf(settings, ticket), deps.triageContext(item.id), deps.report()));
+  const rendered = renderTaskPrompt(playbook.template, templateValues(ticket, repoOf(settings, ticket), deps.triage(item.id)?.context ?? ''));
 
   if ('error' in rendered) {
     return { refused: `Playbook ${playbook.name}: ${rendered.error}` };
   }
 
-  return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(one) })), own: null, ...pending, prompt: rendered.text };
+  return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(settings, taskPlaybook(playbooks, one)) })), own: null, ...pending, prompt: rendered.text };
+}
+
+/** What a start of the work item in another environment sends of its triage. */
+export function ticketTriage(deps: Pick<StartDraftDeps, 'workItem' | 'triage' | 'links'>, workItemId: number): TicketTriage | null {
+  const item = deps.workItem(workItemId);
+  const triage = deps.triage(workItemId);
+
+  if (item === null || triage === null) {
+    return null;
+  }
+
+  const { context, immediacy, severity, focus } = triage;
+
+  return { playbook: triage.playbook!, context, immediacy, severity, focus, links: deps.links(item.ticketId).filter((link) => link.mentioned).map(({ label, target }) => ({ label, target })) };
 }
 
 export function startDraftRoutes(deps: StartDraftDeps): RouteHandler[] {
@@ -85,7 +94,7 @@ export function startDraftRoutes(deps: StartDraftDeps): RouteHandler[] {
     handleWorkItemRoute(START_DRAFT, async ({ playbook }, { workItemId }) => {
       const draft = startDraft(deps, workItemId, playbook);
 
-      return 'refused' in draft ? { status: 409, body: { error: draft.refused } } : { status: 200, body: { ...draft, files: true as const } };
+      return 'refused' in draft ? { status: 409, body: { error: draft.refused } } : { status: 200, body: { ...draft, triage: ticketTriage(deps, workItemId), files: true as const } };
     }),
   ];
 }

@@ -142,7 +142,6 @@ const WORK_ITEM: Columns<WorkItem> = {
   guidance: optionalText,
   // A harness ID, which the harness registry resolves; an unregistered one still reads, so it is not checked here.
   harness: optionalText,
-  startRequested: flag,
   titleOrigin: optional(oneOf<NonNullable<WorkItem['titleOrigin']>>({ 'harness-manual': true, 'harness-auto': true, generated: true, session: true, reply: true })),
   lastHarnessName: optionalText,
   model: optionalModelRef,
@@ -559,8 +558,7 @@ export class WorkQueries {
   }
 
   insertWorkItem(item: NewWorkItem): WorkItem {
-    const row = { startRequested: false, ...item };
-    const inserted = { id: insertRow(this.#statements, 'workItems', WORK_ITEM, row), ...row };
+    const inserted = { id: insertRow(this.#statements, 'workItems', WORK_ITEM, item), ...item };
 
     this.#record(() => workItemAdded(inserted));
 

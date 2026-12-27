@@ -20,6 +20,8 @@ import { defaultRepository, ticketRepository } from '@volant/domain/git/repo';
 import type { TicketRepository } from '@volant/domain/git/repo';
 import { itemHarness, queueWaits } from '@volant/domain/transitions/starts';
 import { playbookChoices, taskPlaybook } from '@volant/domain/settings/playbook';
+import { runAs } from '@volant/domain/transitions/sessionStart';
+import type { ModelPreference } from '@volant/shared/models';
 import { queueRecords } from '../transitions/startsStore.js';
 import { draftFile } from '../work-item-actions/pageOpens.js';
 import { reopenRefusal } from '@volant/domain/transitions/workItemCommands';
@@ -159,6 +161,8 @@ export interface PoolView {
   returned: number;
   /** The playbooks a pick may choose, the triage's among them. */
   playbookChoices: string[];
+  /** What each of `playbookChoices` runs with (`runAs`), by name. */
+  runAs?: Record<string, ModelPreference>;
   /** The repository its work would be in (`ticketRepository`), which line 2 names; null when not known. */
   repository: TicketRepository | null;
 }
@@ -372,8 +376,9 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
     pool: pool.map((ticket) => {
       const triagesOf = poolTriages.get(ticket.id) ?? [];
       const triage = triagesOf.at(-1) ?? null;
+      const choices = playbookChoices(triage?.playbook ?? null, ticket.source, ticket.project, playbooks);
 
-      return { ticket, triage, focus: effectiveFocus(triagesOf, ticket.url), links: links.get(ticket.id) ?? [], returned: returned(ticketItems.get(ticket.id) ?? [], triage?.playbook ?? null, ticket), playbookChoices: playbookChoices(triage?.playbook ?? null, ticket.source, ticket.project, playbooks), repository: ticketRepository(settings, ticket, inputs.repoFolders) };
+      return { ticket, triage, focus: effectiveFocus(triagesOf, ticket.url), links: links.get(ticket.id) ?? [], returned: returned(ticketItems.get(ticket.id) ?? [], triage?.playbook ?? null, ticket), playbookChoices: choices, runAs: Object.fromEntries(choices.map((name) => [name, runAs(settings, taskPlaybook(playbooks, name))])), repository: ticketRepository(settings, ticket, inputs.repoFolders) };
     }),
   };
 }

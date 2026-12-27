@@ -37,6 +37,7 @@ export function templateError(template: string, variables: readonly string[] = T
   return unknown.size > 0 ? `Unknown template variable: ${[...unknown].join(', ')}.` : null;
 }
 const SESSION_ID = /\{\{\s*session\.id\s*\}\}/g;
+const REPORT = /\{\{\s*report\s*\}\}/g;
 
 /** Replaces `{{name}}` with `values[name]`. An unknown variable fails the whole render. Values are not re-scanned. */
 export function render(template: string, values: Readonly<Record<string, string>>): TemplateResult {
@@ -55,9 +56,12 @@ export function render(template: string, values: Readonly<Record<string, string>
   return unknown.size > 0 ? { error: `Unknown template variable: ${[...unknown].join(', ')}.` } : { text };
 }
 
-/** Renders a playbook template, leaving `{{session.id}}` for {@link sessionPrompt}, which knows the new session's ID. */
+/**
+ * Renders a playbook template, leaving `{{session.id}}` and `{{report}}` for {@link sessionPrompt}, which knows the new session's ID and its
+ * environment's report command, so the text can start a session in any environment.
+ */
 export function renderTaskPrompt(template: string, values: Readonly<Record<string, string>>): TemplateResult {
-  return render(template, { ...values, 'session.id': '{{session.id}}' });
+  return render(template, { ...values, 'session.id': '{{session.id}}', report: '{{report}}' });
 }
 
 const PAGE_NAMES: Record<FocusPage, string> = { ticket: 'ticket', pr: 'pull request' };
@@ -113,11 +117,11 @@ export const REPORT_ORDER = 'Send reports before your final reply: a turn ends w
 
 
 /**
- * The first message of one session: the task prompt with its session ID filled in, then the operator's guidance from Start.
+ * The first message of one session: the task prompt with its session ID and report command filled in, then the operator's guidance from Start.
  * The guidance follows the prompt after a blank line, so a leading `/<skill>` still runs the skill, and is not rendered.
  */
-export function sessionPrompt(taskPrompt: string, sessionId: string, guidance: string | null = null): string {
-  const prompt = taskPrompt.trimEnd().replace(SESSION_ID, sessionId);
+export function sessionPrompt(taskPrompt: string, sessionId: string, report: string, guidance: string | null = null): string {
+  const prompt = taskPrompt.trimEnd().replace(SESSION_ID, sessionId).replace(REPORT, () => report);
 
   return guidance === null ? prompt : `${prompt}\n\n${guidance}`;
 }

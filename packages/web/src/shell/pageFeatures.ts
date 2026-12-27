@@ -53,6 +53,7 @@ import { setupDialog } from '../setup/setupDialog.js';
 import { listFeature } from '../list/listFeature.js';
 import type { List } from '../list/listFeature.js';
 import { remoteStarts } from '../list/remoteStarts.js';
+import { UPLOAD_MS } from '@volant/shared/routes/route';
 import { START_TICKET } from '@volant/shared/routes/startTicketRoutes';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { listSlice } from '../list/listSlice.js';
@@ -261,7 +262,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const session = sessionSlice(store);
   // Each Start sent to another environment while its answer is out (remoteStarts.ts).
   const starts = remoteStarts(store, {
-    send: (id, input) => environments.byId(id)?.callRoute(START_TICKET, input) ?? null,
+    send: (id, input) => environments.byId(id)?.callRoute(input.files === undefined ? START_TICKET : { ...START_TICKET, timeoutMs: UPLOAD_MS }, input) ?? null,
     toast: { show: (text, tone) => toastBox.show(text, tone) },
     open: (workItemId, id) => {
       const reached = environments.byId(id);

@@ -91,9 +91,9 @@ const pickSpeed = (value: string) => {
 const words = () => [document.body.textContent ?? '', ...[...document.body.querySelectorAll('[aria-label], [data-tip]')].flatMap((one) => [one.getAttribute('aria-label') ?? '', one.getAttribute('data-tip') ?? ''])].join(' ');
 
 describe('ModelPicker', () => {
-  it('names whose choice it is while no model is known here, as a start another environment decides, with no warning', () => {
-    show({ base: {}, unresolved: 'Set by fix-bug in laptop' });
-    expect(field()).toBe('Set by fix-bug in laptop');
+  it('names whose choice it is while no model is known here, as for a ticket not triaged yet, with no warning', () => {
+    show({ base: {}, unresolved: 'Chosen by triage' });
+    expect(field()).toBe('Chosen by triage');
     expect(host.querySelector('.mp-warn')).toBeNull();
   });
 

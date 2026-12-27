@@ -98,7 +98,7 @@ function triagedItem(store: TriageStore, attempt: Attempt): TriagedItem | null {
     throw new Error(`Work item ${attempt.workItemId} of triage ${attempt.id} is missing.`);
   }
 
-  return { id: item.id, status: item.status, unassignedAt: item.unassignedAt, startRequested: item.startRequested === true, hadSession: store.sessions.sessionsFor(item.id).length > 0 };
+  return { id: item.id, status: item.status, unassignedAt: item.unassignedAt, hadSession: store.sessions.sessionsFor(item.id).length > 0 };
 }
 
 /**
@@ -164,10 +164,6 @@ function write(store: TriageStore, changes: EndChanges, now: number): void {
 /** A work item's status once its triage ended or could not start. */
 function writeStatus(store: TriageStore, now: number, id: number, next: TriagedStatus): void {
   if (next.status === 'queued') {
-    // The operator's Start that waited on triage is carried out.
-    if (store.work.workItem(id)?.startRequested === true) {
-      store.work.updateWorkItem(id, { startRequested: false });
-    }
     queue(store, now, id);
   } else if (next.status === 'failed') {
     fail(store, now, id, next.error);

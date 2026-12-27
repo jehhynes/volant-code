@@ -20,7 +20,7 @@ interface PageConnection {
   readonly key: PageKey | null;
   /** The environment's ID as its `hello` names it, else as the device paired with it; null before either. */
   readonly id: string | null;
-  /** The capabilities its protocol named at the last ping, such as `start-elsewhere`; none before one. */
+  /** The capabilities its protocol named at the last ping, such as `start-ticket`; none before one. */
   readonly capabilities: readonly string[];
   /** Its icon, from its last ping or `hello`; the default before either. */
   readonly icon: EnvironmentIcon;
@@ -107,7 +107,7 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
       key: (): PageKey | null => own().key,
       /** The environment's ID: from its `hello`, else the one the device paired with; null before either. */
       id: (): string | null => own().id,
-      /** The capabilities the environment's protocol names, such as `start-elsewhere`, which the page offers a feature by. */
+      /** The capabilities the environment's protocol names, such as `start-ticket`, which the page offers a feature by. */
       capabilities: (): readonly string[] => own().capabilities,
       /** The icon the environment shows for itself, beside its name. */
       icon: (): EnvironmentIcon => own().icon,

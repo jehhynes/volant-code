@@ -1129,8 +1129,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       config: () => config.current(),
       workItem: (id) => store.work.workItem(id),
       ticket: (id) => store.work.ticket(id),
-      triageContext: (workItemId) => store.work.triagesFor(workItemId).filter((entry) => entry.playbook !== null).at(-1)?.context ?? '',
-      report: () => services.reports.reportCommand(),
+      triage: (workItemId) => store.work.triagesFor(workItemId).filter((entry) => entry.playbook !== null).at(-1) ?? null,
+      links: (ticketId) => store.work.linksFor(ticketId),
     }),
     ...handoffRoutes({
       handoffs: new Handoffs({

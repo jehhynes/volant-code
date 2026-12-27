@@ -1,21 +1,20 @@
 import type { ModelPreference } from '@volant/shared/models';
-import type { SessionMode } from '@volant/shared/sessionMode';
+import type { TicketTriage } from '@volant/shared/routes/startTicketRoutes';
 import type { PolledTicket } from '../contract/source.js';
 import type { Session, Ticket, Triage, WorkItem } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
 import { inProject, playbookRefusal } from '../settings/playbook.js';
 import { failedAtTriage } from '../list/group.js';
 import type { AssignmentFact } from './assignmentHistory.js';
-import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
-import { textOf } from './workItemCommands.js';
+import type { NewTicket, NewTriage, NewWorkItem, Outcome } from './domain.js';
 
 /**
  * Start in another environment (docs/multi-environment.md § Starting a ticket in another environment): the operator's Start of a ticket, sent
  * to an environment that does not manage its project, once its lookup found it assigned. `ticket` is the lookup's; `shown` is the playbook the
- * managing environment's row showed, whose namespace a chosen `playbook` must share; without `playbook` triage chooses one, and its success
- * carries out the Start.
+ * managing environment's row showed, whose namespace `playbook` must share. `triage` is the managing environment's, kept here, so nothing is
+ * triaged again (operator decision 2026-12-27). The caller stores the prompt, whose file mentions need the work item's ID.
  */
-export type StartTicketEvent = { type: 'start-ticket'; project: string; source: string; ticket: PolledTicket; playbook: string | null; shown: string | null; guidance: string | null; choice?: ModelPreference | null; mode?: SessionMode | null };
+export type StartTicketEvent = { type: 'start-ticket'; project: string; source: string; ticket: PolledTicket; playbook: string; triage: TicketTriage | null; shown: string | null; choice?: ModelPreference | null };
 
 export const ALREADY_HERE = 'The ticket already has work in this environment.';
 
@@ -27,11 +26,15 @@ export interface StartTicketRecords {
   playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name' | 'project'>>;
 }
 
-/** What the start writes: the ticket, then its work item, new or continued, and whether it queues now. */
+/** What the start writes: the ticket, then its work item, new or continued, which queues. */
 export interface StartTicketChanges {
   ticket: { insert: NewTicket } | { id: number; patch: Partial<NewTicket> };
   /** A new work item's `ticketId` is the written ticket's, which the store sets. */
-  item: { insert: Omit<NewWorkItem, 'ticketId'> } | { id: number; patch: Partial<NewWorkItem>; queue: boolean };
+  item: { insert: Omit<NewWorkItem, 'ticketId'> } | { id: number; patch: Partial<NewWorkItem> };
+  /** The managing environment's triage, ended, for the written ticket and work item; null when none came. */
+  triage: Omit<NewTriage, 'ticketId' | 'workItemId'> | null;
+  /** The links triage found in the ticket's text. */
+  links: TicketTriage['links'];
 }
 
 /** Decides the whole start before anything is written: a refusal leaves no ticket, work item or notice. */
@@ -44,13 +47,13 @@ export function startTicket(records: StartTicketRecords, event: StartTicketEvent
 
   // A choice replaces the playbook the managing environment's row showed, as Start with guidance… does there.
   // Here the playbook of that name must be of the ticket's project too, as it may be another's on this machine.
-  if (chosen !== null && (records.playbooks.get(chosen)?.kind !== 'task' || !inProject(records.playbooks.get(chosen)!, event.project) || event.shown === null || playbookRefusal(event.shown, event.source, chosen, event.project, records.playbooks) !== null)) {
+  if (records.playbooks.get(chosen)?.kind !== 'task' || !inProject(records.playbooks.get(chosen)!, event.project) || event.shown === null || playbookRefusal(event.shown, event.source, chosen, event.project, records.playbooks) !== null) {
     return { refused: `${chosen} is not a task playbook this environment can start the ticket in.` };
   }
 
   const open = records.open;
 
-  // Only work that never started is taken over: waiting for Start, triaging, or failed at triage, which triages again.
+  // Only work that never started is taken over: waiting for Start, triaging, or failed at triage.
   if (open.some((item) => item.sessions.length > 0 || !(item.status === 'unstarted' || item.status === 'triaging' || failedAtTriage(item)))) {
     return { refused: ALREADY_HERE };
   }
@@ -61,28 +64,15 @@ export function startTicket(records: StartTicketRecords, event: StartTicketEvent
     records.ticket === null
       ? { insert: { project: event.project, source: event.source, sourceKey: entry.sourceKey, sourceId: entry.sourceId, repoRoot: '', snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: now, ...fields } as NewTicket }
       : { id: records.ticket.id, patch: fields };
-  const guidance = textOf(event.guidance);
   const choice = event.choice == null || Object.keys(event.choice).length === 0 ? null : event.choice;
-  const fact: AssignmentFact = { type: 'started-here', playbook: chosen, guidance, ...(choice === null ? {} : { choice }) };
-  // The mode an earlier page chose for this start, which the task session's start reads and clears; none runs the harness's setting.
-  const mode = event.mode == null ? {} : { mode: event.mode };
+  const sent = event.triage;
+  const triage = sent === null ? null : { playbook: sent.playbook, context: sent.context, immediacy: sent.immediacy, severity: sent.severity, focus: sent.focus, model: null, startedAt: now, endedAt: now, error: null };
+  const fact: AssignmentFact = { type: 'started-here', playbook: chosen, guidance: null, ...(choice === null ? {} : { choice }) };
   const existing = open[0];
+  const item: StartTicketChanges['item'] =
+    existing !== undefined
+      ? { id: existing.id, patch: { guidance: null, startChoice: choice, mode: null, playbook: chosen, unassignedAt: null } }
+      : { insert: { taskPrompt: null, warning: null, error: null, unassignedAt: null, createdAt: now, statusAt: now, readyAt: null, runStartedAt: now, arrivedAt: null, doneAt: null, doneReason: null, guidance: null, ...(choice === null ? {} : { startChoice: choice }), playbook: chosen, status: 'queued', queuedAt: now } };
 
-  if (existing !== undefined) {
-    // An unstarted one already has triage's playbook; a triaging or failed one is triaged again unless the operator chose one.
-    const playbook = chosen ?? (existing.status === 'unstarted' ? existing.playbook : null);
-
-    return {
-      changes: {
-        ticket,
-        item: playbook === null ? { id: existing.id, patch: { guidance, startChoice: choice, mode: event.mode ?? null, startRequested: true, status: 'triaging', error: null, unassignedAt: null }, queue: false } : { id: existing.id, patch: { guidance, startChoice: choice, mode: event.mode ?? null, playbook, startRequested: false, unassignedAt: null }, queue: true },
-      },
-      fact,
-    };
-  }
-
-  const base = { taskPrompt: null, warning: null, error: null, unassignedAt: null, createdAt: now, statusAt: now, readyAt: null, runStartedAt: now, arrivedAt: null, doneAt: null, doneReason: null, guidance, ...(choice === null ? {} : { startChoice: choice }), ...mode } as const;
-  const item: Omit<NewWorkItem, 'ticketId'> = chosen === null ? { ...base, playbook: null, status: 'triaging', queuedAt: null, startRequested: true } : { ...base, playbook: chosen, status: 'queued', queuedAt: now };
-
-  return { changes: { ticket, item: { insert: item } }, fact };
+  return { changes: { ticket, item, triage, links: sent?.links ?? [] }, fact };
 }

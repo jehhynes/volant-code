@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { Rig, issue, playbooks } from '../../flow/test/flowRig.js';
 import { legacyPrompt } from '../../test/legacyPrompt.js';
-import { startDraft } from '../startDraftRoute.js';
+import { startDraft, ticketTriage } from '../startDraftRoute.js';
 import type { StartDraftDeps } from '../startDraftRoute.js';
 
 const deps = (h: Rig): StartDraftDeps => ({
   config: () => ({ settings: h.settings, playbooks: h.playbooks }),
   workItem: (id) => h.store.work.workItem(id),
   ticket: (id) => h.store.work.ticket(id),
-  triageContext: (workItemId) => h.store.work.triagesFor(workItemId).filter((entry) => entry.playbook !== null).at(-1)?.context ?? '',
-  report: () => 'node report.mjs',
+  triage: (workItemId) => h.store.work.triagesFor(workItemId).filter((entry) => entry.playbook !== null).at(-1) ?? null,
+  links: (ticketId) => h.store.work.linksFor(ticketId),
 });
 
 describe('start-draft', () => {
@@ -23,8 +23,21 @@ describe('start-draft', () => {
     expect(draft).toMatchObject({ playbook: 'dev:question', own: null, mode: null, prompt: 'Answer Issue 1.\nContext 1' });
     expect('playbooks' in draft && draft.playbooks.find((one) => one.name === 'dev:question')).toEqual({ name: 'dev:question', runAs: { harness: claude, model: { id: 'opus' } } });
     expect('playbooks' in draft && draft.playbooks.find((one) => one.name === 'dev:review')).toEqual({ name: 'dev:review', runAs: { harness: 'codex', effort: 'high' } });
-    // The session's ID is filled only when it starts.
-    expect(startDraft(deps(h), 1, 'dev:review')).toMatchObject({ prompt: 'Review #1 with node report.mjs in {{session.id}}' });
+    // The session's ID and report command are filled only when it starts, in the environment it starts in.
+    expect(startDraft(deps(h), 1, 'dev:review')).toMatchObject({ prompt: 'Review #1 with {{report}} in {{session.id}}' });
+  });
+
+  it("gives triage's result with the links of the ticket's text, for a start in another environment, and none without a triage", () => {
+    const h = new Rig();
+    const triage = h.poll(issue('1'))[0];
+
+    expect(ticketTriage(deps(h), 1)).toBeNull();
+    h.triaged(triage, 'dev:question');
+    const ticketId = h.item(1).ticketId;
+
+    h.store.work.addLink({ ticketId, label: '#9', target: 'https://github.test/9', reportedAt: h.now, mentioned: true });
+    h.store.work.addLink({ ticketId, label: 'PR', target: 'https://github.test/10', reportedAt: h.now, mentioned: false });
+    expect(ticketTriage(deps(h), 1)).toEqual({ playbook: 'dev:question', context: 'Context 1', immediacy: null, severity: null, focus: null, links: [{ label: '#9', target: 'https://github.test/9' }] });
   });
 
   it("gives an ad-hoc work item its own choice and mode and no playbook, refuses a playbook it cannot run, and answers a started work item for New session in this work item…", () => {

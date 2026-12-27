@@ -2,8 +2,8 @@
 // the rule Start and its start draft follow, and the row as the list draws it with them.
 import type { PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 
-/** The capability an environment names when it starts another environment's ticket (`start-ticket`). */
-export const START_ELSEWHERE = 'start-elsewhere';
+/** The capability an environment names when it starts another environment's ticket (`start-ticket`) and gives its own for one. */
+export const START_TICKET = 'start-ticket';
 
 /** An environment the ticket may start in, by its address, ID and machine name; `managing` for the managing environment, whose row it is. */
 export interface StartPlace {
@@ -12,9 +12,6 @@ export interface StartPlace {
   readonly name: string;
   readonly managing: boolean;
 }
-
-/** The capability an environment names when its `start-ticket` takes a model choice. */
-export const START_CHOICE = 'start-choice';
 
 /** Where a row's ticket may start: the place Start uses by default, every place that can take it, the others with why not, and the project. */
 export interface StartChoice {
@@ -26,8 +23,6 @@ export interface StartChoice {
   readonly refused: readonly { readonly id: string; readonly name: string; readonly reason: string }[];
   /** Why the ticket starts only in its managing environment, a reason of the ticket's or the project's; null otherwise. */
   readonly only: string | null;
-  /** The places that take a model choice with the start (`start-choice`), by ID. */
-  readonly choosing: readonly string[];
 }
 
 /** One environment of the row's project as the rule reads it. */
@@ -52,7 +47,7 @@ function looksUp(header: PageHeader | null, source: { source: string; kind: stri
 /**
  * Where the ticket of a row of the environment `rowEnvironment` (by ID) may start; null where the question does not arise: a row that is not a
  * work item of the managing environment, or a project the page reaches in one environment. The places are the managing environment and each
- * other environment of the project that is connected, names `start-elsewhere` and looks up the row's source; the row must carry
+ * other environment of the project that is connected, names `start-ticket` and looks up the row's source; the row must carry
  * `startElsewhere`, which only the managing environment gives, and every environment must name that environment as its manager explicitly.
  * Start defaults to where the ticket was last worked (`workedIn`) when that is a place, else to the managing environment.
  */
@@ -69,20 +64,17 @@ export function startTargets(row: Pick<PageRow, 'workItemId' | 'startElsewhere' 
   const place = (one: ProjectEnvironment): StartPlace => ({ address: one.address, id: one.id ?? one.address, name: one.name, managing: one === managing });
   const others = environments.filter((one) => one !== managing);
   const leftOut = environments.filter((one) => one.managedBy !== manager).map((one) => one.name);
-  const only = leftOut.length > 0 ? `The managing environment is not set to ${managing.name} on ${leftOut.join(', ')}` : elsewhere === undefined ? (row.onlyHere ?? 'Its source cannot start it elsewhere') : null;
+  const only = leftOut.length > 0 ? `The managing environment is not set to ${managing.name} on ${leftOut.join(', ')}` : !managing.capabilities.includes(START_TICKET) ? `${managing.name} needs a newer Volant Code` : elsewhere === undefined ? (row.onlyHere ?? 'Its source cannot start it elsewhere') : null;
   const why = (one: ProjectEnvironment): string | null =>
-    one.id === null || !one.connected ? 'Offline' : !one.capabilities.includes(START_ELSEWHERE) ? 'Needs a newer Volant Code' : !looksUp(one.header, elsewhere!, project) ? `Cannot look up ${elsewhere!.source} tickets` : null;
+    one.id === null || !one.connected ? 'Offline' : !one.capabilities.includes(START_TICKET) ? 'Needs a newer Volant Code' : !looksUp(one.header, elsewhere!, project) ? `Cannot look up ${elsewhere!.source} tickets` : null;
   const peers = only === null ? others.filter((one) => why(one) === null) : [];
   const places = [place(managing), ...peers.map(place)];
   // Every other environment of the project shows in the Environment chip, the ones that cannot take the ticket disabled with why.
   const refused = others.flatMap((one) => ((reason) => (reason === null ? [] : [{ id: one.id ?? one.address, name: one.name, reason }]))(only ?? why(one)));
   const chosen = places.find((one) => !one.managing && one.id === row.workedIn) ?? places[0]!;
 
-  return { project, default: chosen, places, refused, only, choosing: peers.filter((one) => one.capabilities.includes(START_CHOICE)).map((one) => one.id!) };
+  return { project, default: chosen, places, refused, only };
 }
-
-/** The playbook choice's first value, which leaves the playbook to triage in the environment that starts the ticket. */
-export const byTriage = (name: string): string => `Chosen by triage in ${name}`;
 
 /** The row's controls that start its ticket, which a start out for it withholds. */
 const starts = (action: { id: string }): boolean => action.id === 'start';

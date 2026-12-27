@@ -91,7 +91,7 @@ export type FlowEvent =
   | PromptUnsentEvent
   | StopEvent
   | OperatorActionEvent
-  | StartTicketEvent
+  | (StartTicketEvent & { prompt(workItemId: number): string })
   | { type: 'tick' };
 
 /** Approve's prompt, stored as the operator's next message to the session that reported the review, which the server then types. */

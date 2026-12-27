@@ -520,7 +520,7 @@ describe('the page in use', () => {
       { id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null },
       { id: 'snooze' as const, label: 'Snooze…', icon: 'clockface', group: 'state' as const, form: snoozeForm('Pool ticket') },
     ];
-    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'gh 9', url: 'https://github.com/o/r/issues/9', actions, main: 'Start', playbook: 'dev:fix', playbooks: ['dev:fix', 'dev:build'] });
+    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'gh 9', url: 'https://github.com/o/r/issues/9', actions, main: 'Start', playbook: 'dev:fix', playbooks: ['dev:fix', 'dev:build'], runAs: { 'dev:fix': { harness: 'claude', model: { id: 'opus-9' } }, 'dev:build': { harness: 'claude' } } });
 
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })]), listGroup('unstarted', [pool])] });
     posts = [];
@@ -556,10 +556,12 @@ describe('the page in use', () => {
       'Not picked yet',
       'ticket:9',
     ]);
+    // The playbook fills the Model and harness chip.
+    expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).toBe('opus-9');
     // The New session screen, its chips' row holding the Playbook chip; only a work item's draft reads the prompt, so its box takes guidance.
     expect([root.classList.contains('launch-open'), root.querySelector('.new-session-head')?.classList.contains('untitled'), root.querySelector('#note .start-strip'), root.querySelector<HTMLTextAreaElement>('#composer textarea')?.placeholder]).toEqual([true, false, null, 'The prompt is filled at start. Guidance (optional)']);
     await click('#composer [data-action="start-playbook"]');
-    expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(["dev:fixtriage's choice", 'dev:build']);
+    expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(['dev:fix', 'dev:build']);
     await click('.start-choice-menu .menu-row[data-value="dev:build"]');
     const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
 

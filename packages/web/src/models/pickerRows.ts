@@ -95,7 +95,7 @@ export function shownChoice(choice: ModelPreference, list: PickerHarness['list']
  * harness (`bases`). Null before the start draft is read, or for a playbook it does not list.
  */
 export function inheritedChoice(
-  read: StartDraft | null,
+  read: Pick<StartDraft, 'own' | 'playbooks'> | null,
   name: string | null,
   defaults: Readonly<Record<string, ModelPreference>>,
 ): { choice: ModelPreference; bases: Readonly<Record<string, ModelPreference>> } | null {

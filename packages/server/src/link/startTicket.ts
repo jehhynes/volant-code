@@ -6,6 +6,7 @@ import { manages } from '@volant/domain/settings/settings';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { Ticket } from '@volant/domain/model';
 import { pageClosed } from '../access/pageScopes.js';
+import { AttachmentError, firstMessageFiles } from '../new-session/firstMessageFiles.js';
 import { operationKey, record, repeated } from '../routes/operations.js';
 import type { Operations } from '../routes/operations.js';
 import { handleRoute } from '../routes/routeHandler.js';
@@ -30,6 +31,8 @@ export interface StartTicketDeps {
   operations: Operations;
   actor(key: string): string | null;
   now(): number;
+  /** The folder a start's files are saved in; the upload folder when left out. */
+  uploadDir?: string;
 }
 
 /** A model choice that sets nothing is none. */
@@ -47,9 +50,8 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
         return pageClosed();
       }
 
-      // A start with no model choice keeps the fields it hashed before `model` existed, so a repeat across the upgrade still answers it.
       // A success is kept by sign-in and request ID in the transaction that made the work item, so a repeat answers it; a refusal is not kept.
-      const operation = operationKey(actor, 'start-ticket', input.opId, [input.project, input.source, input.kind, input.sourceKey, input.url, input.shown, input.playbook, input.guidance, ...((choice) => (choice === null ? [] : [choice]))(choiceOf(input.model)), ...(input.mode == null ? [] : [input.mode])]);
+      const operation = operationKey(actor, 'start-ticket', input.opId, [input.project, input.source, input.kind, input.sourceKey, input.url, input.shown, input.playbook, input.triage, input.prompt, choiceOf(input.model), input.files ?? []]);
       const earlier = repeated<TicketStarted>(deps.operations, operation);
 
       if (earlier !== null) {
@@ -89,16 +91,26 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
 
         if (owner !== null && owner.source !== input.source) return refused(`${ticket.ref} belongs to the ${owner.source} source here.`);
 
+        const attachments = firstMessageFiles(input.files ?? [], input.prompt, deps.now(), deps.uploadDir);
         let made: number | null = null;
-        const result = deps.send({ type: 'start-ticket', project: input.project, source: input.source, ticket, playbook: input.playbook, shown: input.shown, guidance: input.guidance, choice: choiceOf(input.model), mode: input.mode ?? null }, (done) => {
-          made = done.made?.workItemId ?? null;
+        let result: FlowResult;
 
-          if (made !== null) {
-            record(deps.operations, operation, { workItemId: made }, deps.now());
-            deps.enqueue({ project: input.project, source: input.source, sourceKey: ticket.sourceKey, url: ticket.url, key: lookup.assignmentKey! });
-          }
-        });
+        try {
+          result = deps.send({ type: 'start-ticket', project: input.project, source: input.source, ticket, playbook: input.playbook, triage: input.triage, shown: input.shown, choice: choiceOf(input.model), prompt: attachments.prompt }, (done) => {
+            made = done.made?.workItemId ?? null;
 
+            if (made !== null) {
+              record(deps.operations, operation, { workItemId: made }, deps.now());
+              deps.enqueue({ project: input.project, source: input.source, sourceKey: ticket.sourceKey, url: ticket.url, key: lookup.assignmentKey! });
+            }
+          });
+        } catch (error) {
+          attachments.discard();
+          if (!(error instanceof AttachmentError)) throw error;
+          return refused(error.message);
+        }
+
+        if (result.refused !== null) attachments.discard();
         return result.refused !== null ? refused(result.refused) : made === null ? refused('The ticket was not started.') : { status: 200, body: { workItemId: made } };
       }, (): RouteReply<TicketStarted> | null => repeated<TicketStarted>(deps.operations, operation));
 

@@ -39,11 +39,11 @@ const CARD_RULES = [
 
 
 describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
-  it('fills the session ID in the template and in the report command of the contract, which is not part of the prompt', () => {
-    const task = renderTaskPrompt('Work on {{ticket.sourceKey}} as {{session.id}}.\n\n', { 'ticket.sourceKey': '7' });
+  it("fills the session ID and the report command in the template when the session starts, and the ID in the contract's report command, which is not part of the prompt", () => {
+    const task = renderTaskPrompt('Work on {{ticket.sourceKey}} as {{session.id}} with {{report}}.\n\n', { 'ticket.sourceKey': '7' });
 
-    expect(task).toEqual({ text: 'Work on 7 as {{session.id}}.\n\n' });
-    expect(sessionPrompt((task as { text: string }).text, 's-1')).toBe('Work on 7 as s-1.');
+    expect(task).toEqual({ text: 'Work on 7 as {{session.id}} with {{report}}.\n\n' });
+    expect(sessionPrompt((task as { text: string }).text, 's-1', 'node "C:/$&/server.js" report')).toBe('Work on 7 as s-1 with node "C:/$&/server.js" report.');
     expect(sessionContract('s-1', 'node "C:/h/server.js" report', ['done'], TOOLS, 'task').split('\n').slice(0, 2)).toEqual([
       'Report to Volant Code with these commands:',
       'Run `node "C:/h/server.js" report <command> s-1 <arguments>`, where `<command> <arguments>` is one of:',

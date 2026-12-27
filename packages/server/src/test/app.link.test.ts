@@ -9,6 +9,7 @@ import { DEVICE_ENABLE } from '@volant/shared/routes/deviceRoutes';
 import { PAGE_PAIR_CODE } from '@volant/shared/routes/pageRoutes';
 import { deviceRoutes } from '../access/deviceRoutes.js';
 import { AUTO_START_SET } from '@volant/shared/routes/listHeaderRoutes';
+import { ticketTriage } from '../work-item-actions/startDraftRoute.js';
 import { START_TICKET } from '@volant/shared/routes/startTicketRoutes';
 import { createServerApp } from '../root.js';
 import type { Snapshot } from '../read-model/snapshot.js';
@@ -211,14 +212,16 @@ describe('two environments', () => {
     expect((await routeOf(laptop, LINK_PAIR_AT.path)({ address: 'desk.example.ts.net', code: code.body.code, manager: deskId })).status).toBe(200);
 
     // The page sends the laptop the desk row's ticket with the playbook chosen; the laptop makes its work item and tells the desk.
-    const start = { opId: 'r-1', project: 'acme', source: 'github', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:develop', playbook: 'dev:develop', guidance: 'Mind the cache' };
+    const start = { opId: 'r-1', project: 'acme', source: 'github', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:develop', playbook: 'dev:develop', triage: ticketTriage({ workItem: (id) => desk.store.work.workItem(id), triage: (id) => desk.store.work.triagesFor(id).at(-1) ?? null, links: (id) => desk.store.work.linksFor(id) }, deskItem.id), prompt: 'Develop #7 with care.' };
     const started = await routeOf(laptop, START_TICKET.path)({ pageKey: laptop.page!.opened(false, 'sign-in-a'), ...start });
 
     expect(started).toMatchObject({ status: 200, body: { workItemId: expect.any(Number) } });
 
     const laptopItem = (started.body as { workItemId: number }).workItemId;
 
-    expect(laptop.store.work.workItem(laptopItem)).toMatchObject({ status: 'queued', playbook: 'dev:develop', guidance: 'Mind the cache' });
+    expect(laptop.store.work.workItem(laptopItem)).toMatchObject({ status: 'queued', playbook: 'dev:develop', startPrompt: 'Develop #7 with care.' });
+    // The laptop has no classifier here: it keeps the desk's triage.
+    expect(laptop.store.work.triagesFor(laptopItem)).toEqual([expect.objectContaining({ playbook: 'dev:develop', context: expect.stringContaining('Issue 7 text') })]);
     await until(() => (desk.store.work.workItem(deskItem.id) === null ? true : null));
     expect(desk.store.link.ticketWork(ticketId)).toBe(laptopId);
 

@@ -57,7 +57,6 @@ const NEW_TICKET: NewTicket = {
 
 const WORK_ITEM_ROW = {
   id: 3,
-  startRequested: 0,
   effort: 'high',
   speed: null,
   ticketId: 1,
@@ -151,7 +150,7 @@ describe('work row decoders', () => {
   });
 
   it('read a work item with its flags', () => {
-    expect(decodeWorkItem(WORK_ITEM_ROW)).toEqual({ ...WORK_ITEM_ROW, startRequested: false, model: { follow: 'opus' }, startChoice: { harness: 'codex', model: { id: 'gpt-9' }, effort: 'high' } });
+    expect(decodeWorkItem(WORK_ITEM_ROW)).toEqual({ ...WORK_ITEM_ROW, model: { follow: 'opus' }, startChoice: { harness: 'codex', model: { id: 'gpt-9' }, effort: 'high' } });
   });
 
   it('read a triage', () => {
@@ -217,7 +216,6 @@ describe('work row decoders', () => {
   it('refuse a work item or done search row whose column has the wrong type, naming the column', () => {
     expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, status: null })).toThrow("A workItems row's status is not text.");
     expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, createdAt: null })).toThrow("A workItems row's createdAt is not a number.");
-    expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, startRequested: null })).toThrow("A workItems row's startRequested is not 0 or 1.");
     expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, doneReason: 1 })).toThrow("A workItems row's doneReason is not text.");
     // A model ID stored before the column held references, and a preference with a field the schema does not take.
     expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, model: 'opus' })).toThrow(/^A workItems row's model .*is not a JSON model reference\.$/);
@@ -659,9 +657,9 @@ describe('WorkQueries', () => {
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
 
     expect(() => work.updateWorkItem(99, { status: 'done' })).toThrow('No workItems row with id 99.');
-    db.exec('UPDATE workItems SET startRequested = 5');
-    expect(() => work.workItem(item.id)).toThrow("A workItems row's startRequested is not 0 or 1.");
-    expect(() => work.workItemsForTicket(ticket.id)).toThrow("A workItems row's startRequested is not 0 or 1.");
+    db.exec("UPDATE workItems SET createdAt = 'soon'");
+    expect(() => work.workItem(item.id)).toThrow("A workItems row's createdAt is not a number.");
+    expect(() => work.workItemsForTicket(ticket.id)).toThrow("A workItems row's createdAt is not a number.");
   });
 
   it('fails reading a stored ticket that does not hold one, rather than returning it', () => {

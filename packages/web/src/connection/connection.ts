@@ -92,7 +92,7 @@ export class Connection {
   environmentId: string | null = null;
   /** The environment's icon as its server last gave it, kept while it is not reached; the default before it answered. */
   icon: EnvironmentIcon = 'monitor';
-  /** The capabilities the server's protocol names, such as `start-elsewhere`, as of its last ping; none before one. */
+  /** The capabilities the server's protocol names, such as `start-ticket`, as of its last ping; none before one. */
   capabilities: readonly string[] = [];
   #source: Stream | null = null;
   #attempts = 0;

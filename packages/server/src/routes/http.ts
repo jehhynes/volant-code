@@ -24,6 +24,7 @@ import { deviceRoutes } from '../access/deviceRoutes.js';
 import { pairPage, refuseSignedOut, signInPage } from '../access/pageSignIn.js';
 import { NEW_SESSION, PAGE_SESSION, SESSION_FILE_BODY_LIMIT } from '@volant/shared/routes/newSessionRoutes';
 import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
+import { START_TICKET } from '@volant/shared/routes/startTicketRoutes';
 import { failed, json, jsonCompressed, queryOf, readJson, refuseHeld } from './jsonReplies.js';
 import { PageStreams } from './pageStreams.js';
 import { handleRoute, handleStream, handleWorkItemStream } from './routeHandler.js';
@@ -132,7 +133,7 @@ const CONTROL_CONTEXT: RouteContext = { key: '', remote: false };
  */
 const HEARTBEAT_MS = 15_000;
 /** The routes whose body may carry a first message's files: New session, New session in this work item… and Start. */
-const FILE_ROUTES = new Set([NEW_SESSION.path, PAGE_SESSION.path, ROW_ACTION.path]);
+const FILE_ROUTES = new Set([NEW_SESSION.path, PAGE_SESSION.path, ROW_ACTION.path, START_TICKET.path]);
 /** How long the page's fixed port is tried again while taken. */
 const PAGE_PORT_WAIT_MS = 3_000;
 /** The answer to a preflight of another environment's page in this tailnet. */

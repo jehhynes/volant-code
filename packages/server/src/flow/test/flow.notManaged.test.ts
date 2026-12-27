@@ -65,18 +65,12 @@ describe('an environment that does not manage the project (multi-environment.md 
     expect([h.store.work.findTicket('github', '1')!.assigned, h.store.work.findTicket('github', '2')!.assigned]).toEqual([true, false]);
   });
 
-  it("starts nothing by itself after triage, but carries out the operator's Start that waited on triage", () => {
+  it("starts nothing by itself after triage", () => {
     const h = rig(HERE);
     const triage = triaging(h);
 
     expect(h.triaged(triage, 'support:defect')).toEqual([]);
     expect(h.store.work.workItem(1)).toMatchObject({ status: 'unstarted', error: NOT_MANAGED });
-
-    const again = rig(HERE);
-    const second = triaging(again);
-    again.store.work.updateWorkItem(1, { startRequested: true });
-    expect(again.triaged(second, 'dev:develop')).toEqual([expect.objectContaining({ type: 'start-session', workItemId: 1 })]);
-    expect(again.store.work.workItem(1)).toMatchObject({ startRequested: false });
   });
 });
 
@@ -96,8 +90,8 @@ describe('the held automatic start (multi-environment.md § Where a work item ru
     const triage = h.poll(issue('1'))[0];
 
     h.store.link.setTicketWork(1, HERE, h.now);
-    h.store.work.updateWorkItem(1, { startRequested: true });
-    const action = h.triaged(triage, 'support:defect')[0];
+    h.triaged(triage, 'support:defect');
+    const action = h.act({ type: 'start', workItemId: 1 })[0];
     // Only a session that started here makes this the environment the ticket was last worked in.
     expect(h.store.link.ticketWork(1)).toBe(HERE);
     h.started(action);
@@ -114,42 +108,42 @@ describe('the held automatic start (multi-environment.md § Where a work item ru
 
 describe('Start in another environment (multi-environment.md § Starting a ticket in another environment)', () => {
   const looked = (key: string, extra: Partial<ReturnType<typeof issue>> = {}) => ({ ...issue(key), number: key, keyed: true, blockers: [], ...extra });
-  const start = (h: Rig, extra: { playbook?: string | null; shown?: string | null; guidance?: string | null; ticket?: ReturnType<typeof looked>; choice?: ModelPreference; mode?: 'structured' | 'terminal' } = {}) =>
-    h.send({ type: 'start-ticket', project: 'p', source: 'github', ticket: extra.ticket ?? looked('4'), playbook: extra.playbook ?? null, shown: extra.shown === undefined ? 'dev:develop' : extra.shown, guidance: extra.guidance ?? null, ...(extra.choice === undefined ? {} : { choice: extra.choice }), ...(extra.mode === undefined ? {} : { mode: extra.mode }) });
+  const start = (h: Rig, extra: { playbook?: string; shown?: string | null; ticket?: ReturnType<typeof looked>; choice?: ModelPreference } = {}) =>
+    h.send({ type: 'start-ticket', project: 'p', source: 'github', ticket: extra.ticket ?? looked('4'), playbook: extra.playbook ?? 'dev:develop', triage: null, prompt: () => 'Do it.', shown: extra.shown === undefined ? 'dev:develop' : extra.shown, ...(extra.choice === undefined ? {} : { choice: extra.choice }) });
 
-  it("keeps the start's mode on the work item it makes, as its task session's start reads it, and on one it takes over", () => {
-    const h = rig(HERE);
-
-    start(h, { mode: 'structured' });
-    expect(h.store.work.workItem(1)).toMatchObject({ status: 'triaging', mode: 'structured' });
-    // Started again while it triages, with no mode: the harness's setting, not the earlier start's.
-    expect(start(h).refused).toBeNull();
-    expect(h.store.work.workItem(1)).toMatchObject({ mode: null });
-  });
-
-  it('without a playbook, triages and then starts in one press, keeping the guidance', () => {
-    const h = rig(HERE);
-    const result = start(h, { guidance: ' Look at the logs ' });
-
-    expect(result).toMatchObject({ refused: null, made: { workItemId: 1 } });
-    expect(h.store.work.findTicket('github', '4')).toMatchObject({ assigned: true, keyed: true });
-    expect(h.store.work.workItem(1)).toMatchObject({ status: 'triaging', startRequested: true, guidance: 'Look at the logs' });
-    const triage = result.actions.find((action) => action.type === 'triage');
-
-    expect(h.triaged(triage, 'dev:question')).toEqual([expect.objectContaining({ type: 'start-session', workItemId: 1 })]);
-  });
-
-  it("without a playbook, keeps the start's model choice through triage and launches the task session with it, and records it", () => {
+  it("launches the task session with the start's model choice, and refuses a harness it cannot run", () => {
     const h = rig(HERE);
     const choice = { harness: 'codex', model: { id: 'gpt-8' }, effort: 'low' } as const;
 
     h.modelLists.set('codex', { from: 'listed', at: 0, providers: [], models: ['gpt-9', 'gpt-8'].map((id) => ({ harness: 'codex', id, label: id, family: 'gpt', coding: true, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'listed' as const, hidden: false, via: 'sign-in' as const })) });
 
-    const result = start(h, { choice });
+    expect(start(h, { choice, playbook: 'dev:question' }).actions).toEqual([expect.objectContaining({ type: 'start-session', workItemId: 1, kind: 'task', harness: 'codex', model: 'gpt-8', effort: 'low' })]);
+    expect(start(rig(HERE), { choice: { harness: 'gone' } }).refused).toBe('Choose Claude or Codex.');
+  });
 
-    expect(h.store.work.workItem(1)).toMatchObject({ status: 'triaging', startChoice: choice });
-    expect(h.triaged(result.actions.find((action) => action.type === 'triage'), 'dev:question')).toEqual([expect.objectContaining({ type: 'start-session', workItemId: 1, kind: 'task', harness: 'codex', model: 'gpt-8', effort: 'low' })]);
-    expect(start(rig(HERE), { playbook: 'dev:develop', choice: { harness: 'gone' } }).refused).toBe('Choose Claude or Codex.');
+  it("with the managing environment's triage, starts its playbook at once with the prompt sent, and keeps its context, focus, rating and new links", () => {
+    const h = rig(HERE);
+    const triage = { playbook: 'dev:question', context: 'The cache is stale.', immediacy: 'URGENT', severity: 'HIGH', focus: 'https://github.test/4#c1', links: [{ label: 'mention', target: 'https://github.test/9' }, { label: '#8', target: 'https://github.test/8' }] } as const;
+    const event = { type: 'start-ticket', project: 'p', source: 'github', ticket: looked('4'), playbook: 'dev:question', triage, shown: 'dev:question', prompt: (id: number) => `Answer it as {{session.id}}, item ${id}.` } as const;
+    // The ticket worked here before, where a session reported a link that triage found mentioned.
+    const { id } = h.store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '4', ref: '#4', repo: '', sourceId: null, title: 'Issue 4', url: 'u4', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+
+    h.store.work.addLink({ ticketId: id, label: 'PR #9', target: 'https://github.test/9', reportedAt: 5, mentioned: false });
+
+    const { actions, made } = h.send(event);
+    const item = made!.workItemId;
+
+    expect(actions).toEqual([expect.objectContaining({ type: 'start-session', workItemId: item })]);
+    expect(h.item(item).taskPrompt).toMatch(new RegExp(`^Answer it as (?!\\{).+, item ${item}\\.$`));
+    expect(h.store.work.triagesFor(item)).toEqual([expect.objectContaining({ playbook: 'dev:question', context: 'The cache is stale.', immediacy: 'URGENT', severity: 'HIGH', focus: 'https://github.test/4#c1', endedAt: h.now, error: null })]);
+    expect(h.store.work.linksFor(id)).toEqual([expect.objectContaining({ label: 'PR #9', reportedAt: 5, mentioned: false }), expect.objectContaining({ label: '#8', mentioned: true })]);
+
+    // Another playbook chosen keeps the same triage.
+    const other = rig(HERE);
+
+    other.send({ ...event, playbook: 'dev:develop' });
+    expect(other.item(1).playbook).toBe('dev:develop');
+    expect(other.store.work.triagesFor(1)).toEqual([expect.objectContaining({ playbook: 'dev:question', context: 'The cache is stale.' })]);
   });
 
   it('with a playbook, queues at once, and an open blocker holds it', () => {

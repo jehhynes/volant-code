@@ -5,7 +5,7 @@ import type { Answer } from '../../connection/request.js';
 import { Store } from '../../shell/store.js';
 import { remoteStarts } from '../remoteStarts.js';
 
-const input = (opId: string): StartTicket => ({ opId, project: 'acme', source: 'board', kind: 'github', sourceKey: '7', url: 'https://github.com/acme/app/issues/7', shown: 'dev:build', playbook: null, guidance: null });
+const input = (opId: string): StartTicket => ({ opId, project: 'acme', source: 'board', kind: 'github', sourceKey: '7', url: 'https://github.com/acme/app/issues/7', shown: 'dev:build', playbook: 'dev:build', triage: null, prompt: 'Build it.' });
 const start = (opId = 'r-1', destination = 'env-b') => ({ destination, machine: 'laptop', ref: '#7', input: input(opId) });
 
 /** A page whose `start-ticket` calls to env-b wait for the test; another environment is not reached. */

@@ -14,6 +14,7 @@ import type { Store } from '../shell/store.js';
 import { sourceIcons } from './list.js';
 import { rowKey } from './listState.js';
 import type { ListRow, ProjectLook } from './listState.js';
+import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { startTargets, withStarts } from './startTargets.js';
 import type { RemoteStart } from './remoteStarts.js';
 
@@ -434,7 +435,8 @@ export function listSlice(
           return row;
         }
 
-        const places = runningIn(project, all).map((one) => ({ address: one.environment.address, id: one.link.id(), name: environmentName(one.environment), connected: one.link.connected(), capabilities: one.link.capabilities?.() ?? [], header: one.list.header, managedBy: definition(one, project)?.managedBy ?? null }));
+        // The page's own environment served this page, so it has the page's capabilities; only another one's ping names them.
+        const places = runningIn(project, all).map((one) => ({ address: one.environment.address, id: one.link.id(), name: environmentName(one.environment), connected: one.link.connected(), capabilities: one.environment.own ? PROTOCOL.capabilities : (one.link.capabilities?.() ?? []), header: one.list.header, managedBy: definition(one, project)?.managedBy ?? null }));
 
         return withStarts(row, startTargets(row, at, project, places), null);
       }),
