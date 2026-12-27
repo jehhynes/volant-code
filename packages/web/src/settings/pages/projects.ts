@@ -1,4 +1,5 @@
 import type { EnvironmentInfo, JsonObject } from '@volant/shared/routes/settingsRoutes';
+import { PROJECT_MANAGER } from '@volant/shared/routes/settingsRoutes';
 import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
 import { type Section, getAt, isObject, setAt } from '../fields.js';
 import type { PageHeader, PageProject } from '@volant/shared/routes/listHeaderRoutes';
@@ -12,7 +13,7 @@ import { type PageButton, type SettingsPage, add, entryPages, item, named, newPa
 /**
  * A project another environment the page reaches runs, which a machine with no project may join: its key, its name, its tile's color and
  * abbreviation where set, its managing environment as `managedBy` names it (the address only while the page reaches it), and that
- * environment's machine name.
+ * environment's machine name; `from` is the environment its settings are copied from, the managing one where the page reaches it.
  */
 export interface ProjectJoin {
   readonly key: string;
@@ -21,6 +22,7 @@ export interface ProjectJoin {
   readonly abbreviation?: string;
   readonly managedBy: { readonly id: string; readonly address?: string };
   readonly machine: string;
+  readonly from: { readonly address: string; readonly name: string };
 }
 
 /** An environment as the catalog reads it: its address, whether it served the page, and its connection's ID and state. */
@@ -37,31 +39,54 @@ interface CatalogEnvironment {
 export function projectJoins(environments: { all(): readonly CatalogEnvironment[] }, headerOf: (address: string) => PageHeader | null, catalogOf: (address: string) => readonly PageProject[] | null = () => null): ProjectJoin[] {
   const found = new Map<string, ProjectJoin>();
   const all = environments.all();
+  const run = (one: CatalogEnvironment): readonly PageProject[] => {
+    const named = headerOf(one.environment.address)?.project ?? null;
+
+    return one.environment.own || !one.link.connected() ? [] : (catalogOf(one.environment.address) ?? (named === null ? [] : [named]));
+  };
 
   for (const one of all) {
-    const named = headerOf(one.environment.address)?.project ?? null;
-    const projects = one.environment.own || !one.link.connected() ? [] : (catalogOf(one.environment.address) ?? (named === null ? [] : [named]));
-
-    for (const project of projects) {
+    for (const project of run(one)) {
       const id = project.managedBy ?? one.link.id();
 
       if (id === null || found.has(project.key)) continue;
 
       // An address only where the page reaches the manager now; one remembered for an environment not reached may be stale.
       const manager = all.find((each) => !each.environment.own && each.link.connected() && each.link.id() === id) ?? null;
+      const from = manager !== null && run(manager).some((each) => each.key === project.key) ? manager : one;
 
-      found.set(project.key, { key: project.key, name: project.name, ...(project.color === undefined || !isTileColor(project.color) ? {} : { color: project.color }), ...(project.abbreviation === undefined ? {} : { abbreviation: project.abbreviation }), managedBy: { id, ...(manager === null ? {} : { address: manager.environment.address }) }, machine: manager === null ? `environment ${id}` : environmentName(manager.environment) });
+      found.set(project.key, { key: project.key, name: project.name, ...(project.color === undefined || !isTileColor(project.color) ? {} : { color: project.color }), ...(project.abbreviation === undefined ? {} : { abbreviation: project.abbreviation }), managedBy: { id, ...(manager === null ? {} : { address: manager.environment.address }) }, machine: manager === null ? `environment ${id}` : environmentName(manager.environment), from: { address: from.environment.address, name: environmentName(from.environment) } });
     }
   }
 
   return [...found.values()];
 }
 
+/** Another environment the page reaches that runs a project: the managing environment it names, null for none, and whether it takes the choice of one. */
+export interface ProjectRunner {
+  readonly address: string;
+  readonly id: string;
+  readonly name: string;
+  readonly managedBy: string | null;
+  readonly takes: boolean;
+}
+
+/** The other environments the page reaches that run `key`, as each lists it. */
+export function projectRunners(environments: { all(): ReadonlyArray<CatalogEnvironment & { readonly link: { capabilities(): readonly string[] } }> }, catalogOf: (address: string) => readonly PageProject[] | null, key: string): ProjectRunner[] {
+  return environments.all().flatMap(({ environment, link }) => {
+    const id = link.id();
+    const project = environment.own || id === null || !link.connected() ? undefined : catalogOf(environment.address)?.find((one) => one.key === key);
+
+    return project === undefined ? [] : [{ address: environment.address, id: id!, name: environmentName(environment), managedBy: project.managedBy, takes: link.capabilities().includes(PROJECT_MANAGER) }];
+  });
+}
+
 /** The projects New project offers to join: those other environments run that the settings being edited do not name. */
 export const joinable = (state: Pick<EditorState, 'catalog' | 'projectKeys'>): ProjectJoin[] => state.catalog().filter((one) => !state.projectKeys.includes(one.key));
 
-/** What a joined project's page asks for while the project has no source here: its sources, which Join does not copy. */
-export const JOINED_SOURCES = "Add this project's sources here by hand, with the same names and kinds, so this environment can take its tickets.";
+/** What the page of a project another environment manages says while it has no source here, or some are off, as each new one is: a ticket starts here only while its source is on. The list's source icons act on the managing environment, so the page has its own button. */
+export const JOINED_SOURCES = "This project has no sources on this environment, so this environment cannot start the project's tickets. Add sources with the same names and kinds as on the managing environment.";
+const sourcesOff = (names: readonly string[], saved: boolean): string => `These sources are turned off on this environment: ${names.join(', ')}. This environment cannot start tickets from a source that is off. Sign in to the services the sources use, such as GitHub. ${saved ? 'Then' : 'Select "Save", then'} select "Turn on sources".`;
 
 const LEDE = 'A project groups the sources, repositories, playbooks and schedules whose work shows together.';
 
@@ -119,12 +144,15 @@ export interface Manager {
   address: string | null;
 }
 
+/** What a managing environment does. */
+export const MANAGES = "The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work automatically. Every other environment runs only the work you start on that environment.";
+
 export function managerOf(state: EditorState, key: string): Manager {
   const by = getAt(state.value ?? undefined, `projects.${key}.managedBy`);
   const environment = state.config.environment;
 
   if (!isObject(by)) {
-    return { value: 'This environment (not named)', help: 'No managing environment is named, so this environment manages the project. Name one before another environment runs the project.', stale: true, other: false, id: '', address: null };
+    return { value: 'This environment (not named)', help: `No managing environment is named, so this environment manages the project. ${MANAGES}`, stale: true, other: false, id: '', address: null };
   }
 
   const id = typeof by['id'] === 'string' ? by['id'] : '';
@@ -133,12 +161,12 @@ export function managerOf(state: EditorState, key: string): Manager {
   if (environment !== undefined && id === environment.id) {
     const old = environment.address !== null && address !== environment.address;
 
-    return { value: old ? 'This environment, old address' : 'This environment', help: old ? `It is named at ${address ?? 'no address'}; Use this environment names its address now.` : `Environment ${id}.`, stale: old, other: false, id, address };
+    return { value: old ? 'This environment, old address' : 'This environment', help: old ? `The project has ${address === null ? 'no address for this environment' : `an old address for this environment: ${address}`}. Select "Use this environment" to update the address.` : `Environment ${id}. ${MANAGES}`, stale: old, other: false, id, address };
   }
 
   return {
     value: address === null ? `Environment ${id}` : environmentName({ address }),
-    help: `Environment ${id}${address === null ? '' : ` at ${address}`}. It polls the project's sources and starts its work by itself; this environment starts only what you start here.`,
+    help: `Environment ${id}${address === null ? '' : ` at ${address}`}. ${MANAGES}`,
     stale: true,
     other: true,
     id,
@@ -146,11 +174,21 @@ export function managerOf(state: EditorState, key: string): Manager {
   };
 }
 
-/** How many sources belong to `key`: those that name it, and those that name no project. */
-const sourcesOf = (state: EditorState, key: string): number => {
+const sourcesOf = (state: EditorState, key: string): string[] => {
   const sources = state.value?.['sources'];
 
-  return isObject(sources) ? Object.values(sources).filter((entry) => !isObject(entry) || entry[PROJECT_ENTRY_KEY] === undefined || entry[PROJECT_ENTRY_KEY] === key).length : 0;
+  return isObject(sources) ? Object.entries(sources).flatMap(([name, entry]) => (isObject(entry) && entry[PROJECT_ENTRY_KEY] === key ? [name] : [])) : [];
+};
+
+/** The saved sources of `key` that are off here. */
+export const offSources = (state: EditorState, key: string): string[] => sourcesOf(state, key).filter((name) => state.config.enabled[name] === false);
+
+/** What a joined project's page says of its sources here, or none. */
+const sourceNotes = (state: EditorState, key: string): string[] => {
+  const names = sourcesOf(state, key);
+  const off = names.filter((name) => state.config.enabled[name] !== true);
+
+  return names.length === 0 ? [JOINED_SOURCES] : off.length === 0 ? [] : [sourcesOff(off, offSources(state, key).length === off.length)];
 };
 
 export const PROJECTS: SettingsPage = {
@@ -172,7 +210,11 @@ export const PROJECTS: SettingsPage = {
         return { title: 'General', lede: null, buttons: [], notes: [], errors: [], message: 'This project no longer exists.', sections: [] };
       }
 
+      const manager = managerOf(state, key);
+      const elsewhere = state.config.environment !== undefined && manager.id !== state.config.environment.id ? state.catalog().find((one) => one.key === key) : undefined;
       const buttons: PageButton[] = [
+        ...(elsewhere === undefined ? [] : [{ command: 'copy-project' as const, label: `Copy settings from ${elsewhere.from.name}`, argument: key, tip: 'Add the sources, playbooks, schedules and repositories that are missing from this environment. Settings already on this environment will stay the same.' }]),
+        ...(manager.other && offSources(state, key).length > 0 ? [{ command: 'sources-on' as const, label: 'Turn on sources', argument: key, tip: "Turn on this project's sources on this environment." }] : []),
         {
           command: 'remove-project',
           label: 'Remove project…',
@@ -181,9 +223,10 @@ export const PROJECTS: SettingsPage = {
           tip: 'Take this project out of settings.json on this environment.',
         },
       ];
-      const joined = managerOf(state, key).other && sourcesOf(state, key) === 0;
+      const page = settingsPage(state, 'General', projectFields(state, key), buttons, [...state.copyNotes(key), ...(manager.other ? sourceNotes(state, key) : [])], LEDE);
+      const failed = state.copyError(key);
 
-      return settingsPage(state, 'General', projectFields(state, key), buttons, joined ? [JOINED_SOURCES] : [], LEDE);
+      return failed === null ? page : { ...page, errors: [failed, ...page.errors] };
     }
 
     const typed = state.newProject.name;

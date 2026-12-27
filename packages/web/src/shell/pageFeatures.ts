@@ -9,7 +9,7 @@ import { shownClient } from '../connection/shownClient.js';
 import { dialogEnvironment, EnvironmentPicker } from '../connection/dialogEnvironment.js';
 import { environmentName } from '../connection/environment.js';
 import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
-import { projectJoins } from '../settings/pages/projects.js';
+import { projectJoins, projectRunners } from '../settings/pages/projects.js';
 import type { Environment } from '../connection/environment.js';
 import { keptEnvironments } from '../connection/deviceEnvironments.js';
 import { environmentsDialog } from '../list/environmentsDialog.js';
@@ -589,6 +589,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       update: (version, done) => update.open(null, version, done),
       connectProcess: () => setup.open(),
       buildPlugin: () => pluginBuild.open(),
+      peer: (address) => environments.of(address)?.post ?? null,
+      runners: (project) => projectRunners(environments, (address) => listed.catalogOf(address), project),
       catalog: () => projectJoins(environments, (address) => listed.headerOf(address), (address) => listed.catalogOf(address)),
       shownProjects: () => listed.checked(),
       listedProject: (key) => listed.lookOf(key),
@@ -643,6 +645,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     layers,
     store,
   );
+  signal.addEventListener('abort', listed.subscribe(() => settingsPane.listed()));
 
   // The color scheme the page shows (scheme.ts): the saved one, which this device keeps for boot.js, or while Settings is open a draft that
   // changes the file's, before it is saved. Until the server names one, the page keeps the scheme boot.js set.

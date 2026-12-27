@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
-import { OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
+import { PROJECT_MANAGER_SET, OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import { pageRoute } from '../../test/appFixtures.js';
 import { PluginRegistry, pluginSet } from '../../sources/plugins.js';
 import { BUILT_IN_HARNESSES, DEFAULT_SETTINGS } from '../../test/harnesses.js';
@@ -21,7 +21,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     }
   });
 
-  function setup(onDisk: Record<string, unknown>, harnesses = BUILT_IN_HARNESSES) {
+  function setup(onDisk: Record<string, unknown>, harnesses = BUILT_IN_HARNESSES, self = 'env-a', settingsError: string | null = null) {
     const configDir = mkdtempSync(join(tmpdir(), 'volant-settings-routes-'));
 
     dirs.push(configDir);
@@ -30,17 +30,19 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     const resolved = pluginSet();
     const check = vi.fn(async (_entries: readonly PluginEntry[]) => resolved);
     const setIcon = vi.fn();
+    const activate = vi.fn(async (): Promise<string | null> => null);
     const routes = settingsRoutes({
+      activate,
       configDir,
       harnesses,
       plugins: { current: resolved, check },
-      config: () => ({ settings: DEFAULT_SETTINGS, settingsError: null, settingsWarnings: [], playbooks: new Map(), playbookErrors: [] }),
+      config: () => ({ settings: DEFAULT_SETTINGS, settingsError, settingsWarnings: [], playbooks: new Map(), playbookErrors: [] }),
       enabled: () => new Set(),
       recorded: () => ({}),
       snapshot: () => ({ workItems: [] } as never),
       environment: async () => ENVIRONMENT,
       setIcon,
-      rename: { store: {} as never, loadNow: () => undefined, environment: () => 'env-a' },
+      rename: { store: {} as never, loadNow: () => undefined, environment: () => self },
     });
 
     const route = (path: string) => pageRoute(routes, path);
@@ -52,9 +54,44 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
       check: route(SETTINGS_CHECK.path),
       save: route(SETTINGS_SAVE.path),
       icon: route(ENVIRONMENT_ICON.path),
+      manager: route(PROJECT_MANAGER_SET.path),
+      activate,
       setIcon,
     };
   }
+
+  it('says why the file it read is not in force, so a paired page copies nothing from it', async () => {
+    const reads = async (error: string | null) => ((await setup({ sources: [] }, BUILT_IN_HARNESSES, 'env-a', error).read.answer({ shape: SETTINGS_SHAPE }, { key: 'p2', remote: true })).body as { problem?: string | null }).problem;
+
+    expect([await reads('sources must be an object.'), await reads(null)]).toEqual(['sources must be an object.', null]);
+  });
+
+  it("names a project's managing environment for a paired page, turning auto-start off only where this environment takes the role from another", async () => {
+    // As `rename.environment` gives it.
+    const SELF = '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f';
+    const OTHER = 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b';
+    const paired = { key: 'p2', remote: true };
+    const { manager, configDir, activate } = setup({ sessions: { concurrency: 3 }, projects: { acme: { name: 'ACME', color: 'teal' }, harbor: { name: 'Harbor', managedBy: { id: OTHER } } } }, BUILT_IN_HARNESSES, SELF);
+    const file = () => JSON.parse(readFileSync(join(configDir, 'settings.json'), 'utf8')) as { projects: Record<string, unknown> };
+    const name = (project: string, id: string) => manager.answer({ project, managedBy: { id } }, paired);
+
+    // None named, so this environment managed it already.
+    expect(await name('acme', SELF)).toEqual({ status: 200, body: { done: true } });
+    expect(file().projects['acme']).toEqual({ name: 'ACME', color: 'teal', managedBy: { id: SELF } });
+    expect(await name('acme', OTHER)).toMatchObject({ status: 200 });
+    expect(file().projects['acme']).toEqual({ name: 'ACME', color: 'teal', managedBy: { id: OTHER } });
+    expect(await name('harbor', SELF)).toMatchObject({ status: 200 });
+    expect(file()).toEqual({ sessions: { concurrency: 3 }, projects: { acme: { name: 'ACME', color: 'teal', managedBy: { id: OTHER } }, harbor: { name: 'Harbor', managedBy: { id: SELF }, autoStart: false } } });
+
+    const before = file();
+
+    expect(await name('unknown', SELF)).toEqual({ status: 409, body: { error: 'This environment does not run the project unknown.' } });
+    expect(await name('acme', 'desk')).toMatchObject({ status: 409 });
+    expect(file()).toEqual(before);
+    // A file written but not in force is no handover.
+    activate.mockResolvedValueOnce('The source kind forum clashes.');
+    expect(await name('acme', SELF)).toEqual({ status: 409, body: { error: 'The source kind forum clashes.' } });
+  });
 
   it("keeps the icon a paired device's page chooses for this environment, and refuses one outside the set", async () => {
     const { icon, setIcon } = setup({});

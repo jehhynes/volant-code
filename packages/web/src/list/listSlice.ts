@@ -94,8 +94,6 @@ export interface ProjectNotice {
   readonly unreachedManagers: readonly string[];
   /** Whether the page's own environment runs the project, so its Settings changes the manager it names. */
   readonly ownDeclares: boolean;
-  /** Whether the page's own environment is among those that leave `managedBy` out. */
-  readonly ownLeftOut: boolean;
 }
 
 /**
@@ -601,9 +599,8 @@ export function listSlice(
           return found === undefined ? `environment ${id}` : environmentName(found.environment);
         };
         const named = [...new Set(running.map((one) => namedBy(one, key)).filter((id): id is string => id !== null))].map(nameById);
-        const ownLeftOut = own !== undefined && running.length >= 2 && (definition(own, key)?.managedBy ?? null) === null;
 
-        return managedTwice || managerLeftOut.length > 0 || unmanaged ? [{ key, name: nameOf(key, all) ?? key, managedTwice, managerLeftOut, unmanaged, managers: managedTwice ? named : [], unreachedManagers: unmanaged ? named : [], ownDeclares: own !== undefined, ownLeftOut }] : [];
+        return managedTwice || managerLeftOut.length > 0 || unmanaged ? [{ key, name: nameOf(key, all) ?? key, managedTwice, managerLeftOut, unmanaged, managers: managedTwice ? named : [], unreachedManagers: unmanaged ? named : [], ownDeclares: own !== undefined }] : [];
       });
     },
 

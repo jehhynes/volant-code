@@ -43,6 +43,8 @@ export interface EnvironmentInfo {
 /** What `page-settings-read` answers. */
 export interface EditorConfig {
   settings: SettingsFile;
+  /** Why the file is not in force, so the server runs the settings before it; null while it is, and absent from an older server, which does not say. */
+  problem?: string | null;
   harnesses: readonly string[];
   /** Each harness's name, by ID. */
   harnessLabels: Readonly<Record<string, string>>;
@@ -253,6 +255,7 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
 
   return {
     settings: { path: text(settings['path']) ?? '', version: text(settings['version']), value: settings['value'] === undefined ? undefined : clone(settings['value'] as Json), error: text(settings['error']) },
+    ...(typeof body['problem'] === 'string' || body['problem'] === null ? { problem: body['problem'] } : {}),
     harnesses: strings(body['harnesses']),
     harnessLabels: record(body['harnessLabels'], (entry) => (typeof entry === 'string' ? entry : '')),
     harnessSettings: record(body['harnessSettings'], harnessSettings),
@@ -377,6 +380,28 @@ export const SETTINGS_PROJECT_REMOVE: Route<ProjectRemove, SettingsSaved> = {
   }),
   response: SETTINGS_SAVE.response,
   access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** The capability an environment names when it takes `PROJECT_MANAGER_SET`. */
+export const PROJECT_MANAGER = 'project-manager';
+
+/**
+ * Names `project`'s managing environment in settings.json, in force when it answers, for a page of any environment that runs the project
+ * (docs/multi-environment.md § Managing a project). An environment that takes the role from another turns the project's auto-start off with it.
+ */
+export const PROJECT_MANAGER_SET: Route<{ project: string; managedBy: { id: string; address?: string } }, { done: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}settings-project-manager`,
+  input: object('Expected {project, managedBy: {id, address?}}.', (body) => {
+    const { project, managedBy } = body;
+
+    return typeof project === 'string' && isObject(managedBy) && typeof managedBy['id'] === 'string' && (managedBy['address'] === undefined || typeof managedBy['address'] === 'string')
+      ? { project, managedBy: { id: managedBy['id'], ...(typeof managedBy['address'] === 'string' ? { address: managedBy['address'] } : {}) } }
+      : null;
+  }),
+  response: object('Expected {done}.', (body) => (body['done'] === true ? { done: true } : null)),
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 

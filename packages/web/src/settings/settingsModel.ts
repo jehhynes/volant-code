@@ -9,7 +9,7 @@ import { ENVIRONMENT } from './pages/environment.js';
 import { EMBEDDED_BROWSER } from './pages/embeddedBrowser.js';
 import { HARNESSES, type HarnessesView, NO_HARNESSES } from './pages/harnesses.js';
 import { type NewPlaybook, type PlaybookFields, emptyNewPlaybook, PLAYBOOKS, readPlaybook } from './pages/playbooks.js';
-import { PROJECTS, type ProjectJoin } from './pages/projects.js';
+import { PROJECTS, type ProjectJoin, type ProjectRunner } from './pages/projects.js';
 import { REPOS } from './pages/repos.js';
 import { SCHEDULES } from './pages/schedules.js';
 import { SESSIONS } from './pages/sessions.js';
@@ -105,6 +105,20 @@ export class EditorState {
 
   /** The projects other environments the page reaches run, which the New project page offers to join. */
   catalog: () => readonly ProjectJoin[] = () => [];
+
+  /** The other environments the page reaches that run a project. */
+  runners: (project: string) => readonly ProjectRunner[] = () => [];
+
+  /** What a project's pages say of the last copy of its settings into the draft, or why that or turning its sources on failed, until the draft is saved or dropped. */
+  copied: { readonly key: string; readonly notes: readonly string[] } | { readonly key: string; readonly error: string } | null = null;
+
+  copyNotes(project: string | null): string[] {
+    return this.copied !== null && this.copied.key === project && 'notes' in this.copied ? [...this.copied.notes] : [];
+  }
+
+  copyError(project: string): string | null {
+    return this.copied !== null && this.copied.key === project && 'error' in this.copied ? this.copied.error : null;
+  }
 
   /** The projects the list shows, in the selector's order. */
   shownProjects: () => readonly string[] = () => [];
@@ -316,6 +330,7 @@ export class EditorState {
 
   dropDraft(): void {
     this.showAll();
+    this.copied = null;
     this.draft = null;
     this.draftVersion = null;
     this.draftConfigDir = null;

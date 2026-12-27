@@ -71,7 +71,7 @@ export const REPOS: SettingsPage = {
   paths: () => ['repos'],
   // Each row shows its entry's errors; a hidden repository's show with the page's own, as its row is not drawn.
   sections: (state) => [{ heading: '', block: 'repos', fields: [], errorPaths: repoRows(state).map((row) => `repos[${row.index}]`) }],
-  view: (state) => settingsPage(state, 'Repositories', REPOS.sections!(state, 'repos'), state.local ? [{ command: 'add-repo', label: 'Add repository', primary: true }] : [], [], LEDE),
+  view: (state) => settingsPage(state, 'Repositories', REPOS.sections!(state, 'repos'), state.local ? [{ command: 'add-repo', label: 'Add repository', primary: true }] : [], state.copyNotes(state.project), LEDE),
 };
 
 /**

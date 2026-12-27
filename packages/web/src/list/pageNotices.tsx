@@ -71,12 +71,12 @@ export function pageNotices(store: Store, deps: PageNoticesDeps) {
         ? []
         : [{ id: UNREACHED, text: unreachedText(unreached, own?.environment.address ?? ''), machine: null, action: unreached.page === null ? null : ({ kind: 'tailnet', label: 'Open' } as const) }];
     const local = own?.link.local() ?? false;
-    const projects = deps.list.projectNotices().flatMap(({ key, name, managedTwice, managerLeftOut, unmanaged, managers, unreachedManagers, ownDeclares, ownLeftOut }) => {
+    const projects = deps.list.projectNotices().flatMap(({ key, name, managedTwice, managerLeftOut, unmanaged, managers, unreachedManagers, ownDeclares }) => {
       const settings = (fixes: boolean): LocalAction | null => (fixes && local ? { kind: 'project-settings', label: 'Open project settings', project: key } : null);
 
       return [
-        managedTwice ? { id: `project:${key}:managers`, text: `${name}: its environments name different managing environments, ${listed(managers)}; make the Managing environment on its General page in their Settings agree before starting its work in another environment.`, machine: null, action: settings(ownDeclares) } : null,
-        managerLeftOut.length === 0 ? null : { id: `project:${key}:left-out`, text: `${name}: set its Managing environment on its General page in Settings on ${listed(managerLeftOut)} before starting work in another environment.`, machine: null, action: settings(ownLeftOut) },
+        managedTwice ? { id: `project:${key}:managers`, text: `${name} has more than one managing environment set: ${listed(managers)}. Choose one managing environment on ${name}'s "General" page in Settings.`, machine: null, action: settings(ownDeclares) } : null,
+        managerLeftOut.length === 0 ? null : { id: `project:${key}:left-out`, text: `${name}'s managing environment is not set on ${listed(managerLeftOut)}, so ${name}'s tickets can start only on the managing environment. Choose the managing environment on ${name}'s "General" page in Settings.`, machine: null, action: settings(ownDeclares) },
         unmanaged ? { id: `project:${key}:unmanaged`, text: `${name}'s managing environment${unreachedManagers.length > 1 ? 's' : ''}${unreachedManagers.length === 0 ? '' : `, ${listed(unreachedManagers)},`} ${unreachedManagers.length > 1 ? 'are' : 'is'} not reached; its sources can't be changed now.`, machine: null, action: { kind: 'environments', label: 'Open Environments' } as const } : null,
       ].filter((one) => one !== null);
     });

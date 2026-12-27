@@ -20,7 +20,7 @@ import { createHash } from 'node:crypto';
 import { ARTIFACT_PAGE_END } from '@volant/shared/routes/fileRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { DEVICE_OFF, DEVICES } from '@volant/shared/routes/deviceRoutes';
-import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
+import { PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import { Store } from '../../db/store.js';
 import { OTHER_SIGN_IN, pageClosed } from '../../access/pageScopes.js';
 import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
@@ -52,6 +52,10 @@ import { ARTIFACT, LOCAL_FILE, LOCAL_FILE_RAW } from '@volant/shared/routes/file
 import { item, session } from '../../test/viewFixtures.js';
 import { until } from '../../test/helpers.js';
 import { migrated } from '../../test/migrated.js';
+import { settingsRoutes } from '../../settings/settingsRoutes.js';
+import { pluginSet } from '../../sources/plugins.js';
+import { pageRoute } from '../../test/appFixtures.js';
+import { DEFAULT_SETTINGS } from '../../test/harnesses.js';
 import { backgroundImages, backgroundRoutes } from '../../settings/background.js';
 
 let dir: string;
@@ -172,6 +176,8 @@ describe('the web page routes', () => {
 
   // The remote hosts and logins the served page reads, none until a test sets them.
   let remoteAccess: RemoteAccess = { hosts: [], logins: [] };
+  /** The real settings read, for a test that sets it; the stub answers otherwise. */
+  let settingsRead: RouteHandler | null = null;
   let unserved: string | null = null;
 
   async function serve(serverLog: (lines: number, name: LogName) => Promise<LogTail> = async (lines, name) => ({ text: `2026-11-22T12:00:00Z ${lines} lines${name === 'server' ? '' : ` of ${name}`}\n`, more: lines < 1000, limited: false, missing: false, file: 'f', size: 1 }), heartbeatMs?: number, asset?: PageRoutes['asset']) {
@@ -249,8 +255,9 @@ describe('the web page routes', () => {
       routes: [
         serverLogRoute(serverLog),
         handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: [LISTED] } })),
-        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, HARNESS_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, COMMANDS, MARK_VIEWED, PAGE_SESSION].map((route: Route<unknown, unknown>) =>
+        ...[SETTINGS_READ, PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, HARNESS_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, COMMANDS, MARK_VIEWED, PAGE_SESSION].map((route: Route<unknown, unknown>) =>
           unscoped(route, async (input, context) => {
+            if (route.path === SETTINGS_READ.path && settingsRead !== null) return settingsRead.answer(input, context) as Promise<Reply>;
             posted.push(input);
             contexts.push(callerOf(context));
             return { status: 200, body: { command: route.path.slice('/v1/conversation/'.length) } };
@@ -824,6 +831,39 @@ describe('the web page routes', () => {
     const selectAs = (headers: Record<string, string>) => send(http.port, 'POST', '/v1/conversation/select', { ...ts, 'Content-Type': 'application/json', ...headers }, { pageKey: 'page-1', opId: 'o1', workItemId: 4 }).then((answer) => answer.status);
 
     expect(await selectAs({ Origin: laptop, Cookie: both })).toBe(200);
+
+    // It reads what Join copies of a project: its sources, playbooks, schedules and repositories, and nothing kept for this computer's page.
+    const file = { sources: { board: { projectKey: 'acme' } }, playbooks: { 'dev:fix': { projectKey: 'acme' } }, schedules: { nightly: { projectKey: 'acme' } } };
+    const repos = [{ projectKey: 'acme', name: 'acme/app', folder: '/app' }];
+
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ ...file, repos, projects: { acme: { name: 'ACME' } } }));
+    settingsRead = pageRoute(
+      settingsRoutes({
+        configDir: dir,
+        harnesses: [],
+        plugins: { current: pluginSet(), check: async () => pluginSet() },
+        config: () => ({ settings: DEFAULT_SETTINGS, settingsError: null, settingsWarnings: [], playbooks: new Map(), playbookErrors: [] }),
+        enabled: () => new Set(),
+        recorded: () => ({}),
+        snapshot: () => ({ workItems: [] }) as never,
+        environment: async () => null as never,
+        setIcon: () => {},
+        rename: null as never,
+      }),
+      SETTINGS_READ.path,
+    );
+
+    const readAs = (headers: Record<string, string>) => send(http.port, 'POST', SETTINGS_READ.path, { ...ts, 'Content-Type': 'application/json', ...headers }, { pageKey: 'page-1', shape: SETTINGS_SHAPE });
+    const read = JSON.parse((await readAs({ Origin: laptop, Cookie: both })).body) as { settings: { value: unknown }; repos: unknown };
+
+    settingsRead = null;
+    expect([read.settings.value, read.repos]).toEqual([file, repos]);
+    expect((await readAs({ Origin: 'https://desk.tail.ts.net', Cookie: both })).status).toBe(401);
+
+    // It names a project's managing environment, which another page of the tailnet with the browser's cookies cannot.
+    const manageAs = (origin: string) => send(http.port, 'POST', PROJECT_MANAGER_SET.path, { ...ts, 'Content-Type': 'application/json', Origin: origin, Cookie: both }, { pageKey: 'page-1', project: 'acme', managedBy: { id: 'desk-id' } }).then((answer) => answer.status);
+
+    expect([await manageAs(laptop), await manageAs('https://desk.tail.ts.net')]).toEqual([200, 401]);
     expect(await selectAs({ Origin: 'https://desk.tail.ts.net', Cookie: both })).toBe(401);
     expect(await selectAs({ Origin: 'https://pc.tail.ts.net', Cookie: both })).toBe(403);
     expect(await selectAs({ Origin: 'https://pc.tail.ts.net', Cookie: cookie })).toBe(401);

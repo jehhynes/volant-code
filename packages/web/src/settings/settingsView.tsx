@@ -38,7 +38,7 @@ import { showWorking } from '../shell/working.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView, pageOf } from './settingsPage.js';
 
 /** The question Settings asks: before closing over unsaved changes, or before deleting a playbook. */
-type Ask = { kind: 'close'; busy: boolean } | { kind: 'delete'; name: string; detail: string } | { kind: 'sign-out'; id: string; name: string; via: string; busy: boolean } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'remove-project'; key: string; name: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'remove-plugin'; id: string; name: string; release: boolean };
+type Ask = { kind: 'close'; busy: boolean } | { kind: 'delete'; name: string; detail: string } | { kind: 'sign-out'; id: string; name: string; via: string; busy: boolean } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'remove-project'; key: string; name: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'manager'; key: string; id: string; name: string; project: string; takes: boolean; others: ReadonlyMap<string, string>; lost: ReadonlyMap<string, string>; unreached: string | null; error: string | null; busy: boolean } | { kind: 'remove-plugin'; id: string; name: string; release: boolean };
 
 /** What Settings shows besides the editor's state: whether it is open, which half a phone shows, and what the operator opened. */
 export interface View {
@@ -101,7 +101,7 @@ export interface Handlers {
   editName(part: NamePart, text: string): void;
   save(): Promise<unknown> | void;
   discard(): void;
-  answer(choice: 'save' | 'discard' | 'keep' | 'delete' | 'rename' | 'remove-project' | 'remove-plugin' | 'sign-out'): Promise<unknown> | void;
+  answer(choice: 'save' | 'discard' | 'keep' | 'delete' | 'rename' | 'remove-project' | 'manager' | 'remove-plugin' | 'sign-out'): Promise<unknown> | void;
   /** The new key typed in Rename key's dialog. */
   renameTyped(text: string): void;
   /** Settings' project picker: Settings edits this project. */
@@ -133,6 +133,8 @@ export interface Handlers {
   pairAt(): Promise<unknown> | void;
   /** The code typed in a project's Managing environment row or Join row. */
   typeLinkCode(project: string, text: string): void;
+  /** Asks whether to make the environment `id` the project's managing one on every environment that runs it. */
+  chooseManager(project: string, id: string): void;
   /** Pairs with the project's managing environment, at the address `managedBy` names, by the code typed. */
   pairManager(project: string): Promise<unknown> | void;
   /** Pairs with a joinable project's managing environment by the code typed, then joins the project. */
@@ -611,10 +613,10 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
  * New project's Join: each project another environment runs, its key and managing machine, and Join, which names that machine as its manager.
  * While this environment is not paired with that machine, Join opens the code that pairs them in the row, and Pair and join does both.
  */
-function JoinBlock({ joins, links, on }: { joins: readonly ProjectJoin[]; links: LinkState; on: Handlers }) {
+function JoinBlock({ state, links, on }: { state: EditorState; links: LinkState; on: Handlers }) {
   return (
     <>
-      {joins.map((one) => (
+      {joinable(state).map((one) => (
         <div class="settings-row join-row" data-key={one.key}>
           <div class="join-row-text">
             <span class="settings-label">{one.name}</span>
@@ -628,10 +630,11 @@ function JoinBlock({ joins, links, on }: { joins: readonly ProjectJoin[]; links:
               <ErrorLine error={links.error} />
             </div>
           ) : (
-            <button type="button" class="dialog-button" data-action="join-project" disabled={links.busy} onClick={() => on.button({ command: 'join-project', label: 'Join', argument: one.key })}>
+            <button type="button" class="dialog-button" data-action="join-project" disabled={links.busy} onClick={(event) => showWorking(event.currentTarget, () => on.button({ command: 'join-project', label: 'Join', argument: one.key }))}>
               Join
             </button>
           )}
+          <ErrorLine error={state.copyError(one.key)} />
         </div>
       ))}
     </>
@@ -685,7 +688,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'devices' ? <DevicesBlock remote={view.remote} setUp={state.config.environment !== undefined && (state.config.environment.address === null || state.config.environment.unserved !== null)} relays={(view.links.view?.paired.length ?? 0) > 0} on={on} /> : null}
           {section.block === 'links' ? <LinksBlock links={view.links} on={on} /> : null}
           {section.block === 'project-identity' && section.project !== undefined ? <ProjectIdentityBlock state={state} links={view.links} project={section.project} on={on} /> : null}
-          {section.block === 'join' ? <JoinBlock joins={joinable(state)} links={view.links} on={on} /> : null}
+          {section.block === 'join' ? <JoinBlock state={state} links={view.links} on={on} /> : null}
           {section.block === 'environment' ? <EnvironmentBlock machine={view.machine === null ? null : shownMachine(state, view.machine())} build={view.build()} environment={state.config.environment} error={view.machineError} choose={on.setEnvironmentIcon} /> : null}
           {section.block === 'connect-process' ? <ConnectProcessBlock on={on} /> : null}
           {section.block === 'updates' ? <UpdatesBlock update={state.config.environment?.update} checking={view.checkingUpdate} on={on} /> : null}
@@ -738,6 +741,18 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
     return (
       <Confirm title={`Remove project ${ask.name}?`} titleId="settings-ask-title" backdrop="settings-ask" go="Remove" action="remove-project-confirm" danger busy={ask.busy} error={ask.error} onGo={() => on.answer('remove-project')} onKeep={() => on.answer('keep')}>
         <p class="dialog-detail">Removes it from settings.json on this environment; its done work stays stored.{ask.saves ? ' Your other changes are saved first.' : ''}</p>
+      </Confirm>
+    );
+  }
+
+  if (ask.kind === 'manager') {
+    return (
+      <Confirm title={`Make ${ask.name} the managing environment?`} titleId="settings-ask-title" backdrop="settings-ask" go="Change" action="manager-confirm" busy={ask.busy} error={ask.error} onGo={() => on.answer('manager')} onKeep={() => on.answer('keep')}>
+        <p class="dialog-detail">
+          {ask.name} will check {ask.project}'s sources for new tickets, triage new tickets and run {ask.project}'s schedules. When "Auto-start" is on, {ask.name} can also start work automatically. Every other environment will run only the work you start on that environment. Turn on {ask.project}'s sources on {ask.name}, or {ask.name} will find no tickets.
+        </p>
+        {ask.takes ? <p class="dialog-detail">"Auto-start" for {ask.project} will turn off on {ask.name}. Otherwise, {ask.name} could start tickets that another environment is already working on. After the change, check the "Not started" list for tickets that another environment is already working on, then turn "Auto-start" on if you want {ask.name} to start work automatically.</p> : null}
+        {ask.unreached === null ? null : <p class="dialog-detail settings-note">This page cannot reach {ask.unreached}, and {ask.unreached} may still be managing {ask.project}. Make sure Volant Code is stopped on {ask.unreached} before you select "Change".</p>}
       </Confirm>
     );
   }

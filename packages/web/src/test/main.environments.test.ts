@@ -562,7 +562,7 @@ describe('a page that reaches two environments', () => {
       await click('.notice-bell');
       const notice = root.querySelector('.notice-panel .notice[data-id="project:acme:left-out"]');
 
-      expect([notice?.querySelector('.notice-text')?.textContent, notice?.querySelector('[data-action="list-notice-action"]')?.textContent, root.querySelector('.hidden-work')]).toEqual(['ACME: set its Managing environment on its General page in Settings on This computer before starting work in another environment.', 'Open project settings', null]);
+      expect([notice?.querySelector('.notice-text')?.textContent, notice?.querySelector('[data-action="list-notice-action"]')?.textContent, root.querySelector('.hidden-work')]).toEqual([`ACME's managing environment is not set on This computer, so ACME's tickets can start only on the managing environment. Choose the managing environment on ACME's "General" page in Settings.`, 'Open project settings', null]);
       await click('.notice-bell');
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');

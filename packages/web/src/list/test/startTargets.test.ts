@@ -52,8 +52,8 @@ describe('where a row of the managing environment may start its ticket', () => {
   it("keeps the ticket in its managing environment with the ticket's or the project's reason, which each other environment shows", () => {
     expect(startTargets(listRow(1, { onlyHere: 'It is snoozed' }), 'desk', 'acme', [desk, laptop])).toMatchObject({ default: at(desk, true), places: [at(desk, true)], refused: [{ id: 'laptop', name: 'laptop', reason: 'It is snoozed' }], only: 'It is snoozed' });
     expect(startTargets(listRow(1), 'desk', 'acme', [desk, laptop])?.only).toBe('Its source cannot start it elsewhere');
-    expect(startTargets(row(), 'desk', 'acme', [desk, environment('laptop', { managedBy: null })])?.only).toBe('laptop does not name the managing environment');
-    expect(startTargets(row(), 'desk', 'acme', [environment('desk', { managedBy: null }), laptop])?.only).toBe('desk does not name the managing environment');
+    expect(startTargets(row(), 'desk', 'acme', [desk, environment('laptop', { managedBy: null })])?.only).toBe('The managing environment is not set to desk on laptop');
+    expect(startTargets(row(), 'desk', 'acme', [environment('desk', { managedBy: null }), laptop])?.only).toBe('The managing environment is not set to desk on desk');
   });
 
   it('has no choice of place for a row that is not a work item of the managing environment, or a project in one environment', () => {

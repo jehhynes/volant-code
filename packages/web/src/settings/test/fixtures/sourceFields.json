@@ -63,7 +63,7 @@
     {
       "key": "rolesFile",
       "label": "Roles file",
-      "type": "text",
+      "type": "path",
       "help": "A JSON file of {\"login\": {\"roles\": [\"tester\"]}}. Triage shows each comment author's roles. Starts with ~ or is absolute.",
       "advanced": true
     },
@@ -78,7 +78,7 @@
     {
       "key": "ghPath",
       "label": "gh path",
-      "type": "text",
+      "type": "path",
       "default": "gh",
       "advanced": true
     },

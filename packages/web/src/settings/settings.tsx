@@ -6,7 +6,7 @@ import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { THEME_IMPORT, THEME_REMOVE, THEME_SOURCES } from '@volant/shared/routes/themeRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
 import { SET_UP_TAILSCALE } from '@volant/shared/routes/tailscaleRoutes';
-import { clone, type Json, type JsonObject, PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SECRET, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import { clone, type Json, type JsonObject, PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SECRET, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { Machine } from '../connection/machineIcon.js';
@@ -26,9 +26,13 @@ import { THEME_SCHEME_FIELDS, type ThemeDialogAction, type ThemeImport } from '.
 import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINK_TAKE_MESSAGES, LINK_TAKE_WORK, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
 import { applyPlaybookField, setPlaybook, withPlaybook, withPlaybookChoice } from './pages/playbooks.js';
-import { managedHere, managerOf, type ProjectJoin } from './pages/projects.js';
+import { managedHere, managerOf, offSources, type ProjectJoin, type ProjectRunner } from './pages/projects.js';
 import type { ProjectLook } from '../list/listState.js';
+import { SOURCE_SET } from '@volant/shared/routes/listHeaderRoutes';
+import type { EnvironmentInfo } from '@volant/shared/routes/settingsRoutes';
 import { UPDATE_CHECK } from '@volant/shared/routes/updateRoutes';
+import { environmentName } from '../connection/environment.js';
+import { copyProject } from './pages/projectCopy.js';
 import { COMMON_SOURCE_KEYS, sourceKind } from './pages/sources.js';
 import { createEntry, EditorState, generalPage, nav, pageForProject, typeNewName } from './settingsModel.js';
 import { type NamePart, named, navEntry, navPathTo, pageOf, type PageButton, pageSections } from './settingsPage.js';
@@ -81,6 +85,10 @@ export interface SettingsDeps {
   buildPlugin?(): void;
   /** The projects other environments the page reaches run, which New project offers to join; none when left out. */
   catalog?(): readonly ProjectJoin[];
+  /** The other environments the page reaches that run a project, among which its managing one is chosen; none when left out. */
+  runners?(project: string): readonly ProjectRunner[];
+  /** Posts a page command to another environment the page reaches, by its address; null once it is not added. */
+  peer?(address: string): SettingsDeps['post'] | null;
   /** The projects the list shows, in the selector's order, among which Settings' project picker chooses; none when left out. */
   shownProjects?(): readonly string[];
   /** A project the list shows, as its tile draws it. */
@@ -118,6 +126,8 @@ export interface Settings {
   reload(): Promise<void>;
   /** A device paired, by its ID: Devices lists it, and once its pairing dialog was open, closes it and moves to the device's name field. */
   paired(id: string): void;
+  /** The environments' lists changed: a project's General page shows the managing environment each names now. */
+  listed(): void;
   /** Another environment paired by this one's link code: Devices lists it, and Pair an environment…'s panel, whose code is used up, closes. */
   environmentPaired(): void;
   /** Sidebar header for pane mode. */
@@ -159,6 +169,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   // them; and each links request, so an answer a close or a newer request overtook is dropped.
   let linksAsked: string | null = null;
   let linksSeq = 0;
+  // Each copy of a project's settings, so one that Discard, a close or a newer copy overtook is dropped.
+  let copySeq = 0;
   // Whether Models and harnesses read the harnesses' status since Settings opened, and each read, so only the latest answer shows.
   let harnessesAsked = false;
   let harnessSeq = 0;
@@ -538,6 +550,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (state === null) {
       state = new EditorState(config, isLocal());
       state.catalog = () => deps.catalog?.() ?? [];
+      state.runners = (project) => deps.runners?.(project) ?? [];
       state.shownProjects = () => deps.shownProjects?.() ?? [];
       state.listedProject = (key) => deps.listedProject?.(key) ?? null;
       state.environmentLabel = () => deps.environmentLabel?.() ?? null;
@@ -1335,6 +1348,128 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     await load();
   };
 
+  /** Turns on this environment's sources of a project another environment manages; the server's next reload shows them on. */
+  const sourcesOn = async (key: string): Promise<void> => {
+    const current = state;
+
+    if (current === null) return;
+
+    for (const name of offSources(current, key)) {
+      const answer = await call(deps.post, SOURCE_SET, { name, enabled: true });
+
+      if (state !== current) return;
+
+      if ('failed' in answer) {
+        current.copied = { key, error: `The source ${name} was not turned on: ${String(answer.failed.body['error'] ?? 'the server did not answer.')}` };
+        draw();
+        return;
+      }
+    }
+
+    await load();
+  };
+
+  /** This environment by its machine's name, or its place while it has no address. */
+  const ownName = ({ address }: EnvironmentInfo): string => (address === null ? 'this environment' : environmentName({ address }));
+
+  /**
+   * Asks whether to make the environment `id` the managing one of `key`, with what the operator should check first; `lost` names those that ran the
+   * project when it was last asked and are not reached now.
+   */
+  const askManager = (key: string, id: string, lost: ReadonlyMap<string, string> = new Map()): void => {
+    const here = state?.config.environment;
+
+    if (state === null || here === undefined) return;
+
+    const others = state.runners(key);
+    const manager = managerOf(state, key);
+    const known = [here.id, ...others.map((one) => one.id)];
+    const chosen = others.find((one) => one.id === id);
+    const before = id === here.id ? manager.id : (chosen?.managedBy ?? '');
+    const unreached = [...new Set([manager.id, ...others.map((one) => one.managedBy ?? '')])].filter((one) => one !== '' && one !== id && !known.includes(one) && !lost.has(one)).map((one) => (one === manager.id ? manager.value : `environment ${one}`));
+    const missing = [...unreached, ...lost.values()];
+    const name = getAt(state.value ?? undefined, `projects.${key}.name`);
+
+    view.ask = {
+      kind: 'manager',
+      key,
+      id,
+      name: id === here.id ? ownName(here) : (chosen?.name ?? manager.value),
+      project: typeof name === 'string' && name !== '' ? name : key,
+      takes: before !== '' && before !== id,
+      others: new Map(others.map((one) => [one.id, one.name])),
+      lost,
+      unreached: missing.length === 0 ? null : missing.join(', '),
+      error: null,
+      busy: false,
+    };
+    draw();
+    focusLater(() => host.querySelector<HTMLElement>('.settings-ask [data-dismiss]'));
+  };
+
+  /**
+   * Names the managing environment on every environment the page reaches that runs the project, the chosen one last, so two never manage it at
+   * once. The first that does not take it ends the round, and the dialog says which did, for another press. Each is written though its file may name
+   * the chosen one already, since only its answer says that the file is in force.
+   */
+  const setManager = async (): Promise<void> => {
+    const current = state;
+    const here = current?.config.environment;
+    const asked = view.ask;
+
+    if (current === null || here === undefined || asked?.kind !== 'manager' || asked.busy) return;
+
+    const { key, id } = asked;
+    const said = (error: string | null): void => {
+      if (view.ask?.kind !== 'manager') return;
+      view.ask = { ...view.ask, busy: error === null, error };
+      draw();
+    };
+
+    if (current.dirty) return said('The managing environment was not changed. Select "Cancel", then select "Save" or "Discard" before you try again.');
+
+    const own = { address: here.address, id: here.id, name: ownName(here), managedBy: managerOf(current, key).id, takes: true };
+    const others = current.runners(key);
+    const all = [own, ...others];
+    const chosen = all.find((one) => one.id === id);
+
+    // The question stays as asked, with the chosen name, until the chosen one is back.
+    if (chosen === undefined) return said(`This page cannot reach ${asked.name}, or ${asked.name} no longer runs ${asked.project}. The managing environment was not changed.`);
+
+    const lost = new Map([...asked.lost, ...asked.others].filter(([one]) => !others.some((each) => each.id === one)));
+
+    // One that ran the project when the operator was asked may still manage it, so the question is asked again with its name.
+    if ([...lost.keys()].some((one) => !asked.lost.has(one))) {
+      askManager(key, id, lost);
+      return said(`This page can no longer confirm that ${asked.project} runs on ${[...lost].filter(([one]) => !asked.lost.has(one)).map(([, name]) => name).join(', ')}. The managing environment was not changed.`);
+    }
+
+    const changes = [...all.filter((one) => one !== chosen), chosen].filter((one) => one.takes || one.managedBy !== id);
+    const older = changes.filter((one) => !one.takes);
+
+    if (older.length > 0) return said(`The managing environment was not changed. First update Volant Code on ${older.map((one) => one.name).join(', ')}.`);
+
+    said(null);
+
+    const managedBy = { id, ...(chosen.address === null ? {} : { address: chosen.address }) };
+    const done: string[] = [];
+
+    for (const one of changes) {
+      const post = one === own ? deps.post : (deps.peer?.(one.address!) ?? null);
+      const answer = post === null ? null : await call(post, PROJECT_MANAGER_SET, { project: key, managedBy });
+
+      if (answer === null || 'failed' in answer) {
+        return said(`${done.length === 0 ? '' : `The managing environment was changed on ${done.join(', ')}. `}Volant Code could not confirm the change on ${one.name}: ${answer === null ? `this page cannot reach ${one.name}.` : String(answer.failed.body['error'] ?? `${one.name} did not answer.`)}`);
+      }
+
+      done.push(one.name);
+    }
+
+    if (view.ask?.kind === 'manager') view.ask = null;
+    await load();
+    draw();
+  };
+
   /** The New page's name or kind as typed. */
   const editName = (part: NamePart, text: string): void => {
     if (state !== null) {
@@ -1343,27 +1478,62 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
   };
 
-  /** Copies a project another environment runs into the draft, naming its managing environment, and shows its page. */
-  const joinProject = (key: string): void => {
-    const value = state?.value ?? null;
-    const join = state?.catalog().find((one) => one.key === key);
+  /**
+   * Copies what this environment lacks of a project another environment runs into the draft as it is once that environment answers, and shows
+   * its repositories while they need their folders, else its page. Where the settings could not be read, nothing changes and the project says why.
+   */
+  const copyFrom = async (key: string): Promise<void> => {
+    const current = state;
+    const join = current?.catalog().find((one) => one.key === key);
 
-    // A key in another form, or one the file holds, is not joined.
-    if (value !== null && join !== undefined && state?.entryNameError('projects', join.key) === null) {
-      const { color, abbreviation } = join;
+    // A key in another form is not joined.
+    if (current === null || join === undefined || (!current.projectKeys.includes(key) && current.entryNameError('projects', key) !== null)) return;
 
-      change(setAt(value, `projects.${join.key}`, { name: join.name, ...(color === undefined ? {} : { color }), ...(abbreviation === undefined ? {} : { abbreviation }), managedBy: { ...join.managedBy } }), `project:${join.key}`);
+    const mine = ++copySeq;
+    const { configDir } = current.config;
+    const post = deps.peer?.(join.from.address) ?? null;
+    const answer = post === null ? null : await call(post, SETTINGS_READ, { shape: SETTINGS_SHAPE });
+
+    if (mine !== copySeq || state !== current) return;
+
+    const read = answer !== null && 'value' in answer ? answer.value : null;
+    const value = current.value;
+
+    if (read === null || read.settings.error !== null || read.problem !== null || !isObject(read.settings.value) || value === null || current.config.configDir !== configDir) {
+      const { name } = join.from;
+      const invalid = read?.settings.error ?? read?.problem ?? null;
+      const why =
+        invalid !== null ? `settings.json on ${name} has an error: ${invalid}`
+        : answer === null ? `This page cannot reach ${name}.`
+        : 'failed' in answer && answer.failed.status !== 409 ? String(answer.failed.body['error'] ?? `${name} did not answer.`)
+        : read !== null && read.problem === undefined ? `${name} did not confirm that the settings on ${name} are in use. Update Volant Code on ${name}, then try again.`
+        : read !== null && !isObject(read.settings.value) ? `settings.json on ${name} must contain a JSON object.`
+        : read !== null ? 'The settings on this environment changed during the copy. Try again.'
+        : `Update Volant Code on this environment and on ${name} to the same version, then try again.`;
+
+      current.copied = { key, error: `Nothing was copied from ${name}. ${why}` };
+      draw();
+      return;
     }
+
+    const copy = copyProject(value, join, read, current.config);
+
+    for (let index = 0; index < copy.repos.count; index++) current.hold(`repos[${copy.repos.from + index}]`);
+    current.picked = key;
+    change(copy.value, copy.repos.count > 0 ? 'repos' : `project:${key}`);
+    // Set after the change, since a first edit starts the draft.
+    current.copied = { key, notes: copy.notes };
+    draw();
   };
 
   /** Pairs with the environment `manager` at `address` by the code typed for `key`, then runs `then`. */
-  const pairTyped = (key: string, address: string, manager: string, then?: () => void): Promise<void> =>
+  const pairTyped = (key: string, address: string, manager: string, then?: () => void | Promise<void>): Promise<void> =>
     links(async () => {
       const paired = await call(deps.post, LINK_PAIR_AT, { address, code: (view.links.typed[key] ?? '').trim(), manager });
 
       if ('value' in paired) {
         view.links.typed = { ...view.links.typed, [key]: '' };
-        then?.();
+        await then?.();
       }
 
       return paired;
@@ -1397,10 +1567,14 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
           draw();
           focusLater(() => host.querySelector<HTMLInputElement>(`.join-row[data-key="${join.key}"] input`));
         } else {
-          joinProject(pressed.argument!);
+          return copyFrom(pressed.argument!);
         }
         break;
       }
+      case 'copy-project':
+        return copyFrom(pressed.argument!);
+      case 'sources-on':
+        return sourcesOn(pressed.argument!);
       case 'rename-project':
         view.ask = { kind: 'rename', from: pressed.argument!, to: '', error: null, busy: false, saves: state!.dirty };
         draw();
@@ -1416,7 +1590,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         break;
       }
       case 'manage-here':
-        if (state !== null && state.config.environment !== undefined) {
+        // From another environment the role is handed over, behind its confirmation; else only this environment's name or address is written.
+        if (state !== null && state.config.environment !== undefined && managerOf(state, pressed.argument!).other) {
+          askManager(pressed.argument!, state.config.environment.id);
+        } else if (state !== null && state.config.environment !== undefined) {
           change(setAt(value, `projects.${pressed.argument!}.managedBy`, managedHere(state.config.environment)), `project:${pressed.argument!}`);
         }
         break;
@@ -1617,6 +1794,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (state === null) return;
 
     cancelCheck();
+    copySeq++;
     state.dropDraft();
     state.barErrors = [];
 
@@ -1646,6 +1824,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     linksAsked = null;
     linksSeq++;
     view.links = NO_LINKS();
+    copySeq++;
     loads++;
     draw();
 
@@ -1983,6 +2162,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       view.links.typed = { ...view.links.typed, [project]: text };
       draw();
     },
+    chooseManager: askManager,
     pairManager: (project) => {
       const manager = state === null ? null : managerOf(state, project);
 
@@ -1995,7 +2175,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       return pairTyped(key, join.managedBy.address, join.managedBy.id, () => {
         view.links.joining = null;
-        joinProject(key);
+        return copyFrom(key);
       });
     },
     cancelJoin: () => {
@@ -2107,6 +2287,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         await renameKey(asked.from, asked.to.trim());
         return;
       }
+
+      if (asked?.kind === 'manager' && choice === 'manager') return setManager();
 
       if (asked?.kind === 'remove-project' && choice === 'remove-project') {
         await removeProject(asked.key);
@@ -2282,6 +2464,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       view.remote.pairing = null;
       void devices(watching ? { paired: id } : {});
+    },
+    listed: () => {
+      if (view.open && state !== null && named(state.page, 'project:') !== null) draw();
     },
     environmentPaired: () => {
       const showing = view.links.panel !== null;

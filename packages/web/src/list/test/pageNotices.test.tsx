@@ -95,15 +95,15 @@ describe("the page's own notices", () => {
     const one = fixture();
 
     one.states[LAPTOP] = view({});
-    one.setProjects([{ key: 'acme', name: 'ACME', managedTwice: true, managerLeftOut: ['laptop'], unmanaged: false, managers: ['This computer', 'laptop'], unreachedManagers: [], ownDeclares: true, ownLeftOut: false }, { key: 'contoso', name: 'CONTOSO', managedTwice: false, managerLeftOut: [], unmanaged: true, managers: [], unreachedManagers: ['desk', 'laptop'], ownDeclares: true, ownLeftOut: false }]);
-    expect(one.notices.notices().map(({ text }) => text).filter((text) => text.includes('managing environments,') || text.startsWith('CONTOSO'))).toEqual([
-      'ACME: its environments name different managing environments, This computer and laptop; make the Managing environment on its General page in their Settings agree before starting its work in another environment.',
+    one.setProjects([{ key: 'acme', name: 'ACME', managedTwice: true, managerLeftOut: ['laptop'], unmanaged: false, managers: ['This computer', 'laptop'], unreachedManagers: [], ownDeclares: true }, { key: 'contoso', name: 'CONTOSO', managedTwice: false, managerLeftOut: [], unmanaged: true, managers: [], unreachedManagers: ['desk', 'laptop'], ownDeclares: true }]);
+    expect(one.notices.notices().map(({ text }) => text).filter((text) => text.includes('more than one managing environment') || text.includes('managing environments,') || text.startsWith('CONTOSO'))).toEqual([
+      'ACME has more than one managing environment set: This computer and laptop. Choose one managing environment on ACME\'s "General" page in Settings.',
       "CONTOSO's managing environments, desk and laptop, are not reached; its sources can't be changed now.",
     ]);
     expect(one.notices.notices().map(({ id, action }) => [id, action?.kind ?? null])).toEqual([
       ['project:acme:managers', 'project-settings'],
-      // The laptop leaves it out, which this computer's Settings does not change.
-      ['project:acme:left-out', null],
+      // The laptop leaves it out, which the choice in this computer's Settings sets there too.
+      ['project:acme:left-out', 'project-settings'],
       ['project:contoso:unmanaged', 'environments'],
     ]);
     one.notices.act({ kind: 'project-settings', label: 'Open project settings', project: 'acme' });
@@ -113,7 +113,7 @@ describe("the page's own notices", () => {
     one.local.on = false;
     expect(one.notices.notices().map(({ action }) => action?.kind ?? null)).toEqual([null, null, 'environments']);
     one.local.on = true;
-    one.setProjects([{ key: 'acme', name: 'ACME', managedTwice: false, managerLeftOut: ['This computer'], unmanaged: false, managers: [], unreachedManagers: [], ownDeclares: true, ownLeftOut: true }]);
+    one.setProjects([{ key: 'acme', name: 'ACME', managedTwice: false, managerLeftOut: ['This computer'], unmanaged: false, managers: [], unreachedManagers: [], ownDeclares: true }]);
     expect(one.notices.notices().map(({ action }) => action?.kind ?? null)).toEqual(['project-settings']);
   });
 });

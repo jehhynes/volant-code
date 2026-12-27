@@ -1,4 +1,4 @@
-import { clone, OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
+import { clone, OLDER_SETTINGS_SHAPE, PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import type { EnvironmentInfo, Json, PluginInfo, SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { ThemeView } from '@volant/shared/routes/themeRoutes';
 import type { Issue } from '@volant/shared/settings/issue';
@@ -118,6 +118,7 @@ export function settingsRoutes(deps: SettingsRoutesDeps): RouteHandler[] {
         status: 200,
         body: {
           settings,
+          problem: config().settingsError,
           configDir,
           harnesses: harnesses.map(([id]) => id),
           harnessLabels: Object.fromEntries(harnesses.map(([id, { label }]) => [id, label])),
@@ -205,6 +206,24 @@ export function settingsRoutes(deps: SettingsRoutesDeps): RouteHandler[] {
       const result = renameProject({ configDir, harnesses, enabled, recorded, ...rename }, draft, from, to, version);
 
       return result.version === null ? { status: 409, body: { errors: result.errors } } : { status: 200, body: { saved: true, version: result.version } };
+    }),
+    handleRoute(PROJECT_MANAGER_SET, async ({ project, managedBy }): Promise<ReplyTo<typeof PROJECT_MANAGER_SET>> => {
+      const self = rename.environment();
+      const why = await settingsWriter(deps)((value) => {
+        const projects = value['projects'];
+        const entry = isPlainObject(projects) && Object.hasOwn(projects, project) ? projects[project] : undefined;
+
+        if (!isPlainObject(projects) || !isPlainObject(entry)) return `This environment does not run the project ${project}.`;
+
+        const before = entry['managedBy'];
+        // Tickets underway on the environment that managed the project show here as new, so none starts by itself until the operator looks.
+        const takes = managedBy.id === self && isPlainObject(before) && before['id'] !== self;
+
+        return { ...value, projects: { ...projects, [project]: { ...entry, managedBy, ...(takes ? { autoStart: false } : {}) } } };
+      });
+      const refused = why ?? (await deps.activate?.()) ?? null;
+
+      return refused === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: refused } };
     }),
     handleRoute(SETTINGS_PROJECT_REMOVE, async ({ key, version, configDir: read, shape }): Promise<ReplyTo<typeof SETTINGS_PROJECT_REMOVE>> => {
       if (shape !== SETTINGS_SHAPE) {

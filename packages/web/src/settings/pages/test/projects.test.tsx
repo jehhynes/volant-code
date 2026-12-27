@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
 import type { SettingsDeps } from '../../settings.js';
-import { joinable, projectJoins } from '../projects.js';
+import { JOINED_SOURCES, joinable, projectJoins } from '../projects.js';
+import { SOURCE_SET } from '@volant/shared/routes/listHeaderRoutes';
 import { harnessSettings } from '../../test/harnessSettings.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
 const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   settings: { path: 'C:/home/.volant/settings.json', version: 'v1', value, error: null },
+  problem: null,
   harnessSettings: harnessSettings({ claude: ['acceptEdits', 'auto', 'bypassPermissions'], codex: ['auto', 'bypassPermissions'] }),
   harnesses: ['claude', 'codex'],
   harnessLabels: { claude: 'Claude', codex: 'Codex' },
@@ -41,9 +43,9 @@ describe("Settings › a project's General page", () => {
     vi.useRealTimers();
   });
 
-  const open = async (file: Record<string, unknown>, environment: Record<string, unknown> = HERE, local = true, issues: unknown[] = [], extra: Partial<SettingsDeps> = {}) => {
+  const open = async (file: Record<string, unknown>, environment: Record<string, unknown> = HERE, local = true, issues: unknown[] = [], extra: Partial<SettingsDeps> = {}, patch: Record<string, unknown> = {}) => {
     const answers: Record<string, Answer> = {
-      'page-settings-read': { status: 200, body: config({ sessions: { nodePath: 'node' }, ...file }, local ? { environment } : {}) },
+      'page-settings-read': { status: 200, body: config({ sessions: { nodePath: 'node' }, ...file }, { ...(local ? { environment } : {}), ...patch }) },
       'page-settings-check': { status: 200, body: { issues } },
     };
     const ended = new AbortController();
@@ -148,7 +150,7 @@ describe("Settings › a project's General page", () => {
     };
     const catalog = projectJoins({ all: () => [reached('https://pc.example.ts.net', HERE.id, true), reached(OTHER.address, OTHER.id), reached('https://desk.example.ts.net', 'desk-id'), reached('https://build.example.ts.net', 'build-id'), reached('https://odd.example.ts.net', 'odd-id'), reached('https://nas.example.ts.net', 'nas-id', false, false)] }, (address) => headers[address] ?? null);
 
-    await open({}, HERE, true, [], { catalog: () => catalog });
+    await open({}, HERE, true, [], { catalog: () => catalog, peer: () => async () => ({ status: 200, body: config({}) }) });
     entry('+ New project').click();
     await vi.advanceTimersByTimeAsync(0);
 
@@ -166,13 +168,14 @@ describe("Settings › a project's General page", () => {
     // Join copies the tile's color and abbreviation with the name.
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', color: 'pink', abbreviation: 'AS', managedBy: { id: 'desk-id', address: 'https://desk.example.ts.net' } } });
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('General');
-    expect([value('settings-project-manager'), help('settings-project-manager')]).toEqual(['desk', "Environment desk-id at https://desk.example.ts.net. It polls the project's sources and starts its work by itself; this environment starts only what you start here."]);
+    expect([value('settings-project-manager'), help('settings-project-manager')]).toEqual(['desk', "Environment desk-id at https://desk.example.ts.net. The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work automatically. Every other environment runs only the work you start on that environment."]);
     // The warning asks for the sources while the project has none here.
-    expect(texts('.settings-note')).toEqual(["Add this project's sources here by hand, with the same names and kinds, so this environment can take its tickets."]);
+    // The laptop gave the settings, since the desk, its manager, does not list the project.
+    expect(texts('.settings-note')).toEqual(['Nothing was copied from laptop.', "desk will be the project's managing environment.", 'Nothing will be saved until you select "Save".', JOINED_SOURCES]);
   });
 
   it('offers to join, beside the projects this machine runs, only those it does not run', () => {
-    const join = (key: string) => ({ key, name: key, managedBy: { id: 'desk-id' }, machine: 'desk' });
+    const join = (key: string) => ({ key, name: key, managedBy: { id: 'desk-id' }, machine: 'desk', from: { address: 'https://desk.example.ts.net', name: 'desk' } });
     const state = { catalog: () => [join('acme-storefront'), join('contoso')], projectKeys: ['contoso'] };
 
     expect(joinable(state).map((one) => one.key)).toEqual(['acme-storefront']);
@@ -258,7 +261,7 @@ describe("Settings › a project's General page", () => {
   });
 
   it("saves the projects that may message it, naming in its help the other environments' projects by key", async () => {
-    const join = (key: string, name: string) => ({ key, name, managedBy: { id: OTHER.id }, machine: 'laptop' });
+    const join = (key: string, name: string) => ({ key, name, managedBy: { id: OTHER.id }, machine: 'laptop', from: { address: OTHER.address, name: 'laptop' } });
 
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: HERE } } }, HERE, true, [], { catalog: () => [join('acme-storefront', 'ACME Storefront'), join('harbor', 'BlueHarbor')] });
     await projectPage('acme-storefront');
@@ -279,19 +282,23 @@ describe("Settings › a project's General page", () => {
 
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('General');
     expect([value('settings-project-key'), value('settings-project-manager')]).toEqual(['acme-storefront', 'laptop']);
-    expect(help('settings-project-manager')).toBe(`Environment ${OTHER.id} at ${OTHER.address}. It polls the project's sources and starts its work by itself; this environment starts only what you start here.`);
+    expect(help('settings-project-manager')).toBe(`Environment ${OTHER.id} at ${OTHER.address}. The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work automatically. Every other environment runs only the work you start on that environment.`);
     // With no source here, the one warning asks for them; that the folder was copied is in This environment's Environment ID help.
-    expect(texts('.settings-note')).toEqual(["Add this project's sources here by hand, with the same names and kinds, so this environment can take its tickets."]);
+    expect(texts('.settings-note')).toEqual([JOINED_SOURCES]);
     // The key is a row of its own, not a field.
     expect([...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['projects.acme-storefront.name', 'projects.acme-storefront.color', 'projects.acme-storefront.abbreviation', 'projects.acme-storefront.autoStart', 'projects.acme-storefront.messagesFrom']);
 
     // Use this environment sits in its row, a quiet button.
     expect(host.querySelector('[data-key="settings-project-manager"] [data-command="manage-here"]')?.classList.contains('primary')).toBe(false);
+    // Taking the role over asks first, naming the manager the page does not reach, and writes at once.
+    links['settings-project-manager'] = { status: 200, body: { done: true } };
     press('Use this environment');
-    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id } } });
-    expect([value('settings-project-manager'), texts('.settings-note')]).toEqual(['This environment', []]);
-    expect(buttons()).not.toContain('Use this environment');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector('.settings-ask .settings-note')?.textContent).toBe('This page cannot reach laptop, and laptop may still be managing ACME Storefront. Make sure Volant Code is stopped on laptop before you select "Change".');
+    document.querySelector<HTMLButtonElement>('[data-action="manager-confirm"]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(posts.find((one) => one.name === 'settings-project-manager')?.body).toEqual({ project: 'acme-storefront', managedBy: { id: HERE.id } });
+    expect(document.querySelector('.settings-ask')).toBeNull();
 
     await shown!.open('environment');
     await vi.advanceTimersByTimeAsync(0);
@@ -299,18 +306,259 @@ describe("Settings › a project's General page", () => {
     expect([value('settings-environment-address'), help('settings-environment-address')]).toEqual(['None', 'Where other environments and devices reach this one: none while Tailscale is off or has not answered.']);
   });
 
-  it("keeps the joined project's warning only while it has no source here", async () => {
-    await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } }, sources: { board: { kind: 'github', projectKey: 'acme-storefront' } } });
-    await projectPage('acme-storefront');
+  it("asks to turn on the joined project's sources that are off here", async () => {
+    const enabled: Record<string, boolean> = { board: true, forum: false };
 
-    expect([value('settings-project-manager'), texts('.settings-note')]).toEqual(['laptop', []]);
+    links['links'] = { status: 200, body: { paired: [] } };
+    await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } }, sources: { board: { kind: 'github', projectKey: 'acme-storefront' }, forum: { projectKey: 'acme-storefront' }, other: { projectKey: 'harbor' } } }, HERE, true, [], {}, { enabled });
+    await projectPage('acme-storefront');
+    expect(texts('.settings-note')).toEqual(['These sources are turned off on this environment: forum. This environment cannot start tickets from a source that is off. Sign in to the services the sources use, such as GitHub. Then select "Turn on sources".']);
+
+    // Turned on on this environment, never through the list's icon, which acts on the managing one.
+    links[SOURCE_SET.path.split('/').at(-1)!] = { status: 409, body: { error: 'No such source.' } };
+    press('Turn on sources');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(texts('.settings-error')).toEqual(['The source forum was not turned on: No such source.']);
+    links[SOURCE_SET.path.split('/').at(-1)!] = { status: 200, body: { done: true } };
+    enabled['forum'] = true;
+    enabled['board'] = true;
+    press('Turn on sources');
+    await vi.advanceTimersByTimeAsync(0);
+    await shown!.reload();
+    expect([texts('.settings-note'), buttons().includes('Turn on sources')]).toEqual([[], false]);
+  });
+
+  describe('choosing the managing environment', () => {
+    const DESK = { address: 'https://desk.example.ts.net', id: 'desk-id', name: 'desk', takes: true };
+    const LAPTOP = { address: OTHER.address, id: OTHER.id, name: 'laptop', takes: true };
+    const row = () => host.querySelector('[data-key="settings-project-manager"]')!;
+    const dialog = () => document.querySelector('.settings-ask');
+    let sent: Array<[string, unknown]>;
+    let answers: Record<string, Answer>;
+
+    /** This environment names itself, and `runners` run the project too; each write answers done unless `answers` says otherwise. */
+    const project = async (runners: Array<typeof LAPTOP & { managedBy: string | null }>, managedBy: unknown = HERE) => {
+      const post = (name: string) => async (route: string, body: Record<string, unknown>) => (sent.push([name, body['managedBy']]), route === 'settings-project-manager' ? (answers[name] ?? { status: 200, body: { done: true } }) : { status: 404, body: {} });
+
+      sent = [];
+      answers = {};
+      links['links'] = { status: 200, body: { paired: [] } };
+      await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy } } }, HERE, true, [], { runners: () => runners, peer: (address) => post(address) });
+      links['settings-project-manager'] = { status: 200, body: { done: true } };
+      await projectPage('acme-storefront');
+    };
+    const choose = async (id: string) => {
+      const select = row().querySelector('select')!;
+
+      select.value = id;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    const confirm = async () => {
+      document.querySelector<HTMLButtonElement>('[data-action="manager-confirm"]')!.click();
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    const ownWrites = () => posts.filter((one) => one.name === 'settings-project-manager').length;
+
+    it('hands the role to another environment on every one that runs the project, the new manager last', async () => {
+      await project([{ ...LAPTOP, managedBy: HERE.id }, { ...DESK, managedBy: null }]);
+      expect([...row().querySelectorAll('option')].map((one) => one.textContent)).toEqual(['This environment', 'laptop', 'desk']);
+
+      await choose(OTHER.id);
+      // Nothing changes until the operator confirms.
+      expect([row().querySelector('select')!.value, sent, ownWrites()]).toEqual([HERE.id, [], 0]);
+      expect(dialog()?.textContent).toContain('"Auto-start" for ACME Storefront will turn off on laptop.');
+      await confirm();
+      expect([ownWrites(), sent.map(([name]) => name), sent[0]![1]]).toEqual([1, [DESK.address, OTHER.address], { id: OTHER.id, address: OTHER.address }]);
+      expect(dialog()).toBeNull();
+    });
+
+    it('shows which environments name another manager or none, and sets this one on them', async () => {
+      await project([{ ...LAPTOP, managedBy: OTHER.id }, { ...DESK, managedBy: null }]);
+      expect(row().querySelector('.warning')?.textContent).toBe('Set to laptop on laptop, Not set on desk');
+      press('Set on every environment');
+      await vi.advanceTimersByTimeAsync(0);
+      // This environment managed it all along, so its auto-start stays.
+      expect(dialog()?.textContent).not.toContain('will turn off');
+      await confirm();
+      expect([sent.map(([name]) => name), ownWrites()]).toEqual([[OTHER.address, DESK.address], 1]);
+    });
+
+    it('promotes nobody once an environment refuses, saying which changed, and changes nothing where one is too old', async () => {
+      await project([{ ...LAPTOP, managedBy: OTHER.id }, { ...DESK, managedBy: OTHER.id }], OTHER);
+      answers[OTHER.address] = { status: 409, body: { error: 'settings.json is not valid JSON.' } };
+      await choose('desk-id');
+      await confirm();
+      expect([sent.map(([name]) => name), dialog()?.querySelector('.settings-error, .dialog-error, [role="alert"]')?.textContent]).toEqual([[OTHER.address], 'The managing environment was changed on pc. Volant Code could not confirm the change on laptop: settings.json is not valid JSON.']);
+
+      await project([{ ...LAPTOP, managedBy: HERE.id, takes: false }]);
+      await choose(OTHER.id);
+      await confirm();
+      expect([sent, ownWrites()]).toEqual([[], 1]);
+      expect(dialog()?.textContent).toContain('The managing environment was not changed. First update Volant Code on laptop.');
+    });
+
+    it('writes every environment again on a retry, since a file that names the new manager may not be in force', async () => {
+      const laptop = { ...LAPTOP, managedBy: OTHER.id as string | null };
+      const desk = { ...DESK, managedBy: OTHER.id as string | null };
+
+      await project([laptop, desk], OTHER);
+      answers[OTHER.address] = { status: 409, body: { error: 'The source kind forum clashes.' } };
+      await choose('desk-id');
+      await confirm();
+      // The laptop's file names the desk now, and its server still runs the settings before it.
+      laptop.managedBy = 'desk-id';
+      await confirm();
+      expect(sent.map(([name]) => name)).toEqual([OTHER.address, OTHER.address]);
+      delete answers[OTHER.address];
+      await confirm();
+      expect([sent.map(([name]) => name).slice(2), dialog()]).toEqual([[OTHER.address, DESK.address], null]);
+    });
+
+    it('asks again, naming it, once an environment that ran the project is no longer reached', async () => {
+      const runners = [{ ...LAPTOP, managedBy: OTHER.id }, { ...DESK, managedBy: OTHER.id }];
+
+      await project(runners, OTHER);
+      await choose('desk-id');
+      runners.shift();
+      await confirm();
+      expect([sent, ownWrites(), dialog()?.querySelector('.settings-note')?.textContent]).toEqual([[], 0, 'This page cannot reach laptop, and laptop may still be managing ACME Storefront. Make sure Volant Code is stopped on laptop before you select "Change".']);
+      await confirm();
+      expect([sent.map(([name]) => name), ownWrites(), dialog()]).toEqual([[DESK.address], 1, null]);
+    });
+
+    it('keeps naming the chosen environment, and its auto-start note, while that environment is not reached', async () => {
+      const desk = { ...DESK, managedBy: OTHER.id };
+      const runners = [{ ...LAPTOP, managedBy: OTHER.id }, desk];
+
+      await project(runners, OTHER);
+      await choose('desk-id');
+      // Another one lost with the chosen one does not rename the question.
+      const laptop = runners.shift()!;
+
+      runners.pop();
+      await confirm();
+      expect([sent, ownWrites(), dialog()?.textContent?.includes('Make desk the managing environment?'), dialog()?.textContent?.includes('will turn off on desk')]).toEqual([[], 0, true, true]);
+      expect(dialog()?.textContent).toContain('This page cannot reach desk, or desk no longer runs ACME Storefront. The managing environment was not changed.');
+      runners.push(laptop, desk);
+      await confirm();
+      expect([sent.map(([name]) => name), dialog()]).toEqual([[OTHER.address, DESK.address], null]);
+    });
+
+    it('asks again when one comes back as another is lost', async () => {
+      const laptop = { ...LAPTOP, managedBy: OTHER.id };
+      const box = { address: 'https://box.example.ts.net', id: 'box-id', name: 'box', takes: true, managedBy: OTHER.id };
+      const runners = [laptop, box, { ...DESK, managedBy: OTHER.id }];
+
+      await project(runners, OTHER);
+      await choose('desk-id');
+      runners.splice(0, 1);
+      await confirm();
+      runners.splice(0, 1, laptop);
+      await confirm();
+      expect([sent, ownWrites(), dialog()?.querySelector('.settings-note')?.textContent]).toEqual([[], 0, 'This page cannot reach box, and box may still be managing ACME Storefront. Make sure Volant Code is stopped on box before you select "Change".']);
+    });
+
+    it('waits while Settings holds unsaved changes, which it never saves', async () => {
+      await project([{ ...LAPTOP, managedBy: null }]);
+
+      const box = host.querySelector<HTMLInputElement>('[data-path="projects.acme-storefront.name"] input')!;
+
+      box.value = 'Shop';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+      expect([row().querySelector('select')!.disabled, row().querySelector<HTMLButtonElement>('[data-command="manager-everywhere"]')!.disabled]).toEqual([true, true]);
+    });
+  });
+
+  describe('copying a project from another environment', () => {
+    const join = { key: 'acme-storefront', name: 'ACME Storefront', managedBy: OTHER, machine: 'laptop', from: { address: OTHER.address, name: 'laptop' } };
+    const theirs = config({ sources: { board: { kind: 'github', projectKey: 'acme-storefront' } } }, { repos: [{ name: 'acme/app', folder: '/home/alex/app', projectKey: 'acme-storefront' }] });
+    const paired = () => (links['links'] = { status: 200, body: { paired: [{ environment: OTHER.id, machine: 'laptop.example.ts.net', pairedAt: 1, usedAt: 1, takesMessages: false, takesWork: false }] } });
+    const row = '.join-row[data-key="acme-storefront"]';
+    const UPDATE = 'Update Volant Code on this environment and on laptop to the same version, then try again.';
+    const joinPage = async () => {
+      shown!.open('new-project');
+      await vi.advanceTimersByTimeAsync(0);
+      host.querySelector<HTMLButtonElement>(`${row} [data-action="join-project"]`)!.click();
+      await vi.advanceTimersByTimeAsync(0);
+    };
+
+    it("shows the joined project's repositories, without their folders, while another project was picked", async () => {
+      const asked: string[] = [];
+
+      paired();
+      await open({ projects: { harbor: { name: 'Harbor', managedBy: HERE } }, repos: [{ projectKey: 'harbor', name: 'harbor/app', folder: 'C:/harbor' }] }, HERE, true, [], { catalog: () => [join], shownProjects: () => ['harbor'], peer: (address) => (asked.push(address), async () => ({ status: 200, body: theirs })) });
+      await projectPage('harbor');
+      await joinPage();
+      await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+
+      expect(asked).toEqual([OTHER.address]);
+      expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Repositories');
+      expect([...host.querySelectorAll<HTMLInputElement>('.settings-row.repo input')].map((one) => one.value)).toEqual(['acme/app', '', '']);
+      expect(texts('.settings-note')[0]).toBe('Settings copied from laptop: 1 source and 1 repository.');
+      expect(checked()).toMatchObject({ projects: { harbor: {}, 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } }, sources: { board: { kind: 'github' } } });
+
+      press('Discard');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(texts('.settings-note')).toEqual([]);
+    });
+
+    it('changes nothing and says why where the other environment cannot be read', async () => {
+      const answers: Array<Answer | null> = [null, { status: 0, body: { error: 'The server did not answer.' } }, { status: 409, body: { error: 'Settings changed format.' } }, { status: 200, body: { ...theirs, settings: { path: '/s', version: 'v1', value: null, error: 'settings.json is not valid JSON.' } } }, { status: 200, body: { ...theirs, problem: 'sources must be an object.' } }, { status: 200, body: { ...theirs, problem: undefined } }];
+      const said: Array<string | null | undefined> = [];
+
+      paired();
+      await open({}, HERE, true, [], { catalog: () => [join], peer: () => ((answer) => (answer === null ? null : async () => answer))(answers[0]!) });
+      while (answers.length > 0) {
+        await joinPage();
+        said.push(host.querySelector(`${row} .settings-error`)?.textContent);
+        answers.shift();
+      }
+
+      expect(said).toEqual(['This page cannot reach laptop.', 'The server did not answer.', UPDATE, 'settings.json on laptop has an error: settings.json is not valid JSON.', 'settings.json on laptop has an error: sources must be an object.', 'laptop did not confirm that the settings on laptop are in use. Update Volant Code on laptop, then try again.'].map((why) => `Nothing was copied from laptop. ${why}`));
+      expect(host.querySelector('.settings-bar')).toBeNull();
+    });
+
+    it("adds to a project here what it lacks and its managing environment, keeping an edit made while it reads, and drops a copy Discard overtook", async () => {
+      const answers: Array<(answer: Answer) => void> = [];
+
+      await open({ projects: { 'acme-storefront': { name: 'Shop' } }, sources: { board: { kind: 'github', repo: 'acme/mine', projectKey: 'acme-storefront' } } }, HERE, true, [], { catalog: () => [join], peer: () => () => new Promise((done) => answers.push(done)) });
+      await projectPage('acme-storefront');
+
+      const name = (text: string) => {
+        const box = host.querySelector<HTMLInputElement>('[data-path="projects.acme-storefront.name"] input')!;
+
+        box.value = text;
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+
+      press('Copy settings from laptop');
+      name('Shop A');
+      press('Discard');
+      answers.shift()!({ status: 200, body: theirs });
+      await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+      expect([host.querySelector('.settings-page-heading')?.textContent, checked().projects]).toEqual(['General', { 'acme-storefront': { name: 'Shop' } }]);
+
+      press('Copy settings from laptop');
+      name('Shop B');
+      answers.shift()!({ status: 200, body: theirs });
+      await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+      expect(checked()).toMatchObject({ projects: { 'acme-storefront': { name: 'Shop B', managedBy: OTHER } }, sources: { board: { repo: 'acme/mine' } }, repos: [{ name: 'acme/app', folder: '' }] });
+    });
+
+    it('offers no copy on the environment that manages the project', async () => {
+      await open({ projects: { 'acme-storefront': { name: 'Shop', managedBy: HERE } } }, HERE, true, [], { catalog: () => [join] });
+      await projectPage('acme-storefront');
+      expect(buttons()).not.toContain('Copy settings from laptop');
+    });
   });
 
   it('says a project with no managing environment named is managed here, and Use this environment names it', async () => {
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront' } } });
     await projectPage('acme-storefront');
 
-    expect([value('settings-project-manager'), help('settings-project-manager'), texts('.settings-note')]).toEqual(['This environment (not named)', 'No managing environment is named, so this environment manages the project. Name one before another environment runs the project.', []]);
+    expect([value('settings-project-manager'), help('settings-project-manager'), texts('.settings-note')]).toEqual(['This environment (not named)', "No managing environment is named, so this environment manages the project. The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work automatically. Every other environment runs only the work you start on that environment.", []]);
     press('Use this environment');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id, address: HERE.address } } });
@@ -426,7 +674,7 @@ describe("Settings › a project's General page", () => {
     const catalog = projectJoins({ all: () => [reached(HERE.address, HERE.id, true), reached(OTHER.address, OTHER.id), reached('https://desk.example.ts.net', 'desk-id')] }, (address) => headers[address] ?? null);
 
     links['links'] = { status: 200, body: { paired: [{ environment: 'desk-id', machine: 'desk.example.ts.net', pairedAt: 1, usedAt: 1, takesMessages: false, takesWork: false }] } };
-    await open({}, HERE, true, [], { catalog: () => catalog });
+    await open({}, HERE, true, [], { catalog: () => catalog, peer: () => async () => ({ status: 200, body: config({}) }) });
     entry('+ New project').click();
     await vi.advanceTimersByTimeAsync(0);
 

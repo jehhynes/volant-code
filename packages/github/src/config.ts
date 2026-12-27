@@ -39,9 +39,9 @@ export const GITHUB_FIELDS: readonly Field[] = [
   { key: 'project.number', label: 'Project number', type: 'integer' },
   { key: 'project.statusField', label: 'Status field', type: 'text', default: 'Status' },
   { key: 'assignedStatuses', label: 'Assigned statuses', type: 'list', help: 'One per line. An issue in one of these project statuses is yours. Empty, an issue in any status, or none, is yours.' },
-  { key: 'rolesFile', label: 'Roles file', type: 'text', help: 'A JSON file of {"login": {"roles": ["tester"]}}. Triage shows each comment author\'s roles. Starts with ~ or is absolute.', advanced: true },
+  { key: 'rolesFile', label: 'Roles file', type: 'path', help: 'A JSON file of {"login": {"roles": ["tester"]}}. Triage shows each comment author\'s roles. Starts with ~ or is absolute.', advanced: true },
   { key: 'branchPattern', label: 'Branch pattern', type: 'text', help: 'A regular expression whose first group is the issue number a worktree branch names.', default: '^(\\d+)-', advanced: true },
-  { key: 'ghPath', label: 'gh path', type: 'text', default: 'gh', advanced: true },
+  { key: 'ghPath', label: 'gh path', type: 'path', default: 'gh', advanced: true },
   { key: 'maxPages', label: 'Page limit', type: 'integer', help: 'A poll that needs more pages of 100 issues fails.', default: 5, advanced: true },
 ];
 

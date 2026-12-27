@@ -69,7 +69,7 @@ export function startTargets(row: Pick<PageRow, 'workItemId' | 'startElsewhere' 
   const place = (one: ProjectEnvironment): StartPlace => ({ address: one.address, id: one.id ?? one.address, name: one.name, managing: one === managing });
   const others = environments.filter((one) => one !== managing);
   const leftOut = environments.filter((one) => one.managedBy !== manager).map((one) => one.name);
-  const only = leftOut.length > 0 ? `${leftOut.join(', ')} ${leftOut.length === 1 ? 'does' : 'do'} not name the managing environment` : elsewhere === undefined ? (row.onlyHere ?? 'Its source cannot start it elsewhere') : null;
+  const only = leftOut.length > 0 ? `The managing environment is not set to ${managing.name} on ${leftOut.join(', ')}` : elsewhere === undefined ? (row.onlyHere ?? 'Its source cannot start it elsewhere') : null;
   const why = (one: ProjectEnvironment): string | null =>
     one.id === null || !one.connected ? 'Offline' : !one.capabilities.includes(START_ELSEWHERE) ? 'Needs a newer Volant Code' : !looksUp(one.header, elsewhere!, project) ? `Cannot look up ${elsewhere!.source} tickets` : null;
   const peers = only === null ? others.filter((one) => why(one) === null) : [];

@@ -37,18 +37,32 @@ This lets in the devices of every computer that `laptop` is paired with.
 
 ## Run one project on several computers
 
-One computer manages the project: it checks the sources, triages new tickets, runs the schedules and starts work by itself. The others run what you start on them.
+One computer manages the project. The managing computer checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When **Auto-start** is on, the managing computer can also start work automatically. Every other computer runs only the work you start on that computer. If two computers managed the same project, both would pick up the same tickets.
 
 To add a project from `desktop` to `laptop`:
 
-1. On `desktop`, open the project's General page in Settings. If Managing environment says "not named", select **Use this environment**, then **Save**.
-2. On `laptop`, open the project picker in Settings and choose **New project…**.
-3. Under "Join a project another environment runs", select **Join** beside the project.
-4. Add what joining does not copy: the project's repositories, with their folders on `laptop`; its playbooks; and its sources, with the same names and kinds as on `desktop`.
-5. Sign in to what the sources need on `laptop`, such as `gh` for GitHub.
-6. Select **Save**.
+1. On `laptop`, open the project picker in Settings and choose **New project…**.
+2. Under **Join a project another environment runs**, select **Join** beside the project. This copies the project's sources, playbooks, schedules and repositories from `desktop`.
+3. Enter the folder of each repository on `laptop`, then select **Save**.
+4. On `laptop`, open the project's **General** page. If **Managing environment** says **Not set on desktop**, select **Set on every environment**, then **Change**.
+5. On `laptop`, sign in to the services the sources use, such as GitHub with `gh`.
+6. On the project's **General** page, select **Turn on sources**. Do not use the source icons above the list: those icons turn sources on and off on the managing computer.
 
-To make another computer the manager, open the project's General page there and select **Use this environment**, then **Save**. Then, on every other computer that runs the project, change the project's `managedBy` in `settings.json` to match. Until they agree, the bell says so.
+**Join** copies the settings once. If you later change a setting on `desktop`, the setting on `laptop` stays the same. To copy settings that are still missing from `laptop`, open the project's **General** page on `laptop`, select **Copy settings from desktop**. Enter the folder of each repository the page adds, then select **Save**. Settings already on `laptop` stay the same.
+
+If another project on `laptop` already uses the name of a source, playbook, schedule or repository, that entry is not copied, and the page lists the entry. Paths to programs and files, such as **gh path**, are never copied.
+
+### Change which computer manages a project
+
+1. Open Volant Code on any computer that runs the project. Use that computer's own browser, not a paired device.
+2. Open the project's **General** page in Settings.
+3. Under **Managing environment**, choose the new managing computer.
+4. If the confirmation says that the page cannot reach a computer, make sure Volant Code is stopped on that computer. A computer that still runs Volant Code could keep managing the project.
+5. Select **Change**. Volant Code tries to update every computer that runs the project and that the page can reach. If an update fails, the confirmation names the computer.
+6. On the new managing computer, make sure the project's sources are turned on.
+7. On the new managing computer, check the **Not started** list for tickets that the old managing computer is already working on. Volant Code turns **Auto-start** off on the new managing computer, so that no ticket starts automatically while you check. After checking, turn the project's **Auto-start** on if you want work to start automatically.
+
+If a computer was off during the change, that computer keeps the old setting. When the computer is back on, the bell shows a notice if the computers have different managing computers set. Open the project's **General** page and select **Set on every environment**, then **Change**.
 
 ## Choose where work runs
 
