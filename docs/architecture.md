@@ -26,7 +26,7 @@ Volant Code is an npm workspace monorepo in strict TypeScript on Node >= 26.
 
 | Workspace | Layer | Responsibility |
 |---|---|---|
-| `packages/shared` | `shared` | Browser-safe wire contracts: route/event declarations (`routes/`), schemas, `Registry<T>`, and shared types/descriptors. Imports no other workspace or Node module. |
+| `packages/shared` | `shared` | Browser-safe wire contracts: route/event declarations (`routes/`), schemas, `Registry<T>`, and shared types/descriptors, and the UI's text (`language/`). Imports no other workspace or Node module. |
 | `packages/domain` | `domain` | Pure domain model: types, settings/playbook parsing and rendering, report tools, state transitions, scheduler, link kinds, conversation rules, and plugin contracts (`contract/`). Imports only `shared` (no Node types, no route/event declarations). |
 | `packages/core` | `core` | Shared Node utilities: process runner, logging, Volant Code folder paths, server config, answer lock, icon assets, the mechanics two harnesses share (incremental JSON-lines reading, terminal snapshot rows and one-Esc interrupts, held resume, stop and release), and a root entry re-exporting the source-plugin contract for external plugins. |
 | `packages/claude`, `packages/codex`, `packages/antigravity` | `module` | Harness modules: runners, classifiers, conversation adapters, and hooks. |
@@ -155,6 +155,26 @@ Every piece of state has one authoritative owner; projections, caches, and Histo
   - **Start in another environment (`start-ticket`):** A page signed in to an environment that does not manage the project sends it a ticket of the managing environment's row ([startTicket.ts](../packages/server/src/link/startTicket.ts)). The environment requires its project to name another manager, looks the ticket up through the source's `lookup` in that source's serialized reads, and starts it only while it is assigned with an assignment key; the request ID's work item and the notice it queues are written in the flow transaction that makes the work item, and a refusal is not kept.
   - **Extension port (fixed loopback `127.0.0.1:47615`):** Read-only routes for the local browser extension, with no CORS headers and strict loopback `Host` checks against DNS rebinding.
 - **Shutdown and cleanup:** Stopping the server pauses new work, waits boundedly for in-flight operations under an activity tracker, and closes the conversation service, snapshot worker, and store in order.
+
+## UI text
+
+The text of the converted parts of the UI is in `packages/shared/src/language/en/`, one JSON file per feature. The rest is still in code. A key is `<file>.<path>.<kind>`, and a plural form adds i18next's suffix (`_one`, `_other`):
+
+| Kind | What the text is |
+|---|---|
+| `label` | The name on a control, field, option or heading |
+| `menuHead` | A menu section's heading, in capitals |
+| `help` | What a setting or control does |
+| `tip` | A tooltip: what its element does not show |
+| `placeholder` | The hint in an empty box |
+| `status` | What is happening now |
+| `empty` | What shows where there is nothing to list |
+| `note` | Something the operator should know, with nothing to fix |
+| `error` | What failed, and why |
+
+- After you change a text, run `npm run texts:sync`, which writes `messages.ts`: the texts, and each key's values as types. `npm run texts:list -- --kind error` prints each text with the code around its uses. The code writes a key whole, in single quotes, so that this list finds it.
+- Logs, prompts, and text that agents read stay in code, in English.
+- The server does not translate. It sends a refusal's message (`{ key, values }`) beside its English text ([refusal.ts](../packages/server/src/routes/refusal.ts)), since pages in several languages, and of older builds, read the same server.
 
 ## Theme variables
 

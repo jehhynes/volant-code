@@ -56,6 +56,16 @@ Use clear, direct wording everywhere in this repository (code, comments, prompts
 - Put the name of a UI element in bold in the guide and website: `select **Turn on sources**`.
 - Leave the name Settings and a settings path unmarked, such as Settings › Plugins.
 
+### UI text keys
+
+[architecture.md](docs/architecture.md#ui-text) says where UI text is kept and lists the kinds a key ends in.
+
+- Name in the key the condition, state or action the text describes, in the fewest words that tell the key apart from the other keys in its file and, together with the text, give its full meaning: `log.skipped.note` is enough for "Some lines were skipped while paused; showing the newest."
+- When only a long key would give the full meaning, improve the text instead.
+- Use a general error text only as the shared fallback for a failure that gives no reason, and keep that text once, in `common.json`. Where the code knows what failed or why, say so in the text.
+- Rename the key when its condition, state or action changes.
+- Do not repeat the English words in the key, so that a rewording keeps the key.
+
 ## Example data
 
 - Never reference the operator's employer, its projects, people, customers or forum in code, tests, fixtures, docs or screenshots; `npm run verify` fails on names listed in [tools/blocked-names.txt](tools/blocked-names.txt).

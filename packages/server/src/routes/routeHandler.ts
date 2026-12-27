@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Message } from '@volant/shared/language/texts';
 import { REFUSAL } from '@volant/shared/routes/route';
 import type { Route, ArtifactRoute, ControlRoute, DownloadRoute, FileRoute, ProjectInput, PublicReadRoute, RefusalCode, StreamRoute, UploadRoute } from '@volant/shared/routes/route';
 import type { PageOrigin } from '../access/pageAccess.js';
@@ -40,10 +41,10 @@ export interface RouteContext {
 export type RefusalStatus = 400 | 403 | 404 | 409 | 500 | 503;
 
 /**
- * A refusal's body: why, with the refusal's code when it has one, and any detail the page reads beside it, such as a change route's `stale`, or
+ * A refusal's body: why, with the refusal's code when it has one, its message for the page's own language (`refusal`), and any detail the page reads beside it, such as a change route's `stale`, or
  * each error of a settings draft.
  */
-export type RefusalBody = { error: string; code?: RefusalCode; [detail: string]: unknown } | { errors: string[] };
+export type RefusalBody = { error: string; code?: RefusalCode; message?: Message; [detail: string]: unknown } | { errors: string[] };
 
 /** A route handler's refusal, which carries no `ETag` and no file. */
 export type Refusal = { status: RefusalStatus; body: RefusalBody; etag?: never; file?: never; artifact?: never };

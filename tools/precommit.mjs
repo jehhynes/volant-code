@@ -16,6 +16,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { checkStagedSkills } from './skills.mjs';
 import { checkSiteContent } from './site-content.mjs';
+import { checkTexts } from './texts.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
@@ -65,6 +66,8 @@ if (blocked.length > 0) {
 checkStagedSkills(root);
 // The checked-out guide and site pages, since a commit of Markdown alone ends here.
 checkSiteContent(root, 'pre-commit');
+// The checked-out UI text too.
+checkTexts(root, 'pre-commit');
 
 const full = process.env.VOLANT_VERIFY === 'full';
 if (staged.length === 0 && !full) process.exit(0);
