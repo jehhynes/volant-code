@@ -1,7 +1,7 @@
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
 import { FRAME_HOLES_MAX } from '@volant/shared/routes/embedding';
-import type { FrameHole, FrameLayers, FrameReport, PageMessage } from '@volant/shared/routes/embedding';
+import type { FrameHole, FrameLayers, FrameReport, FrameStep, PageMessage } from '@volant/shared/routes/embedding';
 import { frameUrl } from './linkTab.js';
 import type { FrameLink, LinkSet } from './linkTab.js';
 import type { LinksSlice } from './linksSlice.js';
@@ -228,7 +228,11 @@ export class IframeBrowser {
     this.#requestedSites = this.#sites();
     void this.renew();
   }
-  /** Loads `to` in link tab `url`'s frame in place of its page, as the address bar's Reload and Back to the link do. */
+  /** Goes back or forward in link tab `url`'s frame, or reloads or stops its page, for an extension that says its `FrameControls`. */
+  step(url: string, step: FrameStep): void {
+    if (this.#hosted) postToHost({ type: 'volant-iframe-step', url, step });
+  }
+  /** Loads `to` in link tab `url`'s frame, as the address bar's Back to the link does, and its Reload with an extension before 0.0.3. */
   go(url: string, to: string): void {
     if (this.#hosted) postToHost({ type: 'volant-iframe-go', url, to });
   }

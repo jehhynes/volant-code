@@ -7,14 +7,14 @@ describe('iframe document lifecycle', () => {
       expect((frame as HTMLIFrameElement).getAttribute('src')).toBe('https://github.com/o/r/issues/1');
       expect((frame as HTMLIFrameElement).getAttribute('sandbox')).not.toContain('allow-top-navigation');
     });
-    const pool = new IframeFrames(host);
+    const pool = new IframeFrames(host, async () => undefined);
     pool.reconcile(1, ['https://github.com/o/r/issues/1']);
     pool.show({ url: 'https://github.com/o/r/issues/1', left: 0, top: 0, width: 500, height: 400, holes: [], dim: 0, modal: false });
     expect(append).toHaveBeenCalledTimes(1);
   });
   it('creates lazily, hides attached inactive documents, preserves navigation, and disposes closed or old work item frames', () => {
     const host = document.createElement('div'); document.body.append(host);
-    const pool = new IframeFrames(host);
+    const pool = new IframeFrames(host, async () => undefined);
     const a = 'https://github.com/o/r/issues/1', b = 'https://github.com/o/r/pull/2';
     const view = (url: string) => ({ url, left: 10, top: 20, width: 500, height: 400, holes: [], dim: 0, modal: false });
     pool.reconcile(1, [a, b]); expect(pool.frames.size).toBe(0);
@@ -33,7 +33,7 @@ describe('iframe document lifecycle', () => {
   });
   it("cuts the page's layers out of the shown frame, and under a modal darkens it and passes the pointer to the page", () => {
     const host = document.createElement('div'); document.body.append(host);
-    const pool = new IframeFrames(host);
+    const pool = new IframeFrames(host, async () => undefined);
     const a = 'https://github.com/o/r/issues/1', b = 'https://github.com/o/r/pull/2';
     pool.reconcile(1, [a, b]);
     const base = { left: 100, top: 50, width: 600, height: 400 };
@@ -57,7 +57,7 @@ describe('iframe document lifecycle', () => {
 describe("a link tab's frame location", () => {
   it("names a link tab's frame by the ID its first navigation, to its link, had, and loads a page in place of its frame's", () => {
     const host = document.createElement('div'); document.body.append(host);
-    const pool = new IframeFrames(host);
+    const pool = new IframeFrames(host, async () => undefined);
     const a = 'https://git.acme.example/o/r/issues/18', b = 'https://Docs.contoso.example:443/start';
     const view = (url: string) => ({ url, left: 0, top: 0, width: 500, height: 400, holes: [], dim: 0, modal: false });
     pool.reconcile(1, [a, b]); pool.show(view(a));
@@ -79,6 +79,41 @@ describe("a link tab's frame location", () => {
     pool.reconcile(1, [a, b]); pool.show(view(a)); pool.starting(11, a);
     expect(pool.linkOf(11)).toBe(a);
     pool.reconcile(null, []); host.remove();
+  });
+});
+describe("a link tab's steps", () => {
+  const link = 'https://git.acme.example/o/r/issues/18', next = 'https://git.acme.example/o/r/issues/27';
+  /** A link tab whose frame showed its link, then `next`; `runs` false where the browser runs no script in it. */
+  function shown(runs: boolean) {
+    const host = document.createElement('div');
+    const run = vi.fn(async () => { if (!runs) throw new Error('Frame with ID 7 is showing error page'); });
+    const pool = new IframeFrames(host, run);
+    pool.reconcile(1, [link]); pool.show({ url: link, left: 0, top: 0, width: 500, height: 400, holes: [], dim: 0, modal: false });
+    const replace = vi.fn();
+    Object.defineProperty(pool.frames.get(link)!, 'contentWindow', { value: { location: { replace } } });
+    pool.starting(7, link);
+    const history = pool.history(link)!;
+    history.event(link, { type: 'shows', adds: false }); history.event(next, { type: 'shows', adds: true });
+    return { pool, run, replace, history };
+  }
+  it('loads the page before in place, and nothing past an end or for a tab without a frame', async () => {
+    const { pool, replace } = shown(true);
+    await pool.step(link, 'forward'); await pool.step('https://docs.contoso.example/', 'back');
+    expect(replace).not.toHaveBeenCalled();
+    await pool.step(link, 'back');
+    expect(replace.mock.calls).toEqual([[link]]);
+  });
+  it('reloads and stops in the page, or from outside where the browser runs no script in it', async () => {
+    const page = shown(true);
+    await page.pool.step(link, 'reload'); await page.pool.step(link, 'stop');
+    expect(page.run.mock.calls).toEqual([[7, 'reload'], [7, 'stop']]);
+    expect(page.replace).not.toHaveBeenCalled();
+    const failed = shown(false);
+    await failed.pool.step(link, 'reload');
+    failed.history.event(link, { type: 'begins' });
+    await failed.pool.step(link, 'stop');
+    expect(failed.replace.mock.calls).toEqual([[next], ['about:blank']]);
+    expect(failed.history.place()).toMatchObject({ at: link, loading: false });
   });
 });
 describe('frame holes', () => {

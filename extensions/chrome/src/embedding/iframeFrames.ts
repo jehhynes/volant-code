@@ -1,4 +1,5 @@
-import type { FrameHole, FramePlacement } from '@volant/shared/routes/embedding';
+import type { FrameHole, FramePlacement, FrameStep } from '@volant/shared/routes/embedding';
+import { FrameHistory } from './frameHistory.js';
 
 /**
  * The clip-path that cuts `holes` (viewport pixels) out of a frame at `left`, `top` sized `width` by `height`, or '' with none. The even-odd
@@ -67,7 +68,10 @@ export class IframeFrames {
   readonly frames = new Map<string, HTMLIFrameElement>();
   /** Each frame's ID in the browser's navigation events (`chrome.webNavigation`), once its first navigation named it. */
   readonly #ids = new Map<HTMLIFrameElement, number>();
-  constructor(private readonly host: HTMLElement) {}
+  /** Each frame's history, by its link. */
+  readonly #histories = new Map<string, FrameHistory>();
+  /** `run` reloads or stops the page in the frame with that ID; it rejects where the browser runs no script, as on its error page or before a first page. */
+  constructor(private readonly host: HTMLElement, private readonly run: (frameId: number, what: 'reload' | 'stop') => Promise<unknown>) {}
   /**
    * A navigation starts in a frame of the host's own (`webNavigation.onBeforeNavigate` with parent frame 0). A new link tab's frame first
    * requests its link, which names its ID; Chrome has no `runtime.getFrameId` to ask for it.
@@ -82,8 +86,38 @@ export class IframeFrames {
     for (const [url, frame] of this.frames) if (this.#ids.get(frame) === frameId) return url;
     return null;
   }
-  /** Loads `to` in place of the page in link tab `url`'s frame, with no new history entry; false with no such frame. */
+  /** The history of link tab `url`'s frame, or null with no such frame. */
+  history(url: string): FrameHistory | null {
+    return this.#histories.get(url) ?? null;
+  }
+  /** Loads `to` in link tab `url`'s frame; false with no such frame. */
   go(url: string, to: string): boolean {
+    this.#histories.get(url)?.loads(to);
+    return this.#load(url, to);
+  }
+  /** Goes back or forward in link tab `url`'s frame, or reloads or stops its page. */
+  async step(url: string, step: FrameStep): Promise<void> {
+    const history = this.#histories.get(url);
+    if (history === undefined) return;
+    if (step === 'back' || step === 'forward') {
+      const to = history.steps(step === 'back' ? -1 : 1);
+      if (to !== null) this.#load(url, to);
+      return;
+    }
+    const at = history.place()?.at;
+    if (step === 'reload' && at !== undefined) history.loads(at);
+    const id = this.#ids.get(this.frames.get(url)!);
+    const ran = id !== undefined && await this.run(id, step).then(() => true, () => false);
+    if (step === 'reload') {
+      // The page's own reload keeps its fragment and its place.
+      if (!ran && at !== undefined) this.#load(url, at);
+      return;
+    }
+    if (!ran) this.#load(url, 'about:blank');
+    history.stops(!ran);
+  }
+  /** Loads `to` in place of the page in link tab `url`'s frame, with no new entry in the browser's own history; false with no such frame. */
+  #load(url: string, to: string): boolean {
     const frame = this.frames.get(url)?.contentWindow;
     if (frame === null || frame === undefined) return false;
     // Cross-origin, a parent may still replace its child's location.
@@ -97,6 +131,7 @@ export class IframeFrames {
         frame.remove();
         this.frames.delete(url);
         this.#ids.delete(frame);
+        this.#histories.delete(url);
       }
     }
     this.#workItemId = workItemId;
@@ -114,6 +149,7 @@ export class IframeFrames {
         frame.style.visibility = 'hidden';
         frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads');
         this.frames.set(selected.url, frame);
+        this.#histories.set(selected.url, new FrameHistory());
         frame.src = selected.url;
         this.host.append(frame);
       }

@@ -10,8 +10,14 @@ const origin = 'http://127.0.0.1:32101';
 const website = 'http://localhost:32102/article';
 // A host with no header rule, as a sign-in redirect's: it refuses framing.
 const refusing = 'http://login.contoso.example/authorize?client_id=4f1c';
+// A host with no link of its own, as one the operator types: it refuses framing too, and one of its pages redirects to `refusing`.
+const typed = 'http://wiki.contoso.example/launch';
+const second = 'http://docs.contoso.example/start';
+const slow = 'http://localhost:32102/slow';
 const bridge = 'http://127.0.0.1:' + EXTENSION_PORT;
 let enabled = false;
+/** Requests of `slow` held until the check releases them. */
+let held = [];
 let verifiedOrigins = [origin];
 
 function respond(request, response) {
@@ -27,6 +33,17 @@ function respond(request, response) {
     response.setHeader('Content-Type', 'text/html');
     response.setHeader('X-Frame-Options', 'DENY');
     response.end('<p>Sign in</p>');
+  } else if (url === 'http://wiki.contoso.example/redirect') {
+    response.writeHead(302, { Location: refusing }).end();
+  } else if (url === website + '/stuck') {
+    response.setHeader('Content-Type', 'text/html');
+    response.end('<p>Shown</p><script src="/slow?script"></script>');
+  } else if (url.startsWith(slow)) {
+    held.push(response);
+  } else if ([website + '/b', website + '/c', typed, second, second + '/2'].includes(url)) {
+    response.setHeader('Content-Type', 'text/html');
+    response.setHeader('X-Frame-Options', 'DENY');
+    response.end('<div style="height: 3000px">Page</div><p id="end">End</p><div style="height: 2000px"></div>');
   } else if (url === website) {
     response.setHeader('Content-Type', 'text/html');
     response.setHeader('X-Frame-Options', 'DENY');
@@ -127,6 +144,8 @@ async function check(context) {
   await draft.waitFor();
   console.log('The host reports the frame\'s location and refusal, and loads the link again for the page.');
 
+  await checkControls(host, child);
+
   // An unleased rule marks the end of the live sweep, even when all the leased rules survive.
   const { active, marker } = await host.evaluate(async () => {
     const rules = await chrome.declarativeNetRequest.getSessionRules();
@@ -155,6 +174,124 @@ async function check(context) {
   await waitForExtension('Removal of expired frame rules', async () =>
     (await rules()).length === 0);
   console.log('The cleanup alarm removes the expired frame rules.');
+}
+
+/** The address bar's controls: each command is sent as the page sends it, then the host's next answer and the frame's own state are read. */
+async function checkControls(host, child) {
+  let seq = 100;
+  const post = (data) => child.evaluate((sent) => { window.locations = []; parent.postMessage(sent, '*'); }, data);
+  const show = (url, tabs) => post({ type: 'volant-iframe', item: 1, tabs, epoch: 'check', seq: ++seq, url, left: 0, top: 0, width: 250, height: 100, holes: [], dim: 0, modal: false });
+  const step = (to, url = website) => post({ type: 'volant-iframe-step', url, step: to });
+  const go = (to) => post({ type: 'volant-iframe-go', url: website, to });
+  const settled = async (label, expected, url = website) => {
+    let last;
+    await waitForExtension(label + ' ' + JSON.stringify(expected), async () => {
+      last = (await child.evaluate(() => window.locations)).filter((one) => one.url === url).at(-1);
+      return last !== undefined && Object.entries({ loading: false, ...expected }).every(([key, value]) => last[key] === value);
+    }).catch((error) => { throw new Error(error.message + '; last: ' + JSON.stringify(last)); });
+  };
+  const frame = (url) => host.frames().find((one) => one.url() === url);
+  const follow = async (from, to) => {
+    await child.evaluate(() => { window.locations = []; });
+    await frame(from).evaluate((url) => { location.href = url; }, to);
+  };
+  const b = website + '/b';
+  const c = website + '/c';
+
+  await go(website + '#start');
+  await settled('A fresh start', { at: website + '#start' });
+  await follow(website + '#start', b);
+  await settled('A link', { at: b, back: true, forward: false });
+  await follow(b, c);
+  await settled('A second link', { at: c, back: true, forward: false });
+  // Another link tab navigates later, after which the browser's own history of the frame goes nowhere.
+  assert.deepEqual(await message(child, { type: 'iframe-enable', urls: [website, second, typed] }), { ok: true });
+  await show(second, [website, second]);
+  await settled('The second tab', { at: second, back: false }, second);
+  await follow(second, second + '/2');
+  await settled('The second tab went on', { at: second + '/2', back: true }, second);
+  await show(website, [website, second]);
+  await step('back');
+  await settled('Back', { at: b, back: true, forward: true });
+  assert.ok(frame(b) && frame(second + '/2'), 'Back must move its own tab alone');
+  await step('forward');
+  await settled('Forward', { at: c, forward: false });
+  await show(second, [website]);
+  await show(website, [website]);
+
+  // The page's own Back, which works while no other tab went on.
+  await follow(c, c + '#end');
+  await settled('A fragment', { at: c + '#end', back: true, forward: false });
+  await child.evaluate(() => { window.locations = []; });
+  await frame(c + '#end').evaluate(() => history.back());
+  await settled("The page's own Back", { at: c, back: true, forward: true });
+  await step('forward');
+  await settled("Forward after the page's own Back", { at: c + '#end', forward: false });
+  console.log('Back and Forward move their own link tab alone, and follow the page\'s own Back.');
+
+  const place = await frame(c + '#end').evaluate(() => { scrollTo(0, 1234); window.before = true; return scrollY; });
+  await step('reload');
+  await settled('Reload', { at: c + '#end', back: true, forward: false });
+  assert.deepEqual(await frame(c + '#end').evaluate(() => [window.before, scrollY]), [undefined, place], 'Reload must load the page again at its place');
+  // An older page's Reload.
+  await frame(c + '#end').evaluate(() => { window.before = true; });
+  await go(c);
+  await settled("An older page's Reload", { at: c });
+  await go(c);
+  await settled("An older page's second Reload", { at: c, back: true });
+  assert.equal(await frame(c).evaluate(() => window.before), undefined);
+
+  await follow(c, refusing);
+  await settled('A refusal', { at: refusing, refused: true, error: 'net::ERR_BLOCKED_BY_RESPONSE', back: true });
+  await step('back');
+  await settled('Back from a refusal', { at: c, refused: false, forward: true });
+  await go(typed);
+  await settled('A typed address', { at: typed, refused: false });
+  await message(child, { type: 'iframe-enable', urls: [website, typed] });
+  await step('reload');
+  await settled('A typed address after a renewal', { at: typed, refused: false });
+  await follow(typed, 'http://wiki.contoso.example/redirect');
+  await settled("A typed site's redirect", { at: refusing, refused: true });
+  await step('back');
+  await settled('Back to the typed address', { at: typed, forward: true });
+  await go('http://login.contoso.example:1/');
+  await settled('A page that is not there', { refused: true, back: true });
+  assert.notEqual((await child.evaluate(() => window.locations)).at(-1).error, 'net::ERR_BLOCKED_BY_RESPONSE');
+  await step('back');
+  await settled('Back from it', { at: typed, forward: true });
+  console.log('A page that did not load gives its cause, Back leaves it, and a typed site keeps its rule.');
+
+  const load = async (label) => {
+    await waitForExtension(label, async () => held.length > 0);
+    await settled(label, { loading: true });
+  };
+  await go(slow);
+  await load('A slow page');
+  await step('stop');
+  await settled('Stop', { at: typed, forward: true });
+  held.splice(0).forEach((response) => response.destroy());
+  await step('forward');
+  await settled('Forward after Stop', { back: true, forward: false });
+  // A page that shows, with a script that never comes.
+  await go(website + '/stuck');
+  await waitForExtension('The stuck script', async () => held.length > 0);
+  await settled('A stuck page', { at: website + '/stuck', loading: true });
+  await step('stop');
+  await settled('Stop of a stuck page', { at: website + '/stuck', back: true });
+  assert.equal(await frame(website + '/stuck').evaluate(() => document.readyState), 'complete', 'Stop must end the load');
+  held.splice(0).forEach((response) => response.destroy());
+  await show(slow + '?first', [website, slow + '?first']);
+  await waitForExtension('A slow first page', async () => held.length > 0);
+  await step('stop', slow + '?first');
+  await settled('Stop of a first load', { at: slow + '?first' }, slow + '?first');
+  held.splice(0).forEach((response) => response.destroy());
+  await step('reload', slow + '?first');
+  await waitForExtension('The first page again', async () => held.length > 0);
+  held.splice(0).forEach((response) => response.end('Here'));
+  await settled('Reload after Stop', { at: slow + '?first', refused: false, back: false }, slow + '?first');
+  assert.equal(await frame(slow + '?first').evaluate(() => document.body.textContent), 'Here');
+  await show(website, [website]);
+  console.log('Stop keeps the page and its history, and the address of a first load.');
 }
 
 const command = extensionChromium();

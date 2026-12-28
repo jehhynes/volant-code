@@ -256,7 +256,8 @@ describe('the address bar', () => {
     return {
       head,
       address: head?.querySelector<HTMLElement>('.address') ?? null,
-      tools: [...(head?.querySelectorAll<HTMLElement>('.file-tools > button') ?? [])].map((one) => one.getAttribute('aria-label')),
+      /** The buttons, those that are disabled in parentheses. */
+      tools: [...(head?.querySelectorAll<HTMLButtonElement>('.file-tools > button') ?? [])].map((one) => (one.disabled ? `(${one.getAttribute('aria-label')})` : one.getAttribute('aria-label'))),
       button,
       labeled: [...(head?.querySelectorAll<HTMLButtonElement>(':scope > button:not(.address)') ?? [])].map((one) => one.textContent),
     };
@@ -266,7 +267,7 @@ describe('the address bar', () => {
     const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
     const r = await rig();
     r.browser.follow(acme()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.draw(acme(), false);
-    const sent = () => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe-go');
+    const sent = () => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe-go' || message['type'] === 'volant-iframe-step');
     return { ...r, sent, done: () => { r.browser.dispose(); r.host.remove(); parent.mockRestore(); } };
   }
   it('shows the link with Copy and Open in browser until the host says where the frame is, as an older extension never does', async () => {
@@ -299,13 +300,45 @@ describe('the address bar', () => {
       const shown = bar(r.host);
       expect(shown.address?.textContent).toBe('git.acme.example/acme/rocket/issues/27?notification_referrer_id=NT_1#issuecomment-4');
       expect(shown.address?.getAttribute('data-tip')).toBe(shown.address?.textContent);
-      expect(shown.tools).toEqual(['Back to the link', 'Reload', 'Copy link', 'Open in browser']);
+      expect(shown.tools).toEqual(['Reload', 'Back to the link', 'Copy link', 'Open in browser']);
       shown.button('Reload')!.click(); shown.button('Back to the link')!.click(); shown.button('Open in browser')!.click();
       // Going to the same address with its fragment would only scroll, so Reload loads it without the fragment.
       expect(r.sent()).toEqual([{ type: 'volant-iframe-go', url: link, to: link }, { type: 'volant-iframe-go', url: link, to: 'https://git.acme.example/acme/rocket/issues/27?notification_referrer_id=NT_1' }, { type: 'volant-iframe-go', url: link, to: link }]);
       expect(r.external.mock.calls).toEqual([[moved]]);
       // The tab keeps the link's name; its tooltip still names the link.
       expect(r.browser.tabs[0]).toEqual(tab);
+    } finally { r.done(); }
+  });
+  it('goes back and forward, reloads, and stops while a page loads, once the extension says what the frame can do', async () => {
+    const r = await hosted();
+    try {
+      const at = (page: string, controls: { back: boolean; forward: boolean; loading: boolean }) => { r.tabs.located(link, page, false, null, controls); r.draw(acme(), false); };
+      at(link, { back: false, forward: true, loading: false });
+      expect(bar(r.host).tools).toEqual(['(Back)', 'Forward', 'Reload', 'Copy link', 'Open in browser']);
+      bar(r.host).button('Forward')!.click();
+      at(`${link}/files#c1`, { back: true, forward: false, loading: false });
+      expect(bar(r.host).tools).toEqual(['Back', '(Forward)', 'Reload', 'Back to the link', 'Copy link', 'Open in browser']);
+      bar(r.host).button('Back')!.click(); bar(r.host).button('Reload')!.click();
+      at(link, { back: false, forward: true, loading: true });
+      expect(bar(r.host).head?.querySelector('.codicon-loading')?.getAttribute('aria-label')).toBe('Loading');
+      expect(bar(r.host).button('Reload')).toBeNull();
+      bar(r.host).button('Stop')!.click();
+      expect(r.sent()).toEqual(['forward', 'back', 'reload', 'stop'].map((step) => ({ type: 'volant-iframe-step', url: link, step })));
+    } finally { r.done(); }
+  });
+  it('says why a page did not load, and nothing of it once it loads again', async () => {
+    const r = await hosted();
+    try {
+      const controls = { back: true, forward: false, loading: false };
+      for (const [error, reason] of [['BLOCKED_BY_RESPONSE', 'Refused here'], ['NAME_NOT_RESOLVED', 'Address not found'], ['CONNECTION_REFUSED', 'Connection refused'], ['INTERNET_DISCONNECTED', 'Offline'], ['CONNECTION_TIMED_OUT', 'Timed out'], ['CERT_DATE_INVALID', 'Certificate not trusted'], ['EMPTY_RESPONSE', 'Did not load (ERR_EMPTY_RESPONSE)']]) {
+        r.tabs.located(link, 'http://localhost:5173/', true, `net::ERR_${error}`, controls); r.draw(acme(), false);
+        expect(bar(r.host).head?.querySelector('.address-note')?.textContent).toBe(reason);
+        expect(bar(r.host).head?.querySelector('.address-warning')?.getAttribute('aria-label')).toBe(reason);
+      }
+      bar(r.host).button('Reload')!.click();
+      expect(r.sent()).toEqual([{ type: 'volant-iframe-step', url: link, step: 'reload' }]);
+      r.tabs.located(link, 'http://localhost:5173/', true, 'net::ERR_CONNECTION_REFUSED', { ...controls, loading: true }); r.draw(acme(), false);
+      expect(bar(r.host).head?.querySelector('.address-note')).toBeNull();
     } finally { r.done(); }
   });
   it('copies the page the frame shows now', async () => {
@@ -330,7 +363,7 @@ describe('the address bar', () => {
       expect(shown.head?.querySelector('.address-note')?.textContent).toBe('Did not load');
       expect(shown.address?.querySelector('.address-host')?.textContent).toBe('login.contoso.example');
       expect(shown.labeled).toEqual(['Open in browser']);
-      expect(shown.tools).toEqual(['Back to the link', 'Reload', 'Copy link']);
+      expect(shown.tools).toEqual(['Reload', 'Back to the link', 'Copy link']);
       shown.head!.querySelector<HTMLButtonElement>('.address-open')!.click();
       expect(r.external.mock.calls).toEqual([[failed]]);
       shown.button('Reload')!.click();
@@ -434,7 +467,7 @@ describe('the address bar', () => {
       expect(r.tabs.location(docs)).toBeNull();
       r.tabs.located(docs, docs, false);
       expect(r.tabs.location(docs)).toBeNull();
-      expect(r.tabs.location(link)).toEqual({ at: `${link}/files`, refused: false });
+      expect(r.tabs.location(link)).toMatchObject({ at: `${link}/files`, refused: false });
       r.browser.follow(acme(27));
       r.browser.follow(acme());
       expect(r.tabs.location(link)).toBeNull();

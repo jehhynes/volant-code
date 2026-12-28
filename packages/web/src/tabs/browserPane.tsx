@@ -1,5 +1,6 @@
 // The Browser pane: in the extension's host, the address bar and the slot the host shows the website frame over, or, without the extension,
 // the link offered in a browser tab and the extension's download.
+import type { FrameStep } from '@volant/shared/routes/embedding';
 import type { PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -13,7 +14,7 @@ import { copyText } from '../shell/clipboard.js';
 
 /** What the Browser pane reads and does: the website frame, the links slice's extension answers, and the commands its buttons run. */
 export interface BrowserPaneProps {
-  iframe: Pick<IframeBrowser, 'ready' | 'hosted' | 'tabs' | 'selected' | 'follow' | 'slot' | 'renew' | 'go' | 'visit'>;
+  iframe: Pick<IframeBrowser, 'ready' | 'hosted' | 'tabs' | 'selected' | 'follow' | 'slot' | 'renew' | 'go' | 'step' | 'visit'>;
   links: Pick<LinksSlice, 'note' | 'reload' | 'asking' | 'drawn' | 'location'>;
   /** The row whose link tabs show: the work item's, or a pool ticket's; and whether its review links show. */
   row: PageRow | null;
@@ -80,13 +81,34 @@ export function BrowserPane({ iframe, links, row, review, external, getExtension
 
   return (
     <section class={iframe.hosted ? 'iframe-browser hosted' : 'iframe-browser'}>
-      {link === undefined ? null : <AddressBar key={link.url} link={link} location={links.location(link.url)} icons={icons()} go={(to) => iframe.go(link.url, to)} visit={(to) => iframe.visit(link.url, to)} external={external} />}
+      {link === undefined ? null : <AddressBar key={link.url} link={link} location={links.location(link.url)} icons={icons()} go={(to) => iframe.go(link.url, to)} step={(step) => iframe.step(link.url, step)} visit={(to) => iframe.visit(link.url, to)} external={external} />}
       <Slot iframe={iframe} />
     </section>
   );
 }
 
-/** The address that loads `url` again: going to the same address with a `#fragment` only scrolls to it, so Reload goes without the fragment. */
+/** Why a page did not load, by the browser's error code; an unknown one is named, and an extension before 0.0.3 gives none. */
+function failure(error: string | null): string {
+  switch (error) {
+    case null:
+      return 'Did not load';
+    case 'net::ERR_BLOCKED_BY_RESPONSE':
+      return 'Refused here';
+    case 'net::ERR_NAME_NOT_RESOLVED':
+      return 'Address not found';
+    case 'net::ERR_CONNECTION_REFUSED':
+      return 'Connection refused';
+    case 'net::ERR_INTERNET_DISCONNECTED':
+      return 'Offline';
+    case 'net::ERR_TIMED_OUT':
+    case 'net::ERR_CONNECTION_TIMED_OUT':
+      return 'Timed out';
+    default:
+      return error.startsWith('net::ERR_CERT_') ? 'Certificate not trusted' : `Did not load (${error.replace('net::', '')})`;
+  }
+}
+
+/** For an extension before 0.0.3, the address that loads `url` again: going to the same address with a `#fragment` only scrolls to it, so Reload goes without the fragment. */
 const reloaded = (url: string): string => {
   const page = new URL(url);
 
@@ -98,19 +120,30 @@ const reloaded = (url: string): string => {
 const samePage = (a: string, b: string): boolean => new URL(a).href === new URL(b).href;
 
 /**
- * The address bar over a link tab's website: the page its frame shows now (`Address`); then Back to the link once the frame left it, Reload,
- * Copy and Open in browser. Where the frame could not show a page, a warning mark stands for the link's icon and a labeled Open in browser opens
- * that page. Without `location`, from an extension that does not say, it shows the link with Copy and Open in browser.
+ * The address bar over a link tab's website: Back, Forward and Reload, which is Stop while a page loads; the page its frame shows now
+ * (`Address`); then Back to the link once the frame left it, Copy and Open in browser. Where the frame could not show a page, a warning mark
+ * stands for the link's icon, with the reason, and a labeled Open in browser opens that page. An extension before 0.0.3 has no Back, Forward and
+ * Stop, and without `location`, before the extension says where the frame is, there is no Reload either.
  */
-function AddressBar({ link, location, icons, go, visit, external }: { link: FrameLink; location: FrameLocation | null; icons: Readonly<Record<string, SourceIcon>>; go(to: string): void; visit(to: string): void; external(url: string): void }): VNode {
+function AddressBar({ link, location, icons, go, step, visit, external }: { link: FrameLink; location: FrameLocation | null; icons: Readonly<Record<string, SourceIcon>>; go(to: string): void; step(step: FrameStep): void; visit(to: string): void; external(url: string): void }): VNode {
   const at = location?.at ?? link.url;
-  const failed = location?.refused === true;
+  const controls = location?.controls ?? null;
+  const loading = controls?.loading === true;
+  const failed = location?.refused === true && !loading;
+  const reason = failure(location?.error ?? null);
 
   return (
     <div class="artifact-head address-bar">
-      {failed ? <span class="codicon codicon-warning address-warning" role="img" aria-label="Did not load"></span> : <LinkIcon link={link} icons={icons} />}
+      {location === null ? null : (
+        <span class="file-tools address-steps">
+          {controls === null ? null : <BarButton icon="arrow-left" label="Back" disabled={!controls.back} onClick={() => step('back')} />}
+          {controls === null ? null : <BarButton icon="arrow-right" label="Forward" disabled={!controls.forward} onClick={() => step('forward')} />}
+          {loading ? <BarButton icon="close" label="Stop" onClick={() => step('stop')} /> : <BarButton icon="refresh" label="Reload" onClick={() => (controls === null ? go(reloaded(at)) : step('reload'))} />}
+        </span>
+      )}
+      {loading ? <span class="codicon codicon-loading codicon-modifier-spin" role="img" aria-label="Loading"></span> : failed ? <span class="codicon codicon-warning address-warning" role="img" data-tip={reason} aria-label={reason}></span> : <LinkIcon link={link} icons={icons} />}
       <Address at={at} visit={visit} />
-      {failed ? <span class="address-note">Did not load</span> : null}
+      {failed ? <span class="address-note">{reason}</span> : null}
       {failed ? (
         <button class="address-open emphasis" type="button" onClick={() => external(at)}>
           Open in browser
@@ -118,7 +151,6 @@ function AddressBar({ link, location, icons, go, visit, external }: { link: Fram
       ) : null}
       <span class="file-tools">
         {location === null || samePage(at, link.url) ? null : <BarButton icon="home" label="Back to the link" onClick={() => go(link.url)} />}
-        {location === null ? null : <BarButton icon="refresh" label="Reload" onClick={() => go(reloaded(at))} />}
         <CopyButton class="icon" label="Copy link" onCopy={() => copyText(at)} />
         {failed ? null : <BarButton icon="link-external" label="Open in browser" onClick={() => external(at)} />}
       </span>
@@ -209,9 +241,9 @@ function Address({ at, visit }: { at: string; visit(to: string): void }): VNode 
   );
 }
 
-function BarButton({ icon, label, onClick }: { icon: string; label: string; onClick(): void }): VNode {
+function BarButton({ icon, label, disabled = false, onClick }: { icon: string; label: string; disabled?: boolean; onClick(): void }): VNode {
   return (
-    <button class="icon" type="button" data-tip={label} aria-label={label} onClick={onClick}>
+    <button class="icon" type="button" data-tip={label} aria-label={label} disabled={disabled} onClick={onClick}>
       <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
     </button>
   );

@@ -5,9 +5,15 @@ import { HostFocus } from './hostFocus.js';
 import { consumeSelection, selectionOf } from './iframeSelection.js';
 import { IframeFrames } from './iframeFrames.js';
 import { IframeHostController } from './iframeHostController.js';
+import type { FrameEvent } from './frameHistory.js';
 import type { HostMessage } from '@volant/shared/routes/embedding';
 const app = document.querySelector<HTMLIFrameElement>('#app')!;
-const frames = new IframeFrames(document.body);
+const tab = chrome.tabs.getCurrent();
+const frames = new IframeFrames(document.body, async (frameId, what) => {
+  const target = { tabId: (await tab)!.id!, frameIds: [frameId] };
+  // Else the script waits until the document has loaded, which is what Stop is to end.
+  await chrome.scripting.executeScript({ target, injectImmediately: true, func: what === 'reload' ? () => location.reload() : () => window.stop() });
+});
 const note = document.querySelector<HTMLElement>('#note')!;
 const origin = new URL(location.href).searchParams.get('origin');
 let hostAccess: IframeHostAccess | null = null;
@@ -28,21 +34,28 @@ const controller = new IframeHostController({
   show: (view) => frames.show(view),
   reconcile: (workItemId, urls) => frames.reconcile(workItemId, urls),
   linkOf: (frameId) => frames.linkOf(frameId),
+  history: (url) => frames.history(url),
   go: (url, to) => frames.go(url, to),
+  // A stopped load may give no event.
+  step: (url, step) => void frames.step(url, step).then(() => { if (step === 'stop') tell(controller.place(url)); }),
 });
 // Where each link tab's frame is now, for the page's address bar: the browser reports every tab's navigations, of which this tab's are taken.
-const tab = chrome.tabs.getCurrent();
-const located = (details: chrome.webNavigation.Details, error?: string): void => void tab.then((current) => {
-  const message = current?.id === details.tabId ? controller.located(details.frameId, details.url, error) : null;
-  if (message !== null) post(message);
+const tell = (message: HostMessage | null): void => { if (message !== null) post(message); };
+const located = (details: chrome.webNavigation.Details, event: FrameEvent): void => void tab.then((current) => {
+  if (current?.id === details.tabId) tell(controller.located(details.frameId, details.url, event));
 });
-chrome.webNavigation.onBeforeNavigate.addListener((details) => void tab.then((current) => {
-  if (current?.id === details.tabId && details.parentFrameId === 0) frames.starting(details.frameId, details.url);
-}));
-chrome.webNavigation.onCommitted.addListener((details) => located(details));
-chrome.webNavigation.onHistoryStateUpdated.addListener((details) => located(details));
-chrome.webNavigation.onReferenceFragmentUpdated.addListener((details) => located(details));
-chrome.webNavigation.onErrorOccurred.addListener((details) => located(details, details.error));
+const adds = (details: chrome.webNavigation.Shown): boolean => details.transitionType === 'manual_subframe';
+chrome.webNavigation.onBeforeNavigate.addListener((details) => {
+  void tab.then((current) => {
+    if (current?.id === details.tabId && details.parentFrameId === 0) frames.starting(details.frameId, details.url);
+  });
+  located(details, { type: 'begins' });
+});
+chrome.webNavigation.onCommitted.addListener((details) => located(details, { type: 'shows', adds: adds(details) }));
+chrome.webNavigation.onHistoryStateUpdated.addListener((details) => located(details, { type: 'moves', adds: adds(details) }));
+chrome.webNavigation.onReferenceFragmentUpdated.addListener((details) => located(details, { type: 'moves', adds: adds(details) }));
+chrome.webNavigation.onErrorOccurred.addListener((details) => located(details, { type: 'fails', error: details.error }));
+chrome.webNavigation.onCompleted.addListener((details) => located(details, { type: 'ends' }));
 let appLoaded = false;
 function selectFromHash(): void {
   if (origin === null || !appLoaded) return;

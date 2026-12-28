@@ -73,6 +73,8 @@ describe('embedding host messages', () => {
     expect(hostMessage({ type: 'volant-iframe-select', workItemId: 3, url: 'https://github.com/o/r/pull/9' }, server)).toEqual({ type: 'volant-iframe-select', workItemId: 3, url: 'https://github.com/o/r/pull/9' });
     const location = { type: 'volant-iframe-location', url: 'https://git.acme.example/o/r/issues/18', at: 'https://login.contoso.example/authorize?x=1', refused: true };
     expect(hostMessage({ ...location, extra: 1 }, server)).toEqual(location);
+    const full = { ...location, error: 'net::ERR_BLOCKED_BY_RESPONSE', back: true, forward: false, loading: false };
+    expect(hostMessage({ ...full, extra: 1 }, server)).toEqual(full);
   });
   it('refuses a malformed message, and a selected or located link a frame may not load', () => {
     for (const data of [

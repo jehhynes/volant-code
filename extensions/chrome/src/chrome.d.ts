@@ -43,10 +43,17 @@ declare namespace chrome.webNavigation {
 
   interface Event<T> { addListener(listener: (details: T) => void): void }
   const onBeforeNavigate: Event<Details & { parentFrameId: number }>;
-  const onCommitted: Event<Details>;
-  const onHistoryStateUpdated: Event<Details>;
-  const onReferenceFragmentUpdated: Event<Details>;
+  /** `manual_subframe` for a navigation that adds a history entry, `auto_subframe` for one that replaces the frame's. */
+  type Shown = Details & { transitionType: string };
+  const onCommitted: Event<Shown>;
+  const onHistoryStateUpdated: Event<Shown>;
+  const onReferenceFragmentUpdated: Event<Shown>;
+  const onCompleted: Event<Details>;
   const onErrorOccurred: Event<Details & { error: string }>;
+}
+
+declare namespace chrome.scripting {
+  function executeScript(injection: { target: { tabId: number; frameIds: number[] }; func: () => void; injectImmediately: boolean }): Promise<unknown>;
 }
 
 declare namespace chrome.storage {

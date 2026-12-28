@@ -410,7 +410,10 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     const message = hostMessage(event.data, location.href);
     if (message?.type === 'volant-iframe-resume') resumeIframe();
     if (message?.type === 'volant-iframe-focus') owners.seen.hostFocus(message.focused);
-    if (message?.type === 'volant-iframe-location') tabs.located(message.url, message.at, message.refused);
+    if (message?.type === 'volant-iframe-location') {
+      if (message.back === undefined) tabs.located(message.url, message.at, message.refused);
+      else tabs.located(message.url, message.at, message.refused, message.error ?? null, { back: message.back, forward: message.forward, loading: message.loading });
+    }
     if (message?.type === 'volant-iframe-select') {
       tabs.wait(message.workItemId, message.url);
       // The extension asks the page's own environment's server.

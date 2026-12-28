@@ -1,5 +1,6 @@
 // The link tabs' slice: the followed row's link tabs and each work item's as left, what the browser
 // extension answered, the pool ticket shown and what the extension's host asked to show. Only this module writes it.
+import type { FrameControls } from '@volant/shared/routes/embedding';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import type { Store } from '../shell/store.js';
@@ -19,9 +20,12 @@ export interface HostSelection {
 
 /** Where a link tab's frame is now, as the extension's host last said (`volant-iframe-location`). */
 export interface FrameLocation {
-  /** The page the frame shows, or with `refused` the page it could not show. */
+  /** The page the frame shows, or with `refused` the page that did not load. */
   readonly at: string;
   readonly refused: boolean;
+  /** The browser's code for why it did not load, and what the frame can do; null from an extension before 0.0.3, which says neither. */
+  readonly error: string | null;
+  readonly controls: FrameControls | null;
 }
 
 /** The followed row's link tabs. */
@@ -273,12 +277,12 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
       update({ followed: { ...now, links: withLink(now.links, frameLink(linkKinds, url, name)), closed, selected: url, opened: { item, url } } });
     },
     /** The extension's host said where link tab `url`'s frame is now; a link the followed row has no open tab for is not kept. */
-    located: (url: string, at: string, refused: boolean): void => {
+    located: (url: string, at: string, refused: boolean, error: string | null = null, controls: FrameControls | null = null): void => {
       const now = followed();
 
       if (!openTabs(now).some((link) => link.url === url)) return;
 
-      update({ followed: { ...now, locations: new Map(now.locations).set(url, { at, refused }) } });
+      update({ followed: { ...now, locations: new Map(now.locations).set(url, { at, refused, error, controls }) } });
     },
     /** The followed row's pane draws: a link opened for its row is selected, and waits no more. */
     drawn: (): void => {

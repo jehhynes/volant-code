@@ -74,21 +74,39 @@ export type FrameReport = {
   scheme?: 'light' | 'dark';
 } & ({ url?: undefined } | FramePlacement);
 
+/** What the address bar does with a link tab's frame, beside loading an address in it. */
+export const FRAME_STEPS = ['back', 'forward', 'reload', 'stop'] as const;
+export type FrameStep = (typeof FRAME_STEPS)[number];
+
+/** What an extension from 0.0.3 on also says of a link tab's frame: whether Back and Forward have a page to go to, and whether it is loading. */
+export interface FrameControls {
+  readonly back: boolean;
+  readonly forward: boolean;
+  readonly loading: boolean;
+}
+
+/** Where a link tab's frame is: `at`, the page it shows, or with `refused` the page that did not load, and `error`, the browser's code for why. */
+export interface FramePlace extends FrameControls {
+  readonly at: string;
+  readonly refused: boolean;
+  readonly error?: string;
+}
+
 /**
- * What the page posts to its host: its tabs; that embedded link tabs are off, so the host leaves; or `to` to load in place of the page of
- * the link tab `url`'s frame, as Reload and Back to the link do.
+ * What the page posts to its host: its tabs; that embedded link tabs are off, so the host leaves; `to` to load in place of the page of
+ * the link tab `url`'s frame, as a typed address and Back to the link do; or a step of that frame, for a host that says its `FrameControls`.
  */
-export type PageMessage = FrameReport | { type: 'volant-iframe-disabled' } | { type: 'volant-iframe-go'; url: string; to: string };
+export type PageMessage = FrameReport | { type: 'volant-iframe-disabled' } | { type: 'volant-iframe-go'; url: string; to: string } | { type: 'volant-iframe-step'; url: string; step: FrameStep };
 
 /**
  * What the host posts to the page: it came back to the foreground, its focus, a work item and link the operator opened through it, or where
- * the link tab `url`'s frame is now: `at`, the page it shows, or with `refused` the page it could not show, as when its site refuses framing.
+ * the link tab `url`'s frame is now (`FramePlace`), of which an extension before 0.0.3 says only `at` and `refused`.
  */
 export type HostMessage =
   | { type: 'volant-iframe-resume' }
   | { type: 'volant-iframe-focus'; focused: boolean }
   | { type: 'volant-iframe-select'; workItemId: number; url: string }
-  | { type: 'volant-iframe-location'; url: string; at: string; refused: boolean };
+  | ({ type: 'volant-iframe-location'; url: string } & (FramePlace | (Pick<FramePlace, 'at' | 'refused'> & { back?: undefined })));
 
 function frameHoles(value: unknown, width: number, height: number): FrameHole[] | null {
   if (!Array.isArray(value) || value.length > FRAME_HOLES_MAX) return null;
@@ -140,9 +158,10 @@ export function hostMessage(value: unknown, server: string): HostMessage | null 
       return { type: data['type'], workItemId: workItemId as number, url };
     }
     case 'volant-iframe-location': {
-      const { url, at, refused } = data;
+      const { url, at, refused, error, back, forward, loading } = data;
       if (!frameUrl(url, server) || !frameUrl(at, server) || typeof refused !== 'boolean') return null;
-      return { type: data['type'], url, at, refused };
+      if (typeof back !== 'boolean' || typeof forward !== 'boolean' || typeof loading !== 'boolean') return { type: data['type'], url, at, refused };
+      return { type: data['type'], url, at, refused, ...(typeof error === 'string' ? { error } : {}), back, forward, loading };
     }
     default:
       return null;
