@@ -27,9 +27,23 @@ In the list header, open **More actions** (⋯) and choose **Open in the extensi
 - A tab keeps its place and anything you typed while you look at another. Closing it, or choosing another work item, ends it.
 - Ctrl+click a link, or Cmd+click on a Mac, to open it outside Volant Code. Use this where a site's sign-in does not work inside a tab, then reopen the tab.
 
+### The address bar
+
+Each tab has an address bar over its website:
+
+- **Back** and **Forward** move that tab alone. The page loads again, so text you typed into a form on it is lost.
+- **Reload** keeps your place on the page. While a page loads, the button is **Stop**.
+- Select the address to copy it, or type another and press Enter to open it in the tab. Escape restores the address. An address typed without `https://` or `http://` opens with `https://`, or with `http://` when it is on this computer, such as `localhost:3000`.
+- **Copy link** copies the address of the page shown, and **Open in browser** opens that page outside Volant Code.
+- **More actions** (⋯) has the zoom, which this device keeps for each site, and **Back to the link** once you left the page the tab was opened for.
+
+When a page does not load, the bar says why. "Refused here" means that the site does not show inside another page: select **Open in browser**.
+
+If the bar has no **Back** and **Forward**, your copy of the extension is older than Volant Code: [update it](#install-it).
+
 ### What the extension may access
 
-The browser asks you to allow access to all sites, because a link can lead to any site. Many sites refuse to show inside another page. For the sites whose tabs you open, and only there, the extension removes the headers that refuse it, including the site's content security policy. It does not copy or change your cookies.
+The browser asks you to allow access to all sites, because a link can lead to any site. Many sites refuse to show inside another page. For the sites whose tabs you open or whose addresses you type, and only there, the extension removes the headers that refuse it, including the site's content security policy. It does not copy or change your cookies.
 
 ## An app window with its own icon
 

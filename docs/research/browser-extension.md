@@ -26,6 +26,7 @@ Chrome, Edge, and Firefox extensions, embedded link tabs, DNR/iframe rules, tab 
 - [M170. Where the GitHub layout buttons fit in an issue's header, 2026-11-26](#m170-where-the-github-layout-buttons-fit-in-an-issues-header-2026-11-26)
 - [M182. A downloaded app shortcut's icon, 2026-12-09](#m182-a-downloaded-app-shortcuts-icon-2026-12-09)
 - [M197. A link tab's frame location from webNavigation, 2026-12-14](#m197-a-link-tabs-frame-location-from-webnavigation-2026-12-14)
+- [M212. History, reload, stop and zoom of a link tab's frame, 2026-12-28](#m212-history-reload-stop-and-zoom-of-a-link-tabs-frame-2026-12-28)
 
 ## M28. The Volant Code tab group for links the dock opens
 
@@ -248,3 +249,16 @@ The offline startup limitation below is superseded by M145's verified-origin she
 - **Install warning:** `chrome.management.getPermissionWarningsByManifest` gave the same three warnings with and without `webNavigation`: "Read and change all your data on all websites", "Manage your downloads" and "View and manage your tab groups". `webNavigation` alone warns "Read your browsing history", which the all-sites host access covers, so the update adds no warning, and Chrome should not disable an installed copy to ask again. An update of a packed copy in branded Chrome or Edge was not tried.
 - **Not established:** Edge, real sites with `pushState` navigation such as GitHub, a refusal by CSP `frame-ancestors` or one served from a service worker (M153), and Firefox, whose extension hosts no link tabs.
 - **Current use:** the address bar over a link tab's website (`IframeFrames.starting`, `IframeHostController.located`, `volant-iframe-location` and `volant-iframe-go` in `shared/routes/embedding.ts`).
+
+## M212. History, reload, stop and zoom of a link tab's frame, 2026-12-28
+
+- **Setup:** Linux, Chrome for Testing 151.0.7922.34 (`chromium-1234`), headless, a scratch extension with two sandboxed website frames on loopback fixtures; then the packaged extension check (`check-extension.mjs`).
+- **The browser's own history:** after frame A and then frame B each followed a link, `history.back()` and `navigation.back()` in A did nothing, though `navigation.canGoBack` was true. With no later navigation of another frame, `history.back()` in the frame worked.
+- **Transition types:** `onCommitted`, `onHistoryStateUpdated` and `onReferenceFragmentUpdated` gave `manual_subframe` for a link, `pushState` and a new fragment, and `auto_subframe` for the host's `location.replace`, `replaceState`, a reload and the page's own `history.back()`, with no qualifier for the last.
+- **Order of events:** a load that a newer one replaced gave `onErrorOccurred` with `net::ERR_ABORTED` before the newer one's `onBeforeNavigate`. A link that redirected to a download gave the abort with the redirect's URL.
+- **Scripts in the frame:** `chrome.scripting.executeScript` with `location.reload()` kept the fragment and the scroll position. It rejected on the browser's error page and before a frame's first page; there the host loads the address again, or `about:blank` to stop.
+- **Zoom:** CSS `zoom` on the iframe changed the website's `innerWidth` and `devicePixelRatio`, and multiplied the frame's own `left`, `top`, `width`, `height` and `clip-path: path()`.
+- **Dialogs:** without `allow-modals` in the sandbox, `confirm()` returned false and showed nothing.
+- **Install warning:** `getPermissionWarningsByManifest` gave the same three warnings with and without `scripting`.
+- **Not established:** Edge, a real site's `pushState` navigation, and an update of a packed copy.
+- **Current use:** `FrameHistory`, `IframeFrames.step` and the zoom in `IframeFrames.show`.
