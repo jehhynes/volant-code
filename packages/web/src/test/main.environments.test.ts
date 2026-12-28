@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
+import { GRACE_MS } from '../connection/connection.js';
 import { startPage } from '../main.js';
 import { rendered } from './rendered.js';
 import { FakeSource, listGroup, listRow, message, questionsOf, reply, scope, serverAnswer, session } from './pageFixtures.js';
@@ -44,6 +45,7 @@ describe('a page that reaches two environments', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     answer = () => undefined;
     window.innerWidth = WIDTH;
@@ -1221,6 +1223,40 @@ describe('a page that reaches two environments', () => {
     act(() => own.emit('hello', { key: 'k2', environment: 'env-a', groups: [listGroup('progress', [listRow(1, { title: 'ACME work', project: 'acme' })])], header: header('acme'), projects: catalog, scope: null }));
     await rendered();
     await vi.waitFor(() => expect(binds().at(-1)).toEqual(['k2', ['acme', 'gone', 'contoso']]));
+    page.close();
+  });
+
+  it('binds and selects the open work item again when the stream returns past the grace period, with no failed open', async () => {
+    localStorage.setItem('volant.projects', JSON.stringify(['contoso']));
+    answer = (url) => (url.endsWith('/page-projects') ? Promise.resolve({ status: 200, body: { projects: ['contoso'] } }) : undefined);
+
+    const { page, own } = await start();
+    const catalog = [
+      { key: 'acme', name: 'ACME', managedBy: null, waiting: false },
+      { key: 'contoso', name: 'Contoso', managedBy: null, waiting: false },
+    ];
+    const hello = (source: Streams, key: string) =>
+      act(() => source.emit('hello', { key, environment: 'env-a', groups: [listGroup('progress', [listRow(1, { title: 'contoso work', project: 'contoso' })])], header: header('contoso'), projects: catalog, scope: null }));
+
+    hello(own, 'k');
+    await rendered();
+    await click('#list .row[data-row="item:1"]');
+    await shows(own, 'contoso work');
+
+    vi.useFakeTimers();
+    act(() => own.emit('error', {}));
+    await vi.advanceTimersByTimeAsync(GRACE_MS);
+    await rendered();
+    expect(root.querySelector('.conn-banner')).not.toBeNull();
+
+    const before = posts.length;
+
+    hello(Streams.all.filter((source) => source.url === own.url).at(-1)!, 'k2');
+    await vi.advanceTimersByTimeAsync(0);
+    await rendered();
+    expect(root.querySelector('#panel .opening-failed')).toBeNull();
+    expect(root.querySelector('#head .header:not(.opening-head) .title')?.textContent).toBe('contoso work');
+    expect(posts.slice(before).filter((one) => /\/(page-projects|select)$/.test(one.url)).map((one) => [one.url.split('/').at(-1), one.body['pageKey']])).toEqual([['page-projects', 'k2'], ['select', 'k2']]);
     page.close();
   });
 

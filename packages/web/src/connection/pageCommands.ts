@@ -25,7 +25,8 @@ export function pageCommands(timers: RequestDeps, link: Pick<ConnectionSlice, 'e
   const post = async (name: string, body: Record<string, unknown> | (() => Record<string, unknown>), options: CommandOptions = {}): Promise<Answer> => {
     const state = link.state();
 
-    if (state === 'offline' || state === 'signedOut') {
+    // The state stays offline until the page has read the new stream's `hello`, whose handling already sends the project binding and the select.
+    if ((state === 'offline' && !link.connected()) || state === 'signedOut') {
       return { status: 0, body: { error: state === 'offline' ? FAILURE_TEXT.network : FAILURE_TEXT.signedOut }, failure: state === 'offline' ? 'network' : 'signedOut' };
     }
 

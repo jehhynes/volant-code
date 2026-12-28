@@ -252,23 +252,10 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       if (fresh) {
         rebound = true;
         selection.rebind();
+        seen.check();
       }
 
-      const resume = (): void => {
-        if (fresh) {
-          seen.check();
-        }
-
-        selection.ask();
-      };
-
-      // After an outage past the grace period the connection is marked live only once the page has read its hello, and another environment's
-      // first connection is too, so these go once the hello's handling ends.
-      if (link.state() === 'offline' || (!environment.own && link.state() === 'connecting')) {
-        soon(resume);
-      } else {
-        resume();
-      }
+      selection.ask();
     }
 
     // A message this page sent that was not sent: a card's answer goes back to its card, any other text to its own work item's draft.
