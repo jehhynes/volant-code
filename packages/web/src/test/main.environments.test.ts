@@ -1105,7 +1105,7 @@ describe('a page that reaches two environments', () => {
     expect(boxes().map((one) => one.getAttribute('aria-checked'))).toEqual(['true', 'true']);
     expect(boxes().map((one) => one.textContent)).toEqual(['ACACME', 'HLHome lab']);
     // Only the projects and, while several are checked, Show project badge: Settings holds Project and New project….
-    expect([...document.querySelectorAll('.project-menu > :not(.filter-check, .menu-heading, .menu-separator)')].map((one) => one.getAttribute('data-action'))).toEqual(['project-badges']);
+    expect([...document.querySelectorAll('.project-menu > :not(.filter-check, .filter-sources, .menu-heading, .menu-separator)')].map((one) => one.getAttribute('data-action'))).toEqual(['project-badges']);
 
     // A row unchecks its project and leaves the menu open; the last checked project's row is disabled.
     act(() => boxes()[0]!.click());
@@ -1146,6 +1146,93 @@ describe('a page that reaches two environments', () => {
     expect(boxes().map((one) => one.getAttribute('aria-checked'))).toEqual(['true', 'true']);
     expect(root.querySelector('.filter-line')).toBeNull();
     expect(rows()).toEqual(['item:env-b/1', 'item:1']);
+    page.close();
+  });
+
+  /** ACME's list on this computer, with work from three sources, and Home lab's on the laptop, with work from two. */
+  const nested = async (own: Streams, laptop: Streams) => {
+    const row = (id: number, project: string, source: string) => listRow(id, { title: `${project} ${source}`, search: `${project} ${source}`, project, source, sourceKind: source, order: [id] });
+
+    act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('progress', [row(1, 'acme', 'github'), row(2, 'acme', 'adhoc'), row(3, 'acme', 'forum')]), listGroup('done', [])], header: header('acme'), scope: null }));
+    act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [listGroup('progress', [row(4, 'home', 'github'), row(5, 'home', 'adhoc')])], header: header('home'), scope: null }));
+    await rendered();
+    await click('[data-action="list-search"]');
+  };
+  const titles = () => [...root.querySelectorAll('#list .row-title')].map((one) => one.textContent);
+  const line = () => root.querySelector('.filter-line-text')?.textContent;
+  const checks = () => [...document.querySelectorAll('.project-menu .filter-check')].map((one) => `${one.getAttribute('data-action') === 'project-check' ? '' : '  '}${one.querySelector('.title-text')!.textContent} ${one.getAttribute('aria-checked')}${one.getAttribute('aria-disabled') === 'true' ? ' stays' : ''}`);
+  const check = async (value: string) => {
+    act(() => document.querySelector<HTMLButtonElement>(`.project-menu .filter-check[data-value="${value}"]`)!.click());
+    await rendered();
+  };
+
+  it("lists each project's sources under it, with a dash while some are unchecked, and names them in the line", async () => {
+    const { page, own, laptop } = await start();
+
+    await nested(own, laptop);
+    expect(checks()).toEqual(['ACME true', '  Ad-hoc true', '  forum true', '  github true', 'Home lab true', '  Ad-hoc true', '  github true']);
+    expect([...document.querySelectorAll('.filter-sources')].map((one) => one.getAttribute('aria-label'))).toEqual(['ACME', 'Home lab']);
+
+    // Ad-hoc is unchecked in ACME alone.
+    await check('acme adhoc');
+    expect(checks()).toEqual(['ACME mixed', '  Ad-hoc false', '  forum true', '  github true', 'Home lab true', '  Ad-hoc true', '  github true']);
+    expect(titles()).toEqual(['acme github', 'acme forum', 'home github', 'home adhoc']);
+    expect(line()).toBe('ACME › 2 of 3 sources · Home lab');
+    await check('acme forum');
+    expect(line()).toBe('ACME › github · Home lab');
+
+    // Its last checked source unchecks the project, which folds and takes the focus of the source's row; checked again, its choices are back.
+    act(() => document.querySelector<HTMLElement>('.project-menu [data-value="acme github"]')!.focus());
+    await check('acme github');
+    expect(document.activeElement).toBe(document.querySelector('.project-menu [data-value="acme"]'));
+    expect(checks()).toEqual(['ACME false', 'Home lab true stays', '  Ad-hoc true', '  github true']);
+    expect(line()).toBe('Home lab');
+    await check('acme');
+    expect(checks().slice(0, 4)).toEqual(['ACME mixed', '  Ad-hoc false', '  forum false', '  github true']);
+    expect(line()).toBe('ACME › github · Home lab');
+
+    // A press on the dash checks them all, and the next one unchecks the project.
+    await check('acme');
+    expect(line()).toBeUndefined();
+    await check('acme');
+    expect(line()).toBe('Home lab');
+
+    // The last project's last source stays checked.
+    await check('home adhoc');
+    expect(checks()).toEqual(['ACME false', 'Home lab mixed', '  Ad-hoc false', '  github true stays']);
+    await check('home github');
+    expect([line(), titles()]).toEqual(['Home lab › github', ['home github']]);
+    page.close();
+  });
+
+  it('shows the dash and no checked source for a project whose checked source a refined search no longer finds', async () => {
+    const { page, own, laptop } = await start();
+    let older: unknown[] = [listRow(9, { title: 'acme wiki', search: 'acme home wiki', project: 'acme', source: 'wiki', sourceKind: 'wiki' })];
+
+    answer = (url) => (!url.endsWith('/page-search') ? undefined : Promise.resolve({ status: 200, body: { rows: url.startsWith(LAPTOP) ? [] : older, more: false } }));
+    await nested(own, laptop);
+
+    const range = document.querySelector<HTMLSelectElement>('[data-action="list-range"]')!;
+    const type = async (text: string) => {
+      const box = document.querySelector<HTMLInputElement>('.search-box')!;
+
+      box.value = text;
+      act(() => void box.dispatchEvent(new Event('input', { bubbles: true })));
+      await rendered();
+    };
+
+    range.value = '1';
+    act(() => void range.dispatchEvent(new Event('change', { bubbles: true })));
+    await type('home');
+    await vi.waitFor(() => expect(checks()).toContain('  wiki true'));
+    for (const one of ['acme adhoc', 'acme forum', 'acme github']) await check(one);
+    expect(line()).toBe('“home” · ACME › wiki · Home lab');
+    older = [];
+    await type('home git');
+    await vi.waitFor(() => expect(line()).toBe('“home git” · ACME › 0 of 3 sources · Home lab'));
+    expect(checks().slice(0, 4)).toEqual(['ACME mixed', '  Ad-hoc false', '  forum false', '  github false']);
+    await check('acme');
+    expect(line()).toBe('“home git”');
     page.close();
   });
 

@@ -394,7 +394,8 @@ export function UnreadDot({ label = 'Unread' }: { label?: string }) {
 export interface MenuRowProps {
   /** A checked kind: a radio or a check box, its check mark in the gutter while `checked`; left out, a plain row. */
   check?: 'radio' | 'box' | undefined;
-  checked?: boolean | undefined;
+  /** `mixed` for a check box that stands for several, some of them checked; its `icon` shows that. */
+  checked?: boolean | 'mixed' | undefined;
   /** The gutter's icon, in place of a checked row's check mark. */
   icon?: string | VNode | undefined;
   /** After the gutter, as an environment's or a project's icon. */

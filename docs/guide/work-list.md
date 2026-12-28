@@ -21,10 +21,9 @@ Press the filter button above the list, and choose:
 
 - **The search box** finds work by title, ticket number, pull request, playbook or branch.
 - **Search range** chooses how far back a search looks through finished work.
-- **Sources** chooses which sources to show, such as GitHub or Ad-hoc. It appears when the list has work from more than one source.
-- **Projects** chooses which projects to show. It appears when you have more than one project.
+- **Projects and sources** chooses which projects to show, and which sources of each, such as GitHub or Ad-hoc. A dash means that only some of a project's sources are shown; press it to show them all. Press a fully checked project to hide it. With one project, the list is named **Sources**, and it appears when your work comes from more than one source.
 
-While a filter applies, a line above the list names it, such as **“refund” · GitHub · 2 of 3 projects**. Press the line to change the filters, or its **×** to show everything again. An amber dot on the line means that hidden work waits for you.
+While a filter applies, a line above the list names it, such as **“refund” · Acme › GitHub · Home lab**. Press the line to change the filters, or its **×** to show everything again. An amber dot on the line means that hidden work waits for you.
 
 Your sources, projects and search range stay on this device until you change them. The search text stays when you close the filters. It clears when you reload the page, press a group's icon on the icon strip, or press F8 to go to work that the search hides.
 

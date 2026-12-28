@@ -476,6 +476,9 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 /* The amber dot: an unselected project or source has work waiting on the operator. */
 .project-waiting { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vc-attention-badge); }
 .filter-check .project-waiting { margin-left: auto; }
+/* A project's sources, under its tile. */
+.filter-sources > .filter-check { padding-left: calc(var(--vc-space) * 7.5); }
+.filter-mixed { width: var(--vc-icon); height: var(--vc-icon); }
 /* The last checked source's or project's row, which stays checked. */
 .filter-check[aria-disabled="true"] > .menu-gutter { opacity: 0.6; }
 .filter-check[aria-disabled="true"] { cursor: default; }

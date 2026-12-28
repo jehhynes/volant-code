@@ -17,8 +17,9 @@ describe('the list slice', () => {
   it("gives the selected work item's row, a row by its key and whether the selected one is in Ready for review", () => {
     let shown: ScopeView | null = null;
     const list = listSlice(new Store(), ownOnly(true), { scope: () => shown });
-    const ready = listRow(1);
-    const other = listRow(2);
+    const project = `@${OWN.address}`;
+    const ready = listRow(1, { project });
+    const other = listRow(2, { project });
 
     list.apply(OWN, { type: 'hello', key: 'k', groups: [listGroup('review', [ready]), listGroup('working', [other])], header: header(), scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     expect(list.row()).toBeNull();
@@ -52,16 +53,23 @@ describe('the list slice', () => {
     expect(changes).toEqual([0, 1, 0]);
   });
 
-  it("names the rows' sources by kind, adding a source's name, then its project's, only where a name repeats", () => {
+  it("names each project's sources by kind, adding a source's name only where its project has several of that kind", () => {
     const list = listSlice(new Store(), ownOnly(true), { scope: () => null });
     const labelled: PageHeader = { ...header(), sources: [{ ...header().sources[0]!, label: 'GitHub' }] };
-    const labels = (rows: Array<Parameters<typeof listRow>[1]>) => list.sourcesOf(rows.map((row, at) => listRow(at + 1, row))).map((one) => one.label);
+    const labels = (rows: Array<Parameters<typeof listRow>[1]>) => list.sourcesOf(rows.map((row, at) => listRow(at + 1, row))).map((one) => `${one.project} ${one.label}`);
 
     list.apply(OWN, { type: 'list', groups: [], header: labelled });
-    expect(labels([{ project: 'p', source: 'app' }, { project: 'p', source: 'app' }, { source: 'schedule', sourceKind: 'schedule' }, { project: 'p', source: 'adhoc', sourceKind: 'adhoc' }, { project: 'q', source: 'adhoc', sourceKind: 'adhoc' }])).toEqual(['Ad-hoc', 'GitHub', 'Schedule']);
-    expect(labels([{ project: 'p', source: 'docs' }, { project: 'p', source: 'app' }, { project: 'p', source: 'forum', sourceKind: 'forum' }])).toEqual(['forum', 'GitHub: app', 'GitHub: docs']);
-    expect(labels([{ project: 'p', source: 'app' }, { project: 'q', source: 'app' }, { project: 'q', source: 'docs' }])).toEqual(['GitHub: app (p)', 'GitHub: app (q)', 'GitHub: docs']);
+    expect(labels([{ project: 'p', source: 'app' }, { project: 'p', source: 'app' }, { project: 'p', source: 'schedule', sourceKind: 'schedule' }, { project: 'p', source: 'adhoc', sourceKind: 'adhoc' }, { project: 'q', source: 'adhoc', sourceKind: 'adhoc' }])).toEqual(['p Ad-hoc', 'q Ad-hoc', 'p GitHub', 'p Schedule']);
+    expect(labels([{ project: 'p', source: 'docs' }, { project: 'p', source: 'app' }, { project: 'p', source: 'forum', sourceKind: 'forum' }])).toEqual(['p forum', 'p GitHub: app', 'p GitHub: docs']);
+    expect(labels([{ project: 'p', source: 'app' }, { project: 'q', source: 'app' }, { project: 'q', source: 'docs' }])).toEqual(['p GitHub', 'q GitHub: app', 'q GitHub: docs']);
     expect(list.sourcesOf([listRow(1)])[0]!.icon).toBe(GITHUB_ICON);
+  });
+
+  it("gives a row that names no project its environment's, so its source keeps its key", () => {
+    const list = listSlice(new Store(), ownOnly(true), { scope: () => null });
+
+    list.apply(OWN, { type: 'list', groups: [listGroup('working', [listRow(1, { source: 'app' })])], header: { ...header(), project: { key: 'p', name: 'P', managedBy: null } } });
+    expect(list.sourcesOf(list.get().groups.flatMap((group) => group.rows)).map((one) => [one.key, one.project])).toEqual([['p app', 'p']]);
   });
 
   it("keeps a row's Open in VS Code on this computer's page only, and its files on every page", () => {

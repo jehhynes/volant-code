@@ -72,9 +72,10 @@ export interface ProjectChoice extends ProjectLook {
   readonly waiting: boolean;
 }
 
-/** A source the filter offers: its key (`rowSource`), its name there, and its kind's logo, if any. */
+/** A source the filter offers: its key (`rowSource`), its project's key, its name there, and its kind's logo, if any. */
 export interface SourceChoice {
   readonly key: string;
+  readonly project: string;
   readonly label: string;
   readonly icon: SourceIcon | undefined;
 }
@@ -400,7 +401,12 @@ export function listSlice(
         rows: group.rows.flatMap((row) => {
           const project = projectOfRow(row, one) ?? '';
 
-          return !keys.includes(project) ? [] : keys.length > 1 ? [{ ...row, shownProject: lookOf(project, all) }] : [row];
+          if (!keys.includes(project)) return [];
+
+          // A row of an older server names no project, which the filter tells its source by.
+          const named = row.project ? row : { ...row, project };
+
+          return [keys.length > 1 ? { ...named, shownProject: lookOf(project, all) } : named];
         }),
       })),
     }));
@@ -483,22 +489,18 @@ export function listSlice(
     iconsOf: (row: PageRow): Readonly<Record<string, SourceIcon>> => sourceIcons(headerOfRow(row)),
     /** The harnesses whose mark a row shows, registered in the environment that supplied it. */
     harnessesOf: (row: PageRow): readonly HarnessDescriptor[] => headerOfRow(row)?.harnesses ?? NO_HARNESSES,
-    /**
-     * The sources `rows` came from, by label: each named by its kind, such as GitHub, with its own name where another has that label too, and
-     * its project's where one still does.
-     */
+    /** The sources `rows` came from, by label: each named by its kind, such as GitHub, with its own name where its project has several of that label. */
     sourcesOf: (rows: readonly PageRow[]): SourceChoice[] => {
       const found = [...new Map(rows.map((row) => [rowSource(row), row])).entries()].map(([key, row]) => {
         const group = headerOfRow(row)?.sources.find((one) => one.kind === row.sourceKind);
         const name = row.source ?? row.sourceKind;
-        const label = builtInSource(name)?.label ?? group?.label ?? row.sourceKind;
-        const named = label === name ? name : `${label}: ${name}`;
 
-        return { key, icon: group?.icon, labels: [label, named, `${named} (${nameOf(row.project, reached()) ?? ''})`] };
+        return { key, project: row.project ?? '', icon: group?.icon, name, label: builtInSource(name)?.label ?? group?.label ?? row.sourceKind };
       });
-      const alone = (at: number, label: string): boolean => found.filter((one) => one.labels[at] === label).length === 1;
 
-      return found.map(({ key, icon, labels }) => ({ key, icon, label: labels.find((label, at) => alone(at, label)) ?? labels.at(-1)! })).sort((a, b) => a.label.localeCompare(b.label));
+      return found
+        .map(({ name, ...one }) => (one.label !== name && found.some((other) => other.key !== one.key && other.project === one.project && other.label === one.label) ? { ...one, label: `${one.label}: ${name}` } : one))
+        .sort((a, b) => a.label.localeCompare(b.label));
     },
     /** The repositories in the settings of the environment that supplied a row, which name their folders. */
     reposOf: (row: PageRow): PageHeader['repos'] => headerOfRow(row)?.repos ?? [],

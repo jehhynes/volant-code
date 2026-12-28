@@ -111,17 +111,17 @@ describe("the list's search", () => {
     one.toggleSource('p app');
     expect(ids()).toEqual([['progress', [2]], ['review', [3]]]);
     expect(one.filtered(listed).filtering).toBe(false);
-    one.toggleSource('adhoc');
+    one.toggleSource('p adhoc');
     expect(ids()).toEqual([['progress', [2]], ['review', []]]);
     // The last checked source stays checked.
     one.toggleSource('q app');
-    expect(one.hiddenSources()).toEqual(['p app', 'adhoc']);
+    expect(one.hiddenSources()).toEqual(['p app', 'p adhoc']);
     // While only hidden sources have rows, every row shows.
     listed = [mixed[1]!];
     expect(one.hiddenSources()).toEqual([]);
     expect(ids()).toEqual([['review', [3]]]);
     listed = mixed;
-    one.toggleSource('adhoc');
+    one.toggleSource('p adhoc');
     expect(ids()).toEqual([['progress', [2]], ['review', [3]]]);
     one.clear();
     expect(ids()).toEqual([['progress', [2]], ['review', [3]]]);
@@ -159,12 +159,27 @@ describe("the list's search", () => {
     expect(one.hiddenSources()).toEqual(['p desk']);
   });
 
+  it("hides Ad-hoc in one project only, and checks the sources given", () => {
+    const listed: PageGroup[] = [listGroup('progress', [listRow(1, { project: 'p', source: 'adhoc' }), listRow(2, { project: 'p', source: 'app' }), listRow(3, { project: 'q', source: 'adhoc' }), listRow(4, { project: 'q', source: 'app' })])];
+    const one = listSearch(new Store(), { get: () => ({ groups: listed, header: null }), subscribe: () => () => {}, checked: () => [], lookOf: (key: string) => ({ key, name: key }) }, async () => ({ status: 200, body: {} }), () => 0, page.signal);
+    const ids = () => one.shown(listed)[0]!.rows.map((row) => row.workItemId);
+
+    one.toggleSource('p adhoc');
+    expect(ids()).toEqual([2, 3, 4]);
+    one.toggleSource('q app');
+    expect(ids()).toEqual([2, 3]);
+    one.showSources(['p adhoc', 'p app']);
+    expect(ids()).toEqual([1, 2, 3]);
+    one.showSources();
+    expect(ids()).toEqual([1, 2, 3, 4]);
+  });
+
   it('leaves out Blocked on you and Snoozed once a hidden source empties them, and names the sources with work waiting', () => {
     const waiting: PageGroup[] = [listGroup('review', [listRow(1, { source: 'app' })]), listGroup('blocked', [listRow(2, { source: 'adhoc', stripe: 'warning' })]), listGroup('snoozed', [listRow(3, { source: 'adhoc' })])];
     const one = listSearch(new Store(), { get: () => ({ groups: waiting, header: null }), subscribe: () => () => {}, checked: () => [], lookOf: (key: string) => ({ key, name: key }) }, async () => ({ status: 200, body: {} }), () => 0, page.signal);
 
-    expect([...one.waitingSources()]).toEqual(['adhoc']);
-    one.toggleSource('adhoc');
+    expect([...one.waitingSources()]).toEqual([' adhoc']);
+    one.toggleSource(' adhoc');
     expect(one.shown(waiting).map((group) => group.key)).toEqual(['review']);
   });
 

@@ -1,6 +1,5 @@
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
-import { builtInSource } from '@volant/domain/sources/builtInSources';
 import { createContext } from 'preact';
 import type { StartChoice } from './startTargets.js';
 
@@ -48,11 +47,9 @@ export function itemRowKey(workItemId: number, environmentId: string | null = nu
   return `item:${environmentId === null ? '' : `${environmentId}/`}${workItemId}`;
 }
 
-/** The source a row's ticket came from, as the source filter tells sources apart: by project and name, a built-in source by its name alone. */
+/** The source a row's ticket came from, as the filter tells sources apart: by project and name. */
 export function rowSource(row: Pick<PageRow, 'source' | 'sourceKind' | 'project'>): string {
-  const name = row.source ?? row.sourceKind;
-
-  return builtInSource(name) === null ? `${row.project ?? ''} ${name}` : name;
+  return `${row.project ?? ''} ${row.source ?? row.sourceKind}`;
 }
 
 /** The keys a filter of the list keeps on this device, as a JSON array; null for none, or a value that is not an array of keys. */

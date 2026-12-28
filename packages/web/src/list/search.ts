@@ -276,8 +276,8 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscrib
         hide([...kept, source]);
       }
     },
-    /** Checks every source. */
-    showSources: (): void => hide([]),
+    /** Checks the sources `keys`, or every one. */
+    showSources: (keys?: readonly string[]): void => hide(keys === undefined ? [] : slice.get().hiddenSources.filter((one) => !keys.includes(one))),
     /**
      * The list to draw: without the hidden sources' rows, and while a search applies only the rows that match, with those the server found
      * before the Done list. `filtering` is the search's alone, so the source filter opens no collapsed group.

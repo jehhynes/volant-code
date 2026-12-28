@@ -1,5 +1,5 @@
 // The list's filter: its button in the list's header, the panel the button opens (a menu under it, or a sheet on a phone) with the search box,
-// the searched range, the sources and the projects, and the line under the header that names what applies.
+// the searched range and the projects with their sources, and the line under the header that names what applies.
 import { createPortal } from 'preact';
 import type { ComponentChildren, Ref, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -7,7 +7,7 @@ import { ModalFrame } from '../dialogs/modalFrame.js';
 import { isPhone } from '../shell/layout.js';
 import { MenuButton, MenuRow, PopupButton } from '../shell/menu.js';
 import { SourceLogo } from './listHeader.js';
-import type { SourceChoice } from './listSlice.js';
+import type { ProjectChoice, SourceChoice } from './listSlice.js';
 import { ProjectTile } from './projectsMenu.js';
 import type { ProjectsMenuProps } from './projectsMenu.js';
 import { RANGES } from './search.js';
@@ -25,26 +25,72 @@ export interface FilterProps {
   clear(): void;
 }
 
-/** What is checked of `names`: the name of the only one, else how many of them; null while every one is. */
-function checkedText(names: readonly string[], checked: readonly string[], noun: string): string | null {
-  return checked.length === names.length ? null : checked.length === 1 ? checked[0]! : `${checked.length} of ${names.length} ${noun}`;
+/** A project of the filter with its sources that have work in the list; an unchecked project has no rows, so none of its sources is known. */
+interface ProjectSources {
+  project: ProjectChoice;
+  on: boolean;
+  sources: readonly SourceChoice[];
+  /** How many of `sources` are checked. */
+  checked: number;
 }
 
-/** Each filter that applies, as the filter line names it: the search text, the sources and the projects. */
+function projectSources({ sources, hiddenSources, projects }: Pick<FilterProps, 'sources' | 'hiddenSources' | 'projects'>): ProjectSources[] {
+  return projects.choices.map((project) => {
+    const on = projects.checked.includes(project.key);
+    const own = on ? sources.filter((one) => one.project === project.key) : [];
+
+    return { project, on, sources: own, checked: own.filter((one) => !hiddenSources.includes(one.key)).length };
+  });
+}
+
+/** What is checked of `sources`: the name of the only one, else how many of them; null while every one is. */
+function sourcesText(sources: readonly SourceChoice[], hidden: readonly string[]): string | null {
+  const checked = sources.filter((one) => !hidden.includes(one.key));
+
+  return checked.length === sources.length ? null : checked.length === 1 ? checked[0]!.label : `${checked.length} of ${sources.length} sources`;
+}
+
+/**
+ * What applies, as the filter line names it: the search text, then each checked project, with what is checked of its sources while some are
+ * not, once a project or source is unchecked. With one project, its sources alone.
+ */
 export function filterParts({ search, sources, hiddenSources, projects }: Omit<FilterProps, 'shown' | 'clear'>): string[] {
   const { query, filter } = search.get();
+  const text = filter.trim() === '' ? [] : [`“${query.trim()}”`];
+
+  if (projects.choices.length < 2) {
+    const only = sourcesText(sources, hiddenSources);
+
+    return only === null ? text : [...text, only];
+  }
+
+  const each = projectSources({ sources, hiddenSources, projects });
+
+  if (each.every((one) => one.on && one.checked === one.sources.length)) {
+    return text;
+  }
 
   return [
-    filter.trim() === '' ? null : `“${query.trim()}”`,
-    checkedText(sources.map((one) => one.label), sources.filter((one) => !hiddenSources.includes(one.key)).map((one) => one.label), 'sources'),
-    checkedText(projects.choices.map((one) => one.name), projects.choices.filter((one) => projects.checked.includes(one.key)).map((one) => one.name), 'projects'),
-  ].filter((one) => one !== null);
+    ...text,
+    ...each.filter((one) => one.on).map((one) => {
+      const own = sourcesText(one.sources, hiddenSources);
+
+      return own === null ? one.project.name : `${one.project.name} › ${own}`;
+    }),
+  ];
 }
 
 const WAITING = 'Work waiting on you';
 
-/** A source's or project's check row, whose click leaves the panel open; `last` is the only checked one, which stays checked. */
-function CheckRow({ kind, value, on, last, lead, label, waiting, toggle }: { kind: 'source' | 'project'; value: string; on: boolean; last: boolean; lead: VNode; label: string; waiting: boolean; toggle(key: string): void }) {
+/** A filled circle with a dash, as large as the check rows' icons: some of a project's sources are checked. */
+const MIXED = (
+  <svg class="filter-mixed" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+    <path fill="currentColor" fill-rule="evenodd" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM4.75 7.25h6.5v1.5h-6.5z" />
+  </svg>
+);
+
+/** A source's or project's check row, whose press leaves the panel open; `last` is the only checked one, which stays checked. */
+function CheckRow({ kind, value, on, last, lead, label, waiting, press }: { kind: 'source' | 'project'; value: string; on: boolean | 'mixed'; last: boolean; lead: VNode; label: string; waiting: boolean; press(event: MouseEvent): void }) {
   return (
     <MenuRow
       check="box"
@@ -53,16 +99,56 @@ function CheckRow({ kind, value, on, last, lead, label, waiting, toggle }: { kin
       action={`${kind}-check`}
       data={{ 'data-value': value, 'aria-disabled': String(last) }}
       title={last ? `One ${kind} stays checked` : undefined}
-      icon={on ? 'pass-filled' : 'circle-large'}
+      icon={on === 'mixed' ? MIXED : on ? 'pass-filled' : 'circle-large'}
       lead={lead}
       label={label}
-      onClick={() => {
-        if (!last) toggle(value);
+      onClick={(event) => {
+        if (!last) press(event);
       }}
     >
-      {waiting && !on ? <span class="project-waiting" data-tip={WAITING} aria-label={WAITING}></span> : null}
+      {waiting && on === false ? <span class="project-waiting" data-tip={WAITING} aria-label={WAITING}></span> : null}
     </MenuRow>
   );
+}
+
+/** The check rows of `sources`. A press on the only checked one runs `uncheckLast`, or with none leaves it checked. */
+function SourceRows({ search, sources, hidden, waiting, uncheckLast }: { search: ListSearch; sources: readonly SourceChoice[]; hidden: readonly string[]; waiting: ReadonlySet<string>; uncheckLast?: ((event: MouseEvent) => void) | undefined }) {
+  const checked = sources.filter((one) => !hidden.includes(one.key)).length;
+
+  return sources.map((one) => {
+    const on = !hidden.includes(one.key);
+    const only = on && checked === 1;
+
+    return <CheckRow key={one.key} kind="source" value={one.key} on={on} last={only && uncheckLast === undefined} lead={<SourceLogo enabled={true} icon={one.icon} plug />} label={one.label} waiting={waiting.has(one.key)} press={(event) => (only ? uncheckLast?.(event) : search.toggleSource(one.key))} />;
+  });
+}
+
+/** Each project with its sources under it. A press on a project with only some of its sources checked checks them all. */
+function ProjectRows({ search, sources, hiddenSources, projects, waiting }: Pick<FilterProps, 'search' | 'sources' | 'hiddenSources' | 'projects'> & { waiting: ReadonlySet<string> }) {
+  const each = projectSources({ sources, hiddenSources, projects });
+  const several = each.filter((one) => one.on).length > 1;
+
+  return each.map(({ project, on, sources: own, checked }) => {
+    const mixed = on && checked < own.length;
+    const toggle = (): void => projects.toggle(project.key);
+    /** Unchecks the project from its last source's row, which goes as the project folds, so the project's row takes the focus. */
+    const fold = (event: MouseEvent): void => {
+      const row = (event.currentTarget as HTMLElement).closest('.filter-sources')?.previousElementSibling;
+
+      if (row instanceof HTMLElement) row.focus();
+      toggle();
+    };
+
+    return [
+      <CheckRow key={project.key} kind="project" value={project.key} on={mixed ? 'mixed' : on} last={on && !mixed && !several} lead={<ProjectTile project={project} size="menu" />} label={project.name} waiting={project.waiting} press={() => (mixed ? search.showSources(own.map((one) => one.key)) : toggle())} />,
+      own.length === 0 ? null : (
+        <div key={`${project.key} sources`} class="filter-sources" role="group" aria-label={project.name}>
+          {/* Unchecking a project's last source unchecks the project, whose choices come back with it. */}
+          <SourceRows search={search} sources={own} hidden={hiddenSources} waiting={waiting} uncheckLast={several ? fold : undefined} />
+        </div>
+      ),
+    ];
+  });
 }
 
 function CheckList({ name, class: own, children }: { name: string; class: string; children: ComponentChildren }) {
@@ -79,7 +165,6 @@ function FilterPanel({ search, sources, hiddenSources, projects, shown, clear, f
   const box = useRef<HTMLInputElement>(null);
   const searched = search.get();
   const waiting = search.waitingSources();
-  const checkedProjects = projects.choices.filter((one) => projects.checked.includes(one.key)).length;
 
   useLayoutEffect(() => {
     if (focus) box.current?.focus({ preventScroll: true });
@@ -130,24 +215,15 @@ function FilterPanel({ search, sources, hiddenSources, projects, shown, clear, f
           ))}
         </select>
       </label>
-      {sources.length < 2 && hiddenSources.length === 0 ? null : (
-        <CheckList name="Sources" class="source-filter-menu">
-          {sources.map((one) => {
-            const on = !hiddenSources.includes(one.key);
-
-            return <CheckRow key={one.key} kind="source" value={one.key} on={on} last={on && sources.length - hiddenSources.length === 1} lead={<SourceLogo enabled={true} icon={one.icon} plug />} label={one.label} waiting={waiting.has(one.key)} toggle={search.toggleSource} />;
-          })}
-        </CheckList>
-      )}
-      {projects.choices.length < 2 ? null : (
-        <CheckList name="Projects" class="project-menu">
-          {projects.choices.map((one) => {
-            const on = projects.checked.includes(one.key);
-
-            return <CheckRow key={one.key} kind="project" value={one.key} on={on} last={on && checkedProjects === 1} lead={<ProjectTile project={one} size="menu" />} label={one.name} waiting={one.waiting} toggle={projects.toggle} />;
-          })}
+      {projects.choices.length > 1 ? (
+        <CheckList name="Projects and sources" class="project-menu">
+          <ProjectRows search={search} sources={sources} hiddenSources={hiddenSources} projects={projects} waiting={waiting} />
           {/* The rows show a tile only while several projects are checked. */}
-          {checkedProjects < 2 ? null : [<div class="menu-separator" role="separator"></div>, <MenuRow check="box" checked={projects.badges} action="project-badges" label="Show project badge" onClick={projects.toggleBadges} />]}
+          {projects.checked.length < 2 ? null : [<div class="menu-separator" role="separator"></div>, <MenuRow check="box" checked={projects.badges} action="project-badges" label="Show project badge" onClick={projects.toggleBadges} />]}
+        </CheckList>
+      ) : sources.length < 2 && hiddenSources.length === 0 ? null : (
+        <CheckList name="Sources" class="source-filter-menu">
+          <SourceRows search={search} sources={sources} hidden={hiddenSources} waiting={waiting} />
         </CheckList>
       )}
       <div class="filter-foot">

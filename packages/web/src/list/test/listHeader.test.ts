@@ -505,10 +505,10 @@ describe('the list header', () => {
   });
 
   it('says that a capped search can miss matches of the selected sources', async () => {
-    answers['/page-search'] = { status: 200, body: { rows: [listRow(40, { title: 'Older refund', search: 'refund', source: 'desk', sourceKind: 'zoho' })], more: true } };
+    answers['/page-search'] = { status: 200, body: { rows: [listRow(40, { title: 'Older refund', search: 'refund', project: 'p', source: 'desk', sourceKind: 'zoho' })], more: true } };
     const { page, source } = start();
 
-    await hello(source, { groups: [listGroup('progress', [listRow(1, { search: 'inbox', source: 'gh' }), listRow(2, { search: 'quotes', source: 'desk', sourceKind: 'zoho' })]), listGroup('done', [])] });
+    await hello(source, { groups: [listGroup('progress', [listRow(1, { search: 'inbox', project: 'p', source: 'gh' }), listRow(2, { search: 'quotes', project: 'p', source: 'desk', sourceKind: 'zoho' })]), listGroup('done', [])], header: header({ project: { key: 'p', name: 'P', managedBy: null } }) });
     await click('.search-toggle');
     await input('refund');
     await pickRange(1);
