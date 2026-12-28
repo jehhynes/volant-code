@@ -439,7 +439,7 @@ describe('parseSettings', () => {
 
   it('rejects invalid JSON and a non-object', () => {
     expect(parseSettings('{', HARNESSES)).toEqual({ errors: [expect.stringMatching(/^settings\.json is not valid JSON: /)] });
-    expect(parseSettings('[]', HARNESSES)).toEqual({ errors: ['settings.json must contain an object.'] });
+    expect(parseSettings('[]', HARNESSES)).toEqual({ errors: ['settings.json must contain a JSON object.'] });
   });
 
   it('lists every invalid value, and ignores the retired sessions.installHooks', () => {
@@ -659,7 +659,7 @@ describe('parseSettings issues', () => {
         { path: 'web', message: 'web must be an object.', scope: 'file' },
       ],
     });
-    expect(parseIssues('[]', HARNESSES)).toEqual({ errors: [{ path: '', message: 'settings.json must contain an object.', scope: 'file' }] });
+    expect(parseIssues('[]', HARNESSES)).toEqual({ errors: [{ path: '', message: 'settings.json must contain a JSON object.', scope: 'file' }] });
     expect(parseIssues('{', HARNESSES)).toEqual({ errors: [{ path: '', message: expect.stringMatching(/^settings\.json is not valid JSON: /), scope: 'file' }] });
   });
 

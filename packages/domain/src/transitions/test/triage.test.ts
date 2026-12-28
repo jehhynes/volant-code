@@ -299,7 +299,7 @@ describe('History', () => {
     expect(triageLine(TRIAGED)).toEqual({ category: 'triage', icon: 'filter', text: 'Triage chose support:case', detail: 'Model: haiku', says: ['playbook'] });
     expect(triageLine({ ...TRIAGED, immediacy: 'URGENT', model: null })).toMatchObject({ text: 'Triage chose support:case (URGENT)', detail: null });
     expect(triageLine({ ...TRIAGED, immediacy: 'URGENT', severity: 'HIGH', stale: true })).toMatchObject({
-      text: 'Triage chose support:case (URGENT · HIGH); it waits for Start, because nothing is newer than the earlier work item',
+      text: 'Triage chose support:case (URGENT · HIGH); the work item waits for "Start", because no ticket activity is newer than the earlier work item',
       says: ['playbook', 'error'],
     });
   });

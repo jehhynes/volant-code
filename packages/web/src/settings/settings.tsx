@@ -226,7 +226,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     remote.error = 'value' in listed ? null : String(listed.failed.body['error'] ?? t('settings.devicesNotListed.error'));
 
     if (first !== null && 'failed' in first) {
-      remote.error = String(first.failed.body['error'] ?? (action.pair === true ? t('settings.pairingCodeNotGiven.error') : (action.failed ?? t('settings.deviceNotChanged.error'))));
+      remote.error = String(first.failed.body['error'] ?? (action.pair === true ? t('settings.pairingCodeNotCreated.error') : (action.failed ?? t('settings.deviceNotChanged.error'))));
     }
 
     if (action.pair === true) {
@@ -304,7 +304,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     if (code && shown.panel !== null && acted !== null) {
       // A refused code, as while remote access is off, shows in the code's half; the other half still pairs.
-      shown.panel = 'failed' in acted ? { ...shown.panel, code: null, codeError: String(acted.failed.body['error'] ?? t('settings.linkCodeNotGiven.error')) } : { ...shown.panel, code: acted.value as LinkCode, codeError: null };
+      shown.panel = 'failed' in acted ? { ...shown.panel, code: null, codeError: String(acted.failed.body['error'] ?? t('settings.pairingCodeNotCreated.error')) } : { ...shown.panel, code: acted.value as LinkCode, codeError: null };
     } else if (acted !== null && 'failed' in acted) {
       shown.error = String(acted.failed.body['error'] ?? t('common.noReason.error'));
     }
@@ -793,7 +793,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (view.pluginAdd !== dialog) return;
     dialog.busy = false;
     if ('failed' in linked || value === null) {
-      dialog.error = 'failed' in linked ? String(linked.failed.body['error'] ?? t('settings.pluginNotLinked.error')) : t('settings.pluginNowhereToAdd.error');
+      dialog.error = 'failed' in linked ? String(linked.failed.body['error'] ?? t('settings.pluginNotLinked.error')) : t('settings.pluginNotAdded.error');
       draw();
       return;
     }
@@ -1249,7 +1249,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     const answer = await call(deps.post, SETTINGS_READ, { shape: SETTINGS_SHAPE });
     const inUse = 'value' in answer ? answer.value.inUse : current.config.inUse;
     const count = inUse[name] ?? 0;
-    const removed = t('settings.removedOnSave.note');
+    const removed = t('settings.removePlaybook.note');
 
     if (state !== current || current.page !== `playbook:${name}`) {
       return;

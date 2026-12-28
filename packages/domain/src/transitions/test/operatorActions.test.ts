@@ -52,23 +52,23 @@ describe('History', () => {
     expect(operatorActionLine({ type: 'snoozed', until: NOW + HOUR }, NOW)).toEqual({
       category: 'you',
       icon: 'bell-slash',
-      text: `You snoozed it until ${timeAt(NOW + HOUR, NOW)}`,
+      text: `You snoozed the ticket until ${timeAt(NOW + HOUR, NOW)}`,
       tone: 'accent',
       says: ['snoozed'],
     });
-    expect(operatorActionLine({ type: 'snoozed', until: null }, NOW)).toMatchObject({ text: 'You snoozed it indefinitely' });
-    expect(operatorActionLine({ type: 'unsnoozed' }, NOW)).toEqual({ category: 'you', icon: 'bell', text: 'You unsnoozed it', tone: 'accent', says: ['snoozed'] });
+    expect(operatorActionLine({ type: 'snoozed', until: null }, NOW)).toMatchObject({ text: 'You snoozed the ticket indefinitely' });
+    expect(operatorActionLine({ type: 'unsnoozed' }, NOW)).toEqual({ category: 'you', icon: 'bell', text: 'You unsnoozed the ticket', tone: 'accent', says: ['snoozed'] });
   });
 
   it("words a comment with its text, and the moves in Ready for review an earlier server recorded", () => {
     expect(operatorActionLine({ type: 'commented', text: 'Waiting on Ada.' }, NOW)).toEqual({ category: 'you', icon: 'comment', text: 'You commented', detail: 'Waiting on Ada.', tone: 'accent' });
-    expect(operatorActionLine({ type: 'moved' }, NOW)).toEqual({ category: 'you', icon: 'list-ordered', text: 'You moved it in Ready for review', tone: 'accent' });
-    expect(operatorActionLine({ type: 'position-reset' }, NOW)).toEqual({ category: 'you', icon: 'list-ordered', text: 'You reset its place in Ready for review', tone: 'accent' });
+    expect(operatorActionLine({ type: 'moved' }, NOW)).toEqual({ category: 'you', icon: 'list-ordered', text: 'You moved the work item in "Ready for review"', tone: 'accent' });
+    expect(operatorActionLine({ type: 'position-reset' }, NOW)).toEqual({ category: 'you', icon: 'list-ordered', text: 'You reset the work item\'s position in "Ready for review"', tone: 'accent' });
   });
 
   it('words a rename with the name, and a cleared name, each saying the name it changed', () => {
-    expect(operatorActionLine({ type: 'renamed', name: 'Inbox badge' }, NOW)).toEqual({ category: 'you', icon: 'edit', text: 'You renamed it', detail: 'Inbox badge', tone: 'accent', says: ['name'] });
-    expect(operatorActionLine({ type: 'renamed', name: null }, NOW)).toEqual({ category: 'you', icon: 'edit', text: 'You cleared its name', tone: 'accent', says: ['name'] });
+    expect(operatorActionLine({ type: 'renamed', name: 'Inbox badge' }, NOW)).toEqual({ category: 'you', icon: 'edit', text: 'You renamed the work item', detail: 'Inbox badge', tone: 'accent', says: ['name'] });
+    expect(operatorActionLine({ type: 'renamed', name: null }, NOW)).toEqual({ category: 'you', icon: 'edit', text: 'You cleared the work item\'s name', tone: 'accent', says: ['name'] });
   });
 });
 
@@ -137,10 +137,10 @@ describe('customize', () => {
   });
 
   it('words a pin or a name alone in their own words, and anything more as what it set', () => {
-    expect(operatorActionLine({ type: 'customized', pinned: true }, NOW)).toEqual({ category: 'you', icon: 'pinned', text: 'You pinned it', tone: 'accent' });
-    expect(operatorActionLine({ type: 'customized', pinned: false }, NOW)).toEqual({ category: 'you', icon: 'pin', text: 'You unpinned it', tone: 'accent' });
-    expect(operatorActionLine({ type: 'customized', name: 'Inbox badge' }, NOW)).toEqual({ category: 'you', icon: 'edit', text: 'You renamed it', detail: 'Inbox badge', tone: 'accent', says: ['name'] });
-    expect(operatorActionLine({ type: 'customized', name: null, icon: 'rocket', color: null, pinned: true }, NOW)).toEqual({ category: 'you', icon: 'symbol-color', text: 'You customized it', detail: 'Name: none · Icon: rocket · Color: none · Pinned', tone: 'accent', says: ['name', 'icon', 'color'] });
-    expect(operatorActionLine({ type: 'customized', icon: null, letter: 'R' }, NOW)).toEqual({ category: 'you', icon: 'symbol-color', text: 'You customized it', detail: 'Icon: none · Letter: R', tone: 'accent', says: ['icon', 'letter'] });
+    expect(operatorActionLine({ type: 'customized', pinned: true }, NOW)).toEqual({ category: 'you', icon: 'pinned', text: 'You pinned the work item', tone: 'accent' });
+    expect(operatorActionLine({ type: 'customized', pinned: false }, NOW)).toEqual({ category: 'you', icon: 'pin', text: 'You unpinned the work item', tone: 'accent' });
+    expect(operatorActionLine({ type: 'customized', name: 'Inbox badge' }, NOW)).toEqual({ category: 'you', icon: 'edit', text: 'You renamed the work item', detail: 'Inbox badge', tone: 'accent', says: ['name'] });
+    expect(operatorActionLine({ type: 'customized', name: null, icon: 'rocket', color: null, pinned: true }, NOW)).toEqual({ category: 'you', icon: 'symbol-color', text: 'You customized the work item', detail: 'Name: none · Icon: rocket · Color: none · Pinned', tone: 'accent', says: ['name', 'icon', 'color'] });
+    expect(operatorActionLine({ type: 'customized', icon: null, letter: 'R' }, NOW)).toEqual({ category: 'you', icon: 'symbol-color', text: 'You customized the work item', detail: 'Icon: none · Letter: R', tone: 'accent', says: ['icon', 'letter'] });
   });
 });

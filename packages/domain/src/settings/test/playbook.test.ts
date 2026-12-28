@@ -177,8 +177,8 @@ describe('parsePlaybook', () => {
   it.each([
     ['a bad name', 'Dev:x', { description: 'x', template: 'body' }, 'Namespace and name must be lowercase letters, digits and hyphens.', null],
     ['a name without a namespace', 'triage', { description: 'x', template: 'body' }, 'Namespace and name must be lowercase letters, digits and hyphens.', null],
-    ['an entry that is not an object', 'dev:x', 'body', 'A playbook must be an object.', null],
-    ['an array entry', 'dev:x', [], 'A playbook must be an object.', null],
+    ['an entry that is not an object', 'dev:x', 'body', 'A playbook entry must be a JSON object.', null],
+    ['an array entry', 'dev:x', [], 'A playbook entry must be a JSON object.', null],
     ['unknown keys', 'dev:x', { description: 'x', auto: true, color: 'red', template: 'body' }, 'Unknown keys: auto, color.', null],
     ['no description', 'dev:x', { template: 'body' }, 'description is required.', 'description'],
     ['an empty description', 'dev:x', { description: '', template: 'body' }, 'description is required.', 'description'],

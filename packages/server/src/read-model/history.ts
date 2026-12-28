@@ -26,14 +26,14 @@ const UNCONFIRMED_STORED = 'Waiting to read the ticket again';
 
 /** A session's outcome detail in History's words. */
 export function outcomeText(detail: string): string {
-  return detail.startsWith(UNCONFIRMED_STORED) ? `${english.t('history.checkingTicketLeft.event')}${detail.slice(UNCONFIRMED_STORED.length)}` : detail;
+  return detail.startsWith(UNCONFIRMED_STORED) ? `${english.t('history.checkingAssignment.event')}${detail.slice(UNCONFIRMED_STORED.length)}` : detail;
 }
 
 /** The filter chips of History. */
 export type Category = HistoryCategory;
 
 export const CATEGORIES: readonly { key: Category; label: string; icon: string }[] = [
-  { key: 'state', label: english.t('history.progressUpdates.label'), icon: 'pulse' },
+  { key: 'state', label: english.t('history.states.label'), icon: 'pulse' },
   { key: 'you', label: english.t('history.you.label'), icon: 'account' },
   { key: 'session', label: english.t('history.sessions.label'), icon: 'terminal' },
   { key: 'report', label: english.t('history.reports.label'), icon: 'comment' },
@@ -839,7 +839,7 @@ const FIELD_NAMES: Record<PlainField, string> = {
 
 /** The words for the coded values of fields that have them. */
 const VALUE_WORDS: Partial<Record<PlainField, Readonly<Record<string, string>>>> = {
-  titleOrigin: { generated: english.t('history.titleFromMessage.event'), 'harness-manual': english.t('history.titleFromHarnessName.event'), 'harness-auto': english.t('history.titleFromHarness.event'), session: english.t('history.titleFromParent.event'), reply: english.t('history.titleFromSession.event') },
+  titleOrigin: { generated: english.t('history.titleFromMessage.event'), 'harness-manual': english.t('history.titleFromHarnessName.event'), 'harness-auto': english.t('history.titleFromHarness.event'), session: english.t('history.titleFromCreator.event'), reply: english.t('history.titleFromSession.event') },
   linkedBy: { report: english.t('history.linkedByReport.event'), convention: english.t('history.linkedByBranch.event') },
 };
 

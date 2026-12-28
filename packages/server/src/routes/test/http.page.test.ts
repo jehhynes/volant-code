@@ -390,7 +390,7 @@ describe('the web page routes', () => {
     fail = true;
     const failure = await send(http.port, 'GET', '/v1/page/server-log', { Cookie: cookie });
     expect(failure.status).toBe(500);
-    expect(JSON.parse(failure.body)).toEqual({ error: 'The server log could not be read.', message: { key: 'log.unreadable.error' } });
+    expect(JSON.parse(failure.body)).toEqual({ error: 'Could not read the log.', message: { key: 'log.unreadable.error' } });
     fail = false;
     const pending = send(http.port, 'GET', '/v1/page/server-log', { Cookie: cookie });
     await until(() => release ?? null);

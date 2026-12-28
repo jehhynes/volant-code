@@ -137,7 +137,7 @@ export function sessionLine(fact: SessionFact, session: SessionNames, now: numbe
         ? { category: 'session', icon: 'debug-continue', text: english.t('history.limitContinued.event', { session: name }), detail: english.t('history.limitAttempt.event', { attempt: fact.attempt }) }
         : { category: 'session', icon: 'warning', text: english.t('history.limitContinueFailed.event', { session: name }), detail: fact.error, tone: 'warning' };
     case 'limit-skipped':
-      return { category: 'session', icon: 'circle-slash', text: english.t('history.limitLeftToYou.event', { session: name }), says: ['status', 'error'] };
+      return { category: 'session', icon: 'circle-slash', text: english.t('history.limitNotContinued.event', { session: name }), says: ['status', 'error'] };
     case 'mode-switched':
       return { category: 'session', icon: 'arrow-swap', text: fact.to === 'terminal' ? english.t('history.runsInTerminal.event', { session: subject }) : english.t('history.runsStructured.event', { session: subject }), says: ['launchId', 'harnessRecord'] };
     case 'mode-switch-failed':

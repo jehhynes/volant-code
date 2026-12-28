@@ -337,7 +337,7 @@ describe("the list header's New session draft", () => {
     const [first, second, third] = sent('page-new-session');
 
     expect([second!['opId'] === first!['opId'], third!['opId'] === second!['opId']]).toEqual([false, false]);
-    expect([note()[0], button(), sent('select')]).toEqual(['That did not work. Try again. It may have been made; the list shows whether it was.', null, []]);
+    expect([note()[0], button(), sent('select')]).toEqual(['Could not complete the action. Try again. It may have been made; the list shows whether it was.', null, []]);
     await enter();
     expect(sent('page-new-session')).toHaveLength(3);
     // Cancel, offered only now, drops it, as the list shows whether it was made.

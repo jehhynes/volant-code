@@ -154,7 +154,7 @@ export function fieldMessage(issue: Issue): string {
 
   const rule = rest.slice(1);
 
-  return rule === 'is required.' ? t('settings.fillIn.error') : rule.startsWith('must be set to ') ? t('settings.setTo.error', { value: rule.slice(15) }) : rule.startsWith('must be ') ? t('settings.useValue.error', { value: rule.slice(8) }) : capital(rule.replace(/^must /, ''));
+  return rule === 'is required.' ? t('settings.valueMissing.error') : rule.startsWith('must be set to ') ? t('settings.requiredValue.error', { value: rule.slice(15) }) : rule.startsWith('must be ') ? t('settings.useValue.error', { value: rule.slice(8) }) : capital(rule.replace(/^must /, ''));
 }
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

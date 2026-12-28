@@ -64,8 +64,8 @@ describe('the log viewer in another language', () => {
   });
 
   it("shows the server's refusal in the page's language, and its English for a key this build does not have", async () => {
-    await draw(vi.fn().mockResolvedValue(answer({ error: 'The server log could not be read.', message: { key: 'log.unreadable.error' } }, false)), false);
-    expect(host.querySelector('.server-log-failing')!.textContent).toContain(pseudoText('The server log could not be read.'));
+    await draw(vi.fn().mockResolvedValue(answer({ error: 'Could not read the log.', message: { key: 'log.unreadable.error' } }, false)), false);
+    expect(host.querySelector('.server-log-failing')!.textContent).toContain(pseudoText('Could not read the log.'));
     expect(untranslated()).toEqual([]);
 
     act(() => render(null, host));

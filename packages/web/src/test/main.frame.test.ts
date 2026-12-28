@@ -369,7 +369,7 @@ describe('the page in use', () => {
 
     // Appearance names the file and the line, and lists the bundled themes of the scheme with their contrast failures.
     expect(row.querySelector('select')!.value).toBe('monokai');
-    expect(row.textContent).toContain('Line 5: --vc-border has no ; at its end. 2026 Dark shows until it is fixed.');
+    expect(row.textContent).toContain('Line 5: --vc-border has no ; at its end. 2026 Dark shows until the file is fixed.');
     expect([...row.querySelectorAll('option')].map((option) => option.textContent)).toEqual(['2026 Dark (built in)', 'monokai (has an error)', '2026-dark', 'Nord']);
     row.querySelector('select')!.value = 'nord';
     row.querySelector('select')!.dispatchEvent(new Event('change', { bubbles: true }));

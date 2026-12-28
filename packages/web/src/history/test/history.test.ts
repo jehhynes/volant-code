@@ -163,7 +163,7 @@ describe("the page's History", () => {
 
   it("replaces the status pill with Waiting on you while the row waits on the operator, and never names another group's status in the head", () => {
     expect(needsYou({ mark: { kind: 'permission', glyph: '', title: 'Approve a permission' } })).toBe('Waiting on you · permission prompt');
-    expect(needsYou({ mark: { kind: 'question', glyph: '', title: '' } })).toBe('Waiting on you · a question');
+    expect(needsYou({ mark: { kind: 'question', glyph: '', title: '' } })).toBe('Waiting on you · question');
     // Approve sends the work on a send mark; a review mark may have nothing to approve.
     expect(needsYou({ mark: { kind: 'send', glyph: '', title: '' } })).toBe('Waiting on you · approval');
     expect(needsYou({ mark: { kind: 'review', glyph: '', title: '' } })).toBe('Waiting on you · review');
@@ -220,7 +220,7 @@ describe("the page's History", () => {
 
     expect(texts(root, '[data-section="w1"] .hist-entry .hist-words')).toEqual(['Entry c', 'Planning', 'Fourth', 'Third', 'Second', 'Session started', 'Oldest', 'Entry a']);
     expect(texts(root, '[data-section="w1"] .hist-day')).toEqual(['Today', 'Yesterday']);
-    expect(root.querySelector('[data-entry="g"] .hist-tag')?.textContent).toBe('stage report');
+    expect(root.querySelector('[data-entry="g"] .hist-tag')?.textContent).toBe('state report');
     // A state entry shows its headline and time only, as text, and neither it nor the pinned state opens anything (operator decision 2026-12-15).
     expect(root.querySelectorAll('.hist-entry details, .hist-entry .md-doc, .hist-entry button.hist-words, .hist-now button')).toHaveLength(0);
     expect(root.querySelector('[data-entry="s1"] time')?.textContent).toBe('9:01 AM');
@@ -249,7 +249,7 @@ describe("the page's History", () => {
     root = draw(open({ view: view({ sections: [{ ...view().sections[0]!, entries }] }) }), pinned({ id: 'stage-1' }));
     expect(root.querySelector('[data-entry="r"]')).not.toBeNull();
     expect(root.querySelector('[data-entry="g"]')?.className).toContain('pinned-stage');
-    expect(root.querySelector('[data-entry="g"] .hist-words')?.textContent).toBe('Stage report');
+    expect(root.querySelector('[data-entry="g"] .hist-words')?.textContent).toBe('State report');
     expect(root.querySelector('[data-entry="g"] .hist-sid')?.textContent).toBe('abc12345');
     expect(texts(root, '[data-entry="g"] .hist-lines li')).toEqual(['Status: Running → Blocked']);
   });
@@ -555,7 +555,7 @@ describe("the page's History tab in use", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     await rendered();
     expect(histories()).toEqual([77, 77]);
-    expect(root.querySelector('.hist-error')?.textContent).toBe('That did not work. Try again.');
+    expect(root.querySelector('.hist-error')?.textContent).toBe('Could not complete the action. Try again.');
     expect(warn.mock.calls).toEqual([['Volant Code: /v1/conversation/page-history answered in another form: view: sections: [0] entries: [0] detail: Expected text.']]);
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Inbox <badge>');
     page.close();
@@ -569,7 +569,7 @@ describe("the page's History tab in use", () => {
     await hello(source);
     root.querySelector<HTMLElement>('#list [data-action="select"][data-work-item="2"]')!.click();
     await rendered();
-    await vi.waitFor(() => expect(root.querySelector('.opening-failed')?.textContent).toContain('That did not work. Try again.'));
+    await vi.waitFor(() => expect(root.querySelector('.opening-failed')?.textContent).toContain('Could not complete the action. Try again.'));
     // The page's first open, of work item 1, got the same answer.
     expect(warn.mock.calls).toEqual(Array(2).fill(['Volant Code: /v1/conversation/select answered in another form: scopeGen: Expected a number.']));
     warn.mockRestore();

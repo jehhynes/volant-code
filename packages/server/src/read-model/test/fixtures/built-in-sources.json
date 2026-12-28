@@ -479,7 +479,7 @@
               "at": 1791475320000,
               "category": "you",
               "icon": "play",
-              "text": "You ran the schedule now",
+              "text": "You ran the schedule manually",
               "lines": [
                 "Work item created: Queued, ops:cleanup"
               ],
@@ -736,7 +736,7 @@
               "at": 1791475500000,
               "category": "you",
               "icon": "play",
-              "text": "You ran the schedule now",
+              "text": "You ran the schedule manually",
               "lines": [
                 "Work item created: Queued, ops:review"
               ],

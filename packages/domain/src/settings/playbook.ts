@@ -113,7 +113,7 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
   }
 
   if (!isObject(value)) {
-    return { error: 'A playbook must be an object.' };
+    return { error: 'A playbook entry must be a JSON object.' };
   }
 
   const unknown = Object.keys(value).filter((key) => !KEYS.includes(key));

@@ -120,7 +120,7 @@ describe('the server log sheet', () => {
     expect(status()).toContain(t('log.loaded.status', { count: 6 }));
     await click(t('log.errorsInLoaded.label', { count: 1 }));
     expect(lines()).toEqual([expect.stringContaining('boom'), '    at main (server.js:1)']);
-    expect(status()).toContain(t('log.matches.status', { shown: 2, total: 6 }));
+    expect(status()).toContain(t('log.linesShown.status', { shown: 2, total: 6 }));
     // Pressed again, it shows the default levels; pressed once more, only the errors.
     await click(t('log.errorsInLoaded.label', { count: 1 }));
     expect(lines()).toHaveLength(5);
@@ -154,7 +154,7 @@ describe('the server log sheet', () => {
     await act(() => { filter.value = 'error'; filter.dispatchEvent(new Event('input', { bubbles: true })); });
     expect(lines()).toHaveLength(1);
     expect(lines()[0]).toContain('ERROR <img src=x>');
-    expect(status()).toContain(`${t('log.matches.status', { shown: 1, total: 2 })} · ${t('log.searchFurther.note')}`);
+    expect(status()).toContain(`${t('log.linesShown.status', { shown: 1, total: 2 })} · ${t('log.searchFurther.note')}`);
     await choose(t('log.options.label'), t('log.wrap.label'));
     expect(output().classList.contains('wrap')).toBe(true);
     expect(button(t('log.wrap.label'))!.getAttribute('aria-checked')).toBe('true');
@@ -460,18 +460,18 @@ it('says its main states in English', async () => {
   await act(() => render(<LogViewer fetch={read} />, host));
   await flush();
   const time = new Date('2026-11-22T12:00:10.000Z').toLocaleTimeString();
-  expect(status()).toBe(`● Live — last line ${time}, checked 0 s ago · 10 of 10 lines match · Load earlier lines to search further`);
+  expect(status()).toBe(`● Live — last line ${time}, checked 0 s ago · 10 of 10 lines shown · Load earlier lines to search further`);
   await act(() => host.querySelector<HTMLElement>('.server-log-pause')!.click());
-  expect(status()).toBe('Paused — no new lines · 10 of 10 lines match · Load earlier lines to search further');
+  expect(status()).toBe('Paused — no new lines · 10 of 10 lines shown · Load earlier lines to search further');
   read.mockResolvedValue(reply(numbered(1, 12), true));
   await tick();
-  expect(status()).toBe('Paused — 2 new lines · 10 of 10 lines match · Load earlier lines to search further');
+  expect(status()).toBe('Paused — 2 new lines · 10 of 10 lines shown · Load earlier lines to search further');
   const filter = host.querySelector<HTMLInputElement>('input[type=search]')!;
   await act(() => { filter.value = 'line 1'; filter.dispatchEvent(new Event('input', { bubbles: true })); });
-  expect(status()).toBe('Paused — 2 new lines · 2 of 10 lines match · Load earlier lines to search further');
+  expect(status()).toBe('Paused — 2 new lines · 2 of 10 lines shown · Load earlier lines to search further');
   read.mockRejectedValue(new Error('Failed to fetch'));
   await tick();
-  expect(status()).toContain('Not updating — Failed to fetch; retrying');
+  expect(status()).toContain('Not updating. Failed to fetch Trying again…');
 });
 
 describe('the server log on a phone', () => {
@@ -495,11 +495,11 @@ describe('the server log on a phone', () => {
     expect(button(t('log.copyShown.label'))).toBeUndefined();
     expect(filters().querySelector('.bar-dropdown-count')).toBeNull();
     const time = new Date('2026-11-26T10:00:04.000Z').toLocaleTimeString();
-    expect(status()).toBe(`${t('log.phone.liveLastLine.status', { time })} · ${t('log.phone.matches.status', { shown: 3, total: 4 })}`);
+    expect(status()).toBe(`${t('log.phone.liveLastLine.status', { time })} · ${t('log.phone.linesShown.status', { shown: 3, total: 4 })}`);
     expect(host.querySelector('.server-log-status')).not.toBeNull();
     const filter = host.querySelector<HTMLInputElement>('input[type=search]')!;
     await act(() => { filter.value = 'server'; filter.dispatchEvent(new Event('input', { bubbles: true })); });
-    expect(status()).toBe(`${t('log.phone.liveLastLine.status', { time })} · ${t('log.phone.matches.status', { shown: 2, total: 4 })}`);
+    expect(status()).toBe(`${t('log.phone.liveLastLine.status', { time })} · ${t('log.phone.linesShown.status', { shown: 2, total: 4 })}`);
     // Pause turns into Play, which resumes.
     const pause = host.querySelector<HTMLButtonElement>('.server-log-pause')!;
     expect(pause.querySelector('.codicon-debug-pause')).not.toBeNull();
@@ -507,7 +507,7 @@ describe('the server log on a phone', () => {
     const play = host.querySelector<HTMLButtonElement>('.server-log-pause')!;
     expect(play.getAttribute('aria-label')).toBe(t('log.resume.label'));
     expect(play.querySelector('.codicon-play')).not.toBeNull();
-    expect(status()).toBe(`${t('log.phone.paused.status')} · ${t('log.phone.matches.status', { shown: 2, total: 4 })}`);
+    expect(status()).toBe(`${t('log.phone.paused.status')} · ${t('log.phone.linesShown.status', { shown: 2, total: 4 })}`);
     await act(() => play.click());
     expect(host.querySelector('.server-log-pause')!.getAttribute('aria-label')).toBe(t('log.pause.label'));
   });

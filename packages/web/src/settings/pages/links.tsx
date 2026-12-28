@@ -103,8 +103,8 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
                   {t('settings.link.work.label', { machine: one.machine.split('.')[0]! })}
                 </label>
               </span>
-              <button type="button" class="dialog-button danger" data-tip={t('settings.link.forget.tip')} disabled={links.busy} onClick={(event) => showWorking(event.currentTarget, () => on.forgetEnvironment(one.environment))}>
-                {t('settings.link.forget.label')}
+              <button type="button" class="dialog-button danger" data-tip={t('settings.link.endPairing.tip')} disabled={links.busy} onClick={(event) => showWorking(event.currentTarget, () => on.forgetEnvironment(one.environment))}>
+                {t('settings.link.endPairing.label')}
               </button>
             </li>
           ))}

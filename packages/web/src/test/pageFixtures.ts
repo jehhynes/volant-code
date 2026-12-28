@@ -82,11 +82,11 @@ export const sendAnswer = (id: string, patch: Partial<MessageView> = {}): { mess
 export const reply = (id: string, ord: number, patch: Partial<ReplyView> = {}): ReplyView => ({ type: 'reply', id, sessionId: 's', at: 1_000 + ord, ord, provisional: false, kind: 'reply', answers: null, opening: `reply ${id}`, withdrawn: false, unread: false, primaryResponse: null, ...patch });
 /** A turn's chapter as the server sends it (`turnChapters`): its marker's, with `count` calls over a minute from `from`; an update with none is plain. */
 const chapterOf = (id: string, marker: ChapterView['marker'], count: number, from: number): ChapterView => ({ id, marker, count, from, to: from + 60_000, ...(count === 0 ? { plain: true as const } : {}) });
-/** A turn's Start chapter: its calls before its first update or stage report. */
+/** A turn's Start chapter: its calls before its first update or state report. */
 export const startChapter = (turnId: string, count: number, from = 1_000): ChapterView => chapterOf(`chapter:${turnId}:start`, { kind: 'start' }, count, from);
 /** An update's chapter: the reply `replyId` and the calls after it. */
 export const updateChapter = (replyId: string, count: number, from = 1_000): ChapterView => chapterOf(`chapter:${replyId}`, { kind: 'update', replyId }, count, from);
-/** A stage report's chapter: its headline and the calls after it. */
+/** A state report's chapter: its headline and the calls after it. */
 export const stageChapter = (stateId: string, headline: string, count: number, from = 1_000): ChapterView => chapterOf(`chapter:${stateId}`, { kind: 'stage', stateId, headline }, count, from);
 /** A display turn of the message `messageId` with its chapters, finished unless `patch` says otherwise; its totals follow its chapters. */
 export const turnView = (messageId: string, chapters: ChapterView[], patch: Partial<TurnView> = {}): TurnView => ({
@@ -174,7 +174,7 @@ export const cardHandlers = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), 
 export const artifact = (path: string, type: ArtifactView['type'], ext: string): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext, type, updatedAt: 1_500 });
 /** History's filter chips, as the server lists them (packages/server/src/read-model/history.ts CATEGORIES). */
 const HISTORY_CATEGORIES = [
-  { key: 'state', label: 'Progress updates', icon: 'pulse' },
+  { key: 'state', label: 'States', icon: 'pulse' },
   { key: 'you', label: 'You', icon: 'account' },
   { key: 'session', label: 'Sessions', icon: 'terminal' },
   { key: 'report', label: 'Reports', icon: 'comment' },

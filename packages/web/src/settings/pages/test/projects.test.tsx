@@ -135,7 +135,7 @@ describe("Settings › a project's General page", () => {
     // Rename… on the unsaved project asks once, saying it saves first, then saves and renames.
     press('Rename…');
     await vi.advanceTimersByTimeAsync(0);
-    expect(document.querySelector('.settings-ask .dialog-detail')?.textContent).toContain('Your other changes are saved first.');
+    expect(document.querySelector('.settings-ask .dialog-detail')?.textContent).toContain('Your other changes will be saved first.');
 
     const key = document.querySelector<HTMLInputElement>('[data-action="rename-project-key"]')!;
 
@@ -315,8 +315,8 @@ describe("Settings › a project's General page", () => {
 
     await shown!.open('environment');
     await vi.advanceTimersByTimeAsync(0);
-    expect(help('settings-environment-id')).toBe(`The ID this environment's server gave itself, which a project's managing environment names. This Volant Code folder was copied from environment ${OTHER.id} on another computer, so it has its own ID.`);
-    expect([value('settings-environment-address'), help('settings-environment-address')]).toEqual(['None', 'Where other environments and devices reach this one: none while Tailscale is off or has not answered.']);
+    expect(help('settings-environment-id')).toBe(`This environment's ID, which a project's managing environment names. This Volant Code folder was copied from environment ${OTHER.id} on another computer, so it has its own ID.`);
+    expect([value('settings-environment-address'), help('settings-environment-address')]).toEqual(['None', 'Where other environments and devices reach this environment: none while Tailscale is off or has not answered.']);
   });
 
   it("shows no source of a joined project as off, since only the managing environment's turn on and off", async () => {
@@ -757,7 +757,7 @@ describe("Settings › a project's General page", () => {
       key().dispatchEvent(new Event('input', { bubbles: true }));
     };
 
-    expect(dialog()?.textContent).toContain('Environments that share this key stop sharing it. Its tickets and settings take the new key on this environment only.');
+    expect(dialog()?.textContent).toContain('Environments that share this key will stop sharing the project. Its tickets and settings will take the new key on this environment only.');
     expect(document.querySelector<HTMLButtonElement>('[data-action="rename-project-confirm"]')!.disabled).toBe(true);
     links['settings-project-rename'] = { status: 409, body: { errors: ['A pairing another machine made with this one names acme-storefront, so its key cannot change.'] } };
     typeKey('acme-shop');
@@ -782,7 +782,7 @@ describe("Settings › a project's General page", () => {
 
     const confirm = () => document.querySelector<HTMLButtonElement>('[data-action="remove-project-confirm"]');
 
-    expect(document.querySelector('[role="alertdialog"]')?.textContent).toBe('Remove project Contoso?Removes it from settings.json on this environment; its done work stays stored.CancelRemove');
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toBe('Remove project Contoso?The project will be removed from settings.json on this environment. Its done work will stay stored.CancelRemove');
     links['settings-project-remove'] = { status: 409, body: { errors: ['A work item of this project is not done. Mark it done or delete it first.'] } };
     confirm()!.click();
     await vi.advanceTimersByTimeAsync(0);
@@ -875,7 +875,7 @@ describe("Settings › a project's General page", () => {
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     press('Remove project…');
     await vi.advanceTimersByTimeAsync(0);
-    expect(document.querySelector('.settings-ask .dialog-detail')?.textContent).toContain('Your other changes are saved first.');
+    expect(document.querySelector('.settings-ask .dialog-detail')?.textContent).toContain('Your other changes will be saved first.');
 
     let release: (answer: Answer) => void = () => {};
 

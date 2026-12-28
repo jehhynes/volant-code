@@ -622,9 +622,9 @@
     "playbooks": {
       "bad name": {"loose": ["Namespace and name must be lowercase letters, digits and hyphens."], "message": null, "fields": []},
       "dev:a": {"loose": [], "message": null, "fields": [["template", ["Unknown template variable: ticket.nope."]]]},
-      "dev:b": {"loose": [], "message": null, "fields": [["description", ["Fill this in."]]]},
-      "dev:c": {"loose": ["A playbook must be an object."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
-      "dev:d": {"loose": ["Unknown keys: extra."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
+      "dev:b": {"loose": [], "message": null, "fields": [["description", ["Enter a value."]]]},
+      "dev:c": {"loose": ["A playbook must be an object."], "message": "Fix or delete this entry in settings.json.", "fields": []},
+      "dev:d": {"loose": ["Unknown keys: extra."], "message": "Fix or delete this entry in settings.json.", "fields": []},
       "dev:e": {"loose": [], "message": null, "fields": [["template", ["Unknown template variable: ticket.title."]]]},
       "namespace:bad name": [["bad name", ["Namespace and name must be lowercase letters, digits and hyphens."]]],
       "namespace:dev": [
@@ -787,7 +787,7 @@
       {"message": "playbooks.dev:w: Unknown keys: extra.", "playbook": "dev:w"}
     ],
     "playbooks": {
-      "dev:a": {"loose": [], "message": null, "fields": [["description", ["Fill this in."]]]},
+      "dev:a": {"loose": [], "message": null, "fields": [["description", ["Enter a value."]]]},
       "dev:b": {"loose": [], "message": null, "fields": [["template", ["The prompt template is empty."]]]},
       "dev:c": {"loose": [], "message": null, "fields": [["kind", ["Use task or triage."]]]},
       "dev:d": {"loose": ["rates applies only to a triage playbook."], "message": null, "fields": []},
@@ -795,7 +795,7 @@
       "dev:g": {"loose": ["approvalSends applies only to a playbook whose reports include review."], "message": null, "fields": []},
       "dev:h": {"loose": [], "message": null, "fields": [["returnOf", ["List other playbook names, not dev:h."]]]},
       "dev:i": {"loose": [], "message": null, "fields": [["focus", ["Use one of ticket, pr."]]]},
-      "dev:j": {"loose": ["model must be a string."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
+      "dev:j": {"loose": ["model must be a string."], "message": "Fix or delete this entry in settings.json.", "fields": []},
       "dev:k": {"loose": ["A Codex playbook's permissionMode must be one of acceptEdits, auto, bypassPermissions."], "message": null, "fields": []},
       "dev:l": {
         "loose": [],
@@ -804,18 +804,18 @@
       },
       "dev:m": {
         "loose": ["rates must be true or false.", "Unknown template variable: ticket.title."],
-        "message": "Fix this entry in settings.json in an editor, or delete it.",
+        "message": "Fix or delete this entry in settings.json.",
         "fields": []
       },
-      "dev:n": {"loose": ["autoStart must be true or false."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
+      "dev:n": {"loose": ["autoStart must be true or false."], "message": "Fix or delete this entry in settings.json.", "fields": []},
       "dev:o": {"loose": ["reports applies only to a task playbook."], "message": null, "fields": []},
       "dev:p": {"loose": [], "message": null, "fields": [["description", ["Use one line."]]]},
-      "dev:q": {"loose": ["returnOf must be a list of strings."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
+      "dev:q": {"loose": ["returnOf must be a list of strings."], "message": "Fix or delete this entry in settings.json.", "fields": []},
       "dev:r": {"loose": [], "message": null, "fields": [["template", ["Unknown template variable: nope."]]]},
       "dev:t": {"loose": ["focus must be one of ticket, pr."], "message": null, "fields": []},
       "dev:u": {"loose": ["returnOf applies only to a task playbook."], "message": null, "fields": []},
       "dev:v": {"loose": [], "message": null, "fields": [["harness", ["Use one of claude, codex."]]]},
-      "dev:w": {"loose": ["Unknown keys: extra."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
+      "dev:w": {"loose": ["Unknown keys: extra."], "message": "Fix or delete this entry in settings.json.", "fields": []},
       "namespace:dev": [
         ["dev:a", ["description is required."]],
         ["dev:b", ["The prompt template is empty."]],

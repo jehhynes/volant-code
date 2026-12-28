@@ -316,7 +316,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
         ? <span>{m.gap ? t('log.pausedSkipped.status') : t('log.pausedNewLines.status', { count: m.waiting })}</span>
         : <span>{t('log.paused.status')}</span>;
   const empty = !m.loaded ? t('common.loading.status') : m.missing ? t('log.noFile.empty') : m.drawn.length === 0 ? m.limited ? t('log.tailOnly.empty') : t('log.noLines.empty') : null;
-  const matches = empty !== null ? empty : !selecting ? t('log.loaded.status', { count: m.drawn.length }) : shown.length === 0 ? t('log.noMatch.empty') : t('log.matches.status', { shown: shown.length, total: m.drawn.length });
+  const matches = empty !== null ? empty : !selecting ? t('log.loaded.status', { count: m.drawn.length }) : shown.length === 0 ? t('log.noMatch.empty') : t('log.linesShown.status', { shown: shown.length, total: m.drawn.length });
   const further = selecting && canLoadEarlier ? ` · ${t('log.searchFurther.note')}` : '';
   // From the latest set, so clicks between renders all count.
   const toggle = (level: Level): void => setLevels((now) => {
@@ -365,7 +365,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
     : following
       ? <span>{time === null ? t('log.live.status') : t('log.phone.liveLastLine.status', { time })}</span>
       : <span>{m.waiting === 0 ? t('log.phone.paused.status') : m.gap ? t('log.phone.pausedSkipped.status') : t('log.phone.pausedNewLines.status', { count: m.waiting })}</span>;
-  const phoneMatches = empty !== null ? empty : !selecting ? t('log.loaded.status', { count: m.drawn.length }) : shown.length === 0 ? t('log.phone.noMatch.empty') : t('log.phone.matches.status', { shown: shown.length, total: m.drawn.length });
+  const phoneMatches = empty !== null ? empty : !selecting ? t('log.loaded.status', { count: m.drawn.length }) : shown.length === 0 ? t('log.phone.noMatch.empty') : t('log.phone.linesShown.status', { shown: shown.length, total: m.drawn.length });
   const resume = m.waiting > 0 ? t('log.jumpToLatest.label') : t('log.resume.label');
   const pause = following
     ? <button type="button" class="icon server-log-pause" data-tip={t('log.pause.label')} aria-label={t('log.pause.label')} onClick={() => setPaused(true)}><span class="codicon codicon-debug-pause" aria-hidden="true"></span></button>

@@ -592,7 +592,7 @@ export function parseSettings(text: string, harnesses: HarnessDeclarations): Set
   }
 
   if (!isObject(root)) {
-    return { errors: [{ path: '', message: 'settings.json must contain an object.', scope: 'file' }] };
+    return { errors: [{ path: '', message: 'settings.json must contain a JSON object.', scope: 'file' }] };
   }
 
   const read = new Reader();

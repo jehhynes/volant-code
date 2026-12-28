@@ -75,15 +75,15 @@
         "label": "Claude Code path",
         "type": "text",
         "default": "",
-        "hint": "Found by detection",
-        "help": "Its full path, when Volant Code should not look for it itself.",
+        "hint": "Detected automatically",
+        "help": "The program's full path, when Volant Code should not look for it itself.",
         "advanced": true
       },
       {
         "key": "codeMode",
         "label": "Code Mode",
         "type": "boolean",
-        "help": "New Claude sessions use Claude Code’s Code Mode, with your subscription sign-in rather than your Claude settings’ gateway. Sessions already started keep their mode.",
+        "help": "New Claude sessions use Claude Code's Code Mode, with your subscription sign-in rather than your Claude settings' gateway. Sessions already started keep their mode.",
         "default": false,
         "advanced": true
       }
@@ -113,8 +113,8 @@
         "label": "Codex path",
         "type": "text",
         "default": "",
-        "hint": "Found by detection",
-        "help": "Its full path, when Volant Code should not look for it itself.",
+        "hint": "Detected automatically",
+        "help": "The program's full path, when Volant Code should not look for it itself.",
         "advanced": true
       },
       {
@@ -161,7 +161,7 @@
         "key": "permissionMode",
         "label": "Permission mode",
         "type": "select",
-        "help": "On Windows, commands in Codex’s sandbox cannot read your stored sign-ins: gh needs GH_TOKEN passed through Codex’s shell environment, and git needs OpenSSL with gh as its credential helper. Use bypassPermissions for a skill that needs more.",
+        "help": "On Windows, commands in Codex's sandbox cannot read your stored sign-ins: gh needs GH_TOKEN passed through Codex's shell environment, and git needs OpenSSL with gh as its credential helper. Use bypassPermissions for a skill that needs more.",
         "default": "auto",
         "options": [
           "acceptEdits",

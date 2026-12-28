@@ -91,8 +91,8 @@ describe('Customize', () => {
     const renames = view.sections.flatMap((section) => section.entries).filter((entry) => entry.icon === 'edit');
 
     expect(renames.map((entry) => [entry.text, entry.detail, entry.lines])).toEqual([
-      ['You renamed it', 'Inbox badge', []],
-      ['You cleared its name', null, []],
+      ['You renamed the work item', 'Inbox badge', []],
+      ['You cleared the work item\'s name', null, []],
     ]);
     expect(view.title).toBe('Issue 1');
 
@@ -204,9 +204,9 @@ describe('Customize', () => {
     const entries = view.sections.flatMap((section) => section.entries).filter((entry) => entry.icon === 'pinned' || entry.icon === 'symbol-color');
 
     expect(entries.map((entry) => [entry.text, entry.detail, entry.lines])).toEqual([
-      ['You customized it', 'Name: Release · Icon: rocket · Color: green', []],
-      ['You pinned it', null, []],
-      ['You customized it', 'Icon: none · Letter: R', []],
+      ['You customized the work item', 'Name: Release · Icon: rocket · Color: green', []],
+      ['You pinned the work item', null, []],
+      ['You customized the work item', 'Icon: none · Letter: R', []],
     ]);
   });
 });

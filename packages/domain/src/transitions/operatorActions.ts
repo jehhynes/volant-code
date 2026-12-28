@@ -62,7 +62,7 @@ export function operatorActionLine(fact: OperatorActionFact, now: number): Histo
     case 'moved':
       return { ...you, icon: 'list-ordered', text: english.t('history.youMoved.event') };
     case 'position-reset':
-      return { ...you, icon: 'list-ordered', text: english.t('history.youResetPlace.event') };
+      return { ...you, icon: 'list-ordered', text: english.t('history.youResetPosition.event') };
   }
 }
 

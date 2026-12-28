@@ -288,7 +288,7 @@
           "check": true
         }
       },
-      "settingsError": "settings.json must contain an object.",
+      "settingsError": "settings.json must contain a JSON object.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -296,7 +296,7 @@
     "check": [
       {
         "path": "",
-        "message": "settings.json must contain an object.",
+        "message": "settings.json must contain a JSON object.",
         "scope": "file"
       }
     ],
@@ -4798,7 +4798,7 @@
         },
         {
           "name": "dev:c",
-          "error": "A playbook must be an object."
+          "error": "A playbook entry must be a JSON object."
         },
         {
           "name": "dev:d",
@@ -4819,7 +4819,7 @@
       },
       {
         "path": "playbooks.dev:c",
-        "message": "playbooks.dev:c: A playbook must be an object.",
+        "message": "playbooks.dev:c: A playbook entry must be a JSON object.",
         "scope": "playbook"
       },
       {

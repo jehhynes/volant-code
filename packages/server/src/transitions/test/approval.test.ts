@@ -37,7 +37,7 @@ describe('the approval transitions, from their records alone', () => {
       changes: { workItem: { id: 3, patch: { status: 'queued', queuedAt: 1000, error: null, statusAt: 1000, readyAt: null } }, message: null },
       fact: { type: 'approved' },
     });
-    expect(approvalLine({ type: 'approved' })).toEqual({ category: 'you', icon: 'check', text: 'You approved it', tone: 'accent' });
+    expect(approvalLine({ type: 'approved' })).toEqual({ category: 'you', icon: 'check', text: 'You approved the session\'s work', tone: 'accent' });
     expect(approve({ ...records, item: null, approval: null }, { type: 'approve', workItemId: 9 }, 1000)).toEqual({ refused: 'Unknown work item 9.' });
     expect(approve({ ...records, item: { ...item, status: 'done' } }, event, 1000)).toEqual({ refused: 'The work item is done.' });
     expect(approve({ ...records, item: { ...item, status: 'running' }, approval: { ...approval, state: 'pending' } }, event, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });

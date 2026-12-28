@@ -339,7 +339,7 @@ function InstalledCard({ state, one, on }: { state: EditorState; one: PluginInfo
           )}
           {off ? <span class="plugin-card-off">{t('common.off.label')}</span> : null}
           {state.local ? (
-            <label class="settings-switch settings-harness-switch" data-tip={one.included === true ? (off ? t('settings.plugin.turnOnHere.tip', { name: one.name }) : t('settings.plugin.turnOffHere.tip', { name: one.name })) : off ? t('settings.plugin.loadOnSave.tip', { name: one.name }) : t('settings.plugin.stopOnSave.tip', { name: one.name })}>
+            <label class="settings-switch settings-harness-switch" data-tip={one.included === true ? (off ? t('settings.plugin.turnOnHere.tip', { name: one.name }) : t('settings.plugin.turnOffHere.tip', { name: one.name })) : off ? t('settings.plugin.isOff.tip', { name: one.name }) : t('settings.plugin.isOn.tip', { name: one.name })}>
               <input type="checkbox" role="switch" checked={!off} aria-label={t('settings.plugin.on.label', { name: one.name })} onChange={(event) => on.pluginOn(one.id, (event.currentTarget as HTMLInputElement).checked)} />
               <span class="settings-switch-track" aria-hidden="true"></span>
             </label>
@@ -378,7 +378,7 @@ function BrowseCard({ state, listing, on }: { state: EditorState; listing: Listi
         <LinkIcon href={listing.repository} icon="github" label={t('settings.plugin.repository.label')} />
         {listing.latest === null ? null : <LinkIcon href={`${listing.repository}/releases/tag/${encodeURIComponent(listing.latest.tag)}`} icon="link-external" label={t('settings.release.tag.label', { tag: listing.latest.tag })} />}
         {listing.added ? (
-          <button type="button" class="icon plugin-card-link" aria-label={t('settings.browse.remove.label')} data-tip={t('settings.browse.removeListed.tip')} data-command="remove-repository" onClick={(event) => showWorking(event.currentTarget, () => on.button({ command: 'remove-repository', label: t('settings.browse.remove.label'), argument: listing.repo }))}>
+          <button type="button" class="icon plugin-card-link" aria-label={t('settings.browse.remove.label')} data-tip={t('settings.browse.remove.tip')} data-command="remove-repository" onClick={(event) => showWorking(event.currentTarget, () => on.button({ command: 'remove-repository', label: t('settings.browse.remove.label'), argument: listing.repo }))}>
             <span class="codicon codicon-close" aria-hidden="true"></span>
           </button>
         ) : null}
@@ -824,6 +824,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
   const found = dialog.found;
   const { plugin } = found;
   const fields = plugin.fields.map((field) => field.label);
+  const confirm = dialog.mode === 'pin' ? t('settings.release.setPin.label') : t('settings.release.installAndTurnOn.label');
   const declares = [...plugin.adds, ...(fields.length === 0 ? [] : [t('settings.release.settings.label', { fields: fields.join(', ') })])];
 
   return (
@@ -841,7 +842,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
             {t('common.back.label')}
           </button>
           <button type="button" class="dialog-button primary" data-action="plugin-install-confirm" disabled={dialog.busy} onClick={(event) => showWorking(event.currentTarget, () => on({ kind: 'install' }))}>
-            {dialog.mode === 'pin' ? t('settings.release.setPin.label') : t('settings.release.installAndTurnOn.label')}
+            {confirm}
           </button>
         </>
       }
@@ -877,7 +878,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
       <ReleaseListing found={found} />
       {plugin.problem === null ? null : <p class="settings-note">{plugin.problem}</p>}
       <p class="dialog-detail">
-        {[t('settings.release.access.note'), found.listed ? t('settings.release.scansMiss.note') : t('settings.release.trust.note'), ...(dialog.saves ? [t('settings.release.savesFirst.note')] : [])].join(' ')}
+        {[t('settings.release.access.note'), found.listed ? t('settings.release.scansMiss.note') : t('settings.release.trust.note'), ...(dialog.saves ? [t('settings.release.savesFirst.note', { button: confirm })] : [])].join(' ')}
       </p>
       {found.environments.length === 0 ? null : (
         <label class="dialog-check">

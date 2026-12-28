@@ -5,7 +5,7 @@ const KEY = 'log.unreadable.error';
 
 describe('createTexts', () => {
   it('answers the English of a key, and refuses a wrong key or values in the types', () => {
-    expect(english.t(KEY)).toBe('The server log could not be read.');
+    expect(english.t(KEY)).toBe('Could not read the log.');
     // @ts-expect-error a key no file holds
     english.t('log.unreedable.error');
     // @ts-expect-error values for a message that takes none
@@ -14,7 +14,7 @@ describe('createTexts', () => {
 
   it("answers another language's text, and the English of a key it lacks", () => {
     expect(createTexts('de', { [KEY]: 'Nicht lesbar.' }, 'de').t(KEY)).toBe('Nicht lesbar.');
-    expect(createTexts('de', {}, 'de').t(KEY)).toBe('The server log could not be read.');
+    expect(createTexts('de', {}, 'de').t(KEY)).toBe('Could not read the log.');
   });
 
   it("picks the language's plural form, and writes numbers as the locale does and other values as they are", () => {
@@ -33,6 +33,6 @@ describe('createTexts', () => {
 
   it('has no text for a key of another build', () => {
     expect(english.read('log.newer.error')).toBeNull();
-    expect(english.read(KEY)).toBe('The server log could not be read.');
+    expect(english.read(KEY)).toBe('Could not read the log.');
   });
 });

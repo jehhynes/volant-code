@@ -340,7 +340,7 @@ function settingsWriter({ configDir, harnesses, plugins, enabled, recorded }: Pi
     const file = readSettingsFile(configDir);
 
     if (file.error !== null) return file.error;
-    if (!isPlainObject(file.value)) return 'settings.json must contain an object.';
+    if (!isPlainObject(file.value)) return 'settings.json must contain a JSON object.';
 
     const next = change(file.value);
 

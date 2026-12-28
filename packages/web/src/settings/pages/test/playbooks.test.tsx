@@ -142,7 +142,7 @@ describe('Settings playbooks', () => {
     entry('broken').click();
     await settle();
     expect(texts('.settings-page-inner > .settings-error')).toEqual(['Unknown keys: color.']);
-    expect(host.querySelector('.settings-page .settings-message')?.textContent).toBe('Fix this entry in settings.json in an editor, or delete it.');
+    expect(host.querySelector('.settings-page .settings-message')?.textContent).toBe('Fix or delete this entry in settings.json.');
   });
 
   it("shows a Codex playbook's sessions setting as auto when settings.json sets no Codex mode, and keeps a playbook's own mode", async () => {
@@ -236,7 +236,7 @@ describe('Settings playbooks', () => {
     await settle();
 
     expect(control<HTMLInputElement>('approveInNewSession').checked).toBe(false);
-    expect(host.querySelector('[data-path="approveInNewSession"] .settings-help')?.textContent).toBe('Approve runs the review’s prompt in a new session, which has no memory of the one that reported it. When off, Approve sends the prompt to that session as your next message. Needs Review.');
+    expect(host.querySelector('[data-path="approveInNewSession"] .settings-help')?.textContent).toBe('"Approve" runs the review\'s prompt in a new session, which has no memory of the session that reported the review. When off, "Approve" sends the prompt to that session as your next message. Needs "Review".');
     host.querySelector<HTMLInputElement>('#settings-field-approveInNewSession')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:build']).toEqual({ ...file.playbooks['dev:build'], approveInNewSession: true });
@@ -538,7 +538,7 @@ describe('Settings playbooks', () => {
     press('Remove playbook…');
     await settle();
     expect(host.querySelector('.settings-ask .dialog-title')?.textContent).toBe('Remove playbook dev:build?');
-    expect(host.querySelector('.settings-ask .dialog-detail')?.textContent).toBe('2 open work items use it. Save removes it from settings.json.');
+    expect(host.querySelector('.settings-ask .dialog-detail')?.textContent).toBe('2 open work items use this playbook. The playbook will be removed from settings.json when you save.');
     press('Cancel');
     await settle();
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev:build');

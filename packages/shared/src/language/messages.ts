@@ -63,7 +63,7 @@ export interface Messages {
   'history.changedPlaybook.event': { playbook: string | number };
   'history.changedToHarnessMode.event': null;
   'history.changedToPlaybookModel.event': null;
-  'history.checkingTicketLeft.event': null;
+  'history.checkingAssignment.event': null;
   'history.childSession.label': { parent: string | number; session: string | number };
   'history.childStarted.event': { child: string | number; harness: string | number; session: string | number };
   'history.childStartedOnModel.event': { child: string | number; harness: string | number; model: string | number; session: string | number };
@@ -116,8 +116,8 @@ export interface Messages {
   'history.limitContinueFailed.event': { session: string | number };
   'history.limitContinued.event': { session: string | number };
   'history.limitContinues.event': { continues: string | number; reset: string | number };
-  'history.limitLeftToYou.event': { session: string | number };
   'history.limitNoReset.event': null;
+  'history.limitNotContinued.event': { session: string | number };
   'history.limitResets.event': { time: string | number };
   'history.linkAdded.event': { link: string | number };
   'history.linkRenamed.event': { from: string | number; to: string | number };
@@ -167,7 +167,6 @@ export interface Messages {
   'history.poolTriageStarted.event': null;
   'history.processHeld.event': null;
   'history.processReleased.event': null;
-  'history.progressUpdates.label': null;
   'history.prompt.label': null;
   'history.promptWritten.event': null;
   'history.readFirst.label': null;
@@ -232,10 +231,11 @@ export interface Messages {
   'history.snoozedUntil.status': { time: string | number };
   'history.source.label': null;
   'history.speed.label': null;
-  'history.stageReport.label': null;
-  'history.stageReport.status': null;
   'history.stateAge.status': { age: string | number };
   'history.stateChanges.label': { count: number; from: string | number; to: string | number };
+  'history.stateReport.label': null;
+  'history.stateReport.status': null;
+  'history.states.label': null;
   'history.statusChanged.event': { from: string | number; to: string | number };
   'history.structuredSwitchFailed.event': { session: string | number };
   'history.switchedEffort.event': { effort: string | number };
@@ -251,10 +251,10 @@ export interface Messages {
   'history.timeline.label': null;
   'history.titleChanged.event': { from: string | number; to: string | number };
   'history.titleFrom.label': null;
+  'history.titleFromCreator.event': null;
   'history.titleFromHarness.event': null;
   'history.titleFromHarnessName.event': null;
   'history.titleFromMessage.event': null;
-  'history.titleFromParent.event': null;
   'history.titleFromSession.event': null;
   'history.triage.label': null;
   'history.triageCanceled.event': null;
@@ -318,7 +318,7 @@ export interface Messages {
   'history.youRanSchedule.event': null;
   'history.youRenamed.event': null;
   'history.youReopened.event': null;
-  'history.youResetPlace.event': null;
+  'history.youResetPosition.event': null;
   'history.youRetriaged.event': null;
   'history.youRetried.event': null;
   'history.youSnoozedIndefinitely.event': null;
@@ -348,13 +348,13 @@ export interface Messages {
   'log.levels.label': null;
   'log.levels.menuHead': null;
   'log.levels.warn.label': null;
+  'log.linesShown.status': { shown: string | number; total: string | number };
   'log.live.status': null;
   'log.liveChecked.status': { seconds: string | number };
   'log.liveLastLine.status': { time: string | number };
   'log.liveLastLineChecked.status': { seconds: string | number; time: string | number };
   'log.loadEarlier.label': null;
   'log.loaded.status': { count: number };
-  'log.matches.status': { shown: string | number; total: string | number };
   'log.newestOnly.note': { lines: string | number };
   'log.noFile.empty': null;
   'log.noLines.empty': null;
@@ -366,8 +366,8 @@ export interface Messages {
   'log.paused.status': null;
   'log.pausedNewLines.status': { count: number };
   'log.pausedSkipped.status': null;
+  'log.phone.linesShown.status': { shown: string | number; total: string | number };
   'log.phone.liveLastLine.status': { time: string | number };
-  'log.phone.matches.status': { shown: string | number; total: string | number };
   'log.phone.noMatch.empty': null;
   'log.phone.paused.status': null;
   'log.phone.pausedNewLines.status': { count: number };
@@ -436,7 +436,6 @@ export interface Messages {
   'settings.backgroundImage.shown.label': { scheme: string | number };
   'settings.browse.remove.label': null;
   'settings.browse.remove.tip': null;
-  'settings.browse.removeListed.tip': null;
   'settings.browse.tab.label': null;
   'settings.browser.outsideHost.note': null;
   'settings.browser.page.help': null;
@@ -539,7 +538,6 @@ export interface Messages {
   'settings.file.label': null;
   'settings.fileNotAnObject.error': null;
   'settings.fileUnreadable.status': null;
-  'settings.fillIn.error': null;
   'settings.fixByHand.note': null;
   'settings.fixInFile.error': { path: string | number; problem: string | number };
   'settings.fromModels.note': null;
@@ -627,9 +625,9 @@ export interface Messages {
   'settings.keepEditing.label': null;
   'settings.link.code.placeholder': null;
   'settings.link.codeFrom.tip': { machine: string | number };
+  'settings.link.endPairing.label': null;
+  'settings.link.endPairing.tip': null;
   'settings.link.expired.status': null;
-  'settings.link.forget.label': null;
-  'settings.link.forget.tip': null;
   'settings.link.giveCode.note': null;
   'settings.link.messages.label': { machine: string | number };
   'settings.link.messages.tip': { machine: string | number };
@@ -641,7 +639,6 @@ export interface Messages {
   'settings.link.times.status': { paired: string | number; used: string | number };
   'settings.link.work.label': { machine: string | number };
   'settings.link.work.tip': { machine: string | number };
-  'settings.linkCodeNotGiven.error': null;
   'settings.machine.help': null;
   'settings.makeManager.autoStartOff.note': { name: string | number; project: string | number };
   'settings.makeManager.label': null;
@@ -713,7 +710,7 @@ export interface Messages {
   'settings.pairing.newCode.label': null;
   'settings.pairing.newCode.tip': null;
   'settings.pairing.qr.label': null;
-  'settings.pairingCodeNotGiven.error': null;
+  'settings.pairingCodeNotCreated.error': null;
   'settings.playbook.about.label': null;
   'settings.playbook.allIn.label': { namespace: string | number };
   'settings.playbook.approveInNewSession.help': null;
@@ -793,7 +790,8 @@ export interface Messages {
   'settings.plugin.installHere.label': null;
   'settings.plugin.installed.status': null;
   'settings.plugin.installedTag.status': { tag: string | number };
-  'settings.plugin.loadOnSave.tip': { name: string | number };
+  'settings.plugin.isOff.tip': { name: string | number };
+  'settings.plugin.isOn.tip': { name: string | number };
   'settings.plugin.loadsOnSave.status': null;
   'settings.plugin.moreActions.label': { name: string | number };
   'settings.plugin.noLongerListed.status': null;
@@ -813,7 +811,6 @@ export interface Messages {
   'settings.plugin.setPin.label': null;
   'settings.plugin.setPin.tip': null;
   'settings.plugin.setupGuide.label': null;
-  'settings.plugin.stopOnSave.tip': { name: string | number };
   'settings.plugin.turnOffHere.tip': { name: string | number };
   'settings.plugin.turnOnHere.tip': { name: string | number };
   'settings.plugin.unavailable.status': { why: string | number };
@@ -831,9 +828,9 @@ export interface Messages {
   'settings.pluginIndex.none.empty': null;
   'settings.pluginIndex.reading.status': null;
   'settings.pluginIndexNotRead.error': null;
+  'settings.pluginNotAdded.error': null;
   'settings.pluginNotLinked.error': null;
   'settings.pluginNotSwitched.error': null;
-  'settings.pluginNowhereToAdd.error': null;
   'settings.pluginRepositoryNotAdded.error': null;
   'settings.pluginRepositoryNotRemoved.error': null;
   'settings.pluginStillNamed.error': { plugin: string | number };
@@ -922,7 +919,7 @@ export interface Messages {
   'settings.release.runsFolder.status': null;
   'settings.release.runsOnceInstalled.help': null;
   'settings.release.runsRelease.status': null;
-  'settings.release.savesFirst.note': null;
+  'settings.release.savesFirst.note': { button: string | number };
   'settings.release.scan.label': null;
   'settings.release.scansMiss.note': null;
   'settings.release.setPin.label': null;
@@ -936,13 +933,13 @@ export interface Messages {
   'settings.release.virusTotal.label': null;
   'settings.releaseNotRead.error': null;
   'settings.remoteAccess.label': null;
+  'settings.removePlaybook.note': null;
   'settings.removePlaybook.question': { name: string | number };
   'settings.removePlugin.folder.note': null;
   'settings.removePlugin.question': { name: string | number };
   'settings.removePlugin.release.note': null;
   'settings.removeProject.note': null;
   'settings.removeProject.question': { name: string | number };
-  'settings.removedOnSave.note': null;
   'settings.renameKey.label': { key: string | number };
   'settings.renameKey.newKey.label': null;
   'settings.renameKey.note': null;
@@ -970,6 +967,7 @@ export interface Messages {
   'settings.repos.removeNamed.label': { name: string | number };
   'settings.repos.removeNumbered.label': { number: string | number };
   'settings.required.label': null;
+  'settings.requiredValue.error': { value: string | number };
   'settings.save.tip': null;
   'settings.saveChanges.note': null;
   'settings.saveChanges.question': null;
@@ -1019,7 +1017,6 @@ export interface Messages {
   'settings.sessions.nodePath.label': null;
   'settings.sessions.page.help': null;
   'settings.sessions.page.label': null;
-  'settings.setTo.error': { value: string | number };
   'settings.setUpTailscale.label': null;
   'settings.setUpTailscale.tip': null;
   'settings.signOut.autoPairing.note': { via: string | number };
@@ -1116,6 +1113,7 @@ export interface Messages {
   'settings.updates.check.label': null;
   'settings.updates.label': null;
   'settings.useValue.error': { value: string | number };
+  'settings.valueMissing.error': null;
   'settings.version.available.status': { latest: string | number; version: string | number };
   'settings.version.checkNow.label': null;
   'settings.version.fromSource.help': null;

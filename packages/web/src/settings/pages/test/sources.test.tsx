@@ -216,7 +216,7 @@ describe('Settings sources', () => {
     [...host.querySelectorAll<HTMLButtonElement>('.settings-bar button')].find((one) => one.textContent === 'Save')!.click();
     await settle();
     expect(posts.some((one) => one.name === 'page-settings-save')).toBe(false);
-    expect(host.querySelector('[data-path="sources.zoho.orgId"] .settings-field-error')?.textContent).toBe('Set it to the Desk organization ID, as a string.');
+    expect(host.querySelector('[data-path="sources.zoho.orgId"] .settings-field-error')?.textContent).toBe('Must be the Desk organization ID, as a string.');
     expect(entry('Zoho Desk').querySelector('.settings-errors')).not.toBeNull();
     expect(entry('Zoho Desk').querySelector('.settings-nav-note')?.textContent).toBe('Off');
     expect(host.querySelector('.settings-page > .settings-error')).toBeNull();

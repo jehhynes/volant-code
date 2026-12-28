@@ -67,7 +67,7 @@ export interface HistoryActions {
 
 /** Each filter's name, by its category's ID. */
 const CATEGORY_LABELS: Readonly<Record<string, PlainKey>> = {
-  state: 'history.progressUpdates.label',
+  state: 'history.states.label',
   you: 'history.you.label',
   session: 'history.sessions.label',
   report: 'history.reports.label',
@@ -399,7 +399,7 @@ function Entry({ entry, pinned, local }: { entry: HistoryEntry; pinned: boolean;
     .join(' ');
   const details = [entry.refused, entry.detail].filter((text): text is string => text !== null && text !== '');
   // The pinned state's stage entry keeps its attribution and details, named as the report it was: its headline shows in the pinned state.
-  const text = pinned ? t('history.stageReport.label') : entry.text;
+  const text = pinned ? t('history.stateReport.label') : entry.text;
 
   return (
     <li class={classes} data-entry={entry.key}>
@@ -413,7 +413,7 @@ function Entry({ entry, pinned, local }: { entry: HistoryEntry; pinned: boolean;
       <div class="hist-entry-body">
         <div class="hist-text">
           <span class="hist-words">{text}</span>
-          {entry.stage && !pinned ? <span class="hist-tag">{t('history.stageReport.status')}</span> : null}
+          {entry.stage && !pinned ? <span class="hist-tag">{t('history.stateReport.status')}</span> : null}
           {entry.shortId === null || text.includes(entry.shortId) ? null : (
             <span class="hist-sid">
               {entry.shortId}

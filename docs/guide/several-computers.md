@@ -18,7 +18,7 @@ You need to be at both computers.
 1. On `desktop`, in Settings › This environment › Devices, choose **Pair an environment…**. It shows an address and a code, which works for a few minutes.
 2. On `laptop`, open the same panel, type that address and code, and select **Pair**.
 
-That pairs them in both directions. **Forget** ends it, on both.
+That pairs them in both directions. **End pairing** ends the pairing on both computers.
 
 Two switches let sessions on one computer send messages to sessions on the other, or start work there. Leave them off unless you want that.
 

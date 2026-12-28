@@ -172,7 +172,7 @@ describe('attachment uploads', () => {
     try {
       files.add('1', pageKey('page-1'), 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
       await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
-      expect(refused).toHaveBeenCalledWith('1', 'That did not work. Try again.');
+      expect(refused).toHaveBeenCalledWith('1', 'Could not complete the action. Try again.');
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('/v1/conversation/upload answered in another form'));
       expect(files.of('1')).toEqual([]);
     } finally {

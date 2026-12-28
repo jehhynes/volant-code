@@ -178,7 +178,7 @@ describe('History model', () => {
     legacyPrompt(run.store.work, { prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' }, run.now);
     run.send({ type: 'start', workItemId: 1, guidance: 'Be brief.', choice: { harness: 'codex', model: { id: 'gpt-9' }, effort: 'high' } });
 
-    expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries.at(-1)).toMatchObject({ text: 'You started it, in codex with GPT-9 · high, with guidance', detail: 'Be brief.' });
+    expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries.at(-1)).toMatchObject({ text: 'You started the work item, in codex with GPT-9 · high, with guidance', detail: 'Be brief.' });
   });
 
   it('records Change start… on a queued work item with the choices it changed, and refuses it once a session started', () => {
@@ -192,7 +192,7 @@ describe('History model', () => {
     run.send({ type: 'change-start', workItemId: 1, playbook: null, guidance: 'Be brief.', choice: { effort: 'high' }, mode: null });
 
     expect(run.store.work.workItem(1)).toMatchObject({ status: 'queued', guidance: 'Be brief.', startChoice: { effort: 'high' } });
-    expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries.at(-1)).toMatchObject({ text: 'You changed how it starts: with high, with guidance', detail: 'Be brief.' });
+    expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries.at(-1)).toMatchObject({ text: 'You changed how the work item starts: with high, with guidance', detail: 'Be brief.' });
 
     // Once its session started, nothing changes.
     run.waits = {};
@@ -213,7 +213,7 @@ describe('History model', () => {
     const section = historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!;
 
     expect(section.prompt).toBe('Fix the <badge>\nin the inbox');
-    expect(section.entries.at(-1)).toMatchObject({ text: 'You started it with this prompt', detail: 'Fix the <badge>\nin the inbox' });
+    expect(section.entries.at(-1)).toMatchObject({ text: 'You started the work item with this prompt', detail: 'Fix the <badge>\nin the inbox' });
 
     run.send({ type: 'new-session', repoRoot: 'D:/git/widgets' });
     expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.prompt).toBeNull();
@@ -283,7 +283,7 @@ describe('History model', () => {
     expect(texts(entries)).toEqual([
       'Work item created: Triaging',
       'Triage chose dev:question',
-      'You started it',
+      'You started the work item',
       'Session abc12345 started',
       'Session abc12345 finished its turn',
       'The session continues as 9e8d7c6b',
@@ -303,7 +303,7 @@ describe('History model', () => {
     expect(entries[1]!.lines.some((line) => line.startsWith('Error'))).toBe(false);
     expect(texts(entries)).toEqual([
       'Work item created: Triaging',
-      'Triage chose dev:question; it waits for Start, because nothing is newer than the earlier work item',
+      'Triage chose dev:question; the work item waits for "Start", because no ticket activity is newer than the earlier work item',
     ]);
   });
 
@@ -320,13 +320,13 @@ describe('History model', () => {
     expect(texts(item!.entries)).toEqual([
       'Work item created: Triaging',
       'Triage chose dev:question',
-      'You started it',
+      'You started the work item',
       'Session abc12345 started',
       'researching',
       'Session abc12345 is waiting for you',
       'Session abc12345 is working',
       'Ready for review: Post the answer',
-      'You approved it',
+      'You approved the session\'s work',
     ]);
     expect(item!.entries.map((entry) => entry.category)).toEqual(['ticket', 'triage', 'you', 'session', 'state', 'session', 'session', 'report', 'you']);
     expect(item!.entries[0]!.lines).toEqual(['Triage started']);
@@ -374,9 +374,9 @@ describe('History model', () => {
     const [item, ticket] = historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections;
     const refused = item!.entries.find((entry) => entry.refused !== null)!;
 
-    expect(refused).toMatchObject({ text: 'You approved it', refused: 'The work item is not awaiting approval.', tone: 'error' });
-    expect(texts(ticket!.entries).slice(-2)).toEqual([`You snoozed it until ${timeText(T0 + 139 * MINUTE)}`, 'Snooze ended']);
-    expect(item!.entries.at(-2)).toMatchObject({ text: 'Stopping the session failed', detail: 'claude stop exited 1', tone: 'error', lines: [] });
+    expect(refused).toMatchObject({ text: 'You approved the session\'s work', refused: 'The work item is not awaiting approval.', tone: 'error' });
+    expect(texts(ticket!.entries).slice(-2)).toEqual([`You snoozed the ticket until ${timeText(T0 + 139 * MINUTE)}`, 'Snooze ended']);
+    expect(item!.entries.at(-2)).toMatchObject({ text: 'Could not stop the session', detail: 'claude stop exited 1', tone: 'error', lines: [] });
     expect(item!.entries.at(-1)!.links).toEqual([{ label: 'PR 12', icon: 'link-external', title: 'https://github.com/o/r/pull/12', open: { type: 'openUrl', url: 'https://github.com/o/r/pull/12' } }]);
   });
 
@@ -537,7 +537,7 @@ describe('History model', () => {
         'Playbook: dev:question → dev:other',
         'Error: Bad thing',
         'Warning: Odd',
-        'Stopped being yours while a session was active',
+        'No longer assigned to you, while a session was active',
         'Assigned to you again',
         'Task prompt written',
         'Title from: — → the first message',
@@ -578,7 +578,7 @@ describe('History model', () => {
 
     expect(sections.find((section) => section.key === 'ticket')!.entries[0]).toMatchObject({ text: 'Reported the worktree D:/wt/77', lines: [] });
     expect(sections[0]!.entries[0]).toMatchObject({ text: 'Reported the worktree D:/wt/77', lines: ['Task session starting in D:/wt/77'] });
-    expect(entry(playbook)).toMatchObject({ text: 'Handed the work to dev:review', lines: ['Status: Running → Queued'] });
+    expect(entry(playbook)).toMatchObject({ text: 'Changed the playbook to dev:review', lines: ['Status: Running → Queued'] });
 
     // A worktree the ticket lists already is reported again; an earlier server's move, a replacement, keeps its own line.
     const again = event('report', [{ ...ticket, type: 'worktree-moved', path: 'D:/wt/77' }], { type: 'report', report: { kind: 'worktree', path: 'D:/wt/77', again: true } });
@@ -711,7 +711,7 @@ describe('History model', () => {
 
 describe('outcomeText', () => {
   it("words a done report a log holds as waiting for the second read as a check that the ticket left you, keeping its time, and leaves other details as stored", () => {
-    expect(outcomeText('Waiting to read the ticket again; it was still assigned at 2026-10-13T16:25:13.183Z.')).toBe('Checking that the ticket left you; it was still assigned at 2026-10-13T16:25:13.183Z.');
+    expect(outcomeText('Waiting to read the ticket again; it was still assigned at 2026-10-13T16:25:13.183Z.')).toBe('Checking whether the ticket is still assigned to you; it was still assigned at 2026-10-13T16:25:13.183Z.');
     expect(outcomeText('Stopped by you.')).toBe('Stopped by you.');
   });
 });

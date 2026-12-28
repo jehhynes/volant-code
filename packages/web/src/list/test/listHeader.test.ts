@@ -605,7 +605,7 @@ describe('the list header', () => {
     releases.shift()!();
     await settle();
     expect(root.textContent).not.toContain('Unreadable row');
-    expect(root.querySelector('.search-note')?.textContent).toBe('Volant Code could not search further back: That did not work. Try again.');
+    expect(root.querySelector('.search-note')?.textContent).toBe('Volant Code could not search further back: Could not complete the action. Try again.');
     expect(warn.mock.calls).toEqual([[expect.stringMatching(/^Volant Code: \/v1\/conversation\/page-search answered in another form: rows: \[0\] /)]]);
     second.close();
   });
@@ -880,7 +880,7 @@ describe('the list header', () => {
     await flush();
     await flush();
     expect(concurrency().value).toBe('5');
-    expect(root.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them to load it.');
+    expect(root.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard your changes to load the updated file.');
     expect(root.querySelector<HTMLButtonElement>('.settings-bar .dialog-button.primary')!.disabled).toBe(true);
 
     page.close();
@@ -1057,7 +1057,7 @@ describe('the list header', () => {
     await review();
     await flush();
     expect(root.querySelectorAll('.held-row')).toHaveLength(0);
-    expect(root.querySelector('.dialog-error')?.textContent).toBe('That did not work. Try again.');
+    expect(root.querySelector('.dialog-error')?.textContent).toBe('Could not complete the action. Try again.');
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Volant Code: \/v1\/conversation\/held-list answered in another form: held: \[0\] item: /));
     page.close();
   });

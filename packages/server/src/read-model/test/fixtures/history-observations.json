@@ -5,7 +5,7 @@
       "title": "Issue 1",
       "url": "https://example.com/acme/app/issues/1",
       "repo": null,
-      "status": "Finished its turn",
+      "status": "Turn finished",
       "tone": "accent",
       "playbook": "dev:fix",
       "facts": [
@@ -29,7 +29,7 @@
           "key": "w1",
           "workItemId": 1,
           "title": "dev:fix",
-          "status": "Finished its turn",
+          "status": "Turn finished",
           "tone": "accent",
           "facts": [
             "Created 9:00 AM",
@@ -79,7 +79,7 @@
               "at": 1791378240000,
               "category": "you",
               "icon": "play",
-              "text": "You started it",
+              "text": "You started the work item",
               "lines": [
                 "Status: Not started → Queued",
                 "Task prompt written",
@@ -317,7 +317,7 @@
               "text": "Session abc12345 ended",
               "lines": [
                 "Background process released",
-                "Status: Running → Finished its turn"
+                "Status: Running → Turn finished"
               ],
               "detail": null,
               "shortId": "abc12345",
@@ -440,7 +440,7 @@
               "at": 1791378780000,
               "category": "you",
               "icon": "play",
-              "text": "You started it",
+              "text": "You started the work item",
               "lines": [
                 "Status: Not started → Queued",
                 "Task prompt written",
@@ -586,7 +586,7 @@
       "title": "Issue 3",
       "url": "https://example.com/acme/app/issues/3",
       "repo": null,
-      "status": "Finished its turn",
+      "status": "Turn finished",
       "tone": "accent",
       "playbook": "dev:fix",
       "facts": [
@@ -610,7 +610,7 @@
           "key": "w3",
           "workItemId": 3,
           "title": "dev:fix",
-          "status": "Finished its turn",
+          "status": "Turn finished",
           "tone": "accent",
           "facts": [
             "Created 9:00 AM",
@@ -660,7 +660,7 @@
               "at": 1791379200000,
               "category": "you",
               "icon": "play",
-              "text": "You started it",
+              "text": "You started the work item",
               "lines": [
                 "Status: Not started → Queued",
                 "Task prompt written",
@@ -713,7 +713,7 @@
               "icon": "debug-pause",
               "text": "Session ccc33333 finished its turn",
               "lines": [
-                "Status: Running → Finished its turn"
+                "Status: Running → Turn finished"
               ],
               "detail": null,
               "shortId": "ccc33333",
@@ -858,7 +858,7 @@
               "at": 1791378360000,
               "category": "you",
               "icon": "pass",
-              "text": "You marked it done",
+              "text": "You marked the work item done",
               "lines": [
                 "Done: marked done"
               ],

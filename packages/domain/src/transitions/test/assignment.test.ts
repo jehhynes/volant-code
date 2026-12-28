@@ -283,12 +283,12 @@ describe('History', () => {
   const key = (ticket: { source: string; sourceKey: string; repoRoot?: string }) => `${ticket.source}/${ticket.sourceKey}${ticket.repoRoot === undefined ? '' : ` in ${ticket.repoRoot}`}`;
 
   it("words a pick with the operator's playbook and guidance, and a pool ticket's new triage", () => {
-    expect(assignmentLine({ type: 'picked', playbook: null, guidance: null, prompt: 'Fix it.' }, 4, key)).toEqual({ category: 'you', icon: 'pin', text: 'You picked it from the pool with this prompt', detail: 'Fix it.', tone: 'accent' });
-    expect(assignmentLine({ type: 'picked', playbook: null, guidance: null }, 4, key)).toEqual({ category: 'you', icon: 'pin', text: 'You picked it from the pool', tone: 'accent' });
+    expect(assignmentLine({ type: 'picked', playbook: null, guidance: null, prompt: 'Fix it.' }, 4, key)).toEqual({ category: 'you', icon: 'pin', text: 'You picked the ticket from the pool with this prompt', detail: 'Fix it.', tone: 'accent' });
+    expect(assignmentLine({ type: 'picked', playbook: null, guidance: null }, 4, key)).toEqual({ category: 'you', icon: 'pin', text: 'You picked the ticket from the pool', tone: 'accent' });
     expect(assignmentLine({ type: 'picked', playbook: 'support:defect', guidance: 'Read the last note first.' }, 4, key)).toEqual({
       category: 'you',
       icon: 'pin',
-      text: 'You picked it from the pool as support:defect with guidance',
+      text: 'You picked the ticket from the pool as support:defect with guidance',
       detail: 'Read the last note first.',
       tone: 'accent',
     });
@@ -296,9 +296,9 @@ describe('History', () => {
   });
 
   it('words a start from another environment with the playbook and model the operator chose', () => {
-    expect(assignmentLine({ type: 'started-here', playbook: null, guidance: null }, 4, key)).toMatchObject({ text: 'You started it in this environment, after triage; its managing environment is told' });
+    expect(assignmentLine({ type: 'started-here', playbook: null, guidance: null }, 4, key)).toMatchObject({ text: 'You started the ticket in this environment, after triage' });
     expect(assignmentLine({ type: 'started-here', playbook: 'dev:fix', guidance: 'Mind the cache.', choice: { harness: 'codex', effort: 'high' } }, 4, key)).toMatchObject({
-      text: 'You started it in this environment as dev:fix, in codex with high; its managing environment is told, with guidance',
+      text: 'You started the ticket in this environment as dev:fix, in codex with high, with guidance',
       detail: 'Mind the cache.',
     });
   });

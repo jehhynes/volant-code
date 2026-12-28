@@ -20,7 +20,7 @@ export const FAILURE_TEXT: Record<Failure, string> = {
   unavailable: 'The server is restarting. Try again in a moment.',
   signedOut: 'This device is signed out.',
   refused: 'Volant Code did not allow that.',
-  bad: 'That did not work. Try again.',
+  bad: 'Could not complete the action. Try again.',
 };
 
 export interface Answer {

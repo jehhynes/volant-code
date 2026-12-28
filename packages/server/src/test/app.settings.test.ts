@@ -295,7 +295,7 @@ describe('createServerApp', () => {
     writeSettings('{ "sessions": ');
     expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 409, body: { error: expect.stringMatching(/^settings\.json is not valid JSON: /) } });
     writeSettings('[]');
-    expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 409, body: { error: 'settings.json must contain an object.' } });
+    expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 409, body: { error: 'settings.json must contain a JSON object.' } });
     expect(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).toBe('[]');
     writeSettings({ sessions: 'off' });
     expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 409, body: { error: 'sessions must be an object in settings.json.' } });
