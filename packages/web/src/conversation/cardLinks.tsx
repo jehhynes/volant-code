@@ -202,6 +202,12 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
     reach(key);
   };
 
+  /** Whether the conversation has open questions the page can answer: while the composer could not send, it can answer none, so they have no chip. */
+  const open = (): boolean => {
+    const { questions, session: shown } = session.get();
+
+    return questions !== null && questions.oldest !== null && questions.open > 0 && connection.connected() && shown?.conversation === 'full';
+  };
   /**
    * Shows the chip while the newest card that can be answered is not in view, as when the asides after it pushed it up or another tab is
    * shown; it changes only when one of its parts does.
@@ -211,9 +217,8 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
     // Every open question of the conversation counts, from the server, which reads back past the items the page holds; the chip goes to the oldest.
     const count = state.questions?.open ?? 0;
     const key = state.questions?.oldest ?? null;
-    // Questions the page cannot answer, while the composer could not send, have no chip.
-    const shown = key !== null && count > 0 && connection.connected() && state.session?.conversation === 'full';
-    const card = shown ? cardNamed(key) : null;
+    const shown = open();
+    const card = shown && key !== null ? cardNamed(key) : null;
     const before = chip.get();
     const next = shown ? { count, key, hidden: card !== null && inView(card, panel) } : { ...before, hidden: true };
 
@@ -224,6 +229,7 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
 
   return {
     goto,
+    open,
     /** Shows the message that answered a card's question. */
     gotoMessage: (id: string): void => show(() => [...document.querySelectorAll<HTMLElement>('.timeline li.message')].find((one) => one.dataset['id'] === id) ?? null),
     /** The chip's parts, as the composer draws it. */

@@ -292,4 +292,22 @@ describe('the hold-to-talk zone in a real browser', () => {
       await page.context().close();
     });
   }
+
+  it("keeps the conversation's end clear of the questions chip", async () => {
+    const page = await open(1920, 1080, false, '?question=earlier');
+    const chip = page.locator('.question-waiting');
+
+    await chip.waitFor({ timeout: 5_000 });
+    // The conversation opens at its end and stays there as the chip takes its room.
+    await page.waitForFunction(() => {
+      const panel = document.getElementById('panel')!;
+
+      return panel.scrollTop > 0 && panel.scrollHeight - panel.scrollTop - panel.clientHeight <= 1;
+    }, null, { timeout: 5_000 });
+
+    const last = (await page.getByText('Message 29', { exact: true }).boundingBox())!;
+
+    expect(last.y + last.height).toBeLessThanOrEqual((await chip.boundingBox())!.y);
+    await page.context().close();
+  });
 });

@@ -129,7 +129,7 @@ export interface PageTreeOwners {
   readonly layers: Pick<PageLayers, 'Sync' | 'sync'>;
   readonly consoles: Pick<ConsoleFeature, 'Covered'>;
   readonly seen: Pick<SeenMarks, 'Check'>;
-  readonly cards: Pick<CardLinks, 'Waiting' | 'Wanted'>;
+  readonly cards: Pick<CardLinks, 'open' | 'Waiting' | 'Wanted'>;
   readonly workTabs: Pick<WorkItemTabs, 'Keep'>;
   readonly browsing: Pick<BrowserHistory, 'back' | 'showList' | 'Route'>;
   readonly connection: ConnectionScreen;
@@ -497,7 +497,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    * while it is on the composer shows under every tab and the maximized column ends above it; a pool ticket has no conversation, so no composer
    * either (`hidden`). While Hold to talk is on with a touch screen, the toast shows at the top, as on a phone (`mobile-alerts`); while the button holds
    * the composer's mic, it keeps clear of the composer (`hold-talk-box`). On a phone, a work item open, with neither Settings nor Server over
-   * it, takes the bottom bar's place (`work-item-open`).
+   * it, takes the bottom bar's place (`work-item-open`). While questions are open, the conversation leaves room for their chip (`questions-open`).
    */
   const RootClasses = (): null => {
     const { view, pending, switching, side } = shownNow();
@@ -515,6 +515,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ['subagent-shown', owners.subagents.shown() !== null],
       ['mobile-alerts', owners.holdTalk.enabledOnTouch()],
       ['hold-talk-box', owners.holdTalk.boxed()],
+      ['questions-open', cards.open()],
       ['work-item-open', view === null && layout.workItemOpen()],
       // New session, a pool ticket's start and a not-started work item's Agent tab draw the New session screen (newSession.css).
       ['launch-open', view === null && (owners.cover.shown() || (pending === null && choice.main().id === 'conversation' && !composer.hidden() && composer.start?.summary() != null))],

@@ -49,6 +49,9 @@
   & .codicon { font-size: var(--vc-icon); color: var(--vc-warning); }
   &[hidden] { display: none; }
 }
+/* The chip lies over the conversation's end, so the conversation leaves the chip's height there, and its last line scrolls clear of the chip.
+   The room stays while a question is open, also while the chip hides, so the conversation does not move as the card scrolls in or out of view. */
+#root.questions-open #panel.conversation-pane { --vc-end: var(--vc-target, calc(var(--vc-space) * 8)); }
 /* A work item issue's or earlier session's note and the composer's "Sent" line, just above the composer. */
 /* Notes above the composer share its edges and corners: #note has #composer's width and side padding, and each note fills it. */
 #note { anchor-name: --note; box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--vc-pane-padding); }
