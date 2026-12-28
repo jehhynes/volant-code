@@ -167,7 +167,7 @@ describe('Start in another environment (multi-environment.md § Starting a ticke
 
     const claimed = h.store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '4', ref: '#4', repo: '', sourceId: null, title: 'Issue 4', url: 'u4', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
     h.store.work.updateTicket(claimed.id, { claimKey: 'k' });
-    expect(start(h).refused).toBe("A session here claims the ticket's assignment.");
+    expect(start(h).refused).toBe("Another environment claims the ticket's assignment.");
 
     const busy = rig(HERE);
     start(busy, { playbook: 'dev:develop' });

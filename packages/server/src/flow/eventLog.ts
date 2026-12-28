@@ -41,8 +41,6 @@ function actorOf(event: FlowEvent): Actor {
     case 'report':
     case 'session-messaged':
       return 'session';
-    case 'claim':
-      return 'session';
     case 'poll':
     case 'poll-failed':
       return 'source';
@@ -88,8 +86,6 @@ export function factOf(store: Store, event: FlowEvent): HistoryFact | null {
       return { type: 'limit-found', limit: limitFact(event.limit) };
     case 'limit-attempt':
       return { type: 'limit-attempted', attempt: (store.sessions.session(event.sessionId)?.rateLimit?.attempts ?? 0) + 1, error: event.error };
-    case 'claim':
-      return { type: 'claim-reported', release: event.release };
     case 'worktree-found':
       return { type: 'worktree-found', path: event.path, branch: event.branch };
     case 'session-messaged':
@@ -191,7 +187,7 @@ export function recordRequest(store: Store, fact: HistoryFact | null): void {
 /** The ticket, work item and session an event names, when it names one that exists. */
 function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId' | 'workItemId' | 'sessionId'> {
   const none = { ticketId: null, workItemId: null, sessionId: null };
-  if (event.type === 'claim' || event.type === 'environment-claim') return { ...none, ticketId: store.work.findTicket(event.source, event.sourceKey)?.id ?? null };
+  if (event.type === 'environment-claim') return { ...none, ticketId: store.work.findTicket(event.source, event.sourceKey)?.id ?? null };
   if (event.type === 'start-ticket') return { ...none, ticketId: store.work.findTicket(event.source, event.ticket.sourceKey)?.id ?? null };
   const ofItem = (workItemId: number | null, sessionId: string | null = null) => {
     const item = workItemId === null ? null : store.work.workItem(workItemId);

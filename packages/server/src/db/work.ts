@@ -342,7 +342,7 @@ export class WorkQueries {
     this.#tickets = db.prepare('SELECT * FROM tickets WHERE source = ? ORDER BY id');
     this.#currentTickets = db.prepare('SELECT * FROM tickets WHERE source = ? AND (assigned = 1 OR pool = 1) ORDER BY id');
     this.#openTickets = db.prepare("SELECT * FROM tickets t WHERE source = ? AND EXISTS (SELECT 1 FROM workItems w WHERE w.ticketId = t.id AND w.status != 'done') ORDER BY id");
-    this.#claimedTickets = db.prepare('SELECT * FROM tickets WHERE (:source IS NULL OR source = :source) AND claimKey IS NOT NULL ORDER BY id');
+    this.#claimedTickets = db.prepare('SELECT * FROM tickets WHERE source = ? AND claimKey IS NOT NULL ORDER BY id');
     this.#snoozedTickets = db.prepare('SELECT * FROM tickets WHERE snoozed = 1 AND (snoozedUntil IS NULL OR snoozedUntil > ?) ORDER BY id');
     this.#dueSnoozes = db.prepare('SELECT * FROM tickets WHERE snoozed = 1 AND snoozedUntil IS NOT NULL AND snoozedUntil <= ? ORDER BY id');
     this.#poolTickets = db.prepare('SELECT * FROM tickets WHERE pool = 1 ORDER BY sortAt IS NULL, sortAt, id');
@@ -454,13 +454,6 @@ export class WorkQueries {
     updateRow(this.#statements, this.#recorder, 'tickets', TICKET, id, patch, decodeTicket, ticketChanges);
   }
 
-  /** Releases the ticket's claim because the work item that reported it is done or deleted. */
-  releaseClaim(id: number): void {
-    const released = (before: Ticket, after: Ticket) => ticketChanges(before, after).map((change): Change => (change.type === 'claim' ? { ...change, released: true } : change));
-
-    updateRow(this.#statements, this.#recorder, 'tickets', TICKET, id, { claimKey: null }, decodeTicket, released);
-  }
-
   ticket(id: number): Ticket | null {
     return this.#oneTicket(this.#ticket, id);
   }
@@ -503,9 +496,9 @@ export class WorkQueries {
     return this.#openTickets.all(source).map(decodeTicket);
   }
 
-  /** Tickets with a claim, of one source or of all. */
-  claimedTickets(source: string | null = null): Ticket[] {
-    return this.#claimedTickets.all({ source }).map(decodeTicket);
+  /** The source's tickets with a claim. */
+  claimedTickets(source: string): Ticket[] {
+    return this.#claimedTickets.all(source).map(decodeTicket);
   }
 
   /** Tickets snoozed at `now`: indefinitely, or until a later time. */

@@ -17,7 +17,7 @@ import { historyView } from '../history.js';
 import type { HistoryView } from '../history.js';
 import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
-import { askByEarlierServer, moveByEarlierServer, promptByEarlierBuild, queueByEarlierServer, runByEarlierServer } from './snapshotFixtures.js';
+import { claimByEarlierServer, askByEarlierServer, moveByEarlierServer, promptByEarlierBuild, queueByEarlierServer, runByEarlierServer } from './snapshotFixtures.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -72,6 +72,12 @@ class Run {
 
       this.store.endEvent();
     });
+    this.now += MINUTE;
+  }
+
+  /** Logs a session's claim report, as an earlier server took it. */
+  claimed(...[claim, key, report]: Parameters<typeof claimByEarlierServer> extends [unknown, unknown, ...infer Rest] ? Rest : never): void {
+    claimByEarlierServer(this.store, this.now, claim, key, report);
     this.now += MINUTE;
   }
 
@@ -261,8 +267,8 @@ function claimRun(): Run {
   run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Prepare fix' });
   run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
-  run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: false });
-  run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '78', ref: '#78', repo: '', title: 'Other', url: ticket('78').url, key: 'I:B', release: false, assigned: false });
+  run.claimed(ticket('77', { title: 'Fix' }), 'I:A');
+  run.claimed(ticket('78', { title: 'Other' }), 'I:B');
   run.send({ type: 'poll', source: 'github', tickets: [], assignments: [{ ticketId: 2, expectedKey: 'I:A', key: null }, { ticketId: 3, expectedKey: 'I:B', key: 'I:C' }] });
 
   return run;
@@ -349,8 +355,8 @@ function adhocRun(): Run {
   run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Prepare fix' });
   run.store.work.updateWorkItem(2, { playbook: 'dev:fix' });
   run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-r', shortId: 'rrr00000' });
-  run.send({ type: 'claim', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: false, assigned: false });
-  run.send({ type: 'claim', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: true, assigned: false });
+  run.claimed(ticket('79', { title: 'Other' }), 'I:A');
+  run.claimed(ticket('79', { title: 'Other' }), 'I:A', { release: true });
   promptByEarlierBuild(run.store, run.now, { prompt: 'Tidy the docs', repoRoot: 'D:/git/app' });
   run.now += MINUTE;
   run.send({ type: 'start', workItemId: 3, prompt: '  Tidy the docs and the README.  ' });
@@ -425,15 +431,15 @@ function observationRun(): Run {
   return run;
 }
 
-/** A claim whose reporting work item ends, a release refused, a worktree found twice, and conversations. */
+/** A session's claim, a release refused, a worktree found twice, and conversations. */
 function claimReleaseRun(): Run {
   const run = new Run({ ...SETTINGS, sessions: { ...SETTINGS.sessions } });
 
   run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Prepare fix' });
   run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
-  run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: true });
-  run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:B', release: true, assigned: true });
+  run.claimed(ticket('77', { title: 'Fix' }), 'I:A');
+  run.claimed(ticket('77', { title: 'Fix' }), 'I:B', { release: true, refused: 'The claim changed; the release was not applied.' });
   run.send({ type: 'worktree-found', source: 'github', sourceKey: '77', path: 'D:/git/app.worktrees/fix', branch: 'fix' });
   run.send({ type: 'worktree-found', source: 'github', sourceKey: '77', path: 'D:/git/app.worktrees/other', branch: 'other' });
   run.send({ type: 'mark-done', workItemId: 1 });
@@ -647,7 +653,7 @@ describe('History of recorded runs', () => {
     expect(facts(observationRun(), 1).slice(4)).toEqual(['state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'roster: observed', 'roster: observed']);
     expect(facts(observationRun(), 2).slice(3)).toEqual(['session-start-pending: changed', 'session-started: session-started', 'roster: observed', 'roster: observed']);
     expect(facts(observationRun(), 3).slice(-2)).toEqual(['state-observed: observed', 'session-ended: session-end-read']);
-    expect(facts(claimReleaseRun(), 2)).toEqual(['claim: claim-reported', 'claim: claim-reported', 'worktree-found: worktree-found', 'mark-done: marked-done']);
+    expect(facts(claimReleaseRun(), 2)).toEqual(['claim: claim-reported', 'claim: claim-reported', 'worktree-found: worktree-found']);
     expect(wakes(adhocRun(), 1)).toEqual(['wake: snooze-ended']);
 
     // One roster read records each session it changed, on either ticket, with its state before and after; a roster's limit reading is not a marker's.

@@ -215,7 +215,7 @@ describe('Reopen', () => {
   it('refuses an open work item, an earlier one of its ticket, a claimed ticket and an unknown work item', () => {
     expect(reopen(records({ item: { id: 4, status: 'blocked', playbook: 'dev:develop', taskPrompt: null } }), REOPEN)).toEqual({ refused: 'The work item is not done.' });
     expect(reopen(records({ ticketItems: [{ id: 4, status: 'done' }, { id: 7, status: 'done' }] }), REOPEN)).toEqual({ refused: 'Only the latest work item of a ticket with no open work item can be reopened.' });
-    expect(reopen(records({ ticket: { claimKey: 'assignment-1', source: 'github' } }), REOPEN)).toEqual({ refused: "Another session claims the ticket's assignment." });
+    expect(reopen(records({ ticket: { claimKey: 'assignment-1', source: 'github' } }), REOPEN)).toEqual({ refused: "Another environment claims the ticket's assignment." });
     expect(reopen(records({ item: null, ticket: null }), REOPEN)).toEqual({ refused: 'Unknown work item 4.' });
   });
 });
@@ -339,8 +339,8 @@ describe('New session in this work item…', () => {
     }
 
     expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status: 'done' }, ticketItems: [{ id: 4, status: 'done' }, { id: 7, status: 'running' }] }), ASK)).toEqual({ refused: 'Only the latest work item of a ticket with no open work item can be reopened.' });
-    expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status: 'done' }, ticketItems: [{ id: 4, status: 'done' }], ticket: { claimKey: 'assignment-1' } }), ASK)).toEqual({ refused: "Another session claims the ticket's assignment." });
-    expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status: 'unstarted' }, ticket: { claimKey: 'assignment-1' } }), ASK)).toEqual({ refused: "Another session claims the ticket's assignment." });
+    expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status: 'done' }, ticketItems: [{ id: 4, status: 'done' }], ticket: { claimKey: 'assignment-1' } }), ASK)).toEqual({ refused: "Another environment claims the ticket's assignment." });
+    expect(itemSession(records({ item: { id: 4, playbook: 'dev:develop', status: 'unstarted' }, ticket: { claimKey: 'assignment-1' } }), ASK)).toEqual({ refused: "Another environment claims the ticket's assignment." });
     // A claim does not hold back work that has started.
     expect(itemSession(records({ ticket: { claimKey: 'assignment-1' } }), ASK)).toHaveProperty('changes');
     expect(itemSession(records({ item: null, ticket: null }), ASK)).toEqual({ refused: 'Unknown work item 4.' });

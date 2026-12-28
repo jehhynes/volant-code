@@ -161,3 +161,35 @@ export function promptByEarlierBuild(store: Store, at: number, legacy: LegacyPro
     return id;
   });
 }
+
+/** The ticket an earlier server's claim report named. */
+interface EarlierClaim {
+  sourceKey: string;
+  ref: string;
+  repo: string;
+  title: string;
+  url: string;
+}
+
+/**
+ * Stores what an earlier server's claim report stored on a GitHub ticket: the ticket's claim of the assignment `key`, or its release, with the
+ * event and its fact, or only why the release was refused.
+ */
+export function claimByEarlierServer(store: Store, at: number, claim: EarlierClaim, key: string, report: { release?: true; refused?: string } = {}): void {
+  store.transaction(() => {
+    const stored = store.work.findTicket('github', claim.sourceKey);
+
+    store.beginEvent({ at, type: 'claim', actor: 'session', ticketId: stored?.id ?? null, workItemId: null, sessionId: null, triageId: null }, { logWithoutChanges: stored !== null });
+
+    if (report.refused === undefined) {
+      const ticket = stored ?? store.work.insertTicket({ project: 'p', source: 'github', sourceKey: claim.sourceKey, ref: claim.ref, number: '', repo: claim.repo, title: claim.title, url: claim.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+
+      store.work.updateTicket(ticket.id, { claimKey: report.release === true ? null : key });
+    } else {
+      store.refuseEvent(report.refused);
+    }
+
+    store.recordFact({ type: 'claim-reported', release: report.release === true });
+    store.endEvent();
+  });
+}

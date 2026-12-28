@@ -75,7 +75,7 @@ function setupWait(store: CommandStore, context: StartContext, item: WorkItem, h
   const queued = queuedItem(store, item, harness);
 
   if (queued.ticket.claimKey != null) {
-    return "Another session claims the ticket's assignment. Retry to queue setup.";
+    return "Another environment claims the ticket's assignment. Retry to queue setup.";
   }
 
   // The chosen harness was checked as a manual start's (harnessRefusal), which a Signed out or Checking harness passes.

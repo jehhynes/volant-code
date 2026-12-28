@@ -31,7 +31,7 @@ export function importanceRank(immediacy: Immediacy | null, severity: Severity |
 
 export interface Ticket {
   id: number;
-  /** The operator assignment claimed by another session; null until explicitly reported. */
+  /** The operator assignment another environment claims; null for none. */
   claimKey?: string | null;
   /** The key of the project the ticket belongs to, fixed when it is made. */
   project: string;
@@ -70,7 +70,7 @@ export interface Ticket {
   adhocKey: string | null;
   /** The open issues the source lists as blocking this ticket, from the last complete poll that saw it. */
   blockers: TicketBlocker[];
-  /** A read showed a current assignment with a key, which a claim or notice can name; false until one did. */
+  /** A read showed a current assignment with a key, which a notice can name; false until one did. */
   keyed?: boolean;
 }
 
@@ -365,7 +365,7 @@ export type QueueWait =
   /** The harness the work item starts in is not Ready, such as not installed or signed out; `reason` says so, naming it. */
   | { kind: 'harness'; harness: Harness; reason: string };
 
-/** A claim keeps its reporting work item and playbook after that work item is deleted. */
+/** A claim a session reported before 2026-12-14, with its work item and playbook, which stay after that work item is deleted. */
 export interface Claim {
   ticketId: number;
   key: string;

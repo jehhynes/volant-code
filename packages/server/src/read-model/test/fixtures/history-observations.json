@@ -1007,22 +1007,6 @@
               "stateChange": false,
               "stateId": null,
               "stage": false
-            },
-            {
-              "key": "6:t",
-              "at": 1791378360000,
-              "category": "ticket",
-              "icon": "issues",
-              "text": "Claim released when the reporting work item ended",
-              "lines": [],
-              "detail": null,
-              "shortId": null,
-              "links": [],
-              "tone": null,
-              "refused": null,
-              "stateChange": false,
-              "stateId": null,
-              "stage": false
             }
           ]
         }

@@ -67,7 +67,7 @@ export function openRefusal(item: Pick<WorkItem, 'status'> | null, workItemId: n
 
 /**
  * Why a work item cannot be reopened, or null: it must be done, its ticket's latest work item with no open one, and its ticket not
- * claimed by another session, whose work the scheduler would not start.
+ * claimed by another environment, whose work the scheduler would not start.
  */
 export function reopenRefusal(item: Pick<WorkItem, 'id' | 'status'>, ticketItems: readonly Pick<WorkItem, 'id' | 'status'>[], ticket: Pick<Ticket, 'claimKey'>): string | null {
   if (item.status !== 'done') {
@@ -78,7 +78,7 @@ export function reopenRefusal(item: Pick<WorkItem, 'id' | 'status'>, ticketItems
     return 'Only the latest work item of a ticket with no open work item can be reopened.';
   }
 
-  return ticket.claimKey == null ? null : "Another session claims the ticket's assignment.";
+  return ticket.claimKey == null ? null : "Another environment claims the ticket's assignment.";
 }
 
 /** Mark done: an open work item becomes done as the operator's, through the status area's done write. */
@@ -346,7 +346,7 @@ export const RUNS_AGAIN = 'A session of this work item runs again since it was s
  * New session in this work item…: another session of the work item, started at once with the operator's first message as its prompt, in the
  * folder its sessions run in. It becomes the work item's session; its earlier sessions stay, and a reply in one makes it current again. A session of the work item in a
  * turn is stopped first; another work item's of the same ticket keeps running, as Stop does, so none is left running where the page cannot answer it; the new session starts once it ended. A work item not started starts with it, as Start would, but at once and without its playbook's prompt; a done one returns to In
- * progress, as Reopen would, so only the latest work item of its ticket does. Neither starts while another session claims the ticket's assignment.
+ * progress, as Reopen would, so only the latest work item of its ticket does. Neither starts while another environment claims the ticket's assignment.
  * The new session holds the approval the work item awaits, or the one the stopped run held: the approval stays pending, and a run that ends
  * without a new report returns the work item to it, with Approve offered again, as after the operator resumes a session.
  * A handoff to another harness (`carried`) is the same, but also stops the work item's own sessions that have not ended.
@@ -373,7 +373,7 @@ export function itemSession({ item, ticketItems, ticket, approval, harness, item
       return { refused };
     }
   } else if (item.status === 'unstarted' && ticket.claimKey != null) {
-    return { refused: "Another session claims the ticket's assignment." };
+    return { refused: "Another environment claims the ticket's assignment." };
   }
 
   // A handoff to another harness ends the work item's own session in any state, since its CLI may continue by itself, as after a usage limit.

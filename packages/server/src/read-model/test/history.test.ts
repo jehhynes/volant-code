@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Store } from '../../db/store.js';
 import { handle } from '../../flow/flow.js';
 import { recordRefusal } from '../../flow/eventLog.js';
@@ -20,7 +24,7 @@ import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { threadRecord } from '@volant/codex';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
-import { moveByEarlierServer } from './snapshotFixtures.js';
+import { claimByEarlierServer, moveByEarlierServer } from './snapshotFixtures.js';
 import { legacyPrompt } from '../../test/legacyPrompt.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
@@ -91,43 +95,40 @@ function texts(entries: Entry[]): string[] {
 }
 
 describe('History model', () => {
-  it('explains claim and release without exposing assignment keys', () => {
+  it("explains a session's claim and its release, as an earlier server logged them, without exposing assignment keys", () => {
     const run = new Run();
-    run.send({ type: 'new-session', repoRoot: 'D:/repo', prompt: 'Prepare fix' });
-    run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
-    run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
-    const event = { type: 'claim' as const, sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:opaque-event-id', release: false, assigned: false };
-    run.send(event);
-    run.send({ ...event, release: true });
-    const view = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS);
-    const entries = view.sections.flatMap((section) => section.entries);
-    expect(texts(entries)).toContain('Claimed the assignment');
-    expect(texts(entries)).toContain('Released the claim');
+    claimByEarlierServer(run.store, run.now, ISSUE, 'I:opaque-event-id');
+    claimByEarlierServer(run.store, run.now, ISSUE, 'I:opaque-event-id', { release: true });
+    const entries = historyView(run.store.ticketHistory(1)!, run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries);
+    expect(texts(entries)).toEqual(expect.arrayContaining(['Claimed the assignment', 'Released the claim']));
     expect(JSON.stringify(entries)).not.toContain('opaque-event-id');
   });
-  it('says a claim ended with the reporting work item, not what ended that work item', () => {
-    const run = new Run();
-    run.send({ type: 'new-session', repoRoot: 'D:/repo', prompt: 'Prepare fix' });
-    run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
-    run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
-    run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: false });
-    run.send({ type: 'mark-done', workItemId: 1 });
-    const entries = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections.flatMap((section) => section.entries);
-    expect(texts(entries)).toEqual(['Claimed the assignment', 'Claim released when the reporting work item ended']);
-  });
-  it('words only the ticket entry as the release when the ended claim gives an assigned ticket a work item', () => {
-    const run = new Run();
-    run.send({ type: 'new-session', repoRoot: 'D:/repo', prompt: 'Prepare fix' });
-    run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
-    run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native', shortId: 'native' });
-    run.send({ type: 'claim', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: true });
-    run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
-    run.send({ type: 'mark-done', workItemId: 1 });
-    const sections = historyView(run.store.ticketHistory(2)!, run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections;
-    const ended = sections.flatMap((section) => section.entries).filter((entry) => entry.text === 'Claim released when the reporting work item ended');
-    expect(ended).toHaveLength(1);
-    expect(sections.find((section) => section.key === 'ticket')!.entries).toContain(ended[0]);
-    expect(sections.filter((section) => section.key !== 'ticket').flatMap((section) => texts(section.entries))).not.toContain('Claim released when the reporting work item ended');
+  it('says a claim ended with the reporting work item, only in the ticket entry, not what ended that work item', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'volant-history-'));
+    const path = join(dir, 'volant.db');
+    migrated.write(path);
+    const run = new Run(Store.open(path));
+    claimByEarlierServer(run.store, run.now, ISSUE, 'I:A');
+    run.now += MINUTE;
+    // An earlier server released the claim in the event that ended the reporting work item, on another ticket, and gave this ticket a work item.
+    run.store.transaction(() => {
+      run.store.beginEvent({ at: run.now, type: 'mark-done', actor: 'operator', ticketId: 9, workItemId: 9, sessionId: null, triageId: null }, { logWithoutChanges: true });
+      run.store.work.updateTicket(1, { claimKey: null });
+      run.store.work.insertWorkItem({ ticketId: 1, playbook: null, status: 'triaging', createdAt: run.now } as never);
+      run.store.recordFact({ type: 'marked-done' } as HistoryFact);
+      run.store.endEvent();
+    });
+    // It stored the release with `released`, which no write sets now.
+    const raw = new DatabaseSync(path);
+    expect(raw.prepare("UPDATE eventChanges SET change = json_set(change, '$.released', json('true')) WHERE change ->> 'type' = 'claim' AND change ->> 'key' IS NULL").run().changes).toBe(1);
+    raw.close();
+    const history = run.store.ticketHistory(1)!;
+    run.store.close();
+    rmSync(dir, { recursive: true, force: true });
+    const sections = historyView(history, run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections;
+    const ended = 'Claim released when the reporting work item ended';
+    expect(texts(sections.find((section) => section.key === 'ticket')!.entries)).toEqual(['Claimed the assignment', ended]);
+    expect(sections.filter((section) => section.key !== 'ticket').flatMap((section) => texts(section.entries))).not.toContain(ended);
   });
   it('says when a schedule came due and when its open run kept it from making another', () => {
     const store = migrated.open();

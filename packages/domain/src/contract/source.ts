@@ -23,7 +23,7 @@ export interface PolledTicket {
   enteredAt: number | null;
   /** The open issues blocking the ticket; a source that does not read them omits it. */
   blockers?: TicketBlocker[];
-  /** The read showed a current assignment with a key, which a claim or notice can name; left out when it did not. */
+  /** The read showed a current assignment with a key, which a notice can name; left out when it did not. */
   keyed?: boolean;
 }
 
@@ -55,7 +55,7 @@ export type ContextResult = { context: string; links?: SourceLink[]; anchors?: A
 /** A reported link checked against its ticket: refused with the reason, or not; an error leaves it unchecked. */
 export type LinkCheck = { refused: string | null } | { error: string };
 
-/** The ticket at a URL a claim report names, its current assignment's key (null for none) and assigned state, or why the read failed. */
+/** The ticket at a URL a notice names, its current assignment's key (null for none) and assigned state, or why the read failed. */
 export type AssignmentLookup =
   | { ticket: { sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; open: boolean }; assignmentKey: string | null; assigned: boolean }
   | { error: string };

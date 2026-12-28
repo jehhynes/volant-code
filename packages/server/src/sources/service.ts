@@ -148,11 +148,11 @@ export class SourcesService {
     if (refusal !== null) return { error: refusal };
     for (const [name, source] of sources) {
       const result = await this.operation(name, async () => {
-        // The owning source reads any board, so a claimed issue that left its board can still be released.
+        // The owning source reads any board, so a notice for an issue that left its board still gets an answer.
         const lookup = await this.assignmentRead(source, url, name === owner);
         if (lookup === null) return null;
         if ('error' in lookup) return { error: lookup.error };
-        if (!this.current(name, source)) return { error: `The ${name} source changed during the lookup. Retry the report.` };
+        if (!this.current(name, source)) return { error: `The ${name} source changed during the lookup.` };
         return { value: apply(name, lookup) };
       });
       if (result !== null) return result;
@@ -356,7 +356,7 @@ export class SourcesService {
     if (source.assignmentAt === undefined) return null;
     return Promise.race([
       source.assignmentAt(url, anyBoard).catch((error: unknown) => ({ error: String(error) })),
-      this.deps.sleep(REPORT_CHECK_MS).then(() => ({ error: 'The assignment read timed out. Retry the report or poll.' })),
+      this.deps.sleep(REPORT_CHECK_MS).then(() => ({ error: 'The assignment read timed out.' })),
     ]);
   }
 

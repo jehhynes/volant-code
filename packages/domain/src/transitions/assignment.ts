@@ -205,7 +205,7 @@ export function poll({ project, tickets }: PollRecords, event: PollEvent, now: n
 
 /**
  * a ticket that entered the assigned state gets a work item, unless it already has an open one, such as a picked pool ticket's,
- * which continues, or another session's claim holds it.
+ * which continues, or another environment's claim holds it.
  */
 export function arrival({ ticket, open }: ArrivalRecords, now: number): ArrivalChanges {
   if (ticket.claimKey != null) {

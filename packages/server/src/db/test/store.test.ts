@@ -7,6 +7,7 @@ import { ownersSql, storeOwners } from './owners.js';
 import { Store } from '../store.js';
 import { RECORDED_SCHEMA } from './recordedSchema.js';
 import { FIRST_VERSION, MIGRATIONS, SCHEMA, SCHEMA_VERSION } from '../schema.js';
+import { Rig, issue } from '../../flow/test/flowRig.js';
 import { RECENT_FOLDER_COUNT } from '../pageState.js';
 import type { SessionKind, SessionOutcome, SessionState, WorkItemStatus } from '../../../../domain/src/model.js';
 import { migrated } from './migrated.js';
@@ -325,6 +326,30 @@ describe('Store', () => {
     store.close();
   });
 
+  it("releases the claims sessions still hold when it migrates to version 167, so the next poll brings the tickets in or ends their work", () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 166, SCHEMA);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO tickets (id, project, source, sourceKey, title, url, assigned, repoRoot, claimKey) VALUES
+        (1, 'p', 'github', '1', 'Held', 'u1', 1, '', 'k1'), (2, 'p', 'github', '2', 'Held with work', 'u2', 1, '', 'k2'),
+        (3, 'p', 'github', '3', 'Another environment', 'u3', 1, '', 'k3'), (4, 'p', 'github', '4', 'Released before', 'u4', 1, '', NULL);
+      INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 2, 'unstarted', 1);
+      INSERT INTO claims (ticketId, key, at, sessionId, workItemId, playbook, environment) VALUES (1, 'k1', 5, 's1', 9, 'dev', NULL), (2, 'k2', 5, 's1', 9, 'dev', NULL), (3, 'k3', 5, NULL, NULL, NULL, 'env-b'), (4, 'k4', 5, 's1', 9, 'dev', NULL)`);
+    raw.close();
+
+    const h = new Rig({ store: Store.open(path, { project: 'p' }) });
+
+    expect(h.store.work.tickets('github').map(({ id, claimKey, assigned }) => [id, claimKey, assigned])).toEqual([[1, null, false], [2, null, true], [3, 'k3', true], [4, null, true]]);
+    expect([1, 2, 3, 4].map((id) => h.store.claims.forTicket(id).length)).toEqual([1, 1, 0, 1]);
+
+    // The poll lists the first ticket, whose triage learns of the session's earlier work, and misses the second.
+    expect(h.poll(...['1', '3', '4'].map((key) => issue(key)))).toEqual([expect.objectContaining({ type: 'triage', actedOn: { at: 5, playbook: 'dev' } })]);
+    expect([1, 2, 3, 4].map((id) => h.store.work.workItemsForTicket(id).map((item) => item.status))).toEqual([['triaging'], [], [], []]);
+    h.store.close();
+  });
+
   it("migrates a database at version 123 to version 134, keeping each session's claim, and takes another environment's claim in its place", () => {
     const path = join(dir, 'volant.db');
 
@@ -337,9 +362,9 @@ describe('Store', () => {
 
     const store = Store.open(path, { project: 'p' });
 
-    expect([store.claims.owner(1, 'k1'), store.claims.environmentOf(1, 'k1')]).toEqual([7, null]);
+    expect([store.claims.forTicket(1), store.claims.environmentOf(1, 'k1')]).toEqual([[expect.objectContaining({ key: 'k1', workItemId: 7 })], null]);
     store.claims.claimForEnvironment(2, 'k2', 'env-b', 6);
-    expect([store.claims.owner(2, 'k2'), store.claims.environmentOf(2, 'k2'), store.claims.forTicket(2)]).toEqual([null, 'env-b', []]);
+    expect([store.claims.environmentOf(2, 'k2'), store.claims.forTicket(2)]).toEqual(['env-b', []]);
     store.close();
 
     expect(version(path)).toBe(SCHEMA_VERSION);
@@ -1062,7 +1087,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 166. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 167. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -1078,8 +1103,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 166. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [167, 'The database is schema version 167, and this build needs version 166. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 167. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [168, 'The database is schema version 168, and this build needs version 167. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -1101,7 +1126,7 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 166\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 167\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);

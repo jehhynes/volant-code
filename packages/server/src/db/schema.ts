@@ -595,6 +595,11 @@ export const MIGRATIONS: readonly string[] = [
   "UPDATE workItems SET error = NULL WHERE error = 'The session finished its turn without reporting review.';",
   // 166: the work item whose session reported the link with `--own`, as the issue its work is for.
   'ALTER TABLE links ADD COLUMN ownOf INTEGER REFERENCES workItems(id) ON DELETE SET NULL;',
+  // 167: releases each claim a session still holds, since no session makes or ends one now. A ticket without an open work item leaves the assigned
+  // state, so the next poll that lists it brings it in; one with an open work item stays, so a poll that misses it still ends that work item.
+  `UPDATE tickets SET claimKey = NULL,
+    assigned = CASE WHEN EXISTS (SELECT 1 FROM workItems w WHERE w.ticketId = tickets.id AND w.status != 'done') THEN assigned ELSE 0 END
+    WHERE EXISTS (SELECT 1 FROM claims c WHERE c.ticketId = tickets.id AND c.key = tickets.claimKey AND c.environment IS NULL);`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */

@@ -549,15 +549,13 @@ describe('sessions', () => {
     expect(usedSlots(liveSessions(h.store))).toBe(0);
   });
 
-  it('refuses to reopen a work item whose ticket another session handles', () => {
+  it('refuses to reopen a work item whose ticket another environment handles', () => {
     const h = new Rig();
     h.triaged(h.poll(issue('7'))[0], 'dev:question');
     h.act({ type: 'mark-done', workItemId: 1 });
-    const sessionId = h.started(h.act({ type: 'new-session', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo' })[0]);
-    h.store.work.updateWorkItem(h.store.sessions.session(sessionId)!.workItemId, { playbook: 'dev:develop' });
-    h.act({ type: 'claim', sessionId, source: 'github', sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url: 'https://github.com/acme/widgets/issues/7', key: 'issue:assignment-1', release: false, assigned: true });
+    h.act({ type: 'environment-claim', environment: 'env-b', machine: 'laptop', source: 'github', sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url: 'https://github.com/acme/widgets/issues/7', key: 'issue:assignment-1', current: 'issue:assignment-1' });
 
-    expect(h.send({ type: 'reopen', workItemId: 1 }).refused).toBe("Another session claims the ticket's assignment.");
+    expect(h.send({ type: 'reopen', workItemId: 1 }).refused).toBe("Another environment claims the ticket's assignment.");
     expect(h.status(1)).toBe('done');
   });
 

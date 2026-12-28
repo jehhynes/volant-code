@@ -3,8 +3,8 @@ import type { ModelPreference } from '@volant/shared/models';
 import type { HistoryLine } from './historyLine.js';
 import { choiceWords } from './commandHistory.js';
 
-// The facts the assignment transitions (`assignment.ts`) and a session's claim report record, and their History entries, kept
-// apart from the transitions so History's formatters import no settings or flow code.
+// The facts the assignment transitions (`assignment.ts`) record, and their History entries, kept apart from
+// the transitions so History's formatters import no settings or flow code.
 
 /** What an assignment transition records in History. */
 export type AssignmentFact =
@@ -15,7 +15,7 @@ export type AssignmentFact =
   | { type: 'started-here'; playbook: string | null; guidance: string | null; choice?: ModelPreference | null }
   /** Claims the poll released. */
   | { type: 'claim-released'; released: { ticketId: number; reason: 'unassigned' | 'reassigned' }[] }
-  /** A session reported that it claims the ticket's assignment, or released it. */
+  /** A claim report an earlier server took: a session claimed the ticket's assignment, or released it. */
   | { type: 'claim-reported'; release: boolean }
   /** Another environment's notice claimed the ticket's assignment (docs/multi-environment.md § The link between servers), and what it did. */
   | { type: 'environment-claimed'; machine: string; outcome: 'applied' | 'refused' | 'stale'; reason: string | null }

@@ -121,7 +121,7 @@ export function queueWaits({ concurrency, playbooks, live, harnessWaits }: Queue
 
 /**
  * The queued work item to start next, in queue order, or null when none can start: the first with nothing to wait for whose ticket no other
- * session claims. The caller starts it and asks again with the records that start changed, so a start takes its slot and its turn.
+ * environment claims. The caller starts it and asks again with the records that start changed, so a start takes its slot and its turn.
  */
 export function nextStart(records: StartRecords, now: number): number | null {
   const order = [...records.queued].sort((a, b) => a.queuedAt! - b.queuedAt! || a.id - b.id);

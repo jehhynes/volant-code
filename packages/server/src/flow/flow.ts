@@ -28,8 +28,8 @@ import { applyDelete } from '../transitions/deletionStore.js';
 import type { DeleteEvent } from '@volant/domain/transitions/deletion';
 import type { StopTarget } from '@volant/domain/contract/harness';
 import { applySessionReport } from '../reports/reportsStore.js';
-import { applyClaim, applyEnvironmentClaim, releaseUnownedClaims } from '../transitions/claimStore.js';
-import type { ClaimEvent, EnvironmentClaimEvent } from '../transitions/claimStore.js';
+import { applyEnvironmentClaim } from '../transitions/claimStore.js';
+import type { EnvironmentClaimEvent } from '../transitions/claimStore.js';
 import type { StartTicketEvent } from '@volant/domain/transitions/startTicket';
 import { applyStartTicket } from '../transitions/startTicketStore.js';
 import type { NoticeAnswer } from '@volant/shared/routes/linkRoutes';
@@ -66,7 +66,6 @@ export type ReportInput = { kind: string } & Record<string, unknown>;
 export type FlowEvent =
   | AssignmentEvent
   | (PickEvent & { promptFor?(workItemId: number): string })
-  | ClaimEvent
   | EnvironmentClaimEvent
   | { type: 'poll-failed'; source: string; error: string }
   | TriageEvent
@@ -174,7 +173,6 @@ export function handle(store: Store, given: FlowEvent, context: FlowContext): Fl
     }
 
     promoteCredentials(store, event);
-    releaseUnownedClaims(store, context.now, (project) => managesProject(context, project));
     scheduleTriages(store, { playbooks: context.playbooks, sources: context.settings.sources, triage: context.settings.triage, manages: (project) => managesProject(context, project) }, flow.actions, context.now);
     scheduleStarts(store, flow.writes);
 
@@ -256,8 +254,6 @@ class Flow {
     switch (event.type) {
       case 'poll':
         return applyPoll(store, event, writes, sourceProject(context.settings, event.source), manages, (url) => context.linkKey(url));
-      case 'claim':
-        return refuseWith(applyClaim(store, event, now, sourceProject(context.settings, event.source), manages));
       case 'environment-claim': {
         const { answer, fact } = applyEnvironmentClaim(store, event, now, sourceProject(context.settings, event.source));
 
@@ -456,11 +452,10 @@ function promoteCredentials(store: Store, event: FlowEvent): void {
   }
 }
 
-/** The project `event` acts in: a poll's or claim's source's, a pool ticket's, a start's own; null for another event. */
+/** The project `event` acts in: a poll's or notice's source's, a pool ticket's, a start's own; null for another event. */
 function eventProject(store: Pick<Store, 'work'>, context: Pick<FlowContext, 'settings'>, event: FlowEvent): string | null {
   switch (event.type) {
     case 'poll':
-    case 'claim':
     case 'environment-claim':
       return sourceProject(context.settings, event.source);
     case 'pick':

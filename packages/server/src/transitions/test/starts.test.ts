@@ -205,7 +205,7 @@ describe('nextStart', () => {
     expect(nextStart(records([], [queued(5, 5, { queuedAt: NOW }), queued(4, 4, { queuedAt: NOW }), queued(3, 3, { queuedAt: NOW + 1 })]), NOW)).toBe(4);
   });
 
-  it('skips a ticket whose assignment another session claims, though its row shows no wait', () => {
+  it('skips a ticket whose assignment another environment claims, though its row shows no wait', () => {
     const items = [queued(1, 1, { claimKey: 'acme:1', queuedAt: NOW - 10 }), queued(2, 2)];
 
     expect(queueWaits(records([]), items[0]!, NOW)).toEqual([]);

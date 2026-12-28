@@ -1,5 +1,11 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import type { EnvironmentClaimEvent } from '../../transitions/claimStore.js';
+import { Store } from '../../db/store.js';
+import { migrated } from '../../db/test/migrated.js';
 import { Rig, issue } from './flowRig.js';
 
 const KEY = 'issue:assignment-1';
@@ -81,26 +87,13 @@ describe("another environment's claim", () => {
     expect(h.store.work.workItem(item.id)).not.toBeNull();
   });
 
-  it("is refused when a session's claim or another environment's holds the assignment, and applies again for the same environment", () => {
+  it("is refused when a third environment's claim holds the assignment, and applies again for the same environment", () => {
     const { h, ticketId } = arrived();
 
     expect(h.send(notice()).notice).toEqual({ answer: 'applied' });
     expect(h.send(notice()).notice).toEqual({ answer: 'applied' });
     expect(h.send(notice(KEY, 'env-c')).notice).toEqual({ answer: 'refused', reason: expect.stringContaining('Another claim') });
     expect(h.store.claims.environmentOf(ticketId, KEY)).toBe('env-b');
-  });
-
-  it("is refused for a session's claim of the assignment, and a session's claim is refused for the environment's", () => {
-    const h = new Rig();
-    const action = h.act({ type: 'new-session', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo' })[0];
-    const sessionId = h.started(action);
-
-    h.store.work.updateWorkItem(h.store.sessions.session(sessionId)!.workItemId, { playbook: 'support:defect' });
-
-    const claim = { type: 'claim' as const, sessionId, source: 'github', sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url: 'https://github.com/acme/widgets/issues/7', key: KEY, release: false, assigned: true };
-
-    expect(h.send(notice()).notice).toEqual({ answer: 'applied' });
-    expect(h.send(claim).refused).toBe('Another environment claims this assignment.');
   });
 
   it('records what it did in the ticket History', () => {
@@ -117,25 +110,24 @@ describe("another environment's claim", () => {
     ]);
   });
 
-  it("is not released by a session's late release of the assignment it held before", () => {
-    const h = new Rig();
-    const action = h.act({ type: 'new-session', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo' })[0];
-    const sessionId = h.started(action);
-    const reporter = h.store.sessions.session(sessionId)!.workItemId;
+  it("replaces a session's claim of the same assignment that was released earlier", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'volant-claim-'));
 
-    h.store.work.updateWorkItem(reporter, { playbook: 'support:defect' });
+    try {
+      const path = join(dir, 'volant.db');
+      migrated.write(path);
+      const raw = new DatabaseSync(path);
+      raw.exec(`INSERT INTO tickets (id, project, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'p', 'github', '7', 'Issue 7', 'https://github.com/acme/widgets/issues/7', 1, '');
+        INSERT INTO claims (ticketId, key, at, sessionId, workItemId, playbook) VALUES (1, '${KEY}', 5, 's1', 9, 'support:defect')`);
+      raw.close();
+      const h = new Rig({ store: Store.open(path) });
 
-    const claim = { type: 'claim' as const, sessionId, source: 'github', sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url: 'https://github.com/acme/widgets/issues/7', key: KEY, release: false, assigned: true };
-
-    h.act(claim);
-    // The session's work item ends, releasing its claim; the environment then claims the same assignment.
-    h.act({ type: 'mark-done', workItemId: reporter });
-    expect(h.send(notice()).notice).toEqual({ answer: 'applied' });
-
-    const ticketId = h.store.work.findTicket('github', '7')!.id;
-
-    expect(h.send({ ...claim, release: true }).refused).toMatch(/Another environment claims|Only the current session/);
-    expect([h.store.work.ticket(ticketId)?.claimKey, h.store.claims.environmentOf(ticketId, KEY)]).toEqual([KEY, 'env-b']);
+      expect(h.store.claims.released(1, KEY)).toBe(true);
+      expect(h.send(notice()).notice).toEqual({ answer: 'applied' });
+      expect([h.store.work.ticket(1)?.claimKey, h.store.claims.environmentOf(1, KEY), h.store.claims.forTicket(1)]).toEqual([KEY, 'env-b', []]);
+      h.store.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
-

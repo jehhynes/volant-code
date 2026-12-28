@@ -40,7 +40,7 @@ export interface StartTicketChanges {
 /** Decides the whole start before anything is written: a refusal leaves no ticket, work item or notice. */
 export function startTicket(records: StartTicketRecords, event: StartTicketEvent, now: number): Outcome<StartTicketChanges, AssignmentFact> {
   if (records.ticket?.claimKey != null) {
-    return { refused: "A session here claims the ticket's assignment." };
+    return { refused: "Another environment claims the ticket's assignment." };
   }
 
   const chosen = event.playbook;

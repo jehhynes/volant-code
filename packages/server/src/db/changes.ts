@@ -24,7 +24,7 @@ export type Change = ChangeOwner &
     | { type: 'blockers'; from: TicketBlocker[]; to: TicketBlocker[] }
     /** `snoozed` null when only the snooze's end changed; `until` the new end when it changed, else null. */
     | { type: 'snoozed'; snoozed: boolean | null; until: number | null }
-    /** `released`: the claim was released because the work item that reported it is done or deleted. */
+    /** `released`: an earlier server released a session's claim because the work item that reported it was done or deleted. */
     | { type: 'claim'; key: string | null; released?: true }
     /** History has no words for it. */
     | { type: 'source-id'; sourceId: string | null }
