@@ -1006,9 +1006,9 @@ describe("the list's CSS", () => {
       'position: fixed; right: env(safe-area-inset-right); bottom: var(--hold-talk-bottom); left: env(safe-area-inset-left); z-index: var(--vc-z-hold-talk); height: 0; pointer-events: none;',
     ]);
     expect(css).toContain('#root { --hold-talk-bottom: var(--vc-console-keys-top, env(safe-area-inset-bottom)); }');
-    // Holding the composer's mic, above the composer where it spans the corner: tabs folded, or the maximized column ending above it.
+    // Holding the composer's mic, above the composer where it spans the corner: tabs folded.
     expect(css).toContain(
-      ':where(html:not(.phone)) #root.hold-talk-box:is(:not(.wide), .maximized) { --hold-talk-bottom: max(var(--vc-console-keys-top, env(safe-area-inset-bottom)), var(--vc-composer-top)); }',
+      ':where(html:not(.phone)) #root.hold-talk-box:not(.wide) { --hold-talk-bottom: max(var(--vc-console-keys-top, env(safe-area-inset-bottom)), var(--vc-composer-top)); }',
     );
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #hold-talk')).toEqual(['left: calc(48px + env(safe-area-inset-left));']);
     // On a phone as in every layout: it shows only inside a work item, where the bottom bar hides.
@@ -1171,12 +1171,6 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === ':where(html.phone) #root:not(.work-item-open) > .bottom-bar').join(' ')).toMatch(/^display: flex;.*padding: 2px 12px max\(2px, env\(safe-area-inset-bottom\) - 16px\);/);
     // Besides the background image's translucent fill.
     expect(declarationsOf((selector) => /bottom-bar$/.test(selector) && !selector.startsWith('html.page-background'))).toHaveLength(2);
-  });
-
-  it('ends the maximized column above the composer while the mic is on, at the composer\'s measured height', () => {
-    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized.dictating > .detail')).toEqual(['bottom: var(--vc-composer-top); border-bottom: 1px solid var(--vc-border);']);
-    // The column's own rule still runs it to the page's bottom while the mic is off.
-    expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide.maximized > .detail').join(' ')).toMatch(/inset: var\(--vc-top\) env\(safe-area-inset-right\) 0 calc\(48px \+ env\(safe-area-inset-left\)\);/);
   });
 
   it('puts Status and Artifacts beside the conversation only where #root.wide says they fit, never on a phone', () => {

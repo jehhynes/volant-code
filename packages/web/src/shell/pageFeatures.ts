@@ -1031,8 +1031,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // Each work item's tabs as it opens and as the operator leaves them (workItemTabs.ts).
   const workTabs = workItemTabs(keptTabs, choice, tabKinds, { session, opened, routing, selection, layout: shownLayout, tabs, pool: links.pool, opening: () => openingShown() });
 
-  // The page shows the composer on every tab while dictation is on, and New session in this work item…'s draft in its head, Agent tab and note;
-  // the conversation stays at its end as the live words change the box's height, and comes to its end for a send.
+  // The page shows New session in this work item…'s draft in its head, Agent tab and note; the conversation stays at its end as the live words change the box's height, and comes to its end for a send.
   signal.addEventListener(
     'abort',
     composer.subscribe((next, before) => {

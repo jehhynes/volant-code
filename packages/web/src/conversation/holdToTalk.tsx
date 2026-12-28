@@ -85,7 +85,7 @@ export interface HoldPorts {
 export interface HoldOwners {
   readonly settings: Pick<WebSettingsSlice, 'holdToTalk' | 'holdToTalkKey'>;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
-  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'micHeld' | 'get' | 'hidden' | 'sendWords' | 'giveBack' | 'keyOf' | 'voice' | 'micKey' | 'micHandlers' | 'micShown' | 'frozen' | 'dictate'> & {
+  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'micHeld' | 'get' | 'hidden' | 'sendWords' | 'giveBack' | 'keyOf' | 'voice' | 'micKey' | 'micHandlers' | 'micShown' | 'frozen'> & {
     readonly start: Pick<ComposerFeature['start'], 'holds' | 'words'>;
   };
   readonly layout: Pick<PageLayoutSlice, 'listing' | 'phone'>;
@@ -419,7 +419,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
     },
   };
 
-  /** The hold-to-talk key's hold on the button's line, while the composer is hidden: a tap turns on the composer's dictation, which shows it. */
+  /** The hold-to-talk key's hold on the button's line, while the composer is hidden: as with the button, a tap sends nothing. */
   const lineKey: KeyCalls = {
     down: () => {
       begin(true);
@@ -434,7 +434,6 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
         release();
       } else {
         lose(() => HOLD_BELOW, true);
-        composer.dictate();
       }
     },
     active: () => slice.get().key && slice.get().phase === 'holding',

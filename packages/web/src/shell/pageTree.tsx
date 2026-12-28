@@ -119,7 +119,7 @@ export interface PageTreeOwners {
   readonly kinds: readonly TabKind[];
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
   readonly tabs: Pick<TabCommands, 'pickNamed'>;
-  readonly composer: Pick<ComposerFeature, 'Shows' | 'LeaveAsk' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'dictating' | 'hidden' | 'subscribe' | 'start'>;
+  readonly composer: Pick<ComposerFeature, 'Shows' | 'LeaveAsk' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'hidden' | 'subscribe' | 'start'>;
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'boxed' | 'enabledOnTouch' | 'subscribe'>;
   readonly stopping: SessionStop;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
@@ -494,8 +494,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   /**
    * The root's classes, which the stylesheets lay the page out by, as the tree's first child, so the list's rows and the panes take their places
    * in that layout: on a narrow screen the list and the conversation are each a full-width view (shell.css), the list showing until a work item
-   * is opened; where the tabs fold into the conversation's, the composer and the note show only on the Agent tab while dictation is off, and
-   * while it is on the composer shows under every tab and the maximized column ends above it; a pool ticket has no conversation, so no composer
+   * is opened; where the tabs fold into the conversation's, the composer and the note show only on the Agent tab; a pool ticket has no conversation, so no composer
    * either (`hidden`). The toast shows at the top (`toast-top`, toast.css) while Hold to talk is on with a touch
    * screen, and in a window too narrow for the History and Artifacts column, whose bottom right corner is the composer's; while the button holds
    * the composer's mic, it keeps clear of the composer (`hold-talk-box`). On a phone, a work item open, with neither Settings nor Server over
@@ -510,7 +509,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ['server-open', view === 'task-manager'],
       ['wide', side],
       ['item-opening', pending !== null || switching !== null],
-      ['dictating', composer.dictating()],
       ['worktrees-open', view === 'worktrees'],
       ['app-open', appOf(view) !== null],
       ['off-conversation', view !== null || composer.hidden()],

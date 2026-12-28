@@ -85,10 +85,6 @@
   @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
   &:disabled { opacity: 0.6; cursor: default; }
 }
-.composer-sent { display: flex; align-items: center; gap: var(--vc-gap-icon); margin: 0 0 calc(var(--vc-space) * 1.5); color: var(--vc-muted); font-size: var(--vc-em-secondary);
-  &[hidden] { display: none; }
-  & .codicon { color: var(--vc-success); }
-}
 /* The composer's edges line up with the timeline's: the same 900 px at most inside the same 20 px of padding as the conversation's scroller. */
 /* --vc-composer-pad: the composer's side padding, which question cards keep to as well. */
 .main { --vc-composer-pad: var(--vc-pane-padding);
@@ -197,7 +193,6 @@
 @media (max-width: 600px) {
   #composer, #note { padding: 0; }
   .session-note { border-left: none; border-right: none; border-radius: 0; }
-  .composer-sent { padding: 0 calc(var(--vc-space) * 3); }
 }
 /* A phone on its side has under 430 px of height, so the timeline gets most of it (S1 in the 2026-11-26 UI pass): the header and the tab strip
    share one bar, the header's title taking what the tabs leave, and the composer is one row, Attach and the chips
@@ -212,7 +207,6 @@
   :where(html.phone) #composer .composer-input { order: 2; flex: 1 1 0; min-width: 0; }
   :where(html.phone) #composer .composer-end { order: 3; flex: none; margin-left: 0; }
   :where(html.phone) .session-note { border-left: none; border-right: none; border-radius: 0; }
-  :where(html.phone) .composer-sent { padding: 0 calc(var(--vc-space) * 3); }
 }
 /* The mic button, the composer's and a question card's, a ghost icon while off: an outlined mic. While on it takes the selected tint and border,
    on hover too, which keep it apart from the filled send button, and a filled mic, ringed by a turning arc while it starts and pulsing while it
@@ -269,9 +263,9 @@
   :root { --hold-talk-size: calc(var(--vc-space) * 18); }
 }
 #root { --hold-talk-bottom: var(--vc-console-keys-top, env(safe-area-inset-bottom)); }
-/* Holding the composer's mic, above the composer and the note over it where they span the corner: where the tabs fold into the conversation's,
-   or under the maximized column, which ends above the composer while it shows. In the side-by-side layout the corner is the side column's. */
-:where(html:not(.phone)) #root.hold-talk-box:is(:not(.wide), .maximized) { --hold-talk-bottom: max(var(--vc-console-keys-top, env(safe-area-inset-bottom)), var(--vc-composer-top)); }
+/* Holding the composer's mic, above the composer and the note over it where they span the corner: where the tabs fold into the conversation's.
+   In the side-by-side layout the corner is the side column's. */
+:where(html:not(.phone)) #root.hold-talk-box:not(.wide) { --hold-talk-bottom: max(var(--vc-console-keys-top, env(safe-area-inset-bottom)), var(--vc-composer-top)); }
 /* There it lies over the conversation's end, so the conversation leaves the press square's height at its end, and its last item, such as a
    question card's Submit, scrolls clear of it. */
 :where(html:not(.phone)) #root.hold-talk-box:not(.wide) #panel.conversation-pane { padding-bottom: calc(var(--vc-space) * 4 + var(--vc-end) + var(--hold-talk-zone)); }

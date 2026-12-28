@@ -31,8 +31,6 @@ export type ComposerMenu = { readonly kind: 'files'; readonly items: ReadonlyArr
 export interface ComposerView {
   /** The chip of questions waiting over the composer. */
   chip: ComponentProps<typeof QuestionsChip>;
-  /** Whether the Sent line shows, for a message sent from another tab. */
-  sent: boolean;
   /** The `@` or `/` list open, with its active option. */
   menu: { readonly list: ComposerMenu; readonly active: number } | null;
   files: readonly Attached[];
@@ -97,8 +95,6 @@ export interface ComposerActions {
   pick(picker: HTMLInputElement): void;
   attach(files: readonly File[]): void;
   remove(id: number): void;
-  /** The Sent line's Show: the Agent tab, where the reply shows. */
-  showAgent(): void;
 }
 
 const ComposerActionsContext = handlersContext<ComposerActions>('A composer control');
@@ -183,13 +179,6 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
     <ComposerActionsContext.Provider value={actions}>
       {/* While a card that can be answered is out of view, how many of its questions wait. */}
       <QuestionsChip {...view.chip} />
-      <div class="composer-sent" role="status" hidden={!view.sent}>
-        <span class="codicon codicon-check" aria-hidden="true"></span>
-        <span>Sent.</span>
-        <button type="button" class="mp-link" data-action="sent-show" onClick={actions.showAgent}>
-          Show
-        </button>
-      </div>
       {view.chips === null && view.cancel === null ? null : (
         <div class="draft-choices">
           <div class="draft-chips" role="group" aria-label="Choices">

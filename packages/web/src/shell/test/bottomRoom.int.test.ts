@@ -32,8 +32,6 @@ interface Place {
   readonly right: number;
   readonly width: number;
   readonly order: string[];
-  /** How far above the screen's bottom the History and Artifacts column ends. */
-  readonly column: number;
 }
 
 /** The safe-area top the checks set, as an iPhone's status bar gives it. */
@@ -60,7 +58,6 @@ async function place(width: number, bottom: Bottom, mobile = false): Promise<Pla
   const cards = (bottom.cards ?? ['Saved']).map((text) => `<div class="toast toast-default"><div class="toast-body"><span class="toast-text">${text}</span></div></div>`).join('');
   const body = `<div id="root" class="${bottom.classes}">
     <div class="main">${box('class="settings-bar"', bottom.settingsBar)}${box('id="note"', bottom.note, bottom.composer)}${box('id="composer"', bottom.composer)}</div>
-    <aside class="detail"></aside>
     <div id="toast">${cards}</div>
   </div>`;
   const rootVars = [`--vc-top: ${TOP}px;`, bottom.viewportTop === undefined ? '' : `--vc-viewport-top: ${bottom.viewportTop}px;`, bottom.consoleKeys === undefined ? '' : `--vc-console-keys-top: ${bottom.consoleKeys}px;`].join(' ');
@@ -72,7 +69,7 @@ async function place(width: number, bottom: Bottom, mobile = false): Promise<Pla
     const screen = document.documentElement;
     const order = [...document.querySelectorAll('.toast')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((one) => one.textContent ?? '');
 
-    return { toast: Math.round(screen.clientHeight - host.bottom), top: Math.round(host.top), left: Math.round(host.left), right: Math.round(screen.clientWidth - host.right), width: Math.round(host.width), order, column: Math.round(screen.clientHeight - document.querySelector('.detail')!.getBoundingClientRect().bottom) };
+    return { toast: Math.round(screen.clientHeight - host.bottom), top: Math.round(host.top), left: Math.round(host.left), right: Math.round(screen.clientWidth - host.right), width: Math.round(host.width), order };
   });
 
   await context.close();
@@ -84,14 +81,8 @@ describe('the toast at the bottom right, in a wide window', () => {
     expect(await place(1600, { classes: 'wide work-item-open', composer: 135 })).toMatchObject({ toast: 12, right: 16, width: 360 });
   });
 
-  it('stays there on a wide touch screen, and under a maximized column while dictating', async () => {
+  it('stays there on a wide touch screen', async () => {
     expect(await place(1100, { classes: 'wide work-item-open', composer: 135 }, true)).toMatchObject({ toast: 12, right: 16, width: 360 });
-    expect((await place(1300, { classes: 'wide work-item-open maximized dictating', composer: 135 })).toast).toBe(12);
-  });
-
-  it('ends the maximized column where the composer and the note over it start, while dictating alone', async () => {
-    expect((await place(1300, { classes: 'wide work-item-open maximized dictating', composer: 135, note: 40 })).column).toBe(175);
-    expect((await place(1300, { classes: 'wide work-item-open maximized', composer: 135, note: 40 })).column).toBe(0);
   });
 
   it("sits above the console's keys and Settings' Save bar", async () => {

@@ -231,6 +231,8 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       box.dispatchEvent(new Event('input'));
     },
     mic: () => composerHost.querySelector<HTMLButtonElement>('button.mic')!,
+    /** Another of the page's mics starts, as a question card's. */
+    otherMic: (): void => composer.voice.mics.claim(() => {}),
     error: (): string | null => toastBox.current()?.text ?? null,
     close: () => {
       closing.abort();
@@ -844,41 +846,29 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it("does not show while the composer's mic is on, which shows the composer, and a hold ends when the composer's mic starts, its words below the draft", async () => {
-    const { pointer, button, mic, sends, box, close } = start();
-
-    mic().click();
-    await flush();
-    expect(button()).toBeNull();
-    mic().click();
-    FakeDictation.last!.end();
-    await flush();
-    expect(button()!.className).toBe('hold-talk idle off');
+  it("ends a hold when another of the page's mics starts, as a question card's, its words below the draft", async () => {
+    const { pointer, button, otherMic, sends, box, close } = start();
 
     pointer('pointerdown');
     const held = FakeDictation.last!;
 
     held.hear(['from the button', true]);
-    // A second finger on the composer's mic.
-    mic().click();
+    otherMic();
     await flush();
     expect(held.aborted).toBe(true);
-    expect(button()).toBeNull();
+    expect(button()!.className).toBe('hold-talk idle off');
     held.end();
     await flush();
     expect(sends).toEqual([]);
     expect(box.value).toBe('from the button');
 
     // Released and finishing, the mic starting drops it at once, before the page draws again.
-    mic().click();
-    FakeDictation.last!.end();
-    await flush();
     pointer('pointerdown');
     const finishing = FakeDictation.last!;
 
     finishing.hear(['too late', true]);
     pointer('pointerup');
-    mic().click();
+    otherMic();
     finishing.end();
     await flush();
     expect(sends).toEqual([]);
@@ -1272,7 +1262,7 @@ describe('the hold-to-talk key', () => {
     close();
   });
 
-  it('turns the composer\'s dictation on with a tap while the composer is hidden, which shows it, sending nothing', async () => {
+  it('does nothing with a tap while the composer is hidden, which stays hidden with its dictation off', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     const { composer, line, sends, close } = start({}, { touch: false, composerShown: false });
 
@@ -1281,7 +1271,7 @@ describe('the hold-to-talk key', () => {
     vi.advanceTimersByTime(HOLD_PRESS_MS - 100);
     key('keyup', CTRL_SPACE);
     await flush();
-    expect([composer.dictating(), composer.hidden(), line(), sends]).toEqual([true, false, null, []]);
+    expect([composer.dictating(), composer.hidden(), line(), sends]).toEqual([false, true, null, []]);
     close();
   });
 
@@ -1305,8 +1295,7 @@ describe('the hold-to-talk key', () => {
     vi.advanceTimersByTime(HOLD_PRESS_MS);
     key('keyup', CTRL_SPACE, 2_000 + HOLD_PRESS_MS - 1);
     await flush();
-    // The composer, now shown, holds the words, so no message says where they are.
-    expect([sends, box.value, error(), composer.dictating(), composer.hidden()]).toEqual([[], 'a draft\n\ncheck the logs', null, true, false]);
+    expect([sends, box.value, error(), composer.dictating(), composer.hidden()]).toEqual([[], 'a draft\n\ncheck the logs', HOLD_BELOW, false, true]);
     close();
   });
 
@@ -1421,12 +1410,12 @@ describe('the hold-to-talk key', () => {
   });
 
   it('leaves Esc to the page once another mic ended the hold', async () => {
-    const { line, composer, close } = start({}, { touch: false });
+    const { line, otherMic, close } = start({}, { touch: false });
 
     key('keydown', CTRL_SPACE);
     await flush();
     expect(line()).not.toBeNull();
-    composer.dictate();
+    otherMic();
     await flush();
     expect(line()).toBeNull();
     expect(key('keydown', { code: 'Escape', key: 'Escape', ctrlKey: true })).toBe(true);

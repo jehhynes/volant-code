@@ -285,7 +285,7 @@ describe('the page', () => {
     page.close();
   });
 
-  it('shows the composer on every tab while dictation is on for the session shown, and hides it as soon as dictation stops', async () => {
+  it('stops dictation, its words kept in the box, when another tab or the maximized column hides the composer, and goes on when the window widens or narrows', async () => {
     speech();
     window.innerWidth = 700;
     keepHistoryOpen();
@@ -294,104 +294,43 @@ describe('the page', () => {
     const composer = root.querySelector<HTMLElement>('#composer')!;
     const input = composer.querySelector('textarea')!;
     const mic = () => composer.querySelector<HTMLElement>('button.mic')!;
-    const offTab = () => root.classList.contains('off-conversation');
+    const state = () => [root.classList.contains('off-conversation'), mic().getAttribute('aria-pressed')];
+    const press = async (selector: string): Promise<void> => {
+      root.querySelector<HTMLElement>(selector)!.click();
+      await rendered();
+    };
+    const dictate = async (words: string): Promise<void> => {
+      mic().click();
+      await rendered();
+      FakeDictation.last!.listen();
+      FakeDictation.last!.hear([words, false]);
+      await rendered();
+      expect(state()).toEqual([false, 'true']);
+    };
 
     source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
     await rendered();
-    root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
-    await rendered();
-    expect(offTab()).toBe(true);
-    expect(root.classList.contains('dictating')).toBe(false);
+    await dictate('one');
+    await press('[data-tab="history"]');
+    expect([...state(), FakeDictation.last!.aborted, input.value]).toEqual([true, 'false', true, 'one']);
 
-    // From the click, starting and then listening, the composer stays under the History tab with its mic button, and its box keeps the focus.
-    root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
-    await rendered();
-    mic().click();
-    await rendered();
-    root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
-    await rendered();
-    expect([offTab(), root.classList.contains('dictating')]).toEqual([false, true]);
-    FakeDictation.last!.listen();
-    expect([offTab(), root.classList.contains('dictating')]).toEqual([false, true]);
-    expect(mic().classList.contains('listening')).toBe(true);
-    input.focus();
-    await rendered();
-    source.emit('unread', { workItemId: 1, count: 1 });
-    await rendered();
-    expect(document.activeElement).toBe(input);
-
-    // Stopped by its own button, it hides at once.
-    mic().click();
-    await rendered();
-    expect(FakeDictation.last!.stopped).toBe(true);
-    expect(offTab()).toBe(true);
-    expect(document.activeElement).not.toBe(input);
-
-    // Ended by the browser, as after a silence, it hides at once too.
-    root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
-    await rendered();
-    mic().click();
-    await rendered();
-    root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
-    await rendered();
-    FakeDictation.last!.listen();
-    FakeDictation.last!.end();
-    await rendered();
-    expect(offTab()).toBe(true);
-
-    // A session the page can no longer talk to stops it.
-    root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
-    await rendered();
-    mic().click();
-    await rendered();
-    source.emit('session', { session: session({ state: 'ended', conversation: 'read-only', reason: 'Ended.' }) });
-    await rendered();
-    expect(FakeDictation.last!.aborted).toBe(true);
-    expect(root.classList.contains('dictating')).toBe(false);
-
-    // The wide layout keeps the composer with the conversation, marking dictation for the maximized column.
-    source.emit('session', { session: session() });
-    await rendered();
-    mic().click();
-    await rendered();
+    // Wider, the conversation keeps its own column: dictation goes on there, until the other column is maximized over it.
+    await press('[data-tab="conversation"]');
+    await dictate('two');
     resizeTo(1920);
     await rendered();
-    expect(root.classList.contains('wide')).toBe(true);
-    expect(root.classList.contains('dictating')).toBe(true);
-    resizeTo(1024);
-    await rendered();
-    page.close();
-    expect(FakeDictation.last!.aborted).toBe(true);
-  });
+    expect([root.classList.contains('wide'), ...state()]).toEqual([true, false, 'true']);
+    await press('#detail .detail-head .panel-max');
+    expect([...state(), FakeDictation.last!.aborted, input.value]).toEqual([true, 'false', true, 'one two']);
 
-  it("brings the card the questions chip goes to into view once the Agent tab it shows is drawn, from another tab where dictation keeps the composer", async () => {
-    speech();
-    window.innerWidth = 700;
-    keepHistoryOpen();
-    const scrolled: string[] = [];
-
-    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
-      scrolled.push(this.dataset['cardKey'] ?? '');
-    };
-    onTestFinished(() => void delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView);
-
-    const { page, source } = start();
-    const items = [reply('r1', 1, { opening: '1. Port? {#port}\n   - A) 1\n   - B) 2' })];
-
-    source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items, questions: questionsOf(items), more: false, state: null, artifacts: [] });
+    // Restored, the composer is back with its draft. A narrowed window shows the Agent tab, so dictation goes on.
+    await press('#detail .detail-head .panel-max');
+    expect(state()).toEqual([false, 'false']);
+    await press('#detail [data-side="history"]');
+    await dictate('three');
+    resizeTo(700);
     await rendered();
-    root.querySelector<HTMLElement>('#composer button.mic')!.click();
-    await rendered();
-    root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
-    await rendered();
-    expect(root.querySelector('#panel .question-card')).toBeNull();
-    expect(root.querySelector<HTMLElement>('#composer > .question-waiting')!.hidden).toBe(false);
-
-    root.querySelector<HTMLElement>('#composer .question-waiting')!.click();
-    expect(scrolled).toEqual([]);
-    await rendered();
-    expect(root.querySelector('#panel .question-card')).not.toBeNull();
-    expect(scrolled).toEqual(['reply:r1']);
+    expect([root.classList.contains('wide'), ...state()]).toEqual([false, false, 'true']);
     page.close();
   });
 
@@ -408,7 +347,7 @@ describe('the page', () => {
     source.emit('hello', { key: 'pk', groups: [], scope: { ...scope, scopeGen: 4, workItemId: 2, workItem: { ...scope.workItem!, workItemId: 2 } }, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
     await rendered();
     expect(FakeDictation.last!.aborted).toBe(true);
-    expect(root.classList.contains('dictating')).toBe(false);
+    expect(root.querySelector('#composer button.mic')?.getAttribute('aria-pressed')).toBe('false');
     expect(mic().getAttribute('aria-pressed')).toBe('false');
 
     mic().click();
@@ -651,7 +590,7 @@ describe('the page', () => {
     await rendered();
     await flush();
     expect(FakeDictation.last!.aborted).toBe(true);
-    expect(root.classList.contains('dictating')).toBe(false);
+    expect(root.querySelector('#composer button.mic')?.getAttribute('aria-pressed')).toBe('false');
 
     // A wide page keeps the conversation beside the list: dictation goes on.
     window.innerWidth = 1440;

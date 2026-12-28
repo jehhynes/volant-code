@@ -65,8 +65,6 @@ import type { DictationStop } from '../plugins/dictationProvider.js';
 export const HOLD_OFFLINE = 'Hold to talk sent nothing: the page is offline. What you said stays in the box.';
 /** What a hold released while another message is on its way says. */
 export const HOLD_WAITS = 'Not sent: your last message is still on its way. What you said is in the box.';
-/** How long the composer says a message sent from the History or Artifacts tab went. */
-export const SENT_NOTE_MS = 4_000;
 const SENT = 'Sent.';
 
 /** A message as it left the box, which a failed send gives back. */
@@ -88,8 +86,6 @@ export interface ComposerState {
   readonly sending: boolean;
   /** The messages on their way, shown in the conversation from Send until the server shows its own (`withSent`). */
   readonly pending: readonly ComposerSent[];
-  /** Whether the Sent line shows, for a message sent from another tab. */
-  readonly sent: boolean;
   readonly dictation: MicState;
   /** Why a message of another work item was not sent, shown when the composer shows that work item again. */
   readonly errors: ReadonlyMap<string, string>;
@@ -168,14 +164,13 @@ export function composerFeature(
   { store, host, server, signal, voice = quietVoice() }: ComposerPorts,
   { session, connection, selection, layout, tabs, cards, parts, place, keyOf = String, harnesses, starting, cover, viewOnly }: ComposerOwners,
 ) {
-  const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], sent: false, dictation: 'off', errors: new Map(), micHold: null });
+  const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], dictation: 'off', errors: new Map(), micHold: null });
   /** The choice of another work item or session waiting for the operator to discard the draft's message (`mayLeave`); null with none. */
   const asking = store.own<'leaveAsk', (() => void) | null>('leaveAsk', null);
   const set = (change: Partial<ComposerState>): void => slice.set({ ...slice.get(), ...change });
   const shown = (): string | null => slice.get().workItemId;
   const text = (): string => slice.get().text;
   const box = createRef<HTMLTextAreaElement>();
-  let sentTimer: ReturnType<typeof setTimeout> | undefined;
   /** The work item of the message on its way, null with none; `saved` while the draft kept for it is still that message, so a reload shows it again. */
   let going: { readonly from: string | null; saved: boolean } | null = null;
   const goingSaved = (item: string): boolean => going?.saved === true && going.from === item;
@@ -405,7 +400,7 @@ export function composerFeature(
 
     set({ pending: slice.get().pending.map((each) => (each.id === sent.id ? { ...each, text } : each)) });
   };
-  // Dictation into the box; while it is on, the composer shows on every tab, so you see that it is on.
+  // Dictation into the box, which ends when the composer goes out of view (`Shows`).
   const dictation = new Dictation({
     provider: voice.provider,
     lang: () => navigator.language,
@@ -636,7 +631,7 @@ export function composerFeature(
   const micOff = (): boolean => kinds.frozen() || trailing !== null;
   /** Draws the composer from the shown work item's state. */
   const draw = (): void => {
-    const { text: typed, live, sending, sent } = slice.get();
+    const { text: typed, live, sending } = slice.get();
     // The box takes dictation while the page is offline; Send waits for the connection.
     const full = talks() || (connection.connected() && other() !== null) || (dictationGoing() && takesWords());
     const spec = other();
@@ -665,7 +660,6 @@ export function composerFeature(
       <Composer
         view={{
           chip: cards.chip(),
-          sent,
           menu: list.shown(),
           files: spec === null ? previewed(shownFiles(), selectedKey(connection.key(), session.scope())) : showsDraftFiles() ? shownDraftFiles().map(({ chip }) => chip) : [],
           filesReadOnly: spec !== null && kinds.frozen(),
@@ -780,29 +774,14 @@ export function composerFeature(
     }
   };
   /**
-   * Whether no conversation shows, so neither does the composer: a pool ticket, or, while dictation is off, another tab where the tabs fold
-   * into the conversation's, or the maximized column over the conversation; a work item being opened opens on the Agent tab there, so its
+   * Whether no conversation shows, so neither does the composer: a pool ticket, or another tab where the tabs fold into the conversation's, or the maximized column over the conversation; a work item being opened opens on the Agent tab there, so its
    * composer keeps its place meanwhile.
    */
   const hidden = (): boolean =>
-    parts().links.pool.row() !== null || (covered() === null && session.scope() !== null && selection.placeholder() === null && !tabs.homeShown() && slice.get().dictation === 'off');
-  /** A message sent from another tab leaves that tab shown, with a short line that it went. */
+    parts().links.pool.row() !== null || (covered() === null && session.scope() !== null && selection.placeholder() === null && !tabs.homeShown());
+  /** A message whose send ends once the composer is hidden, as after another tab is chosen, is confirmed in the toast. */
   const confirmSent = (): void => {
-    clearTimeout(sentTimer);
-
-    // Where the composer hides, off the Agent tab where the tabs fold into the conversation's or under the maximized column, the toast says it.
-    if (hidden()) {
-      set({ sent: false });
-      showToast(SENT, 'default', { icon: 'check' });
-      return;
-    }
-
-    // The maximized column shows a tab over the conversation, with the composer below it while the mic is on.
-    set({ sent: !tabs.homeShown() });
-
-    if (slice.get().sent) {
-      sentTimer = setTimeout(() => set({ sent: false }), SENT_NOTE_MS);
-    }
+    if (hidden()) showToast(SENT, 'default', { icon: 'check' });
   };
   /**
    * Puts a message's text that was not sent back in its own work item's draft, below what is there or, with `above`, above it, with why;
@@ -860,7 +839,7 @@ export function composerFeature(
     }
   };
   /**
-   * Typing takes over from the mic: dictation and a hold's press end, the words still being heard joining the box. One already stopped, as by a
+   * Typing, or the composer going out of view, takes over from the mic: dictation and a hold's press end, the words still being heard joining the box. One already stopped, as by a
    * Send, still gives its last words.
    */
   const typeOver = (): void => {
@@ -1477,7 +1456,6 @@ export function composerFeature(
       draw();
       box.current?.focus();
     },
-    showAgent: () => tabs.showHome(),
   };
 
   /** The composer follows the work item shown: its own draft, enabled only for a session it can talk to. */
@@ -1561,20 +1539,10 @@ export function composerFeature(
   if (starting !== undefined) signal.addEventListener('abort', starting.subscribe(() => start.follow(true)));
   // A draft's choices, such as New session in this work item…'s model, decide whether Send can go.
   for (const one of [slice, list, models, files, cards, newSession, start]) one.subscribe(() => draw());
-  // Leaving the conversation for the phone's list (Back or the browser's back) leaves the work item, so dictation stops, its words
-  // kept, unless its Stop already turned the mic off and the last words are still to come.
-  let listing = layout.listing();
-  const followListing = (): void => {
-    const was = listing;
-
-    listing = layout.listing();
-    if (listing && !was && slice.get().dictation !== 'off') dictation.finish();
-  };
-
-  for (const one of [layout, selection]) one.subscribe(followListing);
   /**
    * In the page's tree, after the root's classes that show the composer or hide it (shell.css) are set: a box drawn while hidden measured no
-   * height, so it is drawn again once it shows, and a box hidden gives up the focus.
+   * height, so it is drawn again once it shows, and a box hidden gives up the focus. Dictation and the mic's hold end once the composer goes out
+   * of view, as under another tab, the maximized column or the phone's list, their words kept in the box (operator decision 2026-12-28).
    */
   const Shows = (): null => {
     const off = hidden();
@@ -1582,6 +1550,7 @@ export function composerFeature(
 
     useLayoutEffect(() => {
       if (shows) draw();
+      else typeOver();
     }, [shows]);
     useLayoutEffect(() => {
       if (off && host.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
@@ -1612,7 +1581,6 @@ export function composerFeature(
     { signal },
   );
   signal.addEventListener('abort', () => {
-    clearTimeout(sentTimer);
     clearDraftFiles();
     // A message still taking its last words keeps those heard with its draft.
     if (trailing === null) dictation.abort();
@@ -1644,7 +1612,7 @@ export function composerFeature(
 
   return {
     // ---- Selectors ----
-    /** The composer's state and its changes: the conversation follows the live words and the sends, and the page shows the composer on every tab while dictation is on. */
+    /** The composer's state and its changes: the conversation follows the live words and the sends. */
     get: (): ComposerState => slice.get(),
     subscribe: slice.subscribe,
     /**
@@ -1664,7 +1632,7 @@ export function composerFeature(
     },
     /** Whether the mic is held, its release sending the box, so the hold-to-talk button and key wait for it. */
     micHeld: (): boolean => slice.get().micHold !== null,
-    /** Whether dictation is on, which shows the composer on every tab. */
+    /** Whether dictation is on. */
     dictating: (): boolean => slice.get().dictation !== 'off',
     /** The page's mics, one listening at a time, which the other mics share. */
     voice,
@@ -1678,8 +1646,6 @@ export function composerFeature(
     micShown,
     /** Whether the mic takes nothing, as while the draft shown is on its way or got no answer. */
     frozen: micOff,
-    /** Starts dictation into the box, as a tap of the mic does. */
-    dictate: (): void => startDictation(),
     /** Whether the session shown takes a reply: Send's condition for a reply, which the hold-to-talk button shares. */
     talks: replies,
     hidden,

@@ -14,7 +14,7 @@ import { toast } from '../../shell/toast.js';
 import { quietVoice } from '../pageVoice.js';
 import { FAKE_PAUSED, FakeDictation, fakeDictation } from '../../test/fakeDictation.js';
 import { message, HARNESSES, scope, sendAnswer, session } from '../../test/pageFixtures.js';
-import { composerFeature, HOLD_WAITS, SENT_NOTE_MS } from '../composerFeature.js';
+import { composerFeature, HOLD_WAITS } from '../composerFeature.js';
 import { HIDDEN_STOP, SEND_CHANGED, SESSION_STOP } from '../dictation.js';
 import { draftOf, keepKindDraft, keepOpenKind } from '../drafts.js';
 import type { DraftKindSpec, DraftOutcome } from '../kindDrafts.js';
@@ -160,9 +160,12 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
   );
   // The page's dialog host, where the question before a choice discards a draft's message shows.
   const dialog = document.createElement('div');
+  // The page's tree draws `Shows`, which ends dictation once the composer goes out of view.
+  const shows = document.createElement('div');
   const drawNote = (): void => {
     mount(note, composer.draftNote());
     mount(dialog, composer.LeaveAsk());
+    mount(shows, <composer.Shows />);
   };
 
   // The page's tree draws the note again on any slice's change, a kind's own choices included.
@@ -988,6 +991,27 @@ describe('the composer in the page\'s layout', () => {
     expect(box.value).toBe('first last');
     close();
   });
+
+  it('ends a held mic whose dictation the browser already ended once the composer goes out of view, so its release sends nothing', async () => {
+    FakeDictation.on = true;
+
+    const { composer, box, layout, sends, close } = start({}, { phone: true });
+
+    composer.micKey.down();
+    FakeDictation.last!.hear(['heard', true]);
+    composer.micKey.held!();
+    // The browser ends it after a pause; the hold goes on.
+    FakeDictation.last!.end();
+    await flush();
+    expect(composer.micHeld()).toBe(true);
+    layout.chooseList(true);
+    await flush();
+    expect(composer.micHeld()).toBe(false);
+    composer.micKey.up(true);
+    await flush();
+    expect([sends(), box.value]).toEqual([[], 'heard']);
+    close();
+  });
 });
 
 describe("the composer's sends", () => {
@@ -1210,16 +1234,14 @@ describe("the composer's sends", () => {
     const showHome = vi.fn();
     const { fetch, waiting } = heldFetch();
     // The tabs fold, and another tab shows.
-    const { host, type, key, sends, said, close } = start({}, { fetch, hold: null, page: { showHome, homeShown: () => false } });
+    const { type, key, sends, said, close } = start({}, { fetch, hold: null, page: { showHome, homeShown: () => false } });
 
     type('From the status');
     key('Enter');
     await flush();
     expect(sends().map((one) => one['text'])).toEqual(['From the status']);
-    // The folded tabs hide the composer off the Agent tab, so the toast says it went, not the composer's own line.
-    expect(host.querySelector<HTMLElement>('.composer-sent')!.hidden).toBe(true);
+    // The folded tabs hide the composer off the Agent tab, so the toast says it went.
     expect(said()).toBe('Sent.');
-    expect(SENT_NOTE_MS).toBe(4_000);
 
     // Files dropped on another tab show the Agent tab, where the composer shows their chips.
     const dropped = new Event('drop', { bubbles: true, cancelable: true });
@@ -1236,13 +1258,12 @@ describe("the composer's sends", () => {
     const showHome = vi.fn();
     const { fetch } = heldFetch();
     // The column covers the Agent tab, which stays the one chosen.
-    const { host, type, key, sends, said, close } = start({}, { fetch, hold: null, page: { showHome, homeShown: () => false, homeChosen: () => true } });
+    const { type, key, sends, said, close } = start({}, { fetch, hold: null, page: { showHome, homeShown: () => false, homeChosen: () => true } });
 
     type('Over the diff');
     key('Enter');
     await flush();
     expect(sends().map((one) => one['text'])).toEqual(['Over the diff']);
-    expect(host.querySelector<HTMLElement>('.composer-sent')!.hidden).toBe(true);
     expect(said()).toBe('Sent.');
 
     const dropped = new Event('drop', { bubbles: true, cancelable: true });

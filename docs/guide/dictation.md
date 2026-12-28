@@ -2,6 +2,8 @@
 
 Speak instead of typing: tap the mic in a message box to dictate, or hold it to dictate and send on release.
 
+Dictation stops when another tab or a maximized panel covers the conversation. What you said stays in the message box.
+
 ## Choose what recognizes speech
 
 Choose it under **Dictation** in Settings › Display:
