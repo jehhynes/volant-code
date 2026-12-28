@@ -93,6 +93,8 @@ export interface ReportChanges {
   state?: ConversationState;
   worktree?: Omit<Worktree, 'id'>;
   link?: Omit<Link, 'id'>;
+  /** The work item that reported the ticket's link to `target` as its own issue, or null when it reported the link without `--own`. */
+  linkOwner?: { ticketId: number; target: string; workItemId: number | null };
   /** The work item's new playbook. */
   playbook?: { workItemId: number; playbook: string };
   /** The session whose outcome a done report sets. */
@@ -171,7 +173,7 @@ const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
 /** `report <kind> <sessionId> …`, as the usage text shows it. */
 export function usageLine(kind: string, entry: ReportTool): string {
-  const args = entry.args.map((arg) => (arg.flag === undefined ? `<${arg.meta}>` : arg.optional === true ? `[--${arg.flag} <${arg.meta}>]` : `--${arg.flag} <${arg.meta}>`));
+  const args = entry.args.map((arg) => (arg.type === 'switch' ? `[--${arg.flag}]` : arg.flag === undefined ? `<${arg.meta}>` : arg.optional === true ? `[--${arg.flag} <${arg.meta}>]` : `--${arg.flag} <${arg.meta}>`));
 
   return ['report', kind, '<sessionId>', ...args].join(' ');
 }
@@ -361,9 +363,10 @@ const link = reportTool({
   args: [
     { key: 'label', flag: 'label', meta: 'text', type: 'trimmed', kept: true },
     { key: 'target', flag: 'target', meta: 'http(s) url', type: 'link', kept: true },
+    { key: 'own', flag: 'own', meta: '', type: 'switch', optional: true, kept: true },
   ],
   offer: 'always',
-  contract: '- `link --label <text> --target <url>`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one.',
+  contract: '- `link --label <text> --target <url> [--own]`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one. Add `--own` only for the issue this work itself is for, such as one you created for its fix, never for a follow-up.',
   check: async (input, sessionId, read) => {
     const refused = await read.linkRefusal(sessionId, input.target);
 
@@ -371,7 +374,12 @@ const link = reportTool({
   },
   reads: ['ticketId'],
   // Links belong to the ticket, so a returned ticket keeps them.
-  apply: ({ ticketId }, input, now) => ({ changes: { link: { ticketId, label: input.label, target: input.target, reportedAt: now, mentioned: false } } }),
+  apply: ({ session, ticketId }, input, now) => ({
+    changes: {
+      link: { ticketId, label: input.label, target: input.target, reportedAt: now, mentioned: false },
+      linkOwner: { ticketId, target: input.target, workItemId: input.own ? session.workItemId : null },
+    },
+  }),
   history: (detail) => ({ icon: 'link', text: `Linked ${str(detail['label'])}`, links: [{ label: str(detail['label']), target: str(detail['target']) }], says: ['*'] }),
 });
 

@@ -26,6 +26,8 @@ An issue has to be:
 
 To take issues whoever they are assigned to, or nobody, turn off **Require assignee**.
 
+An issue gets no work item of its own while another open work item's session reports that its work is for that issue, such as an issue the session created for its fix. An issue that already has a session keeps its work item. When the other work item is done or deleted, the next check adds the issue if it still meets these conditions.
+
 ### Other settings
 
 | Field | settings.json key | What it does |

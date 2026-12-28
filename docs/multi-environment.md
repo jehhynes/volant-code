@@ -125,7 +125,7 @@ An ad-hoc prompt and a standalone session, both made in New session, run in the 
 
 Servers exchange only what the design cannot do without: the notice, the end of a pairing, the two requests of [auto pairing](#auto-pairing), a plugin release install the operator asked for, a plugin's message to the same plugin there, a session's message to a session on the other environment with the list of sessions it may message ([Session messages](#session-messages)), and a session's request for a work item there ([Work items sessions make](#work-items-sessions-make)).
 
-- **The notice is a claim from another environment.** A claim holds another ticket's current assignment, so that no duplicate work is made for it, as a session's `claim` report did before it was removed (operator decision 2026-12-14). The notice is such a claim, sent by an environment, with the same effects and refusals.
+- **The notice is a claim from another environment.** A claim holds the ticket's current assignment, so that the managing environment makes no duplicate work for the ticket. Only an environment makes a claim: a session's `claim` report was removed (operator decision 2026-12-14), and a session instead marks the issue its work is for with `link --own`, which holds no assignment ([architecture.md](architecture.md)).
 - **When it is sent.** An environment that does not manage a project sends it when it creates a work item for a ticket of that project: when the operator starts the ticket there.
 - **What it holds.** A request ID the sender creates, the project's key, the source, the ticket's identity and the assignment it is for, as the source identifies that assignment. The managing environment takes the sender from the sign-in, never from the message.
 - **Once per request ID.** The managing environment records each request ID with its answer, and answers a repeat with that answer, so a notice sent again after a lost answer has its effect once.
@@ -244,7 +244,7 @@ The domain's transitions, harnesses and their session modes, the terminal host w
 
 ## Known gaps
 
-- **A claim a session reports is not passed on.** When a session in an environment that does not manage the project claims another ticket's assignment, the managing environment does not learn it.
+- **A session's `link --own` is not passed on.** When a session marks an issue of a project that another environment manages, the managing environment does not learn of the mark, so the issue gets its own work item there when it is assigned.
 - **A ticket two sources list** is owned by the source that first stored it, in each environment separately. A start whose source the chosen environment does not hold the ticket under is refused.
 - **The browser extension asks one server,** so its status pills and hidden snoozed cards on GitHub boards reflect that environment alone, and Open in the extension opens that environment's page.
 - **No retry elsewhere.** A work item whose environment is off waits for it.

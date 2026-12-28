@@ -426,6 +426,28 @@ describe('WorkQueries', () => {
     expect(work.workItemsAtWorktrees(['D:/acme/app-7'], 'linux').get('D:/acme/app-7')).toMatchObject({ id: otherItem.id, title: 'Other', at: 30 });
   });
 
+  it("lists a link as its work item's own issue until that work item is done or deleted, through another write of the link", () => {
+    const work = new WorkQueries(db, recorder());
+    const target = 'https://example.com/acme/app/9';
+    const [done, deleted] = ['41', '42'].map((sourceKey) => {
+      const ticket = work.insertTicket({ ...NEW_TICKET, sourceKey });
+      const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'running' });
+
+      work.addLink({ ticketId: ticket.id, label: 'Issue', target, reportedAt: 1, mentioned: false });
+      work.setLinkOwner(ticket.id, target, item.id);
+      work.addLink({ ticketId: ticket.id, label: 'Issue again', target, reportedAt: 2, mentioned: false });
+      return { ticketId: ticket.id, target, item: item.id };
+    }) as [{ ticketId: number; target: string; item: number }, { ticketId: number; target: string; item: number }];
+    const own = ({ ticketId }: { ticketId: number }) => ({ ticketId, target });
+
+    expect(work.ownLinks()).toEqual([own(done), own(deleted)]);
+    work.updateWorkItem(done.item, { status: 'done' });
+    expect(work.ownLinks()).toEqual([own(deleted)]);
+    work.deleteWorkItem(deleted.item);
+    expect(work.ownLinks()).toEqual([]);
+    expect(work.linksFor(deleted.ticketId)).toHaveLength(1);
+  });
+
   it('keeps links in a database given only its connection: a repeated target replaces its label and stays unmentioned once reported', () => {
     const log = recorder();
     const work = new WorkQueries(db, log);

@@ -53,7 +53,7 @@ describe('parseReport and reportBody', () => {
     expect(reportBody(['done', 's1', '--summary', 'All good'])).toEqual({ sessionId: 's1', kind: 'done' });
     expect(reportBody(['review', 's1', '--prompt', '/review-pr pr:123 publish', '--summary', 'Ready', '--report', 'wt/review.md'])).toEqual({ sessionId: 's1', kind: 'review', prompt: '/review-pr pr:123 publish', summary: 'Ready', caption: null, report: resolve('wt/review.md') });
     expect(reportBody(['review', 's1', '--prompt=/publish'])).toEqual({ sessionId: 's1', kind: 'review', prompt: '/publish', summary: null, caption: null, report: null });
-    expect(reportBody(['link', 's1', '--label', 'PR #12', '--target', 'https://github.com/o/r/pull/12'])).toEqual({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' });
+    expect(reportBody(['link', 's1', '--label', 'PR #12', '--target', 'https://github.com/o/r/pull/12'])).toEqual({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12', own: null });
     expect(reportBody(['playbook', 's1', 'dev:review-pr'])).toEqual({ sessionId: 's1', kind: 'playbook', playbook: 'dev:review-pr' });
   });
 
@@ -112,7 +112,7 @@ describe('parseReport and reportBody', () => {
     expect(parseReport({ sessionId: 's1', kind: 'review', prompt: '/publish', summary: 2 }, reportTools())).toBeNull();
     expect(parseReport({ sessionId: 's1', kind: 'review', prompt: '/publish', report: 'wt/review.md' }, reportTools())).toBeNull();
     expect(parseReport({ sessionId: 's1', kind: 'blocked', reason: 'Stuck.' }, reportTools())).toBeNull();
-    expect(parseReport({ sessionId: 's1', kind: 'link', label: ' PR ', target: 'https://github.com/o/r/pull/1' }, reportTools())).toEqual({ sessionId: 's1', kind: 'link', label: 'PR', target: 'https://github.com/o/r/pull/1' });
+    expect(parseReport({ sessionId: 's1', kind: 'link', label: ' PR ', target: 'https://github.com/o/r/pull/1' }, reportTools())).toEqual({ sessionId: 's1', kind: 'link', label: 'PR', target: 'https://github.com/o/r/pull/1', own: null });
     for (const target of ['D:\\cases\\case.md', '/cases/case.md', 'cases/case.md', 'javascript:alert(1)', 'vscode://x', 'https://', 3]) {
       expect(parseReport({ sessionId: 's1', kind: 'link', label: 'x', target }, reportTools())).toBeNull();
     }

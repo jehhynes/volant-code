@@ -17,6 +17,8 @@ import type { Registry } from '@volant/shared/registry';
 import { handle } from './flow.js';
 import { recordRefusal } from './eventLog.js';
 import { CANNOT_RESUME, harnessValues, sessionViewOf } from '@volant/domain/harnesses/harness';
+import { linkKey } from '@volant/domain/links/linkKinds';
+import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { QUESTION_CARD } from '@volant/domain/list/group';
 import type { Activity, Track } from '../activity.js';
 import { questionIndex } from '../conversation/questions.js';
@@ -55,6 +57,8 @@ export interface FlowRunnerDeps {
   config(): { settings: Settings; playbooks: ReadonlyMap<string, Playbook> };
   /** The report tools: the reports the server takes, their checks and transitions. */
   reports: Registry<ReportTool>;
+  /** The link kinds that name a link's canonical key. */
+  linkKinds: LinkKinds;
   harnesses: Pick<Registry<HarnessKind>, 'get' | 'all'>;
   /** The report command prefix sessions run. */
   reportCommand(): string;
@@ -416,6 +420,7 @@ export class FlowRunner {
         questionCard: (sessionId) => questionCardOpen(store, sessionId),
         resuming: (sessionId) => this.deps.lanes.resuming(sessionId),
         guarded: (sessionId) => this.deps.guarded(sessionId),
+        linkKey: (url) => linkKey(this.deps.linkKinds, url),
       });
 
       if (handled.refused === null) {

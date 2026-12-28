@@ -1,5 +1,5 @@
 import type { AssignmentEvent, PickEvent, WorktreeFoundEvent } from '@volant/domain/transitions/assignment';
-import { applyPick, applyPoll, applyRetriagePool, applyWorktreeFound } from '../transitions/assignmentStore.js';
+import { applyOwnIssue, applyPick, applyPoll, applyRetriagePool, applyWorktreeFound } from '../transitions/assignmentStore.js';
 import type { StartKind } from '@volant/domain/harnesses/detection';
 import { applyChildStart, permissionStartRefusal, scheduleStarts, sessionNewPlace, startSession } from '../transitions/startsStore.js';
 import type { StartSession, StartEvent } from '@volant/domain/transitions/sessionStart';
@@ -118,6 +118,8 @@ export interface FlowContext extends StartConfig {
   backgroundWork?(session: Session): boolean;
   /** Whether the session's conversation holds a question card no message has answered yet; none without it. */
   questionCard?(sessionId: string): boolean;
+  /** A link's canonical key by the registered link kinds (`linkKey`). */
+  linkKey(url: string): string;
   /** Whether the server is resuming the ended session now, so Stop ends what the resume starts; none without it. */
   resuming?(sessionId: string): boolean;
   /** Whether the resume guard last found processes the ended session's last run left, which Stop ends; none without it. */
@@ -253,7 +255,7 @@ class Flow {
 
     switch (event.type) {
       case 'poll':
-        return applyPoll(store, event, writes, sourceProject(context.settings, event.source), manages);
+        return applyPoll(store, event, writes, sourceProject(context.settings, event.source), manages, (url) => context.linkKey(url));
       case 'claim':
         return refuseWith(applyClaim(store, event, now, sourceProject(context.settings, event.source), manages));
       case 'environment-claim': {
@@ -308,7 +310,9 @@ class Flow {
       case 'report': {
         const session = store.sessions.session(event.sessionId);
         if (session === null) throw new Refusal(`Unknown session ${event.sessionId}.`);
-        return refuseWith(applySessionReport(store, { playbooks: context.playbooks }, context.reports, session, event.report, writes));
+        refuseWith(applySessionReport(store, { playbooks: context.playbooks }, context.reports, session, event.report, writes));
+        if (event.report.kind === 'link' && event.report['own'] != null) applyOwnIssue(store, String(event.report['target']), writes, (one) => managesProject(context, one), (url) => context.linkKey(url));
+        return;
       }
       case 'done-checked':
         return applyDoneChecked(store, writes, event);

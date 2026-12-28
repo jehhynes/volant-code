@@ -35,7 +35,7 @@ export const CONTRACT = (id: string, lines: string[] = ['stage', 'worktree', 'do
       "  - The caption names the Approve button in one word of at most 20 letters for what the prompt does, such as ship or publish; give it only with --prompt.",
       '  - The report is the drafted text to review, written where you write artifacts; leave it out when nothing is drafted.',
     ],
-    link: ['- `link --label <text> --target <url>`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one.'],
+    link: ['- `link --label <text> --target <url> [--own]`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one. Add `--own` only for the issue this work itself is for, such as one you created for its fix, never for a follow-up.'],
     playbook: ["- `playbook <name>`, when you hand the work to another playbook's skill, such as dev:review-pr."],
     finish: ['', 'When the work is finished, end your turn; the operator reviews it.'],
   };

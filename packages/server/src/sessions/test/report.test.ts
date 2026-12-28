@@ -1,10 +1,10 @@
 import { reportTools, reportUsage } from '@volant/domain/reports/reports';
 import type { ReportTool } from '@volant/domain/reports/reports';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseReport, reportRoute } from '@volant/shared/routes/controlRoutes';
 import { historyView } from '../../read-model/history.js';
 import { reportBody, reportProblem } from '../report.js';
-import { useServicesHome, T0, issue, setup, caller } from '../../test/servicesFixtures.js';
+import { deferred, useServicesHome, T0, issue, setup, caller } from '../../test/servicesFixtures.js';
 import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
 
@@ -35,6 +35,26 @@ describe('the built-in report tools', () => {
     expect(reportBody(['review', 's1', '--prompt', '/publish', '--summary'])).toEqual({ sessionId: 's1', kind: 'review', prompt: '/publish', summary: null, caption: null, report: null });
     expect(reportBody(['review', 's1', '--prompt', ' '])).toMatchObject({ prompt: ' ' });
     expect(parseReport({ sessionId: 's1', kind: 'link', label: 'PR', target: 'https://example.com/a b' }, reportTools())).toBeNull();
+  });
+
+  it("take the link's --own as a flag without a value, in any place, null when it is left out", () => {
+    const link = { sessionId: 's1', kind: 'link', label: 'Issue', target: 'https://example.com/7' };
+
+    for (const args of [['--own', '--label', 'Issue', '--target', link.target], ['--label', 'Issue', '--target', link.target, '--own']]) {
+      expect(reportBody(['link', 's1', ...args])).toEqual({ ...link, own: 'yes' });
+      expect(reportProblem(['link', 's1', ...args])).toBeNull();
+    }
+
+    expect(reportBody(['link', 's1', '--label', 'Issue', '--target', link.target])).toEqual({ ...link, own: null });
+    for (const own of [['--own=false'], ['--own', 'false']]) {
+      expect(reportBody(['link', 's1', '--label', 'Issue', '--target', link.target, ...own])).toBeNull();
+      expect(reportProblem(['link', 's1', '--label', 'Issue', '--target', link.target, ...own])).toBe('--own takes no value.');
+    }
+
+    expect(parseReport({ ...link, own: 'false' }, reportTools())).toBeNull();
+    // A session started by an earlier build sends no `own`.
+    expect(parseReport(link, reportTools())).toEqual({ ...link, own: null });
+    expect(reportUsage(reportTools())).toContain('  report link <sessionId> --label <text> --target <http(s) url> [--own]\n');
   });
 
   it("take the review's caption as one word of at most 20 letters, trimmed, in the CLI and at /report", () => {
@@ -68,6 +88,45 @@ describe('the built-in report tools', () => {
     }
 
     expect(reportUsage(reportTools())).not.toContain('approval');
+  });
+});
+
+describe("a link report of the work's own issue", () => {
+  const OWN = { sessionId: 's1', kind: 'link', label: 'Issue #7', target: issue('7').url, own: 'yes' };
+
+  async function working() {
+    const context = setup();
+    context.services.flow.send({ type: 'new-session', prompt: 'Fix it', repoRoot: 'D:/git/widgets' });
+    await context.activity.settled();
+    return { ...context, items: () => context.store.work.workItemsForTicket(context.store.work.findTicket('github', '7')?.id ?? -1) };
+  }
+
+  it('is recorded while a poll runs, and that poll, which read the issue before the link arrived, leaves the issue out', async () => {
+    const { store, source, services, items } = await working();
+    const gate = deferred();
+    source.gate = gate.promise;
+    source.result = { tickets: [issue('7')] };
+    const polling = services.sources.read('github');
+    await vi.waitFor(() => expect(source.polls).toBe(1));
+
+    expect(await services.reports.report(OWN, ...caller(store, 's1'))).toEqual({ refused: null });
+    expect(store.work.linksFor(1)).toMatchObject([{ target: OWN.target }]);
+
+    gate.resolve();
+    // The read did list the issue.
+    expect(await polling).toMatchObject([{ sourceKey: '7', assigned: true }]);
+    expect(items()).toEqual([]);
+  });
+
+  it('is recorded when the source cannot be read, and holds at the next poll that can', async () => {
+    const { store, source, services, items } = await working();
+    source.result = { error: 'GitHub is down' };
+    expect(await services.reports.report(OWN, ...caller(store, 's1'))).toEqual({ refused: null });
+    expect(await services.sources.read('github')).toBeNull();
+
+    source.result = { tickets: [issue('7')] };
+    await services.sources.read('github');
+    expect(items()).toEqual([]);
   });
 });
 

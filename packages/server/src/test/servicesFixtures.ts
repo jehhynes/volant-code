@@ -17,6 +17,8 @@ import { MESSAGES } from '../flow/flow.js';
 import { Store } from '../db/store.js';
 import { parsePlaybook } from '@volant/domain/settings/playbook';
 import { QUESTION_CARD, markOf } from '@volant/domain/list/group';
+import { linkKindRegistry } from '@volant/domain/links/linkKinds';
+import { githubLinkKinds } from '@volant/github/links';
 import { reportTools } from '@volant/domain/reports/reports';
 import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import { HolderError, PROTOCOL, recordPath } from '@volant/holder';
@@ -485,6 +487,7 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
     sleep,
     newSessionId: () => `s${++ids}`,
     reports: reportTools(),
+    linkKinds: linkKindRegistry(githubLinkKinds),
     log,
     holder: { connect: async () => holder, lockHeld: async () => true },
     activity,

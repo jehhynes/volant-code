@@ -44,6 +44,13 @@ function valueOf(argv: readonly string[], name: string): string | null {
   return inline === undefined ? null : inline.slice(name.length + 3);
 }
 
+/** The value given with a flag, or `yes` for a switch given without one. */
+function flagValue(argv: readonly string[], name: string, type: ArgType): string | null {
+  const value = valueOf(argv, name);
+
+  return type === 'switch' && value === null && hasFlag(argv, name) ? 'yes' : value;
+}
+
 function hasFlag(argv: readonly string[], name: string): boolean {
   return argv.some((argument) => argument === `--${name}` || argument.startsWith(`--${name}=`));
 }
@@ -75,7 +82,7 @@ export function reportProblem(argv: readonly string[], root: string | null = nul
       continue;
     }
 
-    const raw = valueOf(argv, arg.flag);
+    const raw = flagValue(argv, arg.flag, arg.type);
 
     // A flag given without a value is bad usage, unless the CLI takes it as left out.
     if (raw === null ? arg.bare !== true : argValue(arg.type, cliValue(arg.type, raw, root)) === undefined) {
@@ -120,7 +127,7 @@ function cliBody(entry: ReportTool, argv: readonly string[], root: string | null
       raw = argv[position] === undefined ? null : arg.rest === true ? argv.slice(position).join(' ') : argv[position]!;
       position += 1;
     } else {
-      raw = valueOf(argv, arg.flag);
+      raw = flagValue(argv, arg.flag, arg.type);
 
       if (arg.optional === true && (!hasFlag(argv, arg.flag) || (raw === null && arg.bare === true))) {
         body[arg.key] = null;

@@ -5,8 +5,9 @@
  * What an argument's value must be. `text`: not empty. `trimmed`: not blank, and trimmed. `string`: any text. `prompt`: not empty; the CLI
  * restores a slash command Git Bash rewrote. `path`: not empty; the CLI resolves it. `absolute`: an absolute path; the CLI resolves it. `url`:
  * starts with http(s)://. `link`: an http(s) URL with no space. `word`: one word of at most 20 letters, trimmed.
+ * `switch`: a flag given without a value, which the CLI sends as `yes`.
  */
-export type ArgType = 'text' | 'trimmed' | 'string' | 'prompt' | 'path' | 'absolute' | 'url' | 'link' | 'word';
+export type ArgType = 'text' | 'trimmed' | 'string' | 'prompt' | 'path' | 'absolute' | 'url' | 'link' | 'word' | 'switch';
 
 /** One argument of a report: positional, after the session ID, unless it has a flag. */
 export interface ReportArg<K extends string = string> {
@@ -55,6 +56,7 @@ export const ARG_RULES: Readonly<Record<ArgType, string>> = {
   url: 'an http(s) URL',
   link: 'an http(s) URL with no space',
   word: 'one word of at most 20 letters',
+  switch: 'no value',
 };
 
 /** The value a report's argument takes, or undefined when it is not valid. */
@@ -81,6 +83,8 @@ export function argValue(type: ArgType, value: unknown): unknown {
       return LINK.test(value) ? value : undefined;
     case 'word':
       return WORD.test(value.trim()) ? value.trim() : undefined;
+    case 'switch':
+      return value === 'yes' ? value : undefined;
   }
 }
 

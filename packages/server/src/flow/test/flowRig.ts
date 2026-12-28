@@ -13,8 +13,11 @@ import { parseSettings } from '../../../../domain/src/settings/settings.js';
 import type { Settings } from '../../../../domain/src/settings/settings.js';
 import { Store } from '../../db/store.js';
 import { BUILT_IN_SESSIONS, HARNESSES, harnessSettings } from '../../../../domain/src/harnesses/test/harnesses.js';
+import { githubLinkKinds } from '@volant/github/links';
+import { linkKey, linkKindRegistry } from '../../../../domain/src/links/linkKinds.js';
 import { migrated } from '../../db/test/migrated.js';
 
+const LINK_KINDS = linkKindRegistry(githubLinkKinds);
 const defaults = parseSettings('{}', HARNESSES);
 if ('errors' in defaults) throw new Error(JSON.stringify(defaults.errors));
 const DEFAULT_SETTINGS = defaults.settings;
@@ -156,7 +159,7 @@ export class Rig {
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { ...(this.environment === undefined ? {} : { environment: this.environment }), now: this.now, harnessWaits: {}, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (harness, mode) => this.prepare(harness, mode), modes: (harness) => this.#modes[harness] ?? this.#harnesses[harness]?.modes, harnessRefusal: (harness, kind) => (this.#harnesses[harness] === undefined ? 'Choose Claude or Codex.' : kind === 'continue' ? (this.unready.get(harness) ?? null) : null), stopTarget: (session) => this.#harnesses[session.harness]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(HARNESSES, session), harnessSettings: (harness) => this.harnessSettings(harness), modelList: (harness) => this.modelLists.get(harness) ?? null, backgroundWork: (session) => this.background.has(session.id), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id), refusesMessages: (session) => this.noMessages.get(session.id) ?? null, isFolder: (path) => !this.goneFolders.has(path) }),
+      handle(this.store, event, { ...(this.environment === undefined ? {} : { environment: this.environment }), now: this.now, harnessWaits: {}, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (harness, mode) => this.prepare(harness, mode), modes: (harness) => this.#modes[harness] ?? this.#harnesses[harness]?.modes, harnessRefusal: (harness, kind) => (this.#harnesses[harness] === undefined ? 'Choose Claude or Codex.' : kind === 'continue' ? (this.unready.get(harness) ?? null) : null), stopTarget: (session) => this.#harnesses[session.harness]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(HARNESSES, session), harnessSettings: (harness) => this.harnessSettings(harness), modelList: (harness) => this.modelLists.get(harness) ?? null, backgroundWork: (session) => this.background.has(session.id), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id), linkKey: (url) => linkKey(LINK_KINDS, url), refusesMessages: (session) => this.noMessages.get(session.id) ?? null, isFolder: (path) => !this.goneFolders.has(path) }),
     );
   }
 

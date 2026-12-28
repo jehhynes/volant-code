@@ -593,6 +593,8 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE approvals DROP COLUMN taken;`,
   // 165: a turn that ends without a review report leaves no error, so work items blocked that way before lose the sentence they kept.
   "UPDATE workItems SET error = NULL WHERE error = 'The session finished its turn without reporting review.';",
+  // 166: the work item whose session reported the link with `--own`, as the issue its work is for.
+  'ALTER TABLE links ADD COLUMN ownOf INTEGER REFERENCES workItems(id) ON DELETE SET NULL;',
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -648,6 +650,7 @@ export const SCHEMA = `
     target TEXT NOT NULL,
     reportedAt INTEGER NOT NULL,
     mentioned INTEGER NOT NULL DEFAULT 0,
+    ownOf INTEGER REFERENCES workItems(id) ON DELETE SET NULL,
     UNIQUE (ticketId, target)
   );
 

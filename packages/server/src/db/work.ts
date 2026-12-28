@@ -322,6 +322,8 @@ export class WorkQueries {
   readonly #deleteApproval: StatementSync;
   readonly #commentsFor: StatementSync;
   readonly #addLink: StatementSync;
+  readonly #setLinkOwner: StatementSync;
+  readonly #ownLinks: StatementSync;
   readonly #findLink: StatementSync;
   readonly #linksFor: StatementSync;
   readonly #worktreesFor: StatementSync;
@@ -398,6 +400,8 @@ export class WorkQueries {
       'INSERT INTO links (ticketId, label, target, reportedAt, mentioned) VALUES (:ticketId, :label, :target, :reportedAt, :mentioned) ' +
         'ON CONFLICT (ticketId, target) DO UPDATE SET label = excluded.label, reportedAt = excluded.reportedAt, mentioned = MIN(mentioned, excluded.mentioned)',
     );
+    this.#setLinkOwner = db.prepare('UPDATE links SET ownOf = ? WHERE ticketId = ? AND target = ?');
+    this.#ownLinks = db.prepare("SELECT l.ticketId, l.target FROM links l JOIN workItems w ON w.id = l.ownOf WHERE w.status != 'done'");
     this.#findLink = db.prepare('SELECT * FROM links WHERE ticketId = :ticketId AND target = :target');
     this.#linksFor = db.prepare('SELECT * FROM links WHERE ticketId = ? ORDER BY id');
     this.#worktreesFor = db.prepare('SELECT * FROM worktrees WHERE ticketId = ? ORDER BY linkedAt DESC, id DESC');
@@ -726,6 +730,16 @@ export class WorkQueries {
   /** Adds a link to the ticket; a link to the same target replaces its label, and stays unmentioned once a session reported it. */
   addLink(link: Omit<Link, 'id'>): void {
     this.#upsert('links', LINK, this.#addLink, this.#findLink, link, ['ticketId', 'target'], decodeLink, linkChanges);
+  }
+
+  /** Marks the ticket's link to `target` as the work item's own issue (`link --own`), or as no work item's with null. */
+  setLinkOwner(ticketId: number, target: string, workItemId: number | null): void {
+    this.#setLinkOwner.run(workItemId, ticketId, target);
+  }
+
+  /** The links reported with `--own` whose work item exists and is not done. */
+  ownLinks(): Pick<Link, 'ticketId' | 'target'>[] {
+    return this.#ownLinks.all().map((row) => ({ ticketId: number.read(row['ticketId'], 'links', 'ticketId'), target: text.read(row['target'], 'links', 'target') }));
   }
 
   linksFor(ticketId: number): Link[] {

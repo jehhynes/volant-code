@@ -43,7 +43,7 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
   - Give --prompt only when posting, publishing or applying the work needs the operator's approval: Approve sends it to this session as the operator's next message, such as /review-pr pr:123 publish.
   - The caption names the Approve button in one word of at most 20 letters for what the prompt does, such as ship or publish; give it only with --prompt.
   - The report is the drafted text to review, written where you write artifacts; leave it out when nothing is drafted.
-- \`link --label <text> --target <url>\`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one.
+- \`link --label <text> --target <url> [--own]\`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one. Add \`--own\` only for the issue this work itself is for, such as one you created for its fix, never for a follow-up.
 - \`playbook <name>\`, when you hand the work to another playbook's skill, such as dev:review-pr.
 
 Send reports before your final reply: a turn ends with your reply, never with a command.
@@ -93,8 +93,10 @@ When you need a decision, end your turn with the question in your reply, not wit
   it("link a worktree and a link to the session's ticket, also from a superseded session", () => {
     expect(transition('worktree')(SUPERSEDED, { path: 'D:/wt/1', branch: 'fix-1' }, 1000)).toEqual({ changes: { worktree: { ticketId: 7, path: 'D:/wt/1', branch: 'fix-1', linkedBy: 'report', linkedAt: 1000 } } });
     expect(transition('link')(SUPERSEDED, { label: 'PR', target: 'https://example.com/pull/2' }, 1000)).toEqual({
-      changes: { link: { ticketId: 7, label: 'PR', target: 'https://example.com/pull/2', reportedAt: 1000, mentioned: false } },
+      changes: { link: { ticketId: 7, label: 'PR', target: 'https://example.com/pull/2', reportedAt: 1000, mentioned: false }, linkOwner: { ticketId: 7, target: 'https://example.com/pull/2', workItemId: null } },
     });
+    // With `--own`, the link is the issue the session's work item is for.
+    expect(transition('link')(SUPERSEDED, { label: 'Issue', target: 'https://example.com/issues/2', own: 'yes' }, 1000)).toMatchObject({ changes: { linkOwner: { ticketId: 7, target: 'https://example.com/issues/2', workItemId: 3 } } });
   });
 
   it("hand the work item to a task playbook in its namespace, refuse any other, and change nothing for a superseded or setup session", () => {

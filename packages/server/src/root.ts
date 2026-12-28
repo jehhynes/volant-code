@@ -197,6 +197,7 @@ export interface ServiceParts {
   newSessionId(): string;
   /** The report tools: the reports the server takes, their checks and transitions. */
   reports: Registry<ReportTool>;
+  linkKinds: Contributions['linkKinds'];
   log(line: string, level?: LogLevel): void;
   /** How long a session the server keeps stays idle before it is released, shorter than the default for tests and live acceptance (`--idle-release-ms`). */
   idleReleaseMs?: number;
@@ -379,6 +380,7 @@ export function composeServices(parts: ServiceParts): Services {
     store,
     config: () => config.current(),
     reports: parts.reports,
+    linkKinds: parts.linkKinds,
     harnesses,
     reportCommand: () => reports.reportCommand(),
     triage: new TriageRunner({ sources, harnesses, detection, settings: () => config.current().settings, cwd: volantFolder, send, stopped, now, log }),
@@ -597,6 +599,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
       newSessionId: () => randomUUID().slice(0, 8),
       reports: tools,
+      linkKinds,
       log,
       activity,
       listed: (id, list) => seedModel({ configDir, harnesses, plugins: plugins.current, enabled: services.sources.enabled(), recorded: recorded(), loadNow: () => config.loadNow(), log }, id, list),

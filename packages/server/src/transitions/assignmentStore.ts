@@ -1,7 +1,10 @@
 import { arrival, departure, droppedPoolTriages, pick, poll, retriagePool, worktreeFound } from '@volant/domain/transitions/assignment';
 import type { DepartingItem, KnownTicket, PickEvent, PollEvent, PoolRecords, RetriagePoolEvent, WorktreeFoundEvent } from '@volant/domain/transitions/assignment';
+import type { PolledTicket } from '@volant/domain/contract/source';
 import type { AssignmentFact } from '@volant/domain/transitions/assignmentHistory';
 import type { FactLog } from '@volant/domain/transitions/historyLine';
+import { UNSNOOZED } from '@volant/domain/transitions/domain';
+import type { Ticket } from '@volant/domain/model';
 import type { Playbook } from '@volant/domain/settings/playbook';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
@@ -32,19 +35,55 @@ export interface AssignmentStore extends FactLog<AssignmentFact> {
     | 'runningTriages'
     | 'updateTriage'
     | 'deleteTriage'
+    | 'ownLinks'
+    | 'ticketByUrl'
   >;
   sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession' | 'doneCheck' | 'endDoneCheck'>;
   /** Deletes a work item with its sessions and activity, so History does not show it. */
   deleteWorkItem(id: number): void;
 }
 
+/** A link's canonical key (`linkKey`), so an issue's URL matches whatever its case or comment anchor. */
+type KeyOfLink = (url: string) => string;
+
+/**
+ * Whether the source leaves out the assigned ticket at `url`, `ticket` when it is stored: a session of another ticket's open work item reported
+ * it with `link --own`, as the issue that work is for, so a work item of its own would be a second one for the same work. A ticket whose work
+ * item has a session stays, and so does one stored as assigned whose work item is done, which would otherwise return as new work.
+ */
+function leftOut(store: AssignmentStore, keyOf: KeyOfLink, url: string, ticket: Pick<Ticket, 'id' | 'assigned'> | null): boolean {
+  if (!store.work.ownLinks().some((link) => link.ticketId !== ticket?.id && keyOf(link.target) === keyOf(url))) {
+    return false;
+  }
+
+  const open = ticket === null ? [] : store.work.workItemsForTicket(ticket.id).filter((item) => item.status !== 'done');
+
+  return open.length === 0 ? ticket?.assigned !== true : open.every((item) => store.sessions.sessionsFor(item.id).length === 0);
+}
+
+/**
+ * Leaves out the stored issue at `target`, which a session just reported with `link --own`, as the next poll would (`leftOut`), so its work item
+ * that has not started cannot start before that poll. Only where `manages` the issue's project, as elsewhere the operator started the work item.
+ */
+export function applyOwnIssue(store: AssignmentStore, target: string, context: StatusContext, manages: (project: string) => boolean, keyOf: KeyOfLink): void {
+  const ticket = store.work.ticketByUrl(keyOf(target));
+
+  if (ticket !== null && ticket.assigned && manages(ticket.project) && leftOut(store, keyOf, ticket.url, ticket)) {
+    store.work.updateTicket(ticket.id, { assigned: false, ...UNSNOOZED });
+    applyDeparture(store, ticket.id, context);
+  }
+}
+
 /**
  * Loads the poll's records, runs it, and writes its changes in order: the released claims, the fact, then each ticket write with
  * the arrival or departure it names, each reading what the writes before it stored, so a ticket the source lists twice ends as its last entry
- * says. A departing work item made done ends its held sessions, whose releases go to `context.actions`.
+ * says. A departing work item made done ends its held sessions, whose releases go to `context.actions`. Where this environment manages the
+ * project, which `creates` says, an issue that is another open work item's own is taken as missing from the poll (`leftOut`).
  */
-export function applyPoll(store: AssignmentStore, event: PollEvent, context: StatusContext, project: string, creates = true): void {
+export function applyPoll(store: AssignmentStore, polled: PollEvent, context: StatusContext, project: string, creates = true, keyOf: KeyOfLink = (url) => url): void {
   const { now } = context;
+  const kept = (entry: PolledTicket) => !entry.assigned || !leftOut(store, keyOf, entry.url, store.work.findTicket(polled.source, entry.sourceKey));
+  const event = creates ? { ...polled, tickets: polled.tickets.filter(kept) } : polled;
   const { changes, fact } = poll({ project, tickets: pollTickets(store, event) }, event, now);
 
   for (const { ticketId } of changes.released) {
