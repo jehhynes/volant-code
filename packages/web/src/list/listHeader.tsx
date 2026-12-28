@@ -373,7 +373,7 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
   const turn = (source: HeaderSource): void => {
     const held = heldSource(sourceKey(source));
 
-    if (held !== undefined) turned.press(sourceKey(held), !held.enabled, () => command(() => call(postFor(held.project), SOURCE_SET, { name: held.name, enabled: !held.enabled }), 'The source was not changed.'));
+    if (held !== undefined) turned.press(sourceKey(held), !held.enabled, () => command(() => call(postFor(held.project), SOURCE_SET, { name: held.name, enabled: !held.enabled }), 'Could not change the source.'));
   };
   const named = (source: HeaderSource): string => (source.project === undefined || list.checked().length < 2 ? source.name : `${source.name} (${list.nameOf(source.project)})`);
   /**
