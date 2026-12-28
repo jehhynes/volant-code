@@ -153,6 +153,16 @@ export function sessionLine(fact: SessionFact, session: SessionNames, now: numbe
   }
 }
 
+/** Each state in words, after a session's name. */
+export const SESSION_STATE_WORDS: Record<SessionState, string> = {
+  starting: english.t('history.sessionIsStarting.status'),
+  running: english.t('history.sessionIsWorking.status'),
+  waiting: english.t('history.sessionIsWaiting.status'),
+  idle: english.t('history.sessionIsIdle.status'),
+  failed: english.t('history.sessionIsFailed.status'),
+  ended: english.t('history.sessionIsEnded.status'),
+};
+
 /** Each state's entry. */
 const STATE_TEXTS: Partial<Record<SessionState, { text(session: string): string; icon: string }>> = {
   running: { text: (session) => english.t('history.sessionWorking.event', { session }), icon: 'play-circle' },
@@ -202,7 +212,7 @@ export function observedLine(fact: ObservedFact, workItemId: number | null, sess
 
   const known = STATE_TEXTS[state];
 
-  return { category: 'session', icon: known?.icon ?? 'terminal', text: known === undefined ? english.t('history.sessionState.event', { session: name, state }) : known.text(name), detail: said || null, says };
+  return { category: 'session', icon: known?.icon ?? 'terminal', text: known === undefined ? english.t('history.sessionState.event', { session: name, state: SESSION_STATE_WORDS[state] }) : known.text(name), detail: said || null, says };
 }
 
 /**

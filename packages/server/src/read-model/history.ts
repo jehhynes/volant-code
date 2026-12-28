@@ -11,6 +11,7 @@ import type { HistoryFact } from '@volant/domain/transitions/facts';
 import type { Session, WorkItemStatus } from '@volant/domain/model';
 import type { HarnessSessionView, WaitKind } from '@volant/domain/contract/harness';
 import { factLine } from '@volant/domain/transitions/facts';
+import { SESSION_STATE_WORDS } from '@volant/domain/transitions/sessionHistory';
 import { builtInSource } from '@volant/domain/sources/builtInSources';
 import { DONE_WORDS } from '@volant/shared/list/marks';
 import { reportTools } from '@volant/domain/reports/reports';
@@ -399,7 +400,7 @@ class Builder {
       case 'session-state': {
         const detail = change.detail !== null && !skip.has('stateDetail') ? change.detail[1] : null;
 
-        return says('state') || change.state === null ? [] : [detail ? english.t('history.sessionStateChangedWith.event', { session: this.sessionName(change.sessionId), from: change.state[0], to: change.state[1], detail: oneLine(detail) }) : english.t('history.sessionStateChanged.event', { session: this.sessionName(change.sessionId), from: change.state[0], to: change.state[1] })];
+        return says('state') || change.state === null ? [] : [detail ? english.t('history.sessionStateChangedWith.event', { session: this.sessionName(change.sessionId), from: SESSION_STATE_WORDS[change.state[0]], to: SESSION_STATE_WORDS[change.state[1]], detail: oneLine(detail) }) : english.t('history.sessionStateChanged.event', { session: this.sessionName(change.sessionId), from: SESSION_STATE_WORDS[change.state[0]], to: SESSION_STATE_WORDS[change.state[1]] })];
       }
       case 'outcome': {
         const detail = skip.has('outcomeDetail') ? null : change.detail;

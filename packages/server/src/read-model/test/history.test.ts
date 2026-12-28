@@ -567,7 +567,7 @@ describe('History model', () => {
       ),
     ).toMatchObject({
       text: 'Worktree setup session starting in D:/git/widgets',
-      lines: ['session abc12345: running → waiting, Why?', 'session abc12345: waiting → idle', 'Outcome: stopped, Stopped by you.', 'Background process released', 'Background process held again', 'Reports offered: done → done, link'],
+      lines: ['session abc12345: working → waiting for you, Why?', 'session abc12345: waiting for you → idle', 'Outcome: stopped, Stopped by you.', 'Background process released', 'Background process held again', 'Reports offered: done → done, link'],
     });
 
     // A headline that says every field leaves out every line but a session's start; one that says a field leaves out that field's line.
@@ -600,7 +600,7 @@ describe('History model', () => {
       historyView({ ...base, events: [{ id: 900, at: T0, type: 'roster', actor: 'server', ticketId: null, workItemId: null, sessionId: null, refused: null, fact: { type: 'changed' }, changes }] }, T0, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries[0]!;
     const idle: Change = { ...session, type: 'session-state', state: ['running', 'idle'], detail: null };
 
-    expect(roster([idle])).toMatchObject({ text: 'session abc12345: running → idle', stateChange: true, tone: null });
+    expect(roster([idle])).toMatchObject({ text: 'session abc12345: working → idle', stateChange: true, tone: null });
     expect(roster([idle, { ...session, type: 'released', released: true }])).toMatchObject({ stateChange: true });
     expect(roster([{ ...session, type: 'released', released: true }], [idle])).toMatchObject({ stateChange: false });
     expect(roster([idle], [{ ...session, workItemId: 1, sessionId: null, type: 'status', from: 'running', to: 'finished', doneReason: null }])).toMatchObject({ stateChange: false, tone: 'accent' });

@@ -212,7 +212,7 @@ describe('the server log sheet', () => {
     await tick();
     read.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Access to the server log ended.' }) });
     await tick();
-    expect(status()).toContain(t('log.notUpdating.status', { why: 'Access to the server log ended.' }));
+    expect(status()).toContain(t('log.notUpdating.status', { why: 'Access to the server log ended' }));
     expect(host.querySelector('.server-log-failing')).not.toBeNull();
     expect(lines()).toEqual(['kept']);
     read.mockResolvedValueOnce({ ok: true, json: async () => ({ text: 'kept\nnew\n', more: true, limited: true, missing: false, file: 'f1', size: size += 100 }) });
@@ -455,6 +455,13 @@ describe('the server log sheet', () => {
   });
 });
 
+it('counts one line as one', async () => {
+  await act(() => render(<LogViewer fetch={vi.fn().mockResolvedValue(reply(numbered(1, 1)))} />, host));
+  await flush();
+  await choose(t('common.filters.label'), t('log.levels.debug.label'));
+  expect(status()).toMatch(/ 1 line$/);
+});
+
 it('says its main states in English', async () => {
   const read = vi.fn().mockResolvedValue(reply(numbered(1, 10), true));
   await act(() => render(<LogViewer fetch={read} />, host));
@@ -471,7 +478,7 @@ it('says its main states in English', async () => {
   expect(status()).toBe('Paused — 2 new lines · 2 of 10 lines shown · Load earlier lines to search further');
   read.mockRejectedValue(new Error('Failed to fetch'));
   await tick();
-  expect(status()).toContain('Not updating. Failed to fetch Trying again…');
+  expect(status()).toContain('Not updating: Failed to fetch. Trying again…');
 });
 
 describe('the server log on a phone', () => {

@@ -199,6 +199,12 @@ export interface Messages {
   'history.sessionEnded.event': { session: string | number };
   'history.sessionEnded.status': { age: string | number; time: string | number };
   'history.sessionInMode.label': { mode: string | number; session: string | number };
+  'history.sessionIsEnded.status': null;
+  'history.sessionIsFailed.status': null;
+  'history.sessionIsIdle.status': null;
+  'history.sessionIsStarting.status': null;
+  'history.sessionIsWaiting.status': null;
+  'history.sessionIsWorking.status': null;
   'history.sessionLimited.event': { session: string | number };
   'history.sessionReleaseFailed.event': null;
   'history.sessionReleased.event': { session: string | number };

@@ -309,7 +309,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
     ? time === null ? t('log.live.status') : t('log.liveLastLine.status', { time })
     : time === null ? t('log.liveChecked.status', { seconds }) : t('log.liveLastLineChecked.status', { time, seconds });
   const live = error !== null
-    ? <span class="server-log-failing">{t('log.notUpdating.status', { why: error })}</span>
+    ? <span class="server-log-failing">{t('log.notUpdating.status', { why: error.replace(/\.$/, '') })}</span>
     : following
       ? <span>{liveStatus}</span>
       : m.waiting > 0
@@ -361,7 +361,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
 
   // The phone's status names the newest line's time and the count alone, on one line that ellipsizes.
   const phoneLive = error !== null
-    ? <span class="server-log-failing">{t('log.notUpdating.status', { why: error })}</span>
+    ? <span class="server-log-failing">{t('log.notUpdating.status', { why: error.replace(/\.$/, '') })}</span>
     : following
       ? <span>{time === null ? t('log.live.status') : t('log.phone.liveLastLine.status', { time })}</span>
       : <span>{m.waiting === 0 ? t('log.phone.paused.status') : m.gap ? t('log.phone.pausedSkipped.status') : t('log.phone.pausedNewLines.status', { count: m.waiting })}</span>;
