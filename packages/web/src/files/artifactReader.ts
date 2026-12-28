@@ -19,7 +19,7 @@ import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, shownPath, ve
 import type { PageKey } from '../connection/environment.js';
 import { credentialsOf, keyText, selectedKey } from '../connection/environment.js';
 
-/** How many opened artifacts' drawn HTML the page keeps for its current scope (`ArtifactReader`). */
+/** How many opened artifacts' drawn HTML the page keeps for the work item shown (`ArtifactReader`). */
 export const ARTIFACT_DOCS_KEPT = 8;
 
 export interface ArtifactReader {
@@ -31,7 +31,7 @@ export interface ArtifactReader {
   Pane(props: { chosen: ArtifactView | undefined; workItemId: number | null }): ComponentChild;
   /** Whether an artifact shows as code: text, data and code, or Markdown showing its source. */
   code(artifact: ArtifactView): boolean;
-  /** Drops the documents kept for another page key, work item or scope generation, which no draw shows again. */
+  /** Drops the documents kept for another page key or work item, which no draw shows again. */
   drop(): void;
   /** The documents' changes. */
   subscribe: Readable<unknown>['subscribe'];
@@ -54,13 +54,13 @@ export function artifactReader(
 ): ArtifactReader {
   /** Each open artifact's Markdown markup by its path and version (null when it could not be read or is code, undefined while it loads). */
   const docs = store.own<'artifactDocs', ReadonlyMap<string, Doc>>('artifactDocs', new Map());
-  /** An open artifact's key in `docs`: the page key, the selection's work item and `scopeGen`, and the path, so another work item's artifact of the same path and time is never shown. */
+  /** An open artifact's key in `docs`: the page key, the selection's work item and the path, so another work item's artifact of the same path and time is never shown, and another session of the work item keeps its documents. */
   const docKey = (path: string): string => {
     const scope = session.scope();
 
-    return `${keyText(selectedKey(link.key(), scope))} ${scope?.workItemId ?? ''} ${scope?.scopeGen ?? ''} ${path}`;
+    return `${keyText(selectedKey(link.key(), scope))} ${scope?.workItemId ?? ''} ${path}`;
   };
-  /** The entries kept for the page key, work item and scope generation shown. */
+  /** The entries kept for the page key and work item shown. */
   const current = (): Array<[string, Doc]> => {
     const scope = docKey('');
 
@@ -74,7 +74,7 @@ export function artifactReader(
     }
   };
   /**
-   * Keeps an artifact's entry, dropping those of another page key, work item or scope generation, and past `ARTIFACT_DOCS_KEPT` the oldest,
+   * Keeps an artifact's entry, dropping those of another page key or work item, and past `ARTIFACT_DOCS_KEPT` the oldest,
    * which a draw that shows it again reads anew.
    */
   const keepDoc = (kept: string, entry: Doc): void => {

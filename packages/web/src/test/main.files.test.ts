@@ -71,6 +71,50 @@ describe('the page in use', () => {
   await rendered();
 };
 
+  it('keeps the artifact shown, without reading it again, when another session of the work item shows', async () => {
+    const { page, source } = start();
+    const reads = () => posts.filter((post) => post.url.includes('/artifact/')).length;
+    const other = async (sessionId: string, scopeGen: number) => {
+      const next = { ...scope, sessionId, scopeGen };
+
+      source.emit('scope', { scope: next });
+      await rendered();
+      await hello(source, { scope: next, sessions: [session({ id: sessionId })], items: [] });
+    };
+
+    onTestFinished(resetFileIcons);
+    answers['/artifact/'] = { status: 200, body: {}, text: '# Plan' };
+    await hello(source);
+    await click('#head .artifact-tab[data-path="chat/plan.md"]');
+    await flush();
+    const heading = root.querySelector('.artifact-doc h1')!;
+    const read = reads();
+
+    expect(heading.textContent).toBe('Plan');
+    expect(read).toBeGreaterThan(0);
+    await other('s2', scope.scopeGen + 1);
+    expect(root.querySelector('.artifact-doc h1')).toBe(heading);
+    await flush();
+    expect(root.querySelector('.artifact-doc h1')).toBe(heading);
+    expect(reads()).toBe(read);
+
+    await click('#head .artifact-tab[data-path="chat/p.html"]');
+    const frame = root.querySelector('iframe')!;
+
+    await other('s', scope.scopeGen + 2);
+    expect(root.querySelector('iframe')).toBe(frame);
+
+    // Another work item's artifact of the same path and time is read for it, never shown from the last one's.
+    await click('#head .artifact-tab[data-path="chat/plan.md"]');
+    await flush();
+    expect(reads()).toBe(read);
+    source.emit('scope', { scope: { ...scope, scopeGen: scope.scopeGen + 3, workItemId: 2, workItem: { ...scope.workItem!, workItemId: 2 } } });
+    await rendered();
+    await flush();
+    expect(reads()).toBe(read + 1);
+    page.close();
+  });
+
   it("draws a Markdown artifact's links, redraws a new version in place, and opens it as drawn in a new window", async () => {
     const { page, source } = start();
 
@@ -136,15 +180,6 @@ describe('the page in use', () => {
     await flush();
     expect(root.querySelector('.artifact-view')!.getAttribute('data-version')).toBe('4000');
     expect(root.querySelector('.artifact-doc h1')!.textContent).toBe('Plan v2');
-
-    // Another selection's artifact of the same path and time is fetched for it, never shown from the last one's.
-    const before = posts.filter((post) => post.url.includes('/artifact/')).length;
-
-    source.emit('scope', { scope: { ...scope, scopeGen: scope.scopeGen + 1 } });
-    await rendered();
-    await flush();
-    await flush();
-    expect(posts.filter((post) => post.url.includes('/artifact/')).length).toBe(before + 1);
 
     // Open in new window: the drawn document, without copy buttons, as a page of its own.
     // As the server fills it in for a chosen theme, whose stylesheet the window takes too.
