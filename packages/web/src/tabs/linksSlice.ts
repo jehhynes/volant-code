@@ -250,7 +250,7 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
       update({ kept: keep(slice.get().kept, item, { open: set.open.map(({ url, name }) => ({ url, name })), closed: [...set.closed], selected: set.selected }) });
       return false;
     },
-    /** Closes a link tab, selecting the first open one when it was selected. */
+    /** Closes a link tab; when it was selected, the one after it is, or the one before it at the end. */
     close: (url: string): void => {
       const now = followed();
       const closed = new Set(now.closed).add(url);
@@ -259,8 +259,10 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
       // The host discards a closed tab's frame.
       locations.delete(url);
       const next = { ...now, closed, locations };
+      const at = openTabs(now).findIndex((link) => link.url === url);
+      const left = openTabs(next);
 
-      update({ followed: url === now.selected ? { ...next, selected: openTabs(next)[0]?.url ?? '' } : next });
+      update({ followed: url === now.selected ? { ...next, selected: (left[at] ?? left.at(-1))?.url ?? '' } : next });
     },
     /** Opens a link's tab for `item` and selects it, adding one named `name` (`frameLink`) when the followed row has none for it. */
     open: (url: string, item: number | null, name: string): void => {

@@ -85,6 +85,20 @@ describe('embedded browser tabs', () => {
     expect(r.browser.selected).toBe('https://github.com/o/r/issues/2');
     r.browser.dispose(); r.host.remove();
   });
+  it('selects the tab after the closed selected one, the one before it at the end, and keeps the selection when another closes', async () => {
+    const r = await rig(); r.browser.follow(row());
+    const [issue, pr, other] = r.browser.tabs.map((link) => link.url) as [string, string, string];
+    r.browser.open('https://docs.example.com/a', 1, 'Docs');
+    r.browser.open(pr); r.browser.close(pr);
+    expect(r.browser.selected).toBe(other);
+    r.browser.close(issue);
+    expect(r.browser.selected).toBe(other);
+    r.browser.open('https://docs.example.com/a'); r.browser.close('https://docs.example.com/a');
+    expect(r.browser.selected).toBe(other);
+    r.browser.close(other);
+    expect(r.browser.selected).toBe('');
+    r.browser.dispose(); r.host.remove();
+  });
   it("keeps each work item's link tabs, the added, the closed and the one selected, through another work item, the host's reconnect and a restore", async () => {
     const r = await rig(); r.browser.follow(row());
     const issue = 'https://github.com/o/r/issues/1';
