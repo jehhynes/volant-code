@@ -496,7 +496,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    * in that layout: on a narrow screen the list and the conversation are each a full-width view (shell.css), the list showing until a work item
    * is opened; where the tabs fold into the conversation's, the composer and the note show only on the Agent tab while dictation is off, and
    * while it is on the composer shows under every tab and the maximized column ends above it; a pool ticket has no conversation, so no composer
-   * either (`hidden`). While Hold to talk is on with a touch screen, the toast shows at the top, as on a phone (`mobile-alerts`); while the button holds
+   * either (`hidden`). The toast shows at the top (`toast-top`, toast.css) while Hold to talk is on with a touch
+   * screen, and in a window too narrow for the History and Artifacts column, whose bottom right corner is the composer's; while the button holds
    * the composer's mic, it keeps clear of the composer (`hold-talk-box`). On a phone, a work item open, with neither Settings nor Server over
    * it, takes the bottom bar's place (`work-item-open`). While questions are open, the conversation leaves room for their chip (`questions-open`).
    */
@@ -514,7 +515,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ['app-open', appOf(view) !== null],
       ['off-conversation', view !== null || composer.hidden()],
       ['subagent-shown', owners.subagents.shown() !== null],
-      ['mobile-alerts', owners.holdTalk.enabledOnTouch()],
+      ['toast-top', owners.holdTalk.enabledOnTouch() || !layout.wide()],
       ['hold-talk-box', owners.holdTalk.boxed()],
       ['questions-open', cards.open()],
       ['work-item-open', view === null && layout.workItemOpen()],

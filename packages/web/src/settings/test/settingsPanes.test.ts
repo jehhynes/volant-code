@@ -323,7 +323,7 @@ describe('Settings in app panes', () => {
 
     try {
       const { page, source } = start(true);
-      const shown = (): [boolean, boolean] => [root.querySelector('#hold-talk button.hold-talk') !== null, root.classList.contains('mobile-alerts')];
+      const shown = (): [boolean, boolean] => [root.querySelector('#hold-talk button.hold-talk') !== null, root.classList.contains('toast-top')];
       const pointer = (type: string): void => {
         const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 });
 
@@ -374,6 +374,37 @@ describe('Settings in app panes', () => {
     } finally {
       FakeDictation.on = false;
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('shows the toast at the top only while the window is too narrow for the History and Artifacts column, and leaves it at the bottom in a wide window under Settings', async () => {
+    const originalWidth = window.innerWidth;
+    const resize = async (width: number): Promise<void> => {
+      window.innerWidth = width;
+      act(() => void window.dispatchEvent(new Event('resize')));
+      await rendered();
+    };
+
+    window.innerWidth = 1600;
+    withSettings();
+
+    try {
+      const { page, source } = start(true);
+      const top = (): boolean => root.classList.contains('toast-top');
+
+      await hello(source, { groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
+      expect([root.classList.contains('wide'), top()]).toEqual([true, false]);
+      await resize(1000);
+      expect([root.classList.contains('wide'), top()]).toEqual([false, true]);
+      await resize(1600);
+      expect([root.classList.contains('wide'), top()]).toEqual([true, false]);
+      // Settings takes the column's place, but the window is as wide.
+      await click('[data-action="icon-strip-settings"]');
+      await flush();
+      expect([root.classList.contains('wide'), top()]).toEqual([false, false]);
+      page.close();
+    } finally {
+      window.innerWidth = originalWidth;
     }
   });
 

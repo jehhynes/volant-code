@@ -1,6 +1,6 @@
 // @vitest-environment node
-// Where the toast sits, laid out by a real browser with the page's own stylesheets: at the bottom right above what lies at the screen's
-// bottom, with the composer counted only where it lies under it, or on mobile at the screen's top. jsdom resolves no var() in max(), so this is
+// Where the toast sits, laid out by a real browser with the page's own stylesheets: at the bottom right above the bars across the
+// screen's bottom, or on a phone and with `toast-top` at the screen's top. jsdom resolves no var() in max(), so this is
 // where its place is measured.
 import type { Browser, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ import { BROWSER_HOOK_MS, launchChromium } from '../../test/chromium.js';
 
 /** What the page shows at its bottom, by height; the console's keys are measured, as console.ts sets them. */
 interface Bottom {
-  /** #root's classes, such as `wide` or `mobile-alerts`. */
+  /** #root's classes, such as `wide` or `toast-top`. */
   readonly classes: string;
   readonly phone?: boolean;
   readonly composer?: number;
@@ -79,27 +79,19 @@ async function place(width: number, bottom: Bottom, mobile = false): Promise<Pla
   return measured;
 }
 
-describe('the toast at the bottom right, on a desktop and a touch screen with Hold to talk off', () => {
-  it("sits 12 px above the screen's bottom, 16 px from its right and 360 px wide on a wide page, whose composer is in the conversation's column", async () => {
+describe('the toast at the bottom right, in a wide window', () => {
+  it("sits 12 px above the screen's bottom, 16 px from its right and 360 px wide on a wide page", async () => {
     expect(await place(1600, { classes: 'wide work-item-open', composer: 135 })).toMatchObject({ toast: 12, right: 16, width: 360 });
   });
 
-  it('stays at the bottom right on a wide touch screen, clear of the composer, and sits above it while the maximized column ends above it for dictation', async () => {
+  it('stays there on a wide touch screen, and under a maximized column while dictating', async () => {
     expect(await place(1100, { classes: 'wide work-item-open', composer: 135 }, true)).toMatchObject({ toast: 12, right: 16, width: 360 });
-    expect((await place(1300, { classes: 'wide work-item-open maximized dictating', composer: 135 })).toast).toBe(147);
+    expect((await place(1300, { classes: 'wide work-item-open maximized dictating', composer: 135 })).toast).toBe(12);
   });
 
   it('ends the maximized column where the composer and the note over it start, while dictating alone', async () => {
     expect((await place(1300, { classes: 'wide work-item-open maximized dictating', composer: 135, note: 40 })).column).toBe(175);
     expect((await place(1300, { classes: 'wide work-item-open maximized', composer: 135, note: 40 })).column).toBe(0);
-  });
-
-  it('sits above the note over the composer', async () => {
-    expect((await place(1000, { classes: 'work-item-open', composer: 135, note: 40 })).toast).toBe(187);
-  });
-
-  it('sits above the composer where the conversation is its own view', async () => {
-    expect(await place(1000, { classes: 'work-item-open', composer: 135 })).toMatchObject({ toast: 147 });
   });
 
   it("sits above the console's keys and Settings' Save bar", async () => {
@@ -112,21 +104,21 @@ describe('the toast at the bottom right, on a desktop and a touch screen with Ho
   });
 });
 
-describe('the toast on mobile', () => {
+describe('the toast at the top', () => {
   it("drops from the top across a phone's page, whatever lies at its bottom", async () => {
     for (const bottom of [
       { classes: 'work-item-open', phone: true, composer: 90 },
       { classes: '', phone: true },
       { classes: 'settings-open', phone: true, settingsBar: 81 },
-      { classes: 'work-item-open mobile-alerts', phone: true, composer: 90 },
+      { classes: 'work-item-open toast-top', phone: true, composer: 90 },
     ]) {
       expect(await place(375, bottom, true), bottom.classes).toMatchObject({ top: TOP + 8, left: 8, right: 8, width: 359 });
     }
   });
 
-  it('drops from the top center at 380 px on a touch screen with Hold to talk on, in landscape and portrait', async () => {
-    expect(await place(1100, { classes: 'wide work-item-open mobile-alerts', composer: 135 }, true)).toMatchObject({ top: TOP + 8, left: 360, right: 360, width: 380 });
-    expect(await place(800, { classes: 'work-item-open mobile-alerts', composer: 135 }, true)).toMatchObject({ top: TOP + 8, left: 210, right: 210, width: 380 });
+  it('drops from the top center at 380 px with `toast-top`, in a wide and a narrow window', async () => {
+    expect(await place(1100, { classes: 'wide work-item-open toast-top', composer: 135 }, true)).toMatchObject({ top: TOP + 8, left: 360, right: 360, width: 380 });
+    expect(await place(800, { classes: 'work-item-open toast-top', composer: 135 }, true)).toMatchObject({ top: TOP + 8, left: 210, right: 210, width: 380 });
   });
 
   it('follows the visible screen while iOS pans it above the keyboard', async () => {
@@ -135,6 +127,6 @@ describe('the toast on mobile', () => {
 
   it('shows the newest card at the top', async () => {
     expect((await place(375, { classes: '', phone: true, cards: ['Older', 'Update ready', 'Newer'] }, true)).order).toEqual(['Newer', 'Update ready', 'Older']);
-    expect((await place(1100, { classes: 'wide mobile-alerts', cards: ['Older', 'Newer'] }, true)).order).toEqual(['Newer', 'Older']);
+    expect((await place(1100, { classes: 'wide toast-top', cards: ['Older', 'Newer'] }, true)).order).toEqual(['Newer', 'Older']);
   });
 });
