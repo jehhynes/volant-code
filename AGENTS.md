@@ -39,7 +39,7 @@ Use clear, direct wording everywhere in this repository (code, comments, prompts
 - Prefer Simplified Technical English words and sentence structures.
 - Use precise, literal terms, without metaphors, personification or exaggeration: "This ticket will remain unstarted", not "The start waits".
 - Use the same term for the same concept.
-- Use the terms in [product.md](docs/product.md#terms), such as ticket, work item, playbook, triage and session.
+- Use the terms in [product.md](docs/product.md#terms), such as ticket, work item, playbook, triage and session. Call an install of Volant Code an environment, and write "server" only for the process that runs there.
 - State one fact or one instruction in each sentence, together with its conditions.
 - Write a complete sentence where a shorter text would be ambiguous.
 - Repeat the noun instead of writing "it", "one", "this", "those", "another", "here" or "there" wherever the sentence does not make clear which noun the word refers to.
@@ -49,6 +49,8 @@ Use clear, direct wording everywhere in this repository (code, comments, prompts
 
 ### UI text and user docs
 
+- Name the noun in the same UI text before any "it", "its", "they" or "this" that stands for the noun: "The plugin's server code runs with your account's access", not "Its server code runs with your account's access". A text cannot rely on another text to name the noun, because each text is translated, moved and reused alone.
+- Add no other words to repeat what the control beside a UI text shows. A setting's help does not name the setting: "When off, the work waits", not "With "Auto-start" off, the work waits". A status, a tooltip or a History entry can leave out its subject: "Not installed", "Reported done".
 - Use the future tense for a result that has not happened yet.
 - Give the reason when Volant Code cannot do what the operator asked.
 - Write the name of a button, field, list, page or other UI element exactly as the UI shows the name.
@@ -66,7 +68,7 @@ Use clear, direct wording everywhere in this repository (code, comments, prompts
 - When only a long key would give the full meaning, improve the text instead.
 - Use a general error text only as the shared fallback for a failure that gives no reason, and keep that text once, in `common.json`. Where the code knows what failed or why, say so in the text.
 - Rename the key when its condition, state or action changes, and also when a message the server sends takes other values, because an open page of another build shows a key it knows with the values it is sent.
-- Do not repeat the English words in the key, so that a rewording keeps the key.
+- Do not repeat the English words in the key, so that a rewording keeps the key. Where a rewording changes what the key says, rename the key with the text.
 
 ## Example data
 
