@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { sessionViewOf } from '@volant/domain/harnesses/harness';
 import { AppServerError, CodexConversationAdapter, CodexRestarting, threadRecord } from '@volant/codex';
 import type { AppServer, AppServerRunner, Json } from '@volant/codex';
@@ -266,6 +268,15 @@ describe('Codex conversation adapter and shared service',()=>{
     expect((await sendVia(p.service, {...p.body,pageKey:p.other,opId:'op-other'})).status).toBe(403);
     expect((await sendVia(p.service, {...p.body,scopeGen:99,opId:'op-stale'})).status).toBe(409);
     expect((await sendVia(p.service, {...p.body,launch:'old',opId:'op-old'})).status).toBe(409);
+  });
+
+  it("lists the command folders' files after the harness's commands, a harness's own first, and logs a folder it cannot read",async()=>{
+    const folder=mkdtempSync(join(tmpdir(),'commands-'));writeFileSync(join(folder,'compact.md'),'# Mine\n');writeFileSync(join(folder,'ship.md'),'# Ship it\n');
+    const log=vi.fn();const asked:string[]=[];
+    const p=setup(undefined,undefined,{log,commandFolders:async(session)=>{asked.push(session.cwd);return [folder,join(folder,'missing')];}});await p.service.poll();
+    expect(await commandsVia(p.service, p.body)).toEqual({status:200,body:{commands:[{name:'compact',description:'Compact the conversation'},{name:'ship',description:'Ship it',file:join(folder,'ship.md')}]}});
+    expect(asked).toEqual([p.store.sessions.session('s1')!.cwd]);
+    expect(log.mock.calls.filter(([line])=>String(line).startsWith('commands: could not read'))).toHaveLength(1);
   });
 
   it('sends a dictated message with the voice tag and its text as written, escaping no command prefix',async()=>{

@@ -99,6 +99,8 @@ export interface ProjectSettings {
   abbreviation?: string;
   /** The keys of the other projects whose sessions on paired environments may message its sessions; this environment need not run them. */
   messagesFrom?: string[];
+  /** A folder of prompt files that its sessions' message boxes list as slash commands, as an absolute path. */
+  commandFolder?: string;
 }
 
 /** The settings the web page reads, in a stream's `hello` and its `settings` event. */
@@ -188,6 +190,8 @@ export interface RepoEntry {
   name: string;
   folder: string;
   base?: string;
+  /** As a project's `commandFolder`, for sessions in this repository; its commands come before the project's. */
+  commandFolder?: string;
   /** The key of the project it belongs to, as parsed settings give it; a repository built by hand, as in a test, may leave it out. */
   project?: string;
 }
@@ -656,6 +660,7 @@ function parseRepos(read: Reader, value: unknown, projects: Readonly<Record<stri
     const name = entry['name'];
     const folder = entry['folder'];
     const base = entry['base'] ?? '';
+    const commandFolder = parseCommandFolder(read, entry, path);
     const named = typeof name === 'string' && REPO_NAME.test(name);
     const placed = typeof folder === 'string' && absolutePath(folder);
 
@@ -684,7 +689,7 @@ function parseRepos(read: Reader, value: unknown, projects: Readonly<Record<stri
     }
 
     if (named && placed && (base === '' || validBaseName(base))) {
-      repos.push({ name, folder, ...(base === '' ? {} : { base }), ...(project === null ? {} : { project }) });
+      repos.push({ name, folder, ...(base === '' ? {} : { base }), ...(commandFolder === '' ? {} : { commandFolder }), ...(project === null ? {} : { project }) });
     }
   });
 
@@ -956,7 +961,7 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
       continue;
     }
 
-    read.unknown(entry, ['name', 'managedBy', 'autoStart', 'color', 'abbreviation', 'messagesFrom'], path);
+    read.unknown(entry, ['name', 'managedBy', 'autoStart', 'color', 'abbreviation', 'messagesFrom', 'commandFolder'], path);
 
     const name = read.string(entry, 'name', path, '').trim();
 
@@ -989,6 +994,8 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
       read.fail(`${path}.messagesFrom`, `${path}.messagesFrom: "${notKey}" is not a project's key, which is lowercase letters, digits and hyphens.`);
     }
 
+    const commandFolder = parseCommandFolder(read, entry, path);
+
     if (entry['autoStart'] !== undefined) {
       read.warn(`${path}.autoStart`, `${path}.autoStart is ignored, because the database keeps each project's auto-start. Remove it once every computer that uses this file runs a version that says so.`);
     }
@@ -1000,10 +1007,21 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
       ...(color !== null && isTileColor(color) ? { color } : {}),
       ...(abbreviation === null || tileLetter(abbreviation) === '' ? {} : { abbreviation: tileLetter(abbreviation) }),
       ...(messagesFrom.length === 0 ? {} : { messagesFrom }),
+      ...(commandFolder === '' ? {} : { commandFolder }),
     };
   }
 
   return projects;
+}
+
+/** An entry's `commandFolder`, empty when left out or not an absolute path. */
+function parseCommandFolder(read: Reader, entry: Json, path: string): string {
+  const folder = read.string(entry, 'commandFolder', path, '');
+
+  if (folder === '' || absolutePath(folder)) return folder;
+
+  read.fail(`${path}.commandFolder`, `${path}.commandFolder must be an absolute path, or empty.`);
+  return '';
 }
 
 function parseManagedBy(read: Reader, entry: Json, path: string): ManagedBy {

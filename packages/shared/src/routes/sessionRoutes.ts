@@ -257,20 +257,22 @@ export const PROMPT: Route<SessionRead, { prompt: ScreenPrompt | null }> = {
   timeoutMs: COMMAND_MS,
 };
 
-/** The slash commands the page's current session offers, for the composer's list: the built-ins, then its skills. It only reads. */
+/** The slash commands the page's current session offers, for the composer's list: the built-ins, then its skills, then its command folders' files. It only reads. */
 export const COMMANDS: Route<SessionRead, { commands: SlashCommand[] }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}commands`,
   input: sessionRead,
-  response: objectOf<{ commands: SlashCommand[] }>({ commands: arrayOf(objectOf<SlashCommand>({ name: stringSchema, description: stringSchema })) }),
+  response: objectOf<{ commands: SlashCommand[] }>({ commands: arrayOf(objectOf<SlashCommand>({ name: stringSchema, description: stringSchema, file: absentOr(stringSchema) })) }),
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };
 
-/** A slash command a session offers: a built-in or one of its skills, without its slash. */
+/** A slash command a session offers: a built-in, one of its skills or a command folder's file, without its slash. */
 export interface SlashCommand {
   name: string;
   description: string;
+  /** The prompt file of a command from a command folder, which no harness knows by name, so the message box adds the file to the text. */
+  file?: string;
 }
 
 /**

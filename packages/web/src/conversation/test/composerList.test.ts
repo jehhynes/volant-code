@@ -35,6 +35,14 @@ describe('the composer list', () => {
     expect(list.shown()).toMatchObject({ list: { kind: 'commands', items: [{ name: 'review', description: 'Review it' }] }, active: 0 });
   });
 
+  it('opens no commands over a box that holds more than one, whose text a choice would replace', async () => {
+    const { list } = start();
+
+    await list.follow('/re 12', 3, false);
+    await list.follow('/re\nmore', 3, false);
+    expect(list.shown()).toBeNull();
+  });
+
   it('leaves an answer that comes after the page chose another work item or session, at the same scope', async () => {
     const { list, answer, choose } = start();
     const asked = list.follow('/re', 3, false);

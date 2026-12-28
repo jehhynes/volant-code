@@ -54,6 +54,24 @@ describe('Repositories', () => {
     expect(await repos.repoName(`${root}-zeta`)).toBe(root.split('/').at(-1));
   });
 
+  it('finds the entry of a linked worktree by its repository, and its base only where the entry names one', gitTimeout, async () => {
+    const app = makeRepo({ 'a.txt': 'a\n' });
+    const docs = makeRepo({ 'd.md': 'd\n' });
+    const other = makeRepo({ 'o.md': 'o\n' });
+
+    app.git('worktree', 'add', '-q', '-b', 'side', `${slashes(app.root)}-side`);
+
+    const entries = [
+      { name: 'acme/app', folder: app.root, commandFolder: '/commands' },
+      { name: 'acme/docs', folder: docs.root, base: 'origin/main' },
+    ];
+    const repos = new Repositories({ repos: () => entries, git: nodeGit, now: () => 0 });
+
+    expect(await repos.repoEntry(`${slashes(app.root)}-side`)).toBe(entries[0]);
+    expect(await repos.repoEntry(other.root)).toBeNull();
+    expect([await repos.repoBase(app.root), await repos.repoBase(docs.root)]).toEqual([null, 'origin/main']);
+  });
+
   it('answers whether a folder is one of their worktrees from a listing under 30 s old, lists again on a miss, and forgets the listing when Settings change its repositories', gitTimeout, async () => {
     const app = makeRepo({ 'a.txt': 'a\n' });
     const root = slashes(app.root);

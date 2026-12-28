@@ -1358,8 +1358,8 @@ export function composerFeature(
   const put = (chosen: Chosen, element: HTMLTextAreaElement): void => {
     set({ text: chosen.text });
 
-    if (chosen.end) {
-      element.setSelectionRange(element.value.length, element.value.length);
+    if (chosen.caret !== null) {
+      element.setSelectionRange(chosen.caret, chosen.caret);
     }
 
     list.close();

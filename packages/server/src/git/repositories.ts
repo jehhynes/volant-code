@@ -4,6 +4,7 @@ import type { Git } from './command.js';
 import { isFolder, parseWorktrees } from './worktrees.js';
 import type { GitWorktree } from './worktrees.js';
 import { pathKeyOn } from '../db/work.js';
+import type { RepoEntry } from '@volant/domain/settings/settings';
 
 /** A repository in Settings › Repositories with its worktrees, the main worktree first, then the rest by folder name. */
 export interface ListedRepository {
@@ -20,7 +21,7 @@ export interface Listed {
 
 export interface RepositoriesDeps {
   /** Settings › Repositories, in its order. */
-  repos(): ReadonlyArray<{ name: string; folder: string; base?: string }>;
+  repos(): readonly RepoEntry[];
   git?: Git;
   now(): number;
   /** Whether a folder exists; tests replace it. */
@@ -152,22 +153,24 @@ export class Repositories {
     return common === null ? null : basename(common.replace(/[\\/]\.git[\\/]?$/i, '').replace(/[\\/]+$/, ''));
   }
 
-  /**
-   * The base Settings › Repositories names for the repository holding `path`: the `base` of the entry whose main checkout shares its git
-   * common directory; null for none, or for a repository no entry lists.
-   */
+  /** The base Settings › Repositories names for the repository holding `path`; null for none, or for a repository no entry lists. */
   async repoBase(path: string): Promise<string | null> {
+    return (await this.repoEntry(path, ({ base }) => base !== undefined && base !== ''))?.base ?? null;
+  }
+
+  /** The `repos` entry, of those `wanted` takes, whose main checkout shares its git common directory with `path`, as a linked worktree does; or null. */
+  async repoEntry(path: string, wanted: (entry: RepoEntry) => boolean = () => true): Promise<RepoEntry | null> {
     const common = await this.#commonDir(path);
 
     if (common === null) {
       return null;
     }
 
-    for (const { folder, base } of this.deps.repos()) {
-      const theirs = base === undefined || base === '' ? null : await this.#commonDir(folder);
+    for (const entry of this.deps.repos().filter(wanted)) {
+      const theirs = await this.#commonDir(entry.folder);
 
       if (theirs !== null && this.#key(theirs) === this.#key(common)) {
-        return base!;
+        return entry;
       }
     }
 

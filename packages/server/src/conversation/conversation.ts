@@ -24,6 +24,7 @@ import type { BackgroundCounts, EarlierReply, NativeRequest, ServerRequest, Sess
 import { ARTIFACT_NAME, ARTIFACT_SEGMENT, AnnouncedArtifacts, artifactFile, artifactName, inGit } from './artifacts.js';
 import { ConversationLog, settleDelivery } from './conversationLog.js';
 import type { DeliveryEvidence } from '@volant/domain/conversation/delivery';
+import { commandsOf, firstOfName } from './commandFolder.js';
 import type { ConversationDeps } from './conversationLog.js';
 import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, TURN_CHAPTERS, UNREAD, WORK_ITEM } from '@volant/shared/routes/pageEvents';
 import type { ArtifactChange, Hello } from '@volant/shared/routes/pageEvents';
@@ -368,6 +369,8 @@ export interface ConversationServiceDeps {
   results?: Pick<ChildResults, 'check' | 'announced' | 'lost'>;
   permissionModes?(session: Session): readonly string[] | undefined;
   recordPermissionMode?(sessionId: string, mode: string): void;
+  /** The command folders of the session's repository and project, in that order. */
+  commandFolders?(session: Session): Promise<string[]>;
   /** A harness's name and its model list as detection last read it (null before one was read), which a switch in a session is checked against. */
   models?(harness: string): { label: string; list: HarnessModels | null };
   /**
@@ -2673,13 +2676,16 @@ export class ConversationService {
 
   /**
    * `commands` (`COMMANDS`): the slash commands the window's current session offers, for the composer's list:
-   * the built-ins, then the skills its transcript lists. It only reads.
+   * the built-ins, then the skills its transcript lists, then its command folders' files. It only reads.
    */
   async commands({ sessionId }: SessionRead): Promise<ReplyTo<typeof COMMANDS>> {
     const session = this.deps.sessions.session(sessionId);
     const list = session === null ? [] : ((await this.#adapter(session)?.commands(session)) ?? []);
 
-    return { status: 200, body: { commands: list } };
+    const folders = session === null ? [] : ((await this.deps.commandFolders?.(session)) ?? []);
+    const own = await commandsOf(folders, (folder, error) => this.deps.log(`commands: could not read the command folder ${folder}: ${String(error)}`, 'warn'));
+
+    return { status: 200, body: { commands: firstOfName([...list, ...own]) } };
   }
 }
 

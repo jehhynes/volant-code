@@ -909,6 +909,14 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     resuming: (sessionId) => services.lanes.resuming(sessionId),
     listChanged: () => listStream.changed(),
     stateAdded: () => builder.schedule(),
+    commandFolders: async (session) => {
+      const item = store.work.workItem(session.workItemId);
+      const ticket = item === null ? null : store.work.ticket(item.ticketId);
+      const entry = await repositories.repoEntry(session.cwd);
+      const project = entry?.project ?? ticket?.project;
+
+      return [entry?.commandFolder, project === undefined ? undefined : settings().projects[project]?.commandFolder].filter((folder) => folder !== undefined);
+    },
     serverRequests: (session) => services.sessionCommands.serverRequests(session),
     messageAdded: titles.messageAdded,
     log,

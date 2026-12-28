@@ -1443,6 +1443,23 @@ describe('the box while a message is on its way', () => {
     close();
   });
 
+  it("puts a folder's command in the box with its file named, the caret before the file, and sends that text as a message", async () => {
+    const { typeIn, key, pending, sends, box } = start({}, { hold: /^(send|commands)$/ });
+    const line = '\n\nCommand file: `/c/ship.md`';
+
+    typeIn('/sh');
+    pending.shift()!.answer({ commands: [{ name: 'ship', description: '', file: '/c/ship.md' }] });
+    await flush();
+    key('Enter');
+    expect([box.value, box.selectionStart, box.selectionEnd]).toEqual([`/ship ${line}`, 6, 6]);
+
+    typeIn(`/ship 12\nand 13${line}`);
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: `/ship 12\nand 13${line}` });
+    expect(sends().at(-1)).not.toHaveProperty('command');
+  });
+
   it('keeps an open completion list across the answer, and sends a refused command as a command again', async () => {
     const { typeIn, key, pending, sends, menu } = start({}, { hold: /^(send|commands)$/ });
     const answer = async (route: string, value: unknown) => {

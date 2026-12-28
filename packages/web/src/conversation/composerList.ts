@@ -20,10 +20,10 @@ export interface ComposerList {
   readonly active: number;
 }
 
-/** An option put in the box: the box's text then, and whether the caret goes to its end, as after a command; a file's mention leaves it after the mention. */
+/** An option put in the box: the box's text then, and where the caret goes, after a command; null leaves it, as after a file's mention. */
 export interface Chosen {
   readonly text: string;
-  readonly end: boolean;
+  readonly caret: number | null;
 }
 
 /**
@@ -59,9 +59,15 @@ export function composerList(store: Store, server: Pick<ComposerServer, 'request
         editing.changed(element.value);
       }
 
-      chosen = { text: element.value, end: false };
+      chosen = { text: element.value, caret: null };
     } else {
-      chosen = { text: editing.choose(open.list.items[index].name), end: true };
+      const { name, file } = open.list.items[index];
+      const command = file === undefined ? editing.choose(name) : `/${name} `;
+      // No harness knows a command folder's command, so it goes as an ordinary message whose text names the file.
+      const text = file === undefined ? command : `${command}\n\nCommand file: \`${file}\``;
+
+      if (file !== undefined) editing.changed(text);
+      chosen = { text, caret: command.length };
     }
 
     return chosen;
@@ -82,7 +88,8 @@ export function composerList(store: Store, server: Pick<ComposerServer, 'request
     async follow(text: string, caret: number, drafting: boolean): Promise<void> {
       const before = text.slice(0, caret);
       const mention = mentionQuery(before);
-      const slash = commandQuery(before);
+      // A command replaces the whole box, so the list opens only while the box holds nothing else.
+      const slash = commandQuery(text) === null ? null : commandQuery(before);
       const ask = editing.ask();
       const scopeGen = session.scope()?.scopeGen;
       const shown = session.session();

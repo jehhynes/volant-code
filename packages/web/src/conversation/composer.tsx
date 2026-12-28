@@ -25,7 +25,7 @@ import { PlaceChip } from './placeChip.js';
 import type { PlaceView } from './placeChip.js';
 
 /** What the composer's list shows: files and folders after `@`, or the session's slash commands after `/`. */
-export type ComposerMenu = { readonly kind: 'files'; readonly items: ReadonlyArray<{ readonly path: string; readonly dir: boolean }> } | { readonly kind: 'commands'; readonly items: ReadonlyArray<{ readonly name: string; readonly description: string }> };
+export type ComposerMenu = { readonly kind: 'files'; readonly items: ReadonlyArray<{ readonly path: string; readonly dir: boolean }> } | { readonly kind: 'commands'; readonly items: ReadonlyArray<{ readonly name: string; readonly description: string; readonly file?: string }> };
 
 /** What the composer shows. */
 export interface ComposerView {

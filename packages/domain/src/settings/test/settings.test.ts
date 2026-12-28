@@ -388,6 +388,14 @@ describe('parseSettings', () => {
       expect(repos({ app: 'D:/git/app' })).toEqual({ errors: [{ path: 'repos', message: 'repos must be a list of repositories, each with a name and a folder.', scope: 'file' }] });
     });
 
+    it('reads the command folder of a repository and a project, empty or left out for none, and refuses a relative one', () => {
+      const parsed = parseSettings(JSON.stringify({ projects: { p: { name: 'P', commandFolder: '/home/me/p' }, q: { name: 'Q', commandFolder: '' } }, repos: [{ name: 'a', folder: 'D:/a', commandFolder: 'D:/commands', projectKey: 'p' }, { name: 'b', folder: 'D:/b', commandFolder: '', projectKey: 'p' }] }), HARNESSES);
+
+      expect(parsed).toMatchObject({ settings: { projects: { p: { commandFolder: '/home/me/p' } }, repos: [{ name: 'a', commandFolder: 'D:/commands' }, { name: 'b' }] } });
+      expect('settings' in parsed && ['commandFolder' in parsed.settings.projects['q']!, 'commandFolder' in parsed.settings.repos[1]!]).toEqual([false, false]);
+      expect(repos([{ name: 'a', folder: 'D:/a', commandFolder: 'commands' }])).toEqual({ errors: [{ path: 'repos[0].commandFolder', message: 'repos[0].commandFolder must be an absolute path, or empty.', scope: 'file' }] });
+    });
+
     it('reads a base each entry compares its changes against, empty or left out for the default, and refuses one that is no branch name', () => {
       expect(repos([{ name: 'acme/app', folder: 'D:/git/app', base: 'origin/develop' }, { name: 'notes', folder: 'D:/notes', base: '' }, { name: 'site', folder: 'D:/site' }])).toMatchObject({
         settings: { repos: [{ name: 'acme/app', folder: 'D:/git/app', base: 'origin/develop' }, { name: 'notes', folder: 'D:/notes' }, { name: 'site', folder: 'D:/site' }] },
