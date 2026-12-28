@@ -293,7 +293,7 @@ describe('a page that reaches two environments', () => {
 
       const main = root.querySelector<HTMLButtonElement>('.row-main')!;
 
-      expect([main.textContent, main.dataset['tip']]).toEqual(['Start in laptop', 'Start in laptop']);
+      expect([main.textContent, main.dataset['tip']]).toEqual(['Start', 'Start in laptop']);
       // The playbook's prompt fills the box as for a start here, and goes to the laptop as edited.
       const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
 
@@ -332,7 +332,7 @@ describe('a page that reaches two environments', () => {
       // A refusal shows its reason, and Start comes back.
       answers[0]!({ status: 409, body: { error: '#7 is not assigned to you, so it cannot start.' } });
       await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not start #7: #7 is not assigned to you, so it cannot start.'));
-      expect(root.querySelector('.row-main')?.textContent).toBe('Start in laptop');
+      expect(root.querySelector('.row-main')?.textContent).toBe('Start');
 
       // No answer says where to look, and the draft stays read-only with no Start until Cancel drops it; nothing is sent again by itself.
       await click('.row-main');
@@ -342,7 +342,7 @@ describe('a page that reaches two environments', () => {
       await vi.waitFor(() => expect(root.querySelector('.toast:last-child .toast-text')?.textContent).toBe('laptop did not answer; its list shows whether the work started.'));
       expect([root.querySelector<HTMLButtonElement>('.row-main')?.disabled, root.querySelector('#note .start-note')?.textContent, starts()]).toEqual([true, expect.stringContaining('laptop did not answer'), [expect.anything(), expect.anything()]]);
       await click('#composer .draft-choices [data-action="draft-cancel"]');
-      expect([root.querySelector('.row-main')?.textContent, starts().length]).toEqual(['Start in laptop', 2]);
+      expect([root.querySelector('.row-main')?.textContent, starts().length]).toEqual(['Start', 2]);
       page.close();
     });
 

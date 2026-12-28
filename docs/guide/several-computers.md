@@ -69,7 +69,7 @@ Open **More actions** (⋯) above the list and choose **Your environments…**. 
 
 ## Choose where work runs
 
-**Start** uses the computer that last worked on the ticket, if it can take it again, and otherwise the manager. If that is not the computer whose row you see, the button names it, as in **Start in laptop**.
+**Start** uses the computer that last worked on the ticket, if it can take it again, and otherwise the manager. The **Environment** choice shows which computer that is. In the row's menu, **Start** names the computer if it is not the one whose row you see, as in **Start in laptop**.
 
 To choose yourself, use the **Environment** choice in the message box before you start. It is there for tickets and for new sessions. A ticket starts the same way on every computer: with the playbook that triage chose and any files you attach. The playbook fills in the prompt and the model, and you can change both. The computer needs a playbook with the same name. A computer that cannot take the ticket says why.
 

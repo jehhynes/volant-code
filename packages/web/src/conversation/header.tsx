@@ -204,6 +204,8 @@ function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | nu
   const main = row?.actions.find((one) => one.group === 'main');
   // Start's label says whether it shows the start draft first.
   const label = main === undefined ? null : main.id === 'start' ? rowActions.startLabel(rowKey(row)) : main.label;
+  // The button reads the same wherever it starts: its tooltip and the Environment chip name another environment (operator decision 2026-12-27).
+  const text = main?.id !== 'start' ? label : label?.endsWith('…') ? 'Start…' : 'Start';
 
   return (
     <>
@@ -220,7 +222,7 @@ function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | nu
           onClick={(event) => showWorking(event.currentTarget, () => rowActions.act(rowKey(row), main.id))}
         >
           <span class={`codicon codicon-${main.icon}`} aria-hidden="true"></span>
-          <span class="row-main-label">{label}</span>
+          <span class="row-main-label">{text}</span>
         </button>
       )}
       <MenuButton anchor="menu-anchor actions-anchor" closeOn={closeOn} look="icon" class="actions" action="actions" name="Work item actions" title="Work item actions" icon="ellipsis">
