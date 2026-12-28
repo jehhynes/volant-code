@@ -19,7 +19,7 @@
 #root.launch-open #panel { flex: 2 1 auto; display: flex; flex-direction: column; padding: var(--vc-pane-padding) 0 0; }
 :where(html.phone) #root.launch-open #panel { padding: var(--vc-pane-padding-narrow) 0 0; }
 /* The stage heading names New session once, so the top bar stays quiet while keeping Back, the connection dot and any drawer button. */
-#root.launch-open .new-session-head.untitled { border-bottom-color: transparent;
+#root.launch-open .new-session-head { border-bottom-color: transparent;
   & > .opening-title { visibility: hidden; }
 }
 .new-session-stage { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 680px); margin: auto auto 0; padding: 0 var(--vc-composer-pad); }

@@ -103,7 +103,7 @@ Under Advanced:
 
 ### Pick from the pool
 
-The pool lists tickets that nobody has claimed. Triage has already chosen a playbook for each. Press **Start** in a ticket's menu to take it, or **Start with options…** to change the playbook or add instructions first.
+The pool lists tickets that nobody has claimed. Triage has already chosen a playbook for each. Select a ticket to read or edit its prompt and to change its playbook, agent or model. Selecting a ticket does not claim it. Press **Start** to take the ticket.
 
 ## Turn a source on and off
 

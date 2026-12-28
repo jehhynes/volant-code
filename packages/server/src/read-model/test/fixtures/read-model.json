@@ -2322,18 +2322,7 @@
             "dev:fix",
             "dev:old",
             "dev:release"
-          ],
-          "runAs": {
-            "dev:fix": {
-              "harness": "claude"
-            },
-            "dev:old": {
-              "harness": "claude"
-            },
-            "dev:release": {
-              "harness": "claude"
-            }
-          }
+          ]
         }
       ]
     },

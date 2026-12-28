@@ -216,7 +216,7 @@ export function noteScope(data: unknown): void {
  * answer as their declarations say (selectionRoutes.ts, tabRoutes.ts), with nothing else kept, and so do the shown session's routes
  * (sessionInputRoutes.ts, sessionRoutes.ts, conversationRoutes.ts, questionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts) and the work item's one worktree (worktreeRoutes.ts), for a worktree
  * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (historyRoutes.ts), an empty
- * settings.json with no errors (settingsRoutes.ts), a file attached as text (sessionInputRoutes.ts), no held sessions, which stop
+ * settings.json with no errors (settingsRoutes.ts), a file attached as text (sessionInputRoutes.ts), a pool ticket's start draft (startDraftRoutes.ts), no held sessions, which stop
  * and restart (heldRoutes.ts), no repositories for the worktree browser (worktreeRoutes.ts), no signed-in devices beside a pairing link (deviceRoutes.ts), and the New session form's one harness and empty
  * folders (newSessionRoutes.ts), and no subagents (subagentRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration
  * refuses (setup.ts).
@@ -240,6 +240,8 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
       return { projects: Array.isArray(sent['projects']) ? sent['projects'] : [] };
     case 'answer':
       return { answered: true };
+    case 'pool-start-draft':
+      return { playbook: 'dev:fix', playbooks: [{ name: 'dev:fix', runAs: { harness: 'claude' } }], own: null, prompt: 'Fix the ticket.', files: true };
     case 'prompt':
       return { prompt: null };
     case 'prompt-key':

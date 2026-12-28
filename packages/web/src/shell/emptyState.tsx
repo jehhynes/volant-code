@@ -1,5 +1,4 @@
 import type { VNode } from 'preact';
-import { LaunchStage } from './launchStage.js';
 import { WorkItemIcon } from './workItemIcon.js';
 
 /**
@@ -27,9 +26,4 @@ export function renderConnecting(): VNode {
       <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span> Connecting to the server…
     </p>
   );
-}
-
-/** A pool ticket's start draft's pane, in the conversation's place: the New session screen's stage. */
-export function renderPoolStartPane(): VNode {
-  return <LaunchStage title="Not picked yet" />;
 }

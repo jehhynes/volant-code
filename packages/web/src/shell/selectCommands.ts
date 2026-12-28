@@ -22,7 +22,7 @@ import type { Toast } from './toast.js';
 /** The page parts the commands use that are built after them, since they take the commands. */
 export interface SelectingParts {
   list: Pick<List, 'focusRow' | 'waitsForFocus' | 'closeRowMenus' | 'cancelDialog'> & { drawer: Pick<List['drawer'], 'close'> };
-  links: Pick<Links, 'selected'> & { pool: Pick<Links['pool'], 'end'> };
+  links: Pick<Links, 'selected'>;
   composer: Pick<ComposerFeature, 'leave' | 'mayLeave'>;
   interactions: Pick<Interactions, 'leave'>;
   /** The question cards' mic, whose words go into its card's comment before the page leaves the conversation. */
@@ -54,7 +54,7 @@ export interface SelectingOwners {
   readonly rowControl: Pick<RowControlSlice, 'drop'>;
   readonly tabs: Pick<TabCommands, 'fold' | 'clearChoices'>;
   readonly layout: Pick<PageLayoutSlice, 'listing' | 'chooseList' | 'wide' | 'maximize'>;
-  /** The list header's New session draft in the conversation's place, which a work item chosen ends, the draft kept. */
+  /** The draft in the conversation's place, the list header's New session or a pool ticket's start, which a work item chosen ends, the draft kept. */
   readonly cover?: Pick<NewSessionCover, 'end'>;
   readonly parts: () => SelectingParts;
 }
@@ -106,7 +106,6 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       // The work item left keeps its tabs, for when it is opened again; each of its panes keeps its own place as it ends.
       parts().workTabs.remember();
       // A work item chosen shows in a pool ticket's place, and in New session's draft's.
-      links.pool.end();
       cover?.end();
 
       // Choosing a work item closes Server and hides the drawer, unless the control acts in place.
@@ -172,11 +171,10 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
 
       leaveCards();
 
-      const { list, links, composer } = parts();
+      const { list, composer } = parts();
 
       list.closeRowMenus();
       parts().held?.close();
-      links.pool.end();
       cover?.end();
       composer.leave();
       toast.clear('danger');

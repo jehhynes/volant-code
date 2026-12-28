@@ -56,6 +56,7 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
       rowControl: { drop: () => (done.push('drop'), false) },
       tabs: { fold: () => void done.push('fold'), clearChoices: () => void done.push('chosen') },
       layout: { listing: layout.listing, chooseList: layout.chooseList, wide: () => options.wide === true, maximize: layout.maximize },
+      cover: { end: () => void done.push('endCover') },
       parts: () => ({
         list: {
           focusRow: (key) => void done.push(`focusRow ${key}`),
@@ -64,7 +65,7 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
           cancelDialog: () => void done.push('cancelDialog'),
           drawer: { close: () => void done.push('closeDrawer') },
         },
-        links: { selected: (workItemId) => void done.push(`selected ${workItemId}`), pool: { end: () => void done.push('endPool') } },
+        links: { selected: (workItemId) => void done.push(`selected ${workItemId}`) },
         // With `asks`, the composer asks before the choice discards its draft's message, keeping the choice to make again.
         composer: { leave: () => void done.push('leave'), mayLeave: (go) => (options.asks?.on === true ? (options.asks.held.push(go), false) : true) },
         interactions: { leave: () => options.flushing ?? null },
@@ -88,7 +89,7 @@ describe('the selection commands', () => {
     expect([other.selection.wanted(), other.selection.placeholder(), other.sent]).toEqual([2, { workItemId: 2, error: null }, [{ workItemId: 2, sessionId: null }]]);
     expect(other.done.at(-1)).toBe('cancelDialog');
     // The row takes the focus, the pool ticket and the drawer give way, the composer leaves its draft and a refusal shown goes.
-    expect(other.done).toEqual(expect.arrayContaining(['focusRow item:2', 'endPool', 'closeDrawer', 'leave', 'clear danger']));
+    expect(other.done).toEqual(expect.arrayContaining(['focusRow item:2', 'endCover', 'closeDrawer', 'leave', 'clear danger']));
     expect(other.layout.listChosen()).toBe(false);
     expect(other.entries).toEqual([{ how: 'replace', state: null, url: '#w=2' }]);
   });
@@ -172,7 +173,7 @@ describe('the selection commands', () => {
 
     commands.openSession(1, 's0');
     expect([selection.wanted(), selection.pending(), selection.placeholder(), sent]).toEqual([1, 1, null, [{ workItemId: 1, sessionId: 's0' }]]);
-    expect(done).toEqual(expect.arrayContaining(['endPool', 'leave', 'clear danger']));
+    expect(done).toEqual(expect.arrayContaining(['endCover', 'leave', 'clear danger']));
   });
 
   it("open another work item's session as that work item opens, under its own head", () => {

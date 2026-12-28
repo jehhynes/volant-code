@@ -13,8 +13,7 @@ Volant Code does not keep a to-do list. To save work for later, make a ticket fo
 A ticket waits in Not started, with the [playbook](playbooks.md) that triage chose for it.
 
 - Press **Start** in the row to begin at once.
-- To read or edit the prompt first, open the work item, then press **Start** there.
-- To use another playbook, agent or model this once, choose **Start with options…** in the row's menu.
+- To read or edit the prompt first, or to use another playbook, agent or model this once, select the row, then press **Start** there. In a narrow window that opens on the ticket's website, select the **Agent** tab to see the prompt.
 
 Only so many sessions run at once: 2, unless you change **Session concurrency** in Settings › Sessions. The others wait in line, and each row says what it waits for. While one waits, **Change start…** in its menu changes how it will run.
 

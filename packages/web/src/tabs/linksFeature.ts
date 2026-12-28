@@ -1,5 +1,5 @@
 // The link tabs: the work item's embedded link tabs and their Browser pane, a pool ticket's link tabs
-// shown in the work item's place, the bridge to the browser extension (its host's messages, its Volant Code tab group) and the website frame's
+// beside its start draft, the bridge to the browser extension (its host's messages, its Volant Code tab group) and the website frame's
 // place under the page's layers. Its state is the link tabs' slice (linksSlice.ts); it reads the page through the owners' selectors and acts
 // through their commands, and the page reaches it through what it returns and draws on the slice's changes.
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
@@ -16,6 +16,7 @@ import type { SelectionSlice } from '../shell/selection.js';
 import type { ListSlice } from '../list/listSlice.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
+import type { NewSessionCover } from '../list/newSession.js';
 import type { SeenMarks } from '../conversation/seenMarks.js';
 import type { WebSettingsSlice } from '../settings/webSettings.js';
 import type { TabCommands } from './tabCommands.js';
@@ -80,33 +81,36 @@ export interface LinksOwners {
   seen: Pick<SeenMarks, 'hostFocus'>;
   /** Opens the browser extension download in Settings. */
   openExtension(): void;
-  /** Whether the phone's list shows in the conversation's place, where no website frame shows; a pool ticket shown restores the maximized column. */
-  layout: Pick<PageLayoutSlice, 'listing' | 'maximize'>;
+  /** Whether the phone's list shows in the conversation's place, where no website frame shows, and whether the column has its own place or is maximized. */
+  layout: Pick<PageLayoutSlice, 'listing' | 'wide' | 'maximized'>;
+  /** The draft in the conversation's place, whose pool ticket the link tabs follow; and a narrow page's choice between the two. */
+  cover: Pick<NewSessionCover, 'shown' | 'pool' | 'agent' | 'showAgent' | 'end' | 'subscribe'>;
   /** History's tab kind: a work item with links opens on Browser while History is closed. */
   history: { readonly kind: Pick<TabKind, 'shows'> };
   /**
    * The list, which runs a row's control once its work item shows (listFeature.ts `forRow`) and opens a row's link outside the page where no tab
-   * takes it (`openOutside`); built after the link tabs and typed here, since it shows their pool ticket.
+   * takes it (`openOutside`); built after the link tabs and typed here, since it opens their pool ticket's links.
    */
   rows(): { forRow(key: string, run: () => void, opens: boolean): void; openOutside(row: PageRow, url: string): void };
-  /** Each work item's tabs (workItemTabs.ts), which keep the work item's before a pool ticket covers it; built after the link tabs. */
-  workTabs(): { remember(): void };
 }
 
-/** A pool ticket shown in the work item's place: its link tabs alone, with no conversation beside them. */
+/** The link tabs of the pool ticket whose start draft shows in the conversation's place (newSession.ts), beside that draft. */
 export interface Pool {
-  /** The pool ticket's row key while one covers the work item, before the checks `row` makes; null with none. */
+  /** The row key of the pool ticket that covers the work item, with link tabs or without; null with none. */
   shown(): string | null;
-  /** The row of the pool ticket shown: while the list has it, still as a pool ticket, and the server has shown the page no other work item since. */
+  /** The row of the pool ticket shown while it has link tabs open here; null else, when its draft has the page alone. */
   row(): PageRow | null;
-  /**
-   * Shows a pool ticket's ticket, at `url` for one of its links, else at the tab it last showed, once `may` allows; false where a pool ticket's click or link does
-   * not show it. The caller draws the page.
-   */
-  show(key: string, url?: string | null, may?: () => boolean): boolean;
-  /** A work item, one of its sessions or a tab was chosen: the work item shows again. */
+  /** Whether its website stands in the draft's place: on a narrow page, while its Agent tab is not chosen. */
+  covers(): boolean;
+  /** Whether its website hides its draft: there, or in the column maximized over the page. */
+  hides(): boolean;
+  /** Whether this page can show `row`'s links beside its draft: a pool ticket's with a web link, in the extension's host. */
+  embeds(row: PageRow): boolean;
+  /** Selects the shown pool ticket's link tab for `url`, else the one it last showed, opening it again if closed; nothing where the page embeds none. */
+  open(url?: string | null): void;
+  /** A tab of the work item under it was chosen: the work item shows again. */
   end(): void;
-  /** The pool ticket's strip: its link tabs alone. */
+  /** The pool ticket's link tabs. */
   readonly strip: StripKind;
   /** The pool ticket's Browser pane. */
   readonly Pane: ComponentType<{ row: PageRow }>;
@@ -124,7 +128,7 @@ export interface Links {
   openLink(url: string, name?: string, chosen?: boolean): void;
   /**
    * Opens a row's web link: in its work item's link tab, else in the extension's tab group while embedded link tabs are on in the extension's
-   * host, else outside the page (the list's `openOutside`); a pool ticket's shows with `pool.show`.
+   * host, else outside the page (the list's `openOutside`); a pool ticket's shows with `pool.open`.
    */
   openRowLink(key: string, row: PageRow, url: string): void;
   /**
@@ -231,47 +235,30 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   const itemLinks = (): boolean => frameLinks(ports.linkKinds, owners.list.row()).length > 0 || (tabs.linkItem() !== null && tabs.linkItem() === owners.session.scope()?.workItemId);
   /** Whether the Browser tab shows: embedded tabs enabled for this page, and links of the open work item to show; the operator's History or Browser choice stays. */
   const showBrowser = (): boolean => browserTab() && itemLinks();
-  /** Whether a click on a pool ticket's row shows its ticket: where the extension's host shows this page's link tabs, for a ticket with a web link. */
-  const poolOpens = (row: PageRow): boolean => row.workItemId === null && row.ticketId !== null && !ports.phone() && browserTab() && iframe.available && frameLinks(ports.linkKinds, row).length > 0;
+  /** Whether this page can show a pool ticket's links: in the extension's host, for a ticket with a web link. */
+  const poolEmbeds = (row: PageRow): boolean => row.workItemId === null && row.ticketId !== null && !ports.phone() && browserTab() && iframe.available && frameLinks(ports.linkKinds, row).length > 0;
   /**
-   * The pool ticket whose ticket the page shows in the Browser pane, in the place of a work item's conversation. A pool ticket has no
-   * work item, so the server is told nothing and keeps the page's work item, which shows again when its row is chosen.
+   * The pool ticket whose link tabs the page follows, while its start draft shows. It has no work item, so the server is told nothing and keeps
+   * the page's work item, which shows again when its row is chosen.
    */
-  const poolRow = (): PageRow | null => {
-    const pool = tabs.pool();
-
-    if (pool === null) {
-      return null;
-    }
-
-    const row = owners.list.rowByKey(pool.key);
+  const poolTicket = (): PageRow | null => {
+    const key = owners.cover.pool();
+    const row = key === null ? null : owners.list.rowByKey(key);
 
     // Not `browserTab`, which a host's wait for a tab's site rules can turn off for a moment.
-    if (row === null || row.workItemId !== null || frameLinks(ports.linkKinds, row).length === 0 || !embedding() || opening() || workItemId() !== pool.over) {
-      tabs.endPool();
-      return null;
-    }
-
-    return row;
+    return row === null || row.workItemId !== null || ports.phone() || !embedding() || frameLinks(ports.linkKinds, row).length === 0 ? null : row;
   };
-  /**
-   * Shows a pool ticket's ticket in the Browser pane, at `url` for one of its links, else at the tab it last showed. The conversation it
-   * covers keeps its place for when its row is chosen again.
-   */
-  const showPool = (key: string, url: string | null = null, may = (): boolean => true): boolean => {
-    const row = owners.list.rowByKey(key);
+  /** The pool ticket while it has a link tab open, so its website shows. */
+  const poolRow = (): PageRow | null => (iframe.tabs.length === 0 ? null : poolTicket());
+  const poolCovers = (): boolean => !owners.layout.wide() && !owners.cover.agent() && poolRow() !== null;
+  const openPool = (url: string | null = null): void => {
+    const row = poolTicket();
 
-    if (row === null || !poolOpens(row) || (url !== null && !frameUrl(url)) || !may()) {
-      return false;
-    }
+    if (row === null || !poolEmbeds(row)) return;
 
-    // The work item covered keeps its tabs, and the maximized column restores, as the pool ticket's pane has no column beside it.
-    owners.workTabs().remember();
-    owners.layout.maximize(false);
-    tabs.showPool(key, workItemId());
     iframe.follow(row);
     iframe.open(url ?? (iframe.selected !== '' ? iframe.selected : frameLinks(ports.linkKinds, row)[0]!.url));
-    return true;
+    owners.cover.showAgent(false);
   };
   const browserReady = (): boolean => iframe.available && owners.session.scope() !== null;
   /** Opens a web link in its link tab, one named `name` when the work item has none for it (`frameLink`), else as `openTab` does. */
@@ -315,6 +302,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   /** A link's tab or its More row chosen: a pool ticket's link tab is its own, not the work item's the server has the page on. */
   const showTab = (url: string): void => {
     if (poolRow() !== null) {
+      owners.cover.showAgent(false);
       // Without the extension, as after it stopped answering, the tab selects all the same, and its pane offers the link in a browser tab.
       if (!iframe.open(url)) {
         iframe.select(url);
@@ -327,11 +315,6 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   const closeTab = (url: string): void => {
     if (poolRow() !== null) {
       iframe.close(url);
-
-      // With its last tab closed the pool ticket has nothing to show, so the work item shows again.
-      if (iframe.tabs.length === 0) {
-        tabs.endPool();
-      }
     } else {
       owners.tabs.closeTab(`link:${url}`);
     }
@@ -367,7 +350,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   /** Shows what the host asked for once its work item shows with the frame ready. */
   const applyHostSelection = (): void => {
     const request = tabs.waiting();
-    if (request === null || !iframe.ready || owners.session.scope()?.workItemId !== request.workItemId || owners.selection.wanted() !== request.workItemId) return;
+    if (request === null || owners.cover.shown() || !iframe.ready || owners.session.scope()?.workItemId !== request.workItemId || owners.selection.wanted() !== request.workItemId) return;
     tabs.drop();
     iframe.follow(owners.list.row());
     openBrowserLink(request.url);
@@ -396,7 +379,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     if (signal.aborted) return;
     // With no Browser tab no frame shows, so the layers over one are not looked for: reportFrames runs at every draw.
     const shown = browserTab();
-    iframe.place(shown && owners.connection.connected() && !opening() && (poolRow() !== null || (showBrowser() && owners.tabs.shown() === kind)) && !owners.layout.listing() ? frameLayers() : null);
+    iframe.place(shown && owners.connection.connected() && !opening() && (owners.cover.shown() ? poolRow() !== null && (owners.layout.wide() || poolCovers()) : showBrowser() && owners.tabs.shown() === kind) && !owners.layout.listing() ? frameLayers() : null);
   };
 
   const iframeRenew = setInterval(() => void iframe.renew(), IFRAME_RENEW_MS);
@@ -416,8 +399,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     }
     if (message?.type === 'volant-iframe-select') {
       tabs.wait(message.workItemId, message.url);
-      // The extension asks the page's own environment's server.
-      if (owners.session.scope()?.workItemId !== message.workItemId || owners.selection.wanted() !== message.workItemId || owners.selection.wantedEnvironment() !== null) owners.selecting.select(message.workItemId, null, false, null);
+      // The extension asks the page's own environment's server. A draft over the work item gives way as it does to a click on the work item's row.
+      if (owners.cover.shown() || owners.session.scope()?.workItemId !== message.workItemId || owners.selection.wanted() !== message.workItemId || owners.selection.wantedEnvironment() !== null) owners.selecting.select(message.workItemId, null, false, null);
       applyHostSelection();
     }
   }, { signal });
@@ -486,10 +469,15 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     return row === null ? owners.list.icons() : owners.list.iconsOf(row);
   };
   const pool: Pool = {
-    shown: () => tabs.pool()?.key ?? null,
+    shown: () => owners.cover.pool(),
     row: poolRow,
-    show: showPool,
-    end: () => tabs.endPool(),
+    covers: poolCovers,
+    hides: () => poolCovers() || (owners.layout.maximized() && poolRow() !== null),
+    embeds: poolEmbeds,
+    open: openPool,
+    end: () => {
+      if (owners.cover.pool() !== null) owners.cover.end();
+    },
     strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: poolIcons, open: showTab, close: closeTab }),
     Pane: ({ row }) => h(BrowserPane, { iframe, links: tabs, row, review: false, external, getExtension, icons: poolIcons }),
   };
@@ -498,10 +486,10 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   // the middle of a stream event's handling, and still see only the work item before the event or after it: the stream handler writes the
   // scope once (streamEvents.ts), the list's row is the scope's work item's whatever the list holds meanwhile (`row` in listSlice.ts), no event
   // sets a placeholder (`selection.hello` only clears one) or shows a pool ticket, and a pool ticket ends in the middle only on what still holds
-  // after the event, each slice `poolRow` reads being written once. So a reconnect's hellos for the same work item keep its website frame
+  // after the event, each slice `poolTicket` reads being written once. So a reconnect's hellos for the same work item keep its website frame
   // (main.links.test.ts).
   const follow = (): void => {
-    const row = poolRow();
+    const row = poolTicket();
 
     if (row !== null) {
       iframe.follow(row);
@@ -512,7 +500,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     }
   };
 
-  for (const stop of [tabs.subscribe(follow), owners.list.subscribe(follow), owners.session.subscribe(follow), owners.selection.subscribe(follow), owners.settings.subscribe(follow)]) {
+  for (const stop of [tabs.subscribe(follow), owners.cover.subscribe(follow), owners.list.subscribe(follow), owners.session.subscribe(follow), owners.selection.subscribe(follow), owners.settings.subscribe(follow)]) {
     signal.addEventListener('abort', stop);
   }
   ports.moments.event.subscribe(({ type }) => {

@@ -85,9 +85,9 @@ describe('the link tabs (linksFeature.ts)', () => {
       },
       seen: { hostFocus: () => {} },
       openExtension: () => void calls.push('openExtension'),
-      layout: { listing: () => false, maximize: () => undefined },
+      layout: { listing: () => false, wide: () => true, maximized: () => false },
+      cover: { shown: () => false, pool: () => null, agent: () => false, showAgent: () => undefined, end: () => undefined, subscribe: () => () => undefined },
       history: { kind: { shows: () => true } },
-      workTabs: () => ({ remember: () => undefined }),
       rows: () => ({ forRow: (key, run) => (calls.push(`forRow ${key}`), run()), openOutside: (row, url) => void opened.push(`outside ${row.ticketId} ${url}`) }),
     });
 
@@ -317,13 +317,12 @@ describe('the link tabs (linksFeature.ts)', () => {
     expect(calls).toEqual([]);
   });
 
-  it("opens a row's link in the extension's tab group, else as the page says, and shows no pool ticket outside the extension's host", async () => {
+  it("opens a row's link in the extension's tab group, else as the page says, and embeds no pool ticket's links outside the extension's host", async () => {
     const pool = listRow(0, { workItemId: null, ticketId: 9, url: issue });
     const { feature, sent, opened } = build((message) => (message['type'] === 'links' ? { links: false } : null), {}, () => pool, false);
 
     await tick();
-    expect(feature.pool.show('pool:9')).toBe(false);
-    expect(feature.pool.shown()).toBeNull();
+    expect(feature.pool.embeds(pool)).toBe(false);
 
     feature.openRowLink('pool:9', pool, issue);
     expect(opened).toEqual([`outside 9 ${issue}`]);

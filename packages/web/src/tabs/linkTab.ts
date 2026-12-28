@@ -1,5 +1,6 @@
 // What a link tab is: a web link the website frame may load, named and drawn by the link kinds, a row's
 // link tabs, and a work item's link tabs as the operator left them.
+import { rowKey } from '../list/listState.js';
 import type { PageRow, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { frameUrl as sharedFrameUrl } from '@volant/shared/routes/embedding';
 import { knownLinkView, type LinkKinds } from '@volant/domain/links/linkKinds';
@@ -97,12 +98,15 @@ export function frameLinks(kinds: LinkKinds, row: PageRow | null): FrameLink[] {
 }
 
 /**
- * Whose link tabs a row's are: its work item's ID, or for a pool ticket, which has no work item, its ticket's ID negated, so a ticket and a
- * work item never share tabs; null for no row.
+ * Whose link tabs a row's are: its work item's ID, or for a pool ticket, which has no work item, its row's key, which names its environment
+ * too, so no two share tabs; null for no row.
  */
-export function frameItem(row: PageRow | null): number | null {
-  return row === null ? null : (row.workItemId ?? (row.ticketId === null ? null : -row.ticketId));
+export function frameItem(row: PageRow | null): LinkOwner | null {
+  return row === null ? null : (row.workItemId ?? (row.ticketId === null ? null : rowKey(row)));
 }
+
+/** A work item's ID, or a pool ticket's row key. */
+export type LinkOwner = number | string;
 
 /**
  * A work item's link tabs as the operator left them: those open, with the name each was opened by, the closed ones and the one selected, so

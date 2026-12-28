@@ -240,15 +240,6 @@ export function renderMaximize(maximized: boolean, toggle: () => void): VNode {
   );
 }
 
-/** The strip over a pool ticket's Browser pane, its link tabs shown, fitted with More as any strip (`stripContent`). */
-export function renderPoolTabs(strip: TabStripOptions): VNode {
-  return (
-    <nav class="tabs" role="tablist" onKeyDown={tabKeys}>
-      {stripContent('wide', 'browser', strip)}
-    </nav>
-  );
-}
-
 /** The conversation's tab strip on a narrower screen: Agent, then the column's tabs in the same order (`stripContent`), with the tab of the kind `shown` names selected. */
 export function renderTabs(shown: string, strip: TabStripOptions): VNode {
   return (

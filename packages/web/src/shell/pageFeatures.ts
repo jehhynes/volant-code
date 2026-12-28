@@ -57,6 +57,8 @@ import { UPLOAD_MS } from '@volant/shared/routes/route';
 import { START_TICKET } from '@volant/shared/routes/startTicketRoutes';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { listSlice } from '../list/listSlice.js';
+import { poolOwner } from '../conversation/drafts.js';
+import { rowKey } from '../list/listState.js';
 import { newSession, newSessionCover } from '../list/newSession.js';
 import { rowControl as rowControlSlice } from '../list/rowControl.js';
 import { listSearch } from '../list/search.js';
@@ -482,7 +484,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
         harnessListAt: (id) => environments.byId(id)?.callRoute(HARNESS_LIST, {}) ?? null,
         // A pool ticket's start draft: its row, the environment that lists it, and its place, which ends once it is picked.
         rowByKey: (key) => listed.rowByKey(key),
-        clientOf: (address) => (address === null ? own : (environments.of(address) ?? own)),
+        clientOf: (address) => (address === null ? own : environments.of(address)),
         picked: (key) => cover.pool() === key && cover.end(),
       },
     },
@@ -542,7 +544,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       panes: [detailBody, panel],
       moments,
     },
-    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, openExtension: () => settingsPane.open('browser'), layout: shownLayout, history: historyTab, rows: () => listView, workTabs: () => workTabs },
+    { settings: settingsShown, connection: link, list: listed, session, selection, selecting, tabs, seen, openExtension: () => settingsPane.open('browser'), layout: shownLayout, cover, history: historyTab, rows: () => listView },
   );
   const linksKind = links.kind;
   // The session's Console (consoleFeature.ts), which ends with the page.
@@ -763,13 +765,12 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     }
 
     shownLayout.chooseList(false);
-    links.pool.end();
+    shownLayout.maximize(false);
     held.close(false);
     // A subagent shown gives its place to the draft, whose composer takes messages.
     subagentView.navigated();
     worktreeView.close();
     listView.drawer.close();
-    composer.start.show();
   };
   const sessionForm = newSession(store, {
     cover,
@@ -789,13 +790,16 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     dialogs: headerDialogs,
     addRepository: (address) => (own.link.local() && address === own.environment.address ? () => settingsPane.open('repos') : null),
     drafts: composer.drafts,
-    show: showCover,
+    show: () => {
+      showCover();
+      composer.start.show();
+    },
     seen: () => !shownLayout.listing(),
     signal,
   });
-  // A pool ticket's draft goes once the phone's list shows in its place, as by Back, so no changed draft waits behind its row's Start.
+  // A pool ticket's draft leaves the conversation's place once the phone's list shows there, as by Back; the draft is kept.
   signal.addEventListener('abort', shownLayout.subscribe(() => cover.pool() !== null && shownLayout.listing() && cover.end()));
-  // New session follows the checked projects; a pool ticket's draft goes once its row left the list.
+  // New session follows the checked projects; a pool ticket's draft leaves the conversation's place once its row left the list.
   signal.addEventListener(
     'abort',
     listed.subscribe(() => {
@@ -989,13 +993,26 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
         keyOf: (row) => {
           const id = row.environment == null ? own.link.id() : (environments.of(row.environment)?.link.id() ?? null);
 
-          return row.workItemId === null ? null : itemKey(id, row.workItemId);
+          return row.workItemId === null ? poolOwner(rowKey(row)) : itemKey(id, row.workItemId);
         },
       },
       session,
       connection: own.link,
       selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView, apps,
-      newSession: { isNew: cover.isNew, open: sessionForm.open, end: cover.end, pool: cover.pool, openPool: (key) => (cover.showPool(key), showCover()), mayLeave: (go) => composer.mayLeave(go) } },
+      newSession: {
+        isNew: cover.isNew,
+        open: sessionForm.open,
+        end: cover.end,
+        pool: cover.pool,
+        // The work item covered keeps its tabs for when it shows again.
+        openPool: (key, url) => {
+          workTabs.remember();
+          cover.showPool(key);
+          showCover();
+          links.pool.open(url);
+        },
+        mayLeave: (go) => composer.mayLeave(go),
+      } },
   );
 
   // Server leaves a plugin's page for Sessions once no plugin adds that page.
@@ -1080,7 +1097,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const holdTalk = holdToTalk(
     { store, touch: query(TOUCH_QUERY), portrait: query(PORTRAIT_QUERY), signal },
     // A subagent shown takes no message, so the key starts no dictation for it.
-    { settings: settingsShown, session, composer, layout: shownLayout, connection: link, conversation, away: () => away() || links.pool.row() !== null || subagentShown() },
+    { settings: settingsShown, session, composer, layout: shownLayout, connection: link, conversation, away: () => away() || links.pool.hides() || subagentShown() },
   );
 
   // A card sent brings the conversation to its end, after the draw, for the sent answer, the turn row and the reply.

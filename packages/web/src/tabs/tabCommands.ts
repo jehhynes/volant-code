@@ -50,7 +50,7 @@ export interface TabOwners {
   readonly layout: Pick<PageLayoutSlice, 'wide' | 'maximized' | 'listing'>;
   readonly session: { scope(): ScopeView | null };
   readonly selection: Pick<SelectionSlice, 'placeholder'>;
-  readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'end' | 'row'> } };
+  readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'end' | 'shown'> } };
 }
 
 /** Adds the `savedTabs` slice to the store and gives the tab choice's commands and selectors; `register` takes the page's tab kinds. */
@@ -74,7 +74,7 @@ export function tabCommands({ store, callRoute, head, detailHead, focusAfterDraw
   const shown = (): TabKind => (layout.wide() ? choice().side() : choice().main());
   /** The kind whose pane the page shows now: `shown`, but null with no work item, while one opens, under a pool ticket and under the phone's list. */
   const showing = (): TabKind | null =>
-    session.scope() === null || selection.placeholder() !== null || parts().links.pool.row() !== null || layout.listing() ? null : shown();
+    session.scope() === null || selection.placeholder() !== null || parts().links.pool.shown() !== null || layout.listing() ? null : shown();
   /** The strip host shown. */
   const strip = (): HTMLElement => (layout.wide() ? detailHead : head);
   /** Gives a kind's tab the focus once drawn. */

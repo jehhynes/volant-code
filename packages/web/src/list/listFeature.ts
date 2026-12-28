@@ -64,7 +64,7 @@ export interface ListOwners {
   /** The list's groups, rows and header. */
   list: ListSlice;
   /**
-   * A work item's start draft (startDraft.tsx), which Start and Start with options… go through, with the key its draft is kept by for a row;
+   * A work item's start draft (startDraft.tsx), which Start goes through, with the key its draft is kept by for a row;
    * left out, Start runs as a plain row control.
    */
   starting?: { readonly draft: Pick<ComposerFeature['start'], 'pending' | 'changed' | 'inView' | 'send' | 'show' | 'machine'>; keyOf(row: ListRow): string | null; changeStart?(): void };
@@ -77,8 +77,8 @@ export interface ListOwners {
   rowControl: RowControlSlice;
   search: ListSearch;
   /** Whether the operator chose the list over the work item, as Back does, whether a work item's conversation shows in its place, and the list's pin. */
-  layout: Pick<PageLayoutSlice, 'listChosen' | 'workItemOpen' | 'pinned' | 'pin'>;
-  /** The link tabs: a pool ticket shown in the work item's place, and a row's link opened in its tab. */
+  layout: Pick<PageLayoutSlice, 'listChosen' | 'workItemOpen' | 'pinned' | 'pin' | 'maximize'>;
+  /** The link tabs: whether a pool ticket's show beside its draft, and a row's link opened in its tab. */
   links: Pick<Links, 'pool' | 'openRowLink'>;
   selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean, environment?: string | null): boolean };
   /** The drafts a row's menu opens. */
@@ -99,16 +99,15 @@ export interface ListOwners {
   apps: Pick<PluginApps, 'apps' | 'shown' | 'open' | 'close'>;
   /**
    * The drafts in the conversation's place: the list header's New session draft, its row, which shows it, and a pool ticket's start draft, by its
-   * row's key, which Start with options… on a pool row opens; a pool ticket shown ends either.
+   * row's key, which its row's click opens with its ticket, at `url` for one of its links.
    */
-  newSession?: { isNew(): boolean; open(): void; end(): void; pool(): string | null; openPool(key: string): void; mayLeave(go: () => void): boolean };
+  newSession?: { isNew(): boolean; open(): void; end(): void; pool(): string | null; openPool(key: string, url: string | null): void; mayLeave(go: () => void): boolean };
 }
 
 /** The list as the page composes it, with what the page runs of it. */
 export function listFeature(ports: ListPorts, owners: ListOwners) {
   const { store, root, list, signal, now } = ports;
   const { list: listed, starting, session, connection, selection, rowControl, search, layout, links, selecting, documents, opened, history, cards, toast, settings, held, worktrees, apps, newSession } = owners;
-  const pool = links.pool;
   const groups = listGroups(store);
   const itemNumbers = store.own<'showItemNumbers', boolean>('showItemNumbers', device.read(ITEM_NUMBERS_KEY) === '1');
   const projectBadges = store.own<'showProjectBadges', boolean>('showProjectBadges', device.read(PROJECT_BADGES_KEY) !== '0');
@@ -305,21 +304,13 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   /** Opens a row's link in this computer's default browser, or shows why not. */
   const openOnComputer = (row: ListRow, url: string): void =>
     void (ports.clientOf?.(row.environment ?? null) ?? ports).callRoute(ROW_OPEN, { opId: ports.newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || toast.show(String(answer.failed.body['error'] ?? `The link did not open (status ${answer.failed.status}).`)));
-  /**
-   * Shows a pool ticket in the work item's place (`pool.show`), at `url` for one of its links: the list's focus moves to its row, and the
-   * drawer closes. False where it does not show. The link tabs' change draws the page.
-   */
-  const showPool = (key: string, url: string | null = null): boolean => {
+  /** Shows a pool ticket's start draft in the conversation's place, with its ticket, at `url` for one of its links; the list's focus moves to its row. */
+  const showPool = (key: string, url: string | null = null): void => {
     // A typed message in a New session draft goes only once the operator discards it, which shows the pool ticket again.
-    if (!pool.show(key, url, () => newSession?.mayLeave(() => showPool(key, url)) !== false)) {
-      return false;
-    }
+    if (newSession === undefined || rowOf(key) === null || !newSession.mayLeave(() => showPool(key, url))) return;
 
     listFocus = key;
-    held.close();
-    drawer.close();
-    newSession?.end();
-    return true;
+    newSession.openPool(key, url);
   };
   /**
    * Opens a web link in its work item's embedded tab when enabled. Modified clicks use the default browser locally or an outside tab remotely.
@@ -344,7 +335,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     }
 
     // A pool ticket's link shows in its own tab, with the ticket.
-    if (showPool(key, target)) {
+    if (links.pool.embeds(row)) {
+      showPool(key, target);
       return;
     }
 
@@ -364,10 +356,10 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     }
   };
   /**
-   * The row the list draws selected: the pool ticket shown, or whose start draft shows, else none while New session's draft shows, else the work
+   * The row the list draws selected: the pool ticket whose start draft shows, else none while New session's draft shows, else the work
    * item opening or open.
    */
-  const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : (newSession?.pool() ?? (newSession?.isNew() === true ? null : openRowKey())));
+  const listSelected = (): number | string | null => newSession?.pool() ?? (newSession?.isNew() === true ? null : openRowKey());
 
   type Draft = Parameters<RowMenuActions['report']>[1];
   /**
@@ -400,8 +392,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     }),
   );
 
-  /** The key a work item row's start draft is kept by; null for a pool ticket's row or without a start draft. */
-  const draftKey = (row: ListRow | null): string | null => (row === null || row.workItemId === null || starting === undefined ? null : starting.keyOf(row));
+  /** The key a row's start draft is kept by; null without a start draft. */
+  const draftKey = (row: ListRow | null): string | null => (row === null || starting === undefined ? null : starting.keyOf(row));
   /**
    * Whether Start on a row shows its start draft instead of starting: no press starts a draft the operator cannot see, so it shows when the draft
    * differs from a press of Start alone, or holds an ad-hoc work item's prompt to review, and is not in view; the list's own Start of an ad-hoc
@@ -415,19 +407,31 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       const row = rowOf(key);
       const item = draftKey(row);
 
-      // A work item's Start goes through its start draft, decided at the press, before the row is selected.
+      // Start goes through the row's start draft, decided at the press, before the row is selected; an untouched pool ticket's starts from its row.
       if (id === 'change-start' && starting?.changeStart !== undefined) {
         // Change start…, on a queued work item, is a composer draft: the row's work item shows, its composer focused; it takes the conversation's
         // place from a draft there, once a typed message in it is discarded.
         if (newSession?.mayLeave(() => rowMenuActions.act(key, id, list)) === false) return;
         newSession?.end();
         forRow(key, () => starting.changeStart!(), true);
-      } else if (id === 'start' && item !== null) {
+      } else if (id === 'start' && item !== null && (row!.workItemId !== null || starting!.draft.inView(item) || startOpens(row!, item, list))) {
         const opens = startOpens(row!, item, list);
+
+        if (opens && row!.workItemId === null) {
+          showPool(key);
+          starting!.draft.show();
+          return;
+        }
+
+        // A draft over the work item gives way to the work item's own, which is what starts.
+        if (row!.workItemId !== null) {
+          if (newSession?.mayLeave(() => rowMenuActions.act(key, id, list)) === false) return;
+          newSession?.end();
+        }
 
         const card = opens ? null : rowAction.card(key, id);
         const start = async (): Promise<void> => {
-          const outcome = await starting!.draft.send();
+          const outcome = await starting!.draft.send(item);
 
           if (outcome === null) card?.close();
           else if ('done' in outcome) card?.done();
@@ -457,9 +461,6 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
 
       return item !== null && starting!.draft.pending(item);
     },
-    // A pool ticket's start draft shows in the conversation's place, as it has no work item to open.
-    startWithOptions: (key) =>
-      rowOf(key)?.workItemId === null ? (newSession?.mayLeave(() => rowMenuActions.startWithOptions(key)) === false ? undefined : newSession?.openPool(key)) : draftKey(rowOf(key)) === null ? undefined : forRow(key, () => starting!.draft.show(), true),
     command: (key) => {
       const card = rowAction.commandCard(key);
 
@@ -486,8 +487,11 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   /** What the list's rows, headings and pills do (list.tsx). */
   const listActions: ListActions = {
     open: (key, workItemId) => {
+      const row = rowOf(key);
+
       listFocus = key;
-      void selecting.select(workItemId, null, false, rowOf(key)?.environment ?? null);
+      // A maximized column would cover the start draft of the row already shown.
+      if (selecting.select(workItemId, null, false, row?.environment ?? null) && row?.main === 'start') layout.maximize(false);
     },
     // A row's waiting questions open its work item at its oldest open card, within a few seconds of its conversation coming; in the background
     // session whose prompt they wait in, when the row names one whose prompt the current conversation does not have.
@@ -498,7 +502,6 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
 
       if (selecting.select(workItemId, background, false, row?.environment ?? null)) cards.forRow(workItemId, background);
     },
-    // Where the page embeds links, the click shows the ticket (`pool.show`), and the row's menu opens with a right-click or the keyboard.
     poolRow: (key) => showPool(key),
     menu: (key) => {
       listFocus = key;

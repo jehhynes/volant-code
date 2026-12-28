@@ -92,7 +92,7 @@ export interface HoldOwners {
   readonly connection: { connected(): boolean };
   /** Brings the conversation to its end for a send, as the composer's Send does. */
   readonly conversation: { toEnd(): void };
-  /** Whether Settings, Server, the worktree browser or a pool ticket takes the work item's place. */
+  /** Whether Settings, Server, the worktree browser or a pool ticket's website takes the work item's place. */
   readonly away: () => boolean;
 }
 
@@ -244,7 +244,7 @@ export function holdToTalk({ store, touch, portrait, signal }: HoldPorts, { sett
   };
   /** Whether the composer shows, on any layout, whose own mic then takes the hold: the button's press, outside the phone's layout, is the mic's. */
   const composerShows = (): boolean => !layout.listing() && !composer.hidden();
-  /** Whether a work item is in view: not the phone's list, nor Settings, Server or a pool ticket in its place. */
+  /** Whether a work item is in view: not the phone's list, nor Settings, Server or a pool ticket's website in its place. */
   const viewing = (): boolean => !layout.listing() && session.scope()?.workItemId != null && !away();
   /** Whether a hold can go to a work item: a provider that can dictate here, a work item in view, and the composer hidden. */
   const holdable = (): boolean => dictation.supported && viewing() && !composerShows();

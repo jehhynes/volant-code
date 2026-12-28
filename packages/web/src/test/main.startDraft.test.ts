@@ -678,7 +678,7 @@ describe("a not-started work item's start draft", () => {
     // In view, the header's Start is the composer's.
     expect(root.querySelector('.row-main')?.textContent).toBe('Start');
     await click('button.actions');
-    expect([...root.querySelectorAll('.actions-menu .menu-row .title')].map((one) => one.textContent).slice(0, 2)).toEqual(['Start', 'Start with options…']);
+    expect([...root.querySelectorAll('.actions-menu .menu-row .title')].map((one) => one.textContent).slice(0, 1)).toEqual(['Start']);
     await click('.actions-menu [data-id="start"]');
     expect(starts()).toEqual([expect.objectContaining({ id: 'start', prompt: 'Mind the cache.' })]);
     page.close();

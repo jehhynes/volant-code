@@ -163,12 +163,10 @@ describe('a subagent on the page', () => {
     expect(takesMessages()).toBe(true);
 
     await showSubagent();
-    root.querySelector<HTMLElement>('#list [data-action="pool-menu"][data-row="ticket:9"]')!.click();
-    await rendered();
-    root.querySelector<HTMLElement>('#list .row-menu [data-action="start-options"]')!.click();
+    root.querySelector<HTMLElement>('#list [data-action="open-pool"][data-row="ticket:9"]')!.click();
     await rendered();
     await rendered();
-    expect(root.querySelector('.new-session-head .title')?.textContent).toBe('Pool ticket');
+    expect(root.querySelector('.pool-head .title')?.textContent).toBe('Pool ticket');
     expect(takesMessages()).toBe(true);
     page.close();
   });

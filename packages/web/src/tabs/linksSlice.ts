@@ -1,5 +1,5 @@
 // The link tabs' slice: the followed row's link tabs and each work item's as left, what the browser
-// extension answered, the pool ticket shown and what the extension's host asked to show. Only this module writes it.
+// extension answered and what the extension's host asked to show. Only this module writes it.
 import { FRAME_ZOOMS } from '@volant/shared/routes/embedding';
 import type { FrameControls } from '@volant/shared/routes/embedding';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
@@ -7,7 +7,7 @@ import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { device } from '../shell/deviceStorage.js';
 import type { Store } from '../shell/store.js';
 import { frameItem, frameLink, frameLinks, frameUrl } from './linkTab.js';
-import type { FrameLink, LinkSet } from './linkTab.js';
+import type { FrameLink, LinkOwner, LinkSet } from './linkTab.js';
 
 /** How many work items' link tabs one page keeps. */
 const LINK_SETS_KEPT = 30;
@@ -35,13 +35,13 @@ export interface FrameLocation {
 /** The followed row's link tabs. */
 interface Followed {
   /** Whose tabs they are (`frameItem`); null for none. */
-  readonly item: number | null;
+  readonly item: LinkOwner | null;
   readonly links: readonly FrameLink[];
   readonly closed: ReadonlySet<string>;
   /** The link tab selected; empty for none. */
   readonly selected: string;
   /** A link opened for a work item, which its pane selects when it draws for that work item (`IframeBrowser.draw`). */
-  readonly opened: { readonly item: number | null; readonly url: string } | null;
+  readonly opened: { readonly item: LinkOwner | null; readonly url: string } | null;
   /** Where each open tab's frame is now, by its link; none before the host says, as an older extension never does. */
   readonly locations: ReadonlyMap<string, FrameLocation>;
 }
@@ -61,7 +61,7 @@ interface Extension {
 interface Links {
   readonly followed: Followed;
   /** Each work item's link tabs as left, for when it is followed again; the latest {@link LINK_SETS_KEPT}, oldest first. */
-  readonly kept: ReadonlyMap<number, LinkSet>;
+  readonly kept: ReadonlyMap<LinkOwner, LinkSet>;
   readonly extension: Extension;
   /** Whether the extension is being asked now, on Retry or by the page itself. */
   readonly asking: boolean;
@@ -77,11 +77,6 @@ interface Links {
   readonly atLoad: boolean | null;
   /** The work item links were last opened in from the conversation or kept tabs, whose Browser tab shows even when its row has no links. */
   readonly linkItem: number | null;
-  /**
-   * The pool ticket whose ticket shows in the work item's place, by its row's key, and the work item the server had the page on then;
-   * null with none.
-   */
-  readonly pool: { readonly key: string; readonly over: number | null } | null;
   /** What the extension's host asked to show, until its work item shows with the frame ready, another is chosen or its select is refused. */
   readonly host: HostSelection | null;
 }
@@ -95,7 +90,7 @@ const openTabs = (followed: Followed): readonly FrameLink[] => followed.links.fi
 const keptSet = (followed: Followed): LinkSet => ({ open: openTabs(followed).map((link) => ({ url: link.url, name: link.name })), closed: [...followed.closed], selected: followed.selected });
 
 /** `kept` with `set` as the latest for `item`, the oldest dropped past {@link LINK_SETS_KEPT}. */
-const keep = (kept: ReadonlyMap<number, LinkSet>, item: number, set: LinkSet): ReadonlyMap<number, LinkSet> => {
+const keep = (kept: ReadonlyMap<LinkOwner, LinkSet>, item: LinkOwner, set: LinkSet): ReadonlyMap<LinkOwner, LinkSet> => {
   const next = new Map(kept);
 
   next.delete(item);
@@ -132,7 +127,6 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     hostLaunch: false,
     atLoad: null,
     linkItem: null,
-    pool: null,
     host: null,
   });
   const update = (change: Partial<Links>): void => slice.set({ ...slice.get(), ...change });
@@ -164,7 +158,7 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
   return {
     // ---- Selectors ----
     /** Whose link tabs are followed (`frameItem`); null for none. */
-    item: (): number | null => followed().item,
+    item: (): LinkOwner | null => followed().item,
     /** The followed row's open link tabs. */
     tabs: (): readonly FrameLink[] => openTabs(followed()),
     /** The link tab selected; empty for none. */
@@ -195,8 +189,6 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     atLoad: (): boolean | null => slice.get().atLoad,
     /** The work item links were last opened in from the conversation or kept tabs. */
     linkItem: (): number | null => slice.get().linkItem,
-    /** The pool ticket shown in the work item's place, and the work item the server had the page on then; null with none. */
-    pool: (): { readonly key: string; readonly over: number | null } | null => slice.get().pool,
     /** What the extension's host asked to show; null with nothing. */
     waiting: (): HostSelection | null => slice.get().host,
     /** Runs `listener` after each change of the slice; the page draws on it. */
@@ -285,7 +277,7 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
       update({ followed: url === now.selected ? { ...next, selected: (left[at] ?? left.at(-1))?.url ?? '' } : next });
     },
     /** Opens a link's tab for `item` and selects it, adding one named `name` (`frameLink`) when the followed row has none for it. */
-    open: (url: string, item: number | null, name: string): void => {
+    open: (url: string, item: LinkOwner | null, name: string): void => {
       const now = followed();
       const closed = new Set(now.closed);
 
@@ -344,12 +336,6 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     // ---- Commands: the page ----
     /** Links were opened in the work item's tabs from the conversation or kept tabs. */
     linkedIn: (workItemId: number | null): void => update({ linkItem: workItemId }),
-    /** Shows the pool ticket by its row's key in the place of the work item the server has the page on. */
-    showPool: (key: string, over: number | null): void => update({ pool: { key, over } }),
-    /** The pool ticket shows no more. */
-    endPool: (): void => {
-      if (slice.get().pool !== null) update({ pool: null });
-    },
     /** Waits with what the host asked for; a later ask replaces it. */
     wait: (workItemId: number, url: string): void => update({ host: { workItemId, url } }),
     /** What the host asked for waits no more. */

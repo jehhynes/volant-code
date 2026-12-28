@@ -72,9 +72,9 @@ function start(held = false) {
       layout: { listing: () => false, maximized: () => false, maximize: () => {}, subscribe: () => () => {} },
       tabs: { homeShown: () => true, homeChosen: () => true, showHome: () => {} },
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
-      parts: () => ({ links: { pool: { row: () => null } } }),
+      parts: () => ({ links: { pool: { hides: () => false } } }),
       place: () => null,
-      cover: { owner: () => covered.get(), kind: () => (covered.get() === null ? null : 'new-work-item'), subscribe: (listener) => covered.subscribe(() => listener()) },
+      cover: { owner: () => covered.get(), kind: () => (covered.get() === null ? null : 'new-work-item'), pool: () => null, showAgent: () => {}, subscribe: (listener) => covered.subscribe(() => listener()) },
     },
   );
 

@@ -50,7 +50,7 @@ const setup = (layout = { wide: false, maximized: false }, shownScope: ScopeView
     layout: { wide: () => layout.wide, maximized: () => layout.maximized, listing: () => covers.listing },
     session: { scope: () => shownScope },
     selection: { placeholder: () => (covers.opening ? { workItemId: 2, error: null } : null) },
-    parts: () => ({ links: { pool: { end: () => void calls.push('endPool'), row: () => (covers.pool ? listRow(9) : null) } } }),
+    parts: () => ({ links: { pool: { end: () => void calls.push('endPool'), shown: () => (covers.pool ? 'ticket:9' : null) } } }),
   };
   /** The page's draw: the strips painted again, then the focus asked for. */
   const draw = (): void => {

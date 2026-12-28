@@ -121,7 +121,7 @@ export interface ComposerOwners {
   readonly layout: Pick<PageLayoutSlice, 'listing' | 'maximized' | 'maximize' | 'subscribe'>;
   readonly tabs: Pick<TabCommands, 'homeShown' | 'homeChosen' | 'showHome'>;
   readonly cards: Pick<CardLinks, 'chip' | 'subscribe'>;
-  readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'row'> } };
+  readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'hides'> } };
   /** Where the shown work item runs, for the reply composer's chip (`placeOf`); null while it would name nothing. */
   readonly place: () => PlaceView | null;
   /** The key of a work item of the shown environment (`itemKey`), which its draft, files and sends are kept by; its ID as text when left out. */
@@ -137,7 +137,7 @@ export interface ComposerOwners {
    * The draft shown in the conversation's place (newSession.ts), the list header's New session or a pool ticket's start: the owner it is kept by
    * and its kind while it shows, which the composer follows before the work item shown; null while none shows.
    */
-  readonly cover?: { owner(): string | null; kind(): 'new-work-item' | 'pool-start' | null; subscribe(listener: () => void): () => void };
+  readonly cover?: { owner(): string | null; kind(): 'new-work-item' | 'start' | null; pool(): string | null; showAgent(): void; subscribe(listener: () => void): () => void };
   /** Whether the conversation shows something that takes no message in its session's place, as a subagent: the box takes no words, files or Send. */
   readonly viewOnly?: { shown(): boolean; subscribe(listener: () => void): () => void };
 }
@@ -764,11 +764,11 @@ export function composerFeature(
     }
   };
   /**
-   * Whether no conversation shows, so neither does the composer: a pool ticket, or another tab where the tabs fold into the conversation's, or the maximized column over the conversation; a work item being opened opens on the Agent tab there, so its
+   * Whether no conversation shows, so neither does the composer: a pool ticket's website over its draft, or another tab where the tabs fold into the conversation's, or the maximized column over the conversation; a work item being opened opens on the Agent tab there, so its
    * composer keeps its place meanwhile.
    */
   const hidden = (): boolean =>
-    parts().links.pool.row() !== null || (covered() === null && session.scope() !== null && selection.placeholder() === null && !tabs.homeShown());
+    parts().links.pool.hides() || (covered() === null && session.scope() !== null && selection.placeholder() === null && !tabs.homeShown());
   /** A message whose send ends once the composer is hidden, as after another tab is chosen, is confirmed in the toast. */
   const confirmSent = (): void => {
     if (hidden()) showToast(SENT, 'default', { icon: 'check' });
@@ -1595,7 +1595,8 @@ export function composerFeature(
   const showComposer = (): void => {
     // The maximized column covers the conversation, which shows again.
     if (layout.maximized()) layout.maximize(false);
-    if (!tabs.homeShown()) tabs.showHome();
+    if (cover?.pool() != null) cover.showAgent();
+    else if (!tabs.homeShown()) tabs.showHome();
     draw();
     (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (run: () => void) => setTimeout(run, 0))(() => box.current?.focus());
   };
@@ -1741,12 +1742,11 @@ export function composerFeature(
       holds: (item: string): boolean => other()?.kind === 'start' && shown() === item && !kinds.frozen(),
       /** Whether the composer shows the start draft of `item` where the operator sees it. */
       inView: (item: string): boolean => other()?.kind === 'start' && shown() === item && !hidden() && !layout.listing(),
-      /** Starts the work item shown through its draft's one send, as the composer's Start does. */
-      send: async (): Promise<DraftOutcome | null> => {
+      /** Starts `item`, the work item or pool ticket shown, through its draft's one send, as the composer's Start does; never another's. */
+      send: async (item: string): Promise<DraftOutcome | null> => {
         if (shown() !== null && other() === null) followShown();
-        if (other()?.kind !== 'start') return null;
+        if (shown() !== item || other()?.kind !== 'start') return null;
 
-        const item = shown()!;
         let outcome: DraftOutcome | null = null;
         const go = (): Promise<void> => submit(false, (settled) => void (outcome = settled));
 

@@ -253,7 +253,7 @@ describe('the page', () => {
     page.close();
   });
 
-  it.each(['its Back', "the browser's back"])("opens a pool ticket's start draft as a screen of its own, which %s discards", async (way) => {
+  it.each(['its Back', "the browser's back"])("opens a pool ticket's start draft as a screen of its own, which %s leaves with its text kept", async (way) => {
     history.replaceState(null, '', '#');
     window.innerWidth = 375;
 
@@ -261,9 +261,7 @@ describe('the page', () => {
     const listing = () => root.classList.contains('listing');
     const START = { id: 'start', label: 'Start', icon: 'play', group: 'main' as const, form: null };
     const open = async () => {
-      act(() => root.querySelector<HTMLElement>('#list [data-action="pool-menu"]')!.click());
-      await flush();
-      act(() => root.querySelector<HTMLElement>('#list .row-menu [data-action="start-options"]')!.click());
+      act(() => root.querySelector<HTMLElement>('#list [data-action="open-pool"]')!.click());
       await flush();
       await flush();
     };
@@ -272,7 +270,7 @@ describe('the page', () => {
     await rendered();
     await flush();
     await open();
-    expect([listing(), root.querySelector('.new-session-head .title')?.textContent]).toEqual([false, 'Pool ticket']);
+    expect([listing(), root.querySelector('.pool-head .title')?.textContent]).toEqual([false, 'Pool ticket']);
     act(() => {
       const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
 
@@ -281,13 +279,13 @@ describe('the page', () => {
     });
     await rendered();
 
-    if (way === 'its Back') act(() => root.querySelector<HTMLElement>('.new-session-head [data-action="back"]')!.click());
+    if (way === 'its Back') act(() => root.querySelector<HTMLElement>('.pool-head [data-action="back"]')!.click());
     else history.back();
     await vi.waitFor(() => expect(listing()).toBe(true));
-    // The draft went: its row is no longer drawn as the one shown.
+    // Its row is no longer drawn as the one shown.
     expect(root.querySelector('#list .row.selected')).toBeNull();
     await open();
-    expect([listing(), root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value]).toEqual([false, '']);
+    expect([listing(), root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value]).toEqual([false, 'Later.']);
     page.close();
   });
 

@@ -836,7 +836,7 @@ describe("the page's History tab in use", () => {
     expect(root.querySelector('.history-view .hist-toolbar')).toBeNull();
 
     // A pool ticket's menu has no History, since it has no work item whose tab would show it.
-    act(() => root.querySelector<HTMLElement>('[data-action="pool-menu"]')!.click());
+    act(() => void root.querySelector<HTMLElement>('[data-action="open-pool"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })));
     await rendered();
     expect(root.querySelector('.row-menu .menu-row')).not.toBeNull();
     expect(root.querySelector('.row-menu [data-action="row-history"]')).toBeNull();

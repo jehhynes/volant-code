@@ -2,7 +2,6 @@
 // and the header's routes: the source toggles, the auto-start switch, Check sources now, the bell's dismissals, the search further back and the list read whole.
 import type { IconTone, Mark } from '../list/marks.js';
 import type { IconShapes, TileColor } from '../list/workLook.js';
-import type { ModelPreference } from '../models.js';
 import type { HarnessDescriptor } from './newSessionRoutes.js';
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, READ_MS } from './route.js';
 import type { Route } from './route.js';
@@ -111,10 +110,8 @@ export interface PageRow {
   workedIn?: string;
   /** An unstarted ad-hoc work item's saved prompt, which its start draft's box starts with; absent otherwise. */
   adhocPrompt?: string;
-  /** A pool ticket's playbooks its start draft may choose, triage's among them; absent on a work item's row or with no other to choose. */
+  /** A pool ticket's playbooks its start may choose, triage's among them, which its card names; absent on a work item's row. */
   playbooks?: string[];
-  /** What each of `playbooks` runs with, by name, which fills the start draft's Model and harness chip. */
-  runAs?: Record<string, ModelPreference>;
   /** The branch of the work item's newest worktree; absent with none. */
   branch?: string;
   /** The latest session's model ID, as launched or else as asked for, and its effort; each absent where it named none. */

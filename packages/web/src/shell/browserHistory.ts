@@ -4,7 +4,6 @@
 import type { HeldSessions } from '../console/heldSessions.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { Settings } from '../settings/settings.js';
-import type { Pool } from '../tabs/linksFeature.js';
 import type { TabChoice } from '../tabs/tabChoice.js';
 import type { OpenedSlice } from '../tabs/tabs.js';
 import { device } from './deviceStorage.js';
@@ -32,8 +31,7 @@ export interface BrowserHistoryOwners {
   readonly opened: Pick<OpenedSlice, 'item' | 'place'>;
   readonly routing: Pick<RoutingSlice, 'wait' | 'waiting'>;
   readonly selecting: Pick<SelectCommands, 'select'>;
-  readonly pool: Pick<Pool, 'shown'>;
-  /** The list header's New session draft in the conversation's place, which has no route either. */
+  /** The draft in the conversation's place, the list header's New session or a pool ticket's start, which has no route. */
   readonly cover?: { shown(): boolean };
   readonly held: Pick<HeldSessions, 'isOpen' | 'close' | 'subscribe' | 'canBack' | 'back'>;
   readonly settings: Pick<Settings, 'open' | 'isOpen' | 'canBack' | 'back' | 'requestClose' | 'subscribe'>;
@@ -70,7 +68,7 @@ export interface BrowserHistory {
  * the browser's history until `signal` aborts.
  */
 export function browserHistory(hosts: Pick<Frame, 'list'>, owners: BrowserHistoryOwners, signal: AbortSignal): BrowserHistory {
-  const { layout, selection, session, opened, routing, selecting, pool, held, settings, choice, worktrees, apps } = owners;
+  const { layout, selection, session, opened, routing, selecting, held, settings, choice, worktrees, apps } = owners;
   const wanted = (): number | null => selection.wanted();
   /** The ID a route names the shown environment by, null for the page's own. */
   const wantedId = (): string | null => owners.environments.routeId(selection.wantedEnvironment());
@@ -126,7 +124,7 @@ export function browserHistory(hosts: Pick<Frame, 'list'>, owners: BrowserHistor
   const routeNow = (): string | null => {
     // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket, New session's draft, Server, or Settings shown has no route, so
     // the address stays its work item's.
-    if (backPending || viewBackPending || worktreesBackPending || pool.shown() !== null || owners.cover?.shown() === true || held.isOpen() || settings.isOpen()) {
+    if (backPending || viewBackPending || worktreesBackPending || owners.cover?.shown() === true || held.isOpen() || settings.isOpen()) {
       return null;
     }
 

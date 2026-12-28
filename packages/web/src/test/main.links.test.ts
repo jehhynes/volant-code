@@ -1224,7 +1224,7 @@ describe('the page in use', () => {
     }
   });
 
-  it('shows a pool ticket clicked in the host in the browser pane until a work item is chosen', async () => {
+  it("shows a pool ticket clicked in the host beside its start draft until a work item is chosen", async () => {
     const host = extensionHost();
     const { postMessage } = host;
     vi.spyOn(window, 'parent', 'get').mockReturnValue(host);
@@ -1243,8 +1243,8 @@ describe('the page in use', () => {
     const bare = listRow(0, { workItemId: null, ticketId: 8, title: 'No link', actions, main: 'Start' });
     const groups = [listGroup('progress', [listRow(1, { title: 'Fix it', url: 'https://github.com/o/r/issues/1' })]), listGroup('unstarted', [pool, bare])];
     const told = (): Record<string, unknown> => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe').at(-1)!;
-    const tabs = (): Array<string | null> => [...root.querySelectorAll('.bar-frame + .tabs [data-action="iframe-open"]')].map((one) => one.getAttribute('data-url'));
-    const shown = (): string | null | undefined => root.querySelector('.bar-frame + .tabs [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url');
+    const tabs = (): Array<string | null> => [...root.querySelectorAll('#detail [data-action="iframe-open"]')].map((one) => one.getAttribute('data-url'));
+    const shown = (): string | null | undefined => root.querySelector('#detail [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url');
 
     await hello(source, { settings: { iframeBrowser: true }, groups }); await flush();
     expect(root.classList.contains('wide')).toBe(true);
@@ -1252,39 +1252,53 @@ describe('the page in use', () => {
     expect(root.classList.contains('maximized')).toBe(true);
     posts = [];
 
-    // The click shows the ticket in the conversation's place, with the pool ticket's tabs alone and no column, and asks the server for nothing;
-    // the maximized column restores.
-    await click('#list .row[data-row="ticket:9"]'); await flush();
+    // The click shows the pool ticket's start draft with its link tabs in the column, and asks the server for no work item; the maximized
+    // column restores.
+    await click('#list .row[data-row="ticket:9"]'); await flush(); await flush();
     expect(root.classList.contains('maximized')).toBe(false);
     expect(root.querySelector('#list .row-menu')).toBeNull();
     expect(root.querySelector('#list .row.selected')?.getAttribute('data-row')).toBe('ticket:9');
     expect(root.querySelector('#list .row[data-row="ticket:9"]')?.getAttribute('aria-current')).toBe('true');
-    expect(root.classList.contains('wide')).toBe(false);
-    expect(root.classList.contains('off-conversation')).toBe(true);
+    expect(['wide', 'launch-open', 'off-conversation'].map((name) => root.classList.contains(name))).toEqual([true, true, false]);
     expect(root.querySelector('.pool-head .title')?.textContent).toBe('Pool ticket');
+    expect([root.querySelector('#panel .new-session-pane')?.textContent, root.querySelector<HTMLTextAreaElement>('#composer textarea')?.value]).toEqual(['Not started', 'Fix the ticket.']);
     expect(tabs()).toEqual([ticket, forum.url]);
     expect(shown()).toBe(ticket);
-    expect(root.querySelector('#panel .iframe-browser.hosted')).not.toBeNull();
+    expect(root.querySelector('#detail .iframe-browser.hosted')).not.toBeNull();
+    expect(root.querySelector('#head .tabs')).toBeNull();
     expect(root.querySelector('#panel .timeline')).toBeNull();
     expect(told()).toMatchObject({ item: null, tabs: [ticket, forum.url], url: ticket });
     expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
 
-    // Its link's pill and tab show that link, and its head's Start runs on the ticket.
+    // Its link's pill and tab show that link.
     await click('#list .row[data-row="ticket:9"] .row-link.link'); await flush();
     expect(shown()).toBe(forum.url);
     expect(told()).toMatchObject({ item: null, url: forum.url });
-    await click(`.bar-frame + .tabs [data-action="iframe-open"][data-url="${ticket}"]`); await flush();
+    await click(`#detail [data-action="iframe-open"][data-url="${ticket}"]`); await flush();
     expect(shown()).toBe(ticket);
-    await click('.pool-head .row-main'); await flush();
-    expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).toMatchObject({ ticketId: 9, id: 'start' });
-    expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).not.toHaveProperty('workItemId');
 
-    // A pool ticket with no web link has nothing to show, so its click opens its menu and the ticket shown stays.
+    // Maximized, the website hides the draft, so Start shows an edited one instead of sending what the operator cannot see.
+    const box = () => root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
+    const type = async (text: string) => { act(() => { box().value = text; box().dispatchEvent(new Event('input', { bubbles: true })); }); await flush(); };
+    await type('Fix the ticket by Friday.');
+    await click('#detail .panel-max'); await flush();
+    expect([root.classList.contains('maximized'), root.querySelector('.pool-head .row-main')?.textContent]).toEqual([true, 'Start…']);
+    await click('.pool-head .row-main'); await flush();
+    expect([root.classList.contains('maximized'), posts.some((post) => post.url.endsWith('/pool-action'))]).toEqual([false, false]);
+    await type('Fix the ticket.');
+
+    // With its last tab closed the draft has the page alone, and the work item's website under it stays hidden; a pill opens its tab again.
+    await click(`#detail [data-action="iframe-close"][data-url="${forum.url}"]`); await flush();
+    await click(`#detail [data-action="iframe-close"][data-url="${ticket}"]`); await flush();
+    expect([root.classList.contains('wide'), root.querySelector('.pool-head') !== null, root.querySelector<HTMLTextAreaElement>('#composer textarea')?.value]).toEqual([false, true, 'Fix the ticket.']);
+    expect(told()).toMatchObject({ tabs: [] });
+    expect(told()).not.toHaveProperty('url');
+    await click('#list .row[data-row="ticket:9"] .row-link.link'); await flush();
+    expect([tabs(), shown()]).toEqual([[forum.url], forum.url]);
+
+    // A pool ticket with no web link shows its draft alone.
     await click('#list .row[data-row="ticket:8"]'); await flush();
-    expect(root.querySelector('#list .row-menu')).not.toBeNull();
-    expect(root.querySelector('#list .row.selected')?.getAttribute('data-row')).toBe('ticket:9');
-    root.querySelector('#list .row-menu .menu-row')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    await rendered();
+    expect([root.querySelector('#list .row-menu'), root.querySelector('.pool-head .title')?.textContent, root.classList.contains('wide'), root.classList.contains('launch-open')]).toEqual([null, 'No link', false, true]);
 
     // The work item's row shows its conversation and column again, with its own link tab.
     await click('#list [data-work-item="1"]'); await flush();
@@ -1295,15 +1309,14 @@ describe('the page in use', () => {
     expect([...root.querySelectorAll('#detail [data-action="iframe-open"]')].map((one) => one.getAttribute('data-url'))).toEqual(['https://github.com/o/r/issues/1']);
     expect(told()).toMatchObject({ item: 1, tabs: ['https://github.com/o/r/issues/1'] });
 
-    // Closing the pool ticket's last tab shows the work item again, and a ticket that left the pool does too.
-    await click('#list .row[data-row="ticket:9"]'); await flush();
-    await click(`.bar-frame + .tabs [data-action="iframe-close"][data-url="${forum.url}"]`); await flush();
-    expect(tabs()).toEqual([ticket]);
-    await click(`.bar-frame + .tabs [data-action="iframe-close"][data-url="${ticket}"]`); await flush();
+    // Its head's Start picks the ticket, not the work item under it, and the work item shows again; a ticket that left the pool gives way too.
+    await click('#list .row[data-row="ticket:9"]'); await flush(); await flush();
+    await click('.pool-head .row-main'); await flush(); await flush();
+    expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).toMatchObject({ ticketId: 9, id: 'start', prompt: 'Fix the ticket.' });
+    expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).not.toHaveProperty('workItemId');
     expect(root.querySelector('.pool-head')).toBeNull();
-    expect(root.querySelector('#list .row.selected')?.getAttribute('data-work-item')).toBe('1');
     await click('#list .row[data-row="ticket:9"]'); await flush();
-    expect(shown()).toBe(ticket);
+    expect(root.querySelector('.pool-head')).not.toBeNull();
     await hello(source, { settings: { iframeBrowser: true }, groups: [groups[0]!, listGroup('unstarted', [bare])] }); await flush();
     expect(root.querySelector('.pool-head')).toBeNull();
     expect(root.querySelector('#panel .timeline')).not.toBeNull();
@@ -1312,6 +1325,54 @@ describe('the page in use', () => {
     window.dispatchEvent(new Event('pagehide'));
     await rendered();
     expect(sessionStorage.getItem('volant.scroll')).not.toBeNull();
+    page.close();
+  });
+
+  it("opens a pool ticket on its website on a narrow page in the host, whose Agent tab shows its start draft, and gives way to the host's handoff", async () => {
+    const host = extensionHost();
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(host);
+    onTestFinished(() => { vi.restoreAllMocks(); });
+    window.innerWidth = 1024;
+    const page = startPage(root, {
+      linkKinds: LINK_KINDS,
+      fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, toExtension: async () => ({ ok: true }),
+    });
+    const ticket = 'https://desk.zoho.com/agent/ticket/9';
+    // The work item under it has no links of its own.
+    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'zoho 9', sourceKind: 'zoho', url: ticket, actions: [{ id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null }], main: 'start' });
+    const told = (): Record<string, unknown> => host.postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe').at(-1)!;
+    const strip = () => [...root.querySelectorAll('#head .tabs [role="tab"]')].map((one) => [one.textContent, one.getAttribute('aria-selected')]);
+
+    await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: '' })]), listGroup('unstarted', [pool])] }); await flush();
+    await click('#list .row[data-row="ticket:9"]'); await flush(); await flush();
+    expect(strip()).toEqual([['Agent', 'false'], [expect.any(String), 'true']]);
+    expect(['wide', 'launch-open', 'off-conversation'].map((name) => root.classList.contains(name))).toEqual([false, false, true]);
+    expect(root.querySelector('#panel .iframe-browser.hosted')).not.toBeNull();
+    expect(told()).toMatchObject({ url: ticket });
+
+    act(() => root.querySelector<HTMLElement>('#head .tabs [role="tab"]')!.click()); await flush();
+    expect(strip().map(([, selected]) => selected)).toEqual(['true', 'false']);
+    expect([root.classList.contains('launch-open'), root.classList.contains('off-conversation'), root.querySelector<HTMLTextAreaElement>('#composer textarea')?.value, root.querySelector('#composer .start-playbook-plain')?.textContent]).toEqual([true, false, 'Fix the ticket.', 'dev:fix']);
+    expect(told()).not.toHaveProperty('url');
+
+    // Its website over an edited draft: Start shows the draft instead of sending what the operator cannot see.
+    act(() => {
+      const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
+
+      box.value = 'Fix it by Friday.';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(`#head [data-action="iframe-open"][data-url="${ticket}"]`); await flush();
+    expect([root.classList.contains('off-conversation'), root.querySelector('.pool-head .row-main')?.textContent]).toEqual([true, 'Start…']);
+    await click('.pool-head .row-main'); await flush();
+    expect([root.querySelector('.pool-head') !== null, root.classList.contains('off-conversation')]).toEqual([true, false]);
+
+    // The extension's host asks for a link of the work item under the draft, which shows again with it.
+    const url = 'https://github.com/o/r/pull/99';
+    window.dispatchEvent(new MessageEvent('message', { source: host as unknown as Window, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data: { type: 'volant-iframe-select', workItemId: 1, url } }));
+    await flush(); await flush();
+    expect([root.querySelector('.pool-head'), root.querySelector(`[data-action="iframe-open"][data-url="${url}"]`)?.getAttribute('aria-selected')]).toEqual([null, 'true']);
     page.close();
   });
 
@@ -1328,7 +1389,7 @@ describe('the page in use', () => {
       EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000, toExtension: async () => ({ ok: true }),
     });
     const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'zoho 9', sourceKind: 'zoho', url: 'https://desk.zoho.com/agent/ticket/9', actions: [{ id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null }], main: 'Start' });
-    const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })]), listGroup('unstarted', [pool])];
+    const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })]), listGroup('unstarted', [pool, listRow(0, { workItemId: null, ticketId: 8, title: 'No link', actions: [{ id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null }], main: 'start' })])];
     const kept = () => JSON.parse(localStorage.getItem('volant.tabs') ?? '{}').w1?.side;
 
     await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 1 } }); await flush();
@@ -1339,10 +1400,15 @@ describe('the page in use', () => {
     await flush();
     expect(root.querySelector('.pool-head')).not.toBeNull();
     expect(kept()).toBe('files');
+    // A draft with no links covers it all the same.
+    await click('#list .row[data-row="ticket:8"]'); await flush();
+    expect([root.querySelector('.pool-head .title')?.textContent, kept()]).toEqual(['No link', 'files']);
+    await click('#list [data-work-item="1"]'); await flush();
+    expect(root.querySelector('#detail [data-side="files"]')?.getAttribute('aria-selected')).toBe('true');
     page.close();
   });
 
-  it("fits a pool ticket's strip to its room again as the head narrows on a wide page, putting a tab that no longer fits in More", async () => {
+  it("fits a pool ticket's strip to its room again as the column narrows on a wide page, putting a tab that no longer fits in More", async () => {
     const host = extensionHost();
     vi.spyOn(window, 'parent', 'get').mockReturnValue(host);
     onTestFinished(() => { vi.restoreAllMocks(); });
@@ -1356,10 +1422,10 @@ describe('the page in use', () => {
       disconnect(): void {}
     });
     onTestFinished(() => { vi.unstubAllGlobals(); });
-    // The head and its strip as wide as `head`, each tab 100 px; the hidden column's head has no width.
+    // The column's head and its strip as wide as `head`, each tab 100 px.
     let head = 1000;
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const width = this.id === 'head' || this.matches('#head .tabs') ? head : this.matches('#head .tabs > .tab[data-id]') ? 100 : 0;
+      const width = this.matches('.detail-head') || this.matches('#detail .tabs') ? head : this.matches('#detail .tabs > .tab[data-id]') ? 100 : 0;
       return { left: 0, top: 0, right: width, bottom: 30, x: 0, y: 0, width, height: 30, toJSON: () => ({}) } as DOMRect;
     });
     const page = startPage(root, {
@@ -1370,7 +1436,7 @@ describe('the page in use', () => {
     const forum = { label: 'Forum', url: 'https://forum.example.com/t/9', kind: 'url' as const, badge: 'Forum', glyph: '\u{eb15}', color: null, mentioned: true };
     const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'zoho 9', sourceKind: 'zoho', url: 'https://desk.zoho.com/agent/ticket/9', links: [forum], actions: [{ id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null }], main: 'Start' });
     const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })]), listGroup('unstarted', [pool])];
-    const tabs = (): number => root.querySelectorAll('#head .tabs > .tab[data-id]').length;
+    const tabs = (): number => root.querySelectorAll('#detail .tabs > .tab[data-id]').length;
     const report = async (): Promise<void> => { for (const one of [...reports]) one([]); await flush(); };
 
     await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups }); await flush();
@@ -1378,17 +1444,17 @@ describe('the page in use', () => {
     expect(root.querySelector('.pool-head')).not.toBeNull();
     await report();
     expect(tabs()).toBe(2);
-    expect(root.querySelector('#head .tab-more')).toBeNull();
+    expect(root.querySelector('#detail .tab-more')).toBeNull();
 
     // Narrower than both tabs and More: the shown ticket's tab stays and the forum's goes in More, with no draw but the resize's.
     head = 200;
     await report();
     expect(tabs()).toBe(1);
-    expect(root.querySelector('#head .tab-more')).not.toBeNull();
+    expect(root.querySelector('#detail .tab-more')).not.toBeNull();
     page.close();
   });
 
-  it('opens a pool ticket\'s menu when its row is clicked outside the host', async () => {
+  it("opens a pool ticket's start draft alone when its row is clicked outside the host", async () => {
     window.innerWidth = 1920;
     const page = startPage(root, {
       linkKinds: LINK_KINDS,
@@ -1398,12 +1464,11 @@ describe('the page in use', () => {
     });
     const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', url: 'https://desk.zoho.com/agent/ticket/9', actions: [{ id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null }], main: 'Start' });
 
-    // The ordinary page shows no website itself, only the extension's host does, so the row keeps its menu.
+    // The ordinary page shows no website itself, only the extension's host does.
     await hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })]), listGroup('unstarted', [pool])] }); await flush();
     await click('#list .row[data-row="ticket:9"]'); await flush();
-    expect(root.querySelector('#list .row-menu')).not.toBeNull();
-    expect(root.querySelector('.pool-head')).toBeNull();
-    expect(root.querySelector('#list .row.selected')?.getAttribute('data-work-item')).toBe('1');
+    expect([root.querySelector('#list .row-menu'), root.querySelector('.pool-head .title')?.textContent, root.classList.contains('launch-open'), root.classList.contains('wide')]).toEqual([null, 'Pool ticket', true, false]);
+    expect(root.querySelector('#list .row.selected')?.getAttribute('data-row')).toBe('ticket:9');
     page.close();
   });
 

@@ -46,12 +46,13 @@ import { MarkdownLinksContext } from '../markdown/markdownLinks.js';
 import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import type { Settings } from '../settings/settings.js';
 import type { Links, Pool } from '../tabs/linksFeature.js';
-import { renderMaximize, renderPoolTabs, renderSideSwitch, renderTabs } from '../tabs/strip.js';
+import { renderMaximize, renderSideSwitch, renderTabs } from '../tabs/strip.js';
 import type { TabChoice } from '../tabs/tabChoice.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { FittingSlice, TabKind } from '../tabs/tabs.js';
 import type { BrowserHistory } from './browserHistory.js';
-import { renderNoWorkItem, renderPoolStartPane } from './emptyState.js';
+import { renderNoWorkItem } from './emptyState.js';
+import { LaunchStage } from './launchStage.js';
 import { NewSessionStage } from '../list/newSessionChips.js';
 import type { FocusSlot } from './focusSlot.js';
 import { nextFrame, perFrame } from './frame.js';
@@ -115,16 +116,16 @@ export interface PageTreeOwners {
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
   readonly selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean, environment?: string | null): boolean; openSession(workItemId: number, sessionId: string | null): void };
   readonly layout: Pick<PageLayoutSlice, 'wide' | 'listing' | 'workItemOpen' | 'maximized' | 'maximize'>;
-  readonly choice: Pick<TabChoice, 'main' | 'side' | 'showHome'>;
+  readonly choice: Pick<TabChoice, 'home' | 'main' | 'side' | 'showHome'>;
   readonly kinds: readonly TabKind[];
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
   readonly tabs: Pick<TabCommands, 'pickNamed'>;
   readonly composer: Pick<ComposerFeature, 'Shows' | 'LeaveAsk' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'hidden' | 'subscribe' | 'start'>;
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'boxed' | 'enabledOnTouch' | 'subscribe'>;
   readonly stopping: SessionStop;
-  readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
+  readonly pool: Pick<Pool, 'row' | 'covers' | 'strip' | 'Pane'>;
   /** The draft in the conversation's place (newSession.ts): the list header's New session, or a pool ticket's start, by its row's key. */
-  readonly cover: { shown(): boolean; pool(): string | null };
+  readonly cover: { shown(): boolean; pool(): string | null; showAgent(): void };
   readonly links: Pick<Links, 'Place' | 'hostLaunch'>;
   readonly layers: Pick<PageLayers, 'Sync' | 'sync'>;
   readonly consoles: Pick<ConsoleFeature, 'Covered'>;
@@ -329,7 +330,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   /** The note above the composer: New session in this work item…'s draft, or the work item's issue or earlier session's note. */
   const noteTree = (): ComponentChild => {
     const scope = session.scope();
-    const selected = scope !== null && owners.opening() === null && pool.row() === null ? listed.row() : null;
+    const selected = scope !== null && owners.opening() === null && !owners.cover.shown() ? listed.row() : null;
     const issue = selected !== null && selected.workItemId === scope!.workItemId ? (selected.issue ?? null) : null;
 
     // The note sits just above the composer, so it shows only where the composer does.
@@ -350,23 +351,23 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     h(DiagramsContext.Provider, { value: owners.diagrams }, h(MarkdownLinksContext.Provider, { value: owners.markdownLinks }, h(Panes, { hosts: [[hosts.panel, main], [hosts.detailBody, side]], scope: scrollScope(link) })));
   /** A kind's pane for the work item shown, as a pane host shows it. */
   const kindShown = (kind: TabKind, workItemId: number | null): PaneShown => ({ id: `${kind.id} ${workItemId ?? ''}`, classes: kind.pane.classes?.() ?? [], content: h(kind.pane.Pane, { workItemId }) });
-  /** What the page shows: the main view, the pool ticket over the work item, the work item opening, whether the column has its own place, and the scope. */
+  /** What the page shows: the main view, the pool ticket's link tabs beside its draft, the work item opening, whether the column has its own place, and the scope. */
   const shownNow = () => {
     const view = list.views.shown();
     const scope = session.scope();
-    // A pool ticket shown has its Browser pane alone, with no column beside it.
-    const poolRow = pool.row();
+    // Beside a pool ticket's draft, the column holds its link tabs alone.
+    const poolRow = owners.cover.shown() ? pool.row() : null;
     // From the wide layout History, Artifacts, Console and Browser are a column of their own; embedded tabs covers the Browser tab's area.
     // While another work item opens, the columns keep their widths and the conversation's composer its place (opening.css), so nothing moves when it comes.
     // While Settings or Server is open, the right-hand detail panel hides so it gets full main area width.
     const pending = owners.opening();
 
-    // A draft in the conversation's place has no column beside it either.
-    const covering = owners.cover.shown() && poolRow === null;
+    // A draft in the conversation's place has no column beside it but a pool ticket's link tabs.
+    const covering = owners.cover.shown();
 
-    const switching = pending === null && poolRow === null && !covering ? owners.sessionOpening() : null;
+    const switching = pending === null && !covering ? owners.sessionOpening() : null;
 
-    return { view, scope, pool: poolRow, pending, switching, covering, side: view === null && wide() && poolRow === null && !covering && (scope !== null || pending !== null) };
+    return { view, scope, pool: poolRow, pending, switching, covering, side: view === null && wide() && (covering ? poolRow !== null : scope !== null || pending !== null) };
   };
   /** What the page draws into its hosts for the state. Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
   const regions = (): ComponentChild[] => {
@@ -428,18 +429,26 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ];
     }
 
-    if (poolRow !== null) {
-      // Its head, with its link tabs alone, and its Browser pane.
-      return tree([headControls(barFrame(renderPoolHead(poolRow, dot))), renderPoolTabs({ fit: tabFit.fit, row: rowKey(poolRow), kinds: [pool.strip], pick: tabs.pickNamed })], null, { id: `pool ${rowKey(poolRow)}`, classes: ['browser-pane'], content: h(pool.Pane, { row: poolRow }) }, null);
+    const ticket = !covering || owners.cover.pool() === null ? null : listed.rowByKey(owners.cover.pool()!);
+
+    if (ticket !== null) {
+      // As a not-started work item: its head, its draft's stage over the note and the composer, and its link tabs in the column, or on a narrow
+      // page in one strip after Agent.
+      const strip = { fit: tabFit.fit, row: rowKey(ticket), kinds: [pool.strip], pick: () => owners.cover.showAgent() };
+      const website = poolRow === null ? null : { id: `pool ${rowKey(ticket)}`, classes: ['browser-pane'], content: h(pool.Pane, { row: poolRow }) };
+      const stage = { id: `pool start ${rowKey(ticket)}`, classes: [], content: h(LaunchStage, { title: 'Not started' }) };
+
+      return tree(
+        [headControls(barFrame(renderPoolHead(ticket, dot))), side || website === null ? null : renderTabs(pool.covers() ? 'browser' : choice.home.id, { ...strip, kinds: [choice.home, pool.strip] })],
+        renderSideSwitch('browser', strip, renderMaximize(layout.maximized(), () => maximizePanel(!layout.maximized()))),
+        website !== null && pool.covers() ? website : stage,
+        side ? website : null,
+      );
     }
 
     if (covering) {
-      // Its head and a line of what it is for; the note and the composer below are its draft's. A pool ticket's names the ticket.
-      const ticket = owners.cover.pool() === null ? null : listed.rowByKey(owners.cover.pool()!);
-
-      return ticket === null
-        ? tree(headControls(barFrame(renderNewSessionHead(dot))), null, { id: 'new session', classes: [], content: h(NewSessionStage, { session: header.newSession, lookOf: (project) => listed.lookOf(project) }) }, null)
-        : tree(headControls(barFrame(renderNewSessionHead(dot, ticket.title, 'play'))), null, { id: `pool start ${rowKey(ticket)}`, classes: [], content: renderPoolStartPane() }, null);
+      // Its head and a line of what it is for; the note and the composer below are its draft's.
+      return tree(headControls(barFrame(renderNewSessionHead(dot))), null, { id: 'new session', classes: [], content: h(NewSessionStage, { session: header.newSession, lookOf: (project) => listed.lookOf(project) }) }, null);
     }
 
     if (scope === null || pending !== null) {
@@ -494,8 +503,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   /**
    * The root's classes, which the stylesheets lay the page out by, as the tree's first child, so the list's rows and the panes take their places
    * in that layout: on a narrow screen the list and the conversation are each a full-width view (shell.css), the list showing until a work item
-   * is opened; where the tabs fold into the conversation's, the composer and the note show only on the Agent tab; a pool ticket has no conversation, so no composer
-   * either (`hidden`). The toast shows at the top (`toast-top`, toast.css) while Hold to talk is on with a touch
+   * is opened; where the tabs fold into the conversation's, the composer and the note show only on the Agent tab; a pool ticket's website on a narrow page has no
+   * composer either (`hidden`). The toast shows at the top (`toast-top`, toast.css) while Hold to talk is on with a touch
    * screen, and in a window too narrow for the History and Artifacts column, whose bottom right corner is the composer's; while the button holds
    * the composer's mic, it keeps clear of the composer (`hold-talk-box`). On a phone, a work item open, with neither Settings nor Server over
    * it, takes the bottom bar's place (`work-item-open`). While questions are open, the conversation leaves room for their chip (`questions-open`).
@@ -518,7 +527,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ['questions-open', cards.open()],
       ['work-item-open', view === null && layout.workItemOpen()],
       // New session, a pool ticket's start and a not-started work item's Agent tab draw the New session screen (newSession.css).
-      ['launch-open', view === null && (owners.cover.shown() || (pending === null && choice.main().id === 'conversation' && !composer.hidden() && composer.start?.summary() != null))],
+      ['launch-open', view === null && ((owners.cover.shown() && !pool.covers()) || (pending === null && choice.main().id === 'conversation' && !composer.hidden() && composer.start?.summary() != null))],
     ];
 
     useLayoutEffect(() => {
@@ -580,8 +589,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       h(layers.Sync, null),
     ];
   };
-  /** The shown strip's room for its tabs (tabs.ts), measured after a draw; true when it changed, so the page draws again. A pool ticket's strip is in the head at every width. */
-  const stripHost = (): HTMLElement => (wide() && pool.shown() === null ? hosts.detailHead : hosts.head);
+  /** The shown strip's room for its tabs (tabs.ts), measured after a draw; true when it changed, so the page draws again. */
+  const stripHost = (): HTMLElement => (wide() ? hosts.detailHead : hosts.head);
   const fitStripTabs = (): boolean => tabFit.measure(stripHost().querySelector<HTMLElement>('.tabs'));
   /** Fits the shown strip's tabs to their room after each draw, and again as a strip widens or narrows. */
   const StripFit = (): null => {

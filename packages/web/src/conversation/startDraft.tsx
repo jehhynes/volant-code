@@ -7,14 +7,14 @@
 // playbook an edited prompt was filled for; the box's text is kept as composer text is, with what was filled into it. The `startDraft` slice
 // holds them; only this module writes it.
 // The same chips make two more kinds, whose box holds guidance: Change start… on a queued work item that never had a session (`change-start`),
-// seeded with its pending choices, showing the prompt it runs above the composer, and saved with `row-action` Change start; and a pool ticket's
-// start (`pool-start`), shown in the conversation's place, which Start picks with `pool-action` Start in the environment that lists the ticket.
+// seeded with its pending choices, showing the prompt it runs above the composer, and saved with `row-action` Change start. A pool ticket's start
+// is the same draft, shown in the conversation's place, read with `pool-start-draft` and picked with `pool-action` in the environment that lists it.
 import type { ComponentProps, VNode } from 'preact';
 import { useRef } from 'preact/hooks';
 import type { ModelPreference } from '@volant/shared/models';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessDescriptor, HarnessList } from '@volant/shared/routes/newSessionRoutes';
-import { START_DRAFT } from '@volant/shared/routes/startDraftRoutes';
+import { POOL_START_DRAFT, START_DRAFT } from '@volant/shared/routes/startDraftRoutes';
 import type { StartDraft } from '@volant/shared/routes/startDraftRoutes';
 import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
 import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
@@ -120,8 +120,8 @@ const filledOf = (fields: Readonly<Record<string, unknown>>): Filled | null => {
 const NONE: Choices = { environment: null, playbook: null, model: {} };
 const empty = (model: ModelPreference): boolean => Object.keys(model).length === 0;
 
-/** Whether a row offers Start: a work item's, not started, with no start out for it. */
-export const offersStart = (row: Pick<ListRow, 'workItemId' | 'actions'> | null): boolean => row !== null && row.workItemId !== null && row.actions.some((one) => one.id === 'start');
+/** Whether a row offers Start, with no start out for it. */
+const offersStart = (row: Pick<ListRow, 'actions'> | null): boolean => row !== null && row.actions.some((one) => one.id === 'start');
 
 /** The owners the start draft reads. */
 export interface StartDraftOwners {
@@ -138,8 +138,8 @@ export interface StartDraftOwners {
   readonly harnessListAt?: (id: string) => Promise<Called<HarnessList, Answer>> | null;
   /** A row of the list by its key, as a pool ticket's draft names its row. */
   readonly rowByKey: (key: string) => ListRow | null;
-  /** The commands of the environment at `address` (null for the page's own), which a pool ticket's row is listed by; the shown one's when left out. */
-  readonly clientOf?: (address: string | null) => { callRoute<I extends Record<string, unknown>, O>(route: Route<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>> };
+  /** The commands of the environment at `address` (null for the page's own), which a pool ticket's row is listed by, null while the page does not reach it; the shown one's when left out. */
+  readonly clientOf?: (address: string | null) => Pick<ComposerServer, 'callRoute'> | null;
   /** A pool ticket's start went: its draft's place ends, by its row's key. */
   readonly picked: (row: string) => void;
   /** Puts an answer's text in the box while nothing is typed in it, as Change start…'s pending guidance. */
@@ -172,7 +172,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     return row !== null && row.workItemId !== null && keyOf(row.workItemId) === item ? row : null;
   };
   /** The commands of the environment that lists a pool ticket's row. */
-  const poolClient = (row: ListRow) => owners.clientOf?.(row.environment ?? null) ?? server;
+  const poolClient = (row: ListRow) => (owners.clientOf === undefined ? server : owners.clientOf(row.environment ?? null));
   const choicesOf = (item: string): Choices => slice.get().choices.get(item) ?? NONE;
   const choose = (item: string, change: Partial<Choices>): void => {
     if (drafts.frozen()) return;
@@ -310,12 +310,23 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     if (change.environment !== undefined) askLists();
     sync(item);
   };
-  /** Reads the start draft of the shown work item for its chosen playbook, unless that read is the last one on this page key; `fresh` reads it anyway. */
-  const ask = (fresh = false): void => {
-    const shown = slice.get().shown;
+  /** Asks for `item`'s start draft with `playbook`'s prompt: a pool ticket's in the environment that lists it, else the shown work item's; null where it cannot. */
+  const readDraft = (item: string, workItemId: number, playbook: string | null) => {
+    if (poolOf(item) !== null) {
+      const row = rowOf(item);
+
+      return row === null || row.ticketId === null ? null : (poolClient(row)?.callRoute(POOL_START_DRAFT, { ticketId: row.ticketId, playbook }) ?? null);
+    }
+
     const scope = session.scope();
 
-    if (shown === null || poolOf(shown.item) !== null || scope?.workItemId !== shown.workItemId || !connection.connected()) return;
+    return scope?.workItemId !== workItemId || !connection.connected() ? null : server.callRoute(START_DRAFT, { scopeGen: scope.scopeGen, playbook });
+  };
+  /** Reads the start draft shown for its chosen playbook, unless that read is the last one on this page key; `fresh` reads it anyway. */
+  const ask = (fresh = false): void => {
+    const shown = slice.get().shown;
+
+    if (shown === null) return;
 
     const playbook = choicesOf(shown.item).playbook;
     const key = connection.key()?.value ?? null;
@@ -323,10 +334,18 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     if (!fresh && read !== null && read.item === shown.item && read.playbook === playbook && read.key === key && read.error === null) return;
 
+    const reply = readDraft(shown.item, shown.workItemId, playbook);
+
+    if (reply === null) {
+      // A pool ticket's environment gone must not leave its prompt being read.
+      if (poolOf(shown.item) !== null) set({ read: { item: shown.item, playbook, key, answer: null, error: 'The environment that lists this ticket is not connected.' } });
+      return;
+    }
+
     const asked = { item: shown.item, playbook, key, answer: null, error: null };
 
     set({ read: asked });
-    void server.callRoute(START_DRAFT, { scopeGen: scope.scopeGen, playbook }).then((answer) => {
+    void reply.then((answer) => {
       const now = slice.get().read;
 
       // An answer to a read other than the one asked last is dropped.
@@ -341,7 +360,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       settling = true;
       try {
         set({
-          read: { ...now, answer: 'value' in answer ? answer.value : null, error: 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The prompt could not be read.') },
+          read: { ...now, answer: 'value' in answer ? answer.value : null, error: 'value' in answer ? null : answer.failed.status === 404 ? 'Volant Code in the environment that lists this ticket is too old to give its prompt. Update it there.' : String(answer.failed.body['error'] ?? 'The prompt could not be read.') },
           ...('value' in answer ? { known: { item: shown.item, answer: answer.value } } : {}),
         });
         if ('value' in answer) {
@@ -396,7 +415,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     const place = placeOf(shown.item, row);
     const remote = place !== null && !place.managing;
-    const asked = poolOf(shown.item) !== null ? (row === null ? null : poolClient(row).callRoute(HARNESS_LIST, {})) : remote ? (harnessListAt?.(place.id) ?? null) : connection.connected() ? server.callRoute(HARNESS_LIST, {}) : null;
+    const asked = poolOf(shown.item) !== null ? (row === null ? null : (poolClient(row)?.callRoute(HARNESS_LIST, {}) ?? null)) : remote ? (harnessListAt?.(place.id) ?? null) : connection.connected() ? server.callRoute(HARNESS_LIST, {}) : null;
 
     if (asked === null) {
       if (remote) set({ list: { key, pageKey, answer: null, error: `${place.name} is not connected` } });
@@ -426,19 +445,13 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
   const playbookOf = (item: string, row: ListRow | null): string | null => {
     const chosen = choicesOf(item).playbook;
 
-    if (poolOf(item) !== null) return chosen ?? (row === null || row.playbook === '' ? null : row.playbook);
-
-    return chosen ?? readFor(item)?.playbook ?? (row === null || row.standIn === true ? null : row.playbook);
+    return chosen ?? readFor(item)?.playbook ?? (row === null || row.standIn === true || row.playbook === '' ? null : row.playbook);
   };
   /**
    * What the playbook fills the Model and harness chip with, until the operator changes it (`inheritedChoice`): its Run as in the environment that
    * lists the row, wherever the start goes (operator decision 2026-12-27), over the harness choices of the environment the start goes to.
    */
-  const baseOf = (item: string, row: ListRow | null, lists: Listed | null) => {
-    const pool = row?.runAs === undefined ? null : { own: null, playbooks: Object.entries(row.runAs).map(([name, runAs]) => ({ name, runAs })) };
-
-    return inheritedChoice(poolOf(item) === null ? readFor(item) : pool, playbookOf(item, row), lists?.defaults ?? {});
-  };
+  const baseOf = (item: string, row: ListRow | null, lists: Listed | null) => inheritedChoice(readFor(item), playbookOf(item, row), lists?.defaults ?? {});
   /** The model choice another environment's start sends: all the chip shows, so that environment's own playbook settings decide none of it. */
   const sentModel = (item: string, row: ListRow): ModelPreference => {
     const model = withShownMode(item, row, choicesOf(item).model);
@@ -513,7 +526,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       return readErr ?? (quietReads ? null : 'Reading how it starts…');
     }
     // A start sends its box as the whole prompt, so it waits for the chosen playbook's prompt to fill it.
-    const prompts = poolOf(item) === null && !changing(item);
+    const prompts = !changing(item);
 
     const filled = slice.get().filled;
 
@@ -528,7 +541,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     }
     if ((adhoc(row) || prompts) && (text ?? (slice.get().blank ? '' : '-')).trim() === '') return 'The prompt is empty.';
     // Files go only to an environment that says it saves them.
-    if (poolOf(item) === null && !changing(item) && (owners.files?.(item) ?? 0) > 0 && readFor(item)?.files !== true) {
+    if (!changing(item) && (owners.files?.(item) ?? 0) > 0 && readFor(item)?.files !== true) {
       if (readFor(item) === null) return (slice.get().read?.item === item ? slice.get().read?.error : null) ?? (quietReads ? null : 'Reading how it starts…');
       return 'This environment does not save files sent with Start. Remove them, or update Volant Code here.';
     }
@@ -538,7 +551,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     if (listedFor(item, row) === null) {
       return listError(item, row) ?? (quietReads ? null : `Reading ${machine === null ? 'the' : `${machine}'s`} harnesses…`);
     }
-    if (poolOf(item) === null && readFor(item) === null) {
+    if (readFor(item) === null) {
       return (slice.get().read?.item === item ? slice.get().read?.error : null) ?? (quietReads ? null : 'Reading how it starts…');
     }
     if ((modeHarness(item, row)?.permissions?.modes.length ?? 0) > 0 && withShownMode(item, row, choicesOf(item).model).permission === undefined) {
@@ -549,28 +562,36 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     return harness?.refuses === true ? harness.text : null;
   };
-  /** The box's text as Start sends it to the row's own environment: the whole prompt, as shown, so what runs is what the operator saw even when the start queues. */
-  const sent = (text: string): RowControl => ({ prompt: text });
-
-  /** Sends Start to the row's own environment with the draft's opId and files: done, refused with why, or unknown with no answer. */
+  /**
+   * Sends Start to the row's own environment, a pool ticket's as its pick, with the draft's opId and files: done, refused with why, or unknown
+   * with no answer. The prompt goes whole, as shown, so what runs is what the operator saw even when the start queues.
+   */
   const startHere = async (shown: ShownDraft, row: ListRow, text: string, files: SessionFile[]): Promise<DraftOutcome> => {
     const item = shown.target.item;
     const scope = session.scope();
     const choices = choicesOf(item);
     const model = withShownMode(item, row, choices.model);
     const triaged = readFor(item)?.playbook ?? row.playbook;
-    const answer = await server.callRoute(files.length === 0 ? ROW_ACTION : { ...ROW_ACTION, timeoutMs: UPLOAD_MS }, {
-      // A page that moved to another work item meanwhile sends a scope generation the server refuses, so it never starts there.
-      scopeGen: scope?.workItemId === row.workItemId ? scope.scopeGen : -1,
+    const start = {
       opId: shown.opId,
-      workItemId: row.workItemId!,
       id: 'start',
-      ...sent(text),
+      prompt: text,
       ...(choices.playbook === null || choices.playbook === triaged ? {} : { choice: choices.playbook }),
       // The model as chosen: this environment resolves what the work item inherits, as the chip shows it, and Change start… may change it later.
       ...(empty(model) ? {} : { model }),
       ...(files.length === 0 ? {} : { files }),
-    });
+    };
+    const timed = files.length === 0 ? {} : { timeoutMs: UPLOAD_MS };
+
+    if (poolOf(item) !== null) {
+      const client = poolClient(row);
+
+      if (client === null) return { refused: 'The environment that lists this ticket is not connected.' };
+      return outcomeOf(await client.callRoute({ ...POOL_ACTION, ...timed }, { ticketId: row.ticketId ?? -1, ...start }), 'Start did not work.', 'It may have started; the list shows whether it did.');
+    }
+
+    // A page that moved to another work item meanwhile sends a scope generation the server refuses, so it never starts there.
+    const answer = await server.callRoute({ ...ROW_ACTION, ...timed }, { scopeGen: scope?.workItemId === row.workItemId ? scope.scopeGen : -1, workItemId: row.workItemId!, ...start });
 
     return outcomeOf(answer, 'Start did not work.', 'It may have started; its row shows whether it did.');
   };
@@ -600,21 +621,6 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     });
 
     return outcomeOf(answer, 'Change start did not work.', 'It may have changed; History shows whether it did.');
-  };
-  /** Picks a pool ticket with the draft's opId, in the environment that lists it, with the guidance and the choices that differ from triage's. */
-  const pick = async (shown: ShownDraft, row: ListRow, text: string): Promise<DraftOutcome> => {
-    const choices = choicesOf(shown.target.item);
-    const model = withShownMode(shown.target.item, row, choices.model);
-    const answer = await poolClient(row).callRoute(POOL_ACTION, {
-      opId: shown.opId,
-      ticketId: row.ticketId ?? -1,
-      id: 'start',
-      ...(text.trim() === '' ? {} : { text }),
-      ...(choices.playbook === null || choices.playbook === row.playbook ? {} : { choice: choices.playbook }),
-      ...(empty(model) ? {} : { model }),
-    });
-
-    return outcomeOf(answer, 'Start did not work.', 'It may have started; the list shows whether it did.');
   };
   /** Sends the start to the environment the row starts its ticket in (`start-ticket`), with the playbook the chip shows, triage's result, the prompt and its files. */
   const startThere = async (shown: ShownDraft, row: ListRow, text: string, files: SessionFile[]): Promise<DraftOutcome> => {
@@ -669,14 +675,14 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     cancel: (shown, controls) => (shown.target.kind === 'change-start' ? { disabled: shown.phase === 'sending', press: controls.cancel } : shown.phase === 'unknown' ? { disabled: false, press: controls.cancel } : null),
     dictates: true,
     choices: (shown) => choicesOf(shown.target.item),
-    // Files go with a start, saved by an environment that says it saves them; Change start… and a pool ticket's start take none.
-    attaches: (shown) => shown.target.kind === 'start' && readFor(shown.target.item)?.files === true,
+    // Files go with a start, saved by an environment that says it saves them.
+    attaches: (shown) => readFor(shown.target.item)?.files === true,
     ready: (shown, text) => problem(shown.target.item, text) === null,
     async send(shown, text, _dictated, files) {
       const row = rowOf(shown.target.item);
 
       go();
-      if (row === null) return { refused: 'This work item is not in the list.' };
+      if (row === null) return { refused: problem(shown.target.item, text) ?? 'This work item is not in the list.' };
 
       const outcome = await (elsewhere(shown.target.item, row) === null ? startHere(shown, row, text, files) : startThere(shown, row, text, files));
 
@@ -685,7 +691,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         const choices = new Map(slice.get().choices);
 
         choices.delete(shown.target.item);
-        started.add(shown.target.item);
+        // A picked ticket shows as a work item in the list, so its draft's place ends.
+        if (poolOf(shown.target.item) === null) started.add(shown.target.item);
+        else picked(poolOf(shown.target.item)!);
         set({ choices });
       }
 
@@ -743,35 +751,28 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     seeded.delete(item);
     set({ choices });
   };
-  /** Change start… and a pool ticket's start: the start draft's chips, note and box, saved or picked by their own send. */
-  const other = (kind: 'change-start' | 'pool-start'): DraftKindSpec => ({
+  /** Change start…: the start draft's chips, note and box, which takes guidance and no files, saved by its own send. */
+  drafts.register({
     ...spec,
-    kind,
+    kind: 'change-start',
     attaches: () => false,
-    // A pool ticket's prompt is filled once it is picked, which no read shows before.
-    placeholder: () => (kind === 'pool-start' ? 'The prompt is filled at start. Guidance (optional)' : 'Guidance for the session (optional)'),
+    placeholder: () => 'Guidance for the session (optional)',
     label: 'Guidance',
-    button: (shown) => (kind === 'change-start' ? { label: 'Save', title: 'Save how it starts (Enter)', hidden: shown.phase !== 'editing' } : { label: 'Start', title: 'Start (Enter)', hidden: shown.phase !== 'editing' }),
+    button: (shown) => ({ label: 'Save', title: 'Save how it starts (Enter)', hidden: shown.phase !== 'editing' }),
     async send(shown, text) {
       const row = rowOf(shown.target.item);
 
       if (row === null) return { refused: problem(shown.target.item, text) ?? 'This work item is not in the list.' };
-      if (kind === 'change-start') return save(shown, row, text);
-
-      const outcome = await pick(shown, row, text);
-
-      // The ticket now shows as a work item in the list; its draft's place ends.
-      if ('done' in outcome) picked(poolOf(shown.target.item)!);
-      return outcome;
+      return save(shown, row, text);
     },
-    // Change start… is a change to a work item shown, gone once another shows; a pool ticket's goes with its place.
-    dropsOnLeave: kind === 'change-start',
+    // A change to the work item shown, gone once another shows.
+    dropsOnLeave: true,
     initialText: () => '',
     opened(shown, kept, text) {
       boxText = text;
       set({ shown: { item: shown.target.item, workItemId: rowOf(shown.target.item)?.workItemId ?? -1 }, filled: null, replace: false, asking: null, open: false, blank: (kept?.text ?? '').trim() === '' });
       // Change start… reads the work item's pending choices afresh: one read before, as its start draft's, holds those before its start.
-      if (kind === 'change-start') set({ read: null, known: null });
+      set({ read: null, known: null });
       ask(true);
       askLists(true);
     },
@@ -782,18 +783,13 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     },
   });
 
-  drafts.register(other('change-start'));
-  drafts.register(other('pool-start'));
-
   /**
-   * The Playbook chip: the playbooks the start may run, the one it runs checked, triage's until another is chosen. A pool
-   * ticket's come with its row; Change start…'s marks the playbook the work item has now.
+   * The Playbook chip: the playbooks the start may run, the one it runs checked, triage's until another is chosen. Change start…'s marks the playbook the work item has now.
    */
   function PlaybookChip({ item, row, frozen }: { item: string; row: ListRow; frozen: boolean }) {
     const read = readFor(item);
-    const pool = poolOf(item) !== null;
-    const names = pool ? (row.playbooks ?? []) : (read?.playbooks.map((one) => one.name) ?? []);
-    const triaged = pool ? row.playbook : (read?.playbook ?? row.playbook);
+    const names = read?.playbooks.map((one) => one.name) ?? [];
+    const triaged = read?.playbook ?? row.playbook;
     const values: ChipValue[] = names.map((name) => ({ value: name, label: name, note: changing(item) && name === triaged ? 'now' : null }));
     const chosen = choicesOf(item).playbook ?? triaged;
 
@@ -821,7 +817,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
           const change = { playbook: value === triaged ? null : value };
 
-          // Change start… and a pool ticket's start hold guidance, which no prompt replaces.
+          // Change start… holds guidance, which no prompt replaces.
           if (drafts.get()?.target.kind === 'start') pickChoice(item, change);
           else {
             choose(item, change);
@@ -879,7 +875,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     const base = baseOf(item, row, lists);
     const value = choicesOf(item).model;
-    const readPending = poolOf(item) === null && readFor(item) === null && (slice.get().read?.item !== item || slice.get().read?.error == null);
+    const readPending = readFor(item) === null && (slice.get().read?.item !== item || slice.get().read?.error == null);
     const unseeded = (changing(item) && !seeded.has(item) && (slice.get().read?.item !== item || slice.get().read?.error == null)) || readPending;
     const listing = lists === null && listError(item, row) === null;
     const reading = unseeded ? 'Reading how it starts…' : listing ? (machine === null ? 'Reading harnesses…' : `Reading ${machine}…`) : undefined;
@@ -914,7 +910,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const item = shown.target.item;
     return (
       <>
-        {shown.target.kind === 'start' ? <EnvironmentChip item={item} row={row} frozen={frozen} /> : null}
+        {shown.target.kind === 'start' && poolOf(item) === null ? <EnvironmentChip item={item} row={row} frozen={frozen} /> : null}
         {adhoc(row) ? null : <PlaybookChip item={item} row={row} frozen={frozen} />}
       </>
     );
@@ -1074,6 +1070,8 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
       const row = rowOf(item);
 
+      // A pool ticket has no reply to go back to, so its draft stays while its row does and says why it cannot start.
+      if (poolOf(item) !== null) return row === null ? undefined : 'start';
       if (row !== null && started.has(item) && !offersStart(row)) started.delete(item);
 
       return row === null ? undefined : offersStart(row) && !started.has(item) ? 'start' : null;
@@ -1116,7 +1114,8 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
       if (shown !== null) {
         // A change of the row can move the start to another place by itself, which fills the box for it, or holds edits until Replace.
-        if (!listsOnly) ask();
+        // A pool ticket opened before its triage ended reads its prompt once its row offers Start.
+        if (!listsOnly || (poolOf(shown.item) !== null && readNow(shown.item)?.error != null && offersStart(rowOf(shown.item)))) ask();
         askLists();
         sync(shown.item);
       }

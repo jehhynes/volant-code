@@ -3,7 +3,7 @@ import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
 import { FRAME_HOLES_MAX } from '@volant/shared/routes/embedding';
 import type { FrameHole, FrameLayers, FrameReport, FrameStep, PageMessage } from '@volant/shared/routes/embedding';
 import { frameUrl } from './linkTab.js';
-import type { FrameLink, LinkSet } from './linkTab.js';
+import type { FrameLink, LinkOwner, LinkSet } from './linkTab.js';
 import type { LinksSlice } from './linksSlice.js';
 import { lightScheme } from '../shell/scheme.js';
 
@@ -125,7 +125,7 @@ export class IframeBrowser {
   /** Whether the extension's host shows this page, the only place a link tab shows its website. */
   get hosted(): boolean { return this.#hosted; }
   /** The work item the host is told the tabs are of; null for a pool ticket's, which the host takes as tabs of no work item. */
-  #hostItem(): number | null { const item = this.deps.tabs.item(); return item !== null && item > 0 ? item : null; }
+  #hostItem(): number | null { const item = this.deps.tabs.item(); return typeof item === 'number' ? item : null; }
   get tabs(): readonly FrameLink[] { return this.deps.tabs.tabs(); }
   get selected(): string { return this.deps.tabs.selected(); }
   follow(row: PageRow | null, review = false): void {
@@ -210,7 +210,7 @@ export class IframeBrowser {
     this.deps.tabs.reloadNeeded();
   }
   /** Opens a link in its tab, adding one named `name` (`frameLink`) for a link the work item has none for; false without the extension. */
-  open(url: string, item: number | null = this.deps.tabs.item(), name = ''): boolean {
+  open(url: string, item: LinkOwner | null = this.deps.tabs.item(), name = ''): boolean {
     if (!this.available || !frameUrl(url)) return false;
     this.deps.tabs.open(url, item, name);
     this.#sync();

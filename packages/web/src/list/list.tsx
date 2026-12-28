@@ -26,8 +26,8 @@ export interface ListActions {
   open(row: string, workItemId: number): void;
   /** A row's waiting questions: opens its work item at its oldest open card. */
   questions(row: string, workItemId: number): void;
-  /** A pool ticket's row: shows its ticket; false where the page shows none, so the row opens its menu. */
-  poolRow(row: string): boolean;
+  /** A pool ticket's row: shows its start draft, with its ticket. */
+  poolRow(row: string): void;
   /** A row's menu opened: the list's keyboard place moves to its row, as F8 starts from it. */
   menu(row: string): void;
   /** A pill with a link: opens it, `external` in a browser tab outside the page. */
@@ -212,18 +212,17 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
     index > 0 ? <span class="row-detail-separator" aria-hidden="true">·</span> : null,
     <span class={`row-detail${detail.tone === null ? '' : ` ${detail.tone}`}`}>{detail.text}</span>,
   ]);
-  // A pool ticket has no conversation to open, so its click shows its ticket in the Browser pane, or without one opens its menu under it (listFeature.ts).
+  // A pool ticket has no work item to open, so its click shows its start draft (listFeature.ts).
   const workItemId = row.workItemId;
   const click: Record<string, string> =
     workItemId === null
-      ? { 'data-action': 'pool-menu', 'data-row': key, ...(selected ? { 'aria-current': 'true' } : {}) }
+      ? { 'data-action': 'open-pool', 'data-row': key, ...(selected ? { 'aria-current': 'true' } : {}) }
       : { 'data-action': 'select', 'data-work-item': String(workItemId), 'aria-current': String(selected) };
 
   const attrs: Record<string, string> = index === undefined ? {} : { 'data-window-row': key, 'aria-posinset': String(index + 1), 'aria-setsize': String(total) };
   const plain = (event: KeyboardEvent): boolean => !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
 
-  // The row and its menu, which a right click, the Menu key or Shift+F10 opens, and a pool ticket's click where it shows no ticket. Any click in the
-  // row, a pill's too, closes it.
+  // The row and its menu, which a right click, the Menu key or Shift+F10 opens. Any click in the row, a pill's too, closes it.
   return (
     <Menu
       as="li"
@@ -254,7 +253,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
             }}
             onClick={(event) => {
               if (workItemId !== null) actions.open(key, workItemId);
-              else if (!actions.poolRow(key) && !open) openMenu(event);
+              else actions.poolRow(key);
             }}
             onContextMenu={(event) => {
               event.preventDefault();

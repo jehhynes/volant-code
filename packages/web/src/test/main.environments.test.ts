@@ -305,10 +305,7 @@ describe('a page that reaches two environments', () => {
         box.dispatchEvent(new Event('input', { bubbles: true }));
       });
       await rendered();
-      expect(await menu()).toEqual([
-        ['start', 'Start in laptop'],
-        ['start-options', 'Start with options…'],
-      ]);
+      expect(await menu()).toEqual([['start', 'Start in laptop']]);
       // The composer's start draft starts it there too, its button's tooltip naming where, its Playbook chip and box
       // as for a start here.
       expect([root.querySelector('#composer .send')?.getAttribute('aria-label'), root.querySelector<HTMLElement>('#composer .send')?.dataset['tip'], root.querySelector('#composer .start-playbook-plain')?.textContent, box.placeholder, root.querySelector('#note .start-strip')]).toEqual(['Start', 'Start in laptop (Enter)', 'dev:build', 'The prompt the session runs', null]);
@@ -565,7 +562,7 @@ describe('a page that reaches two environments', () => {
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');
       expect(root.querySelector<HTMLButtonElement>('.row-main')!.dataset['tip']).toBe('Start');
-      expect((await menu()).map(([id]) => id)).toEqual(['start', 'start-options']);
+      expect((await menu()).map(([id]) => id)).toEqual(['start']);
       expect(root.querySelector('#composer .send')?.getAttribute('aria-label')).toBe('Start');
       page.close();
     });
@@ -1063,6 +1060,8 @@ describe('a page that reaches two environments', () => {
     answer = (url) =>
       url === '/v1/conversation/harnesses' ? Promise.resolve(harnesses('claude', 'Claude'))
       : url === `${LAPTOP}/v1/conversation/harnesses` ? Promise.resolve(harnesses('codex', 'Codex'))
+      // This computer's own ticket 9 is another one.
+      : url.endsWith('/pool-start-draft') ? Promise.resolve({ status: 200, body: { playbook: 'dev:fix', playbooks: [{ name: 'dev:fix', runAs: { harness: 'codex' } }], own: null, prompt: url.startsWith(LAPTOP) ? "Fix the laptop's ticket." : 'Fix another ticket.', files: true } })
       : url.endsWith('/pool-action') ? Promise.resolve({ status: 200, body: { done: true } })
       : undefined;
     act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('progress', [listRow(1, { title: 'Desktop work', order: [5] })])], header: header('acme'), scope: null }));
@@ -1070,8 +1069,9 @@ describe('a page that reaches two environments', () => {
     await rendered();
     await click('#list .row[data-row="item:1"]');
     await shows(own, 'Desktop work');
-    await click('#list [data-action="pool-menu"]');
-    await click('#list .row-menu [data-action="start-options"]');
+    await click('#list [data-action="open-pool"]');
+    // The laptop fills the box, as it lists the ticket.
+    await vi.waitFor(() => expect(root.querySelector<HTMLTextAreaElement>('#composer textarea')?.value).toBe("Fix the laptop's ticket."));
     // The model chip lists laptop's harness, which picks the ticket.
     await click('#composer [data-action="model-picker"]');
     await vi.waitFor(() => expect(root.querySelector('.mp-body')?.textContent).toContain('Codex'));
@@ -1079,9 +1079,9 @@ describe('a page that reaches two environments', () => {
     act(() => void root.querySelector<HTMLElement>('#composer [data-action="model-picker"]')!.click());
     await rendered();
     await click('#composer .send');
-    await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/pool-action')).map((one) => [one.url, one.body['ticketId'], one.body['id']])).toEqual([[`${LAPTOP}/v1/conversation/pool-action`, 9, 'start']]));
+    await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/pool-action')).map((one) => [one.url, one.body['ticketId'], one.body['id'], one.body['prompt']])).toEqual([[`${LAPTOP}/v1/conversation/pool-action`, 9, 'start', "Fix the laptop's ticket."]]));
     // Picked, its draft's place goes, and this computer's work item shows again.
-    await vi.waitFor(() => expect(root.querySelector('.new-session-head')).toBeNull());
+    await vi.waitFor(() => expect(root.querySelector('.pool-head')).toBeNull());
     page.close();
   });
 

@@ -117,47 +117,45 @@ interface Chosen {
 }
 
 /**
- * Adds the `newSessionCover` slice: the draft shown in the conversation's place, the New session (`new`) or, from Start with options…, a pool
- * ticket's start by its row's key; null for none.
+ * Adds the `newSessionCover` slice: the draft shown in the conversation's place, the New session (`new`) or a pool ticket's start, by its row's
+ * key; null for none. `agent`: on a narrow page, whether the pool ticket's Agent tab shows its draft, not its website.
  */
 export function newSessionCover(store: Store) {
-  const slice = store.own<'newSessionCover', 'new' | { readonly pool: string } | null>('newSessionCover', null);
-  const pool = (): string | null => ((shown) => (shown !== null && shown !== 'new' ? shown.pool : null))(slice.get());
-  /** Drops the shown pool ticket's draft, so no changed draft waits out of view behind its row's Start. */
-  const dropPool = (): void => {
-    if (pool() !== null) keepKindDraft({ item: poolOwner(pool()!), kind: 'pool-start' }, null);
-  };
+  const slice = store.own<'newSessionCover', 'new' | { readonly pool: string; readonly agent: boolean } | null>('newSessionCover', null);
+  const ticket = () => ((shown) => (shown !== null && shown !== 'new' ? shown : null))(slice.get());
+  const pool = (): string | null => ticket()?.pool ?? null;
 
   return {
     /** Whether the New session draft shows. */
     isNew: (): boolean => slice.get() === 'new',
     /** The key of the pool row whose start draft shows; null with none. */
     pool,
+    /** Whether a narrow page shows the pool ticket's draft, not its website. */
+    agent: (): boolean => ticket()?.agent === true,
     /** Whether a draft shows in the conversation's place. */
     shown: (): boolean => slice.get() !== null,
     /** The owner the shown draft is kept by; null with none. */
     owner: (): string | null => (slice.get() === 'new' ? NEW_WORK_OWNER : pool() !== null ? poolOwner(pool()!) : null),
     /** The shown draft's kind; null with none. */
-    kind: (): 'new-work-item' | 'pool-start' | null => (slice.get() === 'new' ? 'new-work-item' : pool() !== null ? 'pool-start' : null),
+    kind: (): 'new-work-item' | 'start' | null => (slice.get() === 'new' ? 'new-work-item' : pool() !== null ? 'start' : null),
     subscribe: slice.subscribe,
     /** Shows the New session draft. */
     showNew: (): void => {
-      if (slice.get() === 'new') return;
-      dropPool();
-      slice.set('new');
+      if (slice.get() !== 'new') slice.set('new');
     },
-    /** Shows a pool ticket's start draft, by its row's key: a new one, since one kept from a page reloaded while it showed is stale. */
+    /** Shows a pool ticket's start draft, by its row's key: the one kept for it, else a new one. */
     showPool: (row: string): void => {
-      if (pool() === row) return;
-      dropPool();
-      keepKindDraft({ item: poolOwner(row), kind: 'pool-start' }, null);
-      slice.set({ pool: row });
+      if (pool() !== row) slice.set({ pool: row, agent: false });
     },
-    /** The draft no longer shows, and goes. */
+    /** Shows the pool ticket's Agent tab on a narrow page, or with false its website. */
+    showAgent: (agent = true): void => {
+      const shown = ticket();
+
+      if (shown !== null && shown.agent !== agent) slice.set({ ...shown, agent });
+    },
+    /** The draft no longer shows; a pool ticket's stays kept. */
     end: (): void => {
-      if (slice.get() === null) return;
-      dropPool();
-      slice.set(null);
+      if (slice.get() !== null) slice.set(null);
     },
   };
 }

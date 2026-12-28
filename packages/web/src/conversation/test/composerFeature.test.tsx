@@ -154,7 +154,7 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
       layout,
       tabs: { homeShown: reads.homeShown ?? (() => true), homeChosen: reads.homeChosen ?? reads.homeShown ?? (() => true), showHome: reads.showHome ?? (() => {}) },
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
-      parts: () => ({ links: { pool: { row: () => null } } }),
+      parts: () => ({ links: { pool: { hides: () => false } } }),
       place: () => place ?? null,
     },
   );
