@@ -168,7 +168,7 @@ function pathWords(path: string): string {
     .map((part, index) => {
       const item = /^(\w+)\[(\d+)\]$/.exec(part);
 
-      if (item !== null) return `${item[1] === 'repos' ? 'Repository' : capital(item[1]!)} ${Number(item[2]) + 1}`;
+      if (item !== null) return item[1] === 'repos' ? t('settings.repos.numbered.label', { number: Number(item[2]) + 1 }) : `${capital(item[1]!)} ${Number(item[2]) + 1}`;
 
       // A key such as setupPrompt reads as Setup prompt; a name, as a source's or a label, stays as written.
       return (index === 1 && named) || !/^[a-z][a-zA-Z]*$/.test(part) ? part : capital(part === 'repos' ? 'repositories' : part.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`));

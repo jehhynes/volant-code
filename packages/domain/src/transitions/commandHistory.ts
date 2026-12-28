@@ -3,6 +3,7 @@ import { modelName } from '@volant/shared/models';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import type { HistoryLine } from './historyLine.js';
 import { aboutTokens } from '../conversation/handoff.js';
+import { english } from '@volant/shared/language/texts';
 
 // The facts the operator's commands that the flow still handles record, and their History entries, kept apart from the flow so History's
 // formatters import no settings or flow code.
@@ -39,9 +40,9 @@ export function choiceWords(choice: ModelPreference | null | undefined): string 
     return '';
   }
 
-  const model = choice.model === undefined ? null : 'follow' in choice.model ? `the newest ${choice.model.follow}` : modelName(choice.model.id);
+  const model = choice.model === undefined ? null : 'follow' in choice.model ? english.t('history.newestModel.label', { family: choice.model.follow }) : modelName(choice.model.id);
   const levels = [model, choice.effort ?? null, choice.speed ?? null].filter((one) => one !== null).join(' · ');
-  const words = [choice.harness === undefined ? null : `in ${choice.harness}`, levels === '' ? null : `with ${levels}`, choice.permission === undefined ? null : `using ${choice.permission.mode} permissions`].filter((one) => one !== null).join(' ');
+  const words = [choice.harness === undefined ? null : english.t('history.choiceHarness.event', { harness: choice.harness }), levels === '' ? null : english.t('history.choiceModel.event', { model: levels }), choice.permission === undefined ? null : english.t('history.choicePermissions.event', { mode: choice.permission.mode })].filter((one) => one !== null).join(' ');
 
   return words === '' ? '' : `, ${words}`;
 }
@@ -52,46 +53,46 @@ export function commandLine(fact: CommandFact): HistoryLine {
 
   switch (fact.type) {
     case 'started': {
-      const text = `You started it${fact.playbook === null ? '' : ` as ${fact.playbook}`}${choiceWords(fact.choice)}`;
+      const text = `${fact.playbook === null ? english.t('history.youStarted.event') : english.t('history.youStartedAs.event', { playbook: fact.playbook })}${choiceWords(fact.choice)}`;
       const joint = fact.choice == null ? ' ' : ', ';
 
       return fact.guidance !== null
-        ? { ...you, icon: 'play', text: `${text}${joint}with guidance`, detail: fact.guidance }
+        ? { ...you, icon: 'play', text: `${text}${joint}${english.t('history.withGuidance.event')}`, detail: fact.guidance }
         : fact.prompt !== null
-          ? { ...you, icon: 'play', text: `${text}${joint}with this prompt`, detail: fact.prompt }
+          ? { ...you, icon: 'play', text: `${text}${joint}${english.t('history.withPrompt.event')}`, detail: fact.prompt }
           : { ...you, icon: 'play', text };
     }
     case 'start-changed': {
       const parts = [
-        fact.playbook == null ? null : `as ${fact.playbook}`,
-        fact.choice === undefined ? null : fact.choice === null ? "with the playbook's model" : choiceWords(fact.choice).slice(2),
-        fact.mode === undefined ? null : fact.mode === null ? "in its harness's mode" : `in ${fact.mode} mode`,
-        fact.guidance === undefined ? null : fact.guidance === null ? 'without guidance' : 'with guidance',
+        fact.playbook == null ? null : english.t('history.changedPlaybook.event', { playbook: fact.playbook }),
+        fact.choice === undefined ? null : fact.choice === null ? english.t('history.changedToPlaybookModel.event') : choiceWords(fact.choice).slice(2),
+        fact.mode === undefined ? null : fact.mode === null ? english.t('history.changedToHarnessMode.event') : english.t('history.changedMode.event', { mode: fact.mode }),
+        fact.guidance === undefined ? null : fact.guidance === null ? english.t('history.withoutGuidance.event') : english.t('history.withGuidance.event'),
       ].filter((one) => one !== null);
 
-      return { ...you, icon: 'edit', text: `You changed how it starts: ${parts.join(', ')}`, ...(fact.guidance == null ? {} : { detail: fact.guidance }) };
+      return { ...you, icon: 'edit', text: english.t('history.youChangedStart.event', { changes: parts.join(', ') }), ...(fact.guidance == null ? {} : { detail: fact.guidance }) };
     }
     case 'retried':
-      return { ...you, icon: 'refresh', text: 'You retried it' };
+      return { ...you, icon: 'refresh', text: english.t('history.youRetried.event') };
     case 'marked-done':
-      return { ...you, icon: 'pass', text: 'You marked it done' };
+      return { ...you, icon: 'pass', text: english.t('history.youMarkedDone.event') };
     case 'reopened':
-      return { ...you, icon: 'issue-reopened', text: 'You reopened it' };
+      return { ...you, icon: 'issue-reopened', text: english.t('history.youReopened.event') };
     case 'stop-asked':
-      return { ...you, icon: 'debug-stop', text: 'You asked to stop the session' };
+      return { ...you, icon: 'debug-stop', text: english.t('history.youAskedToStop.event') };
     case 'deleted':
-      return { ...you, icon: 'trash', text: 'You deleted a work item' };
+      return { ...you, icon: 'trash', text: english.t('history.youDeleted.event') };
     case 'adhoc-created':
-      return { ...you, icon: 'add', text: 'You created a new session' };
+      return { ...you, icon: 'add', text: english.t('history.youCreatedSession.event') };
     case 'schedule-run':
-      return { ...you, icon: 'play', text: 'You ran the schedule now' };
+      return { ...you, icon: 'play', text: english.t('history.youRanSchedule.event') };
     case 'item-session-asked':
-      return { ...you, icon: 'add', text: 'You asked for a new session in this work item' };
+      return { ...you, icon: 'add', text: english.t('history.youAskedForSession.event') };
     case 'item-session-stopping':
-      return { ...you, icon: 'debug-stop', text: 'You asked for a new session in this work item, stopping the sessions in a turn first' };
+      return { ...you, icon: 'debug-stop', text: english.t('history.youAskedForSessionStopping.event') };
     case 'session-picked':
-      return { ...you, icon: 'history', text: `You replied in session ${fact.session}; it is now the work item's session in place of ${fact.previous}` };
+      return { ...you, icon: 'history', text: english.t('history.youPickedSession.event', { session: fact.session, previous: fact.previous }) };
     case 'continued':
-      return { ...you, icon: 'arrow-swap', text: `You continued it on ${fact.harness} (${modelName(fact.model)}), carrying ${fact.messages} ${fact.messages === 1 ? 'message' : 'messages'} (about ${aboutTokens(fact.tokens)} tokens)` };
+      return { ...you, icon: 'arrow-swap', text: english.t('history.youContinuedOn.event', { harness: fact.harness, model: modelName(fact.model), count: fact.messages, tokens: aboutTokens(fact.tokens) }) };
   }
 }

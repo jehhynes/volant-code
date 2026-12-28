@@ -1,6 +1,7 @@
 // The converted folders' text is in packages/shared/src/language (docs/architecture.md § UI text), so text written in their code fails here:
 // JSX text; a text attribute, prop or property (`TEXT_NAMES`); showToast's first argument; and any other string that starts with a capitalized
-// word and a space. Another string of one word is not found here: the log viewer's pseudo-language test finds one that shows.
+// word, but for one that code compares. A string that starts in lower case is not found outside a text name: the pseudo-language tests find one
+// that shows.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -43,6 +44,14 @@ function logged(node) {
   return ts.isCallExpression(parent) && ts.isPropertyAccessExpression(parent.expression) && ts.isIdentifier(parent.expression.expression) && parent.expression.expression.text === 'console';
 }
 
+/** Whether `node` is a code's name: compared with a value, such as a key's `'Escape'`, or the name of a handlers context. */
+function coded(node) {
+  const { parent } = node;
+
+  if (ts.isCallExpression(parent)) return ts.isIdentifier(parent.expression) && parent.expression.text === 'handlersContext';
+  return ts.isCaseClause(parent) || (ts.isBinaryExpression(parent) && [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken].includes(parent.operatorToken.kind));
+}
+
 /** Whether `node` looks a text up while its file loads, before the page's language is set (language/pageTexts.ts), so it would stay English. */
 function loadedEarly(node) {
   if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression) || node.expression.text !== 't') return false;
@@ -61,7 +70,7 @@ export function codeTexts(path, text) {
   const visit = (node) => {
     const own = words(node);
 
-    if (ts.isJsxText(node) ? hasWord(node.text) : own !== null && ((hasWord(own) && !isKey(own) && named(node)) || (/^\p{Lu}[\p{L}'’]* /u.test(own) && !logged(node)))) lines.add(line(node.end));
+    if (ts.isJsxText(node) ? hasWord(node.text) : own !== null && ((hasWord(own) && !isKey(own) && named(node)) || (/^\p{Lu}(?:[\p{L}'’]* |[\p{L}'’]+(?:[:.…]|$))/u.test(own) && !logged(node) && !coded(node)))) lines.add(line(node.end));
     if (loadedEarly(node)) lines.add(line(node.end));
     node.forEachChild(visit);
   };

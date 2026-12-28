@@ -5,6 +5,7 @@ import type { HistoryLine } from './historyLine.js';
 import type { Approval, ApprovalState, Session, SessionKind, WorkItem } from '../model.js';
 import type { Playbook, TaskPlaybook } from '../settings/playbook.js';
 import type { ConversationMessage } from '../conversation/conversation.js';
+import { english } from '@volant/shared/language/texts';
 
 /**
  * A work item's approval: what Approve does, and how a resumed run, a stop, Mark done and Reopen treat it.
@@ -30,7 +31,7 @@ export type ApprovalFact = { type: 'approved' } | { type: 'prompt-unsent'; deliv
 export function approvalLine(fact: ApprovalFact): HistoryLine {
   switch (fact.type) {
     case 'approved':
-      return { category: 'you', icon: 'check', text: 'You approved it', tone: 'accent' };
+      return { category: 'you', icon: 'check', text: english.t('history.youApproved.event'), tone: 'accent' };
     case 'prompt-unsent':
       return { category: 'session', icon: 'warning', text: promptUnsentText(fact.delivery, fact.error), tone: 'warning' };
   }

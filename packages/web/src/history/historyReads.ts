@@ -37,7 +37,7 @@ export function historyReads(history: Pick<HistorySlice, 'ticket' | 'show' | 'an
 
     history.answered(
       asked.showing,
-      'value' in answer ? answer.value : { error: String(answer.failed.body['error'] ?? t('common.serverStatus.error', { status: answer.failed.status })) },
+      'value' in answer ? answer.value : { error: String(answer.failed.body['error'] ?? t('common.serverStatus.error', { status: String(answer.failed.status) })) },
     );
   };
   const stop = (): void => {

@@ -32,5 +32,15 @@
   "common.serverStatus.error": "The server did not answer (status {{status}}).",
   "common.today.label": "Today",
   "common.tryAgain.label": "Try again",
+  "common.workItem.blocked.status": "Blocked",
+  "common.workItem.done.status": "Done",
+  "common.workItem.failed.status": "Failed",
+  "common.workItem.finishedTurn.status": "Finished its turn",
+  "common.workItem.inReview.status": "In review",
+  "common.workItem.notStarted.status": "Not started",
+  "common.workItem.preparingWorktree.status": "Preparing worktree",
+  "common.workItem.queued.status": "Queued",
+  "common.workItem.running.status": "Running",
+  "common.workItem.triaging.status": "Triaging",
   "common.yesterday.label": "Yesterday"
 }

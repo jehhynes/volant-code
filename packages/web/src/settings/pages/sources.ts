@@ -83,7 +83,7 @@ export const SOURCES: SettingsPage = {
     const sources = state.sourceNames;
     // Only the managing environment's sources turn on and off.
     const joined = state.project !== null && managerOf(state, state.project).other;
-    const entries: NavEntry[] = sources.map((name) => item(state, `source:${name}`, sourceTitle(state, name), joined || state.config.enabled[name] === true ? undefined : 'Off'));
+    const entries: NavEntry[] = sources.map((name) => item(state, `source:${name}`, sourceTitle(state, name), joined || state.config.enabled[name] === true ? undefined : t('common.off.label')));
 
     // A kind's shortcut names its source after the kind, so it is offered only while no project has a source of that name.
     const taken = isObject(state.value?.['sources']) ? Object.keys(state.value['sources']) : [];

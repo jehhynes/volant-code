@@ -34,13 +34,13 @@ Follow the [CI results rule](../.agents/skills/volant-ship/SKILL.md#ci-results) 
 
 - **Skill copies ([tools/skills.mjs](../tools/skills.mjs)):** The hook compares staged Volant skill files, including Markdown-only changes. Local verification and CI compare the checked-out files. [Regenerate copies](../AGENTS.md#editing-skills) after changing a source.
 - **Website pages ([tools/site-content.mjs](../tools/site-content.mjs)):** Fails when a page in `docs/guide` is not listed once in its contents page, or a relative link or picture in `docs/guide` or `docs/site` names no file. Both read the checked-out files, so the hook can pass on a fix that is not staged; verification of the clean branch and CI vouch for the commit.
-- **UI text ([tools/texts.mjs](../tools/texts.mjs)):** Fails on a text whose key ends in no kind or that no code uses, a contraction, a label that ends with a period, is not in sentence case or is over 40 characters, and a `messages.ts` that is out of date.
+- **UI text ([tools/texts.mjs](../tools/texts.mjs)):** Fails on a text whose key ends in no kind or that no code uses, a contraction, a label that ends with a period, is not in sentence case or is over 40 characters, a `messages.ts` that is out of date, and a text written in code as a harness's or GitHub's field label, help, hint or option, or as a History entry's `text`.
 - **Boundaries ([tools/boundaries.mjs](../tools/boundaries.mjs)):** Enforces workspace layer edges, composition roots, and no implementation names in shared production code ([architecture.md § Boundaries](architecture.md#boundaries)).
 - **Blocked names ([tools/blocked-names.mjs](../tools/blocked-names.mjs)):** Fails if tracked/staged files contain any name in [tools/blocked-names.txt](../tools/blocked-names.txt).
 - **Git config guard ([tools/git-guard.mjs](../tools/git-guard.mjs)):** Runs checks without caller `GIT_*` variables and fails if a test mutates shared git config (or HEAD/index during pre-commit).
 - **Slice ownership (`packages/web`):** Web typecheck verifies slice ownership rules ([check-slice-ownership.mjs](../packages/web/scripts/check-slice-ownership.mjs)).
 - **Tooltips (`packages/web`):** Web typecheck fails on a `title` attribute on an element, which the page's tooltip replaces with `data-tip`; an iframe's and an option's title stay ([check-tips.mjs](../packages/web/scripts/check-tips.mjs)).
-- **UI text in code (`packages/web`):** Web typecheck fails on UI text written in the code of a folder whose text is in the language files ([check-texts.mjs](../packages/web/scripts/check-texts.mjs)).
+- **UI text in code (`packages/web`):** Web typecheck fails on UI text written in the code of a folder whose text is in the language files ([check-texts.mjs](../packages/web/scripts/check-texts.mjs)). It finds JSX text, text attributes and properties, and strings that start with a capitalized word. The pseudo-language tests find other text that shows.
 
 ## Writing tests
 

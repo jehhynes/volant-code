@@ -14,7 +14,7 @@ const FOLDER = 'packages/shared/src/language';
 const GENERATED = `${FOLDER}/messages.ts`;
 
 /** What a text is, the last part of its key (AGENTS.md § UI text keys). */
-export const KINDS = ['label', 'menuHead', 'help', 'tip', 'placeholder', 'status', 'empty', 'note', 'question', 'error'];
+export const KINDS = ['label', 'menuHead', 'help', 'tip', 'placeholder', 'status', 'empty', 'note', 'question', 'error', 'event'];
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 const PLACEHOLDER = /\{\{(\w+)\}\}/g;
 export const LABEL_CHARS = 40;
@@ -124,6 +124,28 @@ function usesByKey(texts, files) {
 /** The files outside the page that declare settings fields the server sends as finished text: their texts come from `english.t(...)`. Volant Code's own section fields hold keys, which their type checks. */
 const FIELD_FILES = ['packages/domain/src/harnesses/harness.ts', 'packages/claude/src/settings.ts', 'packages/codex/src/settings.ts', 'packages/antigravity/src/settings.ts', 'packages/github/src/config.ts'];
 
+/** The files that word History's entries: their texts come from `english.t(...)`. */
+const HISTORY_FILES = [...['approval', 'assignmentHistory', 'commandHistory', 'facts', 'operatorActions', 'serverHistory', 'sessionHistory', 'triage'].map((name) => `packages/domain/src/transitions/${name}.ts`), 'packages/domain/src/reports/reports.ts', 'packages/server/src/read-model/history.ts'];
+
+/** Whether `node` is a text written in code, or a choice (`a ? 'b' : c`) with one. */
+function isLiteral(node) {
+  if (ts.isConditionalExpression(node)) return isLiteral(node.whenTrue) || isLiteral(node.whenFalse);
+  return (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) && /\p{L}{2}/u.test(ts.isTemplateExpression(node) ? [node.head, ...node.templateSpans.map((span) => span.literal)].map((part) => part.text).join(' ') : node.text);
+}
+
+/** Each entry's `text` written in the code of a History file. */
+function historyLiterals(file) {
+  const text = file.lines.join('\n');
+  const found = [];
+  const visit = (node) => {
+    if (ts.isPropertyAssignment(node) && node.name.text === 'text' && isLiteral(node.initializer)) found.push(`${file.path}:${text.slice(0, node.end).split('\n').length} writes a History entry's text in code: put it in ${FOLDER}/en and give it with english.t(<key>)`);
+    node.forEachChild(visit);
+  };
+
+  visit(parse(file.path, text));
+  return found;
+}
+
 /** Each text written in the code of a declared field in `file`: an object with a `key` and a `type`. */
 function fieldLiterals(file) {
   const text = file.lines.join('\n');
@@ -133,10 +155,15 @@ function fieldLiterals(file) {
       const given = new Map(node.properties.filter(ts.isPropertyAssignment).map((one) => [one.name.text, one.initializer]));
 
       if (given.has('key') && given.has('type')) {
-        for (const name of ['label', 'help', 'hint']) {
+        const options = given.get('optionLabels');
+
+        if (options !== undefined && ts.isObjectLiteralExpression(options)) {
+          for (const one of options.properties.filter(ts.isPropertyAssignment)) given.set(`option ${one.name.text}`, one.initializer);
+        }
+        for (const name of [...given.keys()].filter((one) => ['label', 'help', 'hint'].includes(one) || one.startsWith('option '))) {
           const value = given.get(name);
 
-          if (value !== undefined && (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value) || ts.isTemplateExpression(value))) found.push(`${file.path}:${text.slice(0, value.end).split('\n').length} writes a field's ${name} in code: put it in ${FOLDER}/en and give it with english.t(<key>)`);
+          if (value !== undefined && isLiteral(value)) found.push(`${file.path}:${text.slice(0, value.end).split('\n').length} writes a field's ${name} in code: put it in ${FOLDER}/en and give it with english.t(<key>)`);
         }
       }
     }
@@ -186,6 +213,7 @@ export function textProblems(root) {
   const files = sources(root);
 
   for (const file of files) if (FIELD_FILES.includes(file.path)) problems.push(...fieldLiterals(file));
+  for (const file of files) if (HISTORY_FILES.includes(file.path)) problems.push(...historyLiterals(file));
   for (const [key, uses] of usesByKey(texts, files)) if (uses.length === 0) problems.push(`${key} is used nowhere in the code: remove it, or write it whole in single quotes where it is used`);
 
   const generated = join(root, GENERATED);

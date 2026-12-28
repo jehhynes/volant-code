@@ -17,9 +17,11 @@ describe('check-texts', () => {
       "<MenuRow label={t(key)} note='Retry' />;",
       "<p>{why ?? 'unknown'}</p>;",
       "throw new Error('The log is gone.');",
+      "item(state, one.name, one.on ? undefined : 'Off');",
+      'const declares = [`Settings: ${fields}`];',
     ].join('\n');
 
-    expect(codeTexts('a.tsx', text)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(codeTexts('a.tsx', text)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
   });
 
   it('refuses a text looked up while the file loads', () => {
@@ -32,12 +34,13 @@ describe('check-texts', () => {
     const text = [
       "const view = () => <p class=\"server-log\" data-tip={t('log.wrap.label')}>{t('log.wrap.label')}</p>;",
       "<p>{' · '}{count}</p>;",
-      "if (level === 'error') load('Server');",
+      "if (level === 'error') load('server');",
       '<div class={`chip level-${level}`} />;',
       "const level = { label: 'log.levels.error.label' };",
       '// Some text in a comment',
       "console.warn('The read ended.');",
       "if (kind && kind === 'text') load();",
+      "if (event.key === 'Escape') close();",
     ].join('\n');
 
     expect(codeTexts('a.tsx', text)).toEqual([]);

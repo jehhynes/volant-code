@@ -149,7 +149,7 @@ describe('a session that waited on a prompt before it started', () => {
 });
 
 describe('a switch of the model a harness took', () => {
-  const names = { name: 'session 3', mode: '', continues: null };
+  const names = { name: 'session 3', mode: null, continues: null };
 
   it("writes only the fields switched as the session's choice, and words the History entry with the model the harness answered", () => {
     const switched = modelSwitched(session({ launchId: 'L1' }), { type: 'model-switched', sessionId: 's1', launchId: 'L1', to: { model: { requested: { follow: 'sonnet' }, id: 'sonnet' }, effort: null }, resolved: 'claude-sonnet-5-5' });

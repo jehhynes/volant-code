@@ -12,6 +12,7 @@ import type { ContractTerms, GatePlaybooks } from '../transitions/approval.js';
 import { registry } from '@volant/shared/registry';
 import type { Registry } from '@volant/shared/registry';
 import type { ReportArg, ReportCommand } from '@volant/shared/reports/reportArgs';
+import { english } from '@volant/shared/language/texts';
 
 /** A report's line in History. */
 export interface ReportLine {
@@ -49,10 +50,10 @@ export interface ReportFact {
 const EARLIER_REPORTS: ReadonlyMap<string, NonNullable<ReportTool['history']>> = new Map<string, NonNullable<ReportTool['history']>>([
   ['task', (detail, ticketId) => ({
     icon: 'tasklist',
-    text: detail['childTicketId'] === ticketId ? 'A session queued this follow-up' : `Queued a follow-up${detail['childTitle'] ? `: ${str(detail['childTitle'])}` : ''}`,
-    detail: detail['childRef'] && detail['childTicketId'] !== ticketId ? `Ad-hoc ${str(detail['childRef'])}` : null,
+    text: detail['childTicketId'] === ticketId ? english.t('history.followUpQueuedHere.event') : detail['childTitle'] ? english.t('history.followUpQueuedNamed.event', { title: str(detail['childTitle']) }) : english.t('history.followUpQueued.event'),
+    detail: detail['childRef'] && detail['childTicketId'] !== ticketId ? english.t('history.followUpRef.event', { ticket: str(detail['childRef']) }) : null,
   })],
-  ['question', (detail) => ({ icon: 'question', text: `Asked: ${str(detail['text'])}` })],
+  ['question', (detail) => ({ icon: 'question', text: english.t('history.asked.event', { question: str(detail['text']) }) })],
 ]);
 
 /** A report's History entry: its tool's line from the kept report, an earlier server's line, or `Reported <kind>` for a tool without one. */
@@ -60,7 +61,7 @@ export function reportLine(tool: ReportTool | undefined, report: Readonly<Record
   const line = (tool?.history ?? EARLIER_REPORTS.get(str(report['kind'])))?.(report, ticketId);
 
   if (line === undefined) {
-    return { category: 'report', icon: 'comment', text: `Reported ${str(report['kind'])}` };
+    return { category: 'report', icon: 'comment', text: english.t('history.reported.event', { kind: str(report['kind']) }) };
   }
 
   const { state, ...rest } = line;
@@ -245,7 +246,7 @@ const title = reportTool({
   // The session's name, which names its work item too while it is the work item's naming session and no name given in its harness outranks it.
   apply: ({ session }, input) => ({ changes: { sessionTitle: { sessionId: session.id, workItemId: session.workItemId, title: cutTitle(input.title.replace(/\s+/g, ' ').trim()) } } }),
   // The name as the session got it, cut as `apply` cuts it, though History keeps the report as sent.
-  history: (detail) => ({ icon: 'edit', text: `Named the session ${cutTitle(oneLine(str(detail['title'])))}` }),
+  history: (detail) => ({ icon: 'edit', text: english.t('history.reportedTitle.event', { title: cutTitle(oneLine(str(detail['title']))) }) }),
 });
 
 const worktree = reportTool({
@@ -262,7 +263,7 @@ const worktree = reportTool({
   reads: ['ticketId'],
   // A worktree belongs to the ticket, so a returned ticket keeps it. A report adds the path to the ticket's worktrees or moves it to the top.
   apply: ({ ticketId }, input, now) => ({ changes: { worktree: { ticketId, path: input.path, branch: input.branch ?? null, linkedBy: 'report', linkedAt: now } } }),
-  history: (detail) => ({ icon: 'repo', text: `Reported the worktree ${str(detail['path'])}${detail['again'] === true ? ' again' : ''}`, folder: str(detail['path']), says: ['*'] }),
+  history: (detail) => ({ icon: 'repo', text: detail['again'] === true ? english.t('history.reportedWorktreeAgain.event', { path: str(detail['path']) }) : english.t('history.reportedWorktree.event', { path: str(detail['path']) }), folder: str(detail['path']), says: ['*'] }),
 });
 
 const done = reportTool({
@@ -295,10 +296,10 @@ const done = reportTool({
   },
   history: (detail) =>
     detail['assigned'] === true
-      ? { icon: 'warning', text: 'Reported done, but the ticket is still assigned to you', tone: 'warning', says: ['outcome'] }
+      ? { icon: 'warning', text: english.t('history.reportedDoneAssigned.event'), tone: 'warning', says: ['outcome'] }
       : detail['assigned'] === 'unchecked'
-      ? { icon: 'warning', text: "Reported done; the ticket's assignment could not be checked yet", tone: 'warning', says: ['outcome'] }
-      : { icon: 'pass-filled', text: 'Reported done', tone: 'success', says: ['outcome'] },
+      ? { icon: 'warning', text: english.t('history.reportedDoneUnchecked.event'), tone: 'warning', says: ['outcome'] }
+      : { icon: 'pass-filled', text: english.t('history.reportedDone.event'), tone: 'success', says: ['outcome'] },
 });
 
 /** The review report's contract lines, with what Approve does with the prompt. */
@@ -352,8 +353,8 @@ const review = reportTool({
   },
   history: (detail) => ({
     icon: 'verified',
-    text: `Ready for review${detail['summary'] ? `: ${oneLine(str(detail['summary']))}` : ''}`,
-    links: detail['report'] ? [{ label: 'Draft', target: str(detail['report']) }] : [],
+    text: detail['summary'] ? english.t('history.reportedReviewSummary.event', { summary: oneLine(str(detail['summary'])) }) : english.t('history.reportedReview.event'),
+    links: detail['report'] ? [{ label: english.t('history.draft.label'), target: str(detail['report']) }] : [],
     tone: 'accent',
     // The work item fields a review report logged before approvals were records.
     says: ['approvalSummary', 'approvalPrompt', 'approvalReport'],
@@ -381,7 +382,7 @@ const link = reportTool({
       linkOwner: { ticketId, target: input.target, workItemId: input.own ? session.workItemId : null },
     },
   }),
-  history: (detail) => ({ icon: 'link', text: `Linked ${str(detail['label'])}`, links: [{ label: str(detail['label']), target: str(detail['target']) }], says: ['*'] }),
+  history: (detail) => ({ icon: 'link', text: english.t('history.reportedLink.event', { link: str(detail['label']) }), links: [{ label: str(detail['label']), target: str(detail['target']) }], says: ['*'] }),
 });
 
 const playbook = reportTool({
@@ -402,7 +403,7 @@ const playbook = reportTool({
       ? { refused: `${input.playbook} is not a task playbook in the ${namespace} namespace.` }
       : { changes: { playbook: { workItemId: latest.id, playbook: input.playbook } } };
   },
-  history: (detail) => ({ icon: 'arrow-right', text: `Handed the work to ${str(detail['playbook'])}`, says: ['playbook'] }),
+  history: (detail) => ({ icon: 'arrow-right', text: english.t('history.reportedPlaybook.event', { playbook: str(detail['playbook']) }), says: ['playbook'] }),
 });
 
 /** The built-in report tools, in the order of the usage text and the contract. */

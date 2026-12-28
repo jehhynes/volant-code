@@ -67,7 +67,7 @@ export const PLUGINS: SettingsPage = {
   entry: (state) => {
     const plugins = pluginsOf(state).filter((one) => !pluginOff(state, one.id) && hasPluginPage(state, one.id));
 
-    return plugins.length === 0 ? item(state, 'plugins', t('settings.plugins.page.label')) : group(state, 'plugins', t('settings.plugins.page.label'), plugins.map((one) => item(state, `plugin:${one.id}`, one.name, one.problem === null ? undefined : 'Problem')), { page: 'plugins', label: t('settings.plugins.all.label') });
+    return plugins.length === 0 ? item(state, 'plugins', t('settings.plugins.page.label')) : group(state, 'plugins', t('settings.plugins.page.label'), plugins.map((one) => item(state, `plugin:${one.id}`, one.name, one.problem === null ? undefined : t('settings.harness.problem.label'))), { page: 'plugins', label: t('settings.plugins.all.label') });
   },
   pages: (state) => ['plugins', ...pluginsOf(state).filter((one) => hasPluginPage(state, one.id)).map((one) => `plugin:${one.id}`)],
   sections: (state, page) =>
@@ -248,7 +248,7 @@ function listingView(state: EditorState, key: string): PageView {
     ? []
     : [{ command: 'install-listing', label: t('settings.plugin.install.label'), argument: key, primary: true, disabled: unavailable || inspecting?.inspection == null, ...(unavailable ? { tip: t('settings.plugin.unavailable.status', { why: String(listing.available) }) } : inspecting?.inspection == null && inspecting?.error == null ? { tip: t('settings.release.reading.status') } : {}) }];
   const remove = state.local && listing.added ? [{ command: 'remove-repository', label: t('settings.browse.remove.label'), argument: listing.repo, tip: t('settings.browse.remove.tip') }] : [];
-  const notes = unavailable && installed === undefined ? [`Unavailable: ${String(listing.available).replace(/\.$/, '')}.`] : [];
+  const notes = unavailable && installed === undefined ? [`${t('settings.plugin.unavailable.status', { why: String(listing.available).replace(/\.$/, '') })}.`] : [];
 
   return { ...settingsPage(state, listing.name, [{ heading: '', fields: [], block: 'plugin-listing' }], [...buttons, ...remove], notes), back: true };
 }
@@ -824,7 +824,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
   const found = dialog.found;
   const { plugin } = found;
   const fields = plugin.fields.map((field) => field.label);
-  const declares = [...plugin.adds, ...(fields.length === 0 ? [] : [`Settings: ${fields.join(', ')}`])];
+  const declares = [...plugin.adds, ...(fields.length === 0 ? [] : [t('settings.release.settings.label', { fields: fields.join(', ') })])];
 
   return (
     <ModalFrame

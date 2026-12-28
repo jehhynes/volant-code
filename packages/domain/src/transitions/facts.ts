@@ -20,6 +20,7 @@ import type { ObservedFact, ObservedSessions, SessionFact, SessionNames } from '
 export type { LimitFact, SessionObservation } from './sessionHistory.js';
 import { triageLine } from './triage.js';
 import type { TriageFact } from './triage.js';
+import { english } from '@volant/shared/language/texts';
 
 /**
  * The fact of an event whose changes are its whole record, naming what the event was and what it read: its entry has no headline of its
@@ -142,7 +143,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
       return serverLine(fact, context.now);
     case 'session-opened':
       // A session work item a paired environment's session asked for names it; one made here has no headline.
-      return fact.by === undefined ? { category: 'ticket', icon: 'circle-small', text: '' } : { category: 'session', icon: 'remote', text: `Made at the request of ${fact.by}` };
+      return fact.by === undefined ? { category: 'ticket', icon: 'circle-small', text: '' } : { category: 'session', icon: 'remote', text: english.t('history.madeAtRequest.event', { session: fact.by }) };
     case 'polled':
     case 'poll-failed':
     case 'ticked':
