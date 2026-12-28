@@ -7,7 +7,6 @@ import { environmentName } from '../../connection/environment.js';
 import { projectColor, projectInitials } from '../../list/projectsMenu.js';
 import { isTileColor } from '@volant/shared/list/workLook';
 import type { EditorState } from '../settingsModel.js';
-import { AUTO_START_HELD, autoStartAllowed } from './sessions.js';
 import { type PageButton, type SettingsPage, add, entryPages, item, named, newPage, settingsPage } from '../settingsPage.js';
 
 /**
@@ -89,7 +88,7 @@ export const JOINED_SOURCES = "This project has no sources on this environment, 
 
 const LEDE = 'A project groups the sources, repositories, playbooks and schedules whose work shows together.';
 
-/** The project's General page: its name, tile, auto-start and the projects that may message it, then its key and managing environment, which its block draws as rows. */
+/** The project's General page: its name, tile, the projects that may message it and its auto-start, then its key and managing environment, which its block draws as rows. */
 function projectFields(state: EditorState, key: string): Section[] {
   const name = getAt(state.value ?? undefined, `projects.${key}.name`);
   const others = state.catalog().filter((one) => one.key !== key).map((one) => (one.name === one.key ? one.key : `${one.key} (${one.name})`));
@@ -102,17 +101,6 @@ function projectFields(state: EditorState, key: string): Section[] {
         { path: `projects.${key}.color`, label: 'Color', kind: 'color', help: "The color of the project's tile. Auto takes one from its key.", placeholder: projectColor(key) },
         { path: `projects.${key}.abbreviation`, label: 'Abbreviation', kind: 'letter', help: "One or two characters on the project's tile, such as letters, digits or an emoji. Empty shows the name's initials.", placeholder: projectInitials(typeof name === 'string' && name !== '' ? name : key) },
         {
-          path: `projects.${key}.autoStart`,
-          label: 'Auto-start',
-          kind: 'boolean',
-          help: autoStartAllowed(state)
-            ? "Work from triage or a schedule starts by itself when its playbook says so; off, it waits in Not started. The list header's switch sets the same. On by default."
-            : AUTO_START_HELD,
-          // Unset, the project's work starts by itself while `sessions.autoStart` is on (domain `autoStartOf`).
-          fallback: true,
-          ...(autoStartAllowed(state) ? {} : { disabled: true }),
-        },
-        {
           path: `projects.${key}.messagesFrom`,
           label: 'Takes messages from',
           kind: 'list',
@@ -120,6 +108,8 @@ function projectFields(state: EditorState, key: string): Section[] {
           hint: 'Only this project',
         },
       ],
+      block: 'project-auto-start',
+      project: key,
     },
     { heading: 'Identity', block: 'project-identity', project: key, fields: [], errorPaths: [`projects.${key}.managedBy`] },
   ];

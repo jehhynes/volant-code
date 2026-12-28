@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import type { Exec } from '@volant/claude';
 import { IFRAME, SNOOZED } from '@volant/shared/routes/extensionRoutes';
 import { SET_UP_TAILSCALE } from '@volant/shared/routes/tailscaleRoutes';
-import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
+import { SETTINGS_CHECK, SETTINGS_PROJECT_AUTO_START, PROJECT_MANAGER_SET, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import { Store } from '../db/store.js';
 import type { ExtensionRoute } from '@volant/shared/routes/extensionRoutes';
 import type { SessionRunner } from '@volant/domain/contract/harness';
@@ -205,19 +205,74 @@ describe('createServerApp', () => {
     expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual({});
   });
 
-  it("writes the list header auto-start switch to the project's autoStart in settings.json, keeping its other keys, and puts it in force", async () => {
-    writeSettings({ harnesses: CHOSEN, triage: { concurrency: 1 }, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name } } });
+  it("keeps a project's auto-start in the database for the list header's switch and Settings', leaving settings.json as it is", async () => {
+    writeSettings({ harnesses: CHOSEN, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name } } });
     const app = await start();
-    const autoStart = () => (app.services.snapshot() as Snapshot).autoStart;
-    const file = () => JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'));
+    const shown = () => (app.services.snapshot() as Snapshot).autoStart;
+    const text = () => readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8');
+    const before = text();
+    const kept = async () => ((await routeOf(app, SETTINGS_READ.path)({ shape: SETTINGS_SHAPE })).body as { autoStart: unknown }).autoStart;
 
-    expect(autoStart()).toBe(true);
+    expect([shown(), await kept()]).toEqual([true, { [TEST_PROJECT.key]: true }]);
     expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 200, body: { done: true } });
-    expect(file()).toEqual({ harnesses: CHOSEN, triage: { concurrency: 1 }, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name, autoStart: false } } });
-    await until(() => (autoStart() === false ? true : null));
+    expect(await kept()).toEqual({ [TEST_PROJECT.key]: false });
+    await until(() => (shown() === false ? true : null));
 
-    expect(await routeOf(app, AUTO_START_SET.path)({ enabled: true })).toEqual({ status: 200, body: { done: true } });
-    await until(() => (autoStart() ? true : null));
+    expect(await routeOf(app, SETTINGS_PROJECT_AUTO_START.path)({ project: TEST_PROJECT.key, enabled: true })).toEqual({ status: 200, body: { done: true } });
+    expect(await kept()).toEqual({ [TEST_PROJECT.key]: true });
+    await until(() => (shown() ? true : null));
+    expect(await routeOf(app, SETTINGS_PROJECT_AUTO_START.path)({ project: 'gone', enabled: true })).toEqual({ status: 409, body: { error: 'This environment does not run the project gone.' } });
+    expect(text()).toBe(before);
+  });
+
+  it("copies the auto-start an earlier version kept in settings.json from the first file it accepts, and then never again", async () => {
+    const file = { harnesses: CHOSEN, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name, autoStart: false } } };
+
+    // A file refused at the start is repaired while the server runs.
+    writeSettings({ ...file, sessions: { concurrency: 99 } });
+    const app = await start();
+    const atReload: boolean[] = [];
+
+    app.services.config.onReload(() => atReload.push(app.store.pageState.autoStart(TEST_PROJECT.key)));
+    writeSettings(file);
+    await until(() => (atReload.length > 0 ? true : null));
+    expect(atReload[0]).toBe(false);
+
+    app.store.pageState.setAutoStart(TEST_PROJECT.key, true);
+    app.services.config.loadNow();
+    expect(app.store.pageState.autoStart(TEST_PROJECT.key)).toBe(true);
+  });
+
+  it("turns a project's auto-start off once this environment takes the managing role from another, by its command or a file another environment wrote", async () => {
+    const OTHER = 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b';
+    const managed = (id: string) => ({ harnesses: CHOSEN, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name, managedBy: { id } } } });
+
+    writeSettings(managed(OTHER));
+    const app = await start();
+    const self = app.store.environment.get()!.id;
+    const kept = () => app.store.pageState.autoStart(TEST_PROJECT.key);
+    const atReload: boolean[] = [];
+
+    app.services.config.onReload(() => atReload.push(kept()));
+    expect(await routeOf(app, PROJECT_MANAGER_SET.path)({ project: TEST_PROJECT.key, managedBy: { id: self } })).toMatchObject({ status: 200 });
+    expect(atReload[0]).toBe(false);
+
+    // It manages the project already, so the operator's choice stays.
+    app.store.pageState.setAutoStart(TEST_PROJECT.key, true);
+    app.services.config.loadNow();
+    expect(kept()).toBe(true);
+
+    writeSettings(managed(OTHER));
+    app.services.config.loadNow();
+    expect(kept()).toBe(true);
+    writeSettings(managed(self));
+    app.services.config.loadNow();
+    expect(kept()).toBe(false);
+  });
+
+  it('copies the auto-start an earlier version kept in settings.json when the server starts', async () => {
+    writeSettings({ harnesses: CHOSEN, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name, autoStart: false } } });
+    expect((await start()).store.pageState.autoStart(TEST_PROJECT.key)).toBe(false);
   });
 
   it('writes the auto-start switch to sessions.autoStart while settings.json names no project', async () => {
@@ -243,7 +298,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 409, body: { error: 'settings.json must contain an object.' } });
     expect(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).toBe('[]');
     writeSettings({ sessions: 'off' });
-    expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 409, body: { error: 'projects and sessions must be objects in settings.json.' } });
+    expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 409, body: { error: 'sessions must be an object in settings.json.' } });
     expect(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).toBe('{"sessions":"off"}');
   });
 

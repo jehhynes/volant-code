@@ -419,7 +419,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, harnesses: H
     playbooks: [...playbooks.values()].filter((playbook) => playbook.kind === 'task').map(({ name, description }) => ({ name, description })),
     repos: settings.repos.map(({ name, folder, project }) => ({ name, folder, ...(project === undefined ? {} : { project }) })),
     schedules: Object.entries(settings.schedules).filter(([, schedule]) => manages(schedule.project)).map(([name, schedule]) => ({ name, playbook: schedule.playbook, project: schedule.project })),
-    autoStart: autoStartOf(settings, shown),
+    autoStart: autoStartOf(settings, shown, (key) => store.pageState.autoStart(key)),
     sources: [...sources],
     harnesses: inputs.harnesses,
     sourceStates: Object.entries(settings.sources).map(([name, source]) => ({ name, project: source.project, kind: source.kind, label: inputs.kinds[source.kind]?.label ?? source.kind, ...(inputs.kinds[source.kind]?.icon === undefined ? {} : { icon: inputs.kinds[source.kind]!.icon }), enabled: enabled.has(name), ...(inputs.lookups?.includes(name) === true ? { lookup: true } : {}) })),

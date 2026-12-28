@@ -110,7 +110,7 @@ describe('projectPreflight', () => {
 
     const parsed = parseSettings(readFileSync(settingsFile(), 'utf8'), BUILT_IN_HARNESSES);
 
-    expect('settings' in parsed && autoStartOf(parsed.settings, 'acme-shop')).toBe(false);
+    expect('settings' in parsed && autoStartOf(parsed.settings, 'acme-shop', () => true)).toBe(false);
   });
 
   it('on a new install writes My project into a missing settings.json, makes no backup, and stamps nothing', () => {

@@ -537,6 +537,19 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const exec = options.deps?.exec ?? spawnExec;
   const windows = windowsDir(options.home);
   const environment = environmentIdentity({ store: store.environment, machineId: await readMachineId(exec), now: now(), log });
+  // The first listener, so no poll or schedule of a file just loaded runs before each project's auto-start is right in the database.
+  config.onReload((next, before) => {
+    for (const [key, { managedBy }] of Object.entries(next.settings.projects)) {
+      const manager = before.settings.projects[key]?.managedBy?.id ?? environment.id;
+
+      // Tickets underway on the environment that managed the project show here as new, so none starts by itself until the operator looks. Read from
+      // the file loaded, since the environment that managed it can share the file and so write it first.
+      if (managedBy?.id === environment.id && manager !== environment.id) store.pageState.setAutoStart(key, false);
+    }
+
+    store.pageState.importAutoStart(next.settings.projects);
+  });
+  store.pageState.importAutoStart(config.current().settings.projects);
   const secrets = pluginSecrets(store.pageState, environment.id);
   const gitRunner = options.gitScript === undefined ? { git: nodeGit, close: () => {} } : gitProcess(options.gitScript, log);
   const { git } = gitRunner;
@@ -844,10 +857,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     // A dismissal can leave a session waiting on questions with none open.
     questionsSettled: (sessionId) => flow.questionsSettled(sessionId),
   });
+  const projectAutoStart = (project: string): boolean => store.pageState.autoStart(project);
   const listStream = new PageListStream(pageEvents, {
     list: listNow,
-    header: (shown) => pageHeader(views().model, views().snapshot, notices.header(views().model.notices), settings(), shown),
-    projects: (groups) => projectCatalog(settings(), groups),
+    header: (shown) => pageHeader(views().model, views().snapshot, notices.header(views().model.notices), settings(), shown, projectAutoStart),
+    projects: (groups) => projectCatalog(settings(), groups, projectAutoStart),
     projectsOf: (key) => scopes.projectsOf(key),
     isPage: (key) => scopes.isPage(key),
   });
@@ -1053,6 +1067,15 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     notReady: (harness) => services.detection.reason(harness),
   };
 
+  const setAutoStart = autoStartSetter({
+    configDir, harnesses, plugins, config: () => config.current(), enabled: () => sources.enabled(), recorded, store,
+    changed: () => {
+      builder.schedule();
+      listStream.changed();
+      pageSettings.fileChanged();
+    },
+  });
+
   // The routes the web page posts as page commands and the control port's, each declared beside its handler.
   const routes: RouteHandler[] = [
     ...settingsRoutes({
@@ -1070,6 +1093,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       pluginInfos: () => pluginInfos(plugins.current, pluginHost, secrets),
       themes: () => ({ themes: appearance.list(), themesFolder: appearance.folder }),
       activate: () => activatePlugins(),
+      setAutoStart,
     }),
     ...setupRoutes(skillSessions, setupOffer),
     ...draftRoutes({ reloadPlugins: () => activatePlugins(true), pluginFailure: (id) => pluginFailure(plugins.current, pluginHost, id), configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded, git, activate: () => activatePlugins(), currentTickets: (name, kind) => (settings().sources[name]?.kind === kind ? store.work.currentTickets(name) : []), makeSource: options.deps?.makeSource ?? ((name, source) => plugins.makeSource(name, source, linkKinds)) }),
@@ -1081,7 +1105,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     }),
     ...themeRoutes(appearance, () => pageSettings.fileChanged(), () => findVsCodeThemes(homedir(), process.env)),
     ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true), activate: () => activatePlugins(), includes: (id) => plugins.includes(id), enabled: pluginOn, secrets, repositories: { get: () => pluginRepositoriesOf(configDir), set: pluginRepositoriesWriter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }) }, releases, index: pluginIndex, environments: () => linkSender.paired().map(({ machine }) => shortName(machine)) }),
-    ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
+    ...listHeaderRoutes({ sources, setAutoStart, notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),
     ...harnessStatusRoutes(services.detection),
     ...linkCommands({

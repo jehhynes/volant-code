@@ -281,8 +281,8 @@ export const SOURCE_SET: Route<{ name: string; enabled: boolean }, { done: true 
 };
 
 /**
- * Turns `project`'s `autoStart` on or off in settings.json, the page's first project's when left out; 409 with the server's refusal, such as a
- * settings.json that cannot be saved.
+ * Turns `project`'s auto-start on or off in the database, the page's first project's when left out, or `sessions.autoStart` in settings.json while
+ * settings name no project; 409 with the server's refusal.
  */
 export const AUTO_START_SET: Route<{ enabled: boolean; project?: string }, { done: true }> = {
   method: 'POST',

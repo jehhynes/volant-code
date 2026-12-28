@@ -23,7 +23,7 @@ Only so many sessions run at once: 2, unless you change **Session concurrency** 
 Work starts by itself only when all three of these are on:
 
 - **Auto-start** in Settings › Sessions, for this computer. On by default.
-- **Auto-start** on the project's General page in Settings. On by default.
+- **Auto-start** on the project's General page in Settings, for this computer. On by default. A change applies at once, without **Save**.
 - **Auto-start** on the playbook. Off by default.
 
 To pause it for a while, use the auto-start switch above the list. It turns the project setting off, or on again, for every project that the list shows. New work then waits in Not started; work already in line still runs.

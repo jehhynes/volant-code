@@ -42,6 +42,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
       snapshot: () => ({ workItems: [] } as never),
       environment: async () => ENVIRONMENT,
       setIcon,
+      setAutoStart: async () => null,
       rename: { store: {} as never, loadNow: () => undefined, environment: () => self },
     });
 
@@ -66,7 +67,13 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     expect([await reads('sources must be an object.'), await reads(null)]).toEqual(['sources must be an object.', null]);
   });
 
-  it("names a project's managing environment for a paired page, turning auto-start off only where this environment takes the role from another", async () => {
+  it('gives the auto-start in force, not that of a file it refused', async () => {
+    const { read } = setup({ sources: [], sessions: { autoStart: false } }, BUILT_IN_HARNESSES, 'env-a', 'sources must be an object.');
+
+    expect((await read.answer({ shape: SETTINGS_SHAPE }, { key: 'p1', remote: false })).body).toMatchObject({ autoStartAllowed: true });
+  });
+
+  it("names a project's managing environment for a paired page", async () => {
     // As `rename.environment` gives it.
     const SELF = '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f';
     const OTHER = 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b';
@@ -81,7 +88,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     expect(await name('acme', OTHER)).toMatchObject({ status: 200 });
     expect(file().projects['acme']).toEqual({ name: 'ACME', color: 'teal', managedBy: { id: OTHER } });
     expect(await name('harbor', SELF)).toMatchObject({ status: 200 });
-    expect(file()).toEqual({ sessions: { concurrency: 3 }, projects: { acme: { name: 'ACME', color: 'teal', managedBy: { id: OTHER } }, harbor: { name: 'Harbor', managedBy: { id: SELF }, autoStart: false } } });
+    expect(file()).toEqual({ sessions: { concurrency: 3 }, projects: { acme: { name: 'ACME', color: 'teal', managedBy: { id: OTHER } }, harbor: { name: 'Harbor', managedBy: { id: SELF } } } });
 
     const before = file();
 
@@ -268,6 +275,7 @@ describe('settingsRoutes with a draft that adds a plugin', () => {
     const activate = vi.fn(async (): Promise<string | null> => null);
     const plugins = new PluginRegistry(home, importModule);
     const routes = settingsRoutes({
+      setAutoStart: async () => null,
       configDir,
       harnesses: BUILT_IN_HARNESSES,
       plugins,

@@ -14,6 +14,9 @@ const RECENT_FOLDERS = 'recentFolders';
 
 /** The `pagePrefs` entry that keeps project `key`'s recent folders. */
 export const recentFoldersPref = (key: string): string => `${RECENT_FOLDERS}:${key}`;
+/** The `pagePrefs` entry that keeps whether project `key`'s work starts by itself: `1` or `0`. */
+const autoStartPref = (key: string): string => `auto-start:${key}`;
+
 /** How many folders `PageStateQueries.recentFolders` keeps. */
 export const RECENT_FOLDER_COUNT = 10;
 
@@ -273,6 +276,41 @@ export class PageStateQueries {
       this.setPagePref(recentFoldersPref(to), kept);
       this.#dropPref.run(recentFoldersPref(from));
     }
+  }
+
+  /**
+   * Whether project `key`'s work from triage or a schedule starts by itself while `sessions.autoStart` is on; on until it is turned off. It is this
+   * environment's own choice, kept here and not in settings.json, which environments can share (operator decision 2026-12-27).
+   */
+  autoStart(key: string): boolean {
+    return this.pagePref(autoStartPref(key)) !== '0';
+  }
+
+  setAutoStart(key: string, on: boolean): void {
+    this.setPagePref(autoStartPref(key), on ? '1' : '0');
+  }
+
+  /** Copies the auto-start an earlier version kept in settings.json for each of `projects`, unless one is kept here already. */
+  importAutoStart(projects: Readonly<Record<string, { autoStart?: boolean }>>): void {
+    for (const [key, { autoStart }] of Object.entries(projects)) {
+      if (autoStart !== undefined && this.pagePref(autoStartPref(key)) === null) {
+        this.setAutoStart(key, autoStart);
+      }
+    }
+  }
+
+  /** Moves project `from`'s auto-start to `to`, as Rename key does, replacing any `to` kept from a removed project of that key. */
+  moveAutoStart(from: string, to: string): void {
+    const kept = this.pagePref(autoStartPref(from));
+
+    this.dropAutoStart(from);
+    if (kept === null) this.dropAutoStart(to);
+    else this.setPagePref(autoStartPref(to), kept);
+  }
+
+  /** Forgets project `key`'s auto-start, as Remove project does. */
+  dropAutoStart(key: string): void {
+    this.#dropPref.run(autoStartPref(key));
   }
 
   /** The folders git ignores that Explore shows in the worktree at `root`, a real path, because an artifact tag named a file in them. */

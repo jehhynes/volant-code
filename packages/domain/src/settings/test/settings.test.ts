@@ -528,8 +528,8 @@ describe('parseSettings', () => {
       expect(projects({ 'acme-storefront': { name: 'ACME Storefront' } })).toMatchObject({ settings: { projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: null } } } });
     });
 
-    it("reads a project's autoStart, and refuses an entry that names no project or a repository of another project", () => {
-      expect(projects({ p: { name: 'Widgets', autoStart: false } })).toMatchObject({ settings: { projects: { p: { name: 'Widgets', managedBy: null, autoStart: false } } } });
+    it("reads a project's autoStart of an earlier version with a warning, and refuses an entry that names no project or a repository of another project", () => {
+      expect(projects({ p: { name: 'Widgets', autoStart: false } })).toMatchObject({ settings: { projects: { p: { name: 'Widgets', managedBy: null, autoStart: false } } }, warnings: [{ path: 'projects.p.autoStart', scope: 'warning', message: expect.stringContaining('is ignored') }] });
       expect(
         parseIssues(
           JSON.stringify({

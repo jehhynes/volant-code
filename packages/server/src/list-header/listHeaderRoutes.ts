@@ -11,7 +11,7 @@ import type { SourcesService } from '../sources/service.js';
 
 export interface ListHeaderRoutesDeps {
   sources: Pick<SourcesService, 'setEnabled' | 'pollNow'>;
-  /** Sets project `key`'s `autoStart` in settings.json; returns why it could not, or null. */
+  /** Sets project `key`'s auto-start in the database; returns why it could not, or null. */
   setAutoStart(enabled: boolean, key: string | null): Promise<string | null>;
   /** The projects the page that holds `key` shows (`PageScopes.projectsOf`). */
   projectsOf(key: string): readonly string[];
@@ -43,7 +43,6 @@ export function listHeaderRoutes(deps: ListHeaderRoutesDeps): RouteHandler[] {
 
       return doneOr(why);
     }),
-    // settings.json's reload puts the change in force and sends every page's list header.
     // The empty key, a page's while settings name no project, sets `sessions.autoStart`.
     handleRoute(AUTO_START_SET, async ({ enabled, project }, { key }) => doneOr(await deps.setAutoStart(enabled, (project ?? deps.projectsOf(key)[0]) || null))),
     // Only the page's projects' sources poll now; the others keep their schedule.

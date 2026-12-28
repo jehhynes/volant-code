@@ -190,6 +190,7 @@ export function pageHeader(
   notices: PageNotice[],
   settings: Pick<Settings, 'projects' | 'sessions'>,
   shown: readonly string[],
+  projectOn: (project: string) => boolean,
 ): PageHeader {
   const first = shown[0] ?? null;
 
@@ -199,7 +200,7 @@ export function pageHeader(
     // A repository settings did not stamp, as one built by hand, shows in every project.
     repos: snapshot.repos.filter((repo) => repo.project === undefined || shown.includes(repo.project)).map(({ name, folder, project }) => ({ name, folder, ...(project === undefined ? {} : { project }) })),
     schedules: snapshot.schedules.filter((schedule) => shown.includes(schedule.project)),
-    autoStart: autoStartOf(settings, first),
+    autoStart: autoStartOf(settings, first, projectOn),
     autoStartAllowed: settings.sessions.autoStart,
     harnesses: model.harnesses,
     project: first === null ? null : pageProject(settings.projects, first),
@@ -223,10 +224,10 @@ export function pageProject(projects: Readonly<Record<string, ProjectSettings>>,
  * says, as a needs-you alert does (the selector's amber dot shows it for a project the page does not show), and its auto-start, which the
  * header's switch shows for several projects.
  */
-export function projectCatalog(settings: Pick<Settings, 'projects' | 'sessions'>, groups: readonly PageListGroup[]): ProjectEntry[] {
+export function projectCatalog(settings: Pick<Settings, 'projects' | 'sessions'>, groups: readonly PageListGroup[], projectOn: (project: string) => boolean): ProjectEntry[] {
   const waiting = new Set(groups.flatMap((group) => group.rows.filter((row) => row.stripe !== null).map((row) => row.project)));
 
-  return Object.keys(settings.projects).map((key) => ({ ...pageProject(settings.projects, key)!, waiting: waiting.has(key), autoStart: autoStartOf(settings, key) }));
+  return Object.keys(settings.projects).map((key) => ({ ...pageProject(settings.projects, key)!, waiting: waiting.has(key), autoStart: autoStartOf(settings, key, projectOn) }));
 }
 
 /** The groups of `groups` with only the rows of the projects `shown`. */

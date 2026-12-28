@@ -106,17 +106,18 @@ describe("each settings entry's project", () => {
 });
 
 describe('autoStartOf', () => {
-  it("takes sessions.autoStart, on by default, and while it is on the project's autoStart, on by default", () => {
+  it("takes sessions.autoStart, on by default, and while it is on the project's own switch, never the key an earlier version kept in the file", () => {
     const of = (value: unknown, project: string | null) => {
       const settings = parse(value);
 
-      return 'errors' in settings ? settings : autoStartOf(settings, project);
+      return 'errors' in settings ? settings : autoStartOf(settings, project, (key) => key !== 'off');
     };
 
     expect(of({ projects: PROJECTS }, 'acme-shop')).toBe(true);
     expect(of({ sessions: { autoStart: false }, projects: PROJECTS }, 'acme-shop')).toBe(false);
     expect(of({ sessions: { autoStart: false }, projects: { ...PROJECTS, 'acme-shop': { name: 'ACME Shop', autoStart: true } } }, 'acme-shop')).toBe(false);
-    expect(of({ projects: { ...PROJECTS, 'acme-shop': { name: 'ACME Shop', autoStart: false } } }, 'acme-shop')).toBe(false);
+    expect(of({ projects: { ...PROJECTS, 'acme-shop': { name: 'ACME Shop', autoStart: false } } }, 'acme-shop')).toBe(true);
+    expect(of({ projects: PROJECTS }, 'off')).toBe(false);
     expect(of({ sessions: { autoStart: false } }, null)).toBe(false);
     expect(of({ projects: { 'acme-shop': { name: 'ACME Shop', autoStart: 'yes' } } }, 'acme-shop')).toEqual({ errors: ['projects.acme-shop.autoStart must be true or false.'] });
   });

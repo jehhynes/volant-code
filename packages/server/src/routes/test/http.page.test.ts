@@ -839,6 +839,7 @@ describe('the web page routes', () => {
     writeFileSync(join(dir, 'settings.json'), JSON.stringify({ ...file, repos, projects: { acme: { name: 'ACME' } } }));
     settingsRead = pageRoute(
       settingsRoutes({
+        setAutoStart: async () => null,
         configDir: dir,
         harnesses: [],
         plugins: { current: pluginSet(), check: async () => pluginSet() },

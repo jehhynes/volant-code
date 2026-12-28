@@ -137,8 +137,11 @@ describe('pageProject', () => {
   });
 });
 
+/** acme's own auto-start is off. */
+const projectOn = (project: string) => project !== 'acme';
+
 describe('pageHeader', () => {
-  const PROJECTS = { acme: { name: 'ACME', managedBy: null, autoStart: false }, contoso: { name: 'Contoso', managedBy: null } };
+  const PROJECTS = { acme: { name: 'ACME', managedBy: null }, contoso: { name: 'Contoso', managedBy: null } };
   const SETTINGS = { projects: PROJECTS, sessions: { autoStart: true } } as never;
   const view = snapshot([], {
     sourceStates: [
@@ -153,7 +156,7 @@ describe('pageHeader', () => {
   it("carries the notices it is given, and the sources, repositories, schedules, auto-start and name of the project the page shows", () => {
     const notices = [{ id: 'settings', class: 'action' as const, text: 'Settings: settings.json is not valid JSON.', at: 5, dismissible: false }];
 
-    expect(pageHeader(projection, view, notices, SETTINGS, ['contoso'])).toEqual({
+    expect(pageHeader(projection, view, notices, SETTINGS, ['contoso'], projectOn)).toEqual({
       notices,
       sources: [{ kind: 'zoho', label: 'Zoho Desk', enabled: false, title: 'contoso-desk: off', sources: [{ name: 'contoso-desk', enabled: false, project: 'contoso' }] }],
       repos: [{ name: 'contoso/app', folder: 'D:/git/contoso', project: 'contoso' }],
@@ -164,12 +167,12 @@ describe('pageHeader', () => {
       project: { key: 'contoso', name: 'Contoso', managedBy: null },
     });
     // Off on this environment, nothing here starts by itself, and the header says so.
-    expect(pageHeader(projection, view, [], { projects: PROJECTS, sessions: { autoStart: false } } as never, ['contoso'])).toMatchObject({ autoStart: false, autoStartAllowed: false });
-    expect(pageHeader(projection, view, [], SETTINGS, ['acme'])).toMatchObject({ sources: [{ kind: 'github' }], repos: [{ name: 'acme/app' }], schedules: [], autoStart: false, project: { key: 'acme' } });
+    expect(pageHeader(projection, view, [], { projects: PROJECTS, sessions: { autoStart: false } } as never, ['contoso'], projectOn)).toMatchObject({ autoStart: false, autoStartAllowed: false });
+    expect(pageHeader(projection, view, [], SETTINGS, ['acme'], projectOn)).toMatchObject({ sources: [{ kind: 'github' }], repos: [{ name: 'acme/app' }], schedules: [], autoStart: false, project: { key: 'acme' } });
   });
 
   it('shows nothing of a project for a page whose projects this environment does not run', () => {
-    expect(pageHeader(projection, view, [], SETTINGS, [])).toMatchObject({ sources: [], repos: [], schedules: [], project: null });
+    expect(pageHeader(projection, view, [], SETTINGS, [], projectOn)).toMatchObject({ sources: [], repos: [], schedules: [], project: null });
   });
 });
 
@@ -185,13 +188,13 @@ describe('rowsOf and projectCatalog', () => {
   });
 
   it("lists every project settings name, with whether a row of it is the operator's turn and its auto-start", () => {
-    const settings = (autoStart: boolean) => ({ projects: { acme: { name: 'ACME', managedBy: null, autoStart: false }, contoso: { name: 'Contoso', managedBy: null } }, sessions: { autoStart } }) as never;
+    const settings = (autoStart: boolean) => ({ projects: { acme: { name: 'ACME', managedBy: null }, contoso: { name: 'Contoso', managedBy: null } }, sessions: { autoStart } }) as never;
 
-    expect(projectCatalog(settings(true), groups)).toEqual([
+    expect(projectCatalog(settings(true), groups, projectOn)).toEqual([
       { key: 'acme', name: 'ACME', managedBy: null, waiting: true, autoStart: false },
       { key: 'contoso', name: 'Contoso', managedBy: null, waiting: false, autoStart: true },
     ]);
-    expect(projectCatalog(settings(false), groups).map((one) => one.autoStart)).toEqual([false, false]);
+    expect(projectCatalog(settings(false), groups, projectOn).map((one) => one.autoStart)).toEqual([false, false]);
   });
 });
 

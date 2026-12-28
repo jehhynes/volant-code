@@ -91,7 +91,7 @@ To change a theme yourself, choose **Copy to themes folder** in its ⋯ menu, ed
 
 ## Edit the settings file
 
-Most settings are in `~/.volant/settings.json`, and you can edit it by hand. Volant Code picks up a change when you save the file. Only the web UI's port (`web.port`) needs a restart.
+Most settings are in `~/.volant/settings.json`, and you can edit it by hand. Volant Code picks up a change when you save the file. Only the web UI's port (`web.port`) needs a restart. A project's **Auto-start** is not in this file: Volant Code keeps it in its database, separately on each computer.
 
 ```json
 {

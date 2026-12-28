@@ -50,7 +50,7 @@ export interface ProjectRenameDeps {
 }
 
 /**
- * Renames project `from` to `to` on this machine: its tickets, its recent folders and settings.json together, in one store transaction that a refused save rolls
+ * Renames project `from` to `to` on this machine: its tickets, its recent folders, its auto-start and settings.json together, in one store transaction that a refused save rolls
  * back, then puts the settings in force. Refuses while this machine's link rows name the project, or when the file changed since `version`.
  */
 export function renameProject(deps: ProjectRenameDeps, plugins: PluginSet, from: string, to: string, version: string | null): SaveResult {
@@ -82,6 +82,7 @@ export function renameProject(deps: ProjectRenameDeps, plugins: PluginSet, from:
     const saved = deps.store.transaction(() => {
       deps.store.work.renameProject(from, to);
       deps.store.pageState.moveRecentFolders(from, to);
+      deps.store.pageState.moveAutoStart(from, to);
 
       const result = saveSettings(deps.configDir, renamedSettings(value, from, to), version, deps.harnesses, deps.enabled(), deps.recorded(), plugins);
 
@@ -113,7 +114,7 @@ class SaveRefused extends Error {
 /** The kind of entry each settings section holds, as a refusal names it. */
 const ENTRY_KINDS = { sources: 'source', schedules: 'schedule', playbooks: 'playbook', repos: 'repository' } as const;
 
-export type ProjectRemoveDeps = Pick<ProjectRenameDeps, 'configDir' | 'harnesses' | 'enabled' | 'recorded' | 'loadNow'> & { store: Pick<Store, 'work'> };
+export type ProjectRemoveDeps = Pick<ProjectRenameDeps, 'configDir' | 'harnesses' | 'enabled' | 'recorded' | 'loadNow'> & { store: Pick<Store, 'work' | 'pageState'> };
 
 /**
  * Removes project `key` from settings.json on this machine and puts the settings in force. Refuses while an entry names it or a work item of
@@ -153,6 +154,7 @@ export function removeProject(deps: ProjectRemoveDeps, plugins: PluginSet, key: 
   const result = saveSettings(deps.configDir, { ...value, projects }, version, deps.harnesses, deps.enabled(), deps.recorded(), plugins);
 
   if (result.version !== null) {
+    deps.store.pageState.dropAutoStart(key);
     deps.loadNow();
   }
 

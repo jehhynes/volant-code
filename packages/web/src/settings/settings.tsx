@@ -6,7 +6,7 @@ import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { THEME_IMPORT, THEME_REMOVE, THEME_SOURCES } from '@volant/shared/routes/themeRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
 import { SET_UP_TAILSCALE } from '@volant/shared/routes/tailscaleRoutes';
-import { clone, type Json, type JsonObject, PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SECRET, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import { clone, type Json, type JsonObject, PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SECRET, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_PROJECT_AUTO_START, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { Machine } from '../connection/machineIcon.js';
@@ -1087,6 +1087,17 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     draw();
   };
 
+  /** A project's Auto-start: on or off in this environment at once, outside the draft, since settings.json does not hold it. */
+  const setProjectAutoStart = async (project: string, enabled: boolean): Promise<void> => {
+    const current = state;
+    const answer = await call(deps.post, SETTINGS_PROJECT_AUTO_START, { project, enabled });
+
+    if (state !== current || current === null) return;
+    current.barErrors = 'failed' in answer ? [String(answer.failed.body['error'] ?? 'Auto-start was not changed.')] : [];
+    await reload();
+    draw();
+  };
+
   /** A plugin's secret, kept or removed at once: why it was not, or null. */
   const pluginSecret = async (field: Field, value: string | null): Promise<string | null> => {
     const current = state;
@@ -2139,6 +2150,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       draw();
     },
     chooseManager: askManager,
+    projectAutoStart: (project, on) => void setProjectAutoStart(project, on),
     pairManager: (project) => {
       const manager = state === null ? null : managerOf(state, project);
 

@@ -1,15 +1,16 @@
-import { clone, OLDER_SETTINGS_SHAPE, PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
+import { clone, OLDER_SETTINGS_SHAPE, PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_PROJECT_AUTO_START, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import type { EnvironmentInfo, Json, PluginInfo, SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { ThemeView } from '@volant/shared/routes/themeRoutes';
 import type { Issue } from '@volant/shared/settings/issue';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
-import { PROJECT_ENTRY_KEY, REPOSITORY_NAME } from '@volant/domain/settings/settings';
+import { PROJECT_ENTRY_KEY, REPOSITORY_NAME, soleProject } from '@volant/domain/settings/settings';
 import { TEMPLATE_VARIABLES } from '@volant/domain/settings/template';
 import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { handleRoute } from '../routes/routeHandler.js';
+import type { Store } from '../db/store.js';
+import { doneOr, handleRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
 import { secretKeys } from '../sources/plugins.js';
 import type { PluginRegistry, PluginSet } from '../sources/plugins.js';
@@ -40,6 +41,8 @@ export interface SettingsRoutesDeps {
   git?: Git;
   /** The store Rename key writes the tickets' project in, and how it puts the renamed settings in force. */
   rename: Pick<ProjectRenameDeps, 'store' | 'loadNow' | 'environment'>;
+  /** Sets a project's auto-start in the database; returns why it could not, or null. */
+  setAutoStart(on: boolean, project: string): Promise<string | null>;
   /** What Settings › Plugins lists of the plugins in force; none when left out. */
   pluginInfos?: () => PluginInfo[];
   /** The themes Appearance's selects offer, and the themes folder; none when left out. */
@@ -132,6 +135,8 @@ export function settingsRoutes(deps: SettingsRoutesDeps): RouteHandler[] {
           ...(themes?.() ?? {}),
           inUse: openPlaybooks(snapshot()),
           enabled: Object.fromEntries(Object.keys(config().settings.sources).map((name) => [name, enabled().has(name)])),
+          autoStart: Object.fromEntries(Object.keys(config().settings.projects).map((key) => [key, rename.store.pageState.autoStart(key)])),
+          autoStartAllowed: config().settings.sessions.autoStart,
           repos: listedRepos(file.value),
           // The Base field's suggestions, for the page on this computer, which alone edits the repositories.
           ...(context.remote ? {} : { repoBranches: await repoBranches(listedRepos(file.value), git), environment: await environment() }),
@@ -207,19 +212,15 @@ export function settingsRoutes(deps: SettingsRoutesDeps): RouteHandler[] {
 
       return result.version === null ? { status: 409, body: { errors: result.errors } } : { status: 200, body: { saved: true, version: result.version } };
     }),
+    handleRoute(SETTINGS_PROJECT_AUTO_START, async ({ project, enabled: on }) => doneOr(await deps.setAutoStart(on, project))),
     handleRoute(PROJECT_MANAGER_SET, async ({ project, managedBy }): Promise<ReplyTo<typeof PROJECT_MANAGER_SET>> => {
-      const self = rename.environment();
       const why = await settingsWriter(deps)((value) => {
         const projects = value['projects'];
         const entry = isPlainObject(projects) && Object.hasOwn(projects, project) ? projects[project] : undefined;
 
         if (!isPlainObject(projects) || !isPlainObject(entry)) return `This environment does not run the project ${project}.`;
 
-        const before = entry['managedBy'];
-        // Tickets underway on the environment that managed the project show here as new, so none starts by itself until the operator looks.
-        const takes = managedBy.id === self && isPlainObject(before) && before['id'] !== self;
-
-        return { ...value, projects: { ...projects, [project]: { ...entry, managedBy, ...(takes ? { autoStart: false } : {}) } } };
+        return { ...value, projects: { ...projects, [project]: { ...entry, managedBy } } };
       });
       const refused = why ?? (await deps.activate?.()) ?? null;
 
@@ -249,44 +250,29 @@ export function settingsRoutes(deps: SettingsRoutesDeps): RouteHandler[] {
 }
 
 /**
- * Sets project `key`'s `autoStart` in settings.json, the first project's for null (`sessions.autoStart` while settings name no project), keeping
- * every other key, with the checks of a save from Settings; returns why it could not, or null. The reload that the write causes puts it in force and shows it in every
- * page's list header.
+ * Sets project `key`'s auto-start in the database, the first project's for null, and calls `changed`; while settings name no project, sets
+ * `sessions.autoStart` in settings.json instead, whose reload shows it. Returns why it could not, or null.
  */
-export function autoStartSetter({ configDir, harnesses, plugins, enabled, recorded }: Pick<SettingsRoutesDeps, 'configDir' | 'harnesses' | 'plugins' | 'enabled' | 'recorded'>): (on: boolean, key: string | null) => Promise<string | null> {
+export function autoStartSetter(deps: Pick<SettingsRoutesDeps, 'configDir' | 'harnesses' | 'plugins' | 'config' | 'enabled' | 'recorded'> & { store: Pick<Store, 'pageState'>; changed(): void }): (on: boolean, key: string | null) => Promise<string | null> {
+  const write = settingsWriter(deps);
+
   return async (on, chosen) => {
-    const file = readSettingsFile(configDir);
+    const { projects } = deps.config().settings;
+    const key = chosen ?? soleProject(projects);
 
-    if (file.error !== null) {
-      return file.error;
+    if (key === null) {
+      return write((value) => {
+        const sessions = value['sessions'] ?? {};
+
+        return isPlainObject(sessions) ? { ...value, sessions: { ...sessions, autoStart: on } } : 'sessions must be an object in settings.json.';
+      });
     }
 
-    // A missing file reads as {}; any other value that is not an object is refused, so the switch never replaces it.
-    if (!isPlainObject(file.value)) {
-      return 'settings.json must contain an object.';
-    }
+    if (!Object.hasOwn(projects, key)) return `This environment does not run the project ${key}.`;
 
-    const value = file.value;
-    const projects = value['projects'] ?? {};
-    const sessions = value['sessions'] ?? {};
-
-    if (!isPlainObject(projects) || !isPlainObject(sessions)) {
-      return 'projects and sessions must be objects in settings.json.';
-    }
-
-    const key = chosen ?? Object.keys(projects)[0];
-    const project = key === undefined ? undefined : projects[key];
-    const next =
-      key === undefined ? { ...value, sessions: { ...sessions, autoStart: on } } : isPlainObject(project) ? { ...value, projects: { ...projects, [key]: { ...project, autoStart: on } } } : null;
-
-    if (next === null) {
-      return `projects.${key!} must be an object in settings.json.`;
-    }
-
-    const draft = await plugins.check(pluginEntries(value, harnesses) ?? []);
-    const result = saveSettings(configDir, next, file.version, harnesses, enabled(), recorded(), draft);
-
-    return result.version === null ? result.errors.join(' ') : null;
+    deps.store.pageState.setAutoStart(key, on);
+    deps.changed();
+    return null;
   };
 }
 

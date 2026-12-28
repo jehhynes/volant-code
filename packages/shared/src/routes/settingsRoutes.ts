@@ -58,6 +58,10 @@ export interface EditorConfig {
   sourceFields?: Readonly<Record<string, readonly Field[]>>;
   inUse: Readonly<Record<string, number>>;
   enabled: Readonly<Record<string, boolean>>;
+  /** Whether each project of the settings in force has its auto-start on, which the database keeps; a project not saved yet is missing. */
+  autoStart?: Readonly<Record<string, boolean>>;
+  /** `sessions.autoStart` of the settings in force, which a file not in force can differ from. */
+  autoStartAllowed?: boolean;
   configDir: string;
   /** settings.json's `repos` entries, each with its project, which a paired device reads only here, since it may not change them. */
   repos?: ReadonlyArray<{ name: string; folder: string; base?: string; projectKey?: string }>;
@@ -154,10 +158,11 @@ export interface SettingsSaved {
 /**
  * The settings.json shape a Settings editor reads and writes, which it sends with each read, check and save: 2 keeps each harness's settings
  * under `harnesses.<id>` and the default harness under `models.default`; 3 adds model references (`{ "follow": family }`) and a playbook's
- * `effort` and `speed`, which an editor of shape 2 would drop; 5 drops `models.generations`, which a paired editor of shape 4 would send. A page
+ * `effort` and `speed`, which an editor of shape 2 would drop; 5 drops `models.generations`, which a paired editor of shape 4 would send;
+ * 6 drops `projects.<key>.autoStart`, which the database keeps. A page
  * of an earlier build sends an earlier shape or none, and the server refuses it rather than write its edits in the earlier shape.
  */
-export const SETTINGS_SHAPE = 5;
+export const SETTINGS_SHAPE = 6;
 
 /** Why the server refuses a Settings editor of an earlier shape. */
 export const OLDER_SETTINGS_SHAPE = 'Settings changed format. Reload the page, then re-enter your unsaved changes.';
@@ -266,6 +271,8 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
     sourceFields: record(body['sourceFields'], drawnFields),
     inUse: record(body['inUse'], (entry) => (typeof entry === 'number' ? entry : 0)),
     enabled: record(body['enabled'], (entry) => entry === true),
+    autoStart: record(body['autoStart'], (entry) => entry === true),
+    autoStartAllowed: body['autoStartAllowed'] !== false,
     configDir: text(body['configDir']) ?? '',
     repos: Array.isArray(body['repos'])
       ? body['repos'].flatMap((entry) =>
@@ -379,6 +386,16 @@ export const SETTINGS_PROJECT_REMOVE: Route<ProjectRemove, SettingsSaved> = {
     return typeof key === 'string' && (version === null || typeof version === 'string') ? { key, version, ...(typeof body['configDir'] === 'string' ? { configDir: body['configDir'] } : {}), ...shapeOf(body) } : null;
   }),
   response: SETTINGS_SAVE.response,
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** Turns `project`'s auto-start on or off in the database, at once, whether or not the page's list shows the project; 409 for a project the settings in force do not name. */
+export const SETTINGS_PROJECT_AUTO_START: Route<{ project: string; enabled: boolean }, { done: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}settings-project-auto-start`,
+  input: object('Expected {project, enabled}.', ({ project, enabled }) => (typeof project === 'string' && typeof enabled === 'boolean' ? { project, enabled } : null)),
+  response: object('Expected {done}.', (body) => (body['done'] === true ? { done: true } : null)),
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };

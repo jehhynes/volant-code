@@ -91,7 +91,7 @@ export interface ProjectSettings {
   name: string;
   /** Null while left out, when the environment that loads the project manages it. */
   managedBy: ManagedBy | null;
-  /** Whether work from triage or a schedule starts by itself while `sessions.autoStart` is on; left out, it does (`autoStartOf`). */
+  /** The key an earlier version kept the project's auto-start under, read only to copy it to the database (`PageStateQueries.importAutoStart`). */
   autoStart?: boolean;
   /** Its tile's color; left out, the page hashes the key into one. */
   color?: TileColor;
@@ -896,9 +896,9 @@ export function manages(projects: Readonly<Record<string, ProjectSettings>>, pro
   return managedBy === null || managedBy.id === environmentId;
 }
 
-/** Whether work from triage or a schedule of `project` starts by itself: `sessions.autoStart` on and the project's `autoStart` not off. */
-export function autoStartOf(settings: Pick<Settings, 'projects' | 'sessions'>, project: string | null): boolean {
-  return settings.sessions.autoStart && (project === null ? undefined : settings.projects[project]?.autoStart) !== false;
+/** Whether work from triage or a schedule of `project` starts by itself: `sessions.autoStart` on and the project's own auto-start, which the database keeps, on. */
+export function autoStartOf(settings: Pick<Settings, 'sessions'>, project: string | null, projectOn: (project: string) => boolean): boolean {
+  return settings.sessions.autoStart && (project === null || projectOn(project));
 }
 
 /** The project of the source `name`'s tickets: the source's, else the first project, else none, as for a source settings no longer name. */
@@ -987,6 +987,10 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
 
     if (notKey !== undefined) {
       read.fail(`${path}.messagesFrom`, `${path}.messagesFrom: "${notKey}" is not a project's key, which is lowercase letters, digits and hyphens.`);
+    }
+
+    if (entry['autoStart'] !== undefined) {
+      read.warn(`${path}.autoStart`, `${path}.autoStart is ignored, because the database keeps each project's auto-start. Remove it once every computer that uses this file runs a version that says so.`);
     }
 
     projects[key] = {

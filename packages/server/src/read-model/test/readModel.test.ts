@@ -598,7 +598,7 @@ describe('readModel', () => {
         },
       );
     const view = readModel(shown, NOW, W, LINK_KINDS, WORK_ACTIONS);
-    const page = { groups: pageList(view, shown), header: pageHeader(view, shown, [], { projects: { p: { name: 'Project P', managedBy: null } }, sessions: { autoStart: true } } as never, ['p']), notices: view.notices, info: view.info, held: view.held ?? null, cards: view.cards };
+    const page = { groups: pageList(view, shown), header: pageHeader(view, shown, [], { projects: { p: { name: 'Project P', managedBy: null } }, sessions: { autoStart: true } } as never, ['p'], () => true), notices: view.notices, info: view.info, held: view.held ?? null, cards: view.cards };
 
     await expect(`${JSON.stringify(page, null, 2)}\n`).toMatchFileSnapshot('./fixtures/page-list.json');
   });

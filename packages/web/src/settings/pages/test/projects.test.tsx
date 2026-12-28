@@ -285,7 +285,7 @@ describe("Settings › a project's General page", () => {
     // With no source here, the one warning asks for them; that the folder was copied is in This environment's Environment ID help.
     expect(texts('.settings-note')).toEqual([JOINED_SOURCES]);
     // The key is a row of its own, not a field.
-    expect([...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['projects.acme-storefront.name', 'projects.acme-storefront.color', 'projects.acme-storefront.abbreviation', 'projects.acme-storefront.autoStart', 'projects.acme-storefront.messagesFrom']);
+    expect([...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['projects.acme-storefront.name', 'projects.acme-storefront.color', 'projects.acme-storefront.abbreviation', 'projects.acme-storefront.messagesFrom', 'projects.acme-storefront.autoStart']);
 
     // Use this environment sits in its row, a quiet button.
     expect(host.querySelector('[data-key="settings-project-manager"] [data-command="manage-here"]')?.classList.contains('primary')).toBe(false);
@@ -784,26 +784,60 @@ describe("Settings › a project's General page", () => {
     expect([host.querySelector('.settings-page-heading')?.textContent, value('settings-project-key'), host.querySelector('[data-action="settings-project"]')?.getAttribute('aria-label')]).toEqual(['General', 'acme-storefront', 'Project: ACME Storefront']);
   });
 
-  it("shows the project's own Auto-start on General, on while it sets none, and writes the project's key", async () => {
-    await open({ projects: { acme: { name: 'ACME' }, contoso: { name: 'Contoso', autoStart: false } }, sessions: { nodePath: 'node' } });
+  it("turns the project's Auto-start on or off at once, outside the draft, keeping unsaved changes", async () => {
+    const kept = { acme: true, contoso: false };
+
+    links['settings-project-auto-start'] = { status: 200, body: { done: true } };
+    await open({ projects: { acme: { name: 'ACME' }, contoso: { name: 'Contoso' }, fresh: { name: 'Fresh' } } }, HERE, true, [], {}, { autoStart: kept });
     const box = (key: string) => host.querySelector<HTMLInputElement>(`[data-path="projects.${key}.autoStart"] input`)!;
 
-    await projectPage('acme');
-    expect(box('acme').checked).toBe(true);
-    box('acme').click();
-    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(checked().projects).toEqual({ acme: { name: 'ACME', autoStart: false }, contoso: { name: 'Contoso', autoStart: false } });
     await projectPage('contoso');
     expect(box('contoso').checked).toBe(false);
+    // Not in the server's settings yet.
+    await projectPage('fresh');
+    expect(box('fresh').disabled).toBe(true);
+    await projectPage('acme');
+    expect(box('acme').checked).toBe(true);
+
+    const name = host.querySelector<HTMLInputElement>('[data-path="projects.acme.name"] input')!;
+
+    name.value = 'ACME Ltd';
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    kept.acme = false;
+    box('acme').click();
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(posts.find((one) => one.name === 'settings-project-auto-start')?.body).toMatchObject({ project: 'acme', enabled: false });
+    expect(box('acme').checked).toBe(false);
+    expect(checked().projects).toEqual({ acme: { name: 'ACME Ltd' }, contoso: { name: 'Contoso' }, fresh: { name: 'Fresh' } });
+
+    links['settings-project-auto-start'] = { status: 409, body: { error: 'This environment does not run the project acme.' } };
+    box('acme').click();
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(host.textContent).toContain('This environment does not run the project acme.');
+    expect(box('acme').checked).toBe(false);
   });
 
   it("shows the project's Auto-start off and fixed while Sessions' Auto-start is off", async () => {
-    await open({ projects: { acme: { name: 'ACME', autoStart: true } }, sessions: { nodePath: 'node', autoStart: false } });
+    await open({ projects: { acme: { name: 'ACME' } }, sessions: { nodePath: 'node', autoStart: false } }, HERE, true, [], {}, { autoStart: { acme: true }, autoStartAllowed: false });
     await projectPage('acme');
 
     const box = host.querySelector<HTMLInputElement>('[data-path="projects.acme.autoStart"] input')!;
 
     expect([box.checked, box.disabled]).toEqual([false, true]);
+  });
+
+  it("shows the project's Auto-start as it holds while a change to Sessions' Auto-start is not saved", async () => {
+    await open({ projects: { acme: { name: 'ACME' } } }, HERE, true, [], {}, { autoStart: { acme: true } });
+    shown!.open('sessions');
+    await vi.advanceTimersByTimeAsync(0);
+    host.querySelector<HTMLInputElement>('[data-path="sessions.autoStart"] input')!.click();
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked()).toMatchObject({ sessions: { autoStart: false } });
+    await projectPage('acme');
+
+    const box = host.querySelector<HTMLInputElement>('[data-path="projects.acme.autoStart"] input')!;
+
+    expect([box.checked, box.disabled]).toEqual([true, false]);
   });
 
   it('names the environment it edits beside its title while the page reaches two or more', async () => {

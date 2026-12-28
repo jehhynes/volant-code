@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Store } from '../db/store.js';
 import { OTHER_PROJECT, PAGE_PROJECTS, SELECT } from '@volant/shared/routes/selectionRoutes';
 import { AUTO_START_SET } from '@volant/shared/routes/listHeaderRoutes';
+import { SETTINGS_PROJECT_AUTO_START } from '@volant/shared/routes/settingsRoutes';
 import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
 import { until } from './helpers.js';
 import { closers, routeOf, start, temp, useAppHome, writeSettings, promptRow } from './appFixtures.js';
@@ -114,18 +115,27 @@ describe('several projects in one environment', () => {
   it("shows a page that checked both projects both projects' rows, and sets the auto-start of the project the switch names", async () => {
     const { app, ids } = await twoProjects();
     const page = pageOf(app);
+    const second = pageOf(app);
 
     await routeOf(app, PAGE_PROJECTS.path)({ pageKey: page.key, projects: ['acme', 'contoso'] });
     expect(page.rows(page.hellos().at(-1)).sort()).toEqual([[ids.acme, 'acme'], [ids.contoso, 'contoso']].sort());
 
     expect(await routeOf(app, AUTO_START_SET.path)({ pageKey: page.key, enabled: false, project: 'contoso' })).toEqual({ status: 200, body: { done: true } });
-    await until(() => (app.services.config.current().settings.projects['contoso']?.autoStart === false ? true : null));
-    expect(app.services.config.current().settings.projects['acme']?.autoStart).toBeUndefined();
+    expect([app.store.pageState.autoStart('acme'), app.store.pageState.autoStart('contoso')]).toEqual([true, false]);
 
-    const catalog = () => (page.frames.filter((frame) => frame.type === 'list' || frame.type === 'hello').at(-1)?.['projects'] as Array<{ key: string; autoStart: boolean }>).map((one) => [one.key, one.autoStart]);
+    const catalogOf = (one: typeof page) => (one.frames.filter((frame) => frame.type === 'list' || frame.type === 'hello').at(-1)?.['projects'] as Array<{ key: string; autoStart: boolean }>).map((each) => [each.key, each.autoStart]);
+    const catalog = () => catalogOf(page);
 
     await until(() => (catalog().some(([, on]) => on === false) ? true : null));
     expect(catalog()).toEqual([['acme', true], ['contoso', false]]);
+    // Another open page's list shows it too, and its Settings reads again.
+    await until(() => (catalogOf(second).some(([, on]) => on === false) ? true : null));
+    expect(second.frames.some((frame) => frame.type === 'settings-reloaded')).toBe(true);
+
+    // Settings sets a project that the page's list does not show.
+    await routeOf(app, PAGE_PROJECTS.path)({ pageKey: page.key, projects: ['acme'] });
+    expect(await routeOf(app, SETTINGS_PROJECT_AUTO_START.path)({ pageKey: page.key, project: 'contoso', enabled: true })).toEqual({ status: 200, body: { done: true } });
+    expect(app.store.pageState.autoStart('contoso')).toBe(true);
   });
 
   it('declares what of a project every page and browse route acts on', async () => {

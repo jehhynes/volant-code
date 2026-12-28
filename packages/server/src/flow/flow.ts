@@ -153,7 +153,7 @@ export function handle(store: Store, given: FlowEvent, context: FlowContext): Fl
 
     // The server ticks every minute, so a schedule's run starts within a minute of its time; only a project's managing environment runs its schedules.
     if (event.type === 'tick') {
-      applySchedules(store, { schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, autoStart: (project) => autoStartOf(context.settings, project), manages: (project) => managesProject(context, project) }, context.now);
+      applySchedules(store, { schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, autoStart: (project) => autoStartOf(context.settings, project, (key) => store.pageState.autoStart(key)), manages: (project) => managesProject(context, project) }, context.now);
     }
 
     const record = eventRecord(store, event, context.now);
@@ -284,7 +284,7 @@ class Flow {
       case 'triage-succeeded':
       case 'triage-failed':
       case 'triage-canceled':
-        return applyTriageEnd(store, { playbooks: context.playbooks, sources: context.settings.sources, autoStart: (project) => autoStartOf(context.settings, project), manages: (project) => managesProject(context, project), heldFor: (ticketId) => heldFor(store, context, ticketId) }, event, now);
+        return applyTriageEnd(store, { playbooks: context.playbooks, sources: context.settings.sources, autoStart: (project) => autoStartOf(context.settings, project, (key) => store.pageState.autoStart(key)), manages: (project) => managesProject(context, project), heldFor: (ticketId) => heldFor(store, context, ticketId) }, event, now);
       case 'session-started':
       case 'session-start-pending':
       case 'session-start-unconfirmed':

@@ -26,7 +26,7 @@ describe('renameProject', () => {
   });
 
   const SETTINGS = {
-    projects: { default: { name: 'My project', autoStart: false }, 'home-lab': { name: 'Home lab' } },
+    projects: { default: { name: 'My project' }, 'home-lab': { name: 'Home lab' } },
     repos: [{ name: 'acme/app', folder: 'D:/git/app', projectKey: 'default' }],
     sources: { board: { kind: 'github', repository: 'acme/app', projectKey: 'default' } },
     playbooks: { 'dev:fix': { description: 'Fixes it.', template: 'Fix it.', projectKey: 'default' } },
@@ -49,9 +49,10 @@ describe('renameProject', () => {
     const mine = ticket('1', 'default');
     const other = ticket('2', 'home-lab');
 
+    store.pageState.setAutoStart('default', false);
     expect(rename('default', 'acme-shop', version)).toMatchObject({ errors: [] });
     expect(read()).toEqual({
-      projects: { 'acme-shop': { name: 'My project', autoStart: false }, 'home-lab': { name: 'Home lab' } },
+      projects: { 'acme-shop': { name: 'My project' }, 'home-lab': { name: 'Home lab' } },
       repos: [{ name: 'acme/app', folder: 'D:/git/app', projectKey: 'acme-shop' }],
       sources: { board: { kind: 'github', repository: 'acme/app', projectKey: 'acme-shop' } },
       playbooks: { 'dev:fix': { description: 'Fixes it.', template: 'Fix it.', projectKey: 'acme-shop' } },
@@ -59,6 +60,7 @@ describe('renameProject', () => {
     });
     expect(Object.keys(read()['projects'] as object)).toEqual(['acme-shop', 'home-lab']);
     expect([store.work.ticket(mine)?.project, store.work.ticket(other)?.project]).toEqual(['acme-shop', 'home-lab']);
+    expect([store.pageState.autoStart('acme-shop'), store.pageState.autoStart('default')]).toEqual([false, true]);
     expect(loads).toBe(1);
   });
 
@@ -140,7 +142,10 @@ describe('removeProject', () => {
     const version = write(SETTINGS);
 
     workItem('contoso', 'done');
+    store.pageState.setAutoStart('contoso', false);
     expect(remove('contoso', version)).toMatchObject({ errors: [] });
+    // A project added again under the key starts with the default.
+    expect(store.pageState.autoStart('contoso')).toBe(true);
     expect(read()['projects']).toEqual({ acme: { name: 'ACME' } });
     expect(loads).toBe(1);
   });

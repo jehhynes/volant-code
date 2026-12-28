@@ -26,7 +26,8 @@ describe('auto-start off', () => {
   });
 
   it("leaves it unstarted while sessions.autoStart is off even when the project's own switch is on", () => {
-    const h = new Rig({ settings: { ...settings({ sessions: { autoStart: false } }), projects: { p: { name: 'P', managedBy: null, autoStart: true } } } });
+    const h = new Rig({ settings: settings({ sessions: { autoStart: false } }) });
+    h.store.pageState.setAutoStart('p', true);
     const [triage] = h.poll(issue('1'));
 
     expect(succeeded(h, triage)).toEqual([]);
@@ -34,7 +35,8 @@ describe('auto-start off', () => {
   });
 
   it("reads the ticket's project's own switch while sessions.autoStart is on", () => {
-    const h = new Rig({ settings: { ...settings({ sessions: { autoStart: true } }), projects: { p: { name: 'P', managedBy: null, autoStart: false } } } });
+    const h = new Rig({ settings: settings({ sessions: { autoStart: true } }) });
+    h.store.pageState.setAutoStart('p', false);
     const [triage] = h.poll(issue('1'));
 
     expect(succeeded(h, triage)).toEqual([]);
@@ -95,7 +97,8 @@ describe('auto-start off', () => {
     });
 
     it("leaves a due run unstarted while sessions.autoStart is off even when the project's own switch is on", () => {
-      const h = new Rig({ settings: { ...settings({ schedules: { cleanup: WEEKLY }, sessions: { autoStart: false } }), projects: { p: { name: 'P', managedBy: null, autoStart: true } } }, playbooks: playbooks(undefined, OPS) });
+      const h = new Rig({ settings: settings({ schedules: { cleanup: WEEKLY }, sessions: { autoStart: false } }), playbooks: playbooks(undefined, OPS) });
+      h.store.pageState.setAutoStart('p', true);
 
       h.now = at(15, 10);
       h.act({ type: 'tick' });
@@ -105,7 +108,8 @@ describe('auto-start off', () => {
     });
 
     it("reads the schedule's project's own switch while sessions.autoStart is on", () => {
-      const h = new Rig({ settings: { ...settings({ schedules: { cleanup: WEEKLY }, sessions: { autoStart: true } }), projects: { p: { name: 'P', managedBy: null, autoStart: false } } }, playbooks: playbooks(undefined, OPS) });
+      const h = new Rig({ settings: settings({ schedules: { cleanup: WEEKLY }, sessions: { autoStart: true } }), playbooks: playbooks(undefined, OPS) });
+      h.store.pageState.setAutoStart('p', false);
 
       h.now = at(15, 10);
       h.act({ type: 'tick' });

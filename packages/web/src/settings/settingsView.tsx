@@ -15,6 +15,7 @@ import { isPhone } from '../shell/layout.js';
 import { DelayedRead } from '../shell/readDelay.js';
 import { DevicesBlock, PairDialog, type RemoteView } from './pages/devices.js';
 import { CodeEntry, codeFrom, ErrorLine, LinksBlock, type LinkState } from './pages/links.js';
+import { ProjectAutoStartRow } from './pages/projectAutoStart.js';
 import { ProjectIdentityBlock } from './pages/projectIdentity.js';
 import { ReposBlock } from './pages/repos.js';
 import { type ThemeDialog, type ThemeDialogAction, ThemeDialogView, ThemesBlock } from './pages/theme.js';
@@ -135,6 +136,8 @@ export interface Handlers {
   typeLinkCode(project: string, text: string): void;
   /** Asks whether to make the environment `id` the project's managing one on every environment that runs it. */
   chooseManager(project: string, id: string): void;
+  /** Turns a project's auto-start on or off at once. */
+  projectAutoStart(project: string, on: boolean): void;
   /** Pairs with the project's managing environment, at the address `managedBy` names, by the code typed. */
   pairManager(project: string): Promise<unknown> | void;
   /** Pairs with a joinable project's managing environment by the code typed, then joins the project. */
@@ -688,6 +691,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'devices' ? <DevicesBlock remote={view.remote} setUp={state.config.environment !== undefined && (state.config.environment.address === null || state.config.environment.unserved !== null)} relays={(view.links.view?.paired.length ?? 0) > 0} on={on} /> : null}
           {section.block === 'links' ? <LinksBlock links={view.links} on={on} /> : null}
           {section.block === 'project-identity' && section.project !== undefined ? <ProjectIdentityBlock state={state} links={view.links} project={section.project} on={on} /> : null}
+          {section.block === 'project-auto-start' && section.project !== undefined ? <ProjectAutoStartRow state={state} project={section.project} on={on} /> : null}
           {section.block === 'join' ? <JoinBlock state={state} links={view.links} on={on} /> : null}
           {section.block === 'environment' ? <EnvironmentBlock machine={view.machine === null ? null : shownMachine(state, view.machine())} build={view.build()} environment={state.config.environment} error={view.machineError} choose={on.setEnvironmentIcon} /> : null}
           {section.block === 'connect-process' ? <ConnectProcessBlock on={on} /> : null}

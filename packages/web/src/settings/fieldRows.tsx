@@ -204,7 +204,7 @@ function SecretRow({ field, id, errors, on }: { field: Field; id: string; errors
  * 2026-11-27), with no area that takes presses beyond the box it shows. A press anywhere on it but the help's icon and popover flips the switch;
  * the row is not a <label>, which may not hold the icon's button too.
  */
-function SwitchRow({ id, label, required, help, checked, disabled, onChange }: { id: string; label: string; required: boolean; help: string; checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
+export function SwitchRow({ id, label, required, help, checked, disabled, onChange }: { id: string; label: string; required: boolean; help: string; checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
   const input = useRef<HTMLInputElement>(null);
 
   return (
