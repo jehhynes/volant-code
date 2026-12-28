@@ -26,7 +26,7 @@
   "settings.appearance.darkTheme.label": "Dark theme",
   "settings.appearance.lightTheme.help": "The theme every device shows in the light scheme: a bundled theme, or a .css file in the themes folder beside settings.json. You can edit the file; \"Reload\" shows an edit.",
   "settings.appearance.lightTheme.label": "Light theme",
-  "settings.appearance.page.help": "The language and color scheme every device shows, and the theme and background image for each scheme.",
+  "settings.appearance.page.help": "The color scheme every device shows, and the theme and background image for each scheme.",
   "settings.appearance.page.label": "Appearance",
   "settings.appearance.scheme.dark.label": "Dark",
   "settings.appearance.scheme.help": "\"System\" follows each device's light or dark setting as it changes.",

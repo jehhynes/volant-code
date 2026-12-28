@@ -183,12 +183,12 @@ describe('Settings on the web page', () => {
     expect(await shown('display')).toEqual({ title: 'Display', headings: ['Conversations', 'Dictation'], labels: ['Show message times and notes', 'Focus mode', 'Dictation', 'Hold to talk (experimental)', 'Hold to talk key'] });
     expect(await shown('browser')).toEqual({ title: 'Embedded browser', headings: [], labels: ['Embedded browser tabs'] });
     expect(host.querySelector('#settings-page-lede')?.textContent).toBe('Links opened in tabs beside conversations, through the browser extension, and its app shortcut.');
-    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Theme', 'Background image'], labels: ['Language', 'Color scheme', 'Light theme', 'Dark theme'] });
-    expect(host.querySelector('#settings-page-lede')?.textContent).toBe('The language and color scheme every device shows, and the theme and background image for each scheme.');
-    // The scheme comes under the language, above the themes, System selected while settings.json leaves it unset.
-    expect(host.querySelectorAll('.settings-section')[1]!.querySelector('[data-path="web.appearance.scheme"]')).not.toBeNull();
-    // The page is a release's, which does not offer the pseudo-language.
-    expect([...field<HTMLSelectElement>('web.language').options].map((option) => option.textContent)).toEqual(['System', 'English']);
+    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Theme', 'Background image'], labels: ['Color scheme', 'Light theme', 'Dark theme'] });
+    expect(host.querySelector('#settings-page-lede')?.textContent).toBe('The color scheme every device shows, and the theme and background image for each scheme.');
+    // The scheme comes above the themes, System selected while settings.json leaves it unset.
+    expect(host.querySelectorAll('.settings-section')[0]!.querySelector('[data-path="web.appearance.scheme"]')).not.toBeNull();
+    // The page is a release's, whose only language is English, so it offers no choice of one.
+    expect(host.querySelector('[data-path="web.language"]')).toBeNull();
     expect([...field<HTMLSelectElement>('web.appearance.scheme').options].map((option) => [option.value, option.textContent])).toEqual([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]);
     expect(field<HTMLSelectElement>('web.appearance.scheme').value).toBe('system');
     expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Environments', 'Remote access', 'Advanced'], labels: ['Tailscale', 'Auto pairing'] });
@@ -201,6 +201,15 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-note')).toBeNull();
     await go('sessions');
     expect(host.querySelector('[data-key="settings-file"]')).toBeNull();
+  });
+
+  it('offers the languages of a build from source, first on Appearance', async () => {
+    document.head.insertAdjacentHTML('beforeend', '<meta name="volant-language" content="system" data-preview>');
+    onTestFinished(() => document.querySelector('meta[name="volant-language"]')!.remove());
+    await opened();
+    await go('appearance');
+    expect(host.querySelector('.settings-section [data-path="web.language"]')).not.toBeNull();
+    expect([...field<HTMLSelectElement>('web.language').options].map((option) => option.textContent)).toEqual(['System', 'English', 'Pseudo-language (preview)']);
   });
 
   it("shows every text of its own in the page's language, on each page of its navigation", async () => {
@@ -237,7 +246,6 @@ describe('Settings on the web page', () => {
     ['triage', 'triage.timeoutSeconds', '60', 60],
     ['display', 'web.focusMode', false, false],
     ['display', 'web.holdToTalk', true, true],
-    ['appearance', 'web.language', 'en', 'en'],
     ['browser', 'web.iframeBrowser', true, true],
     ['devices', 'web.tailscale', true, true],
     ['devices', 'web.allowedHosts', 'pc.tail.ts.net', ['pc.tail.ts.net']],

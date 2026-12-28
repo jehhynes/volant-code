@@ -28,7 +28,7 @@ Open Settings with the gear icon. Changes wait until you select **Save**; **Disc
 **App**
 
 - **Display:** how conversations look, and [dictation](dictation.md).
-- **Appearance:** language, colors, themes and background images.
+- **Appearance:** colors, themes and background images.
 - **Embedded browser:** [links as tabs inside a work item](install-browser-extension.md#embedded-browser-tabs).
 
 On a paired device, a few of these are missing. Open them on the computer itself.
@@ -84,11 +84,11 @@ To be offered the highest effort levels, turn on **Show extreme effort levels** 
 
 ## Appearance
 
-- **Language** is the language of the pages on every device. System follows each browser's language. A page changes its language when you reload it. English is the only language so far. Dates and numbers that the page writes follow the first of your browser's languages that is also the page's, such as English (United Kingdom), and US English when there is none. Dates inside text from the server, such as when a snooze ends, are always in US format.
 - **Color scheme** is Light, Dark or System, which follows each device.
 - **Light theme** and **Dark theme** apply on every device.
 - **Import VS Code theme…** adds a theme from VS Code on this computer, or from a theme's `.json` file.
 - **Background image** puts a picture behind the page, one for light and one for dark, of up to 10 MB. **Dim** and **Blur** keep the text readable.
+- English is the only language so far. Dates and numbers that the page writes follow the first of your browser's languages that is also the page's, such as English (United Kingdom), and US English when there is none. Dates inside text from the server, such as when a snooze ends, are always in US format.
 
 To change a theme yourself, choose **Copy to themes folder** in its ⋯ menu, edit the `.css` file, and reload the page.
 
