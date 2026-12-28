@@ -140,7 +140,6 @@
   "history.reports.label": "Reports",
   "history.reportsOffered.label": "Reports offered",
   "history.repository.label": "Repository",
-  "history.resetFilters.label": "Reset filters",
   "history.runsInTerminal.event": "{{session}} now runs in the terminal",
   "history.runsStructured.event": "{{session}} now runs structured",
   "history.scheduleDue.event": "The schedule came due at {{time}}",

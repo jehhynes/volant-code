@@ -177,7 +177,7 @@ The text of the converted parts of the UI is in `packages/shared/src/language/en
 - After you add, remove or rename a key, or change the values a text takes, run `npm run texts:sync`, which writes each key's values as types to `messages.ts`. `npm run texts:list -- --kind error` prints each text with the code around its uses. The code writes a key whole, in single quotes, so that this list finds it.
 - Logs, prompts, and text that agents read stay in code, in English.
 - The page reads its text, dates and numbers from [pageTexts.ts](../packages/web/src/language/pageTexts.ts), whose language is set once, before the page first draws. That is the one exception to design rule 11; the reason is in the file.
-- The server does not translate. It sends a refusal's message (`{ key, values }`) beside its English text ([refusal.ts](../packages/server/src/routes/refusal.ts)), since pages in several languages, and of older builds, read the same server.
+- The server does not translate. History's sentences and a harness's field text come from the files through `english.t(...)`, finished in English. The server sends a refusal's message (`{ key, values }`) beside its English text ([refusal.ts](../packages/server/src/routes/refusal.ts)), since pages in several languages, and of older builds, read the same server.
 
 ## Theme variables
 

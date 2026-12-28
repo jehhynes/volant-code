@@ -26,6 +26,7 @@
   "common.rename.label": "Rename",
   "common.replace.label": "Replace",
   "common.reset.label": "Reset",
+  "common.resetFilters.label": "Reset filters",
   "common.retry.label": "Retry",
   "common.save.label": "Save",
   "common.serverNoAnswer.error": "The server did not answer.",

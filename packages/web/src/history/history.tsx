@@ -641,7 +641,7 @@ function FiltersMenu({ ui, categories, close }: { ui: HistoryUi; categories: rea
       <MenuRow action="history-all" data={{ 'data-all': 'open' }} icon="expand-all" label={t('history.expandAll.label')} onClick={then(() => actions.all(true))} />
       <MenuRow action="history-all" data={{ 'data-all': 'close' }} icon="collapse-all" label={t('history.collapseAll.label')} onClick={then(() => actions.all(false))} />
       <div class="menu-separator" role="separator"></div>
-      <MenuRow action="history-reset" disabled={ui.hidden.length === 0} icon="discard" label={t('history.resetFilters.label')} onClick={then(actions.resetChips)} />
+      <MenuRow action="history-reset" disabled={ui.hidden.length === 0} icon="discard" label={t('common.resetFilters.label')} onClick={then(actions.resetChips)} />
     </div>
   );
 }
@@ -650,7 +650,7 @@ function FiltersMenu({ ui, categories, close }: { ui: HistoryUi; categories: rea
 function GroupEmpty({ total }: { total: number }): VNode {
   const actions = HistoryActionsContext.use();
 
-  return <p class="hist-empty">{total === 0 ? t('history.nothingRecorded.empty') : <>{t('history.noMatches.empty')} <button type="button" class="dialog-button" data-action="history-reset-all" onClick={() => (actions.filter(''), actions.resetChips())}>{t('history.resetFilters.label')}</button></>}</p>;
+  return <p class="hist-empty">{total === 0 ? t('history.nothingRecorded.empty') : <>{t('history.noMatches.empty')} <button type="button" class="dialog-button" data-action="history-reset-all" onClick={() => (actions.filter(''), actions.resetChips())}>{t('common.resetFilters.label')}</button></>}</p>;
 }
 
 /**

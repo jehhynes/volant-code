@@ -33,6 +33,7 @@ export interface Messages {
   'common.rename.label': null;
   'common.replace.label': null;
   'common.reset.label': null;
+  'common.resetFilters.label': null;
   'common.retry.label': null;
   'common.save.label': null;
   'common.serverNoAnswer.error': null;
@@ -189,7 +190,6 @@ export interface Messages {
   'history.reports.label': null;
   'history.reportsOffered.label': null;
   'history.repository.label': null;
-  'history.resetFilters.label': null;
   'history.runsInTerminal.event': { session: string | number };
   'history.runsStructured.event': { session: string | number };
   'history.scheduleDue.event': { time: string | number };
@@ -354,7 +354,6 @@ export interface Messages {
   'log.liveLastLineChecked.status': { seconds: string | number; time: string | number };
   'log.loadEarlier.label': null;
   'log.loaded.status': { count: number };
-  'log.loading.status': null;
   'log.matches.status': { shown: string | number; total: string | number };
   'log.newestOnly.note': { lines: string | number };
   'log.noFile.empty': null;
@@ -374,7 +373,6 @@ export interface Messages {
   'log.phone.pausedNewLines.status': { count: number };
   'log.phone.pausedSkipped.status': null;
   'log.replaced.note': null;
-  'log.resetFilters.label': null;
   'log.resume.label': null;
   'log.searchFurther.note': null;
   'log.skipped.note': null;
