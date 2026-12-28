@@ -157,6 +157,18 @@ describe('pick', () => {
     expect(h.send({ type: 'pick', ticketId }).refused).toBe('The ticket already has a work item.');
   });
 
+  it("runs the start's edited prompt, with its files saved for the new work item, and leaves the ticket in the pool when a file is not saved", () => {
+    const h = new Rig({ playbooks: MANUAL });
+    const ticketId = pooled(h);
+
+    expect(() => h.send({ type: 'pick', ticketId, prompt: 'Answer it.', promptFor: () => { throw new Error('shot.png was not saved.'); } })).toThrow('shot.png was not saved.');
+    expect([h.store.work.workItem(1), h.store.work.poolTriages(ticketId).length]).toEqual([null, 1]);
+
+    const start = only(h.act({ type: 'pick', ticketId, prompt: 'Answer it.', promptFor: (workItemId) => `Answer it. @uploads/${workItemId}/shot.png` }), 'start-session');
+
+    expect(start.prompt).toBe('Answer it. @uploads/1/shot.png');
+  });
+
   it('makes no second work item when the claim shows on the next poll, and a reopened assigned ticket waits for Start', () => {
     const h = new Rig({ playbooks: MANUAL });
     h.started(only(h.act({ type: 'pick', ticketId: pooled(h) }), 'start-session'));

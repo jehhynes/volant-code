@@ -16,6 +16,8 @@ useTempDir();
 
 describe("the web page's row commands in the window scope rule", () => {
   const stores: Store[] = [];
+  /** The prompts the pool ticket's Starts with files gave. */
+  const picked: string[] = [];
 
   afterEach(() => {
     for (const store of stores.splice(0)) store.close();
@@ -41,6 +43,9 @@ describe("the web page's row commands in the window scope rule", () => {
       },
       poolAction: (ticketId, name, extra) => {
         pools.push([ticketId, name, extra]);
+        // The pick makes work item 7.
+        if (extra.promptFor !== undefined) picked.push(extra.promptFor(7));
+        if (extra.prompt?.startsWith('Refuse') === true) return 'The ticket is not in the pool.';
         return 'id' in name && name.id === 'start' ? null : 'The ticket no longer offers this.';
       },
       rowOpen: (target, url) => {
@@ -126,6 +131,22 @@ describe("the web page's row commands in the window scope rule", () => {
     expect(await rows.rowAction(page.key, { scopeGen: 1, opId: 'e', workItemId: 3, id: 'start', files: [shot] })).toEqual({ status: 400, body: { error: 'Files go with a prompt.' } });
     expect(actions.splice(0).map(([, name, extra]) => [name.id, extra.prompt])).toEqual([['start', expect.stringMatching(/^Refuse it @/)]]);
     expect(saved()).toHaveLength(1);
+  });
+
+  it("gives a pool ticket's Start its files to save under the work item the pick makes, deleting them when the pick is refused", async () => {
+    const { rows, openPage, pools } = setup();
+    const page = openPage();
+    const shot = { name: 'shot.png', base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==' };
+    const saved = () => (existsSync(uploadFolder(7, dir)) ? readdirSync(uploadFolder(7, dir)) : []);
+
+    expect((await rows.poolAction(page.key, { opId: 'a', ticketId: 9, id: 'start', prompt: 'Fix it', files: [shot] })).status).toBe(200);
+    expect(pools.splice(0)).toEqual([[9, { id: 'start' }, { prompt: 'Fix it', promptFor: expect.any(Function) }]]);
+    expect(picked.splice(0)).toEqual([expect.stringMatching(/^Fix it @.*\.png"?$/)]);
+    expect(saved()).toHaveLength(1);
+
+    expect((await rows.poolAction(page.key, { opId: 'b', ticketId: 9, id: 'start', prompt: 'Refuse it', files: [shot] })).status).toBe(409);
+    expect(saved()).toHaveLength(1);
+    expect(await rows.poolAction(page.key, { opId: 'c', ticketId: 9, id: 'start', files: [shot] })).toEqual({ status: 400, body: { error: 'Files go with a prompt.' } });
   });
 
   it("runs Open in VS Code only on the page's selected work item, for its scope generation, once per opId", async () => {

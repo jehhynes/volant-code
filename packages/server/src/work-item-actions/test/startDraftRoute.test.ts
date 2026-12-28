@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rig, issue, playbooks } from '../../flow/test/flowRig.js';
 import { legacyPrompt } from '../../test/legacyPrompt.js';
-import { startDraft, ticketTriage } from '../startDraftRoute.js';
+import { poolStartDraft, startDraft, ticketTriage } from '../startDraftRoute.js';
 import type { StartDraftDeps } from '../startDraftRoute.js';
 
 const deps = (h: Rig): StartDraftDeps => ({
@@ -9,6 +9,7 @@ const deps = (h: Rig): StartDraftDeps => ({
   workItem: (id) => h.store.work.workItem(id),
   ticket: (id) => h.store.work.ticket(id),
   triage: (workItemId) => h.store.work.triagesFor(workItemId).filter((entry) => entry.playbook !== null).at(-1) ?? null,
+  poolTriage: (ticketId) => h.store.work.poolTriages(ticketId).filter((entry) => entry.playbook !== null).at(-1) ?? null,
   links: (ticketId) => h.store.work.linksFor(ticketId),
 });
 
@@ -25,6 +26,26 @@ describe('start-draft', () => {
     expect('playbooks' in draft && draft.playbooks.find((one) => one.name === 'dev:review')).toEqual({ name: 'dev:review', runAs: { harness: 'codex', effort: 'high' } });
     // The session's ID and report command are filled only when it starts, in the environment it starts in.
     expect(startDraft(deps(h), 1, 'dev:review')).toMatchObject({ prompt: 'Review #1 with {{report}} in {{session.id}}' });
+  });
+
+  it("fills a pool ticket's prompt from its pool triage, as the session its pick starts would get it, and refuses one with no triage result or out of the pool", () => {
+    const h = new Rig();
+    const pooled = { ...issue('1', false), pool: true };
+    const triage = h.poll(pooled)[0];
+
+    expect(poolStartDraft(deps(h), 1, null)).toEqual({ refused: 'The ticket has no triage result yet.' });
+    h.triaged(triage, 'dev:question');
+
+    const draft = poolStartDraft(deps(h), 1, null);
+
+    expect(draft).toMatchObject({ playbook: 'dev:question', own: null, mode: null, guidance: null, prompt: expect.stringContaining('Answer Issue 1.') });
+    expect(poolStartDraft(deps(h), 1, 'other:thing')).toEqual({ refused: 'other:thing is not a playbook this ticket can run.' });
+
+    const start = h.act({ type: 'pick', ticketId: 1 }).find((action) => action.type === 'start-session');
+
+    expect('prompt' in draft && draft.prompt).toBe(start?.prompt);
+    h.poll({ ...pooled, pool: false });
+    expect(poolStartDraft(deps(h), 1, null)).toEqual({ refused: 'The ticket is not in the pool.' });
   });
 
   it("gives triage's result with the links of the ticket's text, for a start in another environment, and none without a triage", () => {
@@ -51,7 +72,7 @@ describe('start-draft', () => {
 
     const t = new Rig();
     t.triaged(t.poll(issue('1'))[0], 'dev:question');
-    expect(startDraft(deps(t), 1, 'other:thing')).toEqual({ refused: 'other:thing is not a playbook this work item can run.' });
+    expect(startDraft(deps(t), 1, 'other:thing')).toEqual({ refused: 'other:thing is not a playbook this ticket can run.' });
     t.act({ type: 'start', workItemId: 1 });
     expect(startDraft(deps(t), 1, null)).toMatchObject({ playbook: 'dev:question', playbooks: expect.arrayContaining([{ name: 'dev:question', runAs: { harness: 'claude', model: { id: 'opus' } } }]), own: null });
     expect(startDraft(deps(t), 9, null)).toEqual({ refused: 'The work item is gone.' });

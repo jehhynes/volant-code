@@ -110,7 +110,7 @@ export function requestFact(event: FlowEvent): HistoryFact | null {
     case 'delete':
       return { type: 'deleted' };
     case 'pick':
-      return { type: 'picked', playbook: event.playbook ?? null, guidance: textOf(event.guidance), ...chosen(event.choice) };
+      return { type: 'picked', playbook: event.playbook ?? null, guidance: textOf(event.guidance), ...(textOf(event.prompt) === null ? {} : { prompt: textOf(event.prompt)! }), ...chosen(event.choice) };
     case 'retriage-pool':
       return { type: 'pool-retriaged' };
     case 'snooze':

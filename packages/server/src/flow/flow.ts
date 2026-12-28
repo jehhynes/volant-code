@@ -1,4 +1,4 @@
-import type { AssignmentEvent, WorktreeFoundEvent } from '@volant/domain/transitions/assignment';
+import type { AssignmentEvent, PickEvent, WorktreeFoundEvent } from '@volant/domain/transitions/assignment';
 import { applyPick, applyPoll, applyRetriagePool, applyWorktreeFound } from '../transitions/assignmentStore.js';
 import type { StartKind } from '@volant/domain/harnesses/detection';
 import { applyChildStart, permissionStartRefusal, scheduleStarts, sessionNewPlace, startSession } from '../transitions/startsStore.js';
@@ -65,6 +65,7 @@ export type ReportInput = { kind: string } & Record<string, unknown>;
 
 export type FlowEvent =
   | AssignmentEvent
+  | (PickEvent & { promptFor?(workItemId: number): string })
   | ClaimEvent
   | EnvironmentClaimEvent
   | { type: 'poll-failed'; source: string; error: string }

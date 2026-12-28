@@ -161,8 +161,8 @@ function poolRecords(store: AssignmentStore, ticketId: number): PoolRecords {
   };
 }
 
-/** Runs a pick and writes the work item it creates; returns the refusal, or null. */
-export function applyPick(store: AssignmentStore, event: PickEvent, now: number, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>): string | null {
+/** Runs a pick and writes the work item it creates, its prompt with its files for the work item's ID (`promptFor`); returns the refusal, or null. */
+export function applyPick(store: AssignmentStore, event: PickEvent & { promptFor?(workItemId: number): string }, now: number, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>): string | null {
   const outcome = pick({ ...poolRecords(store, event.ticketId), playbooks }, event, now);
 
   if ('refused' in outcome) {
@@ -174,6 +174,8 @@ export function applyPick(store: AssignmentStore, event: PickEvent, now: number,
   for (const id of outcome.changes.triages) {
     store.work.updateTriage(id, { workItemId: item.id });
   }
+
+  if (event.promptFor !== undefined) store.work.updateWorkItem(item.id, { startPrompt: event.promptFor(item.id) });
 
   store.recordFact(outcome.fact);
   return null;

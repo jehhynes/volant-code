@@ -1,6 +1,6 @@
-// The page's `start-draft` route: the choices of the shown work item's start draft, and the prompt a playbook would send for it, filled as its
+// The page's `start-draft` and `pool-start-draft` routes: the choices of the shown work item's or a pool ticket's start draft, and the prompt a playbook would send for it, filled as its
 // task session's start fills it (startsStore.ts).
-import { START_DRAFT } from '@volant/shared/routes/startDraftRoutes';
+import { POOL_START_DRAFT, START_DRAFT } from '@volant/shared/routes/startDraftRoutes';
 import type { StartDraft } from '@volant/shared/routes/startDraftRoutes';
 import type { TicketTriage } from '@volant/shared/routes/startTicketRoutes';
 import type { Playbook } from '@volant/domain/settings/playbook';
@@ -10,7 +10,7 @@ import type { Link, Ticket, Triage, WorkItem } from '@volant/domain/model';
 import { repoOf } from '@volant/domain/git/repo';
 import { renderTaskPrompt } from '@volant/domain/settings/template';
 import { preference, runAs, templateValues } from '@volant/domain/transitions/sessionStart';
-import { handleWorkItemRoute } from '../routes/routeHandler.js';
+import { handleRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 
 export interface StartDraftDeps {
@@ -19,7 +19,40 @@ export interface StartDraftDeps {
   ticket(id: number): Ticket | null;
   /** The work item's latest triage that chose a playbook; null for none. */
   triage(workItemId: number): Triage | null;
+  /** The pool ticket's latest triage that chose a playbook; null for none. */
+  poolTriage(ticketId: number): Triage | null;
   links(ticketId: number): Link[];
+}
+
+/** A draft's fields but its playbooks and prompt: triage's playbook, and a work item's pending choices, none for a pool ticket. */
+type Pending = Pick<StartDraft, 'mode' | 'startChoice' | 'guidance'>;
+
+/**
+ * The start draft of `ticket`, triaged to `triaged`, with `asked`'s prompt (triage's for null) as `prompt` gives it for a playbook, filled with
+ * `context` where it gives undefined; why not, else.
+ */
+function playbookDraft(deps: Pick<StartDraftDeps, 'config'>, ticket: Ticket, triaged: string, asked: string | null, pending: Pending, context: string, prompt: (name: string) => string | null | undefined): StartDraft | { refused: string } {
+  const { settings, playbooks } = deps.config();
+  const choices = playbookChoices(triaged, ticket.source, ticket.project, playbooks);
+  const names = choices.length === 0 ? [triaged] : choices;
+  const name = asked ?? triaged;
+  const playbook = names.includes(name) ? taskPlaybook(playbooks, name) : null;
+  const draft = (text: string | null): StartDraft => ({ playbook: triaged, playbooks: names.map((one) => ({ name: one, runAs: runAs(settings, taskPlaybook(playbooks, one)) })), own: null, ...pending, prompt: text });
+
+  if (playbook === null) {
+    // A playbook settings moved to another project renders no prompt, and the draft offers the ticket's project's playbooks in its place.
+    return asked === null && choices.length > 0 ? draft(null) : { refused: `${name} is not a playbook this ticket can run.` };
+  }
+
+  const given = prompt(name);
+
+  if (given !== undefined) {
+    return draft(given);
+  }
+
+  const rendered = renderTaskPrompt(playbook.template, templateValues(ticket, repoOf(settings, ticket), context));
+
+  return 'error' in rendered ? { refused: `Playbook ${playbook.name}: ${rendered.error}` } : draft(rendered.text);
 }
 
 /**
@@ -34,45 +67,34 @@ export function startDraft(deps: StartDraftDeps, workItemId: number, asked: stri
     return { refused: 'The work item is gone.' };
   }
 
-  const { settings, playbooks } = deps.config();
-  const fallback = settings.models.default.harness;
   const pending = { mode: item.mode ?? null, startChoice: item.startChoice ?? null, guidance: item.guidance };
 
   if (item.playbook === null) {
-    return { playbook: null, playbooks: [], own: preference(item.model, item.effort, item.speed, item.harness ?? fallback), ...pending, prompt: null };
+    return { playbook: null, playbooks: [], own: preference(item.model, item.effort, item.speed, item.harness ?? deps.config().settings.models.default.harness), ...pending, prompt: null };
   }
 
-  const choices = playbookChoices(item.playbook, ticket.source, ticket.project, playbooks);
-  const names = choices.length === 0 ? [item.playbook] : choices;
-  const name = asked ?? item.playbook;
-  const playbook = names.includes(name) ? taskPlaybook(playbooks, name) : null;
+  return playbookDraft(deps, ticket, item.playbook, asked, pending, deps.triage(item.id)?.context ?? '', (name) =>
+    // A started work item's draft is New session in this work item…'s, which needs no prompt, so a template that does not fill refuses nothing.
+    item.status !== 'unstarted' && item.status !== 'queued'
+      ? null
+      : // A queued start's edited prompt runs in place of its playbook's template while the playbook stays (startsStore.ts).
+        item.startPrompt != null && name === item.playbook
+        ? item.startPrompt
+        : undefined,
+  );
+}
 
-  // A playbook settings moved to another project renders no prompt, and the draft offers the ticket's project's playbooks in its place.
-  if (playbook === null && asked === null && choices.length > 0) {
-    return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(settings, taskPlaybook(playbooks, one)) })), own: null, ...pending, prompt: null };
+/** The start draft of a pool ticket, filled from its pool triage, as `startDraft` gives a work item's. */
+export function poolStartDraft(deps: StartDraftDeps, ticketId: number, asked: string | null): StartDraft | { refused: string } {
+  const ticket = deps.ticket(ticketId);
+
+  if (ticket === null || !ticket.pool) {
+    return { refused: 'The ticket is not in the pool.' };
   }
 
-  if (playbook === null) {
-    return { refused: `${name} is not a playbook this work item can run.` };
-  }
+  const triage = deps.poolTriage(ticketId);
 
-  // A started work item's draft is New session in this work item…'s, which needs no prompt, so a template that does not fill refuses nothing.
-  if (item.status !== 'unstarted' && item.status !== 'queued') {
-    return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(settings, taskPlaybook(playbooks, one)) })), own: null, ...pending, prompt: null };
-  }
-
-  // A queued start's edited prompt runs in place of its playbook's template while the playbook stays (startsStore.ts).
-  if (item.startPrompt != null && name === item.playbook) {
-    return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(settings, taskPlaybook(playbooks, one)) })), own: null, ...pending, prompt: item.startPrompt };
-  }
-
-  const rendered = renderTaskPrompt(playbook.template, templateValues(ticket, repoOf(settings, ticket), deps.triage(item.id)?.context ?? ''));
-
-  if ('error' in rendered) {
-    return { refused: `Playbook ${playbook.name}: ${rendered.error}` };
-  }
-
-  return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(settings, taskPlaybook(playbooks, one)) })), own: null, ...pending, prompt: rendered.text };
+  return triage === null ? { refused: 'The ticket has no triage result yet.' } : playbookDraft(deps, ticket, triage.playbook!, asked, { mode: null, startChoice: null, guidance: null }, triage.context ?? '', () => undefined);
 }
 
 /** What a start of the work item in another environment sends of its triage. */
@@ -95,6 +117,11 @@ export function startDraftRoutes(deps: StartDraftDeps): RouteHandler[] {
       const draft = startDraft(deps, workItemId, playbook);
 
       return 'refused' in draft ? { status: 409, body: { error: draft.refused } } : { status: 200, body: { ...draft, triage: ticketTriage(deps, workItemId), files: true as const } };
+    }),
+    handleRoute(POOL_START_DRAFT, async ({ ticketId, playbook }) => {
+      const draft = poolStartDraft(deps, ticketId, playbook);
+
+      return 'refused' in draft ? { status: 409, body: { error: draft.refused } } : { status: 200, body: { ...draft, files: true as const } };
     }),
   ];
 }

@@ -12,8 +12,7 @@ import { parseAction } from './operatorEvents.js';
 import { OPEN_IN_VSCODE, rowOpenUrl } from './pageOpens.js';
 import { RowCommands } from './rowCommands.js';
 import { runAction } from './workActions.js';
-import type { WorkActions } from './workActions.js';
-import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
+import type { SentControl, WorkActions } from './workActions.js';
 
 interface ListedRowCommandsDeps {
   views(): { model: Pick<ReadModel, 'groups'>; snapshot: Pick<Snapshot, 'workItems' | 'pool' | 'repoKeys'> };
@@ -27,7 +26,7 @@ interface ListedRowCommandsDeps {
 /** The page's row commands, checked against the current list. */
 export function listedRowCommands({ views, workActions, send, launch, windows, log }: ListedRowCommandsDeps): RowCommands {
   /** Runs the action on the current row. Uses `gone` if the row is missing and `cannot` if parsing rejects the event before dispatch. */
-  const runListed = (target: RowTarget, id: string, sent: RowControl, gone: string, cannot: string) => {
+  const runListed = (target: RowTarget, id: string, sent: SentControl, gone: string, cannot: string) => {
     const { model, snapshot } = views();
     const row = actionRowOf(model, snapshot, target);
 

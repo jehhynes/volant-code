@@ -1152,6 +1152,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       workItem: (id) => store.work.workItem(id),
       ticket: (id) => store.work.ticket(id),
       triage: (workItemId) => store.work.triagesFor(workItemId).filter((entry) => entry.playbook !== null).at(-1) ?? null,
+      poolTriage: (ticketId) => store.work.poolTriages(ticketId).filter((entry) => entry.playbook !== null).at(-1) ?? null,
       links: (ticketId) => store.work.linksFor(ticketId),
     }),
     ...handoffRoutes({

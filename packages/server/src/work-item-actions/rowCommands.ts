@@ -5,6 +5,7 @@ import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@volant/shared/r
 import { AttachmentError, firstMessageFiles } from '../new-session/firstMessageFiles.js';
 import type { RowTarget } from '../read-model/rowTarget.js';
 import type { Why } from '../routes/commandResult.js';
+import type { SentControl } from './workActions.js';
 import { doneOr, handleRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler, RouteReply } from '../routes/routeHandler.js';
 
@@ -19,7 +20,7 @@ export interface RowCommandsDeps {
   /** Opens a row's ticket URL or link in the default browser, the row named by its work item or pool ticket, after checking that it holds the URL now: why not, or null. */
   rowOpen(target: RowTarget, url: string): string | null;
   /** Runs one of a pool ticket's row controls, named as `rowAction`'s are, after checking that its list row still offers it: why not, or null. */
-  poolAction(ticketId: number, name: ControlName, sent: RowControl): Why;
+  poolAction(ticketId: number, name: ControlName, sent: SentControl): Why;
   /** The time Start's files are saved at; `Date.now` when left out. */
   now?(): number;
   /** The folder Start's files are saved in; the upload folder when left out. */
@@ -48,23 +49,23 @@ export class RowCommands {
       return done;
     }
 
-    const answer = files?.length ? this.#startWithFiles(workItemId, id, sent, files) : doneOr(this.deps.rowAction(workItemId, { id }, sent));
+    const answer = files?.length ? this.#startWithFiles(id, sent, files, (saved) => this.deps.rowAction(workItemId, { id }, { ...sent, prompt: saved.prompt(workItemId) })) : doneOr(this.deps.rowAction(workItemId, { id }, sent));
 
     keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);
     return answer;
   }
 
-  /** Start with files: saves them under the work item, appends their mentions to the prompt and starts; deletes them when the start is refused. */
-  #startWithFiles(workItemId: number, id: string, sent: RowControl, files: NonNullable<RowAction['files']>): RouteReply<{ done: true }> {
+  /** Start with files: `run` saves them under the work item with their mentions after the prompt, and starts; they are deleted when the start is refused. */
+  #startWithFiles(id: string, sent: RowControl, files: NonNullable<RowAction['files']>, run: (saved: ReturnType<typeof firstMessageFiles>) => Why): RouteReply<{ done: true }> {
     if (id !== 'start') return { status: 400, body: { error: 'Only Start takes files.' } };
     // A start without a prompt runs its playbook's; files go only with a prompt the page shows.
     if (sent.prompt == null || sent.prompt.trim() === '') return { status: 400, body: { error: 'Files go with a prompt.' } };
 
     const attachments = firstMessageFiles(files, sent.prompt, this.deps.now?.() ?? Date.now(), this.deps.uploadDir);
-    let why: ReturnType<RowCommandsDeps['rowAction']>;
+    let why: Why;
 
     try {
-      why = this.deps.rowAction(workItemId, { id }, { ...sent, prompt: attachments.prompt(workItemId) });
+      why = run(attachments);
     } catch (error) {
       attachments.discard();
       if (!(error instanceof AttachmentError)) throw error;
@@ -76,19 +77,19 @@ export class RowCommands {
   }
 
   /**
-   * `pool-action` (`POOL_ACTION`): one of a pool ticket's row controls (Start, Start with guidance…, Triage again,
+   * `pool-action` (`POOL_ACTION`): one of a pool ticket's row controls (Start, Triage again,
    * Snooze…, Unsnooze), for any pool ticket the page lists, since a pool ticket has no conversation to select; rechecked against its row when it
    * runs. 409 with why not. A repeated `opId` answers the first result.
    */
-  poolAction(pageKey: string, { opId, ticketId, id, ...sent }: PoolAction): ReplyTo<typeof POOL_ACTION> {
+  poolAction(pageKey: string, { opId, ticketId, id, files, ...sent }: PoolAction): ReplyTo<typeof POOL_ACTION> {
     const done = this.#rowActions.get(`${pageKey} ${opId}`);
 
     if (done !== undefined) {
       return done;
     }
 
-    const why = this.deps.poolAction(ticketId, { id }, sent);
-    const answer = doneOr(why);
+    // The pick makes the work item the files are saved under, so it saves them itself (`promptFor`), before the start is scheduled.
+    const answer = files?.length ? this.#startWithFiles(id, sent, files, (saved) => this.deps.poolAction(ticketId, { id }, { ...sent, promptFor: saved.prompt })) : doneOr(this.deps.poolAction(ticketId, { id }, sent));
 
     keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);
     return answer;

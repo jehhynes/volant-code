@@ -2570,7 +2570,7 @@ describe('the web page routes', () => {
 
     const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
     const action = 'Expected {pageKey, scopeGen, opId, workItemId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?, mode?, prompt?, files?}.';
-    const pool = 'Expected {pageKey, opId, ticketId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?, mode?, prompt?}.';
+    const pool = 'Expected {pageKey, opId, ticketId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?, mode?, prompt?, files?}.';
     const command = 'Expected {pageKey, scopeGen, opId, workItemId}.';
     const open = 'Expected {pageKey, opId, workItemId or ticketId, url}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [

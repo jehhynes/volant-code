@@ -41,11 +41,14 @@ export interface ActionPorts {
   send(event: RowOperatorEvent): Why;
 }
 
+/** What the page sent with an action; a pool ticket's Start with files also has `promptFor`, which saves them under the work item the pick makes and gives its prompt. */
+export type SentControl = RowControl & { promptFor?(workItemId: number): string };
+
 /** A work item action: its offer on a row, the input it takes from what the page sent, and what it runs. */
 export interface WorkAction<I> {
   offer(row: ActionRow): ActionOffer | null;
   /** The input from what the page sent with the action, read against the offer it answers, or why not. */
-  input(sent: RowControl, offer: ActionOffer): { value: I } | { refused: string };
+  input(sent: SentControl, offer: ActionOffer): { value: I } | { refused: string };
   run(input: I, row: ActionRow, ports: ActionPorts): Why;
 }
 
@@ -90,7 +93,7 @@ const NOT_OFFERED = 'This work item can no longer do that.';
  * Runs the action `id` on `row` as it is now with what the page sent: 409 `not-offered` when the row does not offer it now, why not when the
  * input does not do, else the action's answer.
  */
-export function runAction(actions: WorkActions, row: ActionRow, id: string, sent: RowControl, ports: ActionPorts): Why {
+export function runAction(actions: WorkActions, row: ActionRow, id: string, sent: SentControl, ports: ActionPorts): Why {
   const action = actions.get(id);
   const offer = action?.offer(row) ?? null;
 

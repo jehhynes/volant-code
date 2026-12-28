@@ -2,7 +2,7 @@
 // harness chips offer, and the prompt a playbook would send.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, arrayOf, expecting, nullOr, numberSchema, objectOf, stringSchema, trueSchema } from './schema.js';
+import { absentOr, arrayOf, expecting, integerSchema, nullOr, numberSchema, objectOf, stringSchema, trueSchema } from './schema.js';
 import { modelPreferenceSchema } from '../models.js';
 import type { ModelPreference } from '../models.js';
 import { sessionModeSchema } from '../sessionMode.js';
@@ -38,6 +38,19 @@ export interface StartDraft {
 }
 
 export type StartDraftInput = { scopeGen: number; playbook: string | null };
+export type PoolStartDraftInput = { ticketId: number; playbook: string | null };
+
+const startDraftSchema = objectOf<StartDraft>({
+  playbook: nullOr(stringSchema),
+  playbooks: arrayOf(objectOf<StartPlaybook>({ name: stringSchema, runAs: modelPreferenceSchema })),
+  own: nullOr(modelPreferenceSchema),
+  mode: absentOr(nullOr(sessionModeSchema)),
+  startChoice: absentOr(nullOr(modelPreferenceSchema)),
+  guidance: absentOr(nullOr(stringSchema)),
+  prompt: nullOr(stringSchema),
+  triage: absentOr(nullOr(ticketTriageSchema)),
+  files: absentOr(trueSchema),
+});
 
 /**
  * The start draft's choices for the work item the page shows, and the prompt of `playbook` (triage's for null): Start's and Change start…'s, and
@@ -48,17 +61,20 @@ export const START_DRAFT: Route<StartDraftInput, StartDraft> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}start-draft`,
   input: expecting('Expected {pageKey, scopeGen, playbook}.', objectOf<StartDraftInput>({ scopeGen: numberSchema, playbook: nullOr(stringSchema) })),
-  response: objectOf<StartDraft>({
-    playbook: nullOr(stringSchema),
-    playbooks: arrayOf(objectOf<StartPlaybook>({ name: stringSchema, runAs: modelPreferenceSchema })),
-    own: nullOr(modelPreferenceSchema),
-    mode: absentOr(nullOr(sessionModeSchema)),
-    startChoice: absentOr(nullOr(modelPreferenceSchema)),
-    guidance: absentOr(nullOr(stringSchema)),
-    prompt: nullOr(stringSchema),
-    triage: absentOr(nullOr(ticketTriageSchema)),
-    files: absentOr(trueSchema),
-  }),
+  response: startDraftSchema,
   access: { localOnly: false, scope: 'work-item' },
+  timeoutMs: COMMAND_MS,
+};
+
+/**
+ * The start draft of a pool ticket the page lists, as `START_DRAFT` gives a work item's: filled from its pool triage, as the pick's session
+ * would get it. 409 for a ticket not in the pool or with no triage result, and as `START_DRAFT` does.
+ */
+export const POOL_START_DRAFT: Route<PoolStartDraftInput, StartDraft> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}pool-start-draft`,
+  input: expecting('Expected {pageKey, ticketId, playbook}.', objectOf<PoolStartDraftInput>({ ticketId: integerSchema, playbook: nullOr(stringSchema) })),
+  response: startDraftSchema,
+  access: { localOnly: false, scope: 'page', project: { ticket: 'ticketId' } },
   timeoutMs: COMMAND_MS,
 };

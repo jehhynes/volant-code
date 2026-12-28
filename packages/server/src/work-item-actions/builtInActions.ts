@@ -11,11 +11,11 @@ import type { ControlIcon, RowOperatorEvent } from '../read-model/rows.js';
 import { workAction } from './workActions.js';
 import { isWorktree } from '../git/worktrees.js';
 import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
-import type { ActionForm, ActionOffer, ActionRow, FormField, WorkActionEntry } from './workActions.js';
+import type { ActionForm, ActionOffer, ActionRow, FormField, SentControl, WorkActionEntry } from './workActions.js';
 import type { ModelPreference } from '@volant/shared/models';
 
 /** The fields an action's input sets on its event. */
-type Fields = Record<string, string | number | null | ModelPreference>;
+type Fields = Record<string, string | number | null | ModelPreference | ((workItemId: number) => string)>;
 
 /** Why Approve waits while the agent works on a message the operator sent instead. */
 export const APPROVE_WAITS = 'You can approve once the agent stops working.';
@@ -92,10 +92,11 @@ function formInput(sent: RowControl, offer: ActionOffer): { value: Fields } | { 
  * What Start takes from a work item's start draft, which has no form: the box's text as guidance, or an edited prompt in its place, and the
  * playbook chosen over triage's; each left out when not sent.
  */
-function draftInput(sent: RowControl): Fields {
+function draftInput(sent: SentControl): Fields {
   return {
     ...(sent.text?.trim() ? { guidance: sent.text } : {}),
     ...(sent.prompt == null ? {} : { prompt: sent.prompt }),
+    ...(sent.promptFor === undefined ? {} : { promptFor: sent.promptFor }),
     ...(sent.choice == null ? {} : { playbook: sent.choice }),
   };
 }

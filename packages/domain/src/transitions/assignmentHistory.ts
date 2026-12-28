@@ -8,8 +8,8 @@ import { choiceWords } from './commandHistory.js';
 
 /** What an assignment transition records in History. */
 export type AssignmentFact =
-  /** `playbook`: the operator's choice in place of triage's; `guidance`: the operator's guidance; `choice`: the harness and model chosen, absent or null for none. */
-  | { type: 'picked'; playbook: string | null; guidance: string | null; choice?: ModelPreference | null }
+  /** `playbook`: the operator's choice in place of triage's; `guidance`: the operator's guidance; `prompt`: the prompt sent with the start, absent for none; `choice`: the harness and model chosen, absent or null for none. */
+  | { type: 'picked'; playbook: string | null; guidance: string | null; prompt?: string; choice?: ModelPreference | null }
   | { type: 'pool-retriaged' }
   /** The operator started the ticket here from a page, as another environment's ticket (docs/multi-environment.md § Starting a ticket in another environment). */
   | { type: 'started-here'; playbook: string | null; guidance: string | null; choice?: ModelPreference | null }
@@ -34,9 +34,13 @@ export function assignmentLine(fact: AssignmentFact, ticketId: number, key: Tick
     case 'picked': {
       const text = `You picked it from the pool${fact.playbook === null ? '' : ` as ${fact.playbook}`}${choiceWords(fact.choice)}`;
 
-      return fact.guidance === null
-        ? { category: 'you', icon: 'pin', text, tone: 'accent' }
-        : { category: 'you', icon: 'pin', text: `${text}${fact.choice == null ? ' ' : ', '}with guidance`, detail: fact.guidance, tone: 'accent' };
+      const joint = fact.choice == null ? ' ' : ', ';
+
+      return fact.guidance !== null
+        ? { category: 'you', icon: 'pin', text: `${text}${joint}with guidance`, detail: fact.guidance, tone: 'accent' }
+        : fact.prompt !== undefined
+          ? { category: 'you', icon: 'pin', text: `${text}${joint}with this prompt`, detail: fact.prompt, tone: 'accent' }
+          : { category: 'you', icon: 'pin', text, tone: 'accent' };
     }
     case 'started-here': {
       const text = `You started it in this environment${fact.playbook === null ? ', after triage' : ` as ${fact.playbook}`}${choiceWords(fact.choice)}; its managing environment is told`;

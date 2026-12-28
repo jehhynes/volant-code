@@ -78,17 +78,17 @@ export const ROW_ACTION: Route<RowAction, { done: true }> = {
   timeoutMs: COMMAND_MS,
 };
 
-export type PoolAction = RowControl & ControlName & { opId: string; ticketId: number };
+export type PoolAction = RowControl & ControlName & { opId: string; ticketId: number; files?: SessionFile[] };
 
 /**
  * One of a pool ticket's row controls (Start, Triage again, Snooze…, Unsnooze), for any pool ticket the page lists, since
  * a pool ticket has no conversation to select; rechecked against its row when it runs, and refused as `row-action` is. A repeated `opId`
- * answers the first result.
+ * answers the first result. Start takes `files` as `row-action`'s does.
  */
 export const POOL_ACTION: Route<PoolAction, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}pool-action`,
-  input: expecting('Expected {pageKey, opId, ticketId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?, mode?, prompt?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: actionIdSchema, ...control })),
+  input: expecting('Expected {pageKey, opId, ticketId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?, mode?, prompt?, files?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: actionIdSchema, ...control, files: absentOr(sessionFilesSchema) })),
   response: done,
   access: { localOnly: false, scope: 'page', project: { ticket: 'ticketId' } },
   timeoutMs: COMMAND_MS,

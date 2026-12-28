@@ -58,7 +58,7 @@ export function commandLine(fact: CommandFact): HistoryLine {
       return fact.guidance !== null
         ? { ...you, icon: 'play', text: `${text}${joint}with guidance`, detail: fact.guidance }
         : fact.prompt !== null
-          ? { ...you, icon: 'play', text: `${text}${joint}with an edited prompt`, detail: fact.prompt }
+          ? { ...you, icon: 'play', text: `${text}${joint}with this prompt`, detail: fact.prompt }
           : { ...you, icon: 'play', text };
     }
     case 'start-changed': {

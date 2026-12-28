@@ -1448,7 +1448,7 @@
               "at": 1791378840000,
               "category": "you",
               "icon": "play",
-              "text": "You started it with an edited prompt",
+              "text": "You started it with this prompt",
               "lines": [
                 "Task prompt written",
                 "Status: Not started → Queued"

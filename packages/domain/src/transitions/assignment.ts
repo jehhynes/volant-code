@@ -27,7 +27,7 @@ export interface AssignmentRead {
  */
 export type PollEvent = { type: 'poll'; source: string; tickets: PolledTicket[]; assignments?: AssignmentRead[]; lookup?: true };
 /** `guidance` is added to the task session's prompt; `playbook` replaces triage's choice; `choice`, the harness and model of that session. */
-export type PickEvent = { type: 'pick'; ticketId: number; guidance?: string | null; playbook?: string | null; choice?: ModelPreference | null; mode?: SessionMode | null };
+export type PickEvent = { type: 'pick'; ticketId: number; guidance?: string | null; playbook?: string | null; prompt?: string | null; choice?: ModelPreference | null; mode?: SessionMode | null };
 /** Triage again for a pool ticket whose triage failed or chose wrongly. */
 export type RetriagePoolEvent = { type: 'retriage-pool'; ticketId: number };
 /** A worktree the server found by the source's branch convention for one of its tickets. */
@@ -104,7 +104,7 @@ export interface PickChanges {
 }
 
 /** A new work item of the ticket, created now, with nothing yet decided. */
-function newWorkItem(ticketId: number, now: number, fields: Pick<NewWorkItem, 'playbook' | 'status' | 'guidance' | 'queuedAt'> & Partial<Pick<NewWorkItem, 'startChoice'>>): NewWorkItem {
+function newWorkItem(ticketId: number, now: number, fields: Pick<NewWorkItem, 'playbook' | 'status' | 'guidance' | 'queuedAt'> & Partial<Pick<NewWorkItem, 'startChoice' | 'mode' | 'startPrompt'>>): NewWorkItem {
   return {
     ticketId,
     taskPrompt: null,
@@ -264,7 +264,7 @@ function poolRefusal({ ticket, open }: PoolRecords): string | null {
   return open ? 'The ticket already has a work item.' : null;
 }
 
-/** a queued work item with the pool triage's playbook, or the operator's choice; its task session's skill claims the ticket. */
+/** a queued work item with the pool triage's playbook, or the operator's choice, and the start's edited prompt; its task session's skill claims the ticket. */
 export function pick(records: PickRecords, event: PickEvent, now: number): Outcome<PickChanges, AssignmentFact> {
   const refused = poolRefusal(records);
 
@@ -287,13 +287,14 @@ export function pick(records: PickRecords, event: PickEvent, now: number): Outco
   }
 
   const guidance = event.guidance?.trim() || null;
+  const prompt = event.prompt?.trim() || null;
 
   return {
     changes: {
-      insert: newWorkItem(ticket.id, now, { playbook: chosen ?? triaged, status: 'queued', guidance, queuedAt: now, ...(event.choice == null || Object.keys(event.choice).length === 0 ? {} : { startChoice: event.choice }), ...(event.mode == null ? {} : { mode: event.mode }) }),
+      insert: newWorkItem(ticket.id, now, { playbook: chosen ?? triaged, status: 'queued', guidance, queuedAt: now, ...(event.choice == null || Object.keys(event.choice).length === 0 ? {} : { startChoice: event.choice }), ...(event.mode == null ? {} : { mode: event.mode }), ...(prompt === null ? {} : { startPrompt: prompt }) }),
       triages: records.triages.map((triage) => triage.id),
     },
-    fact: { type: 'picked', playbook: chosen, guidance, ...(event.choice == null || Object.keys(event.choice).length === 0 ? {} : { choice: event.choice }) },
+    fact: { type: 'picked', playbook: chosen, guidance, ...(prompt === null ? {} : { prompt }), ...(event.choice == null || Object.keys(event.choice).length === 0 ? {} : { choice: event.choice }) },
   };
 }
 

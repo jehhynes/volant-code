@@ -262,6 +262,11 @@ describe('pick', () => {
     expect(pick(pool(), { type: 'pick', ticketId: 4 }, NOW)).not.toHaveProperty('changes.insert.mode');
   });
 
+  it("keeps the start's edited prompt for the new work item's task session, and none for a blank one", () => {
+    expect(pick(pool(), { type: 'pick', ticketId: 4, prompt: ' Answer it briefly. ' }, NOW)).toMatchObject({ changes: { insert: { startPrompt: 'Answer it briefly.' } }, fact: { type: 'picked', prompt: 'Answer it briefly.' } });
+    expect(pick(pool(), { type: 'pick', ticketId: 4, prompt: ' ' }, NOW)).not.toHaveProperty('changes.insert.startPrompt');
+  });
+
   it('refuses an unknown ticket, one not in the pool, one with a work item, and one without a triage result, in that order', () => {
     const event = { type: 'pick', ticketId: 4 } as const;
 
@@ -278,6 +283,7 @@ describe('History', () => {
   const key = (ticket: { source: string; sourceKey: string; repoRoot?: string }) => `${ticket.source}/${ticket.sourceKey}${ticket.repoRoot === undefined ? '' : ` in ${ticket.repoRoot}`}`;
 
   it("words a pick with the operator's playbook and guidance, and a pool ticket's new triage", () => {
+    expect(assignmentLine({ type: 'picked', playbook: null, guidance: null, prompt: 'Fix it.' }, 4, key)).toEqual({ category: 'you', icon: 'pin', text: 'You picked it from the pool with this prompt', detail: 'Fix it.', tone: 'accent' });
     expect(assignmentLine({ type: 'picked', playbook: null, guidance: null }, 4, key)).toEqual({ category: 'you', icon: 'pin', text: 'You picked it from the pool', tone: 'accent' });
     expect(assignmentLine({ type: 'picked', playbook: 'support:defect', guidance: 'Read the last note first.' }, 4, key)).toEqual({
       category: 'you',

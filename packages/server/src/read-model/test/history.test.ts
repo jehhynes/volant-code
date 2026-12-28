@@ -212,7 +212,7 @@ describe('History model', () => {
     const section = historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!;
 
     expect(section.prompt).toBe('Fix the <badge>\nin the inbox');
-    expect(section.entries.at(-1)).toMatchObject({ text: 'You started it with an edited prompt', detail: 'Fix the <badge>\nin the inbox' });
+    expect(section.entries.at(-1)).toMatchObject({ text: 'You started it with this prompt', detail: 'Fix the <badge>\nin the inbox' });
 
     run.send({ type: 'new-session', repoRoot: 'D:/git/widgets' });
     expect(historyView(JSON.parse(JSON.stringify(run.store.ticketHistory(2))) as TicketHistory, run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.prompt).toBeNull();
