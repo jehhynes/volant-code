@@ -257,7 +257,7 @@ describe('the address bar', () => {
       head,
       address: head?.querySelector<HTMLElement>('.address') ?? null,
       /** The buttons, those that are disabled in parentheses. */
-      tools: [...(head?.querySelectorAll<HTMLButtonElement>('.file-tools > button') ?? [])].map((one) => (one.disabled ? `(${one.getAttribute('aria-label')})` : one.getAttribute('aria-label'))),
+      tools: [...(head?.querySelectorAll<HTMLButtonElement>('.file-tools > button, .address-more') ?? [])].map((one) => (one.disabled ? `(${one.getAttribute('aria-label')})` : one.getAttribute('aria-label'))),
       button,
       labeled: [...(head?.querySelectorAll<HTMLButtonElement>(':scope > button:not(.address)') ?? [])].map((one) => one.textContent),
     };
@@ -268,8 +268,15 @@ describe('the address bar', () => {
     const r = await rig();
     r.browser.follow(acme()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.draw(acme(), false);
     const sent = () => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe-go' || message['type'] === 'volant-iframe-step');
-    return { ...r, sent, done: () => { r.browser.dispose(); r.host.remove(); parent.mockRestore(); } };
+    const reports = () => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe');
+    return { ...r, sent, reports, done: () => { r.browser.dispose(); r.host.remove(); parent.mockRestore(); } };
   }
+  /** Opens More actions and gives its rows. */
+  const menu = async (host: HTMLElement): Promise<HTMLButtonElement[]> => {
+    if (host.querySelector('.address-menu') === null) bar(host).button('More actions')!.click();
+    await vi.waitFor(() => expect(host.querySelector('.address-menu')).not.toBeNull());
+    return [...host.querySelectorAll<HTMLButtonElement>('.address-menu > button')];
+  };
   it('shows the link with Copy and Open in browser until the host says where the frame is, as an older extension never does', async () => {
     const r = await hosted();
     try {
@@ -300,8 +307,8 @@ describe('the address bar', () => {
       const shown = bar(r.host);
       expect(shown.address?.textContent).toBe('git.acme.example/acme/rocket/issues/27?notification_referrer_id=NT_1#issuecomment-4');
       expect(shown.address?.getAttribute('data-tip')).toBe(shown.address?.textContent);
-      expect(shown.tools).toEqual(['Reload', 'Back to the link', 'Copy link', 'Open in browser']);
-      shown.button('Reload')!.click(); shown.button('Back to the link')!.click(); shown.button('Open in browser')!.click();
+      expect(shown.tools).toEqual(['Reload', 'Copy link', 'Open in browser', 'More actions']);
+      shown.button('Reload')!.click(); shown.button('Open in browser')!.click(); (await menu(r.host)).find((one) => one.textContent === 'Back to the link')!.click();
       // Going to the same address with its fragment would only scroll, so Reload loads it without the fragment.
       expect(r.sent()).toEqual([{ type: 'volant-iframe-go', url: link, to: link }, { type: 'volant-iframe-go', url: link, to: 'https://git.acme.example/acme/rocket/issues/27?notification_referrer_id=NT_1' }, { type: 'volant-iframe-go', url: link, to: link }]);
       expect(r.external.mock.calls).toEqual([[moved]]);
@@ -314,10 +321,10 @@ describe('the address bar', () => {
     try {
       const at = (page: string, controls: { back: boolean; forward: boolean; loading: boolean }) => { r.tabs.located(link, page, false, null, controls); r.draw(acme(), false); };
       at(link, { back: false, forward: true, loading: false });
-      expect(bar(r.host).tools).toEqual(['(Back)', 'Forward', 'Reload', 'Copy link', 'Open in browser']);
+      expect(bar(r.host).tools).toEqual(['(Back)', 'Forward', 'Reload', 'Copy link', 'Open in browser', 'More actions']);
       bar(r.host).button('Forward')!.click();
       at(`${link}/files#c1`, { back: true, forward: false, loading: false });
-      expect(bar(r.host).tools).toEqual(['Back', '(Forward)', 'Reload', 'Back to the link', 'Copy link', 'Open in browser']);
+      expect(bar(r.host).tools).toEqual(['Back', '(Forward)', 'Reload', 'Copy link', 'Open in browser', 'More actions']);
       bar(r.host).button('Back')!.click(); bar(r.host).button('Reload')!.click();
       at(link, { back: false, forward: true, loading: true });
       expect(bar(r.host).head?.querySelector('.codicon-loading')?.getAttribute('aria-label')).toBe('Loading');
@@ -341,6 +348,32 @@ describe('the address bar', () => {
       expect(bar(r.host).head?.querySelector('.address-note')).toBeNull();
     } finally { r.done(); }
   });
+  it("zooms the page's site in steps, keeps it on this device and tells the host, and leaves the menu open", async () => {
+    const r = await hosted();
+    const placed = () => { r.browser.place(NO_COVER); return r.reports().at(-1)?.['zoom']; };
+    try {
+      // An older extension zooms nothing, so on the link it has no menu.
+      r.tabs.located(link, link, false); r.draw(acme(), false);
+      expect(bar(r.host).button('More actions')).toBeNull();
+      r.tabs.located(link, link, false, null, { back: false, forward: false, loading: false }); r.draw(acme(), false);
+      const rows = async () => (await menu(r.host)).map((one) => (one.disabled ? `(${one.textContent})` : one.textContent));
+      expect(await rows()).toEqual(['Zoom in', 'Zoom out', '(Reset zoom100%)']);
+      expect(placed()).toBeUndefined();
+      const zoom = async (label: string) => { (await menu(r.host)).find((one) => one.textContent?.startsWith(label))!.click(); r.draw(acme(), false); };
+      await zoom('Zoom in'); await zoom('Zoom in');
+      expect(await rows()).toContain('Reset zoom125%');
+      expect(placed()).toBe(1.25);
+      // Another page of the site keeps it, another site has its own, and so has a page opened later.
+      expect([r.tabs.zoom(`${link}/files`), r.tabs.zoom('https://docs.contoso.example/launch'), linksSlice(new Store(), LINK_KINDS).zoom(link)]).toEqual([1.25, 1, 1.25]);
+      r.tabs.located(link, 'https://docs.contoso.example/launch', false, null, { back: true, forward: false, loading: false }); r.draw(acme(), false);
+      expect(placed()).toBeUndefined();
+      r.tabs.zoomTo(link, 2); r.tabs.located(link, link, false, null, { back: false, forward: false, loading: false }); r.draw(acme(), false);
+      expect(await rows()).toContain('(Zoom in)');
+      await zoom('Reset zoom');
+      expect(placed()).toBeUndefined();
+      expect(localStorage.getItem('volant.linkZooms')).toBe('{}');
+    } finally { localStorage.removeItem('volant.linkZooms'); r.done(); }
+  });
   it('copies the page the frame shows now', async () => {
     const writeText = vi.fn(async (_text: string) => {});
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
@@ -363,7 +396,7 @@ describe('the address bar', () => {
       expect(shown.head?.querySelector('.address-note')?.textContent).toBe('Did not load');
       expect(shown.address?.querySelector('.address-host')?.textContent).toBe('login.contoso.example');
       expect(shown.labeled).toEqual(['Open in browser']);
-      expect(shown.tools).toEqual(['Reload', 'Back to the link', 'Copy link']);
+      expect(shown.tools).toEqual(['Reload', 'Copy link', 'More actions']);
       shown.head!.querySelector<HTMLButtonElement>('.address-open')!.click();
       expect(r.external.mock.calls).toEqual([[failed]]);
       shown.button('Reload')!.click();

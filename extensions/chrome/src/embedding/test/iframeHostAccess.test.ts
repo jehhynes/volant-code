@@ -97,7 +97,7 @@ describe('host access probe', () => {
     expect(await iframeAccess(async () => new Response('{"enabled":true,"origins":[]}'), local, null)).toBe('refused');
   });
   it('names the cause of a refusal the server explains, and no cause for another', async () => {
-    const off = { refused: 'Embedded browser tabs is off. Turn it on in Settings › Advanced, then retry.' };
+    const off = { refused: 'Embedded browser tabs is off. Turn it on in Settings › Embedded browser, then retry.' };
     expect(await iframeProbe(async () => new Response('{"error":"unauthorized"}', { status: 401 }), origin, origin)).toEqual({ refused: 'This browser is not signed in to Volant Code. Sign in, then retry.' });
     expect(await iframeProbe(async () => new Response('{"error":"The page is not served as this name."}', { status: 403 }), origin, origin)).toEqual({ refused: 'Volant Code refused: The page is not served as this name.' });
     expect(await iframeProbe(async () => new Response(JSON.stringify({ error: 'x'.repeat(400) }), { status: 403 }), origin, origin)).toEqual({ refused: `Volant Code refused: ${'x'.repeat(300)}` });

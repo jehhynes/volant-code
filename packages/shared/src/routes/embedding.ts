@@ -57,7 +57,12 @@ export interface FramePlacement extends FrameLayers {
   top: number;
   width: number;
   height: number;
+  /** The page zoom of the website, 1 when left out; an extension before 0.0.3 takes none. */
+  zoom?: number;
 }
+
+/** The page zooms the address bar steps through. */
+export const FRAME_ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
 
 /**
  * The page's link tabs, sent to the host on every change and as a heartbeat. `epoch` names the page instance and `seq` orders its reports;
@@ -138,9 +143,10 @@ export function framePlacement(value: unknown, width: number, height: number, se
   )
     return null;
   const holes = frameHoles(data['holes'], width, height);
-  const { dim, modal } = data;
+  const { dim, modal, zoom } = data;
   if (holes === null || typeof dim !== 'number' || !(dim >= 0 && dim <= 1) || typeof modal !== 'boolean') return null;
-  return { url: data['url'], left: left as number, top: top as number, width: w as number, height: h as number, holes, dim, modal };
+  if (zoom !== undefined && !(FRAME_ZOOMS as readonly unknown[]).includes(zoom)) return null;
+  return { url: data['url'], left: left as number, top: top as number, width: w as number, height: h as number, holes, dim, modal, ...(zoom === undefined ? {} : { zoom: zoom as number }) };
 }
 
 /** A message from the host, or null for one the page does not take; a selected or located link must be one a frame may load beside `server`. */

@@ -138,6 +138,7 @@ export class IframeFrames {
   }
   show(view: FramePlacement | null): void {
     const selected = view !== null && this.#urls.has(view.url) ? view : null;
+    const zoom = selected?.zoom ?? 1;
     if (selected !== null) {
       let frame = this.frames.get(selected.url);
       if (frame === undefined) {
@@ -147,13 +148,15 @@ export class IframeFrames {
         frame.referrerPolicy = 'no-referrer';
         frame.allow = 'clipboard-write; fullscreen';
         frame.style.visibility = 'hidden';
-        frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads');
+        // Without allow-modals a site's confirm() answers no, unseen, so what it asks about never happens.
+        frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads');
         this.frames.set(selected.url, frame);
         this.#histories.set(selected.url, new FrameHistory());
         frame.src = selected.url;
         this.host.append(frame);
       }
-      Object.assign(frame.style, { left: `${selected.left}px`, top: `${selected.top}px`, width: `${selected.width}px`, height: `${selected.height}px` });
+      // The browser multiplies the frame's own lengths by its zoom, its clip-path's too.
+      Object.assign(frame.style, { zoom: zoom === 1 ? '' : String(zoom), left: `${selected.left / zoom}px`, top: `${selected.top / zoom}px`, width: `${selected.width / zoom}px`, height: `${selected.height / zoom}px` });
     }
     for (const [url, frame] of this.frames) {
       const visible = url === selected?.url;
@@ -161,7 +164,7 @@ export class IframeFrames {
       frame.style.visibility = visible ? 'visible' : 'hidden';
       // The page's layers lie in its frame under this one: cut out, they show and take the pointer. Under a modal layer the whole frame passes
       // the pointer to the page, whose backdrop takes the press, and cannot hold the focus.
-      frame.style.clipPath = visible ? holesClip(selected.left, selected.top, selected.width, selected.height, selected.holes) : '';
+      frame.style.clipPath = visible ? holesClip(selected.left / zoom, selected.top / zoom, selected.width / zoom, selected.height / zoom, selected.holes.map((hole) => ({ left: hole.left / zoom, top: hole.top / zoom, width: hole.width / zoom, height: hole.height / zoom, radius: hole.radius / zoom }))) : '';
       frame.style.filter = visible && selected.dim > 0 ? `brightness(${Math.round((1 - selected.dim) * 1000) / 1000})` : '';
       frame.style.pointerEvents = visible && selected.modal ? 'none' : '';
       frame.toggleAttribute('inert', !visible || selected.modal);

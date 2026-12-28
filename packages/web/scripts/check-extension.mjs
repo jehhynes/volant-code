@@ -61,7 +61,7 @@ async function check(context) {
   context.setDefaultTimeout(8_000);
   const page = await context.newPage();
   await page.goto(origin + '/page/');
-  assert.match((await message(page, { type: 'iframe-check' })).error, /off or .*signed out/);
+  assert.match((await message(page, { type: 'iframe-check' })).error, /is off, or .*signed out/);
   enabled = true;
   assert.deepEqual(await message(page, { type: 'iframe-check' }), { ok: true });
   console.log('Messaging answers the page through the packaged worker.');
@@ -181,6 +181,7 @@ async function checkControls(host, child) {
   let seq = 100;
   const post = (data) => child.evaluate((sent) => { window.locations = []; parent.postMessage(sent, '*'); }, data);
   const show = (url, tabs) => post({ type: 'volant-iframe', item: 1, tabs, epoch: 'check', seq: ++seq, url, left: 0, top: 0, width: 250, height: 100, holes: [], dim: 0, modal: false });
+  const place = (extra) => post({ type: 'volant-iframe', item: 1, tabs: [website], epoch: 'check', seq: ++seq, url: website, left: 100, top: 50, width: 400, height: 300, holes: [], dim: 0, modal: false, ...extra });
   const step = (to, url = website) => post({ type: 'volant-iframe-step', url, step: to });
   const go = (to) => post({ type: 'volant-iframe-go', url: website, to });
   const settled = async (label, expected, url = website) => {
@@ -229,10 +230,10 @@ async function checkControls(host, child) {
   await settled("Forward after the page's own Back", { at: c + '#end', forward: false });
   console.log('Back and Forward move their own link tab alone, and follow the page\'s own Back.');
 
-  const place = await frame(c + '#end').evaluate(() => { scrollTo(0, 1234); window.before = true; return scrollY; });
+  const scrolled = await frame(c + '#end').evaluate(() => { scrollTo(0, 1234); window.before = true; return scrollY; });
   await step('reload');
   await settled('Reload', { at: c + '#end', back: true, forward: false });
-  assert.deepEqual(await frame(c + '#end').evaluate(() => [window.before, scrollY]), [undefined, place], 'Reload must load the page again at its place');
+  assert.deepEqual(await frame(c + '#end').evaluate(() => [window.before, scrollY]), [undefined, scrolled], 'Reload must load the page again at its place');
   // An older page's Reload.
   await frame(c + '#end').evaluate(() => { window.before = true; });
   await go(c);
@@ -290,8 +291,22 @@ async function checkControls(host, child) {
   held.splice(0).forEach((response) => response.end('Here'));
   await settled('Reload after Stop', { at: slow + '?first', refused: false, back: false }, slow + '?first');
   assert.equal(await frame(slow + '?first').evaluate(() => document.body.textContent), 'Here');
-  await show(website, [website]);
   console.log('Stop keeps the page and its history, and the address of a first load.');
+
+  await go(b);
+  await settled('A page to zoom', { at: b });
+  await place({ zoom: 2, holes: [{ left: 300, top: 60, width: 100, height: 50, radius: 0 }] });
+  await waitForExtension('Zoom', async () => await frame(b).evaluate(() => innerWidth) === 200);
+  assert.deepEqual(await host.evaluate(() => {
+    const shown = [...document.querySelectorAll('.browser')].find((one) => one.style.visibility === 'visible');
+    const { left, top, width, height } = shown.getBoundingClientRect();
+    return { box: [left, top, width, height], layer: document.elementFromPoint(350, 80).id, beside: document.elementFromPoint(290, 80) === shown && document.elementFromPoint(410, 80) === shown };
+  }), { box: [100, 50, 400, 300], layer: 'app', beside: true }, 'Zoom must keep the frame and the cut in place');
+  await place({});
+  await waitForExtension('Zoom reset', async () => await frame(b).evaluate(() => innerWidth) === 400);
+  host.once('dialog', (dialog) => void dialog.accept());
+  assert.equal(await frame(b).evaluate(() => confirm('Discard changes?')), true, 'A site\'s confirm() must show');
+  console.log('Zoom keeps the frame and its cut in place, and a site\'s dialog shows.');
 }
 
 const command = extensionChromium();

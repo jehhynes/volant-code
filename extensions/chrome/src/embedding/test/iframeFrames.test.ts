@@ -81,6 +81,20 @@ describe("a link tab's frame location", () => {
     pool.reconcile(null, []); host.remove();
   });
 });
+describe('page zoom', () => {
+  it('places the zoomed frame and its cut in the lengths the browser multiplies by the zoom', () => {
+    const host = document.createElement('div');
+    const pool = new IframeFrames(host, async () => undefined);
+    const url = 'https://git.acme.example/o/r/issues/18';
+    const view = { url, left: 100, top: 50, width: 600, height: 400, holes: [{ left: 400, top: 40, width: 200, height: 100, radius: 0 }], dim: 0, modal: false };
+    pool.reconcile(1, [url]); pool.show({ ...view, zoom: 2 });
+    const { style } = pool.frames.get(url)!;
+    expect([style.getPropertyValue('zoom'), style.left, style.top, style.width, style.height]).toEqual(['2', '50px', '25px', '300px', '200px']);
+    expect(style.clipPath).toBe('path(evenodd, "M0 0H300V200H0Z M150 0H250V45H150Z")');
+    pool.show(view);
+    expect([style.getPropertyValue('zoom'), style.left, style.width]).toEqual(['', '100px', '600px']);
+  });
+});
 describe("a link tab's steps", () => {
   const link = 'https://git.acme.example/o/r/issues/18', next = 'https://git.acme.example/o/r/issues/27';
   /** A link tab whose frame showed its link, then `next`; `runs` false where the browser runs no script in it. */

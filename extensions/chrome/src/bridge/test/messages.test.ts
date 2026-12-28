@@ -69,7 +69,7 @@ describe('background handlers', () => {
     expect(await request(external[0]!, { type: 'links' }, { origin: 'https://other.example.com' })).toEqual({ error: 'Only the Volant Code page can ask this.' });
     expect(await request(external[0]!, { type: 'unknown' })).toBeNull();
     for (const type of ['iframe-enable', 'iframe-disable', 'iframe-check', 'iframe-launch']) {
-      expect(await request(external[0]!, { type })).toEqual({ error: 'Only the Volant Code page can enable the iframe experiment.' });
+      expect(await request(external[0]!, { type })).toEqual({ error: 'Only the Volant Code page can use embedded browser tabs.' });
     }
   });
 });

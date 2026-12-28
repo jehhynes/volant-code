@@ -76,6 +76,12 @@ describe('embedding host messages', () => {
     const full = { ...location, error: 'net::ERR_BLOCKED_BY_RESPONSE', back: true, forward: false, loading: false };
     expect(hostMessage({ ...full, extra: 1 }, server)).toEqual(full);
   });
+  it('takes a page zoom the address bar has, and no other', () => {
+    const report = { type: 'volant-iframe', url: 'https://git.acme.example/a', left: 0, top: 0, width: 100, height: 100, holes: [], dim: 0, modal: false };
+    expect(framePlacement(report, 200, 200)).not.toHaveProperty('zoom');
+    expect(framePlacement({ ...report, zoom: 1.25 }, 200, 200)?.zoom).toBe(1.25);
+    for (const zoom of [0, 1.3, '2', null]) expect(framePlacement({ ...report, zoom }, 200, 200)).toBeNull();
+  });
   it('refuses a malformed message, and a selected or located link a frame may not load', () => {
     for (const data of [
       null,

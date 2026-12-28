@@ -28,7 +28,7 @@ export function iframeTab(url: string | undefined, remote: string | null): { ori
 }
 
 const SIGNED_OUT = 'This browser is not signed in to Volant Code. Sign in, then retry.';
-const DISABLED = 'Embedded browser tabs is off. Turn it on in Settings › Advanced, then retry.';
+const DISABLED = 'Embedded browser tabs is off. Turn it on in Settings › Embedded browser, then retry.';
 export const REASON_MS = 2_000;
 
 /**
@@ -218,7 +218,7 @@ export class IframeRules {
     const id = sender.tab?.id;
     const origin = iframePage(sender.url, this.deps.origin);
     if ((type !== 'iframe-enable' && type !== 'iframe-disable' && type !== 'iframe-launch' && type !== 'iframe-check') || !Number.isInteger(id) || id! < 0 || origin === null || origin !== sender.origin) {
-      return Promise.resolve({ error: 'Only the Volant Code page can enable the iframe experiment.' });
+      return Promise.resolve({ error: 'Only the Volant Code page can use embedded browser tabs.' });
     }
     const enable = {};
     if (type === 'iframe-enable') this.#enabling.set(id!, enable);
@@ -243,7 +243,7 @@ export class IframeRules {
           return { error };
         };
         if (enabled === undefined) return refuse('The server did not answer. Check that it is running, then retry.');
-        if (!enabled) return refuse('The iframe experiment is off or this browser is signed out of Volant Code.');
+        if (!enabled) return refuse('Embedded browser tabs is off, or this browser is signed out of Volant Code.');
         // The page may navigate while its sign-in is checked.
         const current = iframeTab(await this.deps.tab(id!), this.deps.origin);
         if (current?.origin !== origin || current.hosted !== tab.hosted) return refuse('The Volant Code tab navigated away.');
@@ -274,7 +274,7 @@ export class IframeRules {
         this.#installed.set(id!, enable);
         return { ok: true as const };
       });
-    })().catch(() => ({ error: 'Could not install iframe rules. Use Chrome/Edge 145 or later and reload the experimental extension.' }));
+    })().catch(() => ({ error: 'Could not set up embedded browser tabs. Use Chrome or Edge 145 or later and reload the extension.' }));
   }
   /** For a closed tab: its pending enable installs nothing. */
   remove(id: number): Promise<void> {

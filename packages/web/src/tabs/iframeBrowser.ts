@@ -264,7 +264,10 @@ export class IframeBrowser {
     if (!this.#hosted) return;
     const rect = cover !== null && !cover.hide && this.ready && this.#slot?.isConnected === true ? this.#slot.getBoundingClientRect() : null;
     const tabs: FrameReport = { type: 'volant-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#hostItem(), tabs: this.tabs.map((link) => link.url), scheme: lightScheme().matches ? 'light' : 'dark' };
-    postToHost(rect === null || cover === null ? tabs : { ...tabs, url: this.selected, left: rect.left, top: rect.top, width: rect.width, height: rect.height, holes: cover.holes, dim: cover.dim, modal: cover.modal });
+    const location = this.deps.tabs.location(this.selected);
+    // An extension before 0.0.3, which says no `controls`, zooms nothing.
+    const zoom = location === null || location.controls === null ? 1 : this.deps.tabs.zoom(location.at);
+    postToHost(rect === null || cover === null ? tabs : { ...tabs, ...(zoom === 1 ? {} : { zoom }), url: this.selected, left: rect.left, top: rect.top, width: rect.width, height: rect.height, holes: cover.holes, dim: cover.dim, modal: cover.modal });
   }
   dispose(): void {
     this.configure(false);

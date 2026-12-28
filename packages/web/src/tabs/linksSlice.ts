@@ -1,14 +1,18 @@
 // The link tabs' slice: the followed row's link tabs and each work item's as left, what the browser
 // extension answered, the pool ticket shown and what the extension's host asked to show. Only this module writes it.
+import { FRAME_ZOOMS } from '@volant/shared/routes/embedding';
 import type { FrameControls } from '@volant/shared/routes/embedding';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
+import { device } from '../shell/deviceStorage.js';
 import type { Store } from '../shell/store.js';
 import { frameItem, frameLink, frameLinks, frameUrl } from './linkTab.js';
 import type { FrameLink, LinkSet } from './linkTab.js';
 
 /** How many work items' link tabs one page keeps. */
 const LINK_SETS_KEPT = 30;
+/** Each site's page zoom, by host, on this device; none for 100%. */
+const ZOOMS_KEY = 'volant.linkZooms';
 const CONNECTING = 'Connecting to the browser extension…';
 
 /** A work item, and the link of it, the extension's host asked the page to show (`volant-iframe-select`). */
@@ -61,6 +65,8 @@ interface Links {
   readonly extension: Extension;
   /** Whether the extension is being asked now, on Retry or by the page itself. */
   readonly asking: boolean;
+  /** Each site's page zoom, by host (`ZOOMS_KEY`). */
+  readonly zooms: Readonly<Record<string, number>>;
   /** Whether the extension embedded the link tabs when it last answered or closed a tab. */
   readonly embedded: boolean;
   /** Whether this browser's extension answered that it opens the page's links in its Volant Code tab group. */
@@ -103,6 +109,13 @@ const keep = (kept: ReadonlyMap<number, LinkSet>, item: number, set: LinkSet): R
   return next;
 };
 
+/** The zooms kept on this device, those of {@link FRAME_ZOOMS}. */
+const keptZooms = (): Readonly<Record<string, number>> => {
+  const kept = device.readJson(ZOOMS_KEY);
+
+  return typeof kept === 'object' && kept !== null ? Object.fromEntries(Object.entries(kept).filter(([, zoom]) => (FRAME_ZOOMS as readonly unknown[]).includes(zoom))) : {};
+};
+
 /** Adds `link` to the tabs unless one has its URL. */
 const withLink = (links: readonly FrameLink[], link: FrameLink): readonly FrameLink[] => (links.some((one) => one.url === link.url) ? links : [...links, link]);
 
@@ -113,6 +126,7 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     kept: new Map(),
     extension: { ready: false, available: false, note: CONNECTING, reload: false },
     asking: false,
+    zooms: keptZooms(),
     embedded: false,
     tabGroup: false,
     hostLaunch: false,
@@ -157,6 +171,8 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     selected: (): string => followed().selected,
     /** Where link tab `url`'s frame is now; null before the extension's host says. */
     location: (url: string): FrameLocation | null => followed().locations.get(url) ?? null,
+    /** The page zoom of the site at `url`. */
+    zoom: (url: string): number => slice.get().zooms[new URL(url).host] ?? 1,
     /** The link tabs of `item` as they are, or as left when it is not the one followed; null for one never followed. */
     kept: (item: number): LinkSet | null => (item === followed().item ? keptSet(followed()) : (slice.get().kept.get(item) ?? null)),
     /** Whether the extension embeds the link tabs' sites now. */
@@ -283,6 +299,14 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
       if (!openTabs(now).some((link) => link.url === url)) return;
 
       update({ followed: { ...now, locations: new Map(now.locations).set(url, { at, refused, error, controls }) } });
+    },
+    /** Sets the page zoom of the site at `url`, for every tab on it, and keeps it on this device. */
+    zoomTo: (url: string, zoom: number): void => {
+      const { [new URL(url).host]: _, ...others } = slice.get().zooms;
+      const zooms = zoom === 1 ? others : { ...others, [new URL(url).host]: zoom };
+
+      device.writeJson(ZOOMS_KEY, zooms);
+      update({ zooms });
     },
     /** The followed row's pane draws: a link opened for its row is selected, and waits no more. */
     drawn: (): void => {
