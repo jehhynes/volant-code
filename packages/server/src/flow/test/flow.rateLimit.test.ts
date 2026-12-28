@@ -148,7 +148,7 @@ describe('a held session at a limit', () => {
     const id = heldTask(h);
 
     h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutReview });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: null });
 
     h.now += 1000;
     h.act({ type: 'limit-found', sessionId: id, limit: USAGE });
@@ -265,7 +265,7 @@ describe('a held session at a limit', () => {
     h.act({ type: 'state-observed', sessionId: id, state: 'running', detail: null });
     h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     expect(h.store.sessions.session(id)!.rateLimit).toBeNull();
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutReview });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: null });
   });
 
   it('times out on a tick after the last attempt, blocking the work item with why and keeping its task session', () => {
@@ -383,7 +383,7 @@ describe('a session outside the terminal holder at a limit (display only)', () =
     const id = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
 
     h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutReview });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: null });
     h.act({ type: 'roster', sessions: [] });
     expect(h.send({ type: 'retry', workItemId: 1 }).refused).toBe('The work item has not failed.');
   });

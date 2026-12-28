@@ -93,7 +93,7 @@ describe('the conversation status row and question card', () => {
     expect(note.querySelector('.state-icon')!.className).toBe('codicon codicon-debug-pause state-icon tone-muted');
     expect(note.querySelector('.session-note-text')!.textContent).toBe('Stopped by you.');
 
-    // A turn that ended without a done report leaves no issue, so its live idle session shows no note.
+    // A turn that ended without a done or review report leaves no issue, so its live idle session shows no note.
     expect(renderSessionNote(session({ state: 'idle', conversation: 'full' }), actions, null, null)).toBeNull();
 
     // Real failure with no session: error icon and full message.

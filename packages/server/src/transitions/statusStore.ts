@@ -35,7 +35,6 @@ export interface StatusContext {
 }
 
 export const SESSION_ENDED_MESSAGE = 'The session ended without reporting done.';
-export const TURN_ENDED_WITHOUT_REVIEW = 'The session finished its turn without reporting review.';
 export const SESSION_ENDED_WITHOUT_REVIEW = 'The session ended without reporting review.';
 
 /**
@@ -102,13 +101,13 @@ function workLeft(store: SettledStore, context: SettleContext, item: WorkItem, a
 
 /**
  * A run that ended without a report: `finished` for review when the prompt offered neither done nor review, else blocked. A turn that ends
- * without the done report its prompt offered blocks with no error, so neither the row nor the conversation shows a note for it.
+ * without the done or review report its prompt offered blocks with no error, so neither the row nor the conversation shows a note for it.
  */
 export function endRun(store: StatusWork, now: number, id: number, session: Session, turn: boolean): void {
   if (session.reports.includes('done')) {
     block(store, now, id, turn ? null : SESSION_ENDED_MESSAGE);
   } else if (session.reports.includes('review')) {
-    block(store, now, id, turn ? TURN_ENDED_WITHOUT_REVIEW : SESSION_ENDED_WITHOUT_REVIEW);
+    block(store, now, id, turn ? null : SESSION_ENDED_WITHOUT_REVIEW);
   } else {
     setStatus(store, now, id, { status: 'finished', error: null });
   }

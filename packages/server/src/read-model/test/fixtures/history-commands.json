@@ -293,8 +293,7 @@
               "icon": "debug-pause",
               "text": "Session abc12345 finished its turn",
               "lines": [
-                "Status: Running → Blocked",
-                "Error: The session finished its turn without reporting review."
+                "Status: Running → Blocked"
               ],
               "detail": null,
               "shortId": "abc12345",

@@ -405,7 +405,7 @@ export function itemMark(item: WorkItemView): PageRow['mark'] {
   }
 
   if (kind === 'blocked') {
-    // A turn that ended without a done report, or a session work item whose session ended while its question card waited, blocks with neither
+    // A turn that ended without a done or review report, or a session work item whose session ended while its question card waited, blocks with neither
     // error nor warning, a routine stop.
     if (issue === null || issue.tone === 'muted') {
       return { kind, glyph: MARK_GLYPHS.blocked, title: issue?.text ?? MARK_TITLES.blocked, tone: 'muted' };

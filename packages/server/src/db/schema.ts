@@ -591,6 +591,8 @@ export const MIGRATIONS: readonly string[] = [
     WHERE status <> 'done' AND id IN (SELECT workItemId FROM approvals WHERE sending IS NOT NULL OR approved = 1);
   UPDATE approvals SET state = 'none' WHERE sending IS NOT NULL OR approved = 1;
   ALTER TABLE approvals DROP COLUMN taken;`,
+  // 165: a turn that ends without a review report leaves no error, so work items blocked that way before lose the sentence they kept.
+  "UPDATE workItems SET error = NULL WHERE error = 'The session finished its turn without reporting review.';",
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */

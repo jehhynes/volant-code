@@ -195,7 +195,7 @@ describe('a turn that ends with an unanswered question card', () => {
 
     // The child's end settles it as a run that ended without its report: dev:question offers review.
     h.act({ type: 'state-observed', sessionId: child, state: 'idle', detail: null });
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without reporting review.' });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: null });
   });
 
   it("keeps a session work item on the operator's turn when its parent ends on an open card while a child works", () => {
