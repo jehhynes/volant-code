@@ -109,7 +109,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
 export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'id'>;
-  readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'checked' | 'shownEnvironments' | 'projectNotices' | 'autoStart' | 'nameOf' | 'lookOf'>;
+  readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'checked' | 'shownEnvironments' | 'projectNotices' | 'autoStart' | 'nameOf' | 'lookOf' | 'sourcesOf'>;
   readonly list: Pick<List, 'drawer' | 'views' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers' | 'showProjectBadges' | 'toggleProjectBadges'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
@@ -227,9 +227,9 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       newLocal: ((form) => (form === null ? undefined : header.environments.of(header.newSession.addressOf(form))?.link.local()))(header.newSession.get()),
     });
   };
-  // The server log's filter sheet on a phone, over the page in the sheets' host, which History's filter sheet also uses.
-  const logSheet = { host: hosts.sheetDialog, sync: () => layers.sync() };
-  /** The search row's Projects button. */
+  // The list's and the server log's filter sheets on a phone, over the page in the sheets' host, which History's filter sheet also uses.
+  const filterSheet = { host: hosts.sheetDialog, sync: () => layers.sync() };
+  /** The filter's projects. */
   const projectsMenu = (): ProjectsMenuProps => ({
     // An environment whose settings name no project stands for one of its own (`projectOf`), listed beside others so the operator can
     // switch to and from it; alone, the menu is not drawn.
@@ -244,6 +244,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     createPortal(
       h(Fragment, null, h(ListHeader, {
         projectsMenu: projectsMenu(),
+        filterSheet,
         list: listed,
         connection: header.headerLink(),
         now: ports.now(),
@@ -423,7 +424,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         createPortal(barFrame(h(ServerHead, { held: header.held, plugins: serverPageParts(owners.plugins), pickers: { sessions: h(EnvironmentsPicker, { choices: header.dialogEnvironment.choices(), shown: header.held.shown().map((one) => one.address), toggle: header.held.toggleEnvironment, note: gaugeNote }), log: switcher() } }) as VNode), hosts.head),
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
-        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { load: gaugeLine, held: header.held, plugins: serverPageParts(owners.plugins), address, fetch: readLog, onOpenWorkItem: (workItemId, at) => void selecting.select(workItemId, null, false, header.environments.of(at)?.environment.own === false ? at : null), phone: isPhone(), sheet: logSheet }) }, null),
+        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { load: gaugeLine, held: header.held, plugins: serverPageParts(owners.plugins), address, fetch: readLog, onOpenWorkItem: (workItemId, at) => void selecting.select(workItemId, null, false, header.environments.of(at)?.environment.own === false ? at : null), phone: isPhone(), sheet: filterSheet }) }, null),
       ];
     }
 

@@ -1,5 +1,6 @@
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import { builtInSource } from '@volant/domain/sources/builtInSources';
 import { createContext } from 'preact';
 import type { StartChoice } from './startTargets.js';
 
@@ -45,6 +46,24 @@ export function rowKey(row: Pick<ListRow, 'workItemId' | 'ticketId' | 'environme
 /** The key of a work item's row in the environment with `environmentId`, null for the page's own (`rowKey`). */
 export function itemRowKey(workItemId: number, environmentId: string | null = null): string {
   return `item:${environmentId === null ? '' : `${environmentId}/`}${workItemId}`;
+}
+
+/** The source a row's ticket came from, as the source filter tells sources apart: by project and name, a built-in source by its name alone. */
+export function rowSource(row: Pick<PageRow, 'source' | 'sourceKind' | 'project'>): string {
+  const name = row.source ?? row.sourceKind;
+
+  return builtInSource(name) === null ? `${row.project ?? ''} ${name}` : name;
+}
+
+/** The keys a filter of the list keeps on this device, as a JSON array; null for none, or a value that is not an array of keys. */
+export function savedKeys(text: string | null): readonly string[] | null {
+  try {
+    const kept = JSON.parse(text ?? 'null') as unknown;
+
+    return Array.isArray(kept) && kept.length > 0 && kept.every((one) => typeof one === 'string') ? (kept as string[]) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A row's title as its tooltip gives it: the title, with the ticket's title under it while the work item has a name. */

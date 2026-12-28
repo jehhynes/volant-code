@@ -293,6 +293,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     time: lines.time,
     ticket,
     sourceKind: kind ?? entry.ticket.source,
+    source: entry.ticket.source,
     url: entry.ticket.url,
     ...(repo === null ? {} : { repo }),
     ...(ref === null ? {} : { ref }),

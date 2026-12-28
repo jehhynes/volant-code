@@ -793,7 +793,7 @@ it('cycles F8 in list order through operator-turn rows, opens a closed group, cl
   await rendered();
   expect(el('.row.selected').dataset['row']).toBe('item:2');
   expect(el('.group-head[data-group="review"]').getAttribute('aria-expanded')).toBe('true');
-  expect(search.value).toBe('');
+  expect(root.querySelector('.filter-line')).toBeNull();
   // The row the search hid and its closed group held takes the focus once drawn.
   expect(document.activeElement).toBe(el('.row[data-row="item:2"]'));
   await flush();
@@ -806,6 +806,20 @@ it('cycles F8 in list order through operator-turn rows, opens a closed group, cl
   await key(el('.row.selected'), 'F8', { shiftKey: true }); await flush();
   expect(el('.row.selected').dataset['row']).toBe('item:3');
   expect(posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId'])).toEqual([2, 3, 2, 3]);
+});
+
+it('passes over the rows of a hidden source with F8', async () => {
+  await start([group('review', [row(2, { stripe: 'turn', source: 'desk', sourceKind: 'zoho' }), row(3, { stripe: 'turn', source: 'gh' })]), group('progress', [row(4, { source: 'gh' })])]);
+  el('[data-action="list-search"]').click();
+  await rendered();
+  el('[data-action="source-check"][data-value$=" desk"]').click();
+  await rendered();
+  expect(root.querySelector('.row[data-row="item:2"]')).toBeNull();
+  await key(el('.row[data-row="item:4"]'), 'F8');
+  await flush();
+  await rendered();
+  expect(document.activeElement).toBe(el('.row[data-row="item:3"]'));
+  expect(el('.filter-line-text').textContent).toBe('github');
 });
 
 it('opens a closed Pinned group for F8 to a pinned row, which shows only there', async () => {
@@ -860,14 +874,16 @@ it('keeps focus on a row moved between open groups, or the destination heading w
   expect(document.activeElement).toBe(field);
 });
 
-it('opens and closes the search on two presses of Search before the header draws again', async () => {
+it('opens and closes the filter on two presses of its button', async () => {
   await start([group('progress', [row(1)])]);
   const toggle = el('[data-action="list-search"]');
   toggle.click();
+  await rendered();
+  expect(root.querySelector('.search-box')).not.toBeNull();
   toggle.click();
   await rendered();
   expect(root.querySelector('.search-box')).toBeNull();
-  expect(toggle.getAttribute('aria-pressed')).toBe('false');
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
 });
 
 const scopeOf = (id: number) => ({ kind: 'page', key: 'pk', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });

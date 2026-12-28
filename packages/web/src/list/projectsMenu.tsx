@@ -1,9 +1,6 @@
-// The search row's Projects button (docs/multi-environment.md § The web UI): "All projects" or "N of M projects", the amber dot while an
-// unchecked project the page reaches has work waiting on the operator, and a menu of the projects, where a click on a row checks or unchecks
-// that project and leaves the menu open; the projects' tiles and colors.
+// The projects the list's filter offers (filterPanel.tsx), their tiles and colors, and whether a hidden one has work waiting.
 import type { VNode } from 'preact';
 import { isTileColor, TILE_COLORS } from '@volant/shared/list/workLook';
-import { MenuButton, MenuRow } from '../shell/menu.js';
 import type { ProjectChoice } from './listSlice.js';
 import type { ProjectLook } from './listState.js';
 
@@ -61,50 +58,4 @@ export function projectsHidden({ choices, checked }: Pick<ProjectsMenuProps, 'ch
   const hidden = choices.filter((one) => !checked.includes(one.key));
 
   return { hidden: hidden.length > 0, waiting: hidden.some((one) => one.waiting) };
-}
-
-/** The Projects button and its menu; nothing with fewer than two projects. */
-export function ProjectsMenu({ choices, checked, toggle, badges, toggleBadges }: ProjectsMenuProps): VNode | null {
-  const shown = choices.filter((one) => checked.includes(one.key));
-
-  if (choices.length < 2) {
-    return null;
-  }
-
-  const label = shown.length === choices.length ? 'All projects' : `${shown.length} of ${choices.length} projects`;
-  const { waiting } = projectsHidden({ choices, checked });
-  const title = `Choose which projects to show${waiting ? '\nA hidden project has work waiting on you' : ''}`;
-
-  return (
-    <MenuButton as="span" look="quiet" class={shown.length === choices.length ? '' : 'filtered'} action="project-select" title={title} name={`Projects: ${label}`} menuName="Projects" label={label} after={waiting ? <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span> : null} menu="project-menu">
-      {() => [
-        <div class="menu-heading">Projects</div>,
-        choices.map((one) => {
-          const on = checked.includes(one.key);
-          const last = on && shown.length === 1;
-
-          return (
-            <MenuRow
-              check="box"
-              checked={on}
-              class="project-row"
-              action="project-check"
-              data={{ 'data-value': one.key, 'aria-disabled': String(last) }}
-              title={last ? 'One project stays checked' : undefined}
-              icon={on ? 'pass-filled' : 'circle-large'}
-              lead={<ProjectTile project={one} size="menu" />}
-              label={one.name}
-              onClick={() => {
-                if (!last) toggle(one.key);
-              }}
-            >
-              {one.waiting && !on ? <span class="project-waiting" data-tip="Work waiting on you" aria-label="Work waiting on you"></span> : null}
-            </MenuRow>
-          );
-        }),
-        // The rows show a tile only while several projects are checked.
-        shown.length < 2 ? null : [<div class="menu-separator" role="separator"></div>, <MenuRow check="box" checked={badges} action="project-badges" label="Show project badge" onClick={toggleBadges} />],
-      ]}
-    </MenuButton>
-  );
 }

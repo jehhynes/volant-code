@@ -246,15 +246,26 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('puts each top bar alone in its own box, with the tabs and the search box outside it, so its sticky position has no room to move', async () => {
+  it('puts each top bar alone in its own box, with the tabs and the filter line outside it, so its sticky position has no room to move', async () => {
     window.innerWidth = 390;
     history.replaceState(null, '', '#w=1');
 
     const { page, source } = start();
 
     await hello(source);
-    (root.querySelector('.list-header .search-toggle') as HTMLElement).click();
+    await click('.list-header .search-toggle');
+    // On the phone the filter is a sheet over the page.
+    const sheet = root.querySelector('.filter-sheet')!;
+    const box = sheet.querySelector<HTMLInputElement>('.search-box')!;
+
+    expect(sheet.closest('.side-head')).toBeNull();
+    // The search box does not take the focus, which would raise the keyboard over the sheet.
+    expect(document.activeElement).toBe(sheet.querySelector('.dialog-close'));
+    box.value = '#1';
+    act(() => void box.dispatchEvent(new Event('input', { bubbles: true })));
     await rendered();
+    await click('.filter-sheet .dialog-close');
+    expect(root.querySelector('.filter-sheet')).toBeNull();
     const bars = [...root.querySelectorAll('.bar-frame')];
 
     expect(bars.map((one) => [one.parentElement!.id || one.parentElement!.className, [...one.children].map((child) => child.classList[0])])).toEqual([
@@ -262,8 +273,18 @@ describe('the page in use', () => {
       ['head', ['header']],
     ]);
     expect(root.querySelector('#head > .tabs')).not.toBeNull();
-    expect(root.querySelector('.side-head .search-row')).not.toBeNull();
-    expect(root.querySelector('.side-head .search-row')!.closest('.bar-frame')).toBeNull();
+    expect(root.querySelector('.side-head .filter-line-text')?.textContent).toBe('“#1”');
+    expect(root.querySelector('.side-head .filter-line')!.closest('.bar-frame')).toBeNull();
+
+    // Clear all, in the sheet the line opened, removes the line: the focus stays in the sheet, then goes to the filter's button.
+    act(() => root.querySelector<HTMLElement>('[data-action="filter-line-open"]')!.focus());
+    await click('[data-action="filter-line-open"]');
+    act(() => root.querySelector<HTMLElement>('[data-action="filter-clear"]')!.focus());
+    await click('[data-action="filter-clear"]');
+    expect(root.querySelector('.filter-line')).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('.filter-sheet .dialog-close'));
+    await click('.filter-sheet .dialog-close');
+    expect(document.activeElement).toBe(root.querySelector('.search-toggle'));
     page.close();
   });
 
@@ -605,7 +626,7 @@ describe('the page in use', () => {
     try {
       await click('.icon-strip [data-group="blocked"]');
       expect(root.classList.contains('drawer-open')).toBe(true);
-      expect(root.querySelector<HTMLInputElement>('.search-box')?.value).toBe('');
+      expect(root.querySelector('.filter-line')).toBeNull();
       const blockedSection = root.querySelector<HTMLElement>('.group[data-group="blocked"]');
 
       expect(blockedSection).not.toBeNull();
@@ -826,6 +847,50 @@ describe('the page in use', () => {
 
     await hello(source);
     expect(root.querySelector('.panel-max')).toBeNull();
+    page.close();
+  });
+
+  it('opens the filter outside the phone as a panel under its button, on the search box, which Escape and a press outside close with the filter kept', async () => {
+    window.innerWidth = 1440;
+
+    const { page, source } = start();
+
+    await hello(source, { groups: [listGroup('progress', [listRow(1, { search: 'gh 1' }), listRow(2, { search: 'gh 2' })])] });
+    await click('.search-toggle');
+    expect(root.querySelector('.search-toggle')!.nextElementSibling?.matches('.menu.filter-panel')).toBe(true);
+
+    const box = root.querySelector<HTMLInputElement>('.search-box')!;
+
+    expect(document.activeElement).toBe(box);
+    box.value = '#1';
+    act(() => void box.dispatchEvent(new Event('input', { bubbles: true })));
+    await rendered();
+    act(() => void box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    await rendered();
+    expect([root.querySelector('.filter-panel'), document.activeElement === root.querySelector('.search-toggle')]).toEqual([null, true]);
+    expect(root.querySelector('.filter-line-text')?.textContent).toBe('“#1”');
+    // The line opens the panel with the text still in the box.
+    await click('[data-action="filter-line-open"]');
+    expect(root.querySelector<HTMLInputElement>('.filter-panel .search-box')?.value).toBe('#1');
+    act(() => void root.querySelector('#list')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    await rendered();
+    expect(root.querySelector('.filter-panel')).toBeNull();
+    expect(root.querySelectorAll('#list .row')).toHaveLength(1);
+    page.close();
+  });
+
+  it('leaves the rows of a hidden source out of the icon strip counts', async () => {
+    window.innerWidth = 1440;
+    history.replaceState(null, '', '#w=1');
+
+    const { page, source } = start();
+
+    await hello(source, { groups: [listGroup('blocked', [listRow(4, { stripe: 'warning', source: 'desk', sourceKind: 'zoho' })]), listGroup('progress', [listRow(1, { source: 'gh' })])] });
+    await click('[data-action="list-search"]');
+    await click('[data-action="source-check"][data-value$=" desk"]');
+    expect(root.querySelector('.group[data-group="blocked"]')).toBeNull();
+    expect(root.querySelector('.icon-strip [data-group="blocked"]')?.textContent).not.toContain('1');
+    expect(root.querySelector('.icon-strip [data-group="progress"]')?.textContent).toContain('1');
     page.close();
   });
 

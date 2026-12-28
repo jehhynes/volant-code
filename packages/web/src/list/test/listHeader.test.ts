@@ -73,7 +73,7 @@ describe('the list header', () => {
     expect(bell()?.getAttribute('aria-label')).toBe('Notices: 2');
     expect(bell()?.getAttribute('aria-expanded')).toBe('false');
     // It sits before Search, and nothing is drawn between the header and the list.
-    expect(bell()?.closest('.menu-anchor')?.nextElementSibling?.classList.contains('search-toggle')).toBe(true);
+    expect(bell()?.closest('.menu-anchor')?.nextElementSibling?.querySelector('.search-toggle') != null).toBe(true);
     expect(root.querySelector('.notice-panel')).toBeNull();
     page.close();
   });
@@ -320,6 +320,14 @@ describe('the list header', () => {
     box.dispatchEvent(new Event('input', { bubbles: true }));
     await rendered();
   };
+  const range = () => root.querySelector<HTMLSelectElement>('[data-action="list-range"]')?.selectedOptions[0]?.textContent;
+  const pickRange = async (at: number) => {
+    const select = root.querySelector<HTMLSelectElement>('[data-action="list-range"]')!;
+
+    select.value = String(at);
+    act(() => void select.dispatchEvent(new Event('change', { bubbles: true })));
+    await rendered();
+  };
   // A request's answer takes a few more turns through the page's timeouts (request.ts).
   const settle = async () => {
     for (let i = 0; i < 30; i++) {
@@ -368,12 +376,11 @@ describe('the list header', () => {
     expect(titles()).toEqual([['progress', ['Fix the inbox', 'Quotes']], ['done', []]]);
     const filter = root.querySelector<HTMLButtonElement>('.search-toggle')!;
 
-    expect([filter.getAttribute('aria-label'), filter.getAttribute('aria-pressed'), filter.querySelector('.codicon-filter') !== null]).toEqual(['Filter', 'false', true]);
+    expect([filter.getAttribute('aria-label'), filter.getAttribute('aria-expanded'), filter.querySelector('.codicon-filter') !== null]).toEqual(['Filter', 'false', true]);
     await click('.search-toggle');
-    expect(document.activeElement).toBe(root.querySelector('.search-box'));
-    expect(filter.getAttribute('aria-pressed')).toBe('true');
-    // With one project the row has no Projects button.
-    expect([...root.querySelectorAll('.quiet-chip')].map((one) => one.textContent)).toEqual(['Last 2 weeks']);
+    expect(filter.getAttribute('aria-expanded')).toBe('true');
+    // With one source and one project the panel has neither list.
+    expect([range(), root.querySelectorAll('.filter-list').length]).toEqual(['Last 2 weeks', 0]);
     await input('in');
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
     await rendered();
@@ -399,14 +406,15 @@ describe('the list header', () => {
     await click('.search-links [data-action="list-search-clear"]');
     expect(root.querySelector<HTMLInputElement>('.search-box')!.value).toBe('');
     expect(titles()).toEqual([['progress', ['Fix the inbox', 'Quotes']], ['done', []]]);
-    // Escape closes the box, which clears the search.
+    // Escape closes the panel; the search still applies, and the line names it.
     await input('#2');
     expect(titles()).toEqual([['progress', ['Quotes']]]);
     root.querySelector('.search-box')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await rendered();
     expect(root.querySelector('.search-box')).toBeNull();
-    expect(titles()).toHaveLength(2);
-    expect(filter.getAttribute('aria-pressed')).toBe('false');
+    expect(titles()).toEqual([['progress', ['Quotes']]]);
+    expect(root.querySelector('.filter-line-text')?.textContent).toBe('“#2”');
+    expect(filter.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(filter);
     page.close();
   });
@@ -420,6 +428,96 @@ describe('the list header', () => {
     source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix the inbox', search: 'Fix the inbox · gh 1' }), listRow(7, { title: 'Late row', ticket: 'zd 4077', search: 'Late row · zd 4077' })])] });
     await input('zd 4077');
     expect(titles()).toEqual([['progress', ['Late row']]]);
+    page.close();
+  });
+
+  it('filters by source from its panel, leaving collapsed groups collapsed, and names the filter in a line that opens the panel or clears it', async () => {
+    const { page, source } = start();
+    const line = () => root.querySelector('.filter-line-text')?.textContent;
+    const boxes = () => [...root.querySelectorAll<HTMLButtonElement>('.source-filter-menu [data-action="source-check"]')];
+    const toggle = async (at: number) => {
+      act(() => boxes()[at]!.click());
+      await rendered();
+    };
+
+    await hello(source, {
+      groups: [
+        listGroup('progress', [listRow(1, { title: 'Fix the inbox', source: 'gh' }), listRow(2, { title: 'Refund', source: 'desk', sourceKind: 'zoho' })]),
+        listGroup('done', [listRow(3, { title: 'Old fix', source: 'gh' })]),
+      ],
+    });
+    await click('.search-toggle');
+    expect(line()).toBeUndefined();
+    expect(boxes().map((one) => [one.textContent, one.getAttribute('aria-checked')])).toEqual([['github', 'true'], ['Zoho Desk', 'true']]);
+    await toggle(1);
+    expect(titles()).toEqual([['progress', ['Fix the inbox']], ['done', []]]);
+    expect(boxes().map((one) => [one.getAttribute('aria-checked'), one.getAttribute('aria-disabled')])).toEqual([['true', 'true'], ['false', 'false']]);
+    // The only checked source shows by its name.
+    expect(line()).toBe('github');
+    expect(root.querySelector('.filter-foot [role="status"]')?.textContent).toBe('2 work items shown');
+    await click('.search-toggle');
+    expect(titles()).toEqual([['progress', ['Fix the inbox']], ['done', []]]);
+    // Work of the hidden source that waits on the operator puts the amber dot on the line, and none on the button.
+    source.emit('list', { groups: [listGroup('blocked', [listRow(2, { source: 'desk', sourceKind: 'zoho', stripe: 'warning' })]), listGroup('progress', [listRow(1, { source: 'gh' })])] });
+    await rendered();
+    expect(root.querySelector('.filter-line .project-waiting')?.getAttribute('aria-label')).toBe('A hidden source has work waiting on you');
+    expect(root.querySelector('.search-toggle .project-waiting, .search-toggle .unread-dot')).toBeNull();
+    await click('[data-action="filter-line-open"]');
+    expect(root.querySelector('.source-filter-menu [data-value$=" desk"] .project-waiting')).not.toBeNull();
+    // The search text stays and is named too.
+    await input('#1');
+    await click('.search-toggle');
+    expect(line()).toBe('“#1” · github');
+    await click('[data-action="filter-line-clear"]');
+    expect(root.querySelector('.filter-line')).toBeNull();
+    expect(titles()).toHaveLength(2);
+    expect(document.activeElement).toBe(root.querySelector('.search-toggle'));
+    // One source leaves nothing to choose.
+    source.emit('list', { groups: [listGroup('progress', [listRow(1, { source: 'gh' })])] });
+    await click('.search-toggle');
+    expect(root.querySelector('.source-filter-menu')).toBeNull();
+    page.close();
+  });
+
+  it('keeps a source unchecked when a refined search finds only its rows', async () => {
+    answers['/page-search'] = { status: 200, body: { rows: [listRow(40, { title: 'Older refund', search: 'refund', source: 'desk', sourceKind: 'zoho' })], more: false } };
+    const { page, source } = start();
+
+    // The list has rows of one source; the other's come from further back.
+    await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Refund badge', search: 'refund badge', source: 'gh' })]), listGroup('done', [])] });
+    await click('.search-toggle');
+    await input('refund');
+    await pickRange(1);
+    await vi.waitFor(() => expect(titles()).toEqual([['progress', ['Refund badge']], ['done', ['Older refund']]]));
+    act(() => root.querySelectorAll<HTMLElement>('[data-action="source-check"]')[0]!.click());
+    await rendered();
+    expect(titles()).toEqual([['done', ['Older refund']]]);
+    answers['/page-search'] = { status: 200, body: { rows: [], more: false } };
+    await input('refund badge');
+    await vi.waitFor(() => expect(root.querySelector('.search-none')?.textContent).toBe('No matches for “refund badge” from the selected sources in the last month.'));
+    expect(titles()).toEqual([]);
+    expect(root.querySelector('.filter-line-text')?.textContent).toBe('“refund badge” · 0 of 1 sources');
+    // Checking it shows its rows.
+    act(() => root.querySelector<HTMLElement>('[data-action="source-check"]')!.click());
+    await rendered();
+    expect(titles()).toEqual([['progress', ['Refund badge']]]);
+    page.close();
+  });
+
+  it('says that a capped search can miss matches of the selected sources', async () => {
+    answers['/page-search'] = { status: 200, body: { rows: [listRow(40, { title: 'Older refund', search: 'refund', source: 'desk', sourceKind: 'zoho' })], more: true } };
+    const { page, source } = start();
+
+    await hello(source, { groups: [listGroup('progress', [listRow(1, { search: 'inbox', source: 'gh' }), listRow(2, { search: 'quotes', source: 'desk', sourceKind: 'zoho' })]), listGroup('done', [])] });
+    await click('.search-toggle');
+    await input('refund');
+    await pickRange(1);
+    await vi.waitFor(() => expect(titles()).toEqual([['done', ['Older refund']]]));
+    act(() => root.querySelectorAll<HTMLElement>('[data-action="source-check"]')[1]!.click());
+    await rendered();
+    expect(titles()).toEqual([]);
+    expect(root.querySelector('.search-none')?.textContent).toBe('No matches for “refund” from the selected sources in the results returned.');
+    expect(root.querySelector('.search-note')?.textContent).toBe('There are more older matches than the search returned. Add words to the search to narrow it.');
     page.close();
   });
 
@@ -443,11 +541,9 @@ describe('the list header', () => {
     await searchHello(stream);
     await click('.search-toggle');
     await input('#3');
-    await click('[data-action="list-range"]');
-    expect([...root.querySelectorAll('.search-range-menu .menu-row')].map((row) => [row.textContent, row.getAttribute('aria-checked')])).toEqual([['Last 2 weeks', 'true'], ['Last month', 'false'], ['Last 3 months', 'false'], ['All time', 'false']]);
-    await click('.search-range-menu [data-range="1"]');
-    expect(root.querySelector('.search-range-menu')).toBeNull();
-    expect(root.querySelector('[data-action="list-range"]')?.textContent).toBe('Last month');
+    expect([range(), [...root.querySelectorAll('[data-action="list-range"] option')].map((one) => one.textContent)]).toEqual(['Last 2 weeks', ['Last 2 weeks', 'Last month', 'Last 3 months', 'All time']]);
+    await pickRange(1);
+    expect(range()).toBe('Last month');
     expect(posts.at(-1)).toMatchObject({ url: '/v1/conversation/page-search', body: { pageKey: 'pk', text: '3', since: new Date(2026, 9, 21, 12).getTime() } });
     expect(root.querySelector('.search-note')?.textContent).toBe('Searching…');
     // No "No matches" while the server searches.
@@ -481,7 +577,7 @@ describe('the list header', () => {
     await settle();
     // Search further back widens the range one step; All time is the last.
     await click('[data-action="list-search-further"]');
-    expect(root.querySelector('[data-action="list-range"]')?.textContent).toBe('Last 3 months');
+    expect(range()).toBe('Last 3 months');
     replies.push({ status: 500, body: { error: 'disk full' } });
     releases.shift()!();
     await settle();
@@ -492,23 +588,19 @@ describe('the list header', () => {
     await settle();
     expect(root.querySelector('.search-none')?.textContent).toBe('No matches for “4”.');
     expect([...root.querySelectorAll('.search-links button')].map((button) => button.textContent)).toEqual(['Clear search']);
-    // Clear search sets the range back.
+    // Clear search keeps the range.
     await click('.search-links [data-action="list-search-clear"]');
-    expect(root.querySelector('[data-action="list-range"]')?.textContent).toBe('Last 2 weeks');
-    expect(document.activeElement).toBe(root.querySelector('.search-box'));
-    // Closing the search drops its range.
-    await click('[data-action="list-range"]');
-    await click('.search-range-menu [data-range="3"]');
-    expect(root.querySelector('[data-action="list-range"]')?.textContent).toBe('All time');
+    expect(range()).toBe('All time');
+    expect(document.activeElement).toBe(root.querySelector('.search-toggle'));
+    // Closing the filter's panel keeps it too.
     await click('.search-toggle');
     await click('.search-toggle');
-    expect(root.querySelector('[data-action="list-range"]')?.textContent).toBe('Last 2 weeks');
+    expect(range()).toBe('All time');
     // An answer whose rows the page cannot read shows as a failure, never as rows.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
+    await pickRange(1);
     await input('#4');
-    await click('[data-action="list-range"]');
-    await click('.search-range-menu [data-range="1"]');
     replies.push({ status: 200, body: { rows: [{ title: 'Unreadable row' }], more: false } });
     releases.shift()!();
     await settle();
@@ -644,9 +736,8 @@ describe('the list header', () => {
     const { page, source } = start();
 
     await hello(source, { header: header({ notices: [orphans] }) });
-    await click('.search-toggle');
 
-    for (const [opener, menu] of [['.source-toggle[data-kind="zoho"]', '.source-menu'], ['.more-actions', '.more-menu'], ['[data-action="list-range"]', '.search-range-menu']] as const) {
+    for (const [opener, menu] of [['.source-toggle[data-kind="zoho"]', '.source-menu'], ['.more-actions', '.more-menu']] as const) {
       await click(opener);
       root.querySelector<HTMLElement>(opener)!.focus();
       await rendered();

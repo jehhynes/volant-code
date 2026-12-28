@@ -273,7 +273,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     if (event.key !== 'F8' || event.ctrlKey || event.metaKey || event.altKey || !connection.connected() || rowAction.dialog() !== null || settings.isOpen() || root.querySelector('.dialog-backdrop') !== null) return;
     event.preventDefault();
     // In the list's order: the Pinned group's rows, then each status group's others, each with the status group it is in.
-    const all = listed.get().groups;
+    const all = search.shown(listed.get().groups);
     const rows = [...pinnedEntries(all), ...all.flatMap((group) => unpinnedRows(group).map((row) => ({ group, row })))];
     const current = listFocus ?? openRowKey();
     const at = rows.findIndex(({ row }) => rowKey(row) === current);
@@ -627,7 +627,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       }
     });
     return h(StatusIconStrip, {
-      groups: listed.get().groups,
+      groups: search.shown(listed.get().groups),
       icons: listed.iconsOf,
       openWorkItem: openRowKey(),
       // A pinned icon opens its work item, leaving the main view, and its menu opens Customize.

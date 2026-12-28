@@ -1,12 +1,13 @@
 // The list's search: the `search` slice, which holds the box, the filter it applied, the searched range and the Done rows the server
-// found before the Done list, and the commands that change it. Only this module writes the slice; the list reads it through `filtered`.
+// found before the Done list, the sources it hides, and the commands that change it. Only this module writes the slice; the list reads it through `filtered`.
 import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { DONE_SEARCH } from '@volant/shared/routes/listHeaderRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Store } from '../shell/store.js';
 import type { ListSlice } from './listSlice.js';
-import { rowKey } from './listState.js';
+import type { DeviceStorage } from '../shell/deviceStorage.js';
+import { rowKey, rowSource, savedKeys } from './listState.js';
 import type { ListRow } from './listState.js';
 
 /** The search box searches once it holds this many characters. */
@@ -15,6 +16,11 @@ export const SEARCH_MINIMUM = 3;
 export const SEARCH_DELAY_MS = 250;
 /** The searched ranges, as the range menu names them; the first is the Done list's two weeks, which the page has, the others ask the server. */
 export const RANGES = ['Last 2 weeks', 'Last month', 'Last 3 months', 'All time'] as const;
+
+/** Where this device keeps the sources unchecked in the filter, as a JSON array of keys, never pruned. */
+export const HIDDEN_SOURCES_KEY = 'volant.hiddenSources';
+/** Where this device keeps the searched range, an index of `RANGES`. */
+export const SEARCH_RANGE_KEY = 'volant.searchRange';
 
 /** A key without `gh`, `PR` or `#`, in lower case, so `#107` and `PR #107` name the row whose key is `gh 107`. */
 export function bareKey(key: string): string {
@@ -77,6 +83,22 @@ export function filterGroups(groups: readonly PageGroup[], filter: string, older
   });
 }
 
+/** The groups the list has only while they have rows. */
+const ONLY_WITH_ROWS = ['blocked', 'snoozed'];
+
+/** The list without the rows of the `hidden` sources (`rowSource`). */
+export function withoutSources(groups: readonly PageGroup[], hidden: readonly string[]): PageGroup[] {
+  if (hidden.length === 0) {
+    return [...groups];
+  }
+
+  return groups.flatMap((group) => {
+    const rows = group.rows.filter((row) => !hidden.includes(rowSource(row)));
+
+    return rows.length === 0 && ONLY_WITH_ROWS.includes(group.key) ? [] : [{ ...group, rows }];
+  });
+}
+
 /** An environment Done search asks: its address, its ID and name, whether it is the page's own, and its commands. */
 export interface SearchTarget {
   readonly own: boolean;
@@ -88,7 +110,6 @@ export interface SearchTarget {
 
 /** The search's state: the box, what it applied, its range, and the rows the server found before the Done list. */
 export interface Search {
-  readonly open: boolean;
   /** The box's text. */
   readonly query: string;
   /** The text the list is filtered by; empty for none. */
@@ -96,21 +117,24 @@ export interface Search {
   /** An index of `RANGES`. */
   readonly range: number;
   readonly older: readonly ListRow[];
+  /** The sources unchecked in the filter (`rowSource`). */
+  readonly hiddenSources: readonly string[];
   readonly more: boolean;
   readonly pending: boolean;
   readonly error: string | null;
 }
 
-export const NO_SEARCH: Search = { open: false, query: '', filter: '', range: 0, older: [], more: false, pending: false, error: null };
+export const NO_SEARCH: Search = { query: '', filter: '', range: 0, older: [], hiddenSources: [], more: false, pending: false, error: null };
 
 /**
  * Adds the search slice to the store; `list` gives the rows whose keys the box takes at once, read as it is typed in; `post` asks the server for
- * older Done rows, and `signal` ends the search's timer with the page.
+ * older Done rows, and `signal` ends the search's timer with the page. `storage` keeps the range and the unchecked sources on this device.
  */
-export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscribe' | 'checked' | 'lookOf'>, post: Post, now: () => number, signal: AbortSignal, targets?: () => readonly SearchTarget[]) {
+export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscribe' | 'checked' | 'lookOf'>, post: Post, now: () => number, signal: AbortSignal, targets?: () => readonly SearchTarget[], storage: Pick<DeviceStorage, 'read' | 'write'> | null = null) {
   /** The environments searched: the checked projects', else the one `post` reaches. */
   const searched = (): readonly SearchTarget[] => targets?.() ?? [{ own: true, address: '', id: null, name: '', post }];
-  const slice = store.own<'search', Search>('search', NO_SEARCH);
+  const range = Number(storage?.read(SEARCH_RANGE_KEY));
+  const slice = store.own<'search', Search>('search', { ...NO_SEARCH, range: range in RANGES ? range : 0, hiddenSources: savedKeys(storage?.read(HIDDEN_SOURCES_KEY) ?? null) ?? [] });
   const update = (change: Partial<Search>): void => slice.set({ ...slice.get(), ...change });
   let timer: ReturnType<typeof setTimeout> | null = null;
   // Each search asked of the server, so a newer search or range drops an older answer.
@@ -200,32 +224,68 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscrib
   const applyFilter = (text: string): void => {
     if (slice.get().filter !== text) apply({ filter: text });
   };
-  /** Empties the box and the filter and sets the range back to the first, so every row shows. */
+  /** The rows a filter chooses from: the list's and those the server found before the Done list. */
+  const rows = (): readonly PageRow[] => [...list.get().groups.flatMap((group) => group.rows), ...slice.get().older];
+  /**
+   * The hidden sources that have rows. Without a search, none while every source with rows is hidden, so the source filter alone never empties
+   * the list; a search keeps them hidden, as its rows change with its text.
+   */
+  const hiddenSources = (): readonly string[] => {
+    const chosen = slice.get().hiddenSources;
+
+    if (chosen.length === 0) return chosen;
+
+    const present = new Set(rows().map(rowSource));
+    const hidden = chosen.filter((source) => present.has(source));
+
+    return hidden.length === present.size && slice.get().filter.trim() === '' ? [] : hidden;
+  };
+  /** Keeps the unchecked sources on this device. */
+  const hide = (sources: readonly string[]): void => {
+    update({ hiddenSources: sources });
+    storage?.write(HIDDEN_SOURCES_KEY, JSON.stringify(sources));
+  };
+  /** Empties the box and the filter. Closing the filter's panel clears nothing; the text alone is not kept over a reload (operator decisions 2026-12-28). */
   const clear = (): void => {
     cancelTimer();
     update({ query: '' });
-
-    if (slice.get().range !== 0) {
-      apply({ filter: '', range: 0 });
-    } else {
-      applyFilter('');
-    }
+    applyFilter('');
   };
 
   return {
     get: (): Search => slice.get(),
     subscribe: slice.subscribe,
-    /** The list to draw: filtered while a search applies, with the rows the server found before the Done list. */
+    rows,
+    hiddenSources,
+    /** The sources with work waiting on the operator. */
+    waitingSources: (): ReadonlySet<string> => new Set(list.get().groups.flatMap((group) => (group.key !== 'blocked' && group.key !== 'review' ? [] : group.rows.filter((row) => row.stripe !== null).map(rowSource)))),
+    /** The groups without the hidden sources' rows, whatever the search. */
+    shown: (groups: readonly PageGroup[]): PageGroup[] => withoutSources(groups, hiddenSources()),
+    /** Checks or unchecks a source of the filter; the last checked one stays checked. */
+    toggleSource: (source: string): void => {
+      const hidden = hiddenSources();
+      const chosen = slice.get().hiddenSources;
+      const present = new Set(rows().map(rowSource));
+      // While every source with rows shows though unchecked (`hiddenSources`), those start checked; the choices for sources without rows, as
+      // another project's, stay.
+      const kept = hidden.length === 0 && slice.get().filter.trim() === '' ? chosen.filter((one) => !present.has(one)) : chosen;
+
+      if (hidden.includes(source)) {
+        hide(kept.filter((one) => one !== source));
+      } else if (present.size - hidden.length > 1) {
+        hide([...kept, source]);
+      }
+    },
+    /** Checks every source. */
+    showSources: (): void => hide([]),
+    /**
+     * The list to draw: without the hidden sources' rows, and while a search applies only the rows that match, with those the server found
+     * before the Done list. `filtering` is the search's alone, so the source filter opens no collapsed group.
+     */
     filtered: (groups: readonly PageGroup[]): { groups: PageGroup[]; filtering: boolean } => {
       const { filter, older } = slice.get();
 
-      return { groups: filterGroups(groups, filter, older), filtering: filter.trim() !== '' };
-    },
-    /** Shows or hides the box; hiding it clears the search and its range. */
-    setOpen: (open: boolean): void => {
-      update({ open });
-
-      if (!open) clear();
+      return { groups: withoutSources(filterGroups(groups, filter, older), hiddenSources()), filtering: filter.trim() !== '' };
     },
     /**
      * The box's text: searched `SEARCH_DELAY_MS` after the last key from `SEARCH_MINIMUM` characters, at once for a key of a row of the list or
@@ -252,13 +312,15 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscrib
         }, SEARCH_DELAY_MS);
       }
     },
-    /** Empties the box and the filter and sets the range back. */
+    /** Empties the box and the filter. */
     clear,
-    /** Searches the range at `range` of `RANGES`, kept within them. */
+    /** Searches the range at `range` of `RANGES`, kept within them and on this device. */
     setRange: (range: number): void => {
       const next = Math.max(0, Math.min(RANGES.length - 1, range));
 
-      if (next !== slice.get().range) apply({ range: next });
+      if (next === slice.get().range) return;
+      storage?.write(SEARCH_RANGE_KEY, String(next));
+      apply({ range: next });
     },
   };
 }

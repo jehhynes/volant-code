@@ -1,5 +1,5 @@
 // The list's header: its title row of source icons, the auto-start switch, the bell, the filter, New session, More actions and the
-// pin, which never wraps (headerFit.ts), and the filter's row under it, with their menus (menu.tsx), each holding whether it is open; the search,
+// pin, which never wraps (headerFit.ts), and the filter line under it, with their menus (menu.tsx), each holding whether it is open; the search,
 // the dialogs and the sources are the server's and the slices'.
 import { useSlice } from '../shell/store.js';
 import type { EnvironmentsDialog } from './environmentsDialog.js';
@@ -21,10 +21,10 @@ import type { AutoStartState, BellNotice, ListSlice } from './listSlice.js';
 import type { NewSession } from './newSession.js';
 import { useHeaderFit } from './headerFit.js';
 import { NoticeBell } from './noticeBell.js';
-import { ProjectsMenu, projectsHidden } from './projectsMenu.js';
+import { projectsHidden } from './projectsMenu.js';
 import type { ProjectsMenuProps } from './projectsMenu.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
-import { RANGES } from './search.js';
+import { FilterButton, FilterLine, filterParts } from './filterPanel.js';
 import type { ListSearch } from './search.js';
 
 /** A color as dark and light CSS properties named `prefix`: one color serves both themes. */
@@ -266,10 +266,12 @@ function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHe
 }
 
 export interface ListHeaderProps {
-  /** The filter row's Projects button. */
+  /** The filter's projects. */
   projectsMenu: ProjectsMenuProps;
+  /** Where a phone's filter sheet is drawn (`FilterButton`). */
+  filterSheet?: { host: HTMLElement; sync(): void } | undefined;
   /** The servers' latest list headers and lists; the search takes a key of a listed row at once. */
-  list: Pick<ListSlice, 'get' | 'notices' | 'checked' | 'autoStart' | 'nameOf'>;
+  list: Pick<ListSlice, 'get' | 'notices' | 'checked' | 'autoStart' | 'nameOf' | 'sourcesOf'>;
   /** The connection's dot beside the title, and whether the page is this computer's, which offers Restart and resume. */
   connection: Pick<ConnectionSlice, 'dot' | 'local'>;
   now: number;
@@ -312,11 +314,10 @@ const NO_UNREACHED: Pick<EnvironmentsDialog['unreached'], 'get' | 'subscribe'> =
 
 /**
  * The header: one title row, the title taking what is left and ending in an ellipsis, then the source icons and the auto-start switch at the
- * left, and the bell, the filter, New session, More actions and the pin at the right; and the filter's row under it while it is open: the box,
- * then the searched range and the Projects button. A row too narrow for the source icons moves them to More actions, as a phone's does (`useHeaderFit`). Each menu is a `Menu`, which
+ * left, and the bell, the filter, New session, More actions and the pin at the right; and under it, while a filter applies, the filter line (filterPanel.tsx). A row too narrow for the source icons moves them to More actions, as a phone's does (`useHeaderFit`). Each menu is a `Menu`, which
  * holds whether it is open and takes its keys.
  */
-export function ListHeader({ projectsMenu, list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, update, postOf, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments, local }: ListHeaderProps) {
+export function ListHeader({ projectsMenu, filterSheet, list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, update, postOf, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments, local }: ListHeaderProps) {
   const opened = useSlice(local?.asked ?? NO_ASK);
 
   // The `127.0.0.1` page's notice follows its own environment's last hello.
@@ -325,9 +326,6 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
   const row = useRef<HTMLDivElement>(null);
   const [sourcesAsked, setSourcesAsked] = useState(false);
   const fit = useHeaderFit(row, () => row.current?.querySelector<HTMLElement>('.more-actions') ?? null);
-  const box = useRef<HTMLInputElement>(null);
-  /** What takes the focus once the header has drawn the box shown or hidden (`setSearch`). */
-  const focusNext = useRef<{ readonly current: HTMLElement | null } | null>(null);
   const heldSource = (key: string): HeaderSource | undefined => list.get().header?.sources.flatMap((group) => group.sources).find((one) => sourceKey(one) === key);
   const turned = usePressed((key) => heldSource(key)?.enabled);
   const listedHeader = list.get().header;
@@ -336,8 +334,26 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
   const refused = toast.refuse;
   const openSettings = (page?: string): void => settings.open(page);
   const sources = header?.sources ?? [];
-  const searched = search.get();
-  const hidden = projectsHidden(projectsMenu);
+  /** Empties the search box and checks every source and project. */
+  const clearFilters = (): void => {
+    search.clear();
+    search.showSources();
+    for (const one of projectsMenu.choices) if (!projectsMenu.checked.includes(one.key)) projectsMenu.toggle(one.key);
+  };
+  const hiddenSources = search.hiddenSources();
+  const filter = {
+    search,
+    sources: list.sourcesOf(search.rows()),
+    hiddenSources,
+    projects: projectsMenu,
+    shown: search.filtered(list.get().groups).groups.reduce((count, group) => count + group.rows.length, 0),
+    clear: clearFilters,
+  };
+  const parts = filterParts(filter);
+  const waitingSources = search.waitingSources();
+  const waitingIn = projectsHidden(projectsMenu).waiting ? 'project' : hiddenSources.some((one) => waitingSources.has(one)) ? 'source' : null;
+  /** What the filter line's amber dot says; null while no hidden project or source has work waiting. */
+  const waiting = waitingIn === null ? null : `A hidden ${waitingIn} has work waiting on you`;
   /** Runs a server command; its refusal shows in the toast. */
   const command = async (run: () => Promise<{ failed: { body: Record<string, unknown> } } | { value: unknown }>, failed: string): Promise<boolean> => {
     refused(null);
@@ -424,26 +440,6 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
       held.open('sessions', address);
     } else if (action.kind === 'poll') void poll(postAt(address));
   };
-  /** Shows or hides the filter's row, whose box takes the focus as it shows; hiding it clears the search, not the projects, and gives the focus back to the filter. */
-  const setSearch = (open: boolean): void => {
-    search.setOpen(open);
-    focusNext.current = open ? box : toggleButton;
-  };
-
-  useLayoutEffect(() => {
-    const next = focusNext.current;
-
-    focusNext.current = null;
-    next?.current?.focus();
-  });
-  /** Escape in the box closes the search. */
-  const keyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape' && event.target === box.current && !event.defaultPrevented) {
-      event.stopPropagation();
-      setSearch(false);
-    }
-  };
-
   return (
     <>
       {/* The bar alone in its box, so its sticky position has no room to move (shell.css). */}
@@ -465,26 +461,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
           {autoStart === null ? null : <AutoStartSwitch key={autoStart.projects.join(' ')} state={autoStart.state} set={setAutoStart(autoStart.projects)} />}
           {sources.length === 0 ? null : <span class="header-separator" aria-hidden="true"></span>}
           <NoticeBell notices={list.notices()} local={local?.notices()} actLocal={local?.act} opened={local === undefined ? undefined : opened} now={now} act={act} dismiss={dismiss} />
-          {/* Pressed while its row is open (operator decision 2026-12-14); a dot as the bell's while a filter applies, so a filtered list never looks
-              whole, amber while a hidden project has work waiting. */}
-          <button
-            ref={toggleButton}
-            type="button"
-            class="icon search-toggle"
-            data-action="list-search"
-            aria-pressed={searched.open}
-            aria-expanded={searched.open}
-            data-tip={`Filter${hidden.waiting ? '\nA hidden project has work waiting on you' : ''}`}
-            aria-label={searched.query !== '' || hidden.hidden ? 'Filter, applied' : 'Filter'}
-            onClick={() => setSearch(!search.get().open)}
-          >
-            <span class="codicon codicon-filter" aria-hidden="true"></span>
-            {hidden.waiting ? (
-              <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span>
-            ) : searched.query !== '' || hidden.hidden ? (
-              <span class="unread-dot" aria-hidden="true"></span>
-            ) : null}
-          </button>
+          <FilterButton {...filter} buttonRef={toggleButton} sheet={filterSheet} />
           <button type="button" class="icon" data-action="list-new-session" data-tip="New session" aria-label="New session" onClick={() => void newSession.open()}>
             <span class="codicon codicon-add" aria-hidden="true"></span>
           </button>
@@ -521,59 +498,14 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
           )}
         </div>
       </div>
-      {/* The filter's row under the title row while it is open: the box, then the searched range and the Projects button. */}
-      {searched.open ? (
-        <div class="search-row" onKeyDown={keyDown}>
-          <div class="search-field">
-            <input
-              ref={box}
-              type="search"
-              class="search-box"
-              placeholder="Search title, key, PR, playbook, branch"
-              aria-label="Search title, key, PR, playbook, branch"
-              value={searched.query}
-              autocomplete="off"
-              spellcheck={false}
-              onInput={(event) => search.type(event.currentTarget.value)}
-            />
-            <button
-              type="button"
-              class="icon"
-              data-action="list-search-clear"
-              data-tip="Clear search"
-              aria-label="Clear search"
-              onClick={() => {
-                search.clear();
-                box.current?.focus();
-              }}
-            >
-              <span class="codicon codicon-close" aria-hidden="true"></span>
-            </button>
-          </div>
-          <MenuButton look="quiet" action="list-range" title="Choose how far back to search" name={`Search range: ${RANGES[searched.range]}`} label={RANGES[searched.range]}>
-            {(close) => (
-              <ul class="glass menu search-range-menu" role="menu" aria-label="Search range">
-                {RANGES.map((label, index) => (
-                  <li role="none">
-                    <MenuRow
-                      check="radio"
-                      checked={index === searched.range}
-                      action="list-range-pick"
-                      data={{ 'data-range': String(index) }}
-                      label={label}
-                      onClick={() => {
-                        close(true);
-                        search.setRange(index);
-                      }}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </MenuButton>
-          <ProjectsMenu {...projectsMenu} />
-        </div>
-      ) : null}
+      <FilterLine parts={parts} waiting={waiting} open={() => {
+        // The button takes the focus back as the panel closes, as the line can be gone by then.
+        toggleButton.current?.focus();
+        toggleButton.current?.click();
+      }} clear={() => {
+        clearFilters();
+        toggleButton.current?.focus();
+      }} />
     </>
   );
 }

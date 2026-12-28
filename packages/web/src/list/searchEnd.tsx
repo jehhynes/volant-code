@@ -7,14 +7,18 @@ export function SearchEnd({ search, empty }: { search: ListSearch; empty: boolea
   const shown = search.get();
   const filter = shown.filter.trim();
 
-  if (!shown.open || filter === '') {
+  if (filter === '') {
     return null;
   }
 
   const last = RANGES.length - 1;
   const none = empty && !shown.pending;
-  const noneText = shown.range === last ? `No matches for “${filter}”.` : `No matches for “${filter}” in the ${RANGES[shown.range]!.toLowerCase()}.`;
-  const note = shown.error ?? (shown.pending ? 'Searching…' : shown.more ? `Newest ${shown.older.length} older matches shown.` : null);
+  // The server caps what it returns before the page leaves out the hidden sources' rows, so a shown source's matches can be missing.
+  const selected = search.hiddenSources().length > 0;
+  const incomplete = shown.more && selected;
+  const where = incomplete ? ' in the results returned' : shown.range === last ? '' : ` in the ${RANGES[shown.range]!.toLowerCase()}`;
+  const noneText = `No matches for “${filter}”${selected ? ' from the selected sources' : ''}${where}.`;
+  const note = shown.error ?? (shown.pending ? 'Searching…' : incomplete ? 'There are more older matches than the search returned. Add words to the search to narrow it.' : shown.more ? `Newest ${shown.older.length} older matches shown.` : null);
   const links = [
     shown.range < last ? (
       <button type="button" class="link" data-action="list-search-further" onClick={() => search.setRange(shown.range + 1)}>
@@ -29,8 +33,8 @@ export function SearchEnd({ search, empty }: { search: ListSearch; empty: boolea
     none ? (
       <button type="button" class="link" data-action="list-search-clear" onClick={(event) => {
         search.clear();
-        // The link goes with the search it clears; the box takes the focus for the next one.
-        event.currentTarget.ownerDocument.querySelector<HTMLElement>('.search-box')?.focus();
+        // The link goes with the search it clears; the filter's button takes the focus.
+        event.currentTarget.ownerDocument.querySelector<HTMLElement>('.search-toggle')?.focus();
       }}>
         Clear search
       </button>

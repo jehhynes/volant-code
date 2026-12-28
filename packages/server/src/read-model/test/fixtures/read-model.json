@@ -19,6 +19,7 @@
           },
           "ticket": "gh 108",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/108",
           "repo": {
             "text": "acme/app",
@@ -220,6 +221,7 @@
           },
           "ticket": "gh 107",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/107",
           "repo": {
             "text": "acme/app",
@@ -429,6 +431,7 @@
           },
           "ticket": "gh 104",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/104",
           "repo": {
             "text": "acme/app",
@@ -636,6 +639,7 @@
           },
           "ticket": "gh 105",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/105",
           "repo": {
             "text": "acme/app",
@@ -869,6 +873,7 @@
           },
           "ticket": "gh 101",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/101",
           "repo": {
             "text": "acme/app",
@@ -1117,6 +1122,7 @@
           },
           "ticket": "gh 103",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/103",
           "repo": {
             "text": "acme/app",
@@ -1347,6 +1353,7 @@
           },
           "ticket": "gh 121",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/121",
           "repo": {
             "text": "acme/app",
@@ -1422,6 +1429,7 @@
           },
           "ticket": "scratch 1",
           "sourceKind": "adhoc",
+          "source": "adhoc",
           "url": "",
           "repo": {
             "text": "scratch",
@@ -1621,6 +1629,7 @@
           },
           "ticket": "gh 110",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/110",
           "repo": {
             "text": "acme/app",
@@ -1833,6 +1842,7 @@
           },
           "ticket": "gh 106",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/106",
           "repo": {
             "text": "acme/app",
@@ -2041,6 +2051,7 @@
           },
           "ticket": "gh 102",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/102",
           "repo": {
             "text": "acme/app",
@@ -2239,6 +2250,7 @@
           },
           "ticket": "gh 120",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/120",
           "repo": {
             "text": "acme/app",
@@ -2344,6 +2356,7 @@
           },
           "ticket": "gh 109",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/109",
           "repo": {
             "text": "acme/app",
@@ -2550,6 +2563,7 @@
           },
           "ticket": "gh 122",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/122",
           "repo": {
             "text": "acme/app",
@@ -2633,6 +2647,7 @@
           },
           "ticket": "gh 102",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://github.com/acme/app/issues/102",
           "repo": {
             "text": "acme/app",
@@ -3070,6 +3085,7 @@
         },
         "ticket": "gh 102",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://github.com/acme/app/issues/102",
         "repo": {
           "text": "acme/app",
@@ -3253,6 +3269,7 @@
         },
         "ticket": "gh 130",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://github.com/acme/app/issues/130",
         "repo": {
           "text": "acme/app",

@@ -738,6 +738,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
       return client === null ? [] : [{ own: client.environment.own, address, id: client.link.id(), name: environmentName(client.environment), post: client.post }];
     }),
+    device,
   );
   // The environment Server and the worktree browser show (dialogEnvironment.tsx), chosen in their picker.
   const dialogs = dialogEnvironment(store, environments, () => listed.projectEnvironments());

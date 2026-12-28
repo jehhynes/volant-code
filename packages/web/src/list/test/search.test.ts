@@ -36,7 +36,6 @@ describe("the list's search", () => {
   it('filters the list from its slice, adds the Done rows the server found for a range past two weeks, and shows every row again once cleared', async () => {
     const one = search();
 
-    one.setOpen(true);
     one.type('inbox');
     expect(shown(one)).toEqual([['progress', [1, 2]], ['done', [3]]]);
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
@@ -46,7 +45,7 @@ describe("the list's search", () => {
     await vi.waitFor(() => expect(shown(one)).toEqual([['progress', [1]], ['done', [3, 9]]]));
     expect(asked).toEqual([{ text: 'inbox', since: new Date(2026, 9, 21, 12).getTime() }]);
     one.clear();
-    expect(one.get()).toMatchObject({ open: true, query: '', filter: '', range: 0, older: [] });
+    expect(one.get()).toMatchObject({ query: '', filter: '', range: 1, older: [] });
     expect(shown(one)).toEqual([['progress', [1, 2]], ['done', [3]]]);
   });
 
@@ -70,7 +69,6 @@ describe("the list's search", () => {
       for (const listener of listeners) listener();
     };
 
-    one.setOpen(true);
     one.type('inbox');
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
     one.setRange(1);
@@ -93,10 +91,86 @@ describe("the list's search", () => {
     expect(shown(one)).toEqual([['progress', [1]], ['done', [3, 11]]]);
   });
 
+  it('hides the sources unchecked, found older rows included, keeps one checked, and keeps the choice and the range on the device', async () => {
+    const kept = new Map<string, string>();
+    const storage = { read: (key: string) => kept.get(key) ?? null, write: (key: string, value: string) => (kept.set(key, value), true) };
+    const mixed: PageGroup[] = [listGroup('progress', [listRow(1, { search: 'inbox', project: 'p', source: 'app' }), listRow(2, { search: 'inbox', project: 'q', source: 'app' })]), listGroup('review', [listRow(3, { search: 'inbox', project: 'p', source: 'adhoc' })])];
+    let listed = mixed;
+    const one = listSearch(
+      new Store(),
+      { get: () => ({ groups: listed, header: null }), subscribe: () => () => {}, checked: () => [], lookOf: (key: string) => ({ key, name: key }) },
+      async () => ({ status: 200, body: { rows: [listRow(9, { search: 'inbox', project: 'p', source: 'desk' })], more: false } }),
+      () => new Date(2026, 10, 21, 12).getTime(),
+      page.signal,
+      undefined,
+      storage,
+    );
+    const ids = () => one.filtered(listed).groups.map((group) => [group.key, group.rows.map((row) => row.workItemId)]);
+
+    // Sources of one name in two projects are two, and the filter alone is no search.
+    one.toggleSource('p app');
+    expect(ids()).toEqual([['progress', [2]], ['review', [3]]]);
+    expect(one.filtered(listed).filtering).toBe(false);
+    one.toggleSource('adhoc');
+    expect(ids()).toEqual([['progress', [2]], ['review', []]]);
+    // The last checked source stays checked.
+    one.toggleSource('q app');
+    expect(one.hiddenSources()).toEqual(['p app', 'adhoc']);
+    // While only hidden sources have rows, every row shows.
+    listed = [mixed[1]!];
+    expect(one.hiddenSources()).toEqual([]);
+    expect(ids()).toEqual([['review', [3]]]);
+    listed = mixed;
+    one.toggleSource('adhoc');
+    expect(ids()).toEqual([['progress', [2]], ['review', [3]]]);
+    one.clear();
+    expect(ids()).toEqual([['progress', [2]], ['review', [3]]]);
+    one.toggleSource('p app');
+
+    // A source that only the rows found further back have is offered and hidden too.
+    listed = [...mixed, listGroup('done', [])];
+    one.type('inbox');
+    vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    one.setRange(1);
+    await vi.waitFor(() => expect(ids().at(-1)).toEqual(['done', [9]]));
+    expect(one.rows().map((row) => row.workItemId)).toEqual([1, 2, 3, 9]);
+    one.toggleSource('p desk');
+    expect(ids()).toEqual([['progress', [1, 2]], ['review', [3]], ['done', []]]);
+    one.clear();
+    expect(one.get()).toMatchObject({ query: '', filter: '', range: 1, hiddenSources: ['p desk'] });
+
+    // A page loaded later on the device has both.
+    const later = listSearch(new Store(), { get: () => ({ groups: listed, header: null }), subscribe: () => () => {}, checked: () => [], lookOf: (key: string) => ({ key, name: key }) }, async () => ({ status: 200, body: {} }), () => 0, page.signal, undefined, storage);
+
+    expect(later.get()).toMatchObject({ query: '', range: 1, hiddenSources: ['p desk'] });
+  });
+
+  it("keeps a hidden source of a project that is not shown while another project's source changes", () => {
+    const rowsOf = (project: string): PageGroup[] => [listGroup('progress', [listRow(1, { project, source: 'app' }), listRow(2, { project, source: 'desk' })])];
+    let listed = rowsOf('p');
+    const one = listSearch(new Store(), { get: () => ({ groups: listed, header: null }), subscribe: () => () => {}, checked: () => [], lookOf: (key: string) => ({ key, name: key }) }, async () => ({ status: 200, body: {} }), () => 0, page.signal);
+
+    one.toggleSource('p desk');
+    listed = rowsOf('q');
+    expect(one.hiddenSources()).toEqual([]);
+    one.toggleSource('q app');
+    expect(one.hiddenSources()).toEqual(['q app']);
+    listed = rowsOf('p');
+    expect(one.hiddenSources()).toEqual(['p desk']);
+  });
+
+  it('leaves out Blocked on you and Snoozed once a hidden source empties them, and names the sources with work waiting', () => {
+    const waiting: PageGroup[] = [listGroup('review', [listRow(1, { source: 'app' })]), listGroup('blocked', [listRow(2, { source: 'adhoc', stripe: 'warning' })]), listGroup('snoozed', [listRow(3, { source: 'adhoc' })])];
+    const one = listSearch(new Store(), { get: () => ({ groups: waiting, header: null }), subscribe: () => () => {}, checked: () => [], lookOf: (key: string) => ({ key, name: key }) }, async () => ({ status: 200, body: {} }), () => 0, page.signal);
+
+    expect([...one.waitingSources()]).toEqual(['adhoc']);
+    one.toggleSource('adhoc');
+    expect(one.shown(waiting).map((group) => group.key)).toEqual(['review']);
+  });
+
   it('applies no text typed before the page closed', () => {
     const one = search();
 
-    one.setOpen(true);
     one.type('inbox');
     page.abort();
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
@@ -111,7 +185,6 @@ describe("the list's search", () => {
       { own: false, address: 'https://laptop.example.ts.net', id: 'env-b', name: 'laptop', post: answer([listRow(9, { search: 'inbox', order: [-900] })]) },
     ]);
 
-    one.setOpen(true);
     one.type('inbox');
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
     one.setRange(1);

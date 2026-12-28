@@ -14,6 +14,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -257,6 +258,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -500,6 +502,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -743,6 +746,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -986,6 +990,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -1229,6 +1234,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -1472,6 +1478,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -1715,6 +1722,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -1958,6 +1966,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -2187,6 +2196,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -2430,6 +2440,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -2659,6 +2670,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -2888,6 +2900,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -3131,6 +3144,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -3374,6 +3388,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -3617,6 +3632,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -3860,6 +3876,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -4103,6 +4120,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -4346,6 +4364,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -4589,6 +4608,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -4818,6 +4838,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -5047,6 +5068,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",
@@ -5290,6 +5312,7 @@
         },
         "ticket": "gh 7",
         "sourceKind": "github",
+        "source": "github",
         "url": "https://example.com/acme/app/issues/7",
         "repo": {
           "text": "app",

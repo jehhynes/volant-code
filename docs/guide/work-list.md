@@ -15,6 +15,19 @@ The list shows every work item, grouped by what it needs from you. Look at the t
 
 An amber dot on a row's agent mark means a question waits. Press the dot to go straight to it.
 
+## Find work in the list
+
+Press the filter button above the list, and choose:
+
+- **The search box** finds work by title, ticket number, pull request, playbook or branch.
+- **Search range** chooses how far back a search looks through finished work.
+- **Sources** chooses which sources to show, such as GitHub or Ad-hoc. It appears when the list has work from more than one source.
+- **Projects** chooses which projects to show. It appears when you have more than one project.
+
+While a filter applies, a line above the list names it, such as **“refund” · GitHub · 2 of 3 projects**. Press the line to change the filters, or its **×** to show everything again. An amber dot on the line means that hidden work waits for you.
+
+Your sources, projects and search range stay on this device until you change them. The search text stays when you close the filters. It clears when you reload the page, press a group's icon on the icon strip, or press F8 to go to work that the search hides.
+
 ## Set work aside, or keep it at hand
 
 Open a row's menu, or the menu in the work item's header:

@@ -52,6 +52,18 @@ describe('the list slice', () => {
     expect(changes).toEqual([0, 1, 0]);
   });
 
+  it("names the rows' sources by kind, adding a source's name, then its project's, only where a name repeats", () => {
+    const list = listSlice(new Store(), ownOnly(true), { scope: () => null });
+    const labelled: PageHeader = { ...header(), sources: [{ ...header().sources[0]!, label: 'GitHub' }] };
+    const labels = (rows: Array<Parameters<typeof listRow>[1]>) => list.sourcesOf(rows.map((row, at) => listRow(at + 1, row))).map((one) => one.label);
+
+    list.apply(OWN, { type: 'list', groups: [], header: labelled });
+    expect(labels([{ project: 'p', source: 'app' }, { project: 'p', source: 'app' }, { source: 'schedule', sourceKind: 'schedule' }, { project: 'p', source: 'adhoc', sourceKind: 'adhoc' }, { project: 'q', source: 'adhoc', sourceKind: 'adhoc' }])).toEqual(['Ad-hoc', 'GitHub', 'Schedule']);
+    expect(labels([{ project: 'p', source: 'docs' }, { project: 'p', source: 'app' }, { project: 'p', source: 'forum', sourceKind: 'forum' }])).toEqual(['forum', 'GitHub: app', 'GitHub: docs']);
+    expect(labels([{ project: 'p', source: 'app' }, { project: 'q', source: 'app' }, { project: 'q', source: 'docs' }])).toEqual(['GitHub: app (p)', 'GitHub: app (q)', 'GitHub: docs']);
+    expect(list.sourcesOf([listRow(1)])[0]!.icon).toBe(GITHUB_ICON);
+  });
+
   it("keeps a row's Open in VS Code on this computer's page only, and its files on every page", () => {
     const groups = [listGroup('working', [listRow(1, { opens: [vsCode, notes] })])];
     const local = listSlice(new Store(), ownOnly(true), { scope: () => null });

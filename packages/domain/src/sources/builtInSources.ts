@@ -9,6 +9,8 @@ export const SCHEDULE_SOURCE = 'schedule';
 /** What shared code asks of a built-in source, which declares it rather than shared code testing its name. */
 export interface BuiltInSource {
   name: string;
+  /** What the list's source filter calls it. */
+  label: string;
   /** Why settings.json may not hold `sources.<name>`. */
   sourcesEntry: { refused: string };
   /** Whether its tickets are keyed by their folder's name and number, such as `app 3`, rather than by their source and key. */
@@ -22,9 +24,10 @@ export interface BuiltInSource {
 }
 
 const BUILT_IN: readonly BuiltInSource[] = [
-  { name: ADHOC_SOURCE, sourcesEntry: { refused: 'list its folder in Settings › Repositories.' }, folderKeys: true, sessions: true, scheduledRuns: false, fixedPlaybook: false },
+  { name: ADHOC_SOURCE, label: 'Ad-hoc', sourcesEntry: { refused: 'list its folder in Settings › Repositories.' }, folderKeys: true, sessions: true, scheduledRuns: false, fixedPlaybook: false },
   {
     name: SCHEDULE_SOURCE,
+    label: 'Schedule',
     sourcesEntry: { refused: 'schedules are set under schedules.' },
     folderKeys: false,
     sessions: false,

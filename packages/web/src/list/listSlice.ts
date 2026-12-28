@@ -8,11 +8,12 @@ import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { PageEvent } from '@volant/shared/routes/pageEvents';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import { doneBand } from '@volant/shared/list/doneBands';
+import { builtInSource } from '@volant/domain/sources/builtInSources';
 import { environmentName } from '../connection/environment.js';
 import type { Environment } from '../connection/environment.js';
 import type { Store } from '../shell/store.js';
 import { sourceIcons } from './list.js';
-import { rowKey } from './listState.js';
+import { rowKey, rowSource, savedKeys } from './listState.js';
 import type { ListRow, ProjectLook } from './listState.js';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { startTargets, withStarts } from './startTargets.js';
@@ -22,17 +23,6 @@ const NO_HARNESSES: readonly HarnessDescriptor[] = [];
 
 /** Where this device keeps the projects checked in the selector, as a JSON array of keys, never pruned; none kept checks every project. */
 export const PROJECTS_KEY = 'volant.projects';
-
-/** The keys kept under {@link PROJECTS_KEY}; null for none, or a value that is not an array of keys. */
-function savedProjects(text: string | null): readonly string[] | null {
-  try {
-    const kept = JSON.parse(text ?? 'null') as unknown;
-
-    return Array.isArray(kept) && kept.length > 0 && kept.every((one) => typeof one === 'string') ? (kept as string[]) : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The projects checked of those the page reaches, in the menu's order: the saved set's, or every one while none is saved or none of the saved
@@ -80,6 +70,13 @@ interface Sent {
 /** A project the page reaches: its key, its name, its tile's color and abbreviation, and whether a row of it is the operator's turn. */
 export interface ProjectChoice extends ProjectLook {
   readonly waiting: boolean;
+}
+
+/** A source the filter offers: its key (`rowSource`), its name there, and its kind's logo, if any. */
+export interface SourceChoice {
+  readonly key: string;
+  readonly label: string;
+  readonly icon: SourceIcon | undefined;
 }
 
 /** A checked project's notices for the project bar: its environments name different managers, those that leave `managedBy` out, or its manager is not reached. */
@@ -251,7 +248,7 @@ export function listSlice(
   now: () => number = () => Date.now(),
   starts: ListStarts | null = null,
 ) {
-  const sent = store.own<'environmentLists', { readonly lists: ReadonlyMap<string, Sent>; readonly saved: readonly string[] | null }>('environmentLists', { lists: new Map(), saved: savedProjects(storage?.read(PROJECTS_KEY) ?? null) });
+  const sent = store.own<'environmentLists', { readonly lists: ReadonlyMap<string, Sent>; readonly saved: readonly string[] | null }>('environmentLists', { lists: new Map(), saved: savedKeys(storage?.read(PROJECTS_KEY) ?? null) });
   /** Each project the environments the page reaches run, once, the page's own first; one name and look for each key, the first environment's. */
   const choices = (all: ReadonlyArray<Readonly<ReturnType<typeof reached>[number]>>): ProjectChoice[] => {
     const found = new Map<string, ProjectChoice>();
@@ -487,6 +484,23 @@ export function listSlice(
     iconsOf: (row: PageRow): Readonly<Record<string, SourceIcon>> => sourceIcons(headerOfRow(row)),
     /** The harnesses whose mark a row shows, registered in the environment that supplied it. */
     harnessesOf: (row: PageRow): readonly HarnessDescriptor[] => headerOfRow(row)?.harnesses ?? NO_HARNESSES,
+    /**
+     * The sources `rows` came from, by label: each named by its kind, such as GitHub, with its own name where another has that label too, and
+     * its project's where one still does.
+     */
+    sourcesOf: (rows: readonly PageRow[]): SourceChoice[] => {
+      const found = [...new Map(rows.map((row) => [rowSource(row), row])).entries()].map(([key, row]) => {
+        const group = headerOfRow(row)?.sources.find((one) => one.kind === row.sourceKind);
+        const name = row.source ?? row.sourceKind;
+        const label = builtInSource(name)?.label ?? group?.label ?? row.sourceKind;
+        const named = label === name ? name : `${label}: ${name}`;
+
+        return { key, icon: group?.icon, labels: [label, named, `${named} (${nameOf(row.project, reached()) ?? ''})`] };
+      });
+      const alone = (at: number, label: string): boolean => found.filter((one) => one.labels[at] === label).length === 1;
+
+      return found.map(({ key, icon, labels }) => ({ key, icon, label: labels.find((label, at) => alone(at, label)) ?? labels.at(-1)! })).sort((a, b) => a.label.localeCompare(b.label));
+    },
     /** The repositories in the settings of the environment that supplied a row, which name their folders. */
     reposOf: (row: PageRow): PageHeader['repos'] => headerOfRow(row)?.repos ?? [],
     /** The header of the environment the page shows a work item of, else the page's own: its harnesses name that work item's sessions. */

@@ -41,6 +41,8 @@ export interface PageRow {
   time: { text: string; label?: string; at?: number; until?: number } | null;
   ticket: string;
   sourceKind: string;
+  /** The name of the ticket's source, which the list's source filter tells apart from others of its kind; absent from an older server. */
+  source?: string;
   /** The ticket's URL; empty for an ad-hoc ticket. */
   url: string;
   /** Line 2's repository: its shown name, and its whole name or folder; absent when not known. */
@@ -235,6 +237,7 @@ export const pageRowSchema = viewOf<PageRow>({
   ticketId: nullOr(numberSchema),
   title: stringSchema,
   sourceKind: stringSchema,
+  source: absentOr(stringSchema),
   url: stringSchema,
   links: arrayOf(viewOf<PageRow['links'][number]>({ label: stringSchema, url: stringSchema })),
   actions: arrayOf(viewOf<PageAction>({ id: actionIdSchema, label: stringSchema })),

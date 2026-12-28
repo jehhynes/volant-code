@@ -26,6 +26,7 @@
           },
           "ticket": "gh 77",
           "sourceKind": "github",
+          "source": "github",
           "url": "https://example.com/acme/app/issues/77",
           "repo": {
             "text": "app",
@@ -252,6 +253,7 @@
           },
           "ticket": "schedule cleanup",
           "sourceKind": "schedule",
+          "source": "schedule",
           "url": "",
           "repo": {
             "text": "app",
@@ -477,6 +479,7 @@
           },
           "ticket": "scratch 3",
           "sourceKind": "adhoc",
+          "source": "adhoc",
           "url": "",
           "repo": {
             "text": "scratch",
@@ -711,6 +714,7 @@
           },
           "ticket": "app 1",
           "sourceKind": "adhoc",
+          "source": "adhoc",
           "url": "",
           "repo": {
             "text": "app",
@@ -910,6 +914,7 @@
           },
           "ticket": "schedule review",
           "sourceKind": "schedule",
+          "source": "schedule",
           "url": "",
           "repo": {
             "text": "app",
@@ -1118,6 +1123,7 @@
           },
           "ticket": "scratch 4",
           "sourceKind": "adhoc",
+          "source": "adhoc",
           "url": "",
           "repo": {
             "text": "scratch",
@@ -1317,6 +1323,7 @@
           },
           "ticket": "app 5",
           "sourceKind": "adhoc",
+          "source": "adhoc",
           "url": "",
           "repo": {
             "text": "app",
@@ -1535,6 +1542,7 @@
           },
           "ticket": "schedule cleanup",
           "sourceKind": "schedule",
+          "source": "schedule",
           "url": "",
           "repo": {
             "text": "app",

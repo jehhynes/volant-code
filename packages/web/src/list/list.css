@@ -51,8 +51,27 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   & .auto-start-track { box-shadow: inset 0 0 0 1px var(--vc-muted); }
   & .auto-start-knob.codicon { left: 10px; background: var(--vc-muted); color: var(--vc-content); }
 }
-/* The filter's row under the title row while it is open: the box on its own line, then the range and the Projects button. */
-.search-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space); padding: 0 calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2); }
+/* The filter's panel, a menu under its button or a phone's sheet (filterPanel.tsx). */
+.menu.filter-panel { width: 300px; padding: calc(var(--vc-space) * 2.5); }
+.filter-range { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--vc-space) * 2); margin-top: calc(var(--vc-space) * 2); color: var(--vc-muted);
+  & > .dialog-select { width: auto; }
+}
+.filter-list { margin-top: calc(var(--vc-space) * 2); padding-top: var(--vc-space); border-top: 1px solid var(--vc-menu-separator);
+}
+:is(.filter-list, .project-menu) > .menu-heading:first-child { margin-top: 0; border-top: none; }
+.filter-foot { display: flex; align-items: center; justify-content: space-between; margin-top: calc(var(--vc-space) * 2); padding-top: calc(var(--vc-space) * 2); border-top: 1px solid var(--vc-menu-separator); color: var(--vc-muted); }
+.filter-list > .menu-heading { padding-left: var(--vc-row-padding-x); }
+/* The field around the box shows the focus, in a dialog too. */
+.filter-sheet .search-field .search-box:focus-visible { outline: none; box-shadow: none; }
+/* Under the header while a filter applies. */
+.filter-line { display: flex; align-items: center; padding: 0 var(--vc-space) var(--vc-space) var(--vc-space);
+  & button.icon { flex: none; justify-content: center; min-width: var(--vc-target, var(--vc-control-height)); min-height: var(--vc-target, var(--vc-control-height)); }
+}
+.filter-line-open { display: flex; flex: 1; align-items: center; gap: var(--vc-gap-icon); min-width: 0; height: var(--vc-control-height-large); min-height: var(--vc-target, auto); padding: 0 var(--vc-space); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-body); text-align: start; cursor: pointer;
+  & > .codicon { color: var(--vc-muted); }
+}
+@media (hover: hover) { .filter-line-open:hover { background: var(--vc-toolbar-hover); } }
+.filter-line-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-field { display: flex; flex: 1 0 100%; align-items: center; box-sizing: border-box; border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-input);
   &:focus-within { border-color: var(--vc-focus); }
 }
@@ -60,10 +79,9 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   &::placeholder { color: var(--vc-placeholder); }
   &::-webkit-search-cancel-button { display: none; }
 }
-.search-end button.link { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); padding: 0; border: none; background: transparent; color: var(--vc-link); cursor: pointer; min-height: var(--vc-target, auto); }
-@media (hover: hover) { .search-end button.link:hover { color: var(--vc-link-hover); text-decoration: underline; } }
-/* A hidden project makes the Projects chip's text stronger. */
-.quiet-chip.filtered { color: var(--vc-selection-foreground); font-weight: var(--vc-weight-medium); }
+:is(.search-end, .filter-foot) button.link { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); padding: 0; border: none; background: transparent; color: var(--vc-link); cursor: pointer; min-height: var(--vc-target, auto); }
+@media (hover: hover) { :is(.search-end, .filter-foot) button.link:enabled:hover { color: var(--vc-link-hover); text-decoration: underline; } }
+.filter-foot button.link:disabled { color: var(--vc-muted); cursor: default; }
 .search-end { padding: 0 calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); }
 .search-none, .search-note { margin: 0 0 var(--vc-space); color: var(--vc-muted); }
 .search-links { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 3); }
@@ -77,9 +95,9 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .list-header.sources-folded > :is(.header-sources, .header-separator) { position: absolute; top: 0; right: 0; visibility: hidden; pointer-events: none; }
 :where(html:not(.phone)) .more-menu:not(.folded) .more-source { display: none; }
 /* The bell, always there, with the unread dot while an action notice is there, on the icon's top-right corner, inside the button's own box, so the
-   button alone takes presses; the filter's amber dot sits where the bell's does. */
-:is(.notice-bell, .search-toggle) { position: relative;
-  & > :is(.unread-dot, .project-waiting) { position: absolute; top: 3px; right: 3px; box-shadow: 0 0 0 1.5px var(--vc-bar-background);
+   button alone takes presses. */
+.notice-bell { position: relative;
+  & > .unread-dot { position: absolute; top: 3px; right: 3px; box-shadow: 0 0 0 1.5px var(--vc-bar-background);
     @media (hover: none), (pointer: coarse) { top: 9px; right: 9px; }
   }
 }
@@ -455,13 +473,12 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 /* A project's initials on a color hashed from its key (projectsMenu.tsx). */
 .project-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--vc-tile-foreground); font-weight: var(--vc-weight-strong); line-height: 1; letter-spacing: -0.02em; }
 .project-tile-menu { width: 20px; height: 20px; border-radius: calc(var(--vc-roundness) * 1.25); font-size: calc(var(--vc-font-size) * 9 / 13); }
-/* The amber dot: an unselected project has work waiting on the operator. */
+/* The amber dot: an unselected project or source has work waiting on the operator. */
 .project-waiting { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vc-attention-badge); }
-.project-menu .project-waiting { margin-left: auto; }
-.project-menu > .menu-heading:first-child { margin-top: 0; border-top: none; }
-/* The last checked project's row, which stays checked. */
-.project-row[aria-disabled="true"] > .menu-gutter { opacity: 0.6; }
-.project-row[aria-disabled="true"] { cursor: default; }
+.filter-check .project-waiting { margin-left: auto; }
+/* The last checked source's or project's row, which stays checked. */
+.filter-check[aria-disabled="true"] > .menu-gutter { opacity: 0.6; }
+.filter-check[aria-disabled="true"] { cursor: default; }
 /* A row's project, at the start of its second line while several projects are checked. */
 .project-tile-row { width: 14px; height: 14px; border-radius: var(--vc-roundness); font-size: calc(var(--vc-font-size) * 7 / 13); }
 /* Whose work items the list leaves out, under the list header (pageNotices.tsx). */

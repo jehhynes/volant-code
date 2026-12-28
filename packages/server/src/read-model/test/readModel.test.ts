@@ -474,7 +474,7 @@ describe('readModel', () => {
     expect(sourceGroups([{ name: 'github', project: 'p', kind: 'github', label: 'github', enabled: false }, { name: 'personal', project: 'p', kind: 'github', label: 'github', enabled: false }])[0]!.enabled).toBe(false);
   });
 
-  it('gives each row its source\'s kind, or the source name for a source no longer configured', () => {
+  it('gives each row its source and the source\'s kind, or the source name for a source no longer configured', () => {
     const dashboard = item(8);
     dashboard.ticket = { ...dashboard.ticket, source: 'widgets-dashboard' };
     const removed = item(9);
@@ -482,9 +482,9 @@ describe('readModel', () => {
     const view = readModel(snapshot([dashboard, removed], { sourceStates: [{ name: 'widgets-dashboard', project: 'p', kind: 'github', label: 'github', enabled: true }] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
     const rows = view.groups.flatMap((group) => group.rows);
 
-    expect(rows.map((row) => [row.ticket, row.sourceKind])).toEqual([
-      ['widgets-dashboard 108', 'github'],
-      ['forum 109', 'forum'],
+    expect(rows.map((row) => [row.ticket, row.sourceKind, row.source])).toEqual([
+      ['widgets-dashboard 108', 'github', 'widgets-dashboard'],
+      ['forum 109', 'forum', 'forum'],
     ]);
   });
 

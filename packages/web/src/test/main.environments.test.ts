@@ -767,7 +767,6 @@ describe('a page that reaches two environments', () => {
 
       // The conversation stays open while Contoso is unchecked: both environments still run ACME, so the environment stays named.
       await click('[data-action="list-search"]');
-      await click('[data-action="project-select"]');
       await click('.project-menu [data-action="project-check"][data-value="contoso"]');
       await vi.waitFor(() => expect(place()?.[1]).toEqual([OWN_NAME]));
       page.close();
@@ -815,7 +814,6 @@ describe('a page that reaches two environments', () => {
       expect(root.querySelector('.toast-text')?.textContent).toBe('Mark done · ACME work');
 
       await click('[data-action="list-search"]');
-      await click('[data-action="project-select"]');
       await click('.project-menu [data-action="project-check"][data-value="acme"]');
       await vi.waitFor(() => expect(root.querySelector('.toast')).toBeNull());
       await click('.project-menu [data-action="project-check"][data-value="acme"]');
@@ -839,7 +837,6 @@ describe('a page that reaches two environments', () => {
       await click('[data-action="list-auto-start"]');
       expect(switcher().getAttribute('aria-checked')).toBe('false');
       await click('[data-action="list-search"]');
-      await click('[data-action="project-select"]');
       await click('.project-menu [data-action="project-check"][data-value="contoso"]');
       // ACME alone is on, as its server says, and takes a press.
       await vi.waitFor(() => expect(switcher().getAttribute('aria-checked')).toBe('true'));
@@ -859,7 +856,6 @@ describe('a page that reaches two environments', () => {
 
       // Contoso unchecked: the laptop still allows it, so the switch shows, disabled, and sends nothing.
       await click('[data-action="list-search"]');
-      await click('[data-action="project-select"]');
       await click('.project-menu [data-action="project-check"][data-value="contoso"]');
       await vi.waitFor(() => expect(switcher()?.disabled).toBe(true));
       expect(switcher()!.dataset['tip']).toBe('Auto-start can’t be set: the environments that manage the selected projects are not connected or have Auto-start off in Settings › Sessions');
@@ -953,7 +949,6 @@ describe('a page that reaches two environments', () => {
       await vi.waitFor(() => expect(tiles()).toEqual(['acme', 'contoso']));
       await click('#list .row[data-row="item:1"]');
       await click('[data-action="list-search"]');
-      await click('[data-action="project-select"]');
       await click('.project-menu [data-action="project-check"][data-value="acme"]');
       const before = posts.length;
       await click('[data-action="list-new-session"]');
@@ -979,7 +974,6 @@ describe('a page that reaches two environments', () => {
       // Leave the draft for a row, show ACME alone, and come back.
       await click('#list .row[data-row="item:1"]');
       await click('[data-action="list-search"]');
-      await click('[data-action="project-select"]');
       await click('.project-menu [data-action="project-check"][data-value="contoso"]');
       await click('[data-action="list-new-session"]');
       await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('acme-app'));
@@ -1010,7 +1004,6 @@ describe('a page that reaches two environments', () => {
       await twoProjects(own, laptop);
       // Show ACME alone; the laptop, bound to ACME, then lists no Contoso schedule.
       await click('[data-action="list-search"]');
-      await click('[data-action="project-select"]');
       await click('.project-menu [data-action="project-check"][data-value="contoso"]');
       act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [], header: header('acme'), projects: catalog, scope: null }));
       await click('[data-action="list-new-session"]');
@@ -1042,7 +1035,7 @@ describe('a page that reaches two environments', () => {
       await click('.start-choice-menu [data-value="contoso"]');
       // Contoso is checked; the refused bind reads nothing there and says why, over the refused Start, with Retry.
       await vi.waitFor(() => expect(root.querySelector('[data-action="new-retry"]')).not.toBeNull());
-      expect(root.querySelector('[data-action="project-select"]')?.textContent).toBe('All projects');
+      expect(root.querySelector('.filter-line')).toBeNull();
       expect(root.querySelector('#note .new-session-note')?.textContent).toContain('Contoso is not here.');
       expect(laptopFolders()).toEqual([]);
       expect(root.querySelector<HTMLButtonElement>('#composer .send')!.disabled).toBe(true);
@@ -1101,29 +1094,27 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
-  it("checks both environments' projects on a new device, with their tiles on the rows, from the filter row's Projects menu, and keeps them hidden once the row closes", async () => {
+  it("checks both environments' projects on a new device, with their tiles on the rows, from the filter's Projects, and keeps them hidden once its panel closes", async () => {
     const { page, own, laptop } = await start();
 
     await hellos(own, laptop, { own: 'acme', laptop: 'home' });
 
     const filter = () => root.querySelector<HTMLButtonElement>('[data-action="list-search"]')!;
-    const selector = () => root.querySelector<HTMLButtonElement>('.search-row [data-action="project-select"]');
     const boxes = () => [...document.querySelectorAll<HTMLButtonElement>('.project-menu [data-action="project-check"]')];
     const rows = () => [...root.querySelectorAll('#list .row')].map((row) => row.getAttribute('data-row'));
 
     // The phone's title names the app with projects too.
     expect(root.querySelector('.list-header > .list-title')?.textContent).toBe('Volant Code');
-    expect(filter().getAttribute('aria-pressed')).toBe('false');
-    expect(selector()).toBeNull();
+    expect(filter().getAttribute('aria-expanded')).toBe('false');
+    expect(boxes()).toEqual([]);
     expect(rows()).toEqual(['item:env-b/1', 'item:1']);
     expect([...root.querySelectorAll('#list .row .project-tile-row')].map((tile) => tile.getAttribute('aria-label'))).toEqual(['Home lab', 'ACME']);
     await click('[data-action="list-search"]');
-    expect(selector()?.getAttribute('aria-label')).toBe('Projects: All projects');
-    await click('.search-row [data-action="project-select"]');
+    expect(root.querySelector('.filter-line')).toBeNull();
     expect(boxes().map((one) => one.getAttribute('aria-checked'))).toEqual(['true', 'true']);
     expect(boxes().map((one) => one.textContent)).toEqual(['ACACME', 'HLHome lab']);
     // Only the projects and, while several are checked, Show project badge: Settings holds Project and New project….
-    expect([...document.querySelectorAll('.project-menu > :not(.project-row, .menu-heading, .menu-separator)')].map((one) => one.getAttribute('data-action'))).toEqual(['project-badges']);
+    expect([...document.querySelectorAll('.project-menu > :not(.filter-check, .menu-heading, .menu-separator)')].map((one) => one.getAttribute('data-action'))).toEqual(['project-badges']);
 
     // A row unchecks its project and leaves the menu open; the last checked project's row is disabled.
     act(() => boxes()[0]!.click());
@@ -1132,7 +1123,8 @@ describe('a page that reaches two environments', () => {
       ['false', 'false'],
       ['true', 'true'],
     ]);
-    expect(selector()?.getAttribute('aria-label')).toBe('Projects: 1 of 2 projects');
+    // The only checked project shows by its name.
+    expect(root.querySelector('.filter-line-text')?.textContent).toBe('Home lab');
     expect(rows()).toEqual(['item:env-b/1']);
     expect(root.querySelector('#list .row .project-tile-row')).toBeNull();
     expect(JSON.parse(localStorage.getItem('volant.projects')!)).toEqual(['home']);
@@ -1142,21 +1134,26 @@ describe('a page that reaches two environments', () => {
     await rendered();
     expect(boxes().map((one) => one.getAttribute('aria-checked'))).toEqual(['false', 'true']);
 
-    // Closing the menu, then the row, keeps the project hidden: the filter is no longer pressed, but its dot and name say a filter applies.
-    await click('.search-row [data-action="project-select"]');
+    // Closing the panel keeps the project hidden, and the button has no dot: the line says what applies.
+    await click('.filter-sheet .dialog-close');
     expect(boxes()).toEqual([]);
-    await click('[data-action="list-search"]');
-    expect(root.querySelector('.search-row')).toBeNull();
     expect(rows()).toEqual(['item:env-b/1']);
-    expect([filter().getAttribute('aria-pressed'), filter().getAttribute('aria-expanded'), filter().getAttribute('aria-label'), filter().querySelector('.unread-dot, .project-waiting') !== null]).toEqual(['false', 'false', 'Filter, applied', true]);
+    expect([filter().getAttribute('aria-expanded'), filter().querySelector('.unread-dot, .project-waiting')]).toEqual(['false', null]);
 
-    // A row checks its project again, and the menu stays open.
+    // The line's × shows every project.
+    expect(root.querySelector('.filter-line-text')?.textContent).toBe('Home lab');
+    await click('[data-action="filter-line-clear"]');
+    expect(rows()).toEqual(['item:env-b/1', 'item:1']);
+    expect(root.querySelector('.filter-line')).toBeNull();
+
+    // A row checks its project again, and the panel stays open.
     await click('[data-action="list-search"]');
-    await click('.search-row [data-action="project-select"]');
+    act(() => boxes()[0]!.click());
+    await rendered();
     act(() => boxes()[0]!.click());
     await rendered();
     expect(boxes().map((one) => one.getAttribute('aria-checked'))).toEqual(['true', 'true']);
-    expect(selector()?.getAttribute('aria-label')).toBe('Projects: All projects');
+    expect(root.querySelector('.filter-line')).toBeNull();
     expect(rows()).toEqual(['item:env-b/1', 'item:1']);
     page.close();
   });
@@ -1179,7 +1176,6 @@ describe('a page that reaches two environments', () => {
       ['ACME', 'A1', true],
     ]);
     await click('[data-action="list-search"]');
-    await click('.search-row [data-action="project-select"]');
     expect([...document.querySelectorAll('.project-menu [data-action="project-check"] .project-tile')].map((tile) => tile.textContent)).toEqual(['A1', 'HL']);
     expect([badges()?.textContent, badges()?.getAttribute('aria-checked')]).toEqual(['Show project badge', 'true']);
 
@@ -1203,35 +1199,7 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
-  it("opens the Projects menu under its button, which Escape closes with the focus back on the button, as a press outside does", async () => {
-    const { page, own, laptop } = await start();
-
-    await hellos(own, laptop, { own: 'acme', laptop: 'home' });
-    await click('[data-action="list-search"]');
-
-    const selector = () => root.querySelector<HTMLButtonElement>('.search-row [data-action="project-select"]')!;
-    const menu = () => selector().parentElement!.querySelector<HTMLElement>('.menu.project-menu');
-
-    act(() => selector().focus());
-    await click('.search-row [data-action="project-select"]');
-    expect([selector().getAttribute('aria-haspopup'), selector().getAttribute('aria-expanded')]).toEqual(['menu', 'true']);
-    expect(menu()?.querySelectorAll('[role="menuitemcheckbox"]')).toHaveLength(3);
-    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
-
-    act(() => void selector().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
-    await rendered();
-    expect(menu()).toBeNull();
-    expect(document.activeElement).toBe(selector());
-    expect(selector().getAttribute('aria-expanded')).toBe('false');
-
-    await click('.search-row [data-action="project-select"]');
-    act(() => void root.querySelector('#list')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
-    await rendered();
-    expect(menu()).toBeNull();
-    page.close();
-  });
-
-  it("binds each environment that lists its projects to the checked ones, sent whole, with the amber dot of an unchecked project on the filter and in the menu", async () => {
+  it("binds each environment that lists its projects to the checked ones, sent whole, with the amber dot of an unchecked project on the filter line and in the filter", async () => {
     localStorage.setItem('volant.projects', JSON.stringify(['acme', 'gone']));
 
     const { page, own, laptop } = await start();
@@ -1250,21 +1218,16 @@ describe('a page that reaches two environments', () => {
 
     // The saved set goes whole, a key no machine reports included; the laptop, of an earlier build, takes no bind.
     await vi.waitFor(() => expect(binds()).toEqual([['k', ['acme', 'gone']]]));
-    expect(root.querySelector('[data-action="list-search"] .project-waiting')).not.toBeNull();
-    // A hidden project is an applied filter: the button says so and keeps its dot, but looks pressed only while its row is open.
-    expect([root.querySelector('[data-action="list-search"]')?.getAttribute('aria-pressed'), root.querySelector('[data-action="list-search"]')?.getAttribute('aria-label')]).toEqual(['false', 'Filter, applied']);
+    // Contoso, unchecked, has work waiting, which the line and Contoso's row say.
+    expect([root.querySelector('.filter-line-text')?.textContent, root.querySelector('.filter-line .project-waiting')?.getAttribute('aria-label')]).toEqual(['ACME', 'A hidden project has work waiting on you']);
     await click('[data-action="list-search"]');
-    expect(root.querySelector('[data-action="project-select"]')?.getAttribute('aria-label')).toBe('Projects: 1 of 2 projects');
-    expect(root.querySelector('[data-action="project-select"] .project-waiting')).not.toBeNull();
-    await click('[data-action="project-select"]');
-    expect(document.querySelector('.project-menu .project-row[data-value="contoso"] .project-waiting')).not.toBeNull();
+    expect(document.querySelector('.project-menu [data-value="contoso"] .project-waiting')).not.toBeNull();
 
     act(() => document.querySelector<HTMLButtonElement>('.project-menu [data-action="project-check"][data-value="contoso"]')!.click());
     await rendered();
     await vi.waitFor(() => expect(binds()).toEqual([['k', ['acme', 'gone']], ['k', ['acme', 'gone', 'contoso']]]));
     expect(JSON.parse(localStorage.getItem('volant.projects')!)).toEqual(['acme', 'gone', 'contoso']);
-    expect(root.querySelector('[data-action="list-search"] .project-waiting')).toBeNull();
-    expect(root.querySelector('[data-action="project-select"]')?.textContent).toBe('All projects');
+    expect(root.querySelector('.filter-line')).toBeNull();
 
     // A reconnect opens a new page key, which is bound again.
     act(() => own.emit('hello', { key: 'k2', environment: 'env-a', groups: [listGroup('progress', [listRow(1, { title: 'ACME work', project: 'acme' })])], header: header('acme'), projects: catalog, scope: null }));
