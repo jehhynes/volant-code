@@ -90,7 +90,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
   readonly environmentsDialog: EnvironmentsDialog;
   readonly pageNotices: PageNotices;
   readonly environments: PageEnvironments;
-  /** The commands of a project's managing environment, on its sources, schedules and auto-start. */
+  /** The commands of a project's managing environment, on its sources and auto-start. */
   postOf(project: string): Post;
   /** The connection of the environment whose header the list shows first. */
   headerLink(): Pick<ConnectionSlice, 'local' | 'connected' | 'view' | 'dot'>;

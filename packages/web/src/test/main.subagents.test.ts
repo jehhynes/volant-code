@@ -54,7 +54,7 @@ describe('a subagent on the page', () => {
       state: null,
       artifacts: [],
       unread: 1,
-      header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES },
+      header: { notices: [], sources: [], repos: [], autoStart: true, harnesses: HARNESSES },
     });
     await rendered();
 
@@ -140,7 +140,7 @@ describe('a subagent on the page', () => {
       more: false,
       state: null,
       artifacts: [],
-      header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES },
+      header: { notices: [], sources: [], repos: [], autoStart: true, harnesses: HARNESSES },
     });
     await rendered();
 
@@ -209,7 +209,7 @@ describe('a subagent on the page', () => {
       state: null,
       artifacts: [],
       settings: { holdToTalk: true, holdToTalkKey: 'Ctrl+Space' },
-      header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES },
+      header: { notices: [], sources: [], repos: [], autoStart: true, harnesses: HARNESSES },
     });
     await rendered();
 

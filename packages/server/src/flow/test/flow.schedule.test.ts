@@ -138,20 +138,6 @@ describe('schedules', () => {
     expect(items(h)).toEqual([]);
   });
 
-  it('runs a schedule by hand with Run now, whatever its playbook says, and refuses while a run is open', () => {
-    const h = rig({ review: { project: 'p', playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
-
-    const actions = h.act({ type: 'run-schedule', name: 'review' });
-
-    expect(actions).toMatchObject([{ type: 'start-session', cwd: 'D:/git/research' }]);
-    expect(items(h, 'review')).toMatchObject([{ playbook: 'ops:review', status: 'running' }]);
-    // Run now first saw the schedule, so the next tick says no change of definition.
-    expect(h.store.schedules.state('review')).toEqual({ name: 'review', definition: 'by hand', checkedAt: h.now });
-    expect(h.send({ type: 'run-schedule', name: 'review' }).refused).toBe('review already has an open work item.');
-    expect(h.send({ type: 'run-schedule', name: 'nightly' }).refused).toBe('settings.json has no schedule named nightly.');
-    expect(h.store.ticketHistory(ticket(h, 'review').id)!.events.map((event) => `${event.type}/${event.actor}`)).toEqual(['run-schedule/operator', 'run-schedule/operator']);
-  });
-
   it('fails a run whose playbook is missing or is a triage playbook, naming the cause', () => {
     const h = rig({ gone: { ...WEEKLY, playbook: 'ops:gone' }, triage: { ...WEEKLY, playbook: 'triage:github' } });
     tick(h, at(15, 10));
@@ -168,21 +154,18 @@ describe('schedules', () => {
   });
 
   it('fails a run again on Retry until its playbook loads, then starts it', () => {
-    const h = rig({ review: { project: 'p', playbook: 'ops:review', repo: 'research', every: null, day: null, at: null } });
-    h.act({ type: 'run-schedule', name: 'review' });
-    h.act({ type: 'mark-done', workItemId: 1 });
-    h.act({ type: 'session-start-failed', sessionId: 's1', message: 'Stopped.' });
-    h.settings = settings({ schedules: { review: { project: 'p', playbook: 'ops:missing', repo: 'research', every: null, day: null, at: null } } });
-    h.act({ type: 'run-schedule', name: 'review' });
+    const h = rig({ gone: { ...WEEKLY, playbook: 'ops:missing' } });
+    tick(h, at(15, 10));
+    tick(h, at(16, 12));
 
-    expect(h.item(2)).toMatchObject({ status: 'failed', error: 'Playbook ops:missing is not loaded.' });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Playbook ops:missing is not loaded.' });
 
-    expect(h.act({ type: 'retry', workItemId: 2 })).toEqual([]);
-    expect(h.item(2)).toMatchObject({ status: 'failed', error: 'Playbook ops:missing is not loaded.' });
+    expect(h.act({ type: 'retry', workItemId: 1 })).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Playbook ops:missing is not loaded.' });
 
     h.playbooks.set('ops:missing', { ...h.playbooks.get('ops:review')!, name: 'ops:missing' });
-    expect(h.act({ type: 'retry', workItemId: 2 })).toMatchObject([{ type: 'start-session', workItemId: 2, kind: 'task' }]);
-    expect(h.item(2)).toMatchObject({ status: 'running', playbook: 'ops:missing', error: null });
+    expect(h.act({ type: 'retry', workItemId: 1 })).toMatchObject([{ type: 'start-session', workItemId: 1, kind: 'task' }]);
+    expect(h.item(1)).toMatchObject({ status: 'running', playbook: 'ops:missing', error: null });
   });
 
   it("follows a change of playbook description and of its repository's folder on the next tick", () => {

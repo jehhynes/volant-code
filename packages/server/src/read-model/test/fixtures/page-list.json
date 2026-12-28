@@ -2017,13 +2017,7 @@
         "folder": "D:/git/support"
       }
     ],
-    "schedules": [
-      {
-        "name": "self-review",
-        "playbook": "ops:performance-review",
-        "project": "p"
-      }
-    ],
+    "schedules": [],
     "autoStart": true,
     "autoStartAllowed": true,
     "harnesses": [

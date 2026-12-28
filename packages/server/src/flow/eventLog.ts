@@ -12,7 +12,7 @@ import { editedPrompt, textOf } from '@volant/domain/transitions/workItemCommand
 // How the activity log records each event the flow handles: who caused it, what it names, and the History fact of a transition whose fact is
 // known before it applies or of a refused request.
 
-const OPERATOR_EVENTS: ReadonlySet<FlowEvent['type']> = new Set(['new-session', 'item-session', 'pick-session', 'run-schedule', 'start', 'change-start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'restore', 'snooze', 'comment', 'customize', 'start-ticket']);
+const OPERATOR_EVENTS: ReadonlySet<FlowEvent['type']> = new Set(['new-session', 'item-session', 'pick-session', 'start', 'change-start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'restore', 'snooze', 'comment', 'customize', 'start-ticket']);
 
 const ALWAYS_LOGGED: ReadonlySet<FlowEvent['type']> = new Set([...OPERATOR_EVENTS, 'report', 'session-messaged', 'environment-claim', 'session-start-failed', 'stop-failed', 'limit-found', 'limit-attempt', 'limit-skipped']);
 
@@ -128,8 +128,6 @@ export function requestFact(event: FlowEvent): HistoryFact | null {
         ...(event.color === undefined || (event.color !== null && !isTileColor(event.color)) ? {} : { color: event.color }),
         ...(event.pinned === undefined ? {} : { pinned: event.pinned }),
       };
-    case 'run-schedule':
-      return { type: 'schedule-run' };
     case 'item-session':
       return { type: 'item-session-asked' };
     case 'report':
@@ -225,10 +223,6 @@ function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId'
 
   if (event.type === 'worktree-found') {
     return { ...none, ticketId: store.work.findTicket(event.source, event.sourceKey)?.id ?? null };
-  }
-
-  if (event.type === 'run-schedule') {
-    return { ...none, ticketId: store.work.scheduleTicket(event.name)?.id ?? null };
   }
 
   return none;

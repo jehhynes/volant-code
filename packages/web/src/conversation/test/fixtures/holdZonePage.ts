@@ -19,7 +19,7 @@ const row = { workItemId: 1, ticketId: null, title: 'Item 1', priority: null, ti
 const hello = {
   key: 'pk',
   groups: [{ key: 'progress', title: 'progress', glyph: '\u{ea70}', empty: null, rows: [row] }],
-  header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [{ id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' }] },
+  header: { notices: [], sources: [], repos: [], autoStart: true, harnesses: [{ id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' }] },
   scope,
   sessions: [session],
   items: asked !== null

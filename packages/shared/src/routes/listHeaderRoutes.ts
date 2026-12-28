@@ -193,8 +193,6 @@ export interface PageHeader {
   readonly sources: readonly SourceGroup[];
   /** The repositories in settings, in the order New session offers them, each with its project's key (absent from an older server). */
   readonly repos: ReadonlyArray<{ readonly name: string; readonly folder: string; readonly project?: string }>;
-  /** The schedules the New session form can run now, each with its project's key (absent from an older server). */
-  readonly schedules: Array<{ name: string; playbook: string; project?: string }>;
   /** Whether the project's work from triage or a schedule starts by itself (`autoStartOf`), which the header's switch shows and sets. */
   readonly autoStart: boolean;
   /** The environment's `sessions.autoStart`, without which nothing there starts by itself; absent from an older server, which allows it. */
@@ -259,7 +257,6 @@ export const pageHeaderSchema = viewOf<PageHeader>({
   notices: arrayOf(viewOf<PageNotice>({ id: stringSchema, text: stringSchema })),
   sources: arrayOf(viewOf<SourceGroup>({ kind: stringSchema, enabled: booleanSchema })),
   repos: arrayOf(viewOf<PageHeader['repos'][number]>({ name: stringSchema, folder: stringSchema })),
-  schedules: arrayOf(viewOf<PageHeader['schedules'][number]>({ name: stringSchema, playbook: stringSchema })),
   autoStart: booleanSchema,
   autoStartAllowed: absentOr(booleanSchema),
   project: absentOr(nullOr(viewOf<PageProject>({ key: stringSchema, name: stringSchema, managedBy: nullOr(stringSchema), color: absentOr(stringSchema), abbreviation: absentOr(stringSchema) }))),

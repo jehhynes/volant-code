@@ -655,7 +655,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       ticket: (ticketId) => store.work.ticket(ticketId)?.project ?? null,
       session: (sessionId) => store.sessions.session(sessionId)?.workItemId ?? null,
       source: (name) => settings().sources[name]?.project ?? null,
-      schedule: (name) => settings().schedules[name]?.project ?? null,
     },
     store: {
       workItem: (id) => store.work.workItem(id),
@@ -1134,7 +1133,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       actor: (key) => scopes.signInOf(key),
       now,
       ...flowWork(flow),
-      schedules: () => views().model.schedules.map((one) => one.name),
       ...pageShows,
     }),
     ...startTicketRoutes({

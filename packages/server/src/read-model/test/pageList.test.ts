@@ -149,18 +149,18 @@ describe('pageHeader', () => {
       { name: 'contoso-desk', project: 'contoso', kind: 'zoho', label: 'Zoho Desk', enabled: false },
     ],
     repos: [{ name: 'acme/app', folder: 'D:/git/acme', project: 'acme' }, { name: 'contoso/app', folder: 'D:/git/contoso', project: 'contoso' }],
-    schedules: [{ name: 'nightly', playbook: 'dev:sweep', project: 'contoso' }],
   });
   const projection = readModel(view, NOW, 'C:/vc/windows', LINK_KINDS, WORK_ACTIONS);
 
-  it("carries the notices it is given, and the sources, repositories, schedules, auto-start and name of the project the page shows", () => {
+  it("carries the notices it is given, and the sources, repositories, auto-start and name of the project the page shows", () => {
     const notices = [{ id: 'settings', class: 'action' as const, text: 'Settings: settings.json is not valid JSON.', at: 5, dismissible: false }];
 
     expect(pageHeader(projection, view, notices, SETTINGS, ['contoso'], projectOn)).toEqual({
       notices,
       sources: [{ kind: 'zoho', label: 'Zoho Desk', enabled: false, title: 'contoso-desk: off', sources: [{ name: 'contoso-desk', enabled: false, project: 'contoso' }] }],
       repos: [{ name: 'contoso/app', folder: 'D:/git/contoso', project: 'contoso' }],
-      schedules: [{ name: 'nightly', playbook: 'dev:sweep', project: 'contoso' }],
+      // Pages of v0.1.1 and earlier refuse a header without it.
+      schedules: [],
       autoStart: true,
       autoStartAllowed: true,
       harnesses: projection.harnesses,

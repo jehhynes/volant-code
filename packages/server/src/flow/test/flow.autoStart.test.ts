@@ -117,12 +117,5 @@ describe('auto-start off', () => {
       expect(h.act({ type: 'tick' })).toEqual([]);
       expect(items(h)).toMatchObject([{ status: 'unstarted', error: AUTO_START_OFF }]);
     });
-
-    it('starts Run now, which the operator pressed', () => {
-      const h = rig();
-
-      expect(only(h.act({ type: 'run-schedule', name: 'cleanup' }), 'start-session')).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets' });
-      expect(items(h)).toMatchObject([{ status: 'running', error: null }]);
-    });
   });
 });

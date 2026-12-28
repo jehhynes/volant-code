@@ -248,9 +248,8 @@ export interface ProjectLookup {
   ticket(ticketId: number): string | null;
   /** A session's work item; null for a session the store does not have. */
   session(sessionId: string): number | null;
-  /** A source's or a schedule's project, as settings name it; null for one settings do not name. */
+  /** A source's project, as settings name it; null for one settings do not name. */
   source(name: string): string | null;
-  schedule(name: string): string | null;
 }
 
 export interface PageScopesDeps {
@@ -414,7 +413,6 @@ export class PageScopes implements ScopeSource {
       item === null ? null : lookup.ticket(item.ticketId),
       number(declared.ticket) === null ? null : lookup.ticket(number(declared.ticket)!),
       text(declared.source) === null ? null : lookup.source(text(declared.source)!),
-      text(declared.schedule) === null ? null : lookup.schedule(text(declared.schedule)!),
       projectKey !== null && lookup.keys().includes(projectKey) ? projectKey : null,
       inProject,
     ].filter((project): project is string => project !== null);

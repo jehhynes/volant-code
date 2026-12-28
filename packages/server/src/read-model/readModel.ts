@@ -95,8 +95,6 @@ export interface PageHeader {
   sources: SourceGroup[];
   /** The repositories in settings, in the order New session offers them, each with its project's key. */
   repos: Array<{ name: string; folder: string; project?: string }>;
-  /** The schedules the New session form can run now, each with its project's key. */
-  schedules: { name: string; playbook: string; project: string }[];
   /** The project's `autoStart` (`autoStartOf`), which the header's switch shows and sets. */
   autoStart: boolean;
   /** This environment's `sessions.autoStart`: off, nothing here starts by itself, and the page hides the switch unless another environment allows it. */
@@ -105,10 +103,12 @@ export interface PageHeader {
   harnesses: HarnessDescriptor[];
   /** The project the page shows here, null when this environment runs none of the page's projects or settings name none. */
   project: PageProject | null;
+  /** Always empty: a page of v0.1.1 or earlier refuses a header without it, and no later page reads it. */
+  schedules: never[];
 }
 
 /** What the server's pages and the extension read of the list, built whole from one snapshot on each change. */
-export interface ReadModel extends Omit<PageHeader, 'notices' | 'project' | 'autoStartAllowed'> {
+export interface ReadModel extends Omit<PageHeader, 'notices' | 'project' | 'autoStartAllowed' | 'schedules'> {
   groups: PageListGroup[];
   /**
    * The bell's notices: settings, playbook, hook and source errors, what an unconfigured Volant Code
@@ -143,7 +143,6 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
     groups: keys.map((key) => ({ key, title: GROUP_TITLES[key], glyph: GROUP_GLYPHS[key], empty: GROUP_EMPTY[key] ?? null, rows: groups[key].map(row(key)) })),
     sources: sourceGroups(snapshot.sourceStates),
     repos: snapshot.repos,
-    schedules: snapshot.schedules,
     autoStart: snapshot.autoStart,
     harnesses: snapshot.harnesses,
     ...(snapshot.held === undefined ? {} : { held: snapshot.held.map((one) => heldRow(snapshot, one, now)) }),
@@ -181,12 +180,12 @@ export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapsh
 
 /**
  * The list header of a page that shows the projects `shown`, from the snapshot the read model was built from, so the header and the list agree:
- * those projects' sources, repositories and schedules, the auto-start of the first, and the project it names; the New session form asks
+ * those projects' sources and repositories, the auto-start of the first, and the project it names; the New session form asks
  * `page-folders` for its folders. The bell's notices are the environment's.
  */
 export function pageHeader(
   model: Pick<PageHeader, 'harnesses'>,
-  snapshot: Pick<Snapshot, 'sourceStates' | 'repos' | 'schedules'>,
+  snapshot: Pick<Snapshot, 'sourceStates' | 'repos'>,
   notices: PageNotice[],
   settings: Pick<Settings, 'projects' | 'sessions'>,
   shown: readonly string[],
@@ -199,7 +198,7 @@ export function pageHeader(
     sources: sourceGroups(snapshot.sourceStates.filter((source) => shown.includes(source.project))),
     // A repository settings did not stamp, as one built by hand, shows in every project.
     repos: snapshot.repos.filter((repo) => repo.project === undefined || shown.includes(repo.project)).map(({ name, folder, project }) => ({ name, folder, ...(project === undefined ? {} : { project }) })),
-    schedules: snapshot.schedules.filter((schedule) => shown.includes(schedule.project)),
+    schedules: [],
     autoStart: autoStartOf(settings, first, projectOn),
     autoStartAllowed: settings.sessions.autoStart,
     harnesses: model.harnesses,

@@ -2,8 +2,7 @@ import { modelPreferenceSchema, modelProviderSchema, modelRefSchema, shownModelS
 import type { ModelPreference, ModelProvider, ModelRef, ShownModel } from '../models.js';
 import { HARNESS_STATUSES } from '../harnessStatus.js';
 import type { HarnessStatus } from '../harnessStatus.js';
-// The New session form's routes: the harnesses a session can start in, the folders it can run in, a new session or task, and a
-// schedule run now.
+// The New session form's routes: the harnesses a session can start in, the folders it can run in, and a new session or task.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import { MAX_UPLOAD_BYTES } from './sessionInputRoutes.js';
 import type { Route } from './route.js';
@@ -235,16 +234,6 @@ export const PAGE_SESSION: Route<ItemSession, { workItemId: number; sessionId: s
   response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: SEND_TRY_MS,
-};
-
-/** Runs a schedule the list header offers now; its run opens on the page. 400 for another schedule, 409 with the server's refusal; a repeated `opId` answers the first success. */
-export const SCHEDULE_RUN: Route<{ opId: string; schedule: string }, { done: true; workItemId: number }> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}page-adhoc`,
-  input: expecting('Expected {pageKey, opId, schedule}.', objectOf({ opId: opIdSchema, schedule: stringSchema })),
-  response: objectOf<{ done: true; workItemId: number }>({ done: trueSchema, workItemId: numberSchema }),
-  access: { localOnly: false, scope: 'page', project: { schedule: 'schedule' } },
-  timeoutMs: COMMAND_MS,
 };
 
 /** A harness's mark is SVG path data in a 24 by 24 box. Without theme colors it takes the text color. */

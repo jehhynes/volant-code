@@ -481,13 +481,10 @@
               "icon": "play",
               "text": "You ran the schedule now",
               "lines": [
-                "Work item created: Queued, ops:cleanup",
-                "Task prompt written",
-                "Task session starting in D:/git/app",
-                "Status: Queued → Running"
+                "Work item created: Queued, ops:cleanup"
               ],
               "detail": null,
-              "shortId": "ddd44444",
+              "shortId": null,
               "links": [],
               "tone": "accent",
               "refused": null,
@@ -498,6 +495,25 @@
             {
               "key": "18:5",
               "at": 1791475380000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Task prompt written",
+              "lines": [
+                "Task session starting in D:/git/app",
+                "Status: Queued → Running"
+              ],
+              "detail": null,
+              "shortId": "ddd44444",
+              "links": [],
+              "tone": null,
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "stage": false
+            },
+            {
+              "key": "19:5",
+              "at": 1791475440000,
               "category": "session",
               "icon": "terminal",
               "text": "Session ddd44444 started",
@@ -671,8 +687,8 @@
               "stage": false
             },
             {
-              "key": "24:t",
-              "at": 1791475680000,
+              "key": "25:t",
+              "at": 1791475740000,
               "category": "ticket",
               "icon": "issues",
               "text": "Runs every day at 13:00",
@@ -699,7 +715,7 @@
       "tone": null,
       "playbook": "ops:review",
       "facts": [
-        "In your queue since 12:04 PM",
+        "In your queue since 12:05 PM",
         "1 work item, 0 sessions"
       ],
       "links": [],
@@ -711,13 +727,13 @@
           "status": "Queued",
           "tone": null,
           "facts": [
-            "Created 12:04 PM"
+            "Created 12:05 PM"
           ],
           "prompt": null,
           "entries": [
             {
-              "key": "19:6",
-              "at": 1791475440000,
+              "key": "20:6",
+              "at": 1791475500000,
               "category": "you",
               "icon": "play",
               "text": "You ran the schedule now",
@@ -763,8 +779,8 @@
               "stage": false
             },
             {
-              "key": "23:t",
-              "at": 1791475680000,
+              "key": "24:t",
+              "at": 1791475740000,
               "category": "ticket",
               "icon": "issues",
               "text": "The schedule was removed from settings.json",
@@ -791,7 +807,7 @@
       "tone": null,
       "playbook": null,
       "facts": [
-        "In your queue since 12:05 PM",
+        "In your queue since 12:06 PM",
         "1 work item, 1 session, 4m"
       ],
       "links": [],
@@ -803,14 +819,14 @@
           "status": "Running",
           "tone": null,
           "facts": [
-            "Created 12:05 PM",
+            "Created 12:06 PM",
             "1 session, 4m"
           ],
           "prompt": "Explain the badge",
           "entries": [
             {
-              "key": "20:7",
-              "at": 1791475500000,
+              "key": "21:7",
+              "at": 1791475560000,
               "category": "session",
               "icon": "terminal",
               "text": "Work item created: Running",
@@ -841,8 +857,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "20:t",
-              "at": 1791475500000,
+              "key": "21:t",
+              "at": 1791475560000,
               "category": "ticket",
               "icon": "issues",
               "text": "Volant Code first saw the ticket, assigned to you",
@@ -869,7 +885,7 @@
       "tone": "accent",
       "playbook": null,
       "facts": [
-        "In your queue since 12:06 PM",
+        "In your queue since 12:07 PM",
         "Waited on you 3m",
         "1 work item, 0 sessions"
       ],
@@ -882,14 +898,14 @@
           "status": "Not started",
           "tone": "accent",
           "facts": [
-            "Created 12:06 PM",
+            "Created 12:07 PM",
             "Waited on you 3m (logged)"
           ],
           "prompt": "Tidy the docs",
           "entries": [
             {
-              "key": "21:8",
-              "at": 1791475560000,
+              "key": "22:8",
+              "at": 1791475620000,
               "category": "you",
               "icon": "add",
               "text": "You created a new session",
@@ -919,8 +935,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "21:t",
-              "at": 1791475560000,
+              "key": "22:t",
+              "at": 1791475620000,
               "category": "you",
               "icon": "add",
               "text": "You created a new session",
@@ -949,7 +965,7 @@
       "tone": null,
       "playbook": null,
       "facts": [
-        "In your queue since 12:07 PM",
+        "In your queue since 12:08 PM",
         "1 work item, 0 sessions"
       ],
       "links": [],
@@ -961,13 +977,13 @@
           "status": "Queued",
           "tone": null,
           "facts": [
-            "Created 12:07 PM"
+            "Created 12:08 PM"
           ],
           "prompt": "Update the changelog",
           "entries": [
             {
-              "key": "22:9",
-              "at": 1791475620000,
+              "key": "23:9",
+              "at": 1791475680000,
               "category": "you",
               "icon": "add",
               "text": "You created a new session",
@@ -997,8 +1013,8 @@
           "prompt": null,
           "entries": [
             {
-              "key": "22:t",
-              "at": 1791475620000,
+              "key": "23:t",
+              "at": 1791475680000,
               "category": "you",
               "icon": "add",
               "text": "You created a new session",

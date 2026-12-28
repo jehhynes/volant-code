@@ -17,7 +17,7 @@ import { historyView } from '../history.js';
 import { pageList, readModel } from '../readModel.js';
 import { buildSnapshot } from '../snapshot.js';
 import { windowOf } from '../../access/workspaces.js';
-import { inputs, moveByEarlierServer, promptByEarlierBuild, queueByEarlierServer } from './snapshotFixtures.js';
+import { inputs, moveByEarlierServer, promptByEarlierBuild, queueByEarlierServer, runByEarlierServer } from './snapshotFixtures.js';
 import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
 import { BUILT_IN_KEY_LABELS } from '../../test/sourcePlugins.js';
@@ -98,7 +98,7 @@ function recordedRun(): Run {
   run.send({ type: 'new-session', prompt: 'Fix the badge\nIt counts twice.', repoRoot: 'D:/git/app' });
   run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-2', shortId: 'bbb22222' });
   moveByEarlierServer(run.store, run.now, 's2', { source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Inbox badge counts twice', url: 'https://example.com/acme/app/issues/77', playbook: 'dev:fix' });
-  // Schedules: first seen, a run that comes due, starts and reports done, a time skipped while that run is open, Run now for each, the
+  // Schedules: first seen, a run that comes due, starts and reports done, a time skipped while that run is open, an earlier server's Run now for each, the
   // second waiting for a free slot, a changed schedule and a removed one.
   run.send({ type: 'tick' });
   run.now = new Date(2026, 9, 7, 12, 0).getTime();
@@ -107,9 +107,12 @@ function recordedRun(): Run {
   run.now = new Date(2026, 9, 8, 12, 0).getTime();
   run.send({ type: 'tick' });
   run.send({ type: 'report', sessionId: 's3', report: { kind: 'done' } });
-  run.send({ type: 'run-schedule', name: 'cleanup' });
+  runByEarlierServer(run.store, run.now, 'cleanup', 'ops:cleanup');
+  run.now += MINUTE;
+  run.send({ type: 'tick' });
   run.send({ type: 'session-started', sessionId: 's4', nativeSessionId: 'native-4', shortId: 'ddd44444' });
-  run.send({ type: 'run-schedule', name: 'review' });
+  runByEarlierServer(run.store, run.now, 'review', 'ops:review');
+  run.now += MINUTE;
   // A standalone session.
   run.send({ type: 'new-session', repoRoot: 'D:/scratch', prompt: 'Explain the badge' });
   // Typed prompts an earlier build kept, waiting for Start, and waiting for a free slot.

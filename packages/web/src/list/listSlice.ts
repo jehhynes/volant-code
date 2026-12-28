@@ -54,7 +54,7 @@ export interface ListGroup extends Omit<PageGroup, 'rows'> {
 export interface Listed {
   readonly groups: readonly ListGroup[];
   /**
-   * What the list's header shows: each checked project's sources and schedules from its managing environment's header, the first one's other
+   * What the list's header shows: each checked project's sources from its managing environment's header, the first one's other
    * fields, and auto-start on only while every checked project's is; null before an environment sent one.
    */
   readonly header: PageHeader | null;
@@ -335,7 +335,7 @@ export function listSlice(
     return look;
   };
   /**
-   * The header the list shows: each checked project's sources and schedules from its managing environment's header (the first environment's
+   * The header the list shows: each checked project's sources from its managing environment's header (the first environment's
    * while none named is reached), with its repositories, harnesses, notices and project from the first checked project's.
    */
   const mergedHeader = (all: readonly Reached[]): PageHeader | null => {
@@ -352,7 +352,7 @@ export function listSlice(
       return null;
     }
 
-    // Each entry of the project, named by it, so a source or schedule of an earlier build's header, which names none, goes to its own project's manager.
+    // Each entry of the project, named by it, so a source of an earlier build's header, which names none, goes to its own project's manager.
     const mine = <T extends { project?: string }>(entries: readonly T[], part: (typeof parts)[number]): T[] =>
       entries.filter((entry) => (entry.project ?? part.at.runs[0]) === part.key).map((entry) => (entry.project === undefined ? { ...entry, project: part.key } : entry));
     // A group keeps its server's tooltip while none of its sources is another project's; one it lost a source of has none, so it is made again.
@@ -363,7 +363,6 @@ export function listSlice(
       ...first.header,
       sources: mergeSources(sources, (project) => (keys.length > 1 ? nameOf(project, all) : null)),
       repos: parts.flatMap((part) => mine(part.header.repos, part)),
-      schedules: parts.flatMap((part) => mine(part.header.schedules, part)),
       autoStart: parts.every((part) => definition(part.at, part.key)?.autoStart ?? part.header.autoStart),
     };
   };
@@ -573,7 +572,7 @@ export function listSlice(
     /** The addresses of the environments whose last list named a checked project, reached now or not, the page's own first. */
     projectEnvironments: (): readonly string[] => projectEnvironments(),
     /**
-     * The address of `project`'s managing environment, whose header gives its sources, schedules and auto-start and on which its toggles act;
+     * The address of `project`'s managing environment, whose header gives its sources and auto-start and on which its toggles act;
      * null while the page reaches none that a definition names.
      */
     managingOf: (project: string): string | null => managingOf(project)?.environment.address ?? null,

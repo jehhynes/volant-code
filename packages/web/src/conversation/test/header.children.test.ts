@@ -19,7 +19,7 @@ describe("the header dropdown's session rows", () => {
 });
 
 describe("a child session's header", () => {
-  const header = { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES };
+  const header = { notices: [], sources: [], repos: [], autoStart: true, harnesses: HARNESSES };
   const workItem = {
     ...scope.workItem,
     sessionId: 's1',

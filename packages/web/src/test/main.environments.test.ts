@@ -20,7 +20,7 @@ class Streams extends FakeSource {
   }
 }
 
-const header = (project: string): PageHeader => ({ notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [], project: { key: project, name: project === 'acme' ? 'ACME' : 'Home lab', managedBy: null } });
+const header = (project: string): PageHeader => ({ notices: [], sources: [], repos: [], autoStart: true, harnesses: [], project: { key: project, name: project === 'acme' ? 'ACME' : 'Home lab', managedBy: null } });
 
 /** The page's own environment as the page names it. */
 const OWN_NAME = 'This computer';
@@ -749,6 +749,7 @@ describe('a page that reaches two environments', () => {
           key: 'k',
           environment: 'env-b',
           groups: [listGroup('progress', [listRow(2, { title: 'Contoso work', project: 'contoso', order: [3] })])],
+          // An environment of an earlier build still lists its schedules, which this page does not read.
           header: { ...header('acme'), sources: [github('board', 'contoso')], schedules: [{ name: 'contoso-nightly', playbook: 'dev:sweep', project: 'contoso' }], ...(allowed.laptop === undefined ? {} : { autoStartAllowed: allowed.laptop }) },
           projects: catalog,
           scope: null,
@@ -896,7 +897,7 @@ describe('a page that reaches two environments', () => {
       expect(root.querySelector('#note .new-session-note:last-child .session-note-text')).toBeNull();
 
       await click('#panel [data-action="new-project-pick"][data-value="contoso"]');
-      // Contoso runs only on the laptop: the Project chip now shows Contoso, focus moves out of the removed tile, no environment chip, its folders and its schedule.
+      // Contoso runs only on the laptop: the Project chip now shows Contoso, focus moves out of the removed tile, no environment chip, and its folders.
       await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('contoso-app'));
       expect(root.querySelector('#panel [data-action="new-project-pick"]')).toBeNull();
       expect([document.activeElement === root.querySelector('#composer textarea') || document.activeElement === root.querySelector('#composer [data-action="new-project"]')]).toEqual([true]);
@@ -904,10 +905,6 @@ describe('a page that reaches two environments', () => {
       expect(root.querySelector('#panel .new-session-sub')?.textContent).toBe('/home/me/contoso-app');
       expect(root.querySelector('#composer [data-action="new-environment"]')).toBeNull();
       expect(posts.filter((one) => one.url.endsWith('/page-folders')).map((one) => [one.url, one.body['project']])).toEqual([[`${LAPTOP}/v1/conversation/page-folders`, 'contoso']]);
-      await click('#composer [data-action="new-run-as"]');
-      expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toContain('Run contoso-nightly nowdev:sweep');
-      await click('.start-choice-menu [data-value=""]');
-
       await click('#composer .send');
       await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/page-new-session')).map((one) => [one.url, one.body['project']])).toEqual([[`${LAPTOP}/v1/conversation/page-new-session`, 'contoso']]));
       page.close();
@@ -929,8 +926,6 @@ describe('a page that reaches two environments', () => {
 
       await click('#panel [data-action="new-project-pick"][data-value="contoso"]');
       await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('contoso-app'));
-      await click('#composer [data-action="new-run-as"]');
-      await click('.start-choice-menu [data-value="contoso-nightly"]');
 
       // Leave the draft unsent for a row, and open New session again.
       await click('#list .row[data-row="item:1"]');
@@ -939,9 +934,8 @@ describe('a page that reaches two environments', () => {
       expect(root.querySelector('#composer [data-action="new-project"]')).toBeNull();
       expect(root.querySelector<HTMLButtonElement>('#composer .send')!.disabled).toBe(true);
 
-      // Contoso picked again brings back its Run as.
       await click('#panel [data-action="new-project-pick"][data-value="contoso"]');
-      await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-run-as"]')?.textContent).toContain('contoso-nightly'));
+      await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('contoso-app'));
 
       // The tiles shown again remember nothing for Contoso: shown alone, it opens on the laptop, which alone runs it.
       await click('#list .row[data-row="item:1"]');
@@ -1049,12 +1043,6 @@ describe('a page that reaches two environments', () => {
       expect(laptopFolders()).toEqual(['contoso']);
       // This computer's refusal no longer shows: the laptop's own notice does.
       expect(root.querySelector('#note .new-session-note:last-child .session-note-text')?.textContent).toBe('laptop does not offer Codex. Codex is not installed. Using Claude instead.');
-
-      // Contoso's schedule comes with the laptop's list once it shows Contoso.
-      act(() =>
-        laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [], header: { ...header('acme'), schedules: [{ name: 'contoso-nightly', playbook: 'dev:sweep', project: 'contoso' }] }, projects: catalog, scope: null }),
-      );
-      await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-run-as"]')).not.toBeNull());
 
       // Retry carries the change of project, so Codex, which the laptop does not offer, gives way to Claude.
       await click('#composer .send');

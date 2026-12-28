@@ -131,7 +131,7 @@ const row = { workItemId: 1, ticketId: null, title: 'Fix CSV export dates', prio
 const hello = {
   key: 'pk',
   groups: [{ key: 'progress', title: 'progress', glyph: '\u{ea70}', empty: null, rows: [row] }],
-  header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [{ id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' }, { id: 'codex', label: 'Codex', icon: 'M1 1h22v22H1z' }] },
+  header: { notices: [], sources: [], repos: [], autoStart: true, harnesses: [{ id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' }, { id: 'codex', label: 'Codex', icon: 'M1 1h22v22H1z' }] },
   scope, sessions: [session], items, chapters: turns, more: true, state: null, questions,
   artifacts: [{ path: 'chat/plan.md', owner: 'chat', kind: 'note', title: 'Export date fix plan', ext: 'md', type: 'markdown', updatedAt: now - 2 * 3_600_000 + 1000, announcedAt: now - 2 * 3_600_000 + 1000 }],
   settings: { focusMode: params.get('fold') !== '0', messageTimes: params.get('times') === '1' },

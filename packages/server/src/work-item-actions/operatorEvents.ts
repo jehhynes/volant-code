@@ -3,10 +3,10 @@ import type { FlowEvent } from '../flow/flow.js';
 import type { RowOperatorEvent } from '../read-model/rows.js';
 
 /** Operator events a page's row controls may post. */
-const OPERATOR_EVENTS = new Set(['run-schedule', 'start', 'change-start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'snooze', 'restore', 'comment', 'customize']);
+const OPERATOR_EVENTS = new Set(['start', 'change-start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'snooze', 'restore', 'comment', 'customize']);
 
 /** An operator event from a page's row control. The core validates its target and refuses what does not apply; a snooze names its wake time or null. */
-export function parseAction(body: RowOperatorEvent | Extract<FlowEvent, { type: 'run-schedule' }>): FlowEvent | null {
+export function parseAction(body: RowOperatorEvent): FlowEvent | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body) || !OPERATOR_EVENTS.has(String(body['type']))) {
     return null;
   }
@@ -32,10 +32,6 @@ export function parseAction(body: RowOperatorEvent | Extract<FlowEvent, { type: 
 
   if ((body['type'] === 'start' || body['type'] === 'pick') && ((body['guidance'] != null && typeof body['guidance'] !== 'string') || (body['playbook'] != null && typeof body['playbook'] !== 'string') || ('prompt' in body && body.prompt != null && typeof body.prompt !== 'string'))) {
     return null;
-  }
-
-  if (body['type'] === 'run-schedule') {
-    return typeof body['name'] === 'string' ? { type: 'run-schedule', name: body['name'] } : null;
   }
 
   if (body.type === 'snooze') {

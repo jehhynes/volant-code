@@ -22,6 +22,7 @@ export type CommandFact =
   | { type: 'stop-asked' }
   | { type: 'deleted' }
   | { type: 'adhoc-created' }
+  /** Recorded only by earlier versions, which could run a schedule on request. */
   | { type: 'schedule-run' }
   /** A refused New session in this work item…; an accepted one is worded by the session it started. */
   | { type: 'item-session-asked' }

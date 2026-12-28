@@ -57,7 +57,7 @@ function drawn(menu: SubagentMenu | null = { lists: LISTS, shown: null }, entry:
     readSubagents: vi.fn(),
     openSubagent: vi.fn(),
   } satisfies HeaderActions;
-  const state: HeaderShown = { header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES }, scope: { ...scope, workItem: { ...scope.workItem!, ...entry }, sessionId: 's1' }, session: session({ id: 's1', harness: 'claude', state: 'running' }), ...(menu === null ? {} : { subagents: menu }) };
+  const state: HeaderShown = { header: { notices: [], sources: [], repos: [], autoStart: true, harnesses: HARNESSES }, scope: { ...scope, workItem: { ...scope.workItem!, ...entry }, sessionId: 's1' }, session: session({ id: 's1', harness: 'claude', state: 'running' }), ...(menu === null ? {} : { subagents: menu }) };
 
   document.body.append(host);
   render(inertControls(h(HeaderActionsContext.Provider, { value: actions }, renderHeader(state, NOW))), host);

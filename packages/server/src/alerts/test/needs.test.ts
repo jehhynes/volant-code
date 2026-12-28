@@ -82,7 +82,6 @@ function snapshot(items: WorkItemView[]): Snapshot {
     pool: [],
     playbooks: [],
     repos: [],
-    schedules: [],
     autoStart: true,
     harnesses: HARNESSES,
     sources: ['github'],

@@ -1,10 +1,8 @@
-import type { CommandFact } from '@volant/domain/transitions/commandHistory';
-import type { Applied } from '@volant/domain/transitions/domain';
 import type { ServerFact } from '@volant/domain/transitions/serverHistory';
 import type { FactLog } from '@volant/domain/transitions/historyLine';
 import type { RecordFact } from '@volant/domain/transitions/facts';
-import { checkSchedule, removedSchedules, runNow, scheduleTicket } from '@volant/domain/transitions/schedule';
-import type { RunChanges, RunScheduleEvent, SchedulePlaybook, ScheduleTicketChange } from '@volant/domain/transitions/schedule';
+import { checkSchedule, removedSchedules } from '@volant/domain/transitions/schedule';
+import type { RunChanges, SchedulePlaybook, ScheduleTicketChange } from '@volant/domain/transitions/schedule';
 import type { EventRecord } from '../db/store.js';
 import type { ScheduleStateQueries } from '../db/scheduleStates.js';
 import type { WorkQueries } from '../db/work.js';
@@ -19,26 +17,25 @@ export interface ScheduleStore extends FactLog<ServerFact | RecordFact> {
   eventLogged(): boolean;
 }
 
-/** What a schedule's run reads besides the store: the configured schedules, the repositories they run in and the loaded playbooks. */
-export interface ScheduleContext {
+/**
+ * What the tick reads besides the store: the configured schedules, the repositories they run in, the loaded playbooks and whether a project's
+ * work starts by itself (`autoStartOf`).
+ */
+export interface ScheduleTickContext {
   schedules: Readonly<Record<string, ScheduleSettings>>;
   repos: readonly RepoEntry[];
   playbooks: ReadonlyMap<string, NonNullable<SchedulePlaybook>>;
-}
-
-/** What the tick's due runs also read: whether a project's work starts by itself (`autoStartOf`). */
-export interface ScheduleTickContext extends ScheduleContext {
   autoStart(project: string): boolean;
   /** Whether this environment manages `project`, so runs its schedules. */
   manages(project: string): boolean;
 }
 
-function playbookOf(context: ScheduleContext, schedule: ScheduleSettings): SchedulePlaybook {
+function playbookOf(context: ScheduleTickContext, schedule: ScheduleSettings): SchedulePlaybook {
   return context.playbooks.get(schedule.playbook) ?? null;
 }
 
 /** The folder of the `repos` entry the schedule names, which the settings parse requires. */
-function folderOf(context: ScheduleContext, schedule: ScheduleSettings): string {
+function folderOf(context: ScheduleTickContext, schedule: ScheduleSettings): string {
   return context.repos.find((entry) => entry.name === schedule.repo)?.folder ?? '';
 }
 
@@ -60,24 +57,9 @@ function writeTicket(store: ScheduleStore, change: ScheduleTicketChange): number
   return change.id;
 }
 
-/** Writes a run; returns its work item's ID. */
-function writeRun(store: ScheduleStore, ticketId: number, run: RunChanges): number {
+function writeRun(store: ScheduleStore, ticketId: number, run: RunChanges): void {
   store.work.updateTicket(ticketId, { arrivedAt: run.arrivedAt });
-  return store.work.insertWorkItem({ ticketId, ...run.item }).id;
-}
-
-/** Run now. The schedule's ticket is brought up to date before the open work item check, so a refused run still records it. */
-export function applyRunSchedule(store: ScheduleStore, context: ScheduleContext, event: RunScheduleEvent, now: number): Applied<CommandFact> {
-  const schedule = context.schedules[event.name] ?? null;
-  const playbook = schedule === null ? null : playbookOf(context, schedule);
-  const ticketId = schedule === null ? null : writeTicket(store, scheduleTicket(store.work.scheduleTicket(event.name), playbook, event.name, schedule, folderOf(context, schedule), now));
-  const outcome = runNow({ schedule, open: ticketId !== null && hasOpenWorkItem(store, ticketId), playbook }, event, now);
-
-  if ('refused' in outcome) {
-    return outcome;
-  }
-
-  return { made: { workItemId: writeRun(store, ticketId!, outcome.changes) }, fact: outcome.fact };
+  store.work.insertWorkItem({ ticketId, ...run.item });
 }
 
 function scheduleEvent(now: number, ticketId: number | null): EventRecord {

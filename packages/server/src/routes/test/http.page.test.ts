@@ -27,7 +27,7 @@ import { DONE_SEARCH, NOTICE_DISMISS, PAGE_LIST, SOURCE_SET, SOURCES_POLL } from
 import { pageLogRoutes } from '../../log/pageLogRoutes.js';
 import { serverLogRoute } from '../../log/serverLogRoute.js';
 import type { LogName, LogTail } from '@volant/shared/routes/logRoutes';
-import { FOLDERS, NEW_SESSION, PAGE_SESSION, HARNESS_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
+import { FOLDERS, NEW_SESSION, PAGE_SESSION, HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { SEEN, SELECT } from '@volant/shared/routes/selectionRoutes';
 import { CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
 import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
@@ -255,7 +255,7 @@ describe('the web page routes', () => {
       routes: [
         serverLogRoute(serverLog),
         handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: [LISTED] } })),
-        ...[SETTINGS_READ, PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, HARNESS_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, COMMANDS, MARK_VIEWED, PAGE_SESSION].map((route: Route<unknown, unknown>) =>
+        ...[SETTINGS_READ, PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, HARNESS_LIST, FOLDERS, NEW_SESSION, SELECT, SEEN, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, COMMANDS, MARK_VIEWED, PAGE_SESSION].map((route: Route<unknown, unknown>) =>
           unscoped(route, async (input, context) => {
             if (route.path === SETTINGS_READ.path && settingsRead !== null) return settingsRead.answer(input, context) as Promise<Reply>;
             posted.push(input);
@@ -2366,7 +2366,6 @@ describe('the web page routes', () => {
       [FOLDERS.path, { path: 'D:/git' }, { path: 'D:/git' }],
       [NEW_SESSION.path, { opId: 'n1', folder: 'D:/git', harness: 'claude', remote: true }, { opId: 'n1', folder: 'D:/git', harness: 'claude', model: null }],
       [NEW_SESSION.path, { opId: 'n2', folder: 'D:/git', harness: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug' }, { opId: 'n2', folder: 'D:/git', harness: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug' }],
-      [SCHEDULE_RUN.path, { opId: 'a1', schedule: 'nightly' }, { opId: 'a1', schedule: 'nightly' }],
     ];
 
     // Each handler gets its parsed input, and the page key and place from the router, never from the body.
@@ -2384,13 +2383,10 @@ describe('the web page routes', () => {
       [NEW_SESSION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', opId: 'n3', folder: 'D:/git', harness: 'claude' }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
       [HARNESS_LIST.path, { Cookie: 'vc_page=forged' }, { pageKey: 'page-1' }, 401, { error: 'unauthorized', code: 'signed-out' }],
       [FOLDERS.path, { Cookie: ada }, { pageKey: 'page-9' }, 403, { error: gone, code: 'page-closed' }],
-      [SCHEDULE_RUN.path, { Cookie: ada }, { opId: 'a2', schedule: 'nightly' }, 403, { error: gone, code: 'page-closed' }],
       [FOLDERS.path, { Cookie: ada }, { pageKey: 'page-1', path: 7 }, 400, { error: 'Expected {pageKey, path?, project?}.', code: 'invalid-input' }],
       [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: '', folder: 'D:/git', harness: 'claude' }, 400, { error: malformed, code: 'invalid-input' }],
       [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'n5', folder: 'D:/git', harness: 'claude', model: ' ' }, 400, { error: malformed, code: 'invalid-input' }],
       [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'n6', harness: 'claude' }, 400, { error: malformed, code: 'invalid-input' }],
-      [SCHEDULE_RUN.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'a3' }, 400, { error: 'Expected {pageKey, opId, schedule}.', code: 'invalid-input' }],
-      [SCHEDULE_RUN.path, { Cookie: ada }, { pageKey: 'page-1', opId: '', schedule: 'nightly' }, 400, { error: 'Expected {pageKey, opId, schedule}.', code: 'invalid-input' }],
     ];
 
     for (const [path, headers, body, status, error] of refusals) {

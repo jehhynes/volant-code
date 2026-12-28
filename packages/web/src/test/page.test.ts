@@ -818,7 +818,7 @@ describe('drawing', () => {
     expect(root.querySelector('.header > .codicon')).toBeNull();
     // The current session's row and the earlier ones', each named as its CLI names it; the button shows the current one as its row does, the work item's title in its tooltip.
     const workItem = { ...scope.workItem!, harness: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, harness: 'claude' }, { sessionId: 'e0', title: 'Worktree setup session', state: 'ended' as const, startedAt: 0 }] };
-    root.innerHTML = html(renderHeader({ header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES }, scope: { ...scope, workItem }, session: session({ harness: 'codex' }) }), 'button.picker');
+    root.innerHTML = html(renderHeader({ header: { notices: [], sources: [], repos: [], autoStart: true, harnesses: HARNESSES }, scope: { ...scope, workItem }, session: session({ harness: 'codex' }) }), 'button.picker');
     expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]), row.querySelector('.session-ring')!.getAttribute('aria-label'), row.querySelector('.title-text')!.textContent])).toEqual([
       [['session-ring', 'row-text', 'row-end'], 'Codex · Idle', 'Review PR 21576'],
       [['session-ring', 'row-text', 'row-end'], 'Claude · Ended', 'Fix the badge'],

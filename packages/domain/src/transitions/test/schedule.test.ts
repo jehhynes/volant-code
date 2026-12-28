@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSchedule, latestDue, removedSchedules, runNow, scheduleTicket } from '../schedule.js';
+import { checkSchedule, latestDue, removedSchedules, scheduleTicket } from '../schedule.js';
 import type { ScheduleCheckRecords } from '../schedule.js';
 import { AUTO_START_OFF } from '../triage.js';
 import type { ScheduleSettings } from '../../settings/settings.js';
@@ -69,27 +69,6 @@ describe("a schedule's ticket", () => {
 
     expect(scheduleTicket(known, CLEANUP, 'cleanup', FRIDAY_NOON, 'D:/git/app', at(9, 15, 10))).toEqual({ id: 4, patch: null });
     expect(scheduleTicket(known, { ...CLEANUP, description: 'Prune' }, 'cleanup', { ...FRIDAY_NOON, repo: 'web' }, 'D:/git/web', at(9, 15, 10))).toEqual({ id: 4, patch: { title: 'Prune', repoRoot: 'D:/git/web' } });
-  });
-});
-
-describe('Run now', () => {
-  const event = { type: 'run-schedule', name: 'cleanup' } as const;
-
-  it('queues a run of a playbook that does not start automatically, from now', () => {
-    expect(runNow({ schedule: FRIDAY_NOON, open: false, playbook: CLEANUP }, event, at(9, 15, 10))).toEqual({
-      changes: { arrivedAt: at(9, 15, 10), item: expect.objectContaining({ playbook: 'ops:cleanup', status: 'queued', error: null, queuedAt: at(9, 15, 10), runStartedAt: at(9, 15, 10), taskPrompt: null }) },
-      fact: { type: 'schedule-run' },
-    });
-  });
-
-  it('makes a failed run when the playbook is not loaded or is not a task playbook', () => {
-    expect(runNow({ schedule: FRIDAY_NOON, open: false, playbook: null }, event, at(9, 15, 10))).toMatchObject({ changes: { item: { status: 'failed', error: 'Playbook ops:cleanup is not loaded.', queuedAt: null } } });
-    expect(runNow({ schedule: FRIDAY_NOON, open: false, playbook: { ...CLEANUP, kind: 'triage' } }, event, at(9, 15, 10))).toMatchObject({ changes: { item: { status: 'failed', error: 'ops:cleanup is not a task playbook.' } } });
-  });
-
-  it('refuses a schedule settings.json does not name before one with an open work item', () => {
-    expect(runNow({ schedule: null, open: true, playbook: null }, event, at(9, 15, 10))).toEqual({ refused: 'settings.json has no schedule named cleanup.' });
-    expect(runNow({ schedule: FRIDAY_NOON, open: true, playbook: CLEANUP }, event, at(9, 15, 10))).toEqual({ refused: 'cleanup already has an open work item.' });
   });
 });
 

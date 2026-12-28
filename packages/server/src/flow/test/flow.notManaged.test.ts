@@ -25,13 +25,10 @@ function triaging(h: Rig) {
 }
 
 describe('an environment that does not manage the project (multi-environment.md § Managing a project)', () => {
-  it("refuses Run now, a pick and Triage again on the pool of a project it does not manage, naming the project", () => {
+  it("refuses a pick and Triage again on the pool of a project it does not manage, naming the project", () => {
     const h = rig(HERE);
 
-    h.settings = { ...h.settings, schedules: { daily: { project: 'p', playbook: 'ops:cleanup', repo: 'widgets', every: null, day: null, at: null } } };
     const pooled = h.store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '5', ref: '#5', repo: '', sourceId: null, title: 'Pooled', url: 'u5', assigned: false, pool: true, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
-
-    expect(h.send({ type: 'run-schedule', name: 'daily' }).refused).toBe('Run schedules of Acme in the environment that manages it; this one does not.');
 
     for (const event of [{ type: 'pick', ticketId: pooled.id }, { type: 'retriage-pool', ticketId: pooled.id }] as const) {
       expect(h.send(event).refused).toBe('Work the pool of Acme in the environment that manages it; this one does not.');

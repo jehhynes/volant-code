@@ -1,17 +1,16 @@
 // The list header's New session: a composer draft of the `new-work-item` kind (kindDrafts.ts), shown in the conversation's place while the
-// `newSessionCover` slice names it; its text and Project pick go when it closes, its environment, folder, model choice and schedule stay for
+// `newSessionCover` slice names it; its text and Project pick go when it closes, its environment, folder and model choice stay for
 // this page only (operator decisions 2026-12-12, 2026-12-19). Its chips (newSessionChips.tsx) choose the project while the page reaches
 // several, preset to the one checked, else empty, a pick of an unchecked one checking it (operator decision 2026-12-19); the environment, the
-// folder, the harness and model, and Run as with each schedule's Run now; its button, Send's arrow, starts an interactive session or runs the
-// schedule. The `newSession` slice holds the shown draft's choices and what its environment listed for it, and the folder browser over it;
-// only this module writes it and the cover.
+// folder, and the harness and model; its button, Send's arrow, starts an interactive session. The `newSession` slice holds the shown
+// draft's choices and what its environment listed for it, and the folder browser over it; only this module writes it and the cover.
 import { launchedId } from '@volant/domain/harnesses/models';
 import type { ModelPreference } from '@volant/shared/models';
 import { UPLOAD_MS } from '@volant/shared/routes/route';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { HarnessDescriptor, HarnessList, FolderPlaces, SessionFile } from '@volant/shared/routes/newSessionRoutes';
-import { FOLDERS, NEW_SESSION, HARNESS_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
+import { FOLDERS, NEW_SESSION, HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { h } from 'preact';
 import type { VNode } from 'preact';
 import { call } from '../connection/call.js';
@@ -93,8 +92,6 @@ export interface NewSessionForm {
   readonly folderError: string | null;
   /** The Model and harness chip's choice, its harness among it; {} to inherit. */
   readonly choice: Readonly<ModelPreference>;
-  /** The schedule Run now runs, or '' for none. */
-  readonly schedule: string;
   /** The folders the environment lists; null while they load. */
   readonly places: Readonly<FolderPlaces> | null;
   readonly listed: NewSessionListed | null;
@@ -107,17 +104,16 @@ export interface NewSessionForm {
   readonly refusedIn: string | null;
 }
 
-const BLANK: NewSessionForm = { project: null, environment: null, folder: '', folderError: null, choice: {}, schedule: '', places: null, listed: null, browser: null, notice: null, failed: null, refusedIn: null };
+const BLANK: NewSessionForm = { project: null, environment: null, folder: '', folderError: null, choice: {}, places: null, listed: null, browser: null, notice: null, failed: null, refusedIn: null };
 const NO_PLACES: FolderPlaces = { recent: [], repos: [], worktrees: [], computer: [] };
 
 /** The choices of the draft that this page remembers: kept in the page only, never on the device (operator decision 2026-12-12). */
 interface Chosen {
-  /** The project its environment, folder and schedule were chosen in. */
+  /** The project its environment and folder were chosen in. */
   readonly readFor: string | null;
   readonly environment: string | null;
   readonly folder: string;
   readonly choice: Readonly<ModelPreference>;
-  readonly schedule: string;
 }
 
 /**
@@ -181,25 +177,23 @@ export interface NewSessionOwners {
   readonly cover: NewSessionCover;
   /**
    * The checked projects' keys and every project the page reaches; checks a project in the list's filter; the header of the environment at an
-   * address; a project's schedules, from its managing environment's header.
+   * address.
    */
   readonly list: {
     checked(): readonly string[];
     projects(): readonly ProjectLook[];
     show(project: string): void;
     headerOf(address: string): PageHeader | null;
-    schedules(project: string): PageHeader['schedules'];
   };
   /**
    * The environments of a project the page can send commands to, the page's own first (of every checked project for null); the commands of one
-   * by its address, null when the page no longer reaches it; a project's managing environment, which alone runs its schedules; and, once the
-   * environment at an address took the checked projects (`page-projects`), why it refused them, else null, as the server refuses a project
+   * by its address, null when the page no longer reaches it; and, once the environment
+   * at an address took the checked projects (`page-projects`), why it refused them, else null, as the server refuses a project
    * the page does not show.
    */
   readonly where: {
     places(project: string | null): readonly NewSessionPlace[];
     post(address: string): Post | null;
-    manager(project: string): { post: Post; address: string | null; name: string };
     bound(address: string): Promise<string | null>;
   };
   readonly selecting: Pick<SelectCommands, 'select'>;
@@ -250,7 +244,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const form = slice.get();
     const project = form === null ? null : projectOf(form);
 
-    if (cover.isNew() && form !== null && project !== null) chosen = { readFor: project, environment: form.environment, folder: form.folder, choice: form.choice, schedule: form.schedule };
+    if (cover.isNew() && form !== null && project !== null) chosen = { readFor: project, environment: form.environment, folder: form.folder, choice: form.choice };
   };
   /** Changes the draft's choices for this page; not while its send is on its way or waits for an answer, whose choices are the ones sent. */
   const choose = (change: Partial<NewSessionForm>): void => {
@@ -436,15 +430,12 @@ export function newSession(store: Store, owners: NewSessionOwners) {
   };
   /** The harness the draft starts in: the chosen one, else the one it inherits; '' before the list. */
   const harnessOf = (form: NewSessionForm): string => form.choice.harness ?? form.listed?.base ?? '';
-  /** A project's schedules; none before one is chosen. */
-  const schedulesOf = (project: string | null): PageHeader['schedules'] => (project === null ? [] : list.schedules(project));
   /**
-   * Why the draft cannot go now; null when it can, or while its lists load. A schedule needs only to be one the managing environment still has.
+   * Why the draft cannot go now; null when it can, or while its lists load.
    * '' is a choice the empty Project or Folder chip asks for itself, which the note leaves out.
    */
   const problem = (form: NewSessionForm): string | null => {
     if (projectOf(form) === null) return '';
-    if (form.schedule !== '') return schedulesOf(projectOf(form)).some((one) => one.name === form.schedule) ? null : `The schedule ${form.schedule} is no longer in settings.json. Choose another Run as.`;
     if (form.listed === null) return null;
     if (form.listed.error !== null) return form.listed.error;
 
@@ -462,7 +453,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     [form.notice, form.choice.harness === undefined ? form.listed?.baseNote : null, form.listed?.warnings[harnessOf(form)]].filter((one) => one != null).join(' ') || null;
 
   /**
-   * Sends the draft with its opId: a run of its schedule at the managing environment, else a new session at the draft's environment. Done, the
+   * Sends the draft with its opId: a new session at the draft's environment. Done, the
    * draft goes, and, while it still shows, the work item it made opens in its place; refused, it stays with why; with no answer, it waits.
    */
   const send = async (draft: ShownDraft, text: string, _dictated: boolean, files: SessionFile[]): Promise<DraftOutcome> => {
@@ -471,15 +462,13 @@ export function newSession(store: Store, owners: NewSessionOwners) {
 
     if (project === null) return { refused: 'Choose a project.' };
 
-    const scheduled = form.schedule !== '';
-    if (!scheduled && files.length > 0 && form.listed?.sessionFiles !== true) return { refused: 'Update Volant Code on this environment to attach files to the first message.' };
-    const manager = where.manager(project);
+    if (files.length > 0 && form.listed?.sessionFiles !== true) return { refused: 'Update Volant Code on this environment to attach files to the first message.' };
     const address = addressOf(form);
     const post = where.post(address);
 
-    if (!scheduled && post === null) return { refused: `${nameOf(address)} is not reached now.` };
+    if (post === null) return { refused: `${nameOf(address)} is not reached now.` };
 
-    const unbound = await where.bound(scheduled ? (manager.address ?? owners.own()) : address);
+    const unbound = await where.bound(address);
 
     if (unbound !== null) return { refused: unbound };
 
@@ -489,9 +478,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     // The mode the chip shows goes explicitly, so the environment never falls back to another.
     const permission = draftMode(form.listed?.harnesses.find((one) => one.id === harness), form.choice);
     const sent = model === undefined ? { model: null } : { model: launchedId(model, form.listed?.lists[harness]?.models ?? []), modelRef: model };
-    const answer = scheduled
-      ? await call(manager.post, SCHEDULE_RUN, { opId: draft.opId, schedule: form.schedule })
-      : await call(post!, files.length === 0 ? NEW_SESSION : { ...NEW_SESSION, timeoutMs: UPLOAD_MS }, { opId: draft.opId, folder: form.folder.trim(), harness, ...inProject(project), ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(permission === null ? {} : { permissionMode: permission }), ...(message === '' ? {} : { prompt: message }), ...(files.length === 0 ? {} : { files }) });
+    const answer = await call(post, files.length === 0 ? NEW_SESSION : { ...NEW_SESSION, timeoutMs: UPLOAD_MS }, { opId: draft.opId, folder: form.folder.trim(), harness, ...inProject(project), ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(permission === null ? {} : { permissionMode: permission }), ...(message === '' ? {} : { prompt: message }), ...(files.length === 0 ? {} : { files }) });
 
     if ('failed' in answer) {
       const error = String(answer.failed.body['error'] ?? 'The server did not answer.');
@@ -508,7 +495,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       const seen = owners.seen();
 
       cover.end();
-      if (seen) void selecting.select(answer.value.workItemId, null, false, scheduled ? manager.address : address === owners.own() ? null : address);
+      if (seen) void selecting.select(answer.value.workItemId, null, false, address === owners.own() ? null : address);
     }
 
     return { done: true };
@@ -518,28 +505,21 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     kind: 'new-work-item',
     label: 'First message',
     placeholder: () => 'First message…',
-    button: (draft) => {
-      const schedule = slice.get()?.schedule ?? '';
-
-      // Send's arrow, named by its tooltip (operator decision 2026-12-19); a schedule runs in the managing environment, which only the tooltip names.
-      return schedule === ''
-        ? { label: 'Start', title: 'Start (Enter with a message)', hidden: draft.phase !== 'editing', arrow: true }
-        : { label: 'Run', title: `Run ${schedule} in ${api.manager()?.name ?? 'the managing environment'} (Enter)`, hidden: draft.phase !== 'editing', arrow: true };
-    },
+    // Send's arrow, named by its tooltip (operator decision 2026-12-19).
+    button: (draft) => ({ label: 'Start', title: 'Start (Enter with a message)', hidden: draft.phase !== 'editing', arrow: true }),
     note: (draft) => (slice.get() === null ? null : (h(NewSessionNote, { session: api, form: slice.get()!, draft }) as VNode)),
     chips: (draft) => (slice.get() === null ? null : (h(NewSessionChips, { session: api, form: slice.get()!, frozen: draft.phase !== 'editing' }) as VNode)),
     model: (draft) => (slice.get() === null ? null : newSessionModel(api, slice.get()!, draft.phase !== 'editing')),
     // Choosing a work item leaves the draft (`ComposerFeature.mayLeave`); only one sent with no answer offers Cancel.
     cancel: (draft) => (draft.phase === 'unknown' ? { disabled: false, press: api.discard } : null),
     dictates: true,
-    choices: () => ((form) => form && [projectOf(form), addressOf(form), form.folder, form.choice, form.schedule])(slice.get()),
+    choices: () => ((form) => form && [projectOf(form), addressOf(form), form.folder, form.choice])(slice.get()),
     attaches: () => true,
     emptyByButton: true,
-    off: () => (slice.get()?.schedule ? 'The schedule runs its own prompt.' : null),
     ready: () => {
       const form = slice.get();
 
-      return form !== null && (form.schedule !== '' || (form.listed !== null && form.places !== null)) && problem(form) === null;
+      return form !== null && form.listed !== null && form.places !== null && problem(form) === null;
     },
     send: async (draft, text, dictated, files) => {
       const where = ((form) => `${projectOf(form)}\n${addressOf(form)}`)(slice.get()!);
@@ -584,13 +564,10 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     /** The projects the Project chip offers, every one the page reaches, while it reaches several; none otherwise. */
     projects: (): readonly ProjectLook[] => (list.projects().length < 2 ? [] : list.projects()),
     projectOf,
-    /** The managing environment of the draft's project, which runs its schedules; null before a project is chosen. */
-    manager: () => ((project) => (project === null ? null : where.manager(project)))(slice.get() === null ? null : projectOf(slice.get()!)),
     repos: (): ReadonlyArray<{ name: string; folder: string }> => (slice.get() === null ? [] : reposOf(slice.get()!)),
     addRepository: owners.addRepository,
-    schedules: () => schedulesOf(slice.get() === null ? null : projectOf(slice.get()!)),
     /**
-     * The Project chip's choice: the message stays; the environment goes back to that project's first, its folders and schedules are read again,
+     * The Project chip's choice: the message stays; the environment goes back to that project's first, its folders are read again,
      * and the harness chosen stays where that environment offers it. An unchecked project is checked, so the server takes it and the list
      * shows the work.
      */
@@ -600,10 +577,10 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       if (form === null || projectOf(form) === project) return;
 
       const harness = form.choice.harness;
-      // The environment, folder and schedule last chosen in this project come back, as when a draft reopens in it.
+      // The environment and folder last chosen in this project come back, as when a draft reopens in it.
       const earlier = chosen !== null && chosen.readFor === project && where.places(project).some((one) => one.address === chosen!.environment) ? chosen : null;
 
-      choose({ project, environment: earlier?.environment ?? where.places(project)[0]?.address ?? owners.own(), folder: earlier?.folder ?? '', schedule: earlier?.schedule ?? '', listed: null, places: null, folderError: null, notice: null });
+      choose({ project, environment: earlier?.environment ?? where.places(project)[0]?.address ?? owners.own(), folder: earlier?.folder ?? '', listed: null, places: null, folderError: null, notice: null });
       // The read below follows the pick, so the change of checked projects it makes reads nothing itself (`projectsChanged`).
       readFor = project;
       if (!list.checked().includes(project)) {
@@ -622,7 +599,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
 
       if (form === null || shown()?.phase !== 'editing' || projectOf(form) === readFor) return;
 
-      choose({ project: projectOf(form), environment: where.places(projectOf(form))[0]?.address ?? owners.own(), folder: '', schedule: '', listed: null, places: null, folderError: null, notice: null });
+      choose({ project: projectOf(form), environment: where.places(projectOf(form))[0]?.address ?? owners.own(), folder: '', listed: null, places: null, folderError: null, notice: null });
       void read();
     },
     harnessOf,
@@ -655,8 +632,6 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     },
     /** The Model and harness chosen. */
     setChoice: (next: ModelPreference): void => choose({ choice: next, notice: null }),
-    /** Run as: a schedule's Run now, or '' for an interactive session. */
-    setSchedule: (schedule: string): void => choose({ schedule }),
     /** Cancel, on a draft sent with no answer: it goes from the conversation's place, which shows what it covered. */
     discard: (): void => {
       chosen = null;
@@ -705,7 +680,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
 
       // A draft kept under a phone's list by Back drops its Project pick, so several checked projects show the tiles again; its message stays.
       if (form !== null && !owners.seen() && form.project !== null && list.checked().length > 1) {
-        choose({ project: null, environment: where.places(null)[0]?.address ?? owners.own(), folder: '', schedule: '', listed: null, places: null, folderError: null, notice: null });
+        choose({ project: null, environment: where.places(null)[0]?.address ?? owners.own(), folder: '', listed: null, places: null, folderError: null, notice: null });
         void read();
       }
       cover.showNew();

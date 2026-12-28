@@ -9,7 +9,7 @@ import { buildSnapshot } from '../snapshot.js';
 import { inputs, T0 } from './snapshotFixtures.js';
 
 // What a snapshot says of a project several environments run (docs/multi-environment.md § Managing a project): the managing environment's
-// rows that another environment may start, and an environment that does not manage the project listing no pool or schedules.
+// rows that another environment may start, and an environment that does not manage the project listing no pool.
 
 const DESK = '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f';
 const LAPTOP = 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b';
@@ -72,7 +72,7 @@ describe('a snapshot of a project several environments run', () => {
     expect(snapshotOf(store, DESK).sourceStates).toEqual([expect.objectContaining({ name: 'github', enabled: true, lookup: true })]);
   });
 
-  it('lists no pool, schedules or starts elsewhere in an environment that does not manage the project', () => {
+  it('lists no pool or starts elsewhere in an environment that does not manage the project', () => {
     const store = migrated.open();
     const waiting = store.work.insertWorkItem({ ticketId: ticket(store, '7').id, playbook: 'dev:fix', status: 'unstarted', createdAt: T0 } as never);
 
@@ -81,8 +81,8 @@ describe('a snapshot of a project several environments run', () => {
     const desk = snapshotOf(store, DESK);
     const laptop = snapshotOf(store, LAPTOP);
 
-    expect([desk.pool.map((one) => one.ticket.sourceKey), desk.schedules.map((one) => one.name)]).toEqual([['12'], ['weekly']]);
-    expect([laptop.pool, laptop.schedules]).toEqual([[], []]);
+    expect(desk.pool.map((one) => one.ticket.sourceKey)).toEqual(['12']);
+    expect(laptop.pool).toEqual([]);
     expect(laptop.workItems.find((one) => one.id === waiting.id)?.startElsewhere).toBeUndefined();
     expect(laptop.workItems.find((one) => one.id === waiting.id)?.onlyHere).toBeUndefined();
   });

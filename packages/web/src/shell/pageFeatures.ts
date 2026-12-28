@@ -773,22 +773,15 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   };
   const sessionForm = newSession(store, {
     cover,
-    // Each environment's repositories, and each project's schedules from its managing environment, which only it runs.
     list: {
       checked: () => listed.checked(),
       projects: () => listed.projects(),
       show: (project) => showProjects(() => listed.toggle(project)),
       headerOf: (address) => listed.headerOf(address),
-      schedules: (project) => (listed.get().header?.schedules ?? []).filter((one) => (one.project ?? listed.checked()[0]) === project),
     },
     where: {
       places: newPlaces,
       post: (address) => environments.of(address)?.post ?? null,
-      manager: (project) => {
-        const client = clientOf(project) ?? own;
-
-        return { post: postOf(project), address: client.environment.own ? null : client.environment.address, name: environmentName(client.environment) };
-      },
       bound: boundAt,
     },
     own: () => own.environment.address,
@@ -836,7 +829,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const clientOf = (project: string): typeof own | null => ((address) => (address === null ? null : environments.of(address)))(listed.managingOf(project));
   // The holder restart acts on the environment whose header the list shows first: the first checked project's managing one.
   const headerClient = (): typeof own => clientOf(listed.checked()[0] ?? '') ?? own;
-  /** The commands of `project`'s managing environment, on its sources, schedules and auto-start; refused while it is not reached. */
+  /** The commands of `project`'s managing environment, on its sources and auto-start; refused while it is not reached. */
   const postOf = (project: string): typeof post => {
     const client = clientOf(project);
 

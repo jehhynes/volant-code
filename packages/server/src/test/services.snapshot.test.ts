@@ -85,16 +85,19 @@ describe('Services', () => {
     expect(services.snapshot().workItems).toMatchObject([{ status: 'running', playbook: 'dev:develop', triage: { playbook: 'dev:develop' } }]);
   });
 
-  it("runs a schedule now in its repository's folder, accepts its done report without a source read, and counts no earlier run as a return", async () => {
+  it("runs a schedule in its repository's folder, accepts its done report without a source read, and counts no earlier run as a return", async () => {
+    let now = T0;
     const cfg = config();
-    cfg.settings.schedules = { cleanup: { project: 'p', playbook: 'ops:cleanup', repo: 'acme/widgets', every: null, day: null, at: null } };
-    cfg.playbooks = new Map([...PLAYBOOKS, playbook('ops:cleanup', { description: 'Remove finished worktrees', reports: ['done'], template: '/cleanup-worktrees' })]);
-    const { store, holder, source, services, activity } = setup(cfg);
+    cfg.settings.schedules = { cleanup: { project: 'p', playbook: 'ops:cleanup', repo: 'acme/widgets', every: 'day', day: null, at: 0 } };
+    cfg.playbooks = new Map([...PLAYBOOKS, playbook('ops:cleanup', { description: 'Remove finished worktrees', autoStart: true, reports: ['done'], template: '/cleanup-worktrees' })]);
+    const { store, holder, source, services, activity } = setup(cfg, () => now);
 
-    expect(services.snapshot().schedules).toEqual([{ name: 'cleanup', playbook: 'ops:cleanup', project: 'p' }]);
+    // The first tick sees the schedule, which comes due once on each later day.
+    services.flow.send({ type: 'tick' });
 
     for (const run of [1, 2]) {
-      expect(services.flow.send({ type: 'run-schedule', name: 'cleanup' }).refused).toBeNull();
+      now += 24 * 60 * 60_000;
+      services.flow.send({ type: 'tick' });
       await activity.settled();
 
       const sessionId = `s${run}`;

@@ -239,13 +239,6 @@ export class FlowRunner {
     }
   }
 
-  /** Runs a schedule now: the run's work item, or why not. */
-  runSchedule(name: string): { workItemId: number } | { refused: string } {
-    const { refused, made } = this.send({ type: 'run-schedule', name });
-
-    return refused !== null ? { refused } : made === undefined ? { refused: 'The run was not made.' } : { workItemId: made.workItemId };
-  }
-
   /** Records an event the server refused before the flow saw it, such as a report it could not read. */
   refuse(event: FlowEvent, message: string): void {
     this.deps.store.transaction(() => recordRefusal(this.deps.store, event, this.deps.now(), redactCredentials(message)));

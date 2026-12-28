@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FOLDERS, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
+import { FOLDERS, NEW_SESSION, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
 import { PAGE_GONE, PageScopes } from '../../access/pageScopes.js';
 import { stored, world } from '../../conversation/test/conversationFixtures.js';
 import { folderPlaces } from '../folders.js';
@@ -37,7 +37,6 @@ describe('folderPlaces', () => {
 
 /** The New session form's routes, built from their declared inputs alone, with what each was asked to do; `extra` replaces deps. */
 function setup(extra: Partial<NewSessionDeps> = {}) {
-  const events: Array<Record<string, unknown>> = [];
   const created: Array<Record<string, unknown>> = [];
   const remembered: string[] = [];
   const asked: string[] = [];
@@ -68,11 +67,6 @@ function setup(extra: Partial<NewSessionDeps> = {}) {
       made(50 + created.length);
       return { workItemId: 50 + created.length };
     },
-    schedules: () => ['nightly', 'refused'],
-    runSchedule: (name) => {
-      events.push({ type: 'run-schedule', name });
-      return name === 'refused' ? { refused: 'nightly already has an open work item.' } : { workItemId: 70 + events.length };
-    },
     newItemSession: async () => ({ refused: 'No work item session here.' }),
     show: (key, workItemId) => shown.push([key, workItemId]),
     shown: () => null,
@@ -87,30 +81,10 @@ function setup(extra: Partial<NewSessionDeps> = {}) {
     return handler.answer({ pageKey: page, ...body }, { key: page, remote: false, ...context }).then((reply) => declared(handler.route, reply));
   };
 
-  return { answer, page, events, created, remembered, asked, shown, roots, store, changed: () => changed };
+  return { answer, page, created, remembered, asked, shown, roots, store, changed: () => changed };
 }
 
 describe("the New session form's routes", () => {
-  it("runs More Actions' Run a schedule now, in schedules the header offers only, and opens the run on the page", async () => {
-    const { answer, events, shown, page } = setup();
-
-    expect(await answer(SCHEDULE_RUN.path, { opId: 'a7', schedule: 'nightly' })).toEqual({ status: 200, body: { done: true, workItemId: 71 } });
-    expect(events.at(-1)).toEqual({ type: 'run-schedule', name: 'nightly' });
-    expect(shown).toEqual([[page, 71]]);
-    // A retry runs nothing more.
-    expect(await answer(SCHEDULE_RUN.path, { opId: 'a7', schedule: 'nightly' })).toEqual({ status: 200, body: { done: true, workItemId: 71 } });
-    // The same opId from another page key is that page's own.
-    expect(await answer(SCHEDULE_RUN.path, { opId: 'a7', schedule: 'nightly' }, { key: 'k2' })).toEqual({ status: 200, body: { done: true, workItemId: 72 } });
-    expect(await answer(SCHEDULE_RUN.path, { opId: 'a8', schedule: 'weekly' })).toEqual({ status: 400, body: { error: 'No schedule is named weekly.' } });
-    // The flow's refusal is passed on and not kept, so a retry runs again.
-    expect(await answer(SCHEDULE_RUN.path, { opId: 'a9', schedule: 'refused' })).toEqual({ status: 409, body: { error: 'nightly already has an open work item.' } });
-    expect(await answer(SCHEDULE_RUN.path, { opId: 'a9', schedule: 'refused' })).toEqual({ status: 409, body: { error: 'nightly already has an open work item.' } });
-    // A prompt is the New session form's, no longer page-adhoc's.
-    expect(await answer(SCHEDULE_RUN.path, { opId: 'a10', prompt: 'Look around', repoRoot: 'D:/w1', start: true, harness: 'codex' })).toEqual({ status: 400, body: { error: 'Expected {pageKey, opId, schedule}.', code: 'invalid-input' } });
-    expect(events).toHaveLength(4);
-    expect(shown).toEqual([[page, 71], ['k2', 72]]);
-  });
-
   it("makes the New session form's session in a folder the server checks, once per opId, and remembers the folder", async () => {
     const { answer, created, remembered, shown, page, changed } = setup();
     const folder = join(dir, 'work');

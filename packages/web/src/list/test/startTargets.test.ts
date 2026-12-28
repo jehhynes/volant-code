@@ -7,7 +7,7 @@ import { listRow, mainText, pageForm } from '../../test/pageFixtures.js';
 
 const ELSEWHERE = { source: 'board', kind: 'github', sourceKey: '7', url: 'https://github.com/acme/app/issues/7', shown: 'dev:build' };
 const github = (sources: SourceGroup['sources']): SourceGroup => ({ kind: 'github', enabled: true, title: 'GitHub', sources });
-const header = (managedBy: string | null, sources: SourceGroup[] = [github([{ name: 'board', enabled: true, lookup: true }])]): PageHeader => ({ notices: [], sources, repos: [], schedules: [], autoStart: true, harnesses: [], project: { key: 'acme', name: 'ACME', managedBy } });
+const header = (managedBy: string | null, sources: SourceGroup[] = [github([{ name: 'board', enabled: true, lookup: true }])]): PageHeader => ({ notices: [], sources, repos: [], autoStart: true, harnesses: [], project: { key: 'acme', name: 'ACME', managedBy } });
 const environment = (id: string, patch: Partial<ProjectEnvironment> = {}): ProjectEnvironment => ({ address: `https://${id}.example.ts.net`, id, name: id, connected: true, capabilities: ['notice', 'start-ticket'], header: header('desk'), managedBy: 'desk', ...patch });
 const row = (patch: Parameters<typeof listRow>[1] = {}) => listRow(1, { startElsewhere: ELSEWHERE, ...patch });
 const guided: PageAction = { id: 'start-with-guidance', label: 'Start with guidance…', icon: 'comment', group: 'work', form: pageForm('Start with guidance', 'Start', { fields: [{ kind: 'choice', key: 'choice', label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] }, mainText()] }) };

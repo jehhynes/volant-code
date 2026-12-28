@@ -5,8 +5,7 @@ import { applyChildStart, permissionStartRefusal, scheduleStarts, sessionNewPlac
 import type { StartSession, StartEvent } from '@volant/domain/transitions/sessionStart';
 import type { StartConfig } from '../transitions/startsStore.js';
 import { SETUP_AT_LIMIT } from '@volant/domain/transitions/limit';
-import { applyRunSchedule, applySchedules } from '../transitions/scheduleStore.js';
-import type { RunScheduleEvent } from '@volant/domain/transitions/schedule';
+import { applySchedules } from '../transitions/scheduleStore.js';
 import type { Harness, Session } from '@volant/domain/model';
 import { Refusal } from '@volant/domain/transitions/domain';
 import type { Applied, Made } from '@volant/domain/transitions/domain';
@@ -80,7 +79,6 @@ export type FlowEvent =
   | WorktreeFoundEvent
   | (NewSessionEvent & { attachPrompt?: (workItemId: number) => string })
   | ConversationTitleEvent
-  | RunScheduleEvent
   | WorkItemCommandEvent
   | ChildStartEvent
   | SessionMessagedEvent
@@ -129,7 +127,7 @@ export interface FlowResult {
   actions: FlowAction[];
   /** Why an operator action or report was refused, or null. */
   refused: string | null;
-  /** What the event made: the work item of a prompt, New session or Run now, or the session New session in this work item… started. */
+  /** What the event made: the work item of a prompt or New session, or the session New session in this work item… started. */
   made?: Made;
   /** What another environment's notice did. */
   notice?: NoticeAnswer;
@@ -241,20 +239,18 @@ class Flow {
   apply(event: FlowEvent): void {
     const { store, context, writes } = this;
     const now = context.now;
-    // The project the event acts in, where it names one: its source's, its schedule's or its pool ticket's.
+    // The project the event acts in, where it names one: its source's or its pool ticket's.
     const project = eventProject(store, context, event);
     const manages = managesProject(context, project);
 
-    // Schedules and the pool are the managing environment's alone (multi-environment.md § Managing a project).
-    if (!manages && (event.type === 'run-schedule' || event.type === 'pick' || event.type === 'retriage-pool')) {
+    // The pool is the managing environment's alone (multi-environment.md § Managing a project).
+    if (!manages && (event.type === 'pick' || event.type === 'retriage-pool')) {
       const name = context.settings.projects[project ?? '']?.name ?? project;
 
-      throw new Refusal(event.type === 'run-schedule' ? `Run schedules of ${name} in the environment that manages it; this one does not.` : `Work the pool of ${name} in the environment that manages it; this one does not.`);
+      throw new Refusal(`Work the pool of ${name} in the environment that manages it; this one does not.`);
     }
 
     switch (event.type) {
-      case 'run-schedule':
-        return this.applied(applyRunSchedule(store, { schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks }, event, now));
       case 'poll':
         return applyPoll(store, event, writes, sourceProject(context.settings, event.source), manages);
       case 'claim':
@@ -455,15 +451,13 @@ function promoteCredentials(store: Store, event: FlowEvent): void {
   }
 }
 
-/** The project `event` acts in: a poll's or claim's source's, a schedule run's schedule's, a pool ticket's, a start's own; null for another event. */
+/** The project `event` acts in: a poll's or claim's source's, a pool ticket's, a start's own; null for another event. */
 function eventProject(store: Pick<Store, 'work'>, context: Pick<FlowContext, 'settings'>, event: FlowEvent): string | null {
   switch (event.type) {
     case 'poll':
     case 'claim':
     case 'environment-claim':
       return sourceProject(context.settings, event.source);
-    case 'run-schedule':
-      return context.settings.schedules[event.name]?.project ?? null;
     case 'pick':
     case 'retriage-pool':
       return store.work.ticket(event.ticketId)?.project ?? null;

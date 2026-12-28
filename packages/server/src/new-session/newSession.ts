@@ -1,7 +1,7 @@
-// The routes that make new sessions or read folders for them: the New session form's folders, its new session or task, a schedule
-// run now, and New session in this work item….
+// The routes that make new sessions or read folders for them: the New session form's folders, its new session or task, and New
+// session in this work item….
 import { AttachmentError, firstMessageFiles } from './firstMessageFiles.js';
-import { FOLDERS, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
+import { FOLDERS, NEW_SESSION, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
 import type { NewSessionMade, SessionFile } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import { pageClosed } from '../access/pageScopes.js';
@@ -17,9 +17,6 @@ import type { ModelRef } from '@volant/shared/models';
 
 /** The effort and speed chosen with a model; each left out for the inherited one. */
 export type ModelLevels = { effort?: string; speed?: string; permissionMode?: string };
-
-/** How many answers Run a schedule now keeps by page key and `opId`, so a retried command runs once. */
-const KEPT = 100;
 
 export interface NewSessionDeps {
   /** The registered harnesses, in order; `switches`: its sessions run in one mode at a time, which the operator chooses. */
@@ -43,10 +40,6 @@ export interface NewSessionDeps {
    * runs with the work item in the transaction that makes it.
    */
   newStandalone(project: string, folder: string, harness: string, model: ModelRef | null, prompt: string | null, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels, attachPrompt?: (workItemId: number) => string, title?: string): { workItemId: number } | { refused: string };
-  /** The names of the schedules the list header offers. */
-  schedules(): string[];
-  /** Runs a schedule now: the run's work item, or why not. */
-  runSchedule(name: string): { workItemId: number } | { refused: string };
   /**
    * Starts a new session of the work item with `prompt`, the operator's first message, in `harness` or else its latest session's, with `model`
    * when not null, once the sessions of its ticket in a turn were stopped: the session, or why not. `made` runs with the session in the
@@ -61,12 +54,11 @@ export interface NewSessionDeps {
   workItemChanged(): void;
 }
 
-/** The work New session, New session in this work item… and Run now make through the flow: a standalone session, a work item's session and a schedule's run. */
-export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'runSchedule' | 'startItemSession'>): Pick<NewSessionDeps, 'newStandalone' | 'runSchedule' | 'newItemSession'> {
+/** The work New session and New session in this work item… make through the flow: a standalone session and a work item's session. */
+export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'startItemSession'>): Pick<NewSessionDeps, 'newStandalone' | 'newItemSession'> {
   return {
     newItemSession: (workItemId, prompt, harness, model, made, mode, levels) => flow.startItemSession(workItemId, prompt, harness, model, made, undefined, mode, levels),
     newStandalone: (project, folder, harness, model, prompt, made, mode, levels, attachPrompt, title) => flow.makeWorkItem({ type: 'new-session', project, repoRoot: folder, harness, model, ...(prompt === null ? {} : { prompt }), ...(mode === undefined ? {} : { mode }), ...levels, ...(attachPrompt === undefined ? {} : { attachPrompt }), ...(title === undefined ? {} : { title }) }, 'The session was not made.', made),
-    runSchedule: (name) => flow.runSchedule(name),
   };
 }
 
@@ -78,18 +70,7 @@ export function harnessChoiceError(labels: readonly string[]): string {
 /** Why a mode is refused for `harness`: one whose modes do not switch takes none. */
 export const NO_MODE_CHOICE = "This harness's sessions run in one mode, so no mode can be chosen.";
 
-/** Keeps `answer` by `key`, dropping the oldest past `KEPT`. */
-function keep<T>(answers: Map<string, T>, key: string, answer: T): void {
-  answers.set(key, answer);
-
-  for (const old of [...answers.keys()].slice(0, -KEPT)) {
-    answers.delete(old);
-  }
-}
-
 export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
-  // Each success by page key and `opId`; a refusal is not kept, so a retry after it runs again.
-  const ran = new Map<string, ReplyTo<typeof SCHEDULE_RUN>>();
   // New session in this work item… while it waits for the sessions it stopped, by sign-in and `opId`, so a page's retry waits for the same start.
   const starting = new Map<string, { input: string; reply: Promise<ReplyTo<typeof PAGE_SESSION>> }>();
 
@@ -265,30 +246,6 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
         },
       },
     ),
-    // Only a schedule the list header offers is run; the run opens on the page.
-    handleRoute(SCHEDULE_RUN, async ({ opId, schedule }, { key }) => {
-      const earlier = ran.get(`${key} ${opId}`);
-
-      if (earlier !== undefined) {
-        return earlier;
-      }
-
-      if (!deps.schedules().includes(schedule)) {
-        return { status: 400, body: { error: `No schedule is named ${schedule}.` } };
-      }
-
-      const result = deps.runSchedule(schedule);
-
-      if ('refused' in result) {
-        return { status: 409, body: { error: result.refused } };
-      }
-
-      const answer: ReplyTo<typeof SCHEDULE_RUN> = { status: 200, body: { done: true, workItemId: result.workItemId } };
-
-      deps.show(key, result.workItemId);
-      keep(ran, `${key} ${opId}`, answer);
-      return answer;
-    }),
   ];
 }
 

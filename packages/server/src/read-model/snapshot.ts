@@ -175,8 +175,6 @@ export interface Snapshot {
   playbooks: { name: string; description: string }[];
   /** The repositories in settings, which New session offers in this order. */
   repos: RepoEntry[];
-  /** The schedules Run now offers, in settings order. */
-  schedules: { name: string; playbook: string; project: string }[];
   /** Whether the project's work from triage or a schedule queues by itself (`autoStartOf`). */
   autoStart: boolean;
   /** Sources being polled. */
@@ -418,7 +416,6 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, harnesses: H
     pool: views.pool,
     playbooks: [...playbooks.values()].filter((playbook) => playbook.kind === 'task').map(({ name, description }) => ({ name, description })),
     repos: settings.repos.map(({ name, folder, project }) => ({ name, folder, ...(project === undefined ? {} : { project }) })),
-    schedules: Object.entries(settings.schedules).filter(([, schedule]) => manages(schedule.project)).map(([name, schedule]) => ({ name, playbook: schedule.playbook, project: schedule.project })),
     autoStart: autoStartOf(settings, shown, (key) => store.pageState.autoStart(key)),
     sources: [...sources],
     harnesses: inputs.harnesses,

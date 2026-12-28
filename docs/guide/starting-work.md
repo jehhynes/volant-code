@@ -43,6 +43,4 @@ The run starts by itself if the three switches above are on; otherwise it waits 
 - If the last run is still open, the next one is skipped.
 - In a month without the chosen day, it runs on the month's last day.
 
-To run it now, press **+** above the list, open **Run as**, choose **Run** with the schedule's name, and press **Run**, the arrow in the message box. It runs on the computer that manages the project.
-
 In settings.json, a schedule is an entry under `schedules`; see the [example](playbooks.md#playbooks-in-settingsjson).

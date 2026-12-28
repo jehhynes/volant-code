@@ -1,5 +1,4 @@
-import type { CommandFact } from './commandHistory.js';
-import type { NewTicket, NewWorkItem, Outcome, ScheduleState } from './domain.js';
+import type { NewTicket, NewWorkItem, ScheduleState } from './domain.js';
 import type { ServerFact } from './serverHistory.js';
 import type { Ticket, WorkItemStatus } from '../model.js';
 import type { TaskPlaybook, TriagePlaybook } from '../settings/playbook.js';
@@ -9,12 +8,9 @@ import { scheduleIdentity } from '../sources/builtInSources.js';
 import { AUTO_START_OFF } from './triage.js';
 
 /**
- * Schedules: one ticket per schedule, keyed by its name, and a work item for each run, from its time or Run now. Each transition
- * takes the records it declares and returns the changes the caller writes, and Run now a refusal.
+ * Schedules: one ticket per schedule, keyed by its name, and a work item for each run. Each transition takes the records it declares and
+ * returns the changes the caller writes.
  */
-
-/** Run now: a queued work item for the named schedule. */
-export type RunScheduleEvent = { type: 'run-schedule'; name: string };
 
 /** When the schedule runs, in words, such as `every week on fri at 12:00` or `by hand`; History shows its changes. */
 export function scheduleText(schedule: Pick<ScheduleSettings, 'every' | 'day' | 'at'>): string {
@@ -97,14 +93,14 @@ export interface RunChanges {
 }
 
 /**
- * A run: queued when the operator asked for it (`start` true), or when its playbook starts automatically and its project's auto-start
- * (`autoStartOf`, which `start` holds) is on, else unstarted, with the reason when only auto-start held it; failed without a task playbook.
+ * A run: queued when its playbook starts automatically and its project's auto-start (`autoStartOf`) is on, else
+ * unstarted, with the reason when only auto-start held it; failed without a task playbook.
  */
-function run(playbook: SchedulePlaybook, schedule: ScheduleSettings, start: true | { autoStart: boolean }, now: number): RunChanges {
+function run(playbook: SchedulePlaybook, schedule: ScheduleSettings, autoStart: boolean, now: number): RunChanges {
   const failed = playbook === null ? `Playbook ${schedule.playbook} is not loaded.` : playbook.kind !== 'task' ? `${schedule.playbook} is not a task playbook.` : null;
   const automatic = playbook?.kind === 'task' && playbook.autoStart;
-  const held = start !== true && automatic && !start.autoStart;
-  const status: WorkItemStatus = failed !== null ? 'failed' : start === true || (automatic && !held) ? 'queued' : 'unstarted';
+  const held = automatic && !autoStart;
+  const status: WorkItemStatus = failed !== null ? 'failed' : automatic && !held ? 'queued' : 'unstarted';
   const error = failed ?? (held ? AUTO_START_OFF : null);
 
   return {
@@ -128,27 +124,6 @@ function run(playbook: SchedulePlaybook, schedule: ScheduleSettings, start: true
       doneReason: null,
     },
   };
-}
-
-export interface RunNowRecords {
-  /** The schedule's settings, or null when settings.json has none by the event's name. */
-  schedule: ScheduleSettings | null;
-  /** The schedule's ticket has an open work item. */
-  open: boolean;
-  playbook: SchedulePlaybook;
-}
-
-/** Run now: a queued run, refused for a schedule settings.json does not name or one with an open work item. */
-export function runNow({ schedule, open, playbook }: RunNowRecords, event: RunScheduleEvent, now: number): Outcome<RunChanges, CommandFact> {
-  if (schedule === null) {
-    return { refused: `settings.json has no schedule named ${event.name}.` };
-  }
-
-  if (open) {
-    return { refused: `${event.name} already has an open work item.` };
-  }
-
-  return { changes: run(playbook, schedule, true, now), fact: { type: 'schedule-run' } };
 }
 
 /** The schedules whose state the store keeps but settings.json no longer names, which the server forgets and records as removed. */
@@ -188,7 +163,7 @@ export function checkSchedule({ ticket, state, open, playbook, autoStart }: Sche
   const changed = ticket !== null && state?.definition !== runs ? ({ type: 'schedule-changed', runs } as const) : null;
   const dueAt = latestDue(schedule, now);
   const checkedAt = state?.definition === runs ? state.checkedAt : null;
-  const due = dueAt === null || checkedAt === null || dueAt <= checkedAt ? null : { fact: { type: 'schedule-due', dueAt, skipped: open } as const, run: open ? null : run(playbook, schedule, { autoStart }, now) };
+  const due = dueAt === null || checkedAt === null || dueAt <= checkedAt ? null : { fact: { type: 'schedule-due', dueAt, skipped: open } as const, run: open ? null : run(playbook, schedule, autoStart, now) };
 
   return { changed, ticket: scheduleTicket(ticket, playbook, name, schedule, folder, now), state: { name, definition: runs, checkedAt: now }, due };
 }

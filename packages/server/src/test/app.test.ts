@@ -126,8 +126,6 @@ describe('parseReport and reportBody', () => {
     expect(parseAction({ type: 'comment', workItemId: '3', text: 'Hi' })).toBeNull();
     expect(parseAction({ type: 'icebox', ticketId: 1 })).toBeNull();
     expect(parseAction({ type: 'restore', ticketId: 1 })).toEqual({ type: 'restore', ticketId: 1 });
-    expect(parseAction({ type: 'run-schedule', name: 'cleanup', workItemId: 3 })).toEqual({ type: 'run-schedule', name: 'cleanup' });
-    expect(parseAction({ type: 'run-schedule', name: 3 })).toBeNull();
     expect(parseAction({ type: 'delete', workItemId: 3 })).toEqual({ type: 'delete', workItemId: 3 });
     // Ready for review is no longer ordered by hand.
     expect(parseAction({ type: 'move', workItemId: 2, after: null } as never)).toBeNull();

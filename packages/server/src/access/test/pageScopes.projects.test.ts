@@ -3,7 +3,7 @@ import { OTHER_PROJECT } from '@volant/shared/routes/selectionRoutes';
 import { PLUGIN_CALL } from '@volant/shared/routes/pluginRoutes';
 import { NO_PROJECT_HERE, PageScopes } from '../pageScopes.js';
 
-/** Work items 1 and 2 of tickets in acme and contoso, a session of each, a source and a schedule of each, as one environment runs both. */
+/** Work items 1 and 2 of tickets in acme and contoso, a session of each, and a source of each, as one environment runs both. */
 function scopesOf(keys: string[] = ['acme', 'contoso']) {
   const ticketProject: Record<number, string> = { 1: 'acme', 2: 'contoso', 3: 'home-lab' };
   let n = 0;
@@ -13,7 +13,6 @@ function scopesOf(keys: string[] = ['acme', 'contoso']) {
       ticket: (ticketId) => ticketProject[ticketId] ?? null,
       session: (sessionId) => ({ 's1': 1, 's2': 2 })[sessionId] ?? null,
       source: (name) => ({ 'acme-board': 'acme', 'contoso-desk': 'contoso' })[name] ?? null,
-      schedule: (name) => ({ nightly: 'contoso' })[name] ?? null,
     },
     store: {
       workItem: (id) => (id in ticketProject ? { id, ticketId: id, status: 'running', name: null } : null),
@@ -60,7 +59,7 @@ describe("a page's projects", () => {
     expect(scopes.bindProjects('gone', ['acme'])).toBe(false);
   });
 
-  it("refuses a route's work item, session, ticket, source, schedule or project key of a project the page does not show", () => {
+  it("refuses a route's work item, session, ticket, source or project key of a project the page does not show", () => {
     const { scopes, key } = scopesOf();
     const refused = { status: 403, body: { error: OTHER_PROJECT, code: 'out-of-scope' } };
 
@@ -69,7 +68,6 @@ describe("a page's projects", () => {
     expect(scopes.projectRefusal(key, { session: 'id' }, { id: 's2' })).toEqual(refused);
     expect(scopes.projectRefusal(key, { ticket: 'ticketId' }, { ticketId: 2 })).toEqual(refused);
     expect(scopes.projectRefusal(key, { source: 'name' }, { name: 'contoso-desk' })).toEqual(refused);
-    expect(scopes.projectRefusal(key, { schedule: 'schedule' }, { schedule: 'nightly' })).toEqual(refused);
     expect(scopes.projectRefusal(key, { key: 'project' }, { project: 'contoso' })).toEqual(refused);
     // One of two named fields is enough to refuse.
     expect(scopes.projectRefusal(key, { workItem: 'workItemId', ticket: 'ticketId' }, { ticketId: 2 })).toEqual(refused);

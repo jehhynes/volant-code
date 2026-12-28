@@ -9,7 +9,7 @@ import { otherEnvironment } from '../../connection/environment.js';
 import { OWN, ownOnly } from '../../test/pageKeys.js';
 import { GITHUB_ICON, listGroup, listRow, scope } from '../../test/pageFixtures.js';
 
-const header = (icon = GITHUB_ICON): PageHeader => ({ notices: [], sources: [{ kind: 'github', icon, enabled: true, title: 'GitHub', sources: [{ name: 'board', enabled: true }] }], repos: [], schedules: [], autoStart: true, harnesses: [] });
+const header = (icon = GITHUB_ICON): PageHeader => ({ notices: [], sources: [{ kind: 'github', icon, enabled: true, title: 'GitHub', sources: [{ name: 'board', enabled: true }] }], repos: [], autoStart: true, harnesses: [] });
 const vsCode = { label: 'Open in VS Code', icon: 'vscode' };
 const notes = { label: 'notes.md', icon: 'file', file: 'D:/w/notes.md' };
 
@@ -219,7 +219,6 @@ describe('the list slice', () => {
       const entries = (at: string): PageHeader => ({
         ...project('acme', 'env-a'),
         sources: [source(`acme-board-${at}`, 'acme'), source(`contoso-board-${at}`, 'contoso')],
-        schedules: [{ name: `acme-nightly-${at}`, playbook: 'dev:fix', project: 'acme' }, { name: `contoso-nightly-${at}`, playbook: 'dev:fix', project: 'contoso' }],
       });
 
       list.apply(OWN, { type: 'list', groups: [], header: entries('a'), projects: both });
@@ -230,7 +229,6 @@ describe('the list slice', () => {
       expect(list.get().header?.sources).toEqual([
         { ...source('acme-board-a', 'acme'), enabled: true, title: 'acme-board-a (ACME): on\ncontoso-board-b (CONTOSO): off', sources: [{ name: 'acme-board-a', enabled: true, project: 'acme' }, { name: 'contoso-board-b', enabled: false, project: 'contoso' }] },
       ]);
-      expect(list.get().header?.schedules.map((one) => one.name)).toEqual(['acme-nightly-a', 'contoso-nightly-b']);
       expect(list.autoStart()).toEqual({ projects: ['acme', 'contoso'], state: 'mixed' });
       expect(list.projectNotices()).toEqual([]);
 
@@ -293,20 +291,19 @@ describe('the list slice', () => {
       expect(list.get().header?.sources).toEqual([]);
     });
 
-    it("names the sources and schedules of an earlier build's header, which name no project, by that environment's one project", () => {
+    it("names the sources of an earlier build's header, which name no project, by that environment's one project", () => {
       const { environments } = two({ on: true });
       const list = listSlice(new Store(), environments, { scope: () => null });
       const github = (name: string, project?: string) => ({ kind: 'github', icon: GITHUB_ICON, enabled: true, title: 'GitHub', sources: [{ name, enabled: true, ...(project === undefined ? {} : { project }) }] });
 
       list.apply(OWN, { type: 'list', groups: [], header: { ...project('acme'), sources: [github('board', 'acme')] }, projects: [catalog[0]!] });
-      list.apply(LAPTOP, { type: 'list', groups: [], header: { ...project('home'), sources: [github('board')], schedules: [{ name: 'nightly', playbook: 'dev:sweep' }] } });
+      list.apply(LAPTOP, { type: 'list', groups: [], header: { ...project('home'), sources: [github('board')] } });
 
       expect(list.checked()).toEqual(['acme', 'home']);
       expect(list.get().header?.sources[0]?.sources).toEqual([
         { name: 'board', enabled: true, project: 'acme' },
         { name: 'board', enabled: true, project: 'home' },
       ]);
-      expect(list.get().header?.schedules).toEqual([{ name: 'nightly', playbook: 'dev:sweep', project: 'home' }]);
       expect(list.managingOf('home')).toBe(LAPTOP.address);
     });
 

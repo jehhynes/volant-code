@@ -137,7 +137,7 @@ describe("Settings › a project's General page", () => {
 
   it("joins a project another environment runs on a machine with none: its key and name, managed by the environment its definition names", async () => {
     // The laptop runs ACME, which names the desk as its manager, and the build box runs Home lab, which names none, so the build box manages it.
-    const header = (project: { key: string; name: string; managedBy: string | null; color?: string; abbreviation?: string }) => ({ notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [], project });
+    const header = (project: { key: string; name: string; managedBy: string | null; color?: string; abbreviation?: string }) => ({ notices: [], sources: [], repos: [], autoStart: true, harnesses: [], project });
     const reached = (address: string, id: string, own = false, connected = true) => ({ environment: { address, own }, link: { id: () => id, connected: () => connected } });
     const headers: Record<string, ReturnType<typeof header>> = {
       [OTHER.address]: header({ key: 'acme-storefront', name: 'ACME Storefront', managedBy: 'desk-id', color: 'pink', abbreviation: 'AS' }),
@@ -657,7 +657,7 @@ describe("Settings › a project's General page", () => {
 
   it('joins a project whose managing environment is paired at once, and pairs first in the Join row when it is not', async () => {
     const reached = (address: string, id: string, own = false) => ({ environment: { address, own }, link: { id: () => id, connected: () => true } });
-    const header = (key: string, name: string) => ({ notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [], project: { key, name, managedBy: null } });
+    const header = (key: string, name: string) => ({ notices: [], sources: [], repos: [], autoStart: true, harnesses: [], project: { key, name, managedBy: null } });
     const headers: Record<string, ReturnType<typeof header>> = { [OTHER.address]: header('acme-storefront', 'ACME Storefront'), 'https://desk.example.ts.net': header('harbor', 'Harbor') };
     const catalog = projectJoins({ all: () => [reached(HERE.address, HERE.id, true), reached(OTHER.address, OTHER.id), reached('https://desk.example.ts.net', 'desk-id')] }, (address) => headers[address] ?? null);
 

@@ -61,7 +61,7 @@ export const NOTHING: Shown = { key: null, connected: false, groups: [], header:
 /** Source kinds' logos as the server sends them in the header: a filled one with a key color for each theme, and an outline in one color. */
 export const GITHUB_ICON: SourceIcon = { viewBox: '0 0 24 24', path: 'M12 0a12 12 0 1 0 0 24Z', color: { dark: '#f0f6fc', light: '#1f2328' }, keyColor: { dark: '#f0f6fc', light: '#1f2328' } };
 /** A list header with GitHub's logo, so `listRow`'s rows draw it on line 1, where it links the ticket. */
-export const GITHUB_HEADER = { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: 'GitHub', sources: [] }], repos: [], schedules: [], autoStart: true, harnesses: [] };
+export const GITHUB_HEADER = { notices: [], sources: [{ kind: 'github', icon: GITHUB_ICON, enabled: true, title: 'GitHub', sources: [] }], repos: [], autoStart: true, harnesses: [] };
 export const ZOHO_ICON: SourceIcon = { viewBox: '11 2 28 35', path: 'M12 36 L15 18 L29.5 16Z', color: { dark: '#089949', light: '#07803c' }, outline: true, keyColor: { dark: '#089949', light: '#07803c' } };
 
 export const HARNESSES = [

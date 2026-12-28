@@ -1521,7 +1521,7 @@
           "tone": null,
           "facts": [
             "Created 12:02 PM",
-            "1 session, 4m"
+            "1 session, 2m"
           ],
           "prompt": null,
           "entries": [
@@ -1532,15 +1532,31 @@
               "icon": "play",
               "text": "You ran the schedule now",
               "lines": [
-                "Work item created: Queued, ops:cleanup",
-                "Task prompt written",
+                "Work item created: Queued, ops:cleanup"
+              ],
+              "detail": null,
+              "shortId": null,
+              "links": [],
+              "tone": "accent",
+              "refused": null,
+              "stateChange": false,
+              "stateId": null,
+              "stage": false
+            },
+            {
+              "key": "9:2",
+              "at": 1792771320000,
+              "category": "session",
+              "icon": "terminal",
+              "text": "Task prompt written",
+              "lines": [
                 "Task session starting in D:/git/app",
                 "Status: Queued → Running"
               ],
               "detail": null,
               "shortId": null,
               "links": [],
-              "tone": "accent",
+              "tone": null,
               "refused": null,
               "stateChange": false,
               "stateId": null,
@@ -1693,7 +1709,7 @@
             },
             {
               "key": "8:t",
-              "at": 1792771440000,
+              "at": 1792771320000,
               "category": "ticket",
               "icon": "issues",
               "text": "Runs every week on fri at 13:00",
@@ -1708,8 +1724,8 @@
               "stage": false
             },
             {
-              "key": "9:t",
-              "at": 1792771500000,
+              "key": "10:t",
+              "at": 1792771380000,
               "category": "ticket",
               "icon": "issues",
               "text": "The schedule was removed from settings.json",

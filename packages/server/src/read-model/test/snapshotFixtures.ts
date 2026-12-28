@@ -92,6 +92,19 @@ export function moveByEarlierServer(store: Store, at: number, sessionId: string,
   });
 }
 
+/** Stores what an earlier server's Run now stored: the schedule's queued run, on its ticket. */
+export function runByEarlierServer(store: Store, at: number, name: string, playbook: string): void {
+  const ticket = store.work.scheduleTicket(name)!;
+
+  store.transaction(() => {
+    store.beginEvent({ at, type: 'run-schedule', actor: 'operator', ticketId: ticket.id, workItemId: null, sessionId: null, triageId: null }, { logWithoutChanges: true });
+    store.work.updateTicket(ticket.id, { arrivedAt: at });
+    store.work.insertWorkItem({ ticketId: ticket.id, playbook, status: 'queued', taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: at, createdAt: at, statusAt: at, readyAt: null, runStartedAt: at, arrivedAt: null, doneAt: null, doneReason: null });
+    store.recordFact({ type: 'schedule-run' });
+    store.endEvent();
+  });
+}
+
 /** What an earlier server's task report did: queued a follow-up, added nothing for a repeat, or was refused. */
 type EarlierTask = { followUp: { prompt: string; title: string; repoRoot: string } } | { repeat: true } | { refused: string };
 

@@ -109,7 +109,6 @@ export function snapshot(items: WorkItemView[], patch: Partial<Snapshot> = {}): 
       { name: 'widgets', folder: 'D:/git/widgets' },
       { name: 'support', folder: 'D:/git/support' },
     ],
-    schedules: [{ name: 'self-review', playbook: 'ops:performance-review', project: 'p' }],
     autoStart: true,
     sources: ['github'],
     sourceStates: [{ name: 'github', project: 'p', kind: 'github', label: 'github', enabled: true }],

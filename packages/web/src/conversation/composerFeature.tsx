@@ -361,11 +361,7 @@ export function composerFeature(
    * Whether the box takes words, whether or not the page is connected now: the session shown takes messages, or the draft of another kind shown
    * takes dictation.
    */
-  const takesWords = (): boolean => viewOnly?.shown() !== true && (other() !== null ? other()!.dictates && boxOff() === null : session.session()?.conversation === 'full');
-  /** Why the draft of another kind shown takes no text now, its text kept (`DraftKindSpec.off`); null while it takes text. */
-  function boxOff(): string | null {
-    return other()?.off?.(kinds.get()!) ?? null;
-  }
+  const takesWords = (): boolean => viewOnly?.shown() !== true && (other() !== null ? other()!.dictates : session.session()?.conversation === 'full');
   /** Whether the box takes words now, which the mic shows for. */
   const talks = (): boolean => connection.connected() && takesWords();
   /** Whether the session shown takes a reply from the box now, which files, `@` and `/` and the hold-to-talk button are for. */
@@ -427,8 +423,8 @@ export function composerFeature(
         return;
       }
 
-      // Heard words join the end of the box, and the caret and selection stay where they were; with no box drawn, or one off, the end of its text.
-      const typed = element === null || boxOff() !== null ? joinWords(text(), words) : appendWords(element, words);
+      // Heard words join the end of the box, and the caret and selection stay where they were; with no box drawn, the end of its text.
+      const typed = element === null ? joinWords(text(), words) : appendWords(element, words);
 
       const waits = pressed !== null && pressed === boxNow();
 
@@ -535,10 +531,10 @@ export function composerFeature(
   /** Whether the draft shown takes files now, by its kind's say (`attaches`), and goes with them. */
   const takesDraftFiles = (): boolean => {
     const spec = other();
-    return spec !== null && spec.attaches?.(kinds.get()!) === true && spec.off?.(kinds.get()!) == null;
+    return spec !== null && spec.attaches?.(kinds.get()!) === true;
   };
   /** Whether the draft shown shows its files: while it takes them, and while it holds some it cannot send, so they can be removed. */
-  const showsDraftFiles = (): boolean => takesDraftFiles() || (other() !== null && other()!.off?.(kinds.get()!) == null && shownDraftFiles().length > 0);
+  const showsDraftFiles = (): boolean => takesDraftFiles() || (other() !== null && shownDraftFiles().length > 0);
   const canAttach = (): boolean => viewOnly?.shown() !== true && connection.connected() && (takesDraftFiles()
     ? !kinds.frozen()
     : shown() !== null && connection.key() !== null && session.scope() !== null && session.session()?.conversation === 'full' && other() === null);
@@ -638,15 +634,9 @@ export function composerFeature(
     const draft = kinds.get();
     const ahead = spec === null ? models.ahead() : null;
     const empty = joinWords(typed, live).trim() === '' && shownFiles().length === 0;
-    // A draft whose box takes no text now shows why in its place, its text kept, and dictation into it ends.
-    const off = boxOff();
     // A session that takes no message shows why in the placeholder, so the work item's draft, kept, does not cover it; a change waiting in the
     // model chip, such as a handoff, sends the draft, so it shows then.
     const shut = spec === null && ahead === null && (session.session()?.conversation ?? 'full') !== 'full';
-
-    if (off !== null && slice.get().dictation !== 'off') {
-      dictation.finish();
-    }
 
     // The mic went away under a hold whose dictation already ended, so no end of it comes to end the hold; a disabled one may get no release.
     if ((!micShown() || kinds.frozen()) && (slice.get().micHold !== null || micPressed !== null)) {
@@ -663,11 +653,11 @@ export function composerFeature(
           menu: list.shown(),
           files: spec === null ? previewed(shownFiles(), selectedKey(connection.key(), session.scope())) : showsDraftFiles() ? shownDraftFiles().map(({ chip }) => chip) : [],
           filesReadOnly: spec !== null && kinds.frozen(),
-          text: off === null && !shut ? typed : '',
+          text: shut ? '' : typed,
           live,
-          placeholder: off ?? placeholder(full),
+          placeholder: placeholder(full),
           sending: going === null ? null : spec === null && full && going.from === shown(),
-          disabled: !full || off !== null,
+          disabled: !full,
           readOnly: spec !== null && kinds.frozen(),
           attach: canAttach(),
           send: stops() || stopping() ? connection.connected() : canSend(),

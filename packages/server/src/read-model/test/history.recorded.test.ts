@@ -17,7 +17,7 @@ import { historyView } from '../history.js';
 import type { HistoryView } from '../history.js';
 import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
-import { askByEarlierServer, moveByEarlierServer, promptByEarlierBuild, queueByEarlierServer } from './snapshotFixtures.js';
+import { askByEarlierServer, moveByEarlierServer, promptByEarlierBuild, queueByEarlierServer, runByEarlierServer } from './snapshotFixtures.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -361,7 +361,7 @@ function adhocRun(): Run {
 // Local times, because schedules run at their time where the operator is.
 const WEEKLY = { project: 'p', playbook: 'ops:cleanup', repo: 'app', every: 'week' as const, day: 'fri' as const, at: 12 * 60 };
 
-/** A schedule's runs: due, skipped while one is open, run now, changed and removed. */
+/** A schedule's runs: due, skipped while one is open, run now by an earlier server, changed and removed. */
 function scheduleRun(): Run {
   const run = new Run({ ...SETTINGS, schedules: { cleanup: WEEKLY } });
 
@@ -373,8 +373,7 @@ function scheduleRun(): Run {
   run.now = new Date(2026, 9, 23, 12).getTime();
   run.send({ type: 'tick' });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'done' } });
-  run.send({ type: 'run-schedule', name: 'cleanup' });
-  run.send({ type: 'run-schedule', name: 'missing' });
+  runByEarlierServer(run.store, run.now, 'cleanup', 'ops:cleanup');
   run.settings = { ...SETTINGS, schedules: { cleanup: { ...WEEKLY, at: 13 * 60 } } };
   run.send({ type: 'tick' });
   run.settings = SETTINGS;
@@ -643,7 +642,7 @@ describe('History of recorded runs', () => {
     expect(facts(adhocRun(), 2)).toEqual(['new-session: session-opened', 'session-started: session-started']);
     expect(facts(adhocRun(), 3)).toEqual(['claim: claim-reported', 'claim: claim-reported']);
     // A schedule's first sighting, and the work the tick started, are worded from their changes.
-    expect(facts(scheduleRun(), 1)).toEqual(['schedule: schedule-checked', 'schedule: schedule-due', 'tick: ticked', 'session-started: session-started', 'schedule: schedule-due', 'report: report', 'run-schedule: schedule-run', 'schedule: schedule-changed', 'schedule: schedule-removed']);
+    expect(facts(scheduleRun(), 1)).toEqual(['schedule: schedule-checked', 'schedule: schedule-due', 'tick: ticked', 'session-started: session-started', 'schedule: schedule-due', 'report: report', 'run-schedule: schedule-run', 'schedule: schedule-changed', 'tick: ticked', 'schedule: schedule-removed']);
     // The server's observations with no fact of their own, such as a start that waits or a lost holder, are worded from their changes.
     expect(facts(observationRun(), 1).slice(4)).toEqual(['state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'state-observed: observed', 'roster: observed', 'roster: observed']);
     expect(facts(observationRun(), 2).slice(3)).toEqual(['session-start-pending: changed', 'session-started: session-started', 'roster: observed', 'roster: observed']);

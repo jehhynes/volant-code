@@ -81,8 +81,6 @@ export interface DraftKindSpec {
   readonly dropsOnLeave: boolean;
   /** Whether an empty box goes only from the button, not from Enter or a hold's release, as the list header's New session's. */
   readonly emptyByButton?: boolean;
-  /** Why the box takes no text now, shown in its place with the box off and its text kept, as for a schedule's run; null while it takes text. */
-  off?(draft: ShownDraft): string | null;
   /** The draft's files changed, by an attach or a remove, while it shows. */
   filesChanged?(): void;
   /** The box's text changed, as by typing or dictation, while the draft shows. */

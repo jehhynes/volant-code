@@ -233,12 +233,12 @@ describe("the list header's New session draft", () => {
     page.close();
   });
 
-  it('starts an interactive session with its message and the model chosen, with no Run as while the project has no schedule', async () => {
+  it('starts an interactive session with its message and the model chosen', async () => {
     const { page } = await open();
 
     await click('[data-action="list-new-session"]');
     await type('Write the migration note.');
-    expect([root.querySelector('#composer [data-action="new-run-as"]'), button()?.getAttribute('aria-label')]).toEqual([null, 'Start']);
+    expect(button()?.getAttribute('aria-label')).toBe('Start');
     await click('#composer [data-action="model-picker"]');
     await click('.mp-row[data-model="claude-opus-5-5"]');
     await enter();
@@ -314,35 +314,6 @@ describe("the list header's New session draft", () => {
     act(() => void vi.advanceTimersByTime(FOLDER_CHECK_MS));
     await flush();
     expect([root.querySelector('#list-dialog .dialog'), chips()[0], note(), button()?.disabled]).toEqual([null, 'tools', [], false]);
-    page.close();
-  });
-
-  it("runs a schedule from Run as at the managing environment, the box off and its message kept, and says when the schedule is gone", async () => {
-    const { page, source } = await open({ schedules: [{ name: 'nightly', playbook: 'dev:sweep' }] });
-
-    answers['/page-adhoc'] = { status: 200, body: { done: true, workItemId: 21 } };
-    await click('[data-action="list-new-session"]');
-    await type('Kept for later.');
-    await click('#composer [data-action="new-run-as"]');
-    await click('.start-choice-menu [data-value="nightly"]');
-    expect([chips(), model(), box().value, box().disabled, box().placeholder, button()?.getAttribute('aria-label')]).toEqual([['Run nightly now'], null, '', true, 'The schedule runs its own prompt.', 'Run']);
-    // Run's tooltip names where the schedule runs; no note says it.
-    expect([button()?.dataset['tip'], note()]).toEqual(['Run nightly in This computer (Enter)', []]);
-    await click('#composer [data-action="new-run-as"]');
-    await click('.start-choice-menu [data-value=""]');
-    expect(box().value).toBe('Kept for later.');
-    await click('#composer [data-action="new-run-as"]');
-    await click('.start-choice-menu [data-value="nightly"]');
-
-    // The schedule goes from settings.json: nothing runs, and the note says why.
-    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ schedules: [] }) });
-    await flush();
-    expect([button()?.disabled, note()[0]]).toEqual([true, 'The schedule nightly is no longer in settings.json. Choose another Run as.']);
-    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ schedules: [{ name: 'nightly', playbook: 'dev:sweep' }] }) });
-    await flush();
-    await click('#composer .send');
-    expect([sent('page-adhoc'), sent('page-new-session')]).toEqual([[{ pageKey: 'pk', opId: expect.any(String), schedule: 'nightly' }], []]);
-    expect(sent('select').at(-1)?.['workItemId']).toBe(21);
     page.close();
   });
 
@@ -477,7 +448,7 @@ describe("the list header's New session draft", () => {
 
   it("keys the model chip's read by project and environment, so a new project's read waits its own 300 ms", () => {
     const session = { projectOf: (form: NewSessionForm) => form.project, harnessOf: () => 'claude', addressOf: () => 'http://env-a', places: () => [{}], nameOf: () => 'This computer', setChoice: () => {} } as unknown as NewSessionApi;
-    const form = (project: string) => ({ project, environment: null, folder: '', folderError: null, choice: {}, schedule: '', places: null, listed: null, browser: null, notice: null, failed: null }) as NewSessionForm;
+    const form = (project: string) => ({ project, environment: null, folder: '', folderError: null, choice: {}, places: null, listed: null, browser: null, notice: null, failed: null }) as NewSessionForm;
     const key = (project: string) => newSessionModel(session, form(project), false)?.readingKey;
 
     expect(key('acme')).not.toBe(key('contoso'));
