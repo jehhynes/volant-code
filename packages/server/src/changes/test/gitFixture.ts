@@ -6,7 +6,8 @@ import { dirname, join, resolve } from 'node:path';
 /**
  * Shuts the operator's git out of the tests: every `GIT_*` variable goes, since a commit hook that runs the tests sets `GIT_DIR` and
  * `GIT_INDEX_FILE`, which would point the tests' git commands at the repository being committed to, and the global and system config are
- * replaced by an empty file, so autocrlf and other settings do not change what git prints.
+ * replaced by a file that only turns off automatic maintenance, so autocrlf and other settings do not change what git prints. That maintenance
+ * runs in the background after a commit and creates and removes a lock file in `.git/objects`, which makes a copy of the repository fail.
  */
 export function isolateGit(): void {
   const home = mkdtempSync(join(tmpdir(), 'vc-git-home-'));
@@ -18,7 +19,7 @@ export function isolateGit(): void {
     }
   }
 
-  writeFileSync(join(home, '.gitconfig'), '');
+  writeFileSync(join(home, '.gitconfig'), '[maintenance]\n\tauto = false\n');
   process.env['GIT_CONFIG_GLOBAL'] = join(home, '.gitconfig');
   process.env['GIT_CONFIG_NOSYSTEM'] = '1';
   // git's repository search stops at the test temp folder.

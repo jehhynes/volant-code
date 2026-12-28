@@ -132,6 +132,12 @@ export function useScratchMain(): void {
     git(root, 'init', '-q', '--bare', '-b', 'main', origin);
     git(root, 'clone', '-q', origin, author);
     git(author, 'remote', 'set-url', 'origin', '../origin.git');
+
+    // A commit or push starts maintenance in the background, whose lock file in the objects folder can make the copy below fail.
+    for (const repository of [origin, author]) {
+      git(repository, 'config', 'maintenance.auto', 'false');
+    }
+
     git(author, 'checkout', '-q', '-B', 'main');
     push({
       '.gitignore': 'node_modules\ndist\n',
