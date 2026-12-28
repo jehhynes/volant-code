@@ -410,7 +410,6 @@ export interface Messages {
   'settings.advanced.page.help': null;
   'settings.advanced.page.label': null;
   'settings.allSettings.label': null;
-  'settings.antigravity.mode.help': null;
   'settings.antigravity.mode.label': null;
   'settings.antigravity.model.label': null;
   'settings.antigravity.permissionMode.help': null;
@@ -451,7 +450,6 @@ export interface Messages {
   'settings.changedOnDisk.note': null;
   'settings.claude.codeMode.help': null;
   'settings.claude.codeMode.label': null;
-  'settings.claude.mode.help': null;
   'settings.claude.mode.label': null;
   'settings.claude.model.label': null;
   'settings.claude.permissionMode.label': null;
@@ -584,6 +582,7 @@ export interface Messages {
   'settings.harness.inUsualFolder.status': null;
   'settings.harness.install.label': null;
   'settings.harness.isOff.note': { name: string | number };
+  'settings.harness.mode.help': { harness: string | number };
   'settings.harness.modelList.label': null;
   'settings.harness.models.label': null;
   'settings.harness.neverChecked.status': null;

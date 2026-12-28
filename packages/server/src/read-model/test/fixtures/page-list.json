@@ -195,7 +195,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
+                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -421,7 +421,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -636,7 +636,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -867,7 +867,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1080,7 +1080,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
+                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1302,7 +1302,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
+                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1521,7 +1521,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1772,7 +1772,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1950,7 +1950,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
+                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. Volant Code will make a new work item only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],

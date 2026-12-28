@@ -31,12 +31,12 @@ Your sources, projects and search range stay on this device until you change the
 
 Open a row's menu, or the menu in the work item's header:
 
-- **Snooze…** hides a work item until a time you choose. It starts nothing and sends no alerts until then. **Unsnooze** brings it back early.
+- **Snooze…** snoozes the work item's ticket until a time you choose. Until then, its work is hidden, starts nothing and sends no alerts. **Unsnooze** brings it back early.
 - **Pin…** keeps it at the top of the list and on the icon strip. You can pin five.
 - **Customize…** gives it a name, an icon and a color of your own.
 - **Add comment…** adds a note for yourself.
 
-None of these changes the ticket it came from.
+None of these changes the original issue or ticket in its source.
 
 ## Get an alert when you are needed
 

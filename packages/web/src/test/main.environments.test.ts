@@ -329,8 +329,8 @@ describe('a page that reaches two environments', () => {
       await rendered();
 
       // A refusal shows its reason, and Start comes back.
-      answers[0]!({ status: 409, body: { error: '#7 is not assigned to you, so it cannot start.' } });
-      await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not start #7: #7 is not assigned to you, so it cannot start.'));
+      answers[0]!({ status: 409, body: { error: '#7 is not assigned to you, so work on it cannot start.' } });
+      await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not start work on #7: #7 is not assigned to you, so work on it cannot start.'));
       expect(root.querySelector('.row-main')?.textContent).toBe('Start');
 
       // No answer says where to look, and the draft stays read-only with no Start until Cancel drops it; nothing is sent again by itself.
@@ -557,7 +557,7 @@ describe('a page that reaches two environments', () => {
       await click('.notice-bell');
       const notice = root.querySelector('.notice-panel .notice[data-id="project:acme:left-out"]');
 
-      expect([notice?.querySelector('.notice-text')?.textContent, notice?.querySelector('[data-action="list-notice-action"]')?.textContent, root.querySelector('.hidden-work')]).toEqual([`ACME's managing environment is not set on This computer, so ACME's tickets can start only on the managing environment. Choose the managing environment on ACME's "General" page in Settings.`, 'Open project settings', null]);
+      expect([notice?.querySelector('.notice-text')?.textContent, notice?.querySelector('[data-action="list-notice-action"]')?.textContent, root.querySelector('.hidden-work')]).toEqual([`ACME's managing environment is not set on This computer, so work on ACME's tickets can start only on the managing environment. Choose the managing environment on ACME's "General" page in Settings.`, 'Open project settings', null]);
       await click('.notice-bell');
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');

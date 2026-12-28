@@ -99,7 +99,7 @@ describe('the held automatic start (multi-environment.md § Where a work item ru
     const held = off.poll(issue('1'))[0];
     off.store.link.setTicketWork(1, HERE, off.now);
     off.triaged(held, 'support:defect');
-    expect(off.store.work.workItem(1)!.error).toBe('Auto-start was off, so it waits for Start.');
+    expect(off.store.work.workItem(1)!.error).toBe('Auto-start was off, so the work item waits for "Start".');
   });
 });
 
@@ -156,13 +156,13 @@ describe('Start in another environment (multi-environment.md § Starting a ticke
   it('refuses before writing anything: another namespace, a claimed ticket, work here with a session, or in the managing environment', () => {
     const h = rig(HERE);
 
-    expect(start(h, { playbook: 'support:defect' }).refused).toMatch(/is not a task playbook this environment can start/);
-    expect(start(h, { playbook: 'dev:question', shown: null }).refused).toMatch(/is not a task playbook this environment can start/);
+    expect(start(h, { playbook: 'support:defect' }).refused).toMatch(/is not a task playbook this environment can use for the ticket/);
+    expect(start(h, { playbook: 'dev:question', shown: null }).refused).toMatch(/is not a task playbook this environment can use for the ticket/);
     // A playbook of that name in another project here is not the ticket's.
     const other = rig(HERE);
 
     other.playbooks.set('dev:develop', { ...other.playbooks.get('dev:develop')!, project: 'contoso' });
-    expect(start(other, { playbook: 'dev:develop' }).refused).toBe('dev:develop is not a task playbook this environment can start the ticket in.');
+    expect(start(other, { playbook: 'dev:develop' }).refused).toBe('dev:develop is not a task playbook this environment can use for the ticket.');
     expect(h.store.work.findTicket('github', '4')).toBeNull();
 
     const claimed = h.store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '4', ref: '#4', repo: '', sourceId: null, title: 'Issue 4', url: 'u4', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
@@ -171,8 +171,8 @@ describe('Start in another environment (multi-environment.md § Starting a ticke
 
     const busy = rig(HERE);
     start(busy, { playbook: 'dev:develop' });
-    expect(start(busy).refused).toBe('The ticket already has work in this environment.');
+    expect(start(busy).refused).toBe('The ticket already has an open work item in this environment.');
 
-    expect(start(rig(MANAGER)).refused).toBe('This environment manages Acme, so Start runs the ticket in it, not through Start in another environment.');
+    expect(start(rig(MANAGER)).refused).toBe('This environment manages Acme, so start the work item here, not through Start in another environment.');
   });
 });

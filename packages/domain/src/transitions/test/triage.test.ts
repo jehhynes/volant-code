@@ -226,7 +226,7 @@ describe('result', () => {
 
     expect(status({}, { stale: true })).toEqual({ status: 'unstarted', error: NOTHING_NEW });
     expect(triageSucceeded(result(), succeeded({ stale: true }), NOW)).toMatchObject({ fact: { ...TRIAGED, stale: true } });
-    expect(status({ repo: 'acme/tools' })).toEqual({ status: 'unstarted', error: 'acme/tools is outside the default repository acme/app, so it waits for Start.' });
+    expect(status({ repo: 'acme/tools' })).toEqual({ status: 'unstarted', error: 'acme/tools is outside the default repository acme/app, so the work item waits for "Start".' });
     expect(status({ repo: 'acme/tools', defaultRepository: '' })).toEqual({ status: 'queued' });
     expect(status({ playbook: REPLY }, { playbook: 'support:reply' })).toEqual({ status: 'unstarted', error: null });
   });
@@ -240,7 +240,7 @@ describe('result', () => {
     expect(status({})).toEqual({ status: 'unstarted', error: AUTO_START_OFF });
     // A reason that holds whatever the switch keeps its own wording, and a playbook that waits gives none.
     expect(status({}, { stale: true })).toEqual({ status: 'unstarted', error: NOTHING_NEW });
-    expect(status({ repo: 'acme/tools' })).toEqual({ status: 'unstarted', error: 'acme/tools is outside the default repository acme/app, so it waits for Start.' });
+    expect(status({ repo: 'acme/tools' })).toEqual({ status: 'unstarted', error: 'acme/tools is outside the default repository acme/app, so the work item waits for "Start".' });
     expect(status({ playbook: REPLY }, { playbook: 'support:reply' })).toEqual({ status: 'unstarted', error: null });
   });
 

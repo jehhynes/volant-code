@@ -197,7 +197,7 @@ describe('the built-in work item actions', () => {
   it('asks before Delete, naming the session it stops, and offers no Delete while a session starts', () => {
     const confirm = (entry: WorkItemView) => offered(entry, 'delete')?.form ?? null;
     const kept = 'Deletes the work item, its sessions and history; the ticket, worktree and session files stay.';
-    const returns = 'The work item returns only if the ticket is assigned to you again.';
+    const returns = 'Volant Code will make a new work item only if the ticket is assigned to you again.';
 
     expect(confirm(item(7, { sessions: [session()] }))).toEqual({ question: 'Delete gh 107?', subtitle: null, detail: `Its running session is stopped. ${kept} ${returns}`, action: 'Delete', danger: true, clear: null, fields: [] });
     expect(confirm(item(7, { sessions: [session({ state: 'idle', released: true })] }))?.detail).toBe(`${kept} ${returns}`);

@@ -8,9 +8,9 @@ Press **+** above the list, choose the folder, describe the task and press **Sta
 
 Volant Code does not keep a to-do list. To save work for later, make a ticket for it in your issue tracker.
 
-## Start a ticket
+## Start a work item
 
-A ticket waits in Not started, with the [playbook](playbooks.md) that triage chose for it.
+A work item waits in Not started, with the [playbook](playbooks.md) that triage chose for its ticket.
 
 - Press **Start** in the row to begin at once.
 - To read or edit the prompt first, or to use another playbook, agent or model this once, select the row, then press **Start** there. In a narrow window that opens on the ticket's website, select the **Agent** tab to see the prompt.

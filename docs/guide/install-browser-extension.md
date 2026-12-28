@@ -3,7 +3,7 @@
 The browser extension is optional. With it:
 
 - Cards on a GitHub project board show their work item in Volant Code, and open it.
-- A work item's issue, pull request and other links open as tabs inside it, with your browser's sign-in.
+- A ticket's issue, pull request and other links open as tabs inside its work item, with your browser's sign-in.
 - Volant Code can open in a window of its own, with an icon on your taskbar or dock.
 
 It needs Chrome or Edge 145 or later on a computer. Firefox and phones open links the usual way instead.
@@ -23,7 +23,7 @@ The extension does not update itself. After you update Volant Code, download it 
 
 In the list header, open **More actions** (⋯) and choose **Open in the extension**. Links open as tabs only in the page this opens, or in an [app window](#an-app-window-with-its-own-icon) made from it.
 
-- Each work item has a tab for its ticket and for every link attached to it. Select a link to open its tab.
+- Each work item has a tab for its ticket and for every link attached to the ticket. Select a link to open its tab.
 - A tab keeps its place and anything you typed while you look at another. Closing it, or choosing another work item, ends it.
 - Ctrl+click a link, or Cmd+click on a Mac, to open it outside Volant Code. Use this where a site's sign-in does not work inside a tab, then reopen the tab.
 

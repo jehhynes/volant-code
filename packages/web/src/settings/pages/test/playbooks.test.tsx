@@ -485,12 +485,12 @@ describe('Settings playbooks', () => {
     const cell = () => host.querySelector<HTMLInputElement>('tbody[data-playbook="dev:build"] input[aria-label$=": Auto-start"]')!;
 
     expect([cell().checked, cell().disabled]).toEqual([false, true]);
-    expect(host.querySelector('.settings-table thead tr:last-child th:nth-child(2)')?.getAttribute('data-tip')).toBe('Off while Settings › Sessions › Auto-start is off; turn that on to let work start by itself.');
+    expect(host.querySelector('.settings-table thead tr:last-child th:nth-child(2)')?.getAttribute('data-tip')).toBe('Off while Settings › Sessions › Auto-start is off; turn that on to let work items start by themselves.');
 
     entry('build').click();
     await settle();
     expect([control<HTMLInputElement>('autoStart').checked, control<HTMLInputElement>('autoStart').disabled]).toEqual([false, true]);
-    expect(host.querySelector('[data-path="autoStart"] .settings-help')?.textContent).toBe('Off while Settings › Sessions › Auto-start is off; turn that on to let work start by itself.');
+    expect(host.querySelector('[data-path="autoStart"] .settings-help')?.textContent).toBe('Off while Settings › Sessions › Auto-start is off; turn that on to let work items start by themselves.');
 
     // An unrelated edit saves the playbook with its own Auto-start as stored.
     control<HTMLInputElement>('requiresWorktree').click();

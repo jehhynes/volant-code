@@ -2,7 +2,7 @@
   "history.adhocKey.label": "Ad-hoc key",
   "history.adhocSession.label": "Session",
   "history.asked.event": "Asked: {{question}}",
-  "history.askedToMove.event": "Asked to move this work to {{target}}",
+  "history.askedToMove.event": "Asked to move the work item to {{target}}",
   "history.assigned.event": "Assigned to you",
   "history.assignedAgain.event": "Assigned to you again",
   "history.blockers.event_one": "Blocker: {{tickets}}",
@@ -83,7 +83,7 @@
   "history.modelRequested.label": "Requested model",
   "history.modelSwitched.event": "{{session}} switched to {{model}} from its next turn",
   "history.moveTarget.event": "{{ticket}} as {{playbook}}",
-  "history.movedWork.event": "Moved this work from {{from}} to {{target}}",
+  "history.movedWork.event": "Moved the work item from {{from}} to {{target}}",
   "history.name.label": "Name",
   "history.namedInTicket.label": "Named in the ticket",
   "history.namedSessionEnded.status": "Session {{session}} ended {{time}} · state from {{age}}",
@@ -286,8 +286,8 @@
   "history.youSnoozedUntil.event": "You snoozed the ticket until {{time}}",
   "history.youStarted.event": "You started the work item",
   "history.youStartedAs.event": "You started the work item as {{playbook}}",
-  "history.youStartedHere.event": "You started the ticket in this environment, after triage{{choice}}",
-  "history.youStartedHereAs.event": "You started the ticket in this environment as {{playbook}}{{choice}}",
+  "history.youStartedHere.event": "You started the work item in this environment, after triage{{choice}}",
+  "history.youStartedHereAs.event": "You started the work item in this environment as {{playbook}}{{choice}}",
   "history.youUnpinned.event": "You unpinned the work item",
   "history.youUnsnoozed.event": "You unsnoozed the ticket"
 }

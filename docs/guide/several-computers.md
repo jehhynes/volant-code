@@ -59,7 +59,7 @@ If another project on `laptop` already uses the name of a source, playbook, sche
 4. If the confirmation says that the page cannot reach a computer, make sure Volant Code is stopped on that computer. A computer that still runs Volant Code could keep managing the project.
 5. Select **Change**. Volant Code tries to update every computer that runs the project and that the page can reach. If an update fails, the confirmation names the computer.
 6. On the new managing computer, make sure the project's sources are turned on.
-7. On the new managing computer, check the **Not started** list for tickets that the old managing computer is already working on. Volant Code turns **Auto-start** off on the new managing computer, so that no ticket starts automatically while you check. After checking, turn the project's **Auto-start** on if you want work to start automatically.
+7. On the new managing computer, check the **Not started** list for work items whose tickets the old managing computer is already working on. Volant Code turns **Auto-start** off on the new managing computer, so that no work item starts automatically while you check. After checking, turn the project's **Auto-start** on if you want work to start automatically.
 
 If a computer was off during the change, that computer keeps the old setting. When the computer is back on, the bell shows a notice if the computers have different managing computers set. Open the project's **General** page and select **Set on every environment**, then **Change**.
 
@@ -73,7 +73,7 @@ Open **More actions** (⋯) above the list and choose **Your environments…**. 
 
 To choose yourself, use the **Environment** choice in the message box before you start. It is there for tickets and for new sessions. A ticket starts the same way on every computer: with the playbook that triage chose and any files you attach. The playbook fills in the prompt and the model, and you can change both. The computer needs a playbook with the same name. A computer that cannot take the ticket says why.
 
-Work stays on the computer it started on. Work that starts by itself runs on the manager. A ticket that comes back after being worked on another computer waits for you to press Start.
+Work stays on the computer it started on. Work that starts by itself runs on the manager. When a ticket comes back after being worked on another computer, its new work item waits for you to press Start.
 
 ## What stays separate
 

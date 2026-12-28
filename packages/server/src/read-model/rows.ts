@@ -81,7 +81,7 @@ export function deleteConfirm(item: WorkItemView, stops: boolean, keys: SourceKe
   const detail = [
     running === 0 ? null : running === 1 ? 'Its running session is stopped.' : `Its ${running} running sessions are stopped.`,
     'Deletes the work item, its sessions and history; the ticket, worktree and session files stay.',
-    builtIn === null ? 'The work item returns only if the ticket is assigned to you again.' : null,
+    builtIn === null ? 'Volant Code will make a new work item only if the ticket is assigned to you again.' : null,
   ];
 
   return { question: `Delete ${shownKey(item.ticket, keys)}?`, detail: detail.filter((text) => text !== null).join(' '), action: 'Delete' };

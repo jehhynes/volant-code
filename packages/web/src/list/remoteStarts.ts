@@ -57,7 +57,7 @@ export function remoteStarts(store: Store, deps: RemoteStartsDeps) {
       const asked = deps.send(start.destination, start.input);
 
       if (asked === null) {
-        const why = `${start.machine} is not connected, so ${start.ref} did not start.`;
+        const why = `${start.machine} is not connected, so work on ${start.ref} did not start.`;
 
         deps.toast.show(why, 'danger');
         return { refused: why };
@@ -76,7 +76,7 @@ export function remoteStarts(store: Store, deps: RemoteStartsDeps) {
         }
 
         if (refused(answer.failed.status)) {
-          const why = `${start.machine} did not start ${start.ref}: ${String(answer.failed.body['error'] ?? `status ${answer.failed.status}`)}`;
+          const why = `${start.machine} did not start work on ${start.ref}: ${String(answer.failed.body['error'] ?? `status ${answer.failed.status}`)}`;
 
           deps.toast.show(why, 'danger');
           return { refused: why };

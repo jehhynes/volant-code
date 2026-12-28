@@ -83,7 +83,7 @@ function setupWait(store: CommandStore, context: StartContext, item: WorkItem, h
   const why: Record<QueueWait['kind'], string> = {
     slot: 'All session slots are in use.',
     playbook: "All of its playbook's session slots are in use.",
-    session: 'A session of the ticket is in a turn.',
+    session: 'A session of this work item is in a turn.',
     snoozed: 'The ticket is snoozed.',
     blockers: 'The ticket has open blockers.',
     limit: 'That harness is at a usage limit.',

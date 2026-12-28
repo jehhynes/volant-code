@@ -264,7 +264,7 @@ class Flow {
       case 'poll-failed':
         return;
       case 'start-ticket': {
-        if (manages) throw new Refusal(`This environment manages ${context.settings.projects[event.project]?.name ?? event.project}, so Start runs the ticket in it, not through Start in another environment.`);
+        if (manages) throw new Refusal(`This environment manages ${context.settings.projects[event.project]?.name ?? event.project}, so start the work item here, not through Start in another environment.`);
         // A chosen harness that cannot run here refuses the start, as a local Start's does; an inherited one queues and waits.
         const refusal = event.choice?.harness === undefined ? null : context.harnessRefusal(event.choice.harness);
         if (refusal !== null) throw new Refusal(refusal);

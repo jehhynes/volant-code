@@ -16,7 +16,7 @@ import type { NewTicket, NewTriage, NewWorkItem, Outcome } from './domain.js';
  */
 export type StartTicketEvent = { type: 'start-ticket'; project: string; source: string; ticket: PolledTicket; playbook: string; triage: TicketTriage | null; shown: string | null; choice?: ModelPreference | null };
 
-export const ALREADY_HERE = 'The ticket already has work in this environment.';
+export const ALREADY_HERE = 'The ticket already has an open work item in this environment.';
 
 export interface StartTicketRecords {
   /** The stored ticket of the source and key, or null. */
@@ -48,7 +48,7 @@ export function startTicket(records: StartTicketRecords, event: StartTicketEvent
   // A choice replaces the playbook the managing environment's row showed, as Start with guidance… does there.
   // Here the playbook of that name must be of the ticket's project too, as it may be another's on this machine.
   if (records.playbooks.get(chosen)?.kind !== 'task' || !inProject(records.playbooks.get(chosen)!, event.project) || event.shown === null || playbookRefusal(event.shown, event.source, chosen, event.project, records.playbooks) !== null) {
-    return { refused: `${chosen} is not a task playbook this environment can start the ticket in.` };
+    return { refused: `${chosen} is not a task playbook this environment can use for the ticket.` };
   }
 
   const open = records.open;

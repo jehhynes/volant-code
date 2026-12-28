@@ -44,7 +44,7 @@ describe('remoteStarts', () => {
     const outcomes: unknown[] = [];
 
     for (const [opId, answered] of [
-      ['r-1', failed(409, '#7 is not assigned to you, so it cannot start.')],
+      ['r-1', failed(409, '#7 is not assigned to you, so work on it cannot start.')],
       ['r-2', failed(503)],
       ['r-3', failed(0, 'No answer.')],
       ['r-4', failed(500, 'Internal error.')],
@@ -62,12 +62,12 @@ describe('remoteStarts', () => {
       5,
       [],
       [
-        'laptop did not start #7: #7 is not assigned to you, so it cannot start.',
-        'laptop did not start #7: status 503',
+        'laptop did not start work on #7: #7 is not assigned to you, so work on it cannot start.',
+        'laptop did not start work on #7: status 503',
         'laptop did not answer; its list shows whether the work started.',
         'laptop did not answer; its list shows whether the work started.',
         'laptop did not answer; its list shows whether the work started.',
-        'laptop is not connected, so #7 did not start.',
+        'laptop is not connected, so work on #7 did not start.',
       ],
     ]);
   });

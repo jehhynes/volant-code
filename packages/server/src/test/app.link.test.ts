@@ -241,7 +241,7 @@ describe('two environments', () => {
 
     const held = await until(() => desk.store.work.workItemsForTicket(ticketId).find((one) => one.status === 'unstarted') ?? null);
 
-    expect(held).toMatchObject({ playbook: 'dev:develop', error: expect.stringMatching(/^Would have started automatically; the ticket was last worked in laptop/) });
+    expect(held).toMatchObject({ playbook: 'dev:develop', error: expect.stringMatching(/^The ticket was last worked on in laptop/) });
   });
 
   it("relays a pairing code from the desk for a device of the laptop's page, which the page redeems for an ordinary sign-in that keeps where it came from", async () => {

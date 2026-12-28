@@ -17,14 +17,14 @@ import { english } from '@volant/shared/language/texts';
 export const NO_TASK_PLAYBOOKS = 'No task playbooks to choose from.';
 export const NOTHING_NEW = 'Nothing new since the earlier work item';
 /** Why work that would have queued by itself waits in Not started: its project's auto-start (`autoStartOf`) was off. */
-export const AUTO_START_OFF = 'Auto-start was off, so it waits for Start.';
+export const AUTO_START_OFF = 'Auto-start was off, so the work item waits for "Start".';
 
 /** Why triage's automatic start waits in an environment that does not manage the project, which starts nothing by itself. */
-export const NOT_MANAGED = 'This environment does not manage the project, so it starts nothing by itself; it waits for Start.';
+export const NOT_MANAGED = 'This environment does not manage the project, so the work item waits for "Start".';
 
 /** Why the managing environment holds an automatic start: the ticket was last worked in another environment (multi-environment.md § Where a work item runs). */
 export function heldElsewhere(environment: string): string {
-  return `Would have started automatically; the ticket was last worked in ${environment}, so it waits for Start.`;
+  return `The ticket was last worked on in ${environment}, so the work item waits for "Start".`;
 }
 
 export type TriageSucceededEvent = {
@@ -292,7 +292,7 @@ export function triageSucceeded(records: ResultRecords, event: TriageSucceededEv
   }
 
   const attempt = records.attempt!;
-  const outside = records.repo === '' || records.defaultRepository === '' || records.repo === records.defaultRepository ? null : `${records.repo} is outside the default repository ${records.defaultRepository}, so it waits for Start.`;
+  const outside = records.repo === '' || records.defaultRepository === '' || records.repo === records.defaultRepository ? null : `${records.repo} is outside the default repository ${records.defaultRepository}, so the work item waits for "Start".`;
   // The row says why the work item waits; Start clears it.
   const status = (): TriagedStatus => {
     if (!playbook.autoStart || event.stale || outside !== null) {

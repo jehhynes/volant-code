@@ -168,7 +168,7 @@ export class SourcesService {
     const source = this.sources.get(name);
 
     if (source?.lookup === undefined) {
-      return { error: source === undefined ? `The ${name} source is off or not configured here.` : `The ${name} source cannot look up one ticket, so its tickets start only in the managing environment.`, retry: false };
+      return { error: source === undefined ? `The ${name} source is off or not configured here.` : `The ${name} source cannot look up one ticket, so work on its tickets starts only in the managing environment.`, retry: false };
     }
 
     return this.operation(name, async () => {

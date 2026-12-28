@@ -28,7 +28,7 @@
       "key": "waitForBlockers",
       "label": "Wait for blockers",
       "type": "boolean",
-      "help": "An issue's work starts only once the issues blocking it close. When off, stacked work can start from a blocker's branch.",
+      "help": "Work on an issue starts only once the issues blocking it close. When off, stacked work can start from a blocker's branch.",
       "default": false
     },
     {

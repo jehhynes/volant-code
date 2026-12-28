@@ -29,7 +29,7 @@ When an agent makes something for you to look at, such as a plan, a report or a 
 
 ## History
 
-History shows everything that happened to the work item: when it started, what the agents reported, and what you approved. Open it from **More**, or from the row's menu in the list.
+History shows everything that happened to the ticket and its work items: when each work item started, what the agents reported, and what you approved. Open it from **More**, or from the row's menu in the list.
 
 ## Plugin tabs
 

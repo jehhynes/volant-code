@@ -61,7 +61,7 @@
           "terminal",
           "structured"
         ],
-        "help": "New Claude sessions run in this mode, and each keeps the mode it started in."
+        "help": "The mode new sessions start in, unless you choose another. \"terminal\" runs Claude Code in its own terminal, which you can use in the \"Console\" tab. \"structured\" runs Claude Code without a terminal, so the session has no \"Console\" tab. A change here does not affect existing sessions."
       },
       {
         "key": "enabled",

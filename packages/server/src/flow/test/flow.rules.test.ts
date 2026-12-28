@@ -308,7 +308,7 @@ describe('ad-hoc', () => {
     const [triage] = h.poll(issue('1'));
     h.triaged(triage, 'support:defect');
 
-    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'sources.github.repository is not set. Choose the repository its tickets run in, then retry.' });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'sources.github.repository is not set. Choose the repository for the source\'s tickets, then retry.' });
   });
 
   it("starts a ticket from a source whose tickets name no repository in its repository's folder, as a checkout the start checks", () => {
@@ -377,7 +377,7 @@ describe("a ticket's repository and folder", () => {
     const [triage] = h.poll({ ...issue('acme/widgets-dashboard#63'), ref: 'acme/widgets-dashboard#63', number: '63', repo: 'acme/widgets-dashboard', url: 'https://github.com/acme/widgets-dashboard/issues/63' });
 
     expect(h.triaged(triage, 'dev:repo')).toEqual([]);
-    expect(h.item(1)).toMatchObject({ status: 'unstarted', error: 'acme/widgets-dashboard is outside the default repository acme/widgets, so it waits for Start.' });
+    expect(h.item(1)).toMatchObject({ status: 'unstarted', error: 'acme/widgets-dashboard is outside the default repository acme/widgets, so the work item waits for "Start".' });
     expect(h.act({ type: 'start', workItemId: 1 })).toEqual([
       expect.objectContaining({ type: 'start-session', cwd: 'D:/git/widgets-dashboard', prompt: expect.stringContaining('acme/widgets-dashboard 63 acme/widgets-dashboard#63 acme/widgets-dashboard#63') }),
     ]);

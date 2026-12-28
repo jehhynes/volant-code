@@ -630,7 +630,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const playbook = playbookOf(item, row);
     const model = sentModel(item, row);
 
-    if (place === null || place.managing || ticket === undefined || playbook === null || starts === null) return { refused: 'This ticket can no longer start there.' };
+    if (place === null || place.managing || ticket === undefined || playbook === null || starts === null) return { refused: 'Work on this ticket can no longer start there.' };
 
     return starts.start({
       destination: place.id,

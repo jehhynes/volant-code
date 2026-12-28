@@ -41,8 +41,8 @@ describe('ticketRoot', () => {
     expect(ticketRoot(value, { source: 'zoho', repo: '', repoRoot: '' })).toEqual({ root: 'D:/git/support', repo: 'support' });
 
     value.sources['zoho'] = { ...value.sources['zoho']!, repository: '' };
-    expect(ticketRoot(value, { source: 'zoho', repo: '', repoRoot: '' })).toEqual({ error: 'sources.zoho.repository is not set. Choose the repository its tickets run in, then retry.' });
-    expect(ticketRoot(value, { source: 'gone', repo: '', repoRoot: '' })).toEqual({ error: 'sources.gone.repository is not set. Choose the repository its tickets run in, then retry.' });
+    expect(ticketRoot(value, { source: 'zoho', repo: '', repoRoot: '' })).toEqual({ error: 'sources.zoho.repository is not set. Choose the repository for the source\'s tickets, then retry.' });
+    expect(ticketRoot(value, { source: 'gone', repo: '', repoRoot: '' })).toEqual({ error: 'sources.gone.repository is not set. Choose the repository for the source\'s tickets, then retry.' });
   });
 
   it('reads the default repository from the identity its kind describes, and none without one', () => {

@@ -62,12 +62,12 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
       const project = settings.projects[input.project];
 
       if (project === undefined) {
-        return refused(`This machine does not run ${input.project}, so it cannot start the ticket. Add ${input.project} with New project… in its Settings.`);
+        return refused(`This machine does not run ${input.project}, so it cannot start work on the ticket. Add ${input.project} with New project… in its Settings.`);
       }
 
       // `managedBy` is required once a second environment runs the project, so every environment names the same manager.
       if (manages(settings.projects, input.project, deps.environment())) {
-        return refused(project.managedBy === null ? `${project.name}'s General page in Settings here leaves out its managing environment; name it before starting its tickets here.` : `This environment manages ${project.name}, so Start runs the ticket here.`);
+        return refused(project.managedBy === null ? `${project.name}'s General page in Settings here leaves out its managing environment; name it before starting work on its tickets here.` : `This environment manages ${project.name}, so start the work item here.`);
       }
 
       if (settings.sources[input.source]?.kind !== input.kind) {
@@ -75,7 +75,7 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
       }
 
       if (settings.sources[input.source]!.project !== input.project) {
-        return refused(`This machine's source ${input.source} is in ${settings.sources[input.source]!.project}, not ${input.project}, so it cannot start the ticket.`);
+        return refused(`This machine's source ${input.source} is in ${settings.sources[input.source]!.project}, not ${input.project}, so it cannot start work on the ticket.`);
       }
 
       const looked = await deps.withLookup(input.source, input.url, (lookup): RouteReply<TicketStarted> => {
@@ -84,8 +84,8 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
         const { ticket } = lookup;
 
         if (ticket.sourceKey !== input.sourceKey) return refused(`The lookup answered for ${ticket.ref}, not ${input.sourceKey}.`);
-        if (!ticket.assigned) return refused(`${ticket.ref} is not assigned to you, so it cannot start.`);
-        if (lookup.assignmentKey === null) return refused(`The ${input.source} source gives ${ticket.ref} no assignment key, so it can start only in its managing environment.`);
+        if (!ticket.assigned) return refused(`${ticket.ref} is not assigned to you, so work on it cannot start.`);
+        if (lookup.assignmentKey === null) return refused(`The ${input.source} source gives ${ticket.ref} no assignment key, so work on it can start only in its managing environment.`);
 
         const owner = deps.ticketByUrl(ticket.url);
 
@@ -111,7 +111,7 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
         }
 
         if (result.refused !== null) attachments.discard();
-        return result.refused !== null ? refused(result.refused) : made === null ? refused('The ticket was not started.') : { status: 200, body: { workItemId: made } };
+        return result.refused !== null ? refused(result.refused) : made === null ? refused('Work on the ticket was not started.') : { status: 200, body: { workItemId: made } };
       }, (): RouteReply<TicketStarted> | null => repeated<TicketStarted>(deps.operations, operation));
 
       if ('error' in looked) {

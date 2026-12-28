@@ -181,7 +181,7 @@ describe("Settings › a project's General page", () => {
     // Join copies the tile's color and abbreviation with the name.
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', color: 'pink', abbreviation: 'AS', managedBy: { id: 'desk-id', address: 'https://desk.example.ts.net' } } });
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('General');
-    expect([value('settings-project-manager'), help('settings-project-manager')]).toEqual(['desk', "Environment desk-id at https://desk.example.ts.net. The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work automatically. Every other environment runs only the work you start on that environment."]);
+    expect([value('settings-project-manager'), help('settings-project-manager')]).toEqual(['desk', "Environment desk-id at https://desk.example.ts.net. The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work items automatically. Every other environment runs only the work items you start on that environment."]);
     // The warning asks for the sources while the project has none here.
     // The laptop gave the settings, since the desk, its manager, does not list the project.
     expect(texts('.settings-note')).toEqual(['Nothing was copied from laptop.', "desk will be the project's managing environment.", 'Nothing will be saved until you select "Save".', t('settings.project.noSources.note')]);
@@ -295,7 +295,7 @@ describe("Settings › a project's General page", () => {
 
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('General');
     expect([value('settings-project-key'), value('settings-project-manager')]).toEqual(['acme-storefront', 'laptop']);
-    expect(help('settings-project-manager')).toBe(`Environment ${OTHER.id} at ${OTHER.address}. The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work automatically. Every other environment runs only the work you start on that environment.`);
+    expect(help('settings-project-manager')).toBe(`Environment ${OTHER.id} at ${OTHER.address}. The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work items automatically. Every other environment runs only the work items you start on that environment.`);
     // With no source here, the one warning asks for them; that the folder was copied is in This environment's Environment ID help.
     expect(texts('.settings-note')).toEqual([t('settings.project.noSources.note')]);
     // The key is a row of its own, not a field.
@@ -560,7 +560,7 @@ describe("Settings › a project's General page", () => {
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront' } } });
     await projectPage('acme-storefront');
 
-    expect([value('settings-project-manager'), help('settings-project-manager'), texts('.settings-note')]).toEqual(['This environment (not named)', "No managing environment is named, so this environment manages the project. The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work automatically. Every other environment runs only the work you start on that environment.", []]);
+    expect([value('settings-project-manager'), help('settings-project-manager'), texts('.settings-note')]).toEqual(['This environment (not named)', "No managing environment is named, so this environment manages the project. The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work items automatically. Every other environment runs only the work items you start on that environment.", []]);
     press('Use this environment');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id, address: HERE.address } } });
@@ -782,7 +782,7 @@ describe("Settings › a project's General page", () => {
 
     const confirm = () => document.querySelector<HTMLButtonElement>('[data-action="remove-project-confirm"]');
 
-    expect(document.querySelector('[role="alertdialog"]')?.textContent).toBe('Remove project Contoso?The project will be removed from settings.json on this environment. Its done work will stay stored.CancelRemove');
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toBe('Remove project Contoso?The project will be removed from settings.json on this environment. Its done work items will stay stored.CancelRemove');
     links['settings-project-remove'] = { status: 409, body: { errors: ['A work item of this project is not done. Mark it done or delete it first.'] } };
     confirm()!.click();
     await vi.advanceTimersByTimeAsync(0);

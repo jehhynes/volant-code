@@ -111,7 +111,7 @@ The pool lists tickets that nobody has claimed. Triage has already chosen a play
 
 Each kind of source has an icon above the list, gray while it is off. Press it to turn the source on or off, or to choose among several of that kind. In a narrow window it is under **More actions** (⋯). A new source starts off.
 
-When a project runs on [several computers](several-computers.md), the icon turns checking for new tickets on and off on the managing computer. The other computers need no switch: they use a source only for tickets you start there.
+When a project runs on [several computers](several-computers.md), the icon turns checking for new tickets on and off on the managing computer. The other computers need no switch: they use a source only for tickets you start work on there.
 
 To check for tickets now, open **More actions** (⋯) above the list and choose **Check sources now**.
 

@@ -35,7 +35,7 @@ export function agySettings(platform: string | undefined = hostPlatform()): Harn
     fields: [
       { key: 'model', label: english.t('settings.antigravity.model.label'), type: 'model', default: '', companions: MODEL_COMPANIONS },
       ...modelFields(),
-      { key: 'mode', label: english.t('settings.antigravity.mode.label'), type: 'select', default: 'structured', options: SESSION_MODES, help: english.t('settings.antigravity.mode.help') },
+      { key: 'mode', label: english.t('settings.antigravity.mode.label'), type: 'select', default: 'structured', options: SESSION_MODES, help: english.t('settings.harness.mode.help', { harness: 'Antigravity' }) },
       {
         key: 'permissionMode',
         label: english.t('settings.antigravity.permissionMode.label'),

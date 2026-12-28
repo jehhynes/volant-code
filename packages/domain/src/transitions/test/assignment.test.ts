@@ -296,9 +296,9 @@ describe('History', () => {
   });
 
   it('words a start from another environment with the playbook and model the operator chose', () => {
-    expect(assignmentLine({ type: 'started-here', playbook: null, guidance: null }, 4, key)).toMatchObject({ text: 'You started the ticket in this environment, after triage' });
+    expect(assignmentLine({ type: 'started-here', playbook: null, guidance: null }, 4, key)).toMatchObject({ text: 'You started the work item in this environment, after triage' });
     expect(assignmentLine({ type: 'started-here', playbook: 'dev:fix', guidance: 'Mind the cache.', choice: { harness: 'codex', effort: 'high' } }, 4, key)).toMatchObject({
-      text: 'You started the ticket in this environment as dev:fix, in codex with high, with guidance',
+      text: 'You started the work item in this environment as dev:fix, in codex with high, with guidance',
       detail: 'Mind the cache.',
     });
   });
@@ -314,7 +314,7 @@ describe('History', () => {
   it("words a ticket report by the keys the server names tickets with: a move from its ad-hoc ticket, or a request that moved nothing", () => {
     const report = { type: 'ticket-reported', source: 'github', sourceKey: '77', playbook: 'dev:fix' } as const;
 
-    expect(assignmentLine({ ...report, from: { sourceKey: '3', repoRoot: 'D:/git/app' } }, 4, key)).toEqual({ category: 'report', icon: 'issues', text: 'Moved this work from adhoc/3 in D:/git/app to github/77 as dev:fix', says: ['*'] });
-    expect(assignmentLine({ ...report, playbook: null, from: null }, 4, key)).toMatchObject({ text: 'Asked to move this work to github/77' });
+    expect(assignmentLine({ ...report, from: { sourceKey: '3', repoRoot: 'D:/git/app' } }, 4, key)).toEqual({ category: 'report', icon: 'issues', text: 'Moved the work item from adhoc/3 in D:/git/app to github/77 as dev:fix', says: ['*'] });
+    expect(assignmentLine({ ...report, playbook: null, from: null }, 4, key)).toMatchObject({ text: 'Asked to move the work item to github/77' });
   });
 });

@@ -74,7 +74,7 @@ export function ticketRoot(settings: Pick<Settings, 'sources' | 'repos'>, ticket
   const name = listedName(settings, ticket);
 
   if (name === '') {
-    return { error: `sources.${ticket.source}.repository is not set. Choose the repository its tickets run in, then retry.` };
+    return { error: `sources.${ticket.source}.repository is not set. Choose the repository for the source's tickets, then retry.` };
   }
 
   const entry = settings.repos.find((one) => one.name === name);

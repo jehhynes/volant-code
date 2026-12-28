@@ -33,8 +33,8 @@ You do not have to explain how to report: Volant Code tells each session.
 
 | Field | settings.json key | What it does |
 |---|---|---|
-| Auto-start | `autoStart` | The work starts by itself. Off, it waits for you to press Start. A ticket that was worked before starts by itself only if something new happened on it. |
-| Needs a worktree | `requiresWorktree` | The work runs in a git worktree of its own, away from your files. Off, it runs in the repository's folder. |
+| Auto-start | `autoStart` | The work starts by itself. Off, it waits for you to press Start. When the ticket was worked before, the work starts by itself only if something new happened on the ticket. |
+| Needs a worktree | `requiresWorktree` | The work item runs in the ticket's git worktree, away from your files. Off, it runs in the folder of the ticket's repository. |
 | Session concurrency | `concurrency` | The most sessions of this playbook at once. |
 | Permission mode | `permissionMode` | How often the agent asks you: `acceptEdits`, `auto` or `bypassPermissions`. See [Questions and permissions](questions-and-permissions.md#decide-how-often-an-agent-asks). |
 | Model and harness | `harness`, `model`, `effort`, `speed` | The agent and model to use. What you leave out comes from Settings › Models and harnesses. |
@@ -47,7 +47,7 @@ Under **Reports**, choose what the agent may tell Volant Code. In settings.json,
 |---|---|
 | Review (`review`) | The work item waits for your review. The agent can propose a next step, which **Approve** runs. |
 | Done (`done`) | The work item closes. If its ticket is still assigned to you, the work item is blocked instead, and you decide: **Mark done** closes it. |
-| Worktree (`worktree`) | The work item is linked to the worktree the agent made. |
+| Worktree (`worktree`) | The ticket is linked to the worktree the agent reported. |
 | Playbook (`playbook`) | The work item changes to another playbook in the namespace. |
 
 With neither Review nor Done, the work item waits for your review whenever the agent stops.

@@ -11,7 +11,7 @@ export const CLAUDE_SETTINGS: HarnessSettings = {
     { key: 'model', label: english.t('settings.claude.model.label'), type: 'model', default: '', companions: MODEL_COMPANIONS },
     ...modelFields(),
     { key: 'permissionMode', label: english.t('settings.claude.permissionMode.label'), type: 'select', default: 'auto', options: PERMISSION_MODES },
-    { key: 'mode', label: english.t('settings.claude.mode.label'), type: 'select', default: 'structured', options: SESSION_MODES, help: english.t('settings.claude.mode.help') },
+    { key: 'mode', label: english.t('settings.claude.mode.label'), type: 'select', default: 'structured', options: SESSION_MODES, help: english.t('settings.harness.mode.help', { harness: 'Claude Code' }) },
     ...programFields('Claude Code'),
     {
       key: 'codeMode',
