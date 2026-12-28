@@ -204,14 +204,17 @@ describe('Settings on the web page', () => {
   });
 
   it("shows every text of its own in the page's language, on each page of its navigation", async () => {
+    // The file's own name, a harness's name and icon, and the harnesses' fields, which the server sends as finished text.
+    const sent = JSON.stringify(config({}));
+    const given = (text: string): boolean => /^(settings\.json|claude|codex|Claude|Codex|The session's harness)$/.test(text) || sent.includes(JSON.stringify(text).slice(1, -1)) || / Offer \S+( Code)? for new work when it is installed\.$/.test(text);
+
     showPseudo();
     await opened();
 
-    for (const page of ['environment', 'devices', 'advanced', 'sessions', 'triage', 'repos', 'display', 'browser']) {
+    for (const page of ['environment', 'devices', 'advanced', 'sessions', 'triage', 'repos', 'display', 'appearance', 'browser', 'harnesses', 'plugins']) {
       await go(page);
       expect(host.querySelector('.settings-page-heading')?.textContent, page).toMatch(/^\[/);
-      // The file's own name is no text to translate.
-      expect(untranslated(host, SETTINGS_DATA).filter((text) => text !== 'settings.json'), page).toEqual([]);
+      expect(untranslated(host, SETTINGS_DATA).filter((text) => !given(text)), page).toEqual([]);
     }
   });
 

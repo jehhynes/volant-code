@@ -78,7 +78,7 @@ export function EnvironmentBlock({ machine, build, environment, error, choose }:
             id="settings-environment-address"
             label={t('settings.tailnetAddress.label')}
             help={environment.address === null ? t('settings.tailnetAddress.none.help') : t('settings.tailnetAddress.help')}
-            value={environment.address === null ? 'None' : null}
+            value={environment.address === null ? t('settings.none.label') : null}
             errors={environment.unserved === null ? [] : [environment.unserved]}
           >
             {environment.address === null ? null : <CopyValue value={environment.address} label={t('settings.address.label')} />}

@@ -674,7 +674,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       if (view.themeDialog !== dialog) return;
       dialog.busy = false;
       if ('failed' in answer) {
-        dialog.error = String(answer.failed.body['error'] ?? `${dialog.label} was not removed.`);
+        dialog.error = String(answer.failed.body['error'] ?? t('settings.themeNotRemoved.error', { theme: dialog.label }));
         draw();
         return;
       }
@@ -780,7 +780,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? t('settings.pluginFolderNotRead.error'));
       else if (isObject(named) && Object.hasOwn(named, answer.value.plugin.id)) dialog.error = `settings.json already names the plugin ${answer.value.plugin.id}.`;
       // Its saved folder could be loaded from the new one before Save.
-      else if (isObject(saved) && Object.hasOwn(saved, answer.value.plugin.id)) dialog.error = `settings.json still names the plugin ${answer.value.plugin.id}; save its removal first.`;
+      else if (isObject(saved) && Object.hasOwn(saved, answer.value.plugin.id)) dialog.error = t('settings.pluginStillNamed.error', { plugin: answer.value.plugin.id });
       else dialog.found = answer.value;
       draw();
       return;
@@ -1105,7 +1105,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     const [, id = '', key = ''] = field.path.split('.');
     const answer = await call(deps.post, PLUGIN_SECRET, { id, key, value });
 
-    if ('failed' in answer) return String(answer.failed.body['error'] ?? `${field.label} was not ${value === null ? 'removed' : 'saved'}.`);
+    if ('failed' in answer) return String(answer.failed.body['error'] ?? (value === null ? t('settings.secretNotRemoved.error', { field: field.label }) : t('settings.secretNotSaved.error', { field: field.label })));
 
     if (state === current && current !== null) {
       takePlugins(current, answer.value.plugins);
@@ -1354,7 +1354,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   };
 
   /** This environment by its machine's name, or its place while it has no address. */
-  const ownName = ({ address }: EnvironmentInfo): string => (address === null ? 'this environment' : environmentName({ address }));
+  const ownName = ({ address }: EnvironmentInfo): string => (address === null ? t('settings.thisEnvironment.label') : environmentName({ address }));
 
   /**
    * Asks whether to make the environment `id` the managing one of `key`, with what the operator should check first; `lost` names those that ran the
@@ -1487,11 +1487,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       const { name } = join.from;
       const invalid = read?.settings.error ?? read?.problem ?? null;
       const why =
-        invalid !== null ? `settings.json on ${name} has an error: ${invalid}`
+        invalid !== null ? t('settings.copy.fileError.error', { name, why: invalid })
         : answer === null ? t('settings.copy.unreachable.error', { name })
-        : 'failed' in answer && answer.failed.status !== 409 ? String(answer.failed.body['error'] ?? `${name} did not answer.`)
-        : read !== null && read.problem === undefined ? `${name} did not confirm that the settings on ${name} are in use. Update Volant Code on ${name}, then try again.`
-        : read !== null && !isObject(read.settings.value) ? `settings.json on ${name} must contain a JSON object.`
+        : 'failed' in answer && answer.failed.status !== 409 ? String(answer.failed.body['error'] ?? t('settings.manager.noAnswer.error', { name }))
+        : read !== null && read.problem === undefined ? t('settings.copy.unconfirmed.error', { name })
+        : read !== null && !isObject(read.settings.value) ? t('settings.copy.notAnObject.error', { name })
         : read !== null ? t('settings.copy.settingsChanged.error')
         : t('settings.copy.olderBuild.error', { name });
 

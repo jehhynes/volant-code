@@ -3,7 +3,7 @@ import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme'
 import type { Json } from '@volant/shared/routes/settingsRoutes';
 import type { ModelPreference } from '@volant/shared/models';
 import { t } from '../language/pageTexts.js';
-import { WithCode } from '../language/withCode.js';
+import { RichText } from '../language/richText.js';
 import { Confirm } from '../dialogs/confirm.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { NameFields } from './fieldRows.js';
@@ -626,7 +626,7 @@ function JoinBlock({ state, links, on }: { state: EditorState; links: LinkState;
           <div class="join-row-text">
             <span class="settings-label">{one.name}</span>
             <span class="settings-help">
-              <WithCode text={t('settings.join.managedBy.label', { key: one.key, machine: one.machine })} />
+              <RichText text={t('settings.join.managedBy.label', { key: one.key, machine: one.machine })} />
             </span>
           </div>
           {links.joining === one.key ? (

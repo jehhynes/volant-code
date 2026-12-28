@@ -1,5 +1,6 @@
 // The report tools: one descriptor per report, from which the CLI's parsing and usage text, the server's parsing, the session's contract,
 // the playbook editor's report options and History's line derive. Browser-safe: the web page reads the options.
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { ConversationState } from '../conversation/conversation.js';
 import { statusChangePatch } from '../transitions/domain.js';
 import type { NewWorkItem, Outcome } from '../transitions/domain.js';
@@ -140,7 +141,7 @@ export interface ReportTool<I = Record<string, unknown>, R extends keyof ReportR
   /** Its lines instead where Approve runs a review's prompt in a new session (`approveInNewSession`). */
   newSessionContract?: string;
   /** Its checkbox in the playbook editor, for a report a playbook lists, in `order`. */
-  option?: { order: number; label: string; help: string };
+  option?: { order: number; label: PlainKey; help: PlainKey };
   /** Reads before the transaction, which can refuse the report or complete its input; a refusal leaves nothing written or asked of a source. */
   check?(input: I, sessionId: string, read: ReportReaders): Promise<{ refused: string } | { input: I }>;
   /** The records its transition reads, which the server loads and no others. */
@@ -189,7 +190,7 @@ export function keptFields(tools: Registry<ReportTool>): string[] {
 }
 
 /** The reports a playbook lists, as the playbook editor shows them. */
-export function playbookOptions(tools: Registry<ReportTool>): { kind: string; label: string; help: string }[] {
+export function playbookOptions(tools: Registry<ReportTool>): { kind: string; label: PlainKey; help: PlainKey }[] {
   return tools
     .all()
     .flatMap(([kind, entry]) => (entry.offer === 'playbook' && entry.option !== undefined ? [{ kind, ...entry.option }] : []))
@@ -251,7 +252,7 @@ const worktree = reportTool({
   args: [{ key: 'path', meta: 'path', type: 'path', kept: true }],
   offer: 'playbook',
   contract: '- `worktree <path>`, when you create or move to a worktree.',
-  option: { order: 3, label: 'Worktree', help: 'The session can link the worktrees it creates or moves to. Branch names link a worktree without it.' },
+  option: { order: 3, label: 'settings.playbook.report.worktree.label', help: 'settings.playbook.report.worktree.help' },
   check: async (input, sessionId, read) => {
     const found = await read.worktree(input.path);
 
@@ -269,7 +270,7 @@ const done = reportTool({
   offer: 'playbook',
   contract: '- `done`, when every part of the work item is complete and this session has nothing left to do.',
   closedContract: '- `done`, only after your `review` report, when every part of the work item is complete and this session has nothing left to do.',
-  option: { order: 1, label: 'Done', help: 'The session closes the work item. When off, the work item moves to Ready for review when its turn ends.' },
+  option: { order: 1, label: 'settings.playbook.report.done.label', help: 'settings.playbook.report.done.help' },
   // A closed review gate refuses before the ticket's source is read.
   check: async (_input, sessionId, read) => {
     const refused = read.reviewGateRefusal(sessionId);
@@ -321,7 +322,7 @@ const review = reportTool({
   offer: 'playbook',
   contract: reviewContract('Approve sends it to this session as the operator\'s next message, such as /review-pr pr:123 publish.'),
   newSessionContract: reviewContract('Approve runs it in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.'),
-  option: { order: 2, label: 'Review', help: 'The session can ask for your review, and can leave a prompt for you to approve, such as one that posts its draft.' },
+  option: { order: 2, label: 'settings.playbook.report.review.label', help: 'settings.playbook.report.review.help' },
   // The draft is an artifact of the work item, by name, which Open report opens in its tab.
   check: async (input, sessionId, read) => {
     const named = input.report === null ? { name: null } : read.artifact(sessionId, input.report);
@@ -387,7 +388,7 @@ const playbook = reportTool({
   args: [{ key: 'playbook', meta: 'name', type: 'text', kept: true }],
   offer: 'playbook',
   contract: "- `playbook <name>`, when you hand the work to another playbook's skill, such as dev:review-pr.",
-  option: { order: 4, label: 'Playbook', help: "The session can change its work item's playbook to another in the same namespace, and then runs that playbook's skill." },
+  option: { order: 4, label: 'settings.playbook.report.playbook.label', help: 'settings.playbook.report.playbook.help' },
   reads: ['latest', 'playbooks'],
   // Only to a task playbook in the work item's namespace; a superseded or setup session changes nothing.
   apply: ({ session, latest, playbooks }, input) => {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getAt } from '../../fields.js';
+import { showPseudo, untranslated } from '../../../language/test/showPseudo.js';
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
 import { harnessSettings } from '../../test/harnessSettings.js';
 import { readPlaybook } from '../playbooks.js';
@@ -414,6 +415,22 @@ describe('Settings playbooks', () => {
     expect(texts('.settings-page-inner > .settings-error')).toEqual(['reports must list known reports.', 'Something else.']);
     expect(host.querySelectorAll('[data-path^="reports."] .settings-field-error')).toHaveLength(0);
     expect(entry('Sessions').querySelector('.settings-errors')).toBeNull();
+  });
+
+  it("shows every text of its own in the page's language, on a namespace's table, a playbook's page and New playbook", async () => {
+    // The playbooks' names and descriptions, and the permission modes' IDs.
+    const OWN = /^((build|triage)(: \[.*\])?|dev:build|Build it|Sort|acceptEdits|auto|bypassPermissions)$/;
+
+    showPseudo();
+
+    const pane = await open();
+
+    for (const page of ['namespace:dev', 'playbook:dev:build', 'new-playbook']) {
+      pane.open(page);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(host.querySelector('.settings-page-heading')?.textContent, page).toBeTruthy();
+      expect(untranslated(host.querySelector('.settings-page')!, '.settings-page-heading, textarea, [data-action="model-picker"]').filter((text) => !OWN.test(text)), page).toEqual([]);
+    }
   });
 
   it("edits a namespace's playbooks in a table: Start, Reports with Sends only beside Review, and Rates, with each row's dot and errors", async () => {

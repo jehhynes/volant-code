@@ -22,9 +22,15 @@ describe('check-texts', () => {
     expect(codeTexts('a.tsx', text)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   });
 
+  it('refuses a text looked up while the file loads', () => {
+    const text = ["const LABELS = { off: t('common.off.label') };", "const label = () => t('common.off.label');", "function name() { return t('common.off.label'); }", "const page = { view() { return t('common.off.label'); } };"].join('\n');
+
+    expect(codeTexts('a.ts', text)).toEqual([1]);
+  });
+
   it('passes keys, codes, classes, separators and comments', () => {
     const text = [
-      "<p class=\"server-log\" data-tip={t('log.wrap.label')}>{t('log.wrap.label')}</p>;",
+      "const view = () => <p class=\"server-log\" data-tip={t('log.wrap.label')}>{t('log.wrap.label')}</p>;",
       "<p>{' · '}{count}</p>;",
       "if (level === 'error') load('Server');",
       '<div class={`chip level-${level}`} />;',

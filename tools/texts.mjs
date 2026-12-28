@@ -19,7 +19,7 @@ const PLURAL = /_(zero|one|two|few|many|other)$/;
 const PLACEHOLDER = /\{\{(\w+)\}\}/g;
 export const LABEL_CHARS = 40;
 /** The names a label may hold in capitals after its first word. */
-const NAMES = ['Volant Code', 'VS Code', 'GitHub', 'Node.js', 'Code Mode', 'Tailscale'];
+const NAMES = ['Volant Code', 'VS Code', 'GitHub', 'Node.js', 'Code Mode', 'Tailscale', 'Browse', 'Models and harnesses', '2026 Light', '2026 Dark'];
 const CONTRACTION = /\b[a-z]+(?:n['’]t|['’](?:re|ve|ll|d|m))\b|\b(?:it|that|there|here|what|who|let|he|she)['’]s\b/i;
 
 const baseOf = (key) => key.replace(PLURAL, '');

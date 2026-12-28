@@ -9,8 +9,6 @@ import * as ts from 'typescript/ast';
 
 /** The folders of src whose text is in the language files. */
 const CONVERTED = ['language', 'log', 'settings'];
-/** Their files still to convert. */
-const REMAINING = new Set(['settings/pages/harnesses.tsx', 'settings/pages/playbooks.tsx', 'settings/pages/plugins.tsx', 'settings/pages/theme.tsx']);
 const TEXT_NAMES = new Set(['label', 'name', 'menuName', 'title', 'placeholder', 'aria-label', 'aria-description', 'data-tip', 'alt', 'text', 'note']);
 let compiler;
 
@@ -45,7 +43,14 @@ function logged(node) {
   return ts.isCallExpression(parent) && ts.isPropertyAccessExpression(parent.expression) && ts.isIdentifier(parent.expression.expression) && parent.expression.expression.text === 'console';
 }
 
-/** The lines of `text`, a file at `path`, that hold UI text. */
+/** Whether `node` looks a text up while its file loads, before the page's language is set (language/pageTexts.ts), so it would stay English. */
+function loadedEarly(node) {
+  if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression) || node.expression.text !== 't') return false;
+  for (let at = node.parent; at !== undefined; at = at.parent) if (ts.isFunctionDeclaration(at) || ts.isFunctionExpression(at) || ts.isArrowFunction(at) || ts.isMethodDeclaration(at) || ts.isGetAccessorDeclaration(at) || ts.isConstructorDeclaration(at)) return false;
+  return true;
+}
+
+/** The lines of `text`, a file at `path`, that hold UI text, or look one up while the file loads. */
 export function codeTexts(path, text) {
   const lease = (compiler ??= new API()).createSourceFile(path, text);
   const file = lease.sourceFile;
@@ -57,6 +62,7 @@ export function codeTexts(path, text) {
     const own = words(node);
 
     if (ts.isJsxText(node) ? hasWord(node.text) : own !== null && ((hasWord(own) && !isKey(own) && named(node)) || (/^\p{Lu}[\p{L}'’]* /u.test(own) && !logged(node)))) lines.add(line(node.end));
+    if (loadedEarly(node)) lines.add(line(node.end));
     node.forEachChild(visit);
   };
 
@@ -73,13 +79,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       const path = join(entry.parentPath, entry.name);
       const name = relative(src, path).replaceAll('\\', '/');
 
-      if (!entry.isFile() || !/\.tsx?$/.test(name) || name.split('/').includes('test') || REMAINING.has(name)) continue;
+      if (!entry.isFile() || !/\.tsx?$/.test(name) || name.split('/').includes('test')) continue;
       for (const at of codeTexts(name, readFileSync(path, 'utf8'))) found.push(`src/${name}:${at}`);
     }
   }
 
   if (found.length > 0) {
-    console.error(`Put the text in packages/shared/src/language/en and show it with t(<key>) (AGENTS.md § UI text keys):\n${found.join('\n')}`);
+    console.error(`Put the text in packages/shared/src/language/en and show it with t(<key>), called where it is drawn and never while a file loads (AGENTS.md § UI text keys):\n${found.join('\n')}`);
     process.exit(1);
   }
 }

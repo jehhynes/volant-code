@@ -1,5 +1,6 @@
 import type { HarnessState } from '@volant/shared/routes/harnessRoutes';
 import { CopyValue } from '../dialogs/copyValue.js';
+import { t } from '../language/pageTexts.js';
 import { STATUS_LABELS } from '../settings/pages/harnesses.js';
 
 /** What to do about a harness that is not Ready: its command or install link, else the reason and a way to its settings. */
@@ -40,7 +41,7 @@ export function HarnessFixes({ states, checking, check, openHarnesses }: { state
         {states.map((state) => (
           <li key={state.id}>
             <span class="setup-harness-name">{state.mark?.label ?? state.program.name}</span>
-            <span class={`setup-harness-status ${state.status}`}>{STATUS_LABELS[state.status]}</span>
+            <span class={`setup-harness-status ${state.status}`}>{t(STATUS_LABELS[state.status])}</span>
             <Fix state={state} openHarnesses={openHarnesses} />
           </li>
         ))}

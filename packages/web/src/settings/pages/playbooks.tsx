@@ -71,20 +71,10 @@ export const emptyNewPlaybook = (): NewPlaybook => ({ namespace: '', name: '', p
 const newPlaybookName = (draft: NewPlaybook): string => `${draft.namespace.trim()}:${draft.name.trim()}`;
 
 /** The reports a task session can send, as checkbox labels and tooltips, in the order the page writes them. */
-const REPORT_FIELDS: ReadonlyArray<{ kind: string; label: string; help: string }> = playbookOptions(reportTools());
+const reportFields = () => playbookOptions(reportTools()).map((report) => ({ ...report, label: t(report.label), help: t(report.help) }));
 
 /** The reports a task playbook can list. */
-const REPORT_KINDS = REPORT_FIELDS.map((report) => report.kind);
-
-const AUTO_START_HELP = 'Start the session after triage while its project’s auto-start is on. A ticket worked before starts only when it has activity newer than its earlier work item. When off, the work item waits in Not started for you to start it.';
-const REQUIRES_WORKTREE_HELP = 'Run in the ticket’s worktree. If it has none, run the source’s worktree setup prompt first. When off, run in the folder of the ticket’s repository.';
-const CONCURRENCY_HELP = 'At least 1. A start of this playbook waits as queued while this many of its sessions run, besides Settings › Sessions’ limit. Empty for no limit of its own. An approved work item’s start waits for neither.';
-const FOCUS_HELP = 'The page the work item’s Read first link opens for this playbook’s work, at the earliest comment there that asks for it.';
-const RETURN_OF_HELP = 'One playbook per line, such as dev:review-pr for dev:review-pr-followup. Rework also counts the ticket’s earlier work items with these playbooks.';
-const APPROVAL_SENDS_HELP = 'Approve posts or pushes the session’s work. When off, you publish it yourself, such as by pasting a reply, and Approve finishes up.';
-const REVIEW_BEFORE_DONE_HELP = 'The session’s done is refused until it reports review after the work item last started or reopened. Needs Done and Review.';
-const APPROVE_IN_NEW_SESSION_HELP = 'Approve runs the review’s prompt in a new session, which has no memory of the one that reported it. When off, Approve sends the prompt to that session as your next message. Needs Review.';
-const RATES_HELP = 'Triage stores urgency (its immediacy field) and severity, which these instructions must define. When off, it stores neither.';
+const REPORT_KINDS = playbookOptions(reportTools()).map((report) => report.kind);
 
 /** Whether a playbook listing `reports` can ask for a review before done: it lists both. */
 const gateable = (reports: readonly string[]): boolean => reports.includes('done') && reports.includes('review');
@@ -245,22 +235,22 @@ function tableColumns(playbooks: readonly PlaybookFields[], autoStart: boolean):
   const columns: TableColumn[] = [];
 
   if (kinds.has('task')) {
-    columns.push({ path: 'autoStart', label: 'Auto-start', help: autoStart ? AUTO_START_HELP : t('settings.autoStartHeld.note'), group: 'Start' });
-    columns.push({ path: 'requiresWorktree', label: 'Needs a worktree', help: REQUIRES_WORKTREE_HELP, group: 'Start' });
+    columns.push({ path: 'autoStart', label: t('settings.playbook.autoStart.label'), help: autoStart ? t('settings.playbook.autoStart.help') : t('settings.autoStartHeld.note'), group: t('settings.playbook.start.label') });
+    columns.push({ path: 'requiresWorktree', label: t('settings.playbook.needsWorktree.label'), help: t('settings.playbook.needsWorktree.help'), group: t('settings.playbook.start.label') });
 
-    for (const report of REPORT_FIELDS) {
-      columns.push({ path: `reports.${report.kind}`, label: report.label, help: report.help, group: 'Reports' });
+    for (const report of reportFields()) {
+      columns.push({ path: `reports.${report.kind}`, label: report.label, help: report.help, group: t('settings.playbook.reports.label') });
 
       if (report.kind === 'review') {
-        columns.push({ path: 'approvalSends', label: 'Approve publishes', help: APPROVAL_SENDS_HELP, group: 'Reports' });
-        columns.push({ path: 'reviewBeforeDone', label: 'Review before done', help: REVIEW_BEFORE_DONE_HELP, group: 'Reports' });
-        columns.push({ path: 'approveInNewSession', label: 'Approve in a new session', help: APPROVE_IN_NEW_SESSION_HELP, group: 'Reports' });
+        columns.push({ path: 'approvalSends', label: t('settings.playbook.approvePublishes.label'), help: t('settings.playbook.approvePublishes.help'), group: t('settings.playbook.reports.label') });
+        columns.push({ path: 'reviewBeforeDone', label: t('settings.playbook.reviewBeforeDone.label'), help: t('settings.playbook.reviewBeforeDone.help'), group: t('settings.playbook.reports.label') });
+        columns.push({ path: 'approveInNewSession', label: t('settings.playbook.approveInNewSession.label'), help: t('settings.playbook.approveInNewSession.help'), group: t('settings.playbook.reports.label') });
       }
     }
   }
 
   if (kinds.has('triage')) {
-    columns.push({ path: 'rates', label: 'Rate priority', help: RATES_HELP, group: null });
+    columns.push({ path: 'rates', label: t('settings.playbook.ratePriority.label'), help: t('settings.playbook.ratePriority.help'), group: null });
   }
 
   return columns;
@@ -309,13 +299,13 @@ const PLAYBOOK_KEYS = [PROJECT_ENTRY_KEY, 'description', 'kind', 'autoStart', 'r
  */
 export function readPlaybook(node: Json | undefined): { fields: PlaybookFields | null; error: string | null } {
   if (!isObject(node)) {
-    return { fields: null, error: 'A playbook must be an object.' };
+    return { fields: null, error: t('settings.playbook.notAnObject.error') };
   }
 
   const unknown = Object.keys(node).filter((key) => !PLAYBOOK_KEYS.includes(key));
 
   if (unknown.length > 0) {
-    return { fields: null, error: `Unknown keys: ${unknown.join(', ')}.` };
+    return { fields: null, error: t('settings.playbook.unknownKeys.error', { keys: unknown.join(', ') }) };
   }
 
   let error: string | null = null;
@@ -414,30 +404,30 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
 /** A playbook page's fields; what shows depends on its kind, its reports and its harness. */
 export function playbookFields(state: EditorState, playbook: PlaybookFields): Field[] {
   const fields: Field[] = [
-    { path: 'description', label: 'Description', kind: 'text', help: 'Tells triage when to choose this playbook. One line.' },
+    { path: 'description', label: t('settings.playbook.description.label'), kind: 'text', help: t('settings.playbook.description.help') },
     {
       path: 'kind',
-      label: 'Kind',
+      label: t('settings.playbook.kind.label'),
       kind: 'select',
-      help: 'A triage playbook holds a source’s classifier instructions and is never chosen for work.',
+      help: t('settings.playbook.kind.help'),
       options: [
-        { value: 'task', label: 'Task' },
-        { value: 'triage', label: 'Triage' },
+        { value: 'task', label: t('settings.playbook.kind.task.label') },
+        { value: 'triage', label: t('settings.playbook.kind.triage.label') },
       ],
     },
   ];
 
   if (playbook.kind === 'triage') {
-    fields.push({ path: 'rates', label: 'Rate priority', kind: 'boolean', help: RATES_HELP });
-    fields.push({ path: 'template', label: 'Classifier instructions', kind: 'prompt', help: 'The classifier’s system prompt. {{playbooks}} inserts the task playbooks as “- name: description” lines; without it, triage appends them.' });
+    fields.push({ path: 'rates', label: t('settings.playbook.ratePriority.label'), kind: 'boolean', help: t('settings.playbook.ratePriority.help') });
+    fields.push({ path: 'template', label: t('settings.playbook.classifier.label'), kind: 'prompt', help: t('settings.playbook.classifier.help', { variable: '{{playbooks}}' }) });
     return fields;
   }
 
   const prompt: Field = {
     path: 'template',
-    label: 'Prompt',
+    label: t('settings.playbook.prompt.label'),
     kind: 'prompt',
-    help: `Variables: ${state.config.templateVariables.map((name) => `{{${name}}}`).join(' ')}. Volant Code adds the commands for the checked reports, with stage and link.`,
+    help: t('settings.playbook.prompt.help', { variables: state.config.templateVariables.map((name) => `{{${name}}}`).join(' ') }),
   };
 
   if (playbook.kind === 'unknown') {
@@ -458,45 +448,45 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
   const modes = declared?.permissionModes ?? [];
 
   // Each on/off setting is a switch row with its description, as on every other page.
-  fields.push({ path: 'autoStart', label: 'Auto-start', kind: 'boolean', ...(autoStartAllowed(state) ? { help: AUTO_START_HELP } : { help: t('settings.autoStartHeld.note'), disabled: true }) });
-  fields.push({ path: 'requiresWorktree', label: 'Needs a worktree', kind: 'boolean', help: REQUIRES_WORKTREE_HELP });
-  fields.push({ path: 'concurrency', label: 'Session concurrency', kind: 'integer', help: CONCURRENCY_HELP, hint: 'No limit' });
-  fields.push(...REPORT_FIELDS.map((report): Field => ({ path: `reports.${report.kind}`, label: report.label, kind: 'boolean', help: report.help })));
+  fields.push({ path: 'autoStart', label: t('settings.playbook.autoStart.label'), kind: 'boolean', ...(autoStartAllowed(state) ? { help: t('settings.playbook.autoStart.help') } : { help: t('settings.autoStartHeld.note'), disabled: true }) });
+  fields.push({ path: 'requiresWorktree', label: t('settings.playbook.needsWorktree.label'), kind: 'boolean', help: t('settings.playbook.needsWorktree.help') });
+  fields.push({ path: 'concurrency', label: t('settings.playbook.concurrency.label'), kind: 'integer', help: t('settings.playbook.concurrency.help'), hint: t('settings.playbook.concurrency.placeholder') });
+  fields.push(...reportFields().map((report): Field => ({ path: `reports.${report.kind}`, label: report.label, kind: 'boolean', help: report.help })));
 
   if (playbook.reports.includes('review')) {
-    fields.push({ path: 'approvalSends', label: 'Approve publishes', kind: 'boolean', help: APPROVAL_SENDS_HELP });
+    fields.push({ path: 'approvalSends', label: t('settings.playbook.approvePublishes.label'), kind: 'boolean', help: t('settings.playbook.approvePublishes.help') });
   }
 
   if (gateable(playbook.reports)) {
-    fields.push({ path: 'reviewBeforeDone', label: 'Review before done', kind: 'boolean', help: REVIEW_BEFORE_DONE_HELP });
+    fields.push({ path: 'reviewBeforeDone', label: t('settings.playbook.reviewBeforeDone.label'), kind: 'boolean', help: t('settings.playbook.reviewBeforeDone.help') });
   }
 
   if (playbook.reports.includes('review')) {
-    fields.push({ path: 'approveInNewSession', label: 'Approve in a new session', kind: 'boolean', help: APPROVE_IN_NEW_SESSION_HELP });
+    fields.push({ path: 'approveInNewSession', label: t('settings.playbook.approveInNewSession.label'), kind: 'boolean', help: t('settings.playbook.approveInNewSession.help') });
   }
 
-  fields.push({ path: 'groupChanges', label: 'Group changes when ready for review', kind: 'boolean', help: "When a work item on this playbook enters Ready for review, its changes are grouped by intent in the background with Settings › Triage's model, once, unless already grouped." });
-  fields.push({ path: 'model', label: 'Model and harness', kind: 'model', help: 'The harness this playbook’s sessions run in, and its model, effort and speed. Each part left unset takes the harness and its choice in Models and harnesses.', companions: { harness: 'harness', effort: 'effort', speed: 'speed' } });
+  fields.push({ path: 'groupChanges', label: t('settings.playbook.groupChanges.label'), kind: 'boolean', help: t('settings.playbook.groupChanges.help') });
+  fields.push({ path: 'model', label: t('settings.playbook.model.label'), kind: 'model', help: t('settings.playbook.model.help'), companions: { harness: 'harness', effort: 'effort', speed: 'speed' } });
   // The selector's companions, which carry their errors to it.
   fields.push(...(['harness', 'effort', 'speed'] as const).map((path): Field => ({ path, label: path, kind: 'text', help: '' })));
   fields.push({
     path: 'permissionMode',
-    label: 'Permission mode',
+    label: t('settings.playbook.permissionMode.label'),
     kind: 'select',
     help: modeField?.help ?? '',
-    options: withCurrent([{ value: '', label: `From Models and harnesses: ${mode}` }, ...modes.map((entry) => ({ value: entry, label: entry }))], playbook.permissionMode ?? undefined),
+    options: withCurrent([{ value: '', label: t('settings.playbook.permissionMode.inherited.label', { mode }) }, ...modes.map((entry) => ({ value: entry, label: entry }))], playbook.permissionMode ?? undefined),
   });
-  fields.push({ path: 'returnOf', label: 'Rework of', kind: 'list', help: RETURN_OF_HELP });
+  fields.push({ path: 'returnOf', label: t('settings.playbook.reworkOf.label'), kind: 'list', help: t('settings.playbook.reworkOf.help') });
   fields.push({
     path: 'focus',
-    label: 'Page to open',
+    label: t('settings.playbook.pageToOpen.label'),
     kind: 'select',
-    help: FOCUS_HELP,
+    help: t('settings.playbook.pageToOpen.help'),
     options: withCurrent(
       [
-        { value: '', label: 'Any page' },
-        { value: 'ticket', label: 'The ticket' },
-        { value: 'pr', label: 'The pull request' },
+        { value: '', label: t('settings.playbook.pageToOpen.any.label') },
+        { value: 'ticket', label: t('settings.playbook.pageToOpen.ticket.label') },
+        { value: 'pr', label: t('settings.playbook.pageToOpen.pullRequest.label') },
       ],
       playbook.focus ?? undefined,
     ),
@@ -531,7 +521,7 @@ function namespacePlaybooks(state: EditorState, space: string): string[] {
 /** Why the new playbook's name cannot be used, or null. */
 function newNameError(state: EditorState): string | null {
   if (!SEGMENT.test(state.newPlaybook.namespace.trim()) || !SEGMENT.test(state.newPlaybook.name.trim())) {
-    return 'Namespace and name must be lowercase letters, digits and hyphens.';
+    return t('settings.playbook.nameInvalid.error');
   }
 
   return state.entryError('playbooks', newPlaybookName(state.newPlaybook));
@@ -602,11 +592,11 @@ export const PLAYBOOKS: SettingsPage = {
         `namespace:${space}`,
         space,
         namespacePlaybooks(state, space).map((name) => item(state, `playbook:${name}`, name.includes(':') ? name.slice(name.indexOf(':') + 1) : name)),
-        { page: `namespace:${space}`, label: `All ${space} playbooks` },
+        { page: `namespace:${space}`, label: t('settings.playbook.allIn.label', { namespace: space }) },
       ),
     );
 
-    entries.push(add(state, 'New playbook', 'new-playbook'));
+    entries.push(add(state, t('settings.playbook.new.label'), 'new-playbook'));
     return group(state, 'playbooks', t('settings.playbooks.page.label'), entries, undefined, 'playbooks');
   },
   view: (state, page) => {
@@ -662,13 +652,13 @@ function newPlaybookPage(state: EditorState): PageView {
   const { loose, sections } = playbookSections(state, draft.playbook, []);
 
   return {
-    ...newPage('New playbook'),
+    ...newPage(t('settings.playbook.new.label')),
     errors: loose,
     sections,
     newName: {
-      label: 'Name',
-      help: 'Lowercase letters, digits and hyphens. Create adds the playbook to settings.json when you save.',
-      placeholder: 'develop',
+      label: t('settings.newEntry.name.label'),
+      help: t('settings.playbook.new.help'),
+      placeholder: t('settings.playbook.new.placeholder'),
       name: draft.name,
       namespace: draft.namespace,
       namespaces: state.namespaces,
@@ -681,23 +671,21 @@ function playbookPage(state: EditorState, name: string): PageView {
   const blank = { notes: [], sections: [] };
 
   if (!state.hasPlaybook(name)) {
-    return { title: name, lede: null, buttons: [], errors: [], message: 'This playbook no longer exists.', ...blank };
+    return { title: name, lede: null, buttons: [], errors: [], message: t('settings.playbook.gone.note'), ...blank };
   }
 
-  const buttons: PageButton[] = [{ command: 'delete', label: 'Remove playbook…', danger: true }];
+  const buttons: PageButton[] = [{ command: 'delete', label: t('settings.playbook.remove.label'), danger: true }];
   const issues = playbookIssues(state, name);
   const read = readPlaybook(state.playbookEntry(name));
 
   if (read.fields === null) {
-    return { title: name, lede: null, buttons, errors: issues.length > 0 ? issues.map((issue) => issue.message) : [read.error!], message: FIX_ENTRY, ...blank };
+    return { title: name, lede: null, buttons, errors: issues.length > 0 ? issues.map((issue) => issue.message) : [read.error!], message: t('settings.playbook.fixEntry.note'), ...blank };
   }
 
   const { loose, sections } = playbookSections(state, read.fields, issues);
 
   return { title: name, lede: null, buttons, notes: [], errors: loose, message: null, sections };
 }
-
-const FIX_ENTRY = 'Fix this entry in settings.json in an editor, or delete it.';
 
 /**
  * A playbook page's sections: what it is for, when it starts, what it reports, what it runs as and its prompt, then the rarely changed kind,
@@ -710,20 +698,20 @@ function playbookPageSections(state: EditorState, playbook: PlaybookFields): Sec
 
   if (playbook.kind === 'triage') {
     return [
-      { heading: 'About', fields: of('description', 'rates') },
-      { heading: 'Classifier instructions', fields: of('template') },
-      { heading: 'Advanced', advanced: true, fields: of('kind') },
+      { heading: t('settings.playbook.about.label'), fields: of('description', 'rates') },
+      { heading: t('settings.playbook.classifier.label'), fields: of('template') },
+      { heading: t('settings.advanced.page.label'), advanced: true, fields: of('kind') },
     ];
   }
 
   return [
-    { heading: 'About', fields: of('description') },
-    { heading: 'Start', fields: of('autoStart', 'requiresWorktree', 'concurrency') },
-    { heading: 'Review', fields: of('groupChanges') },
-    { heading: 'Reports', fields: pick((path) => path.startsWith('reports.') || path === 'approvalSends' || path === 'reviewBeforeDone' || path === 'approveInNewSession') },
-    { heading: 'Run as', fields: of('model', 'harness', 'effort', 'speed', 'permissionMode') },
-    { heading: 'Prompt', fields: of('template') },
-    { heading: 'Advanced', advanced: true, fields: of('kind', 'returnOf', 'focus') },
+    { heading: t('settings.playbook.about.label'), fields: of('description') },
+    { heading: t('settings.playbook.start.label'), fields: of('autoStart', 'requiresWorktree', 'concurrency') },
+    { heading: t('settings.playbook.review.label'), fields: of('groupChanges') },
+    { heading: t('settings.playbook.reports.label'), fields: pick((path) => path.startsWith('reports.') || path === 'approvalSends' || path === 'reviewBeforeDone' || path === 'approveInNewSession') },
+    { heading: t('settings.playbook.runAs.label'), fields: of('model', 'harness', 'effort', 'speed', 'permissionMode') },
+    { heading: t('settings.playbook.prompt.label'), fields: of('template') },
+    { heading: t('settings.advanced.page.label'), advanced: true, fields: of('kind', 'returnOf', 'focus') },
   ];
 }
 
@@ -746,10 +734,10 @@ function playbookSections(state: EditorState, playbook: PlaybookFields, issues: 
 /** A namespace's playbooks as a table of their checkboxes, each row with its own errors. */
 function namespacePage(state: EditorState, space: string): PageView {
   const names = namespacePlaybooks(state, space);
-  const base = { title: `${space} playbooks`, lede: null, buttons: [], notes: [], errors: [], sections: [] };
+  const base = { title: t('settings.playbook.namespace.label', { namespace: space }), lede: null, buttons: [], notes: [], errors: [], sections: [] };
 
   if (names.length === 0) {
-    return { ...base, message: 'This namespace has no playbooks.' };
+    return { ...base, message: t('settings.playbook.namespace.none.empty') };
   }
 
   const playbooks = names.map((name) => ({ name, read: readPlaybook(state.playbookEntry(name)) }));
@@ -800,7 +788,7 @@ export function Table({ table, on }: { table: PlaybookTable; on: Handlers }) {
             </tr>
           ) : null}
           <tr>
-            <th class="settings-table-name">Name</th>
+            <th class="settings-table-name">{t('settings.newEntry.name.label')}</th>
             {table.columns.map((column) => (
               <th data-tip={column.help}>{column.label}</th>
             ))}
@@ -814,7 +802,7 @@ export function Table({ table, on }: { table: PlaybookTable; on: Handlers }) {
                   {row.label}
                 </button>
                 {row.dirty ? (
-                  <span class="settings-dirty" data-tip="Unsaved changes" aria-label="Unsaved changes">
+                  <span class="settings-dirty" data-tip={t('settings.unsavedChanges.status')} aria-label={t('settings.unsavedChanges.status')}>
                     ●
                   </span>
                 ) : null}

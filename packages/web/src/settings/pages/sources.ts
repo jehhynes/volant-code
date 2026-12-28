@@ -72,7 +72,7 @@ function newSourceKind(state: EditorState): string {
 function newSourceError(state: EditorState): string | null {
   const name = state.newSource.name.trim();
 
-  return builtInSource(name) === null ? state.entryNameError('sources', name) : `${name} names Volant Code's own tickets; choose another name.`;
+  return builtInSource(name) === null ? state.entryNameError('sources', name) : t('settings.sources.nameReserved.error', { name });
 }
 
 export const SOURCES: SettingsPage = {

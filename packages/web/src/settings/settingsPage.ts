@@ -382,7 +382,7 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     // The paired devices are not in settings.json, so they stay while the file cannot be read.
     const devices = sections.filter((section) => section.block === 'devices' || section.block === 'links').map((section) => ({ heading: section.heading, advanced: false, summary: '', block: section.block, fields: [] }));
 
-    return { title, lede, buttons: [], notes, errors: [`${settings.path}: ${settings.error ?? 'settings.json must contain an object.'}`], message: t('settings.fixByHand.note'), sections: devices };
+    return { title, lede, buttons: [], notes, errors: [`${settings.path}: ${settings.error ?? t('settings.fileNotAnObject.error')}`], message: t('settings.fixByHand.note'), sections: devices };
   }
 
   const paths = settingsPaths(state).map((entry) => entry.path);
@@ -398,7 +398,7 @@ export function settingsPage(state: EditorState, title: string, sections: readon
 
       return on === null || (on === state.page && errorField(issue, paths) === null);
     })
-    .map((issue) => `${placedText(issue)} Fix it in settings.json: ${settings.path}`);
+    .map((issue) => t('settings.fixInFile.error', { problem: placedText(issue), path: settings.path }));
   const views = sections.map((section) => ({
     heading: section.heading,
     advanced: section.advanced === true,

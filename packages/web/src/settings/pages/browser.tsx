@@ -1,6 +1,6 @@
 import { EXTENSION_DOWNLOAD } from '@volant/shared/routes/pageRoutes';
 import { t } from '../../language/pageTexts.js';
-import { WithCode } from '../../language/withCode.js';
+import { RichText } from '../../language/richText.js';
 import { AppShortcut } from '../../list/appShortcut.js';
 import { Caption } from '../fieldRows.js';
 import { getAt } from '../fields.js';
@@ -32,10 +32,10 @@ export function BrowserBlock({ state, local }: { state: EditorState; local: bool
         <ol class="settings-help extension-steps">
           <li>{t('settings.extension.unzip.note')}</li>
           <li>
-            <WithCode text={t('settings.extension.developerMode.note')} />
+            <RichText text={t('settings.extension.developerMode.note')} />
           </li>
           <li>
-            <WithCode text={t('settings.extension.loadUnpacked.note')} />
+            <RichText text={t('settings.extension.loadUnpacked.note')} />
           </li>
         </ol>
         <div class="settings-browser-actions">

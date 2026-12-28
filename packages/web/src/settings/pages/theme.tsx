@@ -1,9 +1,12 @@
+import type { PlainKey } from '@volant/shared/language/texts';
 import { THEME_FIELDS } from '@volant/domain/settings/sections';
 import type { ThemeView, VsCodeThemeView } from '@volant/shared/routes/themeRoutes';
 import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import { Confirm } from '../../dialogs/confirm.js';
 import { ModalFrame, pressPrimary } from '../../dialogs/modalFrame.js';
+import { t } from '../../language/pageTexts.js';
+import { RichText } from '../../language/richText.js';
 import { MenuButton, MenuRow } from '../../shell/menu.js';
 import { showWorking } from '../../shell/working.js';
 import { declaredAt, getAt, type Field, type FieldView } from '../fields.js';
@@ -14,7 +17,7 @@ import type { Handlers, View } from '../settingsView.js';
 /** A scheme's theme select, at `web.appearance.theme.<scheme>`. */
 export const themeField = (scheme: BackgroundScheme): Field => declaredAt(THEME_FIELDS, 'web.appearance.theme', scheme);
 
-const builtIn = (scheme: BackgroundScheme): string => `2026 ${scheme === 'light' ? 'Light' : 'Dark'}`;
+const builtIn = (scheme: BackgroundScheme): string => (scheme === 'light' ? t('settings.theme.light2026.label') : t('settings.theme.dark2026.label'));
 const ratio = (value: number): string => `${value.toFixed(1)}:1`;
 
 /**
@@ -59,30 +62,30 @@ export type ThemeDialogAction =
   | { kind: 'use' }
   | { kind: 'remove' };
 
-const GROUP_LABELS: Record<VsCodeThemeView['group'], string> = { used: 'Used in VS Code', installed: 'Installed', 'built-in': 'Built in' };
+const GROUP_LABELS = { used: 'settings.themeImport.inUse.label', installed: 'settings.plugin.installed.status', 'built-in': 'settings.theme.builtIn.label' } as const satisfies Record<VsCodeThemeView['group'], PlainKey>;
 
 /** The themes found, as the search narrows them, grouped as Used in VS Code, Installed and Built in. */
 function FoundThemes({ dialog, on }: { dialog: ThemeImport; on: (action: ThemeDialogAction) => void }) {
-  if (dialog.found === null) return <p class="settings-help">Looking for VS Code's themes…</p>;
+  if (dialog.found === null) return <p class="settings-help">{t('settings.themeImport.looking.status')}</p>;
   const words = dialog.search.toLowerCase().split(/\s+/).filter((word) => word !== '');
   const shown = dialog.found.themes.filter((theme) => words.every((word) => `${theme.label} ${theme.extension}`.toLowerCase().includes(word)));
   const products = [...new Set(dialog.found.themes.map((theme) => theme.product))];
 
   if (dialog.found.themes.length === 0) {
-    return <p class="settings-help">No VS Code, VS Code Insiders or VSCodium themes were found on this environment's computer{dialog.found.searched.length === 0 ? '' : ` in ${dialog.found.searched.join(', ')}`}. Choose From a file to import a theme file.</p>;
+    return <p class="settings-help">{dialog.found.searched.length === 0 ? t('settings.themeImport.none.empty') : t('settings.themeImport.noneIn.empty', { folders: dialog.found.searched.join(', ') })}</p>;
   }
 
   return (
     <>
-      <input type="search" class="dialog-input" data-action="theme-import-search" aria-label="Search themes" placeholder="Search themes" value={dialog.search} autocomplete="off" spellcheck={false} disabled={dialog.busy} onInput={(event) => on({ kind: 'search', text: event.currentTarget.value })} />
-      <div class="settings-theme-found scroll" role="listbox" aria-label="VS Code themes">
+      <input type="search" class="dialog-input" data-action="theme-import-search" aria-label={t('settings.themeImport.search.label')} placeholder={t('settings.themeImport.search.label')} value={dialog.search} autocomplete="off" spellcheck={false} disabled={dialog.busy} onInput={(event) => on({ kind: 'search', text: event.currentTarget.value })} />
+      <div class="settings-theme-found scroll" role="listbox" aria-label={t('settings.themeImport.found.label')}>
         {(['used', 'installed', 'built-in'] as const).map((group) => {
           const rows = shown.filter((theme) => theme.group === group);
 
           return rows.length === 0 ? null : (
-            <div role="group" aria-label={GROUP_LABELS[group]}>
+            <div role="group" aria-label={t(GROUP_LABELS[group])}>
               <div class="settings-theme-found-group" aria-hidden="true">
-                {GROUP_LABELS[group]}
+                {t(GROUP_LABELS[group])}
               </div>
               {rows.map((theme) => (
                 <button type="button" role="option" class="settings-theme-found-row" aria-selected={theme.path === dialog.picked} disabled={dialog.busy} data-tip={theme.path} onClick={() => on({ kind: 'pick', path: theme.path })} onDblClick={(event) => pressPrimary(event.currentTarget)}>
@@ -95,10 +98,10 @@ function FoundThemes({ dialog, on }: { dialog: ThemeImport; on: (action: ThemeDi
             </div>
           );
         })}
-        {shown.length === 0 ? <p class="settings-help settings-theme-found-none">No theme matches.</p> : null}
+        {shown.length === 0 ? <p class="settings-help settings-theme-found-none">{t('settings.themeImport.noMatch.empty')}</p> : null}
       </div>
       <p class="settings-help">
-        {dialog.found.themes.length} {dialog.found.themes.length === 1 ? 'theme' : 'themes'} from {products.join(', ')} on this environment's computer.
+        {t('settings.themeImport.found.status', { count: dialog.found.themes.length, products: products.join(', ') })}
       </p>
     </>
   );
@@ -112,21 +115,21 @@ function Imported({ result }: { result: NonNullable<ThemeImport['result']> }) {
   return (
     <>
       <p class="dialog-detail">
-        Imported {theme.label} as <code>{theme.path}</code>, a {scheme} theme.
+        <RichText text={scheme === 'light' ? t('settings.themeImport.importedLight.status', { theme: theme.label, path: theme.path ?? '' }) : t('settings.themeImport.importedDark.status', { theme: theme.label, path: theme.path ?? '' })} />
       </p>
       <p class="settings-help">
-        {theme.coverage.set} of {theme.coverage.total} colors; {theme.coverage.total - theme.coverage.set} keep {builtIn(scheme)}'s.
+        {t('settings.theme.coverage.status', { set: theme.coverage.set, total: theme.coverage.total, kept: theme.coverage.total - theme.coverage.set, base: builtIn(scheme) })}
       </p>
       {notes.map((note) => (
         <p class="settings-help">{note}</p>
       ))}
       {theme.contrast.length === 0 ? null : (
         <>
-          <p class="settings-note">{theme.contrast.length === 1 ? 'One pair is' : `${theme.contrast.length} pairs are`} under the page's contrast:</p>
+          <p class="settings-note">{t('settings.theme.lowContrast.note', { count: theme.contrast.length })}</p>
           <ul class="settings-theme-list settings-note">
             {theme.contrast.map((failure) => (
               <li>
-                {failure.label}: {ratio(failure.ratio)}, under {ratio(failure.min)} ({failure.text} on {failure.background})
+                {t('settings.theme.contrast.status', { pair: failure.label, ratio: ratio(failure.ratio), least: ratio(failure.min), text: failure.text, background: failure.background })}
               </li>
             ))}
           </ul>
@@ -142,8 +145,8 @@ export function ThemeDialogView({ dialog, on }: { dialog: ThemeDialog; on: (acti
 
   if (dialog.kind === 'remove') {
     return (
-      <Confirm title={`Remove ${dialog.label}?`} titleId="settings-ask-title" backdrop="settings-ask" go="Remove" action="theme-remove-confirm" danger busy={dialog.busy} error={dialog.error} onGo={() => on({ kind: 'remove' })} onKeep={close}>
-        <p class="dialog-detail">Deletes {dialog.path} and its token file. A bundled theme of its name shows in its place; else {builtIn(dialog.scheme)} once you save.</p>
+      <Confirm title={t('settings.theme.remove.question', { name: dialog.label })} titleId="settings-ask-title" backdrop="settings-ask" go={t('common.remove.label')} action="theme-remove-confirm" danger busy={dialog.busy} error={dialog.error} onGo={() => on({ kind: 'remove' })} onKeep={close}>
+        <p class="dialog-detail">{t('settings.theme.remove.note', { path: dialog.path, base: builtIn(dialog.scheme) })}</p>
       </Confirm>
     );
   }
@@ -153,7 +156,7 @@ export function ThemeDialogView({ dialog, on }: { dialog: ThemeDialog; on: (acti
 
     return (
       <ModalFrame
-        title="Import VS Code theme"
+        title={t('settings.themeImport.label')}
         titleId="settings-ask-title"
         dismiss={close}
         escape={close}
@@ -162,10 +165,10 @@ export function ThemeDialogView({ dialog, on }: { dialog: ThemeDialog; on: (acti
         buttons={
           <>
             <button type="button" class="dialog-button" data-dismiss onClick={close}>
-              Close
+              {t('common.close.label')}
             </button>
             <button type="button" class="dialog-button primary" data-action="theme-import-use" onClick={() => on({ kind: 'use' })}>
-              Use for {scheme === 'light' ? 'Light' : 'Dark'}
+              {t('settings.themeImport.useFor.label')} {scheme === 'light' ? t('settings.appearance.scheme.light.label') : t('settings.appearance.scheme.dark.label')}
             </button>
           </>
         }
@@ -184,7 +187,7 @@ export function ThemeDialogView({ dialog, on }: { dialog: ThemeDialog; on: (acti
 
   return (
     <ModalFrame
-      title="Import VS Code theme"
+      title={t('settings.themeImport.label')}
       titleId="settings-ask-title"
       dismiss={close}
       escape={close}
@@ -194,24 +197,24 @@ export function ThemeDialogView({ dialog, on }: { dialog: ThemeDialog; on: (acti
       buttons={
         <>
           <button type="button" class="dialog-button" data-dismiss disabled={dialog.busy} onClick={close}>
-            Cancel
+            {t('common.cancel.label')}
           </button>
           <button type="button" class={`dialog-button primary${dialog.replace ? ' danger' : ''}`} data-action="theme-import-go" disabled={dialog.busy || !ready} onClick={(event) => showWorking(event.currentTarget, () => on({ kind: 'import' }))}>
-            {dialog.replace ? 'Replace' : 'Import'}
+            {dialog.replace ? t('common.replace.label') : t('common.import.label')}
           </button>
         </>
       }
     >
       <span class="file-toggle">
-        {tab('vscode', 'From VS Code')}
-        {tab('file', 'From a file')}
+        {tab('vscode', t('settings.themeImport.fromVsCode.label'))}
+        {tab('file', t('settings.themeImport.fromFile.label'))}
       </span>
       {dialog.tab === 'vscode' ? (
         <FoundThemes dialog={dialog} on={on} />
       ) : (
         <div class="dialog-field">
           <label class="dialog-label" for="settings-theme-import-path">
-            Path
+            {t('settings.themeImport.path.label')}
           </label>
           <input
             type="text"
@@ -225,7 +228,7 @@ export function ThemeDialogView({ dialog, on }: { dialog: ThemeDialog; on: (acti
             onInput={(event) => on({ kind: 'path', text: event.currentTarget.value })}
             onKeyDown={(event) => event.key === 'Enter' && pressPrimary(event.currentTarget)}
           />
-          <p class="settings-help">A color theme's .json on this environment's computer. Themes it includes are read from beside it.</p>
+          <p class="settings-help">{t('settings.themeImport.path.help')}</p>
         </div>
       )}
       {dialog.error === null ? null : (
@@ -241,23 +244,23 @@ export function ThemeDialogView({ dialog, on }: { dialog: ThemeDialog; on: (acti
 function ThemeDetails({ theme, scheme }: { theme: ThemeView; scheme: BackgroundScheme }) {
   return (
     <div class="settings-theme-details">
-      <p class="settings-help">{theme.path ?? 'Bundled.'}</p>
+      <p class="settings-help">{theme.path ?? t('settings.theme.bundled.status')}</p>
       {theme.error === null ? (
         <p class="settings-help">
-          {theme.coverage.set} of {theme.coverage.total} colors; {theme.coverage.total - theme.coverage.set} keep {builtIn(scheme)}'s.
+          {t('settings.theme.coverage.status', { set: theme.coverage.set, total: theme.coverage.total, kept: theme.coverage.total - theme.coverage.set, base: builtIn(scheme) })}
         </p>
       ) : (
         <p class="settings-field-error" role="alert">
-          Line {theme.error.line}: {theme.error.message} {builtIn(scheme)} shows until it is fixed.
+          {t('settings.theme.unreadable.error', { line: theme.error.line, why: theme.error.message, base: builtIn(scheme) })}
         </p>
       )}
-      {theme.scheme !== null && theme.scheme !== scheme ? <p class="settings-field-error">This is a {theme.scheme} theme; {builtIn(scheme)} shows.</p> : null}
+      {theme.scheme !== null && theme.scheme !== scheme ? <p class="settings-field-error">{t('settings.theme.otherScheme.note', { scheme: theme.scheme, base: builtIn(scheme) })}</p> : null}
       {theme.tokensProblem === null ? null : <p class="settings-field-error">{theme.tokensProblem}</p>}
       {theme.problems.length === 0 ? null : (
         <ul class="settings-theme-list settings-field-error">
           {theme.problems.map((problem) => (
             <li>
-              Line {problem.line}: {problem.message}
+              {t('settings.theme.problem.note', { line: problem.line, problem: problem.message })}
             </li>
           ))}
         </ul>
@@ -266,7 +269,7 @@ function ThemeDetails({ theme, scheme }: { theme: ThemeView; scheme: BackgroundS
         <ul class="settings-theme-list settings-note">
           {theme.contrast.map((failure) => (
             <li>
-              {failure.label}: {ratio(failure.ratio)}, under {ratio(failure.min)} ({failure.text} on {failure.background})
+              {t('settings.theme.contrast.status', { pair: failure.label, ratio: ratio(failure.ratio), least: ratio(failure.min), text: failure.text, background: failure.background })}
             </li>
           ))}
         </ul>
@@ -290,8 +293,7 @@ function ThemeRow({ state, scheme, error, fieldErrors, on }: { state: EditorStat
   const shown = themes.find((theme) => theme.id === (chosen === '' ? `2026-${scheme}` : chosen)) ?? null;
   const option = (theme: ThemeView) => (
     <option value={theme.id} selected={theme.id === chosen}>
-      {theme.label}
-      {theme.error === null ? '' : ' (has an error)'}
+      {theme.error === null ? theme.label : t('settings.theme.hasError.label', { theme: theme.label })}
     </option>
   );
 
@@ -301,30 +303,30 @@ function ThemeRow({ state, scheme, error, fieldErrors, on }: { state: EditorStat
       <div class="settings-input">
         <select id={id} class="dialog-select settings-select" aria-describedby={`${id}-help`} onChange={(event) => on.edit(field, (event.currentTarget as HTMLSelectElement).value)}>
           <option value="" selected={chosen === ''}>
-            {builtIn(scheme)} (built in)
+            {t('settings.theme.builtInNamed.label', { name: builtIn(scheme) })}
           </option>
-          {listed(false).length === 0 ? null : <optgroup label="Themes folder">{listed(false).map(option)}</optgroup>}
-          <optgroup label="Bundled">{listed(true).map(option)}</optgroup>
+          {listed(false).length === 0 ? null : <optgroup label={t('settings.theme.folder.label')}>{listed(false).map(option)}</optgroup>}
+          <optgroup label={t('settings.theme.bundled.label')}>{listed(true).map(option)}</optgroup>
           {chosen === '' || shown !== null ? null : (
             <option value={chosen} selected>
-              {chosen} (missing)
+              {t('settings.missingChoice.label', { value: chosen })}
             </option>
           )}
         </select>
         {shown === null ? null : (
-          <MenuButton as="span" look="icon" action={`theme-more-${scheme}`} name={`${field.label} actions`} title={`${field.label} actions`} icon="ellipsis" menu="">
+          <MenuButton as="span" look="icon" action={`theme-more-${scheme}`} name={t('settings.theme.actions.label', { theme: field.label })} title={t('settings.theme.actions.label', { theme: field.label })} icon="ellipsis" menu="">
             {(close) =>
               shown.preset ? (
-                <MenuRow action="theme-copy" icon="copy" label="Copy to themes folder" onClick={() => (close(true), on.copyTheme(scheme, shown.id))} />
+                <MenuRow action="theme-copy" icon="copy" label={t('settings.theme.copy.label')} onClick={() => (close(true), on.copyTheme(scheme, shown.id))} />
               ) : (
-                <MenuRow action="theme-remove" icon="trash" label="Remove…" onClick={() => (close(false), on.removeTheme(scheme, shown))} />
+                <MenuRow action="theme-remove" icon="trash" label={t('settings.theme.removeFile.label')} onClick={() => (close(false), on.removeTheme(scheme, shown))} />
               )
             }
           </MenuButton>
         )}
       </div>
       <div class="settings-row-errors">
-        {chosen !== '' && shown === null ? <p class="settings-field-error">No theme {chosen} is in {state.config.themesFolder} or among the bundled themes; {builtIn(scheme)} shows.</p> : null}
+        {chosen !== '' && shown === null ? <p class="settings-field-error">{t('settings.theme.missing.error', { theme: chosen, folder: state.config.themesFolder ?? '', base: builtIn(scheme) })}</p> : null}
         {shown === null || chosen === '' ? null : <ThemeDetails theme={shown} scheme={scheme} />}
         {error === null ? null : (
           <span class="settings-field-error" role="alert">
@@ -348,9 +350,9 @@ export function ThemesBlock({ state, fields, view, on }: { state: EditorState; f
         <ThemeRow state={state} scheme={scheme} error={view.themeError[scheme]} fieldErrors={errors(themeField(scheme))} on={on} />
       ))}
       <div class="settings-row">
-        <span class="settings-label">Use a theme from VS Code</span>
+        <span class="settings-label">{t('settings.themeImport.use.label')}</span>
         <button type="button" class="dialog-button" data-action="theme-import" onClick={() => on.importTheme()}>
-          Import VS Code theme…
+          {t('settings.themeImport.open.label')}
         </button>
       </div>
     </>

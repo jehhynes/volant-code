@@ -160,7 +160,7 @@ function SecretRow({ field, id, errors, on }: { field: Field; id: string; errors
 
   if (held) {
     return (
-      <ValueRow id={id} label={field.label} help={field.help} value="Set" errors={shown}>
+      <ValueRow id={id} label={field.label} help={field.help} value={t('settings.secret.set.status')} errors={shown}>
         <button ref={keep} type="button" class="dialog-button" onClick={() => turn(true)}>
           {t('settings.secret.replace.label')}
         </button>

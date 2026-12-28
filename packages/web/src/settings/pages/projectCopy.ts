@@ -16,8 +16,7 @@ export interface ProjectCopy {
   notes: string[];
 }
 
-const counted = (count: number, words: (s: string) => string): string[] => (count === 0 ? [] : [`${count} ${words(count === 1 ? '' : 's')}`]);
-const listed = (parts: readonly string[]): string => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)!}`);
+const listed = (parts: readonly string[]): string => (parts.length < 2 ? parts.join('') : t('settings.copy.list.label', { first: parts.slice(0, -1).join(', '), last: parts.at(-1)! }));
 
 /**
  * Adds to `value` what it lacks of the project `join` as `read`, the settings of the environment `join.from`, holds it. An entry that exists
@@ -111,14 +110,19 @@ export function copyProject(value: JsonObject, join: ProjectJoin, read: Pick<Edi
     if (value[name] === undefined && Object.keys(section(name)).length === 0) delete next[name];
   }
 
-  const added = [...counted(sources, (s) => `source${s}`), ...counted(playbooks, (s) => `playbook${s}`), ...counted(schedules, (s) => `schedule${s}`), ...counted(repos.length, (s) => (s === '' ? 'repository' : 'repositories'))];
+  const added = [
+    ...(sources === 0 ? [] : [t('settings.copy.sources.label', { count: sources })]),
+    ...(playbooks === 0 ? [] : [t('settings.copy.playbooks.label', { count: playbooks })]),
+    ...(schedules === 0 ? [] : [t('settings.copy.schedules.label', { count: schedules })]),
+    ...(repos.length === 0 ? [] : [t('settings.copy.repositories.label', { count: repos.length })]),
+  ];
 
   return {
     value: next,
     repos: { from: own.length, count: repos.length },
     notes: [
       added.length === 0 ? t('settings.copy.nothing.note', { name: from.name }) : t('settings.copy.done.note', { name: from.name, copied: listed(added) }),
-      ...(names ? [`${join.machine} will be the project's managing environment.`] : []),
+      ...(names ? [t('settings.copy.willManage.note', { name: join.machine })] : []),
       ...(added.length === 0 && !names ? [] : [t('settings.copy.unsaved.note')]),
       ...(repos.length === 0 ? [] : [t('settings.copy.folders.note')]),
       ...(taken.length === 0 ? [] : [t('settings.copy.namesTaken.note', { names: taken.join(', ') })]),
