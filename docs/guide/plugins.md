@@ -111,7 +111,7 @@ export default function start(host) {
 | `call(route, input, address?)` | Calls a route of the server module. |
 | `on(handler(environment, data))` | Hears the plugin's events from every environment the page reaches. |
 | `hello(handler(environment, { key, host }))` | Hears each environment's page stream connect. |
-| `environments()`, `choices()` | Every environment the page is connected to, and those Server's picker offers. |
+| `environments()`, `choices()` | Every environment the page is connected to, and those Server's picker offers: every environment the page has, connected or not. The projects checked in the list's filter limit neither. |
 | `connected(address)`, `state(address)` | Whether an environment is connected, and the plugin's state there: `on`, `off`, `problem`, `absent` or `older`. |
 | `openServer(address)`, `openWorkItem(address, id)` | Go to Server or to a work item. |
 | `projects()`, `phone()` | The checked projects, and whether this is the phone layout. |

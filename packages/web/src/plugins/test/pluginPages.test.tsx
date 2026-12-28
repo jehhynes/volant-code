@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 describe('pluginPages', () => {
-  it('gives a module every environment the page is connected to, though the picker, by the checked projects, offers none', async () => {
+  it('gives a module every environment the page is connected to, though the picker offers none', async () => {
     let host!: PluginHost;
     const { pages } = pagesOf(async () => ({ default: (given: PluginHost): PluginPage => ((host = given), {}) }), [slot('meter', 'aa')]);
 

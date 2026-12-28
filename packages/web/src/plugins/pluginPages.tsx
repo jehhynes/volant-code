@@ -32,7 +32,7 @@ export interface PluginHost {
   slice<T>(name: string, initial: T): PluginSlice<T>;
   /** Adds the plugin's stylesheet to the page, until its module stops. */
   style(css: string): void;
-  /** The environments Server's picker offers, in its order. */
+  /** The environments Server's picker offers, in its order: every one the page has, reached or not, whichever projects are checked. */
   choices(): readonly EnvironmentChoice[];
   /** The environments the page is connected to, its own first, whichever projects it shows. */
   environments(): readonly Environment[];

@@ -661,15 +661,16 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
-  it('draws no environment picker while one environment runs the checked project', async () => {
+  it("offers every environment in Server's picker while only one runs the checked project", async () => {
     localStorage.setItem('volant.projects', JSON.stringify(['acme']));
 
     const { page, own, laptop } = await start();
 
     await hellos(own, laptop, { own: 'acme', laptop: 'home' });
     await click('.icon-strip [data-action="icon-strip-task-manager"]');
-    await vi.waitFor(() => expect(posted('/held-list')).toEqual(['/v1/conversation/held-list']));
-    expect(root.querySelector('[data-action="environment-switch"]')).toBeNull();
+    await vi.waitFor(() => expect(posted('/held-list')).toEqual(['/v1/conversation/held-list', `${LAPTOP}/v1/conversation/held-list`]));
+    await click('[data-action="environments-switch"]');
+    expect([...root.querySelectorAll('.environment-menu .menu-row')].map((one) => one.textContent)).toEqual(['This computer', 'laptop']);
     page.close();
   });
 

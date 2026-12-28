@@ -741,7 +741,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     device,
   );
   // The environment Server and the worktree browser show (dialogEnvironment.tsx), chosen in their picker.
-  const dialogs = dialogEnvironment(store, environments, () => listed.projectEnvironments());
+  const dialogs = dialogEnvironment(store, environments);
   /** The commands of the environment the dialogs show. */
   const dialogPost: typeof post = (...args) => dialogs.client().post(...args);
   /** The environments of a project, or of every checked one for null, New session can start in: each the page can send commands to, the page's own first. */
