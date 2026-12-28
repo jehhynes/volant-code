@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -113,6 +113,14 @@ describe('two environments', () => {
     expect(laptopId).not.toBe(deskId);
     expect(await routeOf(laptop, LINKS.path)({})).toEqual({ status: 200, body: { paired: [] } });
 
+    // Each side's browser extension names the pages it serves, before Tailscale named either computer.
+    const extensionPages = (home: string): unknown => (JSON.parse(readFileSync(join(home, '.volant', 'web', 'chrome', 'manifest.json'), 'utf8')) as { externally_connectable: { matches: string[] } }).externally_connectable.matches;
+
+    for (const home of [temp.home, laptopHome.home]) {
+      mkdirSync(join(home, '.volant', 'web', 'chrome'), { recursive: true });
+      writeFileSync(join(home, '.volant', 'web', 'chrome', 'manifest.json'), JSON.stringify({ externally_connectable: { matches: ['http://127.0.0.1/*'] } }));
+    }
+
     // A notice queued before the pairing waits for it.
     const requestId = 'r-7';
 
@@ -124,6 +132,7 @@ describe('two environments', () => {
     expect(code.status).toBe(200);
     expect(await routeOf(laptop, LINK_PAIR_AT.path)({ address: 'desk.example.ts.net', code: code.body.code, manager: deskId })).toMatchObject({ status: 200, body: { paired: [{ environment: deskId, machine: 'desk.example.ts.net' }] } });
     expect(await routeOf(desk, LINKS.path)({})).toMatchObject({ status: 200, body: { paired: [{ environment: laptopId, machine: 'laptop.example.ts.net' }] } });
+    expect([extensionPages(temp.home), extensionPages(laptopHome.home)]).toEqual([['http://127.0.0.1/*', 'https://laptop.example.ts.net/*'], ['http://127.0.0.1/*', 'https://desk.example.ts.net/*']]);
 
     // The laptop calls the desk: pairing sends the waiting notice, which the desk applies.
     await until(() => laptop.store.link.notice(requestId)?.answer ?? null);
@@ -140,6 +149,7 @@ describe('two environments', () => {
     // Forget on the desk ends the pairing on both sides.
     expect(await routeOf(desk, LINK_FORGET_ENVIRONMENT.path)({ environment: laptopId })).toEqual({ status: 200, body: { paired: [] } });
     expect(await routeOf(laptop, LINKS.path)({})).toEqual({ status: 200, body: { paired: [] } });
+    expect([extensionPages(temp.home), extensionPages(laptopHome.home)]).toEqual([['http://127.0.0.1/*'], ['http://127.0.0.1/*']]);
 
     // Paired again, Forget on the laptop while the desk is offline ends the laptop's side; the desk drops its own at its next call.
     const again = (await routeOf(desk, LINK_CODE.path)({})) as { body: { code: string } };

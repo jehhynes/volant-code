@@ -13,8 +13,8 @@ const REMOTE_FILE = 'remote.json';
 
 /**
  * Installs the browser extension's unpacked build an extension carries in `<webDir>/chrome/`, whole or not at all: copied beside it first and
- * renamed into place, the installed copy kept aside until then and put back when the new one cannot take its place. The tailnet page the
- * installed copy names (`letLocalPage`) stays named, since an install that leaves the server bundle unchanged restarts no server to name it
+ * renamed into place, the installed copy kept aside until then and put back when the new one cannot take its place. The pages the
+ * installed copy names (`letPages`) stay named, since an install that leaves the server bundle unchanged restarts no server to name them
  * again. False when the dist carries none; throws when it cannot be copied.
  */
 export function installBrowserExtension(source: string, webDir: string, rename: (from: string, to: string) => void = renameSync): boolean {
@@ -24,7 +24,7 @@ export function installBrowserExtension(source: string, webDir: string, rename: 
 
   const target = join(webDir, BROWSER_EXTENSION_DIR);
   const temporary = `${target}.${process.pid}.tmp`;
-  const page = localPageOf(join(target, 'manifest.json'));
+  const pages = pagesOf(join(target, 'manifest.json'));
 
   mkdirSync(webDir, { recursive: true });
   const previous = `${target}.${process.pid}.old`;
@@ -33,8 +33,8 @@ export function installBrowserExtension(source: string, webDir: string, rename: 
   rmSync(previous, { recursive: true, force: true });
   cpSync(source, temporary, { recursive: true });
 
-  if (page !== null) {
-    nameLocalPage(join(temporary, 'manifest.json'), page);
+  if (pages.length > 0) {
+    namePages(join(temporary, 'manifest.json'), pages);
   }
 
   if (sameFiles(temporary, target)) {
@@ -64,29 +64,28 @@ export function installBrowserExtension(source: string, webDir: string, rename: 
 }
 
 /**
- * Lets this computer's page at its tailnet name, `origin` (`https://<machine name>`), message the installed extension as the 127.0.0.1 page
- * does: its manifest's `externally_connectable` keeps the loopback entries and names `origin` in place of any earlier name, and the extension
- * serves the HTTPS pages listed there. Chrome reads the change when the extension is reloaded, so a Tailscale that stops answering removes
- * nothing. True when the manifest changed; false when it already named `origin` or no extension is installed.
+ * Lets `pages`, this computer's page at its tailnet name and its paired environments' (`https://<machine name>`), message the installed
+ * extension as the 127.0.0.1 page does: its manifest's `externally_connectable` keeps the loopback entries and names `pages` in place of the
+ * earlier ones, and the extension serves the HTTPS pages listed there. Chrome reads the change when the extension is reloaded. True when the
+ * manifest changed; false when it already named them or no extension is installed.
  */
-export function letLocalPage(webDir: string, origin: string): boolean {
-  return nameLocalPage(join(webDir, BROWSER_EXTENSION_DIR, 'manifest.json'), origin);
+export function letPages(webDir: string, pages: readonly string[]): boolean {
+  return namePages(join(webDir, BROWSER_EXTENSION_DIR, 'manifest.json'), pages);
 }
 
-/** The tailnet page a manifest's `externally_connectable` names, or null for none or no manifest. */
-function localPageOf(file: string): string | null {
+/** The HTTPS pages a manifest's `externally_connectable` names; none for no manifest. */
+function pagesOf(file: string): string[] {
   try {
     const manifest = JSON.parse(readFileSync(file, 'utf8')) as { externally_connectable?: { matches?: string[] } };
-    const match = manifest.externally_connectable?.matches?.find((one) => one.startsWith('https://'));
 
-    return match === undefined ? null : match.replace(/\/\*$/, '');
+    return (manifest.externally_connectable?.matches ?? []).filter((match) => match.startsWith('https://')).map((match) => match.replace(/\/\*$/, ''));
   } catch {
-    return null;
+    return [];
   }
 }
 
-/** `letLocalPage` on one manifest file. */
-function nameLocalPage(file: string, origin: string): boolean {
+/** `letPages` on one manifest file. */
+function namePages(file: string, pages: readonly string[]): boolean {
   let manifest: { externally_connectable?: { matches?: string[] } };
 
   try {
@@ -96,7 +95,7 @@ function nameLocalPage(file: string, origin: string): boolean {
   }
 
   const before = manifest.externally_connectable?.matches ?? [];
-  const matches = [...before.filter((match) => !match.startsWith('https://')), `${origin}/*`];
+  const matches = [...before.filter((match) => !match.startsWith('https://')), ...pageMatches(pages)];
 
   if (matches.join('\n') === before.join('\n')) {
     return false;
@@ -106,6 +105,11 @@ function nameLocalPage(file: string, origin: string): boolean {
   writeFileSync(`${file}.tmp`, `${JSON.stringify(manifest, null, 2)}\n`);
   renameSync(`${file}.tmp`, file);
   return true;
+}
+
+/** The match pattern of each page's origin, once each. */
+function pageMatches(pages: readonly string[]): string[] {
+  return [...new Set(pages)].map((page) => `${page}/*`);
 }
 
 /** Whether two folders hold the same files with the same bytes. */
@@ -134,9 +138,10 @@ function filesUnder(root: string, dir = ''): string[] {
  * The installed browser extension as a zip of one folder, or null when none is installed. For another device, `origin` is the web
  * page's HTTPS origin: the copy names it in `remote.json`, and its manifest adds a host permission for that name, so the extension reaches the server
  * through the page's origin with the page's sign-in, and lets the page there message it (`externally_connectable`), so the page's links open in
- * its tab group. With no origin the copy is the build as it is, which reaches the server on this computer.
+ * its tab group. With no origin the copy is the build as it is, which reaches the server on this computer. Either copy also lets `pages`
+ * message it: this computer's page at its tailnet name and its paired environments' as they are now.
  */
-export function browserExtensionZip(webDir: string, origin: string | null): Buffer | null {
+export function browserExtensionZip(webDir: string, origin: string | null, pages: readonly string[]): Buffer | null {
   const dir = join(webDir, BROWSER_EXTENSION_DIR);
   let files: string[];
 
@@ -153,14 +158,19 @@ export function browserExtensionZip(webDir: string, origin: string | null): Buff
   const entries = files.map((name) => {
     const body = readFileSync(join(dir, ...name.split('/')));
 
-    if (name !== 'manifest.json' || origin === null) {
+    if (name !== 'manifest.json') {
       return { name, body };
     }
 
     const manifest = JSON.parse(body.toString('utf8')) as { host_permissions?: string[]; externally_connectable?: { matches: string[] } };
 
-    manifest.host_permissions = [...(manifest.host_permissions ?? []), `${origin}/*`];
-    manifest.externally_connectable = { matches: [`${origin}/*`] };
+    if (origin === null) {
+      manifest.externally_connectable = { matches: [...(manifest.externally_connectable?.matches ?? []).filter((match) => !match.startsWith('https://')), ...pageMatches(pages)] };
+    } else {
+      manifest.host_permissions = [...(manifest.host_permissions ?? []), `${origin}/*`];
+      manifest.externally_connectable = { matches: pageMatches([origin, ...pages]) };
+    }
+
     return { name, body: Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`) };
   });
 

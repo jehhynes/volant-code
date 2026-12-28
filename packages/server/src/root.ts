@@ -30,7 +30,7 @@ import type { Contributions } from './contributions.js';
 import { newPageAccess, pageApp, toOwnPages } from './app.js';
 import { RemoteAccessReader } from './access/remoteAccess.js';
 import { tailscaleRoutes } from './access/tailscaleSetup.js';
-import { letLocalPage } from './install/browserExtension.js';
+import { letPages } from './install/browserExtension.js';
 import { LinkAccess } from './access/linkAccess.js';
 import { keptWhois, tailscaleWhois } from './access/linkCaller.js';
 import { tailscaleCli } from './access/tailscale.js';
@@ -639,18 +639,36 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const pagePort = async () => (Number(new URL(await address.url()).port) === settings().web.port ? settings().web.port : null);
   const remote = new RemoteAccessReader({ exec, log, port: pagePort });
 
-  // This computer's page at its tailnet name reaches the installed extension as the 127.0.0.1 page does.
-  remote.onChange(() => {
+  /** The pages the browser extension serves besides the one it reaches: this computer's at its tailnet name and its paired environments'. */
+  const extensionPages = (): string[] => {
     const own = remote.ownAddress();
 
+    return [...(own === null ? [] : [own]), ...store.link.pairs(environment.id).map((pair) => `https://${pair.machine}`)];
+  };
+  const letExtensionPages = (): void => {
+    const pages = extensionPages();
+
     try {
-      if (own !== null && letLocalPage(join(volantFolder, 'web'), own)) {
-        log(`browser extension: lets ${own} reach it; reload it in chrome://extensions`);
+      if (letPages(join(volantFolder, 'web'), pages)) {
+        log(`browser extension: lets ${pages.join(', ') || 'only the pages on this computer'} reach the extension; reload the extension in chrome://extensions`);
       }
     } catch (error) {
-      log(`browser extension: could not let ${own} reach it: ${(error as Error).message}`, 'warn');
+      log(`browser extension: could not name the pages that reach the extension: ${(error as Error).message}`, 'warn');
+    }
+  };
+
+  // A Tailscale that stops answering takes this computer's page from no extension.
+  remote.onChange(() => {
+    if (remote.ownAddress() !== null) {
+      letExtensionPages();
     }
   });
+
+  /** A pairing began or ended, or a notice between environments changed. */
+  const linkChanged = (): void => {
+    letExtensionPages();
+    builder.schedule();
+  };
   // Each window sees only its own work item; views are built off the main thread and published whole.
   const scopes = new PageScopes({
     // Each page shows the projects it chose; what a route names is checked against them.
@@ -684,7 +702,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The page's sign-ins, which auto pairing's relayed codes and its hourly device check also reach; the router ends their open pages.
   const pageAccess = newPageAccess({ access: store.access, now, scopes, pageEvents });
   let endSignIn: (signIn: string) => void = () => {};
-  const linkSender = new LinkSender({ store: store.link, environment: () => environment.id, projects: () => settings().projects, now, log, changed: () => builder.schedule(), track: (work) => activity.run('notices are being sent', work), ...(options.linkPost === undefined ? {} : { post: options.linkPost }) });
+  const linkSender = new LinkSender({ store: store.link, environment: () => environment.id, projects: () => settings().projects, now, log, changed: linkChanged, track: (work) => activity.run('notices are being sent', work), ...(options.linkPost === undefined ? {} : { post: options.linkPost }) });
   const linkDevices = new LinkDevices({
     access: pageAccess,
     ask: (id, ids) => linkSender.devices(id, ids),
@@ -712,7 +730,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     now,
     pageAccess: () => pageAccess,
     autoPair: () => settings().web.autoPair,
-    changed: () => builder.schedule(),
+    changed: linkChanged,
     paired: (id) => toOwnPages({ access: store.access, scopes, pageEvents })(ENVIRONMENT_PAIRED, { id }),
     installPlugin: (id, release) => releases.installPin(id, release),
     pluginMessage: (id, machine, data) => pluginHost.receive(id, machine, data),
@@ -1248,7 +1266,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       pageAccess,
       relayedBy,
       attachEndSignIn: (end) => (endSignIn = end),
-      link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, notices, pageEvents, conversation, pageConsole, asset: (name) => (name === 'index.html' ? withLanguage(withAppearance(pageAsset(name, volantFolder), appearance), settings().web.language, options.release === undefined) : (appearance.asset(name) ?? pluginPage(name) ?? pageAsset(name, volantFolder))), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
+      link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, notices, pageEvents, conversation, pageConsole, asset: (name) => (name === 'index.html' ? withLanguage(withAppearance(pageAsset(name, volantFolder), appearance), settings().web.language, options.release === undefined) : (appearance.asset(name) ?? pluginPage(name) ?? pageAsset(name, volantFolder))), volantFolder, extensionPages, iframeEnabled: () => settings().web.iframeBrowser }),
     pagePort: () => settings().web.port,
     extensionRoutes: extensionReads({ work: store.work, model: () => views().model, iframeEnabled: () => settings().web.iframeBrowser, pageUrl: () => address.url(), ownAddress: () => remote.ownAddress(), now }),
     started,

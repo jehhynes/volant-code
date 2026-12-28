@@ -246,7 +246,7 @@ The domain's transitions, harnesses and their session modes, the terminal host w
 
 - **A session's `link --own` is not passed on.** When a session marks an issue of a project that another environment manages, the managing environment does not learn of the mark, so the issue gets its own work item there when it is assigned.
 - **A ticket two sources list** is owned by the source that first stored it, in each environment separately. A start whose source the chosen environment does not hold the ticket under is refused.
-- **The browser extension asks one server,** so its status pills and hidden snoozed cards on GitHub boards reflect that environment alone, and Open in the extension opens that environment's page.
+- **The browser extension reads GitHub boards from one server,** so its status pills and hidden snoozed cards reflect that environment alone. Its embedded tabs work on the page of every environment paired with the one it was downloaded from.
 - **No retry elsewhere.** A work item whose environment is off waits for it.
 
 ## Loading another environment's content

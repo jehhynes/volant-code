@@ -441,23 +441,29 @@ describe('iframe host authentication', () => {
     ).toBe(false);
     expect(await iframeEnabled(async () => reply({ enabled: false }), 'https://pc.tail.ts.net', 'https://pc.tail.ts.net')).toBe(false);
   });
-  it("serves this computer's page at the tailnet name its manifest lists, once the local server vouches for it", async () => {
-    vi.stubGlobal('chrome', { runtime: { getManifest: () => ({ externally_connectable: { matches: ['http://127.0.0.1/*', 'http://localhost/*', 'https://desk.tail.ts.net/*'] } }) } });
+  it("serves the HTTPS pages its manifest names by each page's own answer, in a local copy and one for another device, while the copy's own server is off", async () => {
+    vi.stubGlobal('chrome', { runtime: { getManifest: () => ({ externally_connectable: { matches: ['http://127.0.0.1/*', 'http://localhost/*', 'https://pc.tail.ts.net/*', 'https://laptop.tail.ts.net/*'] } }) } });
     onTestFinished(() => { vi.unstubAllGlobals(); });
+    let laptop = new Response(JSON.stringify({ enabled: true }));
     const asked: string[] = [];
-    const vouched: string[] = [];
     const fetch = async (url: string) => {
       asked.push(url);
-      return ({ ok: true, json: async () => (url === 'http://127.0.0.1:47615/iframe' ? { enabled: true, origins: ['http://127.0.0.1:4000', ...vouched] } : { enabled: true }) }) as Response;
+      if (!url.startsWith('https://laptop.tail.ts.net/')) throw new Error('offline');
+      return laptop.clone();
     };
 
-    expect([iframePage('https://desk.tail.ts.net/page/', null), iframePage('https://laptop.tail.ts.net/page/', null)]).toEqual(['https://desk.tail.ts.net', null]);
-    // The manifest names it, but the server on this computer does not vouch for it yet.
-    expect(await iframeEnabled(fetch, 'https://desk.tail.ts.net', null)).toBe(false);
-    vouched.push('https://desk.tail.ts.net');
-    asked.length = 0;
-    expect(await iframeEnabled(fetch, 'https://desk.tail.ts.net', null)).toBe(true);
-    expect(asked).toEqual(['http://127.0.0.1:47615/iframe', 'https://desk.tail.ts.net/v1/browser/iframe']);
+    for (const remote of [null, 'https://pc.tail.ts.net']) {
+      expect([iframePage('https://laptop.tail.ts.net/page/', remote), iframePage('https://other.tail.ts.net/page/', remote), iframePage('http://laptop.tail.ts.net/page/', remote)]).toEqual(['https://laptop.tail.ts.net', null, null]);
+      asked.length = 0;
+      laptop = new Response(JSON.stringify({ enabled: true }));
+      expect(await iframeEnabled(fetch, 'https://laptop.tail.ts.net', remote)).toBe(true);
+      expect(asked).toEqual(['https://laptop.tail.ts.net/v1/browser/iframe']);
+      laptop = new Response(JSON.stringify({ enabled: false }));
+      expect(await iframeEnabled(fetch, 'https://laptop.tail.ts.net', remote)).toBe(false);
+      laptop = new Response('{}', { status: 401 });
+      expect(await iframeEnabled(fetch, 'https://laptop.tail.ts.net', remote)).toBe(false);
+      expect(await iframeEnabled(fetch, 'https://other.tail.ts.net', remote)).toBe(false);
+    }
   });
   it('rejects a local server check at IFRAME.timeoutMs across both addresses, and aborts the address still asked', async () => {
     vi.useFakeTimers();

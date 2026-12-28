@@ -20,6 +20,8 @@ You need to be at both computers.
 
 That pairs them in both directions. **End pairing** ends the pairing on both computers.
 
+If you use the [browser extension](install-browser-extension.md), download it again after either one, so that it knows which computers' pages to work with.
+
 Two switches let sessions on one computer send messages to sessions on the other, or start work there. Leave them off unless you want that.
 
 ## See every computer on your phone

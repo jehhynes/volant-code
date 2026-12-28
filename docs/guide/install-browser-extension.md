@@ -12,12 +12,14 @@ It needs Chrome or Edge 145 or later on a computer. Firefox and phones open link
 
 Do this in the browser you use Volant Code in, with Volant Code open and signed in. On another computer, [pair its browser](devices.md#pair-a-device) first.
 
+One copy works with every computer you have [paired](several-computers.md#pair-two-computers) with the one you download it from. If you use several, pair them before you download it.
+
 1. In Settings › Embedded browser, turn on **Embedded browser tabs** and select **Save**.
 2. Under Get the browser extension, select **Download**, then extract the zip. Keep the folder: the browser runs the extension from it.
 3. Open `chrome://extensions`, or `edge://extensions` in Edge, and turn on **Developer mode**.
 4. Select **Load unpacked** and choose the extracted `volant-extension` folder.
 
-The extension does not update itself. After you update Volant Code, download it again, replace the folder's files and press the extension's reload button in `chrome://extensions`.
+The extension does not update itself. After you update Volant Code, download it again, replace the folder's files and press the extension's reload button in `chrome://extensions`. Do the same after you pair or forget a computer: until then, your copy leaves out the new one and still trusts the forgotten one.
 
 ## Embedded browser tabs
 
@@ -75,7 +77,7 @@ There is no shortcut to download. Use **Open in the extension** instead.
 ## Troubleshooting
 
 - **A GitHub board shows nothing from Volant Code:** open Volant Code in the same browser. If it asks for a pairing code, pair the browser.
-- **The extension does not answer, or More actions has no Open in the extension:** press the extension's reload button in `chrome://extensions`, then reload the page.
+- **The extension does not answer, or More actions has no Open in the extension:** check that **Embedded browser tabs** is on at the address you have open, since each computer has its own setting. Then press the extension's reload button in `chrome://extensions` and reload the page. If the item is still missing, you downloaded the extension before you paired this computer, or from one that is not paired with it: [download it again](#install-it).
 - **A tab says "127.0.0.1 refused to connect":** update Volant Code, then reload its page with Ctrl+Shift+R.
 - **No desktop notifications:** allow them in an ordinary Volant Code page, not the one the extension opens.
 - **The download says there is no browser extension:** run `npx volant-code@latest`.

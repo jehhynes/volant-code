@@ -43,6 +43,8 @@ export interface PageAppDeps {
   volantFolder: string;
   /** Whether the page lets the browser extension frame it (`web.iframeBrowser`). */
   iframeEnabled(): boolean;
+  /** The pages a downloaded browser extension serves besides the one it reaches. */
+  extensionPages(): string[];
 }
 
 /** Sends an event to this environment's own pages only, as Devices shows only on this computer's: of a new device, or a new pairing. */
@@ -97,7 +99,7 @@ export function pageApp(deps: PageAppDeps): Pick<ServerApp, 'windowClosed' | 'co
       isPage: (key) => scopes.isPage(key),
       scopes,
       console: (scope, send, end) => deps.pageConsole.open(scope, send, end),
-      browser: { iframeEnabled: deps.iframeEnabled, download: (origin) => browserExtensionZip(join(deps.volantFolder, 'web'), origin) },
+      browser: { iframeEnabled: deps.iframeEnabled, download: (origin) => browserExtensionZip(join(deps.volantFolder, 'web'), origin, deps.extensionPages()) },
       ...(deps.link === undefined ? {} : { link: deps.link }),
     },
     attachPageUrl: (url) => deps.address.attach(url),

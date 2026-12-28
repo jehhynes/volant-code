@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { browserExtensionZip, installBrowserExtension, letLocalPage, zip } from '../browserExtension.js';
+import { browserExtensionZip, installBrowserExtension, letPages, zip } from '../browserExtension.js';
 import { unzip } from './unzip.js';
 
 /** An extension's `dist/chrome` as extensions/chrome builds it. */
@@ -22,7 +22,7 @@ describe('the browser extension download', () => {
 
     expect(installBrowserExtension(join(web, 'none'), web)).toBe(false);
     expect(existsSync(join(web, 'chrome'))).toBe(false);
-    expect(browserExtensionZip(web, null)).toBeNull();
+    expect(browserExtensionZip(web, null, [])).toBeNull();
 
     const source = built();
 
@@ -33,25 +33,29 @@ describe('the browser extension download', () => {
     expect(readFileSync(join(web, 'chrome', 'background.js'), 'utf8')).toBe('console.log(2);');
   });
 
-  it("names this computer's tailnet page in the installed manifest once, beside the loopback entries, and leaves no extension alone", () => {
+  it("names this computer's and its paired environments' pages in the installed manifest, in place of the earlier ones and beside the loopback entries", () => {
     const web = join(mkdtempSync(join(tmpdir(), 'vc-chrome-volant-')), 'web');
     const matches = (): unknown => (JSON.parse(readFileSync(join(web, 'chrome', 'manifest.json'), 'utf8')) as { externally_connectable: { matches: string[] } }).externally_connectable.matches;
 
-    expect(letLocalPage(web, 'https://desk.example.ts.net')).toBe(false);
+    expect(letPages(web, ['https://desk.example.ts.net'])).toBe(false);
     installBrowserExtension(built(), web);
-    expect([letLocalPage(web, 'https://desk.example.ts.net'), matches()]).toEqual([true, ['http://127.0.0.1/*', 'http://localhost/*', 'https://desk.example.ts.net/*']]);
-    expect(letLocalPage(web, 'https://desk.example.ts.net')).toBe(false);
-    expect([letLocalPage(web, 'https://pc.example.ts.net'), matches()]).toEqual([true, ['http://127.0.0.1/*', 'http://localhost/*', 'https://pc.example.ts.net/*']]);
+    expect([letPages(web, ['https://desk.example.ts.net']), matches()]).toEqual([true, ['http://127.0.0.1/*', 'http://localhost/*', 'https://desk.example.ts.net/*']]);
+    expect(letPages(web, ['https://desk.example.ts.net'])).toBe(false);
+    expect([letPages(web, ['https://pc.example.ts.net', 'https://laptop.example.ts.net']), matches()]).toEqual([true, ['http://127.0.0.1/*', 'http://localhost/*', 'https://pc.example.ts.net/*', 'https://laptop.example.ts.net/*']]);
     // Installing the build again keeps the name, as no server restarts to write it.
     const source = built();
 
     writeFileSync(join(source, 'background.js'), 'console.log(3);');
     expect(installBrowserExtension(source, web)).toBe(true);
-    expect([readFileSync(join(web, 'chrome', 'background.js'), 'utf8'), matches()]).toEqual(['console.log(3);', ['http://127.0.0.1/*', 'http://localhost/*', 'https://pc.example.ts.net/*']]);
+    expect([readFileSync(join(web, 'chrome', 'background.js'), 'utf8'), matches()]).toEqual(['console.log(3);', ['http://127.0.0.1/*', 'http://localhost/*', 'https://pc.example.ts.net/*', 'https://laptop.example.ts.net/*']]);
     expect(readdirSync(join(web, '..')).sort()).toEqual(['web']);
     expect(readdirSync(web)).toEqual(['chrome']);
-    // A copy for another device names only that device's page.
-    expect(JSON.parse(unzip(browserExtensionZip(web, 'https://laptop.example.ts.net')!).get('volant-extension/manifest.json')!.toString('utf8')).externally_connectable).toEqual({ matches: ['https://laptop.example.ts.net/*'] });
+    // A download names the pages as they are now, not those of the installed copy: a forgotten environment's is gone.
+    const downloaded = (origin: string | null, pages: string[]): unknown => JSON.parse(unzip(browserExtensionZip(web, origin, pages)!).get('volant-extension/manifest.json')!.toString('utf8')).externally_connectable.matches;
+
+    expect(downloaded('https://pc.example.ts.net', ['https://pc.example.ts.net', 'https://mini.example.ts.net'])).toEqual(['https://pc.example.ts.net/*', 'https://mini.example.ts.net/*']);
+    expect(downloaded(null, ['https://mini.example.ts.net'])).toEqual(['http://127.0.0.1/*', 'http://localhost/*', 'https://mini.example.ts.net/*']);
+    expect([letPages(web, []), matches()]).toEqual([true, ['http://127.0.0.1/*', 'http://localhost/*']]);
   });
 
   it('keeps the installed copy when the new one cannot take its place', () => {
@@ -80,13 +84,13 @@ describe('the browser extension download', () => {
 
     installBrowserExtension(built(), web);
 
-    const archive = browserExtensionZip(web, null)!;
+    const archive = browserExtensionZip(web, null, [])!;
     const files = unzip(archive);
 
     expect([...files.keys()]).toEqual(['volant-extension/background.js', 'volant-extension/icons/icon-16.png', 'volant-extension/manifest.json']);
     expect(files.get('volant-extension/icons/icon-16.png')).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 255]));
     expect(JSON.parse(files.get('volant-extension/manifest.json')!.toString('utf8')).host_permissions).toEqual(['http://127.0.0.1:47615/*']);
-    expect(browserExtensionZip(web, null)!.equals(archive)).toBe(true);
+    expect(browserExtensionZip(web, null, [])!.equals(archive)).toBe(true);
   });
 
   it("gives another device a copy that names the page's origin and may reach it, and leaves out links and a stale remote.json", () => {
@@ -102,7 +106,7 @@ describe('the browser extension download', () => {
       // Windows without the right to make links: nothing to leave out.
     }
 
-    const files = unzip(browserExtensionZip(web, 'https://pc.tail.ts.net')!);
+    const files = unzip(browserExtensionZip(web, 'https://pc.tail.ts.net', [])!);
 
     expect([...files.keys()]).toEqual(['volant-extension/background.js', 'volant-extension/icons/icon-16.png', 'volant-extension/manifest.json', 'volant-extension/remote.json']);
     expect(JSON.parse(files.get('volant-extension/remote.json')!.toString('utf8'))).toEqual({ origin: 'https://pc.tail.ts.net' });

@@ -273,7 +273,7 @@ describe('answerLink', () => {
     return { opened, open: async (url: string) => void opened.push(url) };
   };
 
-  it("hears a loopback page or its manifest's tailnet page for the server on this computer, and only the page's origin for a copy on another device", async () => {
+  it("hears a loopback page or its manifest's tailnet page for the server on this computer, and the page's origin and its manifest's pages for a copy on another device", async () => {
     const local = opener();
 
     expect(await answerLink({ type: 'links' }, 'http://127.0.0.1:47615', null, local.open)).toEqual({ links: true, hostLaunch: true });
@@ -297,6 +297,9 @@ describe('answerLink', () => {
     expect(await answerLink({ type: 'open', url: 'https://github.com/o/r/pull/9', until: null }, 'https://pc.tail.ts.net', 'https://pc.tail.ts.net', remote.open)).toEqual({ opened: true });
     expect(await answerLink({ type: 'open', url: 'https://github.com/o/r/pull/9', until: null }, 'http://127.0.0.1:47615', 'https://pc.tail.ts.net', remote.open)).toEqual({ error: 'Only the Volant Code page can ask this.' });
     expect(await answerLink({ type: 'open', url: 'https://github.com/o/r/pull/9', until: null }, 'https://other.tail.ts.net', 'https://pc.tail.ts.net', remote.open)).toEqual({ error: 'Only the Volant Code page can ask this.' });
+    // A paired environment's page, which the download's manifest names.
+    vi.stubGlobal('chrome', { runtime: { getManifest: () => ({ externally_connectable: { matches: ['https://pc.tail.ts.net/*', 'https://laptop.tail.ts.net/*'] } }) } });
+    expect(await answerLink({ type: 'links' }, 'https://laptop.tail.ts.net', 'https://pc.tail.ts.net', remote.open)).toEqual({ links: true, hostLaunch: true });
     expect(await answerLink({ type: 'links' }, undefined, 'https://pc.tail.ts.net', remote.open)).toEqual({ error: 'Only the Volant Code page can ask this.' });
     expect(remote.opened).toEqual(['https://github.com/o/r/pull/9']);
   });

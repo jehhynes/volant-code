@@ -1,7 +1,5 @@
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
-import { localPages } from '../embedding/iframe.js';
-
-const LOOPBACK_PAGE = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/;
+import { servedOrigin } from '../embedding/iframe.js';
 
 /** The name of the tab group that holds Volant Code's links in a window. */
 export const GROUP_TITLE = 'Volant Code';
@@ -179,14 +177,11 @@ export function linkRequest(message: unknown): LinkRequest | null {
 }
 
 /**
- * Answers the web page's link request: only the page of the server this copy reaches is heard, a loopback page or the tailnet page its
- * manifest names for the server on this computer, or the page's own origin for a copy on another device. `links` also says this copy opens its host
+ * Answers the web page's link request: only a page this copy serves is heard (`servedOrigin`). `links` also says this copy opens its host
  * with no link (`hostLaunch`), which an older copy refuses.
  */
 export async function answerLink(request: LinkRequest, origin: string | undefined, serverOrigin: string | null, open: (url: string, deadline?: number) => Promise<unknown>): Promise<{ links: true; hostLaunch: true } | { opened: true } | { error: string }> {
-  const heard = origin !== undefined && (serverOrigin === null ? LOOPBACK_PAGE.test(origin) || localPages().includes(origin) : origin === serverOrigin);
-
-  if (!heard) {
+  if (origin === undefined || !servedOrigin(origin, serverOrigin)) {
     return { error: 'Only the Volant Code page can ask this.' };
   }
 

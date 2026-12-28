@@ -351,7 +351,7 @@ describe('createServerApp', () => {
     await vi.waitFor(async () => expect(await extension(app, IFRAME)).toEqual({ status: 200, body: { enabled: true, origins: ['http://127.0.0.1:4321', 'http://localhost:4321', 'https://desk.example.ts.net'] } }));
     // The earlier name gives way; the loopback entries stay.
     expect(JSON.parse(readFileSync(manifest, 'utf8'))).toEqual({ name: 'Volant Code', externally_connectable: { matches: ['http://127.0.0.1/*', 'http://localhost/*', 'https://desk.example.ts.net/*'] } });
-    expect(logs).toContain('browser extension: lets https://desk.example.ts.net reach it; reload it in chrome://extensions');
+    expect(logs).toContain('browser extension: lets https://desk.example.ts.net reach the extension; reload the extension in chrome://extensions');
   });
 
   it('serves the page to the tailnet, keeps the other settings and lets the devices in at once, from this computer only', async () => {

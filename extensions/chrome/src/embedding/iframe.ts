@@ -33,7 +33,8 @@ export const REASON_MS = 2_000;
 
 /**
  * Whether the server lets this origin's host page run, with the cause of a refusal the server explains: no sign-in (401), its own reason for
- * refusing the address (403), or the setting off. Local origins are vouched for by the fixed server endpoint, never by the requesting page's server.
+ * refusing the address (403), or the setting off. A loopback page is vouched for by the fixed server endpoint, never by the requesting page's own
+ * server; an HTTPS page by the manifest that names it, so a paired environment's works while this computer's server is off.
  */
 export function iframeProbe(fetchUrl: (url: string) => Promise<Response>, origin: string, remote: string | null): Promise<HostAccess | HostRefusal> {
   return probe(fetchUrl, origin, remote, true);
@@ -60,7 +61,7 @@ async function probe(fetchUrl: (url: string) => Promise<Response>, origin: strin
     if (!response.ok) return 'refused';
     try { return { body: await response.json() }; } catch { return 'refused'; }
   };
-  if (remote === null) {
+  if (origin.startsWith('http://')) {
     const response = await read(loopbackUrl(IFRAME));
     if (typeof response === 'string' || 'refused' in response) return response;
     const state = parsedAnswer(IFRAME, response.body);
@@ -171,24 +172,27 @@ export function iframePageRule(tabId: number, origin: string, id: number): Ifram
 }
 
 /**
- * This computer's page at its tailnet name, as the server writes it into the installed extension's `externally_connectable`, which lets it
- * message the extension; none in a copy for another device, whose `remote` names its page.
+ * The HTTPS pages the server that gave this copy wrote into its `externally_connectable`, which lets them message the extension: that
+ * computer's page at its tailnet name and those of its paired environments.
  */
-export function localPages(): string[] {
+function namedPages(): string[] {
   const manifest = (globalThis as { chrome?: { runtime?: { getManifest?(): { externally_connectable?: { matches?: string[] } } } } }).chrome?.runtime?.getManifest?.();
   return (manifest?.externally_connectable?.matches ?? []).flatMap((match) => /^https:\/\/[a-z0-9.-]+\/\*$/.test(match) ? [match.slice(0, -2)] : []);
 }
 
-/** The origin of a Volant Code page the extension serves: this computer's at 127.0.0.1, localhost or its tailnet name, or `remote`'s. */
+/**
+ * Whether the extension serves the Volant Code page at `origin`: `remote`'s, for a copy on another device, or this computer's at 127.0.0.1 or
+ * localhost, and for either copy each page its manifest names.
+ */
+export function servedOrigin(origin: string, remote: string | null): boolean {
+  return (remote === null ? /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin) : origin === remote) || namedPages().includes(origin);
+}
+
+/** The origin of a Volant Code page the extension serves (`servedOrigin`), or null. */
 export function iframePage(url: string | undefined, remote: string | null): string | null {
   try {
     const page = new URL(url!);
-    return page.pathname === '/page/' &&
-      page.username === '' &&
-      page.password === '' &&
-      (remote === null ? /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(page.origin) || localPages().includes(page.origin) : page.origin === remote)
-      ? page.origin
-      : null;
+    return page.pathname === '/page/' && page.username === '' && page.password === '' && servedOrigin(page.origin, remote) ? page.origin : null;
   } catch {
     return null;
   }
