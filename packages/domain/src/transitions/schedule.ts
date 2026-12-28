@@ -12,12 +12,12 @@ import { AUTO_START_OFF } from './triage.js';
  * returns the changes the caller writes.
  */
 
-/** When the schedule runs, in words, such as `every week on fri at 12:00` or `by hand`; History shows its changes. */
+/** When the schedule runs, in words, such as `every week on fri at 12:00`; History shows its changes. */
 export function scheduleText(schedule: Pick<ScheduleSettings, 'every' | 'day' | 'at'>): string {
   const { every, day, at } = schedule;
 
   if (every === null || at === null) {
-    return 'by hand';
+    return 'never, because it has no period';
   }
 
   const time = `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
@@ -32,7 +32,7 @@ function monthDue(year: number, month: number, day: number, minutes: number): Da
   return new Date(year, month, Math.min(day, last), 0, minutes);
 }
 
-/** The latest time at or before `now` the schedule came due, in local time; null for one that runs only by hand. */
+/** The latest time at or before `now` the schedule came due, in local time; null for one without a period, which never does. */
 export function latestDue(schedule: Pick<ScheduleSettings, 'every' | 'day' | 'at'>, now: number): number | null {
   const { every, day, at } = schedule;
 

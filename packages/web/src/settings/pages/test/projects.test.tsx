@@ -726,7 +726,7 @@ describe("Settings › a project's General page", () => {
     name.dispatchEvent(new Event('input', { bubbles: true }));
     press('Create');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect((checked() as { schedules?: unknown }).schedules).toEqual({ nightly: { projectKey: 'acme-shop' } });
+    expect((checked() as { schedules?: unknown }).schedules).toEqual({ nightly: { projectKey: 'acme-shop', every: 'day' } });
   });
 
   it('renames the key from its row after a confirm that says environments sharing it stop sharing it, shows a refusal in the dialog, and opens the renamed project', async () => {

@@ -209,9 +209,9 @@ export const SCHEDULE_FIELDS: readonly Field[] = [
     key: 'every',
     label: 'Runs',
     type: 'select',
-    help: "Only by hand runs it only when you choose Run <name> now in New session's Run as chip.",
+    help: 'A schedule without a period does not run.',
     options: SCHEDULE_PERIODS,
-    optionLabels: { '': 'Only by hand', day: 'Every day', week: 'Every week', month: 'Every month' },
+    optionLabels: { day: 'Every day', week: 'Every week', month: 'Every month' },
   },
   {
     key: 'day',

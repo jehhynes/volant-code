@@ -14,7 +14,7 @@ function scheduleFields(state: EditorState, name: string): Section[] {
   const fields: Field[] = [
     { ...declaredAt(SCHEDULE_FIELDS, path, 'playbook'), kind: 'select', required: true, options: withCurrent([{ value: '', label: 'None' }, ...tasks], getAt(value, `${path}.playbook`)) },
     { ...declaredAt(SCHEDULE_FIELDS, path, 'repo'), kind: 'select', required: true, options: repoOptions(state, getAt(value, `${path}.repo`)) },
-    declaredAt(SCHEDULE_FIELDS, path, 'every'),
+    { ...declaredAt(SCHEDULE_FIELDS, path, 'every'), required: true },
   ];
 
   if (every === 'week') {
@@ -61,7 +61,7 @@ export const SCHEDULES: SettingsPage = {
 
     state.newSchedule = { name: '' };
     state.hold('new-schedule');
-    return { value: setAt(value, `schedules.${name}`, state.inProject({})), page: `schedule:${name}` };
+    return { value: setAt(value, `schedules.${name}`, state.inProject({ every: 'day' })), page: `schedule:${name}` };
   },
   name: (state, _part, text) => {
     state.newSchedule = { ...state.newSchedule, name: text };

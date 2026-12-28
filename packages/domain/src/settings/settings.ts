@@ -64,18 +64,18 @@ export interface SourceSettings {
   identity?: SourceIdentity;
 }
 
-/** A playbook that runs on a calendar or by hand, with no ticket from a source. */
+/** A playbook that runs on a calendar, with no ticket from a source. */
 export interface ScheduleSettings {
   /** The key of the project its runs belong to. */
   project: string;
   playbook: string;
   /** The `repos` entry its sessions run in. */
   repo: string;
-  /** Null when it runs only by hand. */
+  /** Null in an entry without a period, as earlier versions wrote for one run by hand: it loads, so the rest of the file does, and never runs. */
   every: SchedulePeriod | null;
   /** A weekly schedule's weekday or a monthly one's day of the month, 1 to 31; null otherwise. */
   day: Weekday | number | null;
-  /** Local time of day in minutes after midnight; null when it runs only by hand. */
+  /** Local time of day in minutes after midnight; null without a period. */
   at: number | null;
 }
 

@@ -578,7 +578,7 @@ describe('parseSettings', () => {
     const schedules = (entries: Record<string, unknown>) =>
       parseSettings(JSON.stringify({ ...PROJECTS, repos: listed, schedules: Object.fromEntries(Object.entries(entries).map(([name, entry]) => [name, typeof entry === 'object' && entry !== null ? { projectKey: 'p', ...entry } : entry])) }), HARNESSES);
 
-    it('reads daily, weekly, monthly and by-hand schedules, with the time in minutes after midnight', () => {
+    it('reads daily, weekly and monthly schedules, and one without a period, with the time in minutes after midnight', () => {
       expect(
         schedules({
           daily: { playbook: 'ops:a', repo: 'widgets', every: 'day', at: '00:00' },

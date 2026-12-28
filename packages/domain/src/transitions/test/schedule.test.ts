@@ -9,7 +9,7 @@ const at = (month: number, day: number, hour: number, minute = 0) => new Date(20
 const NINE = 9 * 60;
 
 describe('latestDue', () => {
-  it('is null for a schedule that runs only by hand', () => {
+  it('is null for a schedule without a period', () => {
     expect(latestDue({ every: null, day: null, at: null }, at(9, 15, 12))).toBeNull();
   });
 

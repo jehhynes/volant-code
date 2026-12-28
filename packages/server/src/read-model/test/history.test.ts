@@ -166,7 +166,7 @@ describe('History model', () => {
       ['Volant Code first saw the ticket, assigned to you'],
       ['Runs every day at 11:00'],
       ['The schedule was removed from settings.json'],
-      ['Runs by hand'],
+      ['Runs never, because it has no period'],
       ['Title: Answer a question → Triage', 'Runs every day at 12:00'],
     ]);
   });

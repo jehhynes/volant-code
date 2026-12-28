@@ -1172,18 +1172,12 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       view.typing.set(field.path, input);
     }
 
-    // A weekday and a day of the month are different values, so a new period starts without the old one's day; by hand takes no time.
+    // A weekday and a day of the month are different values, so a new period starts without the old one's day.
     const schedule = /^(schedules\.[^.]+)\.every$/.exec(field.path)?.[1];
 
     if (schedule !== undefined) {
       next = setAt(next, `${schedule}.day`, undefined);
-
-      if (input === '') {
-        next = setAt(next, `${schedule}.at`, undefined);
-      }
-
       view.typing.delete(`${schedule}.day`);
-      view.typing.delete(`${schedule}.at`);
     }
 
     current.typed(field.path);

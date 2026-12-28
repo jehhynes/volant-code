@@ -97,7 +97,7 @@ describe('Settings schedules', () => {
     expect(texts('.settings-nav-children[aria-label="Schedules"] .settings-nav-label')).toEqual(['weekly', 'adhoc', '+ New schedule']);
   });
 
-  it("shows the day and time only for the period that uses them, and a new period drops the old one's day, and by hand its time", async () => {
+  it("shows the day and time only for the period that uses them, and a new period drops the old one's day", async () => {
     await open();
     entry('weekly').click();
     await vi.advanceTimersByTimeAsync(0);
@@ -117,18 +117,15 @@ describe('Settings schedules', () => {
     expect(control<HTMLInputElement>('schedules.weekly.day').value).toBe('');
     expect(checked().schedules['weekly']).toEqual({ playbook: 'dev:clean', repo: 'r', every: 'month', at: '09:00' });
 
-    pick('schedules.weekly.every', '');
-    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Playbook', 'Repository', 'Runs']);
-    expect(checked().schedules['weekly']).toEqual({ playbook: 'dev:clean', repo: 'r' });
-
-    // A playbook the file no longer has stays chosen, marked missing.
+    // An entry without a period, as an earlier version kept to run by hand, asks for one. A playbook the file no longer has stays chosen, marked missing.
     entry('adhoc').click();
     await vi.advanceTimersByTimeAsync(0);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Playbook', 'Repository', 'RunsRequired']);
+    expect([...control<HTMLSelectElement>('schedules.adhoc.every').options].filter((one) => !one.hidden).map((one) => one.text)).toEqual(['Every day', 'Every week', 'Every month']);
     expect(control<HTMLSelectElement>('schedules.adhoc.playbook').selectedOptions[0]?.textContent).toBe('dev:gone (missing)');
   });
 
-  it('New schedule refuses a taken name and adds an empty entry; Remove schedule takes it out of the draft and opens Sessions', async () => {
+  it('New schedule refuses a taken name and adds a daily entry; Remove schedule takes it out of the draft and opens Sessions', async () => {
     await open();
     entry('+ New schedule').click();
     await vi.advanceTimersByTimeAsync(0);
@@ -153,7 +150,7 @@ describe('Settings schedules', () => {
     press('Create');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('nightly');
-    expect(checked().schedules['nightly']).toEqual({});
+    expect(checked().schedules['nightly']).toEqual({ every: 'day' });
     expect(entry('nightly').querySelector('.settings-dirty')).not.toBeNull();
 
     press('Remove schedule');

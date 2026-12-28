@@ -34,7 +34,7 @@ A schedule runs a playbook at set times, such as a weekly cleanup.
 
 1. In Settings, choose the project, then **New schedule** under Schedules. Give it a name and select **Create**.
 2. Choose its **Playbook** and **Repository**. The playbook cannot be one that needs a worktree.
-3. Under **Runs**, choose Every day, Every week, Every month or Only by hand, and set the day and time.
+3. Under **Runs**, choose Every day, Every week or Every month, and set the day and time. A schedule without a period does not run.
 4. Select **Save**.
 
 The run starts by itself if the three switches above are on; otherwise it waits for you in Not started.
