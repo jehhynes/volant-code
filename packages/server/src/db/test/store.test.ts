@@ -1514,6 +1514,18 @@ describe('Store', () => {
     store.close();
   });
 
+  it('lists the sign-in stored last first, and keeps it when trimming, of several stored in the same millisecond', () => {
+    const store = migrated.open();
+
+    store.access.savePageSession('b', 100);
+    store.access.savePageSession('a', 100);
+    store.access.savePageSession('c', 100);
+    expect(store.access.pageSessions().map((one) => one.hash)).toEqual(['c', 'a', 'b']);
+    store.access.trimPageSessions(0, 1);
+    expect(store.access.pageSessions().map((one) => one.hash)).toEqual(['c']);
+    store.close();
+  });
+
   it('keeps web page sign-ins by hash, records their use, forgets one or all, and trims the stale and the oldest past the limit', () => {
     const store = migrated.open();
 

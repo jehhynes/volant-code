@@ -42,8 +42,8 @@ export interface PageSession extends PageDevice {
 
 const COLUMNS = 'hash, createdAt, usedAt, label, host, login, pageOrigin, via';
 const READ = `${COLUMNS}, name, enabled`;
-/** The order the device list shows and trimming keeps: the sign-in used last first. */
-const NEWEST = 'usedAt DESC, createdAt DESC';
+/** The order the device list shows and trimming keeps: the sign-in used last first, and of those used in the same millisecond the one stored last. */
+const NEWEST = 'usedAt DESC, createdAt DESC, rowid DESC';
 
 /** Reads a `pageSessions` row; throws naming the column when the row does not hold a sign-in. */
 export function decodePageSession(row: Record<string, unknown>): PageSession {

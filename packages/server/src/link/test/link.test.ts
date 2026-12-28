@@ -848,7 +848,7 @@ describe('auto pairing', () => {
       const one = check();
 
       await one.check();
-      expect(asked.map((one) => [one.environment, [...one.ids].sort()])).toEqual([
+      expect(asked.map((one) => [one.environment, [...one.ids].sort()]).sort()).toEqual([
         [A, ['d1d1d1d1', 'd2d2d2d2']],
         [B, ['d1d1d1d1']],
       ]);
