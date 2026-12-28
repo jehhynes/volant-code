@@ -2,6 +2,7 @@ import { BACKGROUND_FIELDS } from '@volant/domain/settings/sections';
 import { BACKGROUND_IMAGE, MAX_BACKGROUND_BYTES } from '@volant/shared/routes/backgroundRoutes';
 import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
+import { t } from '../../language/pageTexts.js';
 import { declaredAt, getAt, type Field, type FieldView } from '../fields.js';
 import { Caption, Errors } from '../fieldRows.js';
 import type { EditorState } from '../settingsModel.js';
@@ -85,14 +86,14 @@ function BackgroundCard({ state, scheme, background, fields, on }: { state: Edit
   return (
     <div class="settings-card settings-background" data-key={`settings-background-${scheme}`} data-scheme={scheme}>
       <div class="settings-background-head">
-        <Caption id={id} label={scheme === 'light' ? 'Light' : 'Dark'} help={`PNG, JPEG or WebP, up to ${MAX_BACKGROUND_BYTES / (1024 * 1024)} MB. It covers the page behind its panes on every device that shows the ${scheme} scheme. A new or removed image applies at once.`} />
+        <Caption id={id} label={scheme === 'light' ? t('settings.appearance.scheme.light.label') : t('settings.appearance.scheme.dark.label')} help={t('settings.backgroundImage.help', { megabytes: MAX_BACKGROUND_BYTES / (1024 * 1024), scheme })} />
         <span class="settings-browser-actions">
           <label class={`dialog-button background-choose${background.busy ? ' disabled' : ''}`}>
-            {background.image === null ? 'Choose image…' : 'Replace…'}
+            {background.image === null ? t('settings.backgroundImage.choose.label') : t('settings.backgroundImage.replace.label')}
             <input
               type="file"
               accept={ACCEPT}
-              aria-label={`${background.image === null ? 'Choose' : 'Replace'} the ${scheme} background image`}
+              aria-label={background.image === null ? t('settings.backgroundImage.chooseScheme.label', { scheme }) : t('settings.backgroundImage.replaceScheme.label', { scheme })}
               aria-describedby={`${id}-help`}
               disabled={background.busy}
               onChange={(event) => {
@@ -106,17 +107,17 @@ function BackgroundCard({ state, scheme, background, fields, on }: { state: Edit
             />
           </label>
           {background.image === null ? null : (
-            <button type="button" class="dialog-button danger" aria-label={`Remove the ${scheme} background image`} disabled={background.busy} onClick={(event) => showWorking(event.currentTarget, () => on.removeBackground(scheme))}>
-              Remove
+            <button type="button" class="dialog-button danger" aria-label={t('settings.backgroundImage.removeScheme.label', { scheme })} disabled={background.busy} onClick={(event) => showWorking(event.currentTarget, () => on.removeBackground(scheme))}>
+              {t('common.remove.label')}
             </button>
           )}
         </span>
       </div>
       {background.image === null ? (
-        <span class="background-thumb empty">No image</span>
+        <span class="background-thumb empty">{t('settings.backgroundImage.none.empty')}</span>
       ) : (
         <span class="background-thumb" style={{ '--vc-thumb-dim': `${dim}%`, '--vc-thumb-blur': `${((blur * 100) / screen).toFixed(3)}cqw` }}>
-          <img src={backgroundAddress(scheme, background.image)} alt={`The ${scheme} background image`} />
+          <img src={backgroundAddress(scheme, background.image)} alt={t('settings.backgroundImage.shown.label', { scheme })} />
         </span>
       )}
       {background.error === null ? null : (

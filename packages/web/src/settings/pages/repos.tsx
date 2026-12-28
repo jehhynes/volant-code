@@ -1,5 +1,6 @@
 import { REPO_FIELDS } from '@volant/domain/settings/sections';
 import type { Issue, Json } from '@volant/shared/routes/settingsRoutes';
+import { t } from '../../language/pageTexts.js';
 import { Errors } from '../fieldRows.js';
 import { type FieldOption, inWords, isObject, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
@@ -19,10 +20,6 @@ export interface RepoRow {
   index: number;
 }
 
-const LEDE = 'The repositories sessions run in, each with its main checkout and the branch its changes are compared against. Sources and schedules name them.';
-
-const BASE_HELP = "A branch as git names it, such as origin/develop or upstream/main. Empty uses the remote's default branch: origin/HEAD, else origin/main, else origin/master. Nothing is fetched.";
-
 /** Each column: its field, its help, and the help's ID, which each input of the column names. */
 function allColumns() {
   const [name, folder, base, commandFolder] = REPO_FIELDS.map(inWords);
@@ -30,7 +27,7 @@ function allColumns() {
   return [
     { key: 'name', field: name!, help: name!.help, id: 'settings-field-repos-name-help' },
     { key: 'folder', field: folder!, help: folder!.help, id: 'settings-field-repos-folder-help' },
-    { key: 'base', field: base!, help: BASE_HELP, id: 'settings-field-repos-base-help' },
+    { key: 'base', field: base!, help: t('settings.repos.baseColumn.help'), id: 'settings-field-repos-base-help' },
     { key: 'commandFolder', field: commandFolder!, help: commandFolder!.help, id: 'settings-field-repos-command-folder-help' },
   ] as const;
 }
@@ -63,20 +60,20 @@ export function repoIndex(issue: Issue): number | null {
 export function repoOptions(state: EditorState, current: Json | undefined): FieldOption[] {
   const named = repoRows(state).filter((row) => row.name !== '');
 
-  return withCurrent([{ value: '', label: 'None' }, ...named.map((row) => ({ value: row.name, label: row.name, title: row.folder }))], current);
+  return withCurrent([{ value: '', label: t('settings.none.label') }, ...named.map((row) => ({ value: row.name, label: row.name, title: row.folder }))], current);
 }
 
 export const REPOS: SettingsPage = {
-  category: 'Project',
+  category: 'project',
   key: 'repos',
   owns: ['repos'],
   holds: (page) => page === 'repos',
-  entry: (state) => item(state, 'repos', 'Repositories'),
+  entry: (state) => item(state, 'repos', t('settings.repos.page.label')),
   pages: () => ['repos'],
   paths: () => ['repos'],
   // Each row shows its entry's errors; a hidden repository's show with the page's own, as its row is not drawn.
   sections: (state) => [{ heading: '', block: 'repos', fields: [], errorPaths: repoRows(state).map((row) => `repos[${row.index}]`) }],
-  view: (state) => settingsPage(state, 'Repositories', REPOS.sections!(state, 'repos'), state.local ? [{ command: 'add-repo', label: 'Add repository', primary: true }] : [], state.copyNotes(state.project), LEDE),
+  view: (state) => settingsPage(state, t('settings.repos.page.label'), REPOS.sections!(state, 'repos'), state.local ? [{ command: 'add-repo', label: t('settings.repos.add.label'), primary: true }] : [], state.copyNotes(state.project), t('settings.repos.page.help')),
 };
 
 /**
@@ -90,7 +87,7 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
   if (rows.length === 0) {
     return (
       <div class="settings-row">
-        <p class="settings-help">{state.local ? 'No repositories yet. Add each repository sessions run in.' : 'No repositories.'}</p>
+        <p class="settings-help">{state.local ? t('settings.repos.noneYet.empty') : t('settings.repos.none.empty')}</p>
       </div>
     );
   }
@@ -132,7 +129,7 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
                     <input
                       type="text"
                       class="settings-text"
-                      aria-label={`${column.field.label} of repository ${index + 1}`}
+                      aria-label={t('settings.repos.input.label', { column: column.field.label, number: index + 1 })}
                       aria-describedby={column.id}
                       placeholder={column.field.hint}
                       value={row[column.key]}
@@ -149,8 +146,8 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
                     ))}
                   </datalist>
                 )}
-                <button type="button" class="dialog-button danger" aria-label={`Remove ${row.name || `repository ${index + 1}`}`} onClick={() => on.button({ command: 'remove-repo', label: 'Remove repository', argument: String(index) })}>
-                  Remove repository
+                <button type="button" class="dialog-button danger" aria-label={row.name === '' ? t('settings.repos.removeNumbered.label', { number: index + 1 }) : t('settings.repos.removeNamed.label', { name: row.name })} onClick={() => on.button({ command: 'remove-repo', label: t('settings.repos.remove.label'), argument: String(index) })}>
+                  {t('settings.repos.remove.label')}
                 </button>
               </>
             ) : (
@@ -158,7 +155,7 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
                 {columns.map((column) => (
                   <span class="repo-cell">
                     <span class="repo-cell-label">{column.field.label}</span>
-                    <span class={column.key === 'name' ? 'settings-label' : `settings-help${column.key === 'folder' ? ' settings-file' : ''}`}>{column.key === 'base' && row.base === '' ? 'origin default' : row[column.key]}</span>
+                    <span class={column.key === 'name' ? 'settings-label' : `settings-help${column.key === 'folder' ? ' settings-file' : ''}`}>{column.key === 'base' && row.base === '' ? t('settings.repos.base.placeholder') : row[column.key]}</span>
                   </span>
                 ))}
               </>

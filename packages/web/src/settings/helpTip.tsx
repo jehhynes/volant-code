@@ -3,6 +3,7 @@
 // or the focus leaving closes it.
 import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import { placeTip } from '../shell/tip.js';
 
 /**
@@ -71,7 +72,7 @@ export function HelpTip({ id, label, children }: { id: string; label: string; ch
       <button
         type="button"
         class="settings-help-button"
-        aria-label={`About ${label}`}
+        aria-label={t('settings.about.label', { label })}
         aria-expanded={open}
         aria-controls={id}
         aria-describedby={id}

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
 import type { SettingsDeps } from '../../settings.js';
-import { JOINED_SOURCES, joinable, projectJoins } from '../projects.js';
+import { t } from '../../../language/pageTexts.js';
+import { showPseudo, untranslated } from '../../../language/test/showPseudo.js';
+import { joinable, projectJoins } from '../projects.js';
 import { harnessSettings } from '../../test/harnessSettings.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
@@ -92,6 +94,18 @@ describe("Settings › a project's General page", () => {
   /** A row's help, behind its info icon. */
   const help = (row: string) => host.querySelector(`[data-key="${row}"] .settings-help-popover`)?.textContent;
 
+  it("shows every text of its own in the page's language, on a project's page and on New project", async () => {
+    showPseudo();
+    await open({ projects: { app: { name: 'ACME' } } });
+
+    for (const page of ['project:app', 'new-project']) {
+      shown!.open(page);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(host.querySelector('.settings-page'), page).not.toBeNull();
+      expect(untranslated(host.querySelector('.settings-page')!, '.settings-value-text.mono, code, .color-swatches, .settings-letter').filter((text) => !/^(ACME|AC|app)$/.test(text)), page).toEqual([]);
+    }
+  });
+
   it('offers New project while there is none, and Create adds it named by its key and managed by this environment', async () => {
     await open({ sources: { github: { kind: 'github' } } });
     entry('+ New project').click();
@@ -170,7 +184,7 @@ describe("Settings › a project's General page", () => {
     expect([value('settings-project-manager'), help('settings-project-manager')]).toEqual(['desk', "Environment desk-id at https://desk.example.ts.net. The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work automatically. Every other environment runs only the work you start on that environment."]);
     // The warning asks for the sources while the project has none here.
     // The laptop gave the settings, since the desk, its manager, does not list the project.
-    expect(texts('.settings-note')).toEqual(['Nothing was copied from laptop.', "desk will be the project's managing environment.", 'Nothing will be saved until you select "Save".', JOINED_SOURCES]);
+    expect(texts('.settings-note')).toEqual(['Nothing was copied from laptop.', "desk will be the project's managing environment.", 'Nothing will be saved until you select "Save".', t('settings.project.noSources.note')]);
   });
 
   it('offers to join, beside the projects this machine runs, only those it does not run', () => {
@@ -283,7 +297,7 @@ describe("Settings › a project's General page", () => {
     expect([value('settings-project-key'), value('settings-project-manager')]).toEqual(['acme-storefront', 'laptop']);
     expect(help('settings-project-manager')).toBe(`Environment ${OTHER.id} at ${OTHER.address}. The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work automatically. Every other environment runs only the work you start on that environment.`);
     // With no source here, the one warning asks for them; that the folder was copied is in This environment's Environment ID help.
-    expect(texts('.settings-note')).toEqual([JOINED_SOURCES]);
+    expect(texts('.settings-note')).toEqual([t('settings.project.noSources.note')]);
     // The key is a row of its own, not a field.
     expect([...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['projects.acme-storefront.name', 'projects.acme-storefront.color', 'projects.acme-storefront.abbreviation', 'projects.acme-storefront.messagesFrom', 'projects.acme-storefront.commandFolder', 'projects.acme-storefront.autoStart']);
 
@@ -587,7 +601,7 @@ describe("Settings › a project's General page", () => {
 
     // This environment's General is the only one.
     expect(texts('.settings-nav-entry .settings-nav-label').filter((label) => label === 'General')).toHaveLength(1);
-    expect(texts('[data-category="Project"] .settings-nav-entry .settings-nav-label')).not.toContain('General');
+    expect(texts('[data-category="project"] .settings-nav-entry .settings-nav-label')).not.toContain('General');
   });
 
   it('shows Not paired on the Managing environment row while this environment is not paired with it, and pairs there by its code', async () => {
@@ -918,7 +932,7 @@ describe("Settings › a project's General page", () => {
       expect(picker()?.getAttribute('aria-label')).toBe('Project: Contoso');
       // The tooltip is the name, without "Project:".
       expect(picker()?.getAttribute('data-tip')).toBe('Contoso');
-      expect(picker()?.closest('.settings-nav-category')?.getAttribute('data-category')).toBe('Project');
+      expect(picker()?.closest('.settings-nav-category')?.getAttribute('data-category')).toBe('project');
       expect([host.querySelector('.settings-page-heading')?.textContent, value('settings-project-key')]).toEqual(['General', 'contoso']);
       // The bar names the project, then the page.
       expect(texts('.settings-main-head :is(.settings-crumb, .settings-title)')).toEqual(['COContoso', 'General']);
@@ -1079,7 +1093,7 @@ describe("Settings › a project's General page", () => {
     it("opens the picked project's page from its section's General entry, which follows a pick, and a project's page picks it", async () => {
       await open(two, HERE, true, [], { shownProjects: () => ['contoso', 'acme-shop'] });
       await pick('acme-shop');
-      host.querySelector<HTMLButtonElement>('[data-category="Project"] .settings-nav-entry')!.click();
+      host.querySelector<HTMLButtonElement>('[data-category="project"] .settings-nav-entry')!.click();
       await vi.advanceTimersByTimeAsync(0);
       expect(value('settings-project-key')).toBe('acme-shop');
       await pick('contoso');

@@ -6,6 +6,7 @@ import { MODELS_DEFAULT_FIELDS, UI_FIELDS } from '@volant/domain/settings/sectio
 import { ENABLED_KEY, MODELS_KEY, PATH_KEY, PROVIDERS_KEY } from '@volant/domain/harnesses/harness';
 import { familyNewest, modelsShown, olderModel, shownSwitches } from '@volant/domain/harnesses/models';
 import type { ShownModel } from '@volant/shared/models';
+import { t } from '../../language/pageTexts.js';
 import { timeAt } from '../../language/pageTexts.js';
 import { CopyValue } from '../../dialogs/copyValue.js';
 import { device } from '../../shell/deviceStorage.js';
@@ -123,11 +124,11 @@ function harnessSections(state: EditorState, page: string): Section[] {
 const LEDE = 'The programs that run sessions in this environment, what Volant Code found of each, and their settings.';
 
 export const HARNESSES: SettingsPage = {
-  category: 'All projects',
+  category: 'allProjects',
   key: HARNESSES_PAGE,
   owns: ['models', 'harnesses', 'ui'],
   holds: isHarnessPage,
-  entry: (state) => item(state, HARNESSES_PAGE, 'Models and harnesses'),
+  entry: (state) => item(state, HARNESSES_PAGE, t('settings.harnesses.page.label')),
   // Only the harnesses' page holds fields' errors, so an error on a harness's field marks its entry; each card shows its own.
   pages: () => [HARNESSES_PAGE],
   parent: (page) => (page.startsWith(PREFIX) ? HARNESSES_PAGE : null),
@@ -144,7 +145,7 @@ export const HARNESSES: SettingsPage = {
       return { title: id, lede: null, buttons: [], notes: [], errors: [], message: 'This harness is no longer registered.', sections: [] };
     }
 
-    return settingsPage(state, id === null ? 'Models and harnesses' : harnessName(state, id), harnessSections(state, page), [], [], id === null ? LEDE : null);
+    return settingsPage(state, id === null ? t('settings.harnesses.page.label') : harnessName(state, id), harnessSections(state, page), [], [], id === null ? LEDE : null);
   },
 };
 

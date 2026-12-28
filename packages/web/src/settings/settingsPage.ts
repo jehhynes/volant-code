@@ -1,5 +1,7 @@
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { Issue, JsonObject } from '@volant/shared/routes/settingsRoutes';
 import { type FieldOption, type Section, type SectionView, fieldView, getAt, json } from './fields.js';
+import { t } from '../language/pageTexts.js';
 import type { PlaybookTable } from './pages/playbooks.js';
 import type { EditorState } from './settingsModel.js';
 
@@ -42,18 +44,21 @@ export interface SettingsPage {
 
 export type NamePart = 'name' | 'kind' | 'namespace';
 
-export type Category = 'This environment' | 'Project' | 'All projects' | 'App';
+/** The navigation's sections, in its order, each with its heading's key. */
+export const CATEGORIES = [{ id: 'environment', label: 'settings.nav.environment.label' }, { id: 'project', label: 'settings.nav.project.label' }, { id: 'allProjects', label: 'settings.nav.allProjects.label' }, { id: 'app', label: 'settings.nav.app.label' }] as const;
+
+export type Category = (typeof CATEGORIES)[number]['id'];
 
 /** A page of no list: its fields, with its title and the line saying what it is for. */
-export function fixedPage(category: Category, key: string, title: string, lede: string, sections: (state: EditorState) => Section[], owns: readonly string[] = []): SettingsPage {
+export function fixedPage(category: Category, key: string, title: PlainKey, lede: PlainKey, sections: (state: EditorState) => Section[], owns: readonly string[] = []): SettingsPage {
   return {
     category,
     key,
     owns,
     holds: (page) => page === key,
-    entry: (state) => item(state, key, title),
+    entry: (state) => item(state, key, t(title)),
     pages: () => [key],
-    view: (state) => settingsPage(state, title, sections(state), [], [], lede),
+    view: (state) => settingsPage(state, t(title), sections(state), [], [], t(lede)),
     sections,
   };
 }
@@ -149,7 +154,7 @@ export function fieldMessage(issue: Issue): string {
 
   const rule = rest.slice(1);
 
-  return rule === 'is required.' ? 'Fill this in.' : rule.startsWith('must be set to ') ? `Set it to ${rule.slice(15)}` : rule.startsWith('must be ') ? `Use ${rule.slice(8)}` : capital(rule.replace(/^must /, ''));
+  return rule === 'is required.' ? t('settings.fillIn.error') : rule.startsWith('must be set to ') ? t('settings.setTo.error', { value: rule.slice(15) }) : rule.startsWith('must be ') ? t('settings.useValue.error', { value: rule.slice(8) }) : capital(rule.replace(/^must /, ''));
 }
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -242,7 +247,8 @@ export interface NavEntry {
 
 /** A labeled part of the navigation. */
 export interface NavCategory {
-  label: Category;
+  id: Category;
+  label: string;
   entries: NavEntry[];
 }
 
@@ -348,6 +354,8 @@ export interface NewNameView {
 
 /** One page: its title, what it is for, its buttons, its warnings, the errors that name no field, a message in place of fields, and the sections. */
 export interface PageView {
+  /** The message says that a read is on its way, so it shows only once the read takes long. */
+  reading?: boolean;
   newName?: NewNameView;
   table?: PlaybookTable;
   title: string;
@@ -363,10 +371,8 @@ export interface PageView {
   back?: boolean;
 }
 
-const FIX_BY_HAND = 'Fix the file in an editor; the page reads it again when it changes.';
-
 /** A New page's title and Create, before its name fields. */
-export const newPage = (title: string): PageView => ({ title, lede: null, buttons: [{ command: 'create', label: 'Create', primary: true }], notes: [], errors: [], message: null, sections: [] });
+export const newPage = (title: string): PageView => ({ title, lede: null, buttons: [{ command: 'create', label: t('settings.create.label'), primary: true }], notes: [], errors: [], message: null, sections: [] });
 
 export function settingsPage(state: EditorState, title: string, sections: readonly Section[], buttons: PageButton[], notes: string[], lede: string | null = null): PageView {
   const settings = state.config.settings;
@@ -376,7 +382,7 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     // The paired devices are not in settings.json, so they stay while the file cannot be read.
     const devices = sections.filter((section) => section.block === 'devices' || section.block === 'links').map((section) => ({ heading: section.heading, advanced: false, summary: '', block: section.block, fields: [] }));
 
-    return { title, lede, buttons: [], notes, errors: [`${settings.path}: ${settings.error ?? 'settings.json must contain an object.'}`], message: FIX_BY_HAND, sections: devices };
+    return { title, lede, buttons: [], notes, errors: [`${settings.path}: ${settings.error ?? 'settings.json must contain an object.'}`], message: t('settings.fixByHand.note'), sections: devices };
   }
 
   const paths = settingsPaths(state).map((entry) => entry.path);

@@ -4,6 +4,7 @@
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentInfo } from '@volant/shared/routes/settingsRoutes';
+import { t } from '../../language/pageTexts.js';
 import { CopyValue } from '../../dialogs/copyValue.js';
 import { MACHINE_ICON_CHOICES } from '../../connection/machineIcon.js';
 import type { Machine } from '../../connection/machineIcon.js';
@@ -18,22 +19,22 @@ import type { EditorState } from '../settingsModel.js';
 import { fixedPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
 
-export const ENVIRONMENT = fixedPage('This environment', 'environment', 'General', "This environment's name and icon, where it is reached, and the build and system it runs.", environmentSections, ['updates']);
+export const ENVIRONMENT = fixedPage('environment', 'environment', 'settings.environment.page.label', 'settings.environment.page.help', environmentSections, ['updates']);
 
 /** Connect your process and the Updates section show on this computer's page alone, as the environment's ID does; a server built from source has no update check to turn off. */
 function environmentSections({ config: { environment } }: EditorState): Section[] {
   return [
     { heading: '', block: 'environment', fields: [] },
     ...(environment === undefined ? [] : [{ heading: '', block: 'connect-process' as const, fields: [] }]),
-    ...(environment === undefined ? [] : [{ heading: 'Updates', block: 'updates' as const, fields: environment.update === undefined ? [] : [declaredAt(UPDATES_FIELDS, 'updates', 'check')] }]),
+    ...(environment === undefined ? [] : [{ heading: t('settings.updates.label'), block: 'updates' as const, fields: environment.update === undefined ? [] : [declaredAt(UPDATES_FIELDS, 'updates', 'check')] }]),
   ];
 }
 
 export function ConnectProcessBlock({ on }: { on: Pick<Handlers, 'connectProcess'> }): VNode {
   return (
-    <ValueRow id="settings-connect-process" label="Connect your process" help="An agent connects the tickets, repositories and skills you work with, and keeps what is set up here. You review its setup before anything is applied." value={null}>
+    <ValueRow id="settings-connect-process" label={t('settings.connectProcess.label')} help={t('settings.connectProcess.help')} value={null}>
       <button type="button" class="dialog-button" data-action="connect-process" onClick={on.connectProcess}>
-        Start…
+        {t('settings.connectProcess.start.label')}
       </button>
     </ValueRow>
   );
@@ -42,20 +43,20 @@ export function ConnectProcessBlock({ on }: { on: Pick<Handlers, 'connectProcess
 /** The version, whether a newer one is out, Check now and Update…. */
 export function UpdatesBlock({ update, checking, on }: { update: UpdateInfo | undefined; checking: boolean; on: Pick<Handlers, 'checkUpdate' | 'installUpdate'> }): VNode {
   if (update === undefined) {
-    return <ValueRow id="settings-version" label="Version" help="A server built from source is updated from its repository." value="Built from source" />;
+    return <ValueRow id="settings-version" label={t('settings.version.label')} help={t('settings.version.fromSource.help')} value={t('settings.version.fromSource.label')} />;
   }
 
   const { version, latest, installed, checkedAt, error } = update;
-  const state = latest !== null ? `, ${latest} is available` : installed !== null ? `, ${installed} starts once the server is quiet` : checkedAt !== null && error === null ? ', the latest' : '';
+  const state = latest !== null ? t('settings.version.available.status', { version, latest }) : installed !== null ? t('settings.version.starting.status', { version, installed }) : checkedAt !== null && error === null ? t('settings.version.isLatest.status', { version }) : version;
 
   return (
-    <ValueRow id="settings-version" label="Version" help="Check now asks the npm registry, also while Check for updates is off." value={`${version}${state}`} errors={error === null ? [] : [error]}>
+    <ValueRow id="settings-version" label={t('settings.version.label')} help={t('settings.version.help')} value={state} errors={error === null ? [] : [error]}>
       <button type="button" class="dialog-button" data-action="update-check" disabled={checking} onClick={(event) => showWorking(event.currentTarget, on.checkUpdate)}>
-        Check now
+        {t('settings.version.checkNow.label')}
       </button>
       {latest === null ? null : (
         <button type="button" class="dialog-button primary" data-action="update-install" onClick={() => on.installUpdate(latest)}>
-          Update…
+          {t('settings.version.update.label')}
         </button>
       )}
     </ValueRow>
@@ -63,29 +64,29 @@ export function UpdatesBlock({ update, checking, on }: { update: UpdateInfo | un
 }
 
 export function EnvironmentBlock({ machine, build, environment, error, choose }: { machine: Machine | null; build: string | null; environment: EnvironmentInfo | undefined; error: string | null; choose(icon: EnvironmentIcon): void }): VNode {
-  const copied = environment?.copiedFrom == null ? '' : ` This Volant Code folder was copied from environment ${environment.copiedFrom} on another computer, so it has its own ID.`;
+  const copied = environment?.copiedFrom == null ? '' : ` ${t('settings.environmentId.copiedFrom.help', { id: environment.copiedFrom })}`;
 
   return (
     <>
       {machine === null ? null : <EnvironmentRow machine={machine} error={error} choose={choose} />}
       {environment === undefined ? null : (
         <>
-          <ValueRow id="settings-environment-id" label="Environment ID" help={`The ID this environment's server gave itself, which a project's managing environment names.${copied}`} value={null}>
-            <CopyValue value={environment.id} label="the environment ID" />
+          <ValueRow id="settings-environment-id" label={t('settings.environmentId.label')} help={`${t('settings.environmentId.help')}${copied}`} value={null}>
+            <CopyValue value={environment.id} label={t('settings.environmentId.copied.label')} />
           </ValueRow>
           <ValueRow
             id="settings-environment-address"
-            label="Tailnet address"
-            help={environment.address === null ? 'Where other environments and devices reach this one: none while Tailscale is off or has not answered.' : 'Where other environments and devices reach this one.'}
+            label={t('settings.tailnetAddress.label')}
+            help={environment.address === null ? t('settings.tailnetAddress.none.help') : t('settings.tailnetAddress.help')}
             value={environment.address === null ? 'None' : null}
             errors={environment.unserved === null ? [] : [environment.unserved]}
           >
-            {environment.address === null ? null : <CopyValue value={environment.address} label="the address" />}
+            {environment.address === null ? null : <CopyValue value={environment.address} label={t('settings.address.label')} />}
           </ValueRow>
         </>
       )}
-      {build === null ? null : <ValueRow id="settings-environment-build" label="Build" help="The build of Volant Code this environment's server runs." value={build} />}
-      {environment === undefined ? null : <ValueRow id="settings-environment-os" label="Operating system" help="The system and processor this environment's server runs on." value={environment.os} />}
+      {build === null ? null : <ValueRow id="settings-environment-build" label={t('settings.build.label')} help={t('settings.build.help')} value={build} />}
+      {environment === undefined ? null : <ValueRow id="settings-environment-os" label={t('settings.operatingSystem.label')} help={t('settings.operatingSystem.help')} value={environment.os} />}
     </>
   );
 }
@@ -93,10 +94,10 @@ export function EnvironmentBlock({ machine, build, environment, error, choose }:
 function EnvironmentRow({ machine, error, choose }: { machine: Machine; error: string | null; choose(icon: EnvironmentIcon): void }): VNode {
   return (
     <div class="settings-row environment-row" data-path="environment-icon">
-      <Caption id="settings-environment" label="This environment" help="Its machine name, and the icon every device shows for it: its system's mark until another is chosen. A new icon applies at once." />
+      <Caption id="settings-environment" label={t('settings.nav.environment.label')} help={t('settings.machine.help')} />
       <div class="settings-input environment-row-value">
         <span class="environment-row-name">{machine.name}</span>
-        <IconSelect icons={MACHINE_ICON_CHOICES} value={machine.icon} label="Icon" action="environment-icon" class="settings-select environment-icon" choose={(icon) => choose(icon as EnvironmentIcon)} />
+        <IconSelect icons={MACHINE_ICON_CHOICES} value={machine.icon} label={t('common.icon.label')} action="environment-icon" class="settings-select environment-icon" choose={(icon) => choose(icon as EnvironmentIcon)} />
       </div>
       {error === null ? null : (
         <div class="settings-row-errors">

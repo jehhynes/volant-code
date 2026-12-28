@@ -1,9 +1,9 @@
 import type { EnvironmentInfo, JsonObject } from '@volant/shared/routes/settingsRoutes';
 import { PROJECT_MANAGER } from '@volant/shared/routes/settingsRoutes';
 import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
+import { t } from '../../language/pageTexts.js';
 import { type Section, getAt, isObject, setAt } from '../fields.js';
 import type { PageHeader, PageProject } from '@volant/shared/routes/listHeaderRoutes';
-import { t } from '../../language/pageTexts.js';
 import { environmentName } from '../../connection/environment.js';
 import { projectColor, projectInitials } from '../../list/projectsMenu.js';
 import { isTileColor } from '@volant/shared/list/workLook';
@@ -84,11 +84,6 @@ export function projectRunners(environments: { all(): ReadonlyArray<CatalogEnvir
 /** The projects New project offers to join: those other environments run that the settings being edited do not name. */
 export const joinable = (state: Pick<EditorState, 'catalog' | 'projectKeys'>): ProjectJoin[] => state.catalog().filter((one) => !state.projectKeys.includes(one.key));
 
-/** What the page of a project another environment manages says while it has no source here. */
-export const JOINED_SOURCES = "This project has no sources on this environment, so this environment cannot start the project's tickets. Add sources with the same names and kinds as on the managing environment.";
-
-const LEDE = 'A project groups the sources, repositories, playbooks and schedules whose work shows together.';
-
 /** The project's General page: its name, tile, the projects that may message it and its auto-start, then its key and managing environment, which its block draws as rows. */
 function projectFields(state: EditorState, key: string): Section[] {
   const name = getAt(state.value ?? undefined, `projects.${key}.name`);
@@ -98,22 +93,22 @@ function projectFields(state: EditorState, key: string): Section[] {
     {
       heading: '',
       fields: [
-        { path: `projects.${key}.name`, label: 'Name', kind: 'text', help: 'What the page shows for this project.', required: true },
-        { path: `projects.${key}.color`, label: 'Color', kind: 'color', help: "The color of the project's tile. Auto takes one from its key.", placeholder: projectColor(key) },
-        { path: `projects.${key}.abbreviation`, label: 'Abbreviation', kind: 'letter', help: "One or two characters on the project's tile, such as letters, digits or an emoji. Empty shows the name's initials.", placeholder: projectInitials(typeof name === 'string' && name !== '' ? name : key) },
+        { path: `projects.${key}.name`, label: t('settings.project.name.label'), kind: 'text', help: t('settings.project.name.help'), required: true },
+        { path: `projects.${key}.color`, label: t('settings.project.color.label'), kind: 'color', help: t('settings.project.color.help'), placeholder: projectColor(key) },
+        { path: `projects.${key}.abbreviation`, label: t('settings.project.abbreviation.label'), kind: 'letter', help: t('settings.project.abbreviation.help'), placeholder: projectInitials(typeof name === 'string' && name !== '' ? name : key) },
         {
           path: `projects.${key}.messagesFrom`,
-          label: 'Takes messages from',
+          label: t('settings.project.messagesFrom.label'),
           kind: 'list',
-          help: `The keys of other projects whose sessions on paired environments may message this project's sessions, one per line; this environment need not run them. Settings › Devices must also let that environment's sessions message here.${others.length === 0 ? '' : ` Projects on the environments this page reaches: ${others.join(', ')}.`}`,
-          hint: 'Only this project',
+          help: [t('settings.project.messagesFrom.help'), ...(others.length === 0 ? [] : [t('settings.project.messagesFrom.reached.help', { projects: others.join(', ') })])].join(' '),
+          hint: t('settings.project.messagesFrom.placeholder'),
         },
         { path: `projects.${key}.commandFolder`, label: t('settings.commandFolder.label'), kind: 'text', help: t('settings.commandFolder.help'), placeholder: t('settings.commandFolder.placeholder') },
       ],
       block: 'project-auto-start',
       project: key,
     },
-    { heading: 'Identity', block: 'project-identity', project: key, fields: [], errorPaths: [`projects.${key}.managedBy`] },
+    { heading: t('settings.project.identity.label'), block: 'project-identity', project: key, fields: [], errorPaths: [`projects.${key}.managedBy`] },
   ];
 }
 
@@ -135,15 +130,12 @@ export interface Manager {
   address: string | null;
 }
 
-/** What a managing environment does. */
-export const MANAGES = "The managing environment checks the project's sources for new tickets, triages new tickets and runs the project's schedules. When \"Auto-start\" is on, the managing environment can also start work automatically. Every other environment runs only the work you start on that environment.";
-
 export function managerOf(state: EditorState, key: string): Manager {
   const by = getAt(state.value ?? undefined, `projects.${key}.managedBy`);
   const environment = state.config.environment;
 
   if (!isObject(by)) {
-    return { value: 'This environment (not named)', help: `No managing environment is named, so this environment manages the project. ${MANAGES}`, stale: true, other: false, id: '', address: null };
+    return { value: t('settings.manager.thisUnnamed.label'), help: t('settings.manager.thisUnnamed.help', { duties: t('settings.manager.duties.help') }), stale: true, other: false, id: '', address: null };
   }
 
   const id = typeof by['id'] === 'string' ? by['id'] : '';
@@ -152,12 +144,12 @@ export function managerOf(state: EditorState, key: string): Manager {
   if (environment !== undefined && id === environment.id) {
     const old = environment.address !== null && address !== environment.address;
 
-    return { value: old ? 'This environment, old address' : 'This environment', help: old ? `The project has ${address === null ? 'no address for this environment' : `an old address for this environment: ${address}`}. Select "Use this environment" to update the address.` : `Environment ${id}. ${MANAGES}`, stale: old, other: false, id, address };
+    return { value: old ? t('settings.manager.thisOldAddress.label') : t('settings.nav.environment.label'), help: old ? address === null ? t('settings.manager.noAddress.help') : t('settings.manager.oldAddress.help', { address }) : t('settings.manager.named.help', { id, duties: t('settings.manager.duties.help') }), stale: old, other: false, id, address };
   }
 
   return {
-    value: address === null ? `Environment ${id}` : environmentName({ address }),
-    help: `Environment ${id}${address === null ? '' : ` at ${address}`}. ${MANAGES}`,
+    value: address === null ? t('settings.environmentShown.tip', { id }) : environmentName({ address }),
+    help: address === null ? t('settings.manager.named.help', { id, duties: t('settings.manager.duties.help') }) : t('settings.manager.other.help', { id, address, duties: t('settings.manager.duties.help') }),
     stale: true,
     other: true,
     id,
@@ -172,37 +164,37 @@ const sourcesOf = (state: EditorState, key: string): string[] => {
 };
 
 export const PROJECTS: SettingsPage = {
-  category: 'Project',
+  category: 'project',
   key: 'projects',
   holds: (page) => page === 'new-project' || named(page, 'project:') !== null,
   // General, first in the project's section, opens the page of the project the picker names, whose menu ends in New project…, and is current
   // on any project's page; with no project, the section offers New project.
   entry: (state) =>
-    state.projectKeys.length === 0 ? add(state, 'New project', 'new-project')
+    state.projectKeys.length === 0 ? add(state, t('settings.newProject.label'), 'new-project')
     : state.project === null ? null
-    : item(state, named(state.page, 'project:') === null ? `project:${state.project}` : state.page, 'General'),
+    : item(state, named(state.page, 'project:') === null ? `project:${state.project}` : state.page, t('settings.environment.page.label')),
   ...entryPages('projects', (state) => state.projectKeys, projectFields),
   view: (state, page) => {
     const key = named(page, 'project:');
 
     if (key !== null) {
       if (!state.projectKeys.includes(key)) {
-        return { title: 'General', lede: null, buttons: [], notes: [], errors: [], message: 'This project no longer exists.', sections: [] };
+        return { title: t('settings.environment.page.label'), lede: null, buttons: [], notes: [], errors: [], message: t('settings.project.gone.note'), sections: [] };
       }
 
       const manager = managerOf(state, key);
       const elsewhere = state.config.environment !== undefined && manager.id !== state.config.environment.id ? state.catalog().find((one) => one.key === key) : undefined;
       const buttons: PageButton[] = [
-        ...(elsewhere === undefined ? [] : [{ command: 'copy-project' as const, label: `Copy settings from ${elsewhere.from.name}`, argument: key, tip: 'Add the sources, playbooks, schedules and repositories that are missing from this environment. Settings already on this environment will stay the same.' }]),
+        ...(elsewhere === undefined ? [] : [{ command: 'copy-project' as const, label: t('settings.copy.from.label', { name: elsewhere.from.name }), argument: key, tip: t('settings.copy.from.tip') }]),
         {
           command: 'remove-project',
-          label: 'Remove project…',
+          label: t('settings.project.remove.label'),
           argument: key,
           danger: true,
-          tip: 'Take this project out of settings.json on this environment.',
+          tip: t('settings.project.remove.tip'),
         },
       ];
-      const page = settingsPage(state, 'General', projectFields(state, key), buttons, [...state.copyNotes(key), ...(manager.other && sourcesOf(state, key).length === 0 ? [JOINED_SOURCES] : [])], LEDE);
+      const page = settingsPage(state, t('settings.environment.page.label'), projectFields(state, key), buttons, [...state.copyNotes(key), ...(manager.other && sourcesOf(state, key).length === 0 ? [t('settings.project.noSources.note')] : [])], t('settings.project.page.help'));
       const failed = state.copyError(key);
 
       return failed === null ? page : { ...page, errors: [failed, ...page.errors] };
@@ -212,11 +204,11 @@ export const PROJECTS: SettingsPage = {
     const joins = joinable(state);
 
     return {
-      ...newPage('New project'),
-      lede: LEDE,
+      ...newPage(t('settings.newProject.label')),
+      lede: t('settings.project.page.help'),
       // Join, while another environment the page reaches runs a project this environment does not.
-      sections: joins.length === 0 ? [] : [{ heading: 'Join a project another environment runs', advanced: false, summary: '', block: 'join', fields: [] }],
-      newName: { label: 'Key', help: 'Lowercase letters, digits and hyphens; only Rename… changes it later. Environments that run the project know it by this key.', placeholder: 'acme-storefront', name: typed, error: state.waits('new-project', true) ? null : state.entryNameError('projects', typed.trim()) },
+      sections: joins.length === 0 ? [] : [{ heading: t('settings.project.join.label'), advanced: false, summary: '', block: 'join', fields: [] }],
+      newName: { label: t('settings.projectKey.label'), help: t('settings.newProject.key.help'), placeholder: t('settings.newProject.key.placeholder'), name: typed, error: state.waits('new-project', true) ? null : state.entryNameError('projects', typed.trim()) },
     };
   },
   create: (state, value) => {

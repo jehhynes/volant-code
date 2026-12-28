@@ -2,6 +2,7 @@ import { builtInSource } from '@volant/domain/sources/builtInSources';
 import type { EditorConfig, Json } from '@volant/shared/routes/settingsRoutes';
 import { SOURCE_FIELDS } from '@volant/domain/settings/sections';
 import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
+import { t } from '../../language/pageTexts.js';
 import { type Field, type Section, declaredAt, declaredField, getAt, isObject, setAt, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { managerOf } from './projects.js';
@@ -39,9 +40,9 @@ export function sourceFields(state: EditorState, name: string): Section[] {
   const common = (key: string): Field => declaredAt(SOURCE_FIELDS, path, key);
   const triage = state.playbookNames.filter((entry) => state.playbookValue(entry)?.kind === 'triage').map((entry) => ({ value: entry, label: entry }));
   const choices: Readonly<Record<string, Partial<Field>>> = {
-    kind: { kind: 'select', options: withCurrent([{ value: '', label: `Same as the name (${name})` }, ...state.config.sourceKinds.map((entry) => ({ value: entry, label: sourceLabel(entry, state.config) }))], getAt(value, `${path}.kind`)) },
-    namespace: { kind: 'select', options: withCurrent([{ value: '', label: 'Every namespace' }, ...state.namespaces.map((entry) => ({ value: entry, label: entry }))], getAt(value, `${path}.namespace`)) },
-    triagePlaybook: { kind: 'select', options: withCurrent([{ value: '', label: 'None' }, ...triage], getAt(value, `${path}.triagePlaybook`)) },
+    kind: { kind: 'select', options: withCurrent([{ value: '', label: t('settings.sources.kind.sameAsName.label', { name }) }, ...state.config.sourceKinds.map((entry) => ({ value: entry, label: sourceLabel(entry, state.config) }))], getAt(value, `${path}.kind`)) },
+    namespace: { kind: 'select', options: withCurrent([{ value: '', label: t('settings.sources.namespace.every.label') }, ...state.namespaces.map((entry) => ({ value: entry, label: entry }))], getAt(value, `${path}.namespace`)) },
+    triagePlaybook: { kind: 'select', options: withCurrent([{ value: '', label: t('settings.none.label') }, ...triage], getAt(value, `${path}.triagePlaybook`)) },
     setupPrompt: { kind: 'prompt' },
     repository: { kind: 'select', options: repoOptions(state, getAt(value, `${path}.repository`)) },
   };
@@ -50,15 +51,15 @@ export function sourceFields(state: EditorState, name: string): Section[] {
   const options = (state.config.sourceFields?.[kind] ?? []).map((entry) => ({ field: declaredField(entry, `${path}.${entry.key}`), advanced: entry.advanced === true }));
   const plain = options.filter((entry) => !entry.advanced).map((entry) => entry.field);
   const advanced = [...fields(['kind']), ...options.filter((entry) => entry.advanced).map((entry) => entry.field)];
-  const sections: Section[] = plain.length > 0 ? [{ heading: 'Connection', fields: plain }] : [];
+  const sections: Section[] = plain.length > 0 ? [{ heading: t('settings.sources.connection.label'), fields: plain }] : [];
 
   // A source whose tickets name their repository takes none; one that is not loaded yet offers it.
   const names = state.config.namesRepository?.[name] === true;
 
-  sections.push({ heading: 'Work', fields: fields([...(names ? [] : ['repository']), 'namespace', 'triagePlaybook', 'setupPrompt', 'explorerFolders', 'pollIntervalSeconds']) });
+  sections.push({ heading: t('settings.sources.work.label'), fields: fields([...(names ? [] : ['repository']), 'namespace', 'triagePlaybook', 'setupPrompt', 'explorerFolders', 'pollIntervalSeconds']) });
 
   if (advanced.length > 0) {
-    sections.push({ heading: 'Advanced', fields: advanced, advanced: true });
+    sections.push({ heading: t('settings.advanced.page.label'), fields: advanced, advanced: true });
   }
 
   return sections;
@@ -75,7 +76,7 @@ function newSourceError(state: EditorState): string | null {
 }
 
 export const SOURCES: SettingsPage = {
-  category: 'Project',
+  category: 'project',
   key: 'sources',
   holds: (page) => page === 'new-source' || named(page, 'source:') !== null,
   entry: (state) => {
@@ -88,11 +89,11 @@ export const SOURCES: SettingsPage = {
     const taken = isObject(state.value?.['sources']) ? Object.keys(state.value['sources']) : [];
 
     for (const kind of state.config.sourceKinds.filter((entry) => !taken.includes(entry))) {
-      entries.push({ kind: 'add', key: `add-source:${kind}`, label: `New ${sourceLabel(kind, state.config)} source`, addSource: kind, current: false, dirty: false, errors: false });
+      entries.push({ kind: 'add', key: `add-source:${kind}`, label: t('settings.sources.newOfKind.label', { kind: sourceLabel(kind, state.config) }), addSource: kind, current: false, dirty: false, errors: false });
     }
 
-    entries.push(add(state, 'New source', 'new-source'));
-    return group(state, 'sources', 'Sources', entries, undefined, 'sources');
+    entries.push(add(state, t('settings.sources.new.label'), 'new-source'));
+    return group(state, 'sources', t('settings.sources.page.label'), entries, undefined, 'sources');
   },
   ...entryPages('sources', (state) => state.sourceNames, sourceFields),
   view: (state, page) => {
@@ -100,19 +101,19 @@ export const SOURCES: SettingsPage = {
 
     if (name !== null) {
       const kind = sourceKind(state.value, name);
-      const notes = state.config.sourceKinds.includes(kind) ? [] : [`Volant Code has no source kind ${kind}.`];
+      const notes = state.config.sourceKinds.includes(kind) ? [] : [t('settings.sources.kindMissing.note', { kind })];
 
-      return settingsPage(state, sourceTitle(state, name), sourceFields(state, name), [{ command: 'remove-source', label: 'Remove source', argument: name, danger: true }], notes);
+      return settingsPage(state, sourceTitle(state, name), sourceFields(state, name), [{ command: 'remove-source', label: t('settings.sources.remove.label'), argument: name, danger: true }], notes);
     }
 
     const typed = state.newSource.name;
 
     return {
-      ...newPage('New source'),
+      ...newPage(t('settings.sources.new.label')),
       newName: {
-        label: 'Name',
-        help: "Lowercase letters, digits and hyphens. It names the source's tickets, such as widgets-dashboard 63. Create adds the source to settings.json when you save.",
-        placeholder: 'widgets-dashboard',
+        label: t('settings.newEntry.name.label'),
+        help: t('settings.sources.new.help'),
+        placeholder: t('settings.sources.new.placeholder'),
         name: typed,
         error: state.waits('new-source', true) ? null : newSourceError(state),
         kinds: state.config.sourceKinds.map((kind) => ({ value: kind, label: sourceLabel(kind, state.config) })),

@@ -1,5 +1,5 @@
 import type { LinkCode, LinksView } from '@volant/shared/routes/linkRoutes';
-import { timeAt } from '../../language/pageTexts.js';
+import { timeAt, t } from '../../language/pageTexts.js';
 import { CopyValue, PairCode } from '../../dialogs/copyValue.js';
 import type { Handlers } from '../settingsView.js';
 import { showWorking } from '../../shell/working.js';
@@ -29,7 +29,7 @@ export const NO_LINKS = (): LinkState => ({ view: null, panel: null, typed: {}, 
 export const pairedWith = (links: LinkState, id: string): boolean | null => (links.view === null ? null : links.view.paired.some((one) => one.environment === id));
 
 /** What a code field for `machine` asks for. */
-export const codeFrom = (machine: string): string => `Code from ${machine}'s Settings › Devices › Pair an environment…`;
+export const codeFrom = (machine: string): string => t('settings.link.codeFrom.tip', { machine });
 
 export function ErrorLine({ error }: { error: string | null }) {
   return error === null ? null : (
@@ -43,11 +43,11 @@ export function ErrorLine({ error }: { error: string | null }) {
 export function CodeEntry({ label, value, busy, go, type, press, cancel }: { label: string; value: string; busy: boolean; go: string; type(text: string): void; press(): Promise<unknown> | void; cancel?: () => void }) {
   return (
     <span class="pair-code-entry" onKeyDown={(event) => (event.key === 'Enter' && value.trim() !== '' ? (event.preventDefault(), event.currentTarget.querySelector<HTMLButtonElement>('.emphasis')?.click()) : event.key === 'Escape' && cancel !== undefined ? (event.preventDefault(), event.stopPropagation(), cancel()) : undefined)}>
-      <input class="settings-text" aria-label={label} data-tip={label} placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={value} onInput={(event) => type((event.currentTarget as HTMLInputElement).value)} />
+      <input class="settings-text" aria-label={label} data-tip={label} placeholder={t('settings.link.code.placeholder')} autocomplete="one-time-code" spellcheck={false} value={value} onInput={(event) => type((event.currentTarget as HTMLInputElement).value)} />
       <span class="control-group">
         {cancel === undefined ? null : (
           <button type="button" class="dialog-button" disabled={busy} onClick={cancel}>
-            Cancel
+            {t('common.cancel.label')}
           </button>
         )}
         <button type="button" class="dialog-button emphasis" disabled={busy || value.trim() === ''} onClick={(event) => showWorking(event.currentTarget, press)}>
@@ -68,50 +68,50 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
 
   return (
     <div class="settings-links" data-key="settings-links">
-      <p class="settings-help">Other Volant Code servers paired with this one.</p>
+      <p class="settings-help">{t('settings.environments.help')}</p>
       {paired === null ? (
         links.error === null ? (
-          <p class="settings-help">Loading…</p>
+          <p class="settings-help">{t('common.loading.status')}</p>
         ) : (
           <button type="button" class="dialog-button" disabled={links.busy} onClick={(event) => showWorking(event.currentTarget, on.reloadLinks)}>
-            Try again
+            {t('common.tryAgain.label')}
           </button>
         )
       ) : paired.length === 0 ? (
-        <p class="settings-help">No environment is paired with this one.</p>
+        <p class="settings-help">{t('settings.environments.none.empty')}</p>
       ) : (
         <ul class="device-list">
           {paired.map((one) => (
-            <li class={`device${links.highlight === one.environment ? ' paired' : ''}`} data-key={`paired-${one.environment}`} data-tip={`Environment ${one.environment}`}>
+            <li class={`device${links.highlight === one.environment ? ' paired' : ''}`} data-key={`paired-${one.environment}`} data-tip={t('settings.environmentShown.tip', { id: one.environment })}>
               <span class="device-text">
                 <span class="device-name">{one.machine.split('.')[0]}</span>
                 <span class="device-detail">
-                  paired {timeAt(one.pairedAt, Date.now())} · last used {timeAt(one.usedAt, Date.now())}
+                  {t('settings.link.times.status', { paired: timeAt(one.pairedAt, Date.now()), used: timeAt(one.usedAt, Date.now()) })}
                 </span>
-                <label class="device-detail link-messages" data-tip={`Whether sessions on ${one.machine.split('.')[0]} can list this environment's sessions and message them`}>
+                <label class="device-detail link-messages" data-tip={t('settings.link.messages.tip', { machine: one.machine.split('.')[0]! })}>
                   <span class="settings-switch">
                     <input type="checkbox" role="switch" checked={one.takesMessages} disabled={links.busy} onChange={(event) => on.takeMessages(one.environment, (event.currentTarget as HTMLInputElement).checked)} />
                     <span class="settings-switch-track" aria-hidden="true"></span>
                   </span>
-                  Sessions on {one.machine.split('.')[0]} can message sessions here
+                  {t('settings.link.messages.label', { machine: one.machine.split('.')[0]! })}
                 </label>
-                <label class="device-detail link-work" data-tip={`Whether sessions on ${one.machine.split('.')[0]} can start work items here, on this computer's harnesses`}>
+                <label class="device-detail link-work" data-tip={t('settings.link.work.tip', { machine: one.machine.split('.')[0]! })}>
                   <span class="settings-switch">
                     <input type="checkbox" role="switch" checked={one.takesWork} disabled={links.busy} onChange={(event) => on.takeWork(one.environment, (event.currentTarget as HTMLInputElement).checked)} />
                     <span class="settings-switch-track" aria-hidden="true"></span>
                   </span>
-                  Sessions on {one.machine.split('.')[0]} can start work items here
+                  {t('settings.link.work.label', { machine: one.machine.split('.')[0]! })}
                 </label>
               </span>
-              <button type="button" class="dialog-button danger" data-tip="End this pairing on both environments" disabled={links.busy} onClick={(event) => showWorking(event.currentTarget, () => on.forgetEnvironment(one.environment))}>
-                Forget
+              <button type="button" class="dialog-button danger" data-tip={t('settings.link.forget.tip')} disabled={links.busy} onClick={(event) => showWorking(event.currentTarget, () => on.forgetEnvironment(one.environment))}>
+                {t('settings.link.forget.label')}
               </button>
             </li>
           ))}
         </ul>
       )}
-      <button type="button" class="dialog-button emphasis" data-action="pair-environment" aria-expanded={panel !== null} data-tip="Pair this server with another Volant Code server, once, for both directions" disabled={links.busy && panel === null} onClick={on.pairEnvironment}>
-        Pair an environment…
+      <button type="button" class="dialog-button emphasis" data-action="pair-environment" aria-expanded={panel !== null} data-tip={t('settings.pairEnvironment.tip')} disabled={links.busy && panel === null} onClick={on.pairEnvironment}>
+        {t('settings.pairEnvironment.label')}
       </button>
       {panel === null ? null : <PairPanel panel={panel} busy={links.busy} on={on} />}
       <ErrorLine error={links.error} />
@@ -127,32 +127,32 @@ function PairPanel({ panel, busy, on }: { panel: NonNullable<LinkState['panel']>
   return (
     <div class="pair-panel" data-key="pair-panel" onKeyDown={(event) => event.key === 'Escape' && (event.preventDefault(), event.stopPropagation(), on.closePair())}>
       <section class="pair" data-key="link-code">
-        <h4 class="settings-subheading">On the other Volant Code server, enter this address and code</h4>
+        <h4 class="settings-subheading">{t('settings.link.giveCode.note')}</h4>
         {code === null ? (
-          <p class="settings-help">{panel.codeError ?? 'Loading…'}</p>
+          <p class="settings-help">{panel.codeError ?? t('common.loading.status')}</p>
         ) : (
           <>
-            <CopyValue value={`https://${code.host}`} label="the address" />
+            <CopyValue value={`https://${code.host}`} label={t('settings.address.label')} />
             <PairCode code={code.code} />
-            <p class="settings-help">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired.'}</p>
+            <p class="settings-help">{minutes > 0 ? t('settings.pairing.minutesLeft.status', { count: minutes }) : t('settings.link.expired.status')}</p>
             {minutes > 0 ? null : (
               <button type="button" class="dialog-button emphasis" disabled={busy} onClick={(event) => showWorking(event.currentTarget, on.newLinkCode)}>
-                New code
+                {t('settings.pairing.newCode.label')}
               </button>
             )}
           </>
         )}
       </section>
       <section class="pair-at" data-key="pair-at">
-        <h4 class="settings-subheading">Or enter the other server's address and code</h4>
-        <input class="settings-text" aria-label="Address of the other server" placeholder="https://laptop.example.ts.net" type="url" spellcheck={false} value={panel.address} onInput={(event) => on.typePair('address', (event.currentTarget as HTMLInputElement).value)} />
-        <input class="settings-text" aria-label="Code from the other server" placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={panel.typed} onInput={(event) => on.typePair('code', (event.currentTarget as HTMLInputElement).value)} />
+        <h4 class="settings-subheading">{t('settings.link.takeCode.note')}</h4>
+        <input class="settings-text" aria-label={t('settings.link.otherAddress.label')} placeholder={t('settings.link.otherAddress.placeholder')} type="url" spellcheck={false} value={panel.address} onInput={(event) => on.typePair('address', (event.currentTarget as HTMLInputElement).value)} />
+        <input class="settings-text" aria-label={t('settings.link.otherCode.label')} placeholder={t('settings.link.code.placeholder')} autocomplete="one-time-code" spellcheck={false} value={panel.typed} onInput={(event) => on.typePair('code', (event.currentTarget as HTMLInputElement).value)} />
         <button type="button" class="dialog-button emphasis" disabled={busy || panel.address.trim() === '' || panel.typed.trim() === ''} onClick={(event) => showWorking(event.currentTarget, on.pairAt)}>
-          Pair
+          {t('settings.link.pair.label')}
         </button>
       </section>
       <button type="button" class="dialog-button" data-action="pair-done" onClick={on.closePair}>
-        Done
+        {t('common.done.label')}
       </button>
     </div>
   );

@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import type { EnvironmentInstall, IndexPlugin, PluginInfo, PluginRelease, PluginUpdate, ReleaseInspection } from '@volant/shared/routes/settingsRoutes';
+import { t } from '../../language/pageTexts.js';
 import { dateAt } from '../../language/pageTexts.js';
 import { ModalFrame, pressPrimary } from '../../dialogs/modalFrame.js';
 import { AppIcon } from '../../plugins/pluginApps.js';
@@ -61,14 +62,14 @@ const INCLUDED_LEDE = "Included with Volant Code: it updates when Volant Code do
  * choose the code the server runs, so only this computer's page offers them.
  */
 export const PLUGINS: SettingsPage = {
-  category: 'All projects',
+  category: 'allProjects',
   key: 'plugins',
   owns: ['plugins', 'pluginRepositories'],
   holds: (page) => page === 'plugins' || named(page, 'plugin:') !== null || named(page, 'listing:') !== null,
   entry: (state) => {
     const plugins = pluginsOf(state).filter((one) => !pluginOff(state, one.id) && hasPluginPage(state, one.id));
 
-    return plugins.length === 0 ? item(state, 'plugins', 'Plugins') : group(state, 'plugins', 'Plugins', plugins.map((one) => item(state, `plugin:${one.id}`, one.name, one.problem === null ? undefined : 'Problem')), { page: 'plugins', label: 'All plugins' });
+    return plugins.length === 0 ? item(state, 'plugins', t('settings.plugins.page.label')) : group(state, 'plugins', t('settings.plugins.page.label'), plugins.map((one) => item(state, `plugin:${one.id}`, one.name, one.problem === null ? undefined : 'Problem')), { page: 'plugins', label: 'All plugins' });
   },
   pages: (state) => ['plugins', ...pluginsOf(state).filter((one) => hasPluginPage(state, one.id)).map((one) => `plugin:${one.id}`)],
   sections: (state, page) =>
@@ -84,7 +85,7 @@ export const PLUGINS: SettingsPage = {
 
     // A plugin with no page, as at a stale address, shows Settings › Plugins.
     if (id === null || !hasPluginPage(state, id)) {
-      return settingsPage(state, 'Plugins', [{ heading: '', fields: [], block: 'plugins' }], [], []);
+      return settingsPage(state, t('settings.plugins.page.label'), [{ heading: '', fields: [], block: 'plugins' }], [], []);
     }
 
     const included = plugin?.included === true;
@@ -233,7 +234,7 @@ function listingView(state: EditorState, key: string): PageView {
   if (listing === undefined) {
     const view = settingsPage(state, 'Plugin', [], [], []);
 
-    return { ...view, back: true, message: state.pluginIndex === null && state.pluginIndexError === null ? 'Reading the plugin index…' : 'Browse no longer lists this plugin.' };
+    return { ...view, back: true, reading: state.pluginIndex === null && state.pluginIndexError === null, message: state.pluginIndex === null && state.pluginIndexError === null ? 'Reading the plugin index…' : 'Browse no longer lists this plugin.' };
   }
 
   const installed = installedOf(state, listing);

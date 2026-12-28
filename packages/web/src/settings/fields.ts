@@ -153,7 +153,7 @@ export function readField(kind: FieldKind, input: string, checked = false, keepE
 
 /** The choices for a select, keeping a configured value that is not among them. */
 export function withCurrent(options: readonly FieldOption[], current: Json | undefined): FieldOption[] {
-  return typeof current === 'string' && current !== '' && !options.some((option) => option.value === current) ? [...options, { value: current, label: `${current} (missing)` }] : [...options];
+  return typeof current === 'string' && current !== '' && !options.some((option) => option.value === current) ? [...options, { value: current, label: t('settings.missingChoice.label', { value: current }) }] : [...options];
 }
 
 /** A harness's name as the server gives it, else its ID. */

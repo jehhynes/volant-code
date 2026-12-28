@@ -4,6 +4,7 @@ import type { Json } from '@volant/shared/routes/settingsRoutes';
 import { modelRefOf, storedModelRef } from '@volant/shared/models';
 import type { ModelPreference } from '@volant/shared/models';
 import type { HarnessState } from '@volant/shared/routes/harnessRoutes';
+import { t } from '../language/pageTexts.js';
 import { ModelPicker, sourceNote } from '../models/modelPicker.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import { Caption, Errors, FieldRow, inputId } from './fieldRows.js';
@@ -106,7 +107,7 @@ export function ModelRow({ state, label, help, path, value, base, bases, scope, 
     <div class="settings-row model" data-path={path}>
       <Caption id={id} label={label} help={help} labelFor={id} />
       <div class="settings-input">
-        <ModelPicker id={id} harnesses={harnesses} value={value} base={base ?? null} speeds={speeds} extremeEffort={getAt(state.value ?? {}, 'ui.extremeEffort') === true} {...(bases === undefined ? {} : { bases })} {...(scope === undefined ? {} : { scope })} {...(base === undefined ? {} : { note: sourceNote('From Models and harnesses', value, () => onChange({})) })} onChange={onChange} />
+        <ModelPicker id={id} harnesses={harnesses} value={value} base={base ?? null} speeds={speeds} extremeEffort={getAt(state.value ?? {}, 'ui.extremeEffort') === true} {...(bases === undefined ? {} : { bases })} {...(scope === undefined ? {} : { scope })} {...(base === undefined ? {} : { note: sourceNote(t('settings.fromModels.note'), value, () => onChange({})) })} onChange={onChange} />
         {warning === null ? null : <span class="settings-help settings-harness-warning">{warning}</span>}
       </div>
       {errors.length === 0 ? null : (
@@ -219,8 +220,8 @@ export function HarnessChoiceRow({ state, shown, on }: { state: EditorState; sho
   return (
     <ModelRow
       state={state}
-      label="Default model and harness"
-      help="What sessions run with unless a playbook or a start chooses another: the harness, and its model, effort and speed, which its card shows too."
+      label={t('settings.defaultModel.label')}
+      help={t('settings.defaultModel.help')}
       path={shown.field.path}
       value={value}
       bases={draftChoices(state)}

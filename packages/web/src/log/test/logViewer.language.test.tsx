@@ -2,7 +2,7 @@ import { pseudoText } from '@volant/shared/language/pseudo';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { showPseudo } from '../../language/test/showPseudo.js';
+import { showPseudo, untranslated as outsideMessages } from '../../language/test/showPseudo.js';
 import { LogViewer } from '../logViewer.js';
 
 const TEXT = '2026-11-26T10:00:03.000Z error server: boom\n2026-11-26T10:00:04.000Z info  server: listening\n';
@@ -14,24 +14,7 @@ let host: HTMLElement;
 const answer = (body: Record<string, unknown>, ok = true) => ({ ok, json: async () => body }) as Response;
 const log = (extra: Record<string, unknown> = {}) => answer({ text: TEXT, more: true, limited: false, missing: false, file: 'f1', size: TEXT.length, ...extra });
 
-/** The texts and names shown that hold a word outside every message's brackets: text the language files do not hold. */
-function untranslated(): string[] {
-  const shown: string[] = [];
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-
-  while (walker.nextNode()) if (walker.currentNode.parentElement!.closest(DATA) === null) shown.push(walker.currentNode.textContent!);
-  for (const element of document.body.querySelectorAll('*')) {
-    if (element.closest(DATA) === null) for (const name of ['aria-label', 'data-tip', 'placeholder', 'title', 'alt']) shown.push(element.getAttribute(name) ?? '');
-  }
-
-  return shown.filter((text) => {
-    let rest = text;
-
-    // A message can hold another as a value.
-    while (/\[[^[\]]*\]/.test(rest)) rest = rest.replace(/\[[^[\]]*\]/g, '');
-    return /\p{L}{2}/u.test(rest);
-  });
-}
+const untranslated = (): string[] => outsideMessages(document.body, DATA);
 
 const draw = async (read: unknown, phone: boolean): Promise<void> => {
   await act(() => render(<LogViewer fetch={read as typeof fetch} phone={phone} />, host));

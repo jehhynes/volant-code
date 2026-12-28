@@ -91,7 +91,7 @@ describe('Settings schedules', () => {
     await open();
 
     expect(texts('.settings-nav-heading')[1]).toBe('Project');
-    expect(texts('[data-category="Project"] .settings-nav-list > .settings-nav-entry .settings-nav-label').slice(-2)).toEqual(['Playbooks', 'Schedules']);
+    expect(texts('[data-category="project"] .settings-nav-list > .settings-nav-entry .settings-nav-label').slice(-2)).toEqual(['Playbooks', 'Schedules']);
     host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-key="schedules"]')!.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(texts('.settings-nav-children[aria-label="Schedules"] .settings-nav-label')).toEqual(['weekly', 'adhoc', '+ New schedule']);

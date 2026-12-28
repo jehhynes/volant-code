@@ -1,13 +1,24 @@
 {
+  "common.cancel.label": "Cancel",
+  "common.close.label": "Close",
   "common.copied.status": "Copied.",
   "common.daysAgo.label_other": "{{count}} d ago",
   "common.done.label": "Done",
+  "common.download.label": "Download",
   "common.filters.label": "Filters",
   "common.filtersChanged.label_other": "Filters, {{count}} changed",
   "common.hoursAgo.label_other": "{{count}} h ago",
+  "common.icon.label": "Icon",
   "common.justNow.label": "just now",
   "common.languageNeedsReload.note": "Reload the page to change its language.",
+  "common.loading.status": "Loading…",
   "common.minutesAgo.label_other": "{{count}} min ago",
+  "common.noReason.error": "That did not work.",
   "common.reload.label": "Reload",
-  "common.reset.label": "Reset"
+  "common.remove.label": "Remove",
+  "common.rename.label": "Rename",
+  "common.reset.label": "Reset",
+  "common.save.label": "Save",
+  "common.serverNoAnswer.error": "The server did not answer.",
+  "common.tryAgain.label": "Try again"
 }

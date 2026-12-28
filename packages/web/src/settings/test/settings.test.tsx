@@ -2,13 +2,15 @@ import { SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import qrcode from 'qrcode-generator';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getAt } from '../fields.js';
-import { KEY_HINT } from '../fieldRows.js';
 import { type Answer, CHECK_DELAY_MS, settings } from '../settings.js';
 import { config, issue } from './settingsConfig.js';
-import { OUTSIDE_HOST_HELP } from '../pages/embeddedBrowser.js';
 import { COPIED_MS } from '../../shell/clipboard.js';
-import { showPseudo } from '../../language/test/showPseudo.js';
+import { t } from '../../language/pageTexts.js';
+import { showPseudo, untranslated } from '../../language/test/showPseudo.js';
 import { expectWorking } from '../../test/working.js';
+
+/** What the settings, the environment and the plugins name themselves. */
+const SETTINGS_DATA = '.settings-value-text, .settings-error, [data-action="model-picker"], .mp-field';
 
 /** Whether an SVG's dark squares are the modules of a QR code of `text`, at any error correction level and centered in any quiet zone. */
 const encodes = (svg: SVGElement, text: string): boolean => {
@@ -201,17 +203,15 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('[data-key="settings-file"]')).toBeNull();
   });
 
-  it("shows the fields Volant Code declares in the page's language on the pages that draw them", async () => {
+  it("shows every text of its own in the page's language, on each page of its navigation", async () => {
     showPseudo();
     await opened();
 
-    for (const [page, labels] of [['sessions', '.settings-section .settings-caption label'], ['appearance', '.settings-section .settings-caption label'], ['display', '.settings-section .settings-caption :is(label, .settings-switch-label)']] as const) {
+    for (const page of ['environment', 'devices', 'advanced', 'sessions', 'triage', 'repos', 'display', 'browser']) {
       await go(page);
-
-      const shown = texts(labels).filter((text) => /\p{L}{2}/u.test(text ?? ''));
-
-      expect(shown, page).not.toEqual([]);
-      expect(shown.filter((text) => !text!.startsWith('[')), page).toEqual([]);
+      expect(host.querySelector('.settings-page-heading')?.textContent, page).toMatch(/^\[/);
+      // The file's own name is no text to translate.
+      expect(untranslated(host, SETTINGS_DATA).filter((text) => text !== 'settings.json'), page).toEqual([]);
     }
   });
 
@@ -283,7 +283,7 @@ describe('Settings on the web page', () => {
     const press = (init: KeyboardEventInit): boolean => control.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
     const drafted = () => getAt(named('page-settings-check').at(-1)?.body['settings'] as never, 'web.holdToTalkKey');
 
-    expect([control.value, control.readOnly, control.placeholder]).toEqual(['', true, `${KEY_HINT}. Default: Ctrl+Space`]);
+    expect([control.value, control.readOnly, control.placeholder]).toEqual(['', true, t('settings.pressKeysOrDefault.placeholder', { key: 'Ctrl+Space' })]);
     // A modifier alone waits for its key.
     expect(press({ key: 'Control', code: 'ControlLeft', ctrlKey: true })).toBe(false);
     expect(press({ key: 'K', code: 'KeyK', ctrlKey: true, shiftKey: true })).toBe(false);
@@ -2135,10 +2135,10 @@ describe('Settings on the web page', () => {
 
     await opened(true);
     await go('browser');
-    expect(help()).not.toContain(OUTSIDE_HOST_HELP);
+    expect(help()).not.toContain(t('settings.browser.outsideHost.note'));
     field<HTMLInputElement>('web.iframeBrowser').click();
     await settle();
-    expect(help()).toContain(OUTSIDE_HOST_HELP);
+    expect(help()).toContain(t('settings.browser.outsideHost.note'));
 
     // In the extension's host it applies, so the help says nothing more.
     const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: vi.fn() } as unknown as Window);
@@ -2148,7 +2148,7 @@ describe('Settings on the web page', () => {
     await settle();
     field<HTMLInputElement>('web.iframeBrowser').click();
     await settle();
-    expect(help()).not.toContain(OUTSIDE_HOST_HELP);
+    expect(help()).not.toContain(t('settings.browser.outsideHost.note'));
   });
 
   it("hides General, Devices and Advanced on linked devices and sends attempts to open them to the project's first page", async () => {

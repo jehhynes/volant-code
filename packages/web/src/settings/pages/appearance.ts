@@ -1,6 +1,6 @@
 import { APPEARANCE_FIELDS, WEB_FIELDS } from '@volant/domain/settings/sections';
 import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
-import { hiddenLanguage } from '../../language/pageTexts.js';
+import { hiddenLanguage, t } from '../../language/pageTexts.js';
 import { declaredAt, type Field, type Section } from '../fields.js';
 import { fixedPage } from '../settingsPage.js';
 import { backgroundFields } from './background.js';
@@ -20,9 +20,9 @@ function languageField(): Field {
 function appearanceFields(): Section[] {
   return [
     { heading: '', fields: [languageField()] },
-    { heading: 'Theme', block: 'themes', fields: [declaredAt(APPEARANCE_FIELDS, 'web.appearance', 'scheme'), themeField('light'), themeField('dark')] },
-    { heading: 'Background image', block: 'background', fields: BACKGROUND_SCHEMES.flatMap((scheme) => [backgroundFields(scheme).dim, backgroundFields(scheme).blur]) },
+    { heading: t('settings.theme.label'), block: 'themes', fields: [declaredAt(APPEARANCE_FIELDS, 'web.appearance', 'scheme'), themeField('light'), themeField('dark')] },
+    { heading: t('settings.backgroundImage.label'), block: 'background', fields: BACKGROUND_SCHEMES.flatMap((scheme) => [backgroundFields(scheme).dim, backgroundFields(scheme).blur]) },
   ];
 }
 
-export const APPEARANCE = fixedPage('App', 'appearance', 'Appearance', 'The language and color scheme every device shows, and the theme and background image for each scheme.', appearanceFields);
+export const APPEARANCE = fixedPage('app', 'appearance', 'settings.appearance.page.label', 'settings.appearance.page.help', appearanceFields);

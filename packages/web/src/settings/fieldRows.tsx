@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { formatKeyCombo, keyComboOf } from '@volant/shared/settings/keyCombo';
 import { isTileColor, tileLetter } from '@volant/shared/list/workLook';
+import { t } from '../language/pageTexts.js';
 import { ColorSwatches } from '../list/workIcon.js';
 import type { Field, FieldView } from './fields.js';
 import { HelpTip } from './helpTip.js';
@@ -18,7 +19,7 @@ export const inputId = (path: string): string => `settings-field-${path.replace(
  * `aria-labelledby`. `inline` draws it in phrasing content, as inside a switch row's label.
  */
 export function Caption({ id, label, help, labelFor, required = false, inline = false }: { id: string; label: string; help: ComponentChildren; labelFor?: string; required?: boolean; inline?: boolean }) {
-  const mark = required ? <span class="settings-required">Required</span> : null;
+  const mark = required ? <span class="settings-required">{t('settings.required.label')}</span> : null;
   const name =
     labelFor === undefined ? (
       <span class={inline ? 'settings-switch-label' : 'settings-label'} id={`${id}-label`}>
@@ -161,10 +162,10 @@ function SecretRow({ field, id, errors, on }: { field: Field; id: string; errors
     return (
       <ValueRow id={id} label={field.label} help={field.help} value="Set" errors={shown}>
         <button ref={keep} type="button" class="dialog-button" onClick={() => turn(true)}>
-          Replace…
+          {t('settings.secret.replace.label')}
         </button>
         <button type="button" class="dialog-button" disabled={busy} onClick={(event) => showWorking(event.currentTarget, () => send(null))}>
-          Remove
+          {t('common.remove.label')}
         </button>
       </ValueRow>
     );
@@ -182,11 +183,11 @@ function SecretRow({ field, id, errors, on }: { field: Field; id: string; errors
       >
         <input ref={keep} type="password" id={id} class="settings-text" autocomplete="off" aria-describedby={field.help === '' ? undefined : `${id}-help`} placeholder={hintOf(field)} value={text} onInput={(event) => setText((event.currentTarget as HTMLInputElement).value)} />
         <button type="submit" class="dialog-button primary" disabled={busy || text.trim() === ''}>
-          Save
+          {t('common.save.label')}
         </button>
         {replacing ? (
           <button type="button" class="dialog-button" disabled={busy} onClick={() => turn(false)}>
-            Cancel
+            {t('common.cancel.label')}
           </button>
         ) : null}
       </form>
@@ -319,9 +320,6 @@ function Input({ shown, id, typed, on }: { shown: FieldView; id: string; typed: 
   );
 }
 
-/** What a key field says while empty, before its default. */
-export const KEY_HINT = 'Press keys';
-
 /**
  * A key combination's field: it shows the combination and takes the next one pressed in it. Tab, Shift+Tab and Esc keep their use, moving focus
  * and closing Settings; Backspace or Delete alone empties it, so the default applies.
@@ -333,7 +331,7 @@ function KeyInput({ field, id, described, value, on }: { field: Field; id: strin
       id={id}
       class="settings-text settings-key"
       aria-describedby={described}
-      placeholder={field.placeholder === undefined ? KEY_HINT : `${KEY_HINT}. Default: ${field.placeholder}`}
+      placeholder={field.placeholder === undefined ? t('settings.pressKeys.placeholder') : t('settings.pressKeysOrDefault.placeholder', { key: field.placeholder })}
       value={value}
       readOnly
       spellcheck={false}
@@ -364,10 +362,10 @@ function KeyInput({ field, id, described, value, on }: { field: Field; id: strin
 
 /** What an empty field shows: its hint, such as an example or where its value comes from, else its default, a number's as the number alone. */
 function hintOf(field: Field): string | undefined {
-  return field.hint ?? (field.placeholder === undefined ? undefined : field.kind === 'integer' || field.kind === 'letter' ? field.placeholder : `Default: ${field.placeholder}`);
+  return field.hint ?? (field.placeholder === undefined ? undefined : field.kind === 'integer' || field.kind === 'letter' ? field.placeholder : t('settings.default.placeholder', { value: field.placeholder }));
 }
 
-const KIND_FIELD: Field = { path: 'new-kind', label: 'Kind', kind: 'select', help: 'The plugin that reads the source. A second source of one kind, such as another GitHub repository, needs a name of its own.' };
+const kindField = (): Field => ({ path: 'new-kind', label: t('settings.newSource.kind.label'), kind: 'select', help: t('settings.newSource.kind.help') });
 
 /** A New page's name, with a source's kind or a playbook's namespace, and the name's error. */
 export function NameFields({ names, on }: { names: NewNameView; on: Handlers }) {
@@ -377,7 +375,7 @@ export function NameFields({ names, on }: { names: NewNameView; on: Handlers }) 
       <span class="settings-name">
         {names.namespace === undefined ? null : (
           <>
-            <input type="text" id="settings-new-namespace" class="settings-text settings-namespace" aria-label="Namespace" placeholder="dev" list="settings-namespaces" value={names.namespace} spellcheck={false} onInput={(event) => on.editName('namespace', (event.currentTarget as HTMLInputElement).value)} />
+            <input type="text" id="settings-new-namespace" class="settings-text settings-namespace" aria-label={t('settings.newPlaybook.namespace.label')} placeholder={t('settings.newPlaybook.namespace.placeholder')} list="settings-namespaces" value={names.namespace} spellcheck={false} onInput={(event) => on.editName('namespace', (event.currentTarget as HTMLInputElement).value)} />
             <datalist id="settings-namespaces">
               {(names.namespaces ?? []).map((one) => (
                 <option value={one}></option>
@@ -397,7 +395,7 @@ export function NameFields({ names, on }: { names: NewNameView; on: Handlers }) 
       <div class="settings-card">
       {names.kinds === undefined ? null : (
         <div class="settings-row select" data-path="new-kind">
-          <Caption id="settings-new-kind" label="Kind" help={KIND_FIELD.help} labelFor="settings-new-kind" />
+          <Caption id="settings-new-kind" label={t('settings.newSource.kind.label')} help={kindField().help} labelFor="settings-new-kind" />
           <div class="settings-input">
             <select id="settings-new-kind" class="dialog-select settings-select" aria-describedby="settings-new-kind-help" onChange={(event) => on.editName('kind', (event.currentTarget as HTMLSelectElement).value)}>
               {names.kinds.map((kind) => (

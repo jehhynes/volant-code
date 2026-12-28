@@ -2,6 +2,7 @@
 import type { EditorConfig, Json, JsonObject } from '@volant/shared/routes/settingsRoutes';
 import { clone } from '@volant/shared/routes/settingsRoutes';
 import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
+import { t } from '../../language/pageTexts.js';
 import { getAt, isObject, setAt } from '../fields.js';
 import type { ProjectJoin } from './projects.js';
 import { sourceKind } from './sources.js';
@@ -116,13 +117,13 @@ export function copyProject(value: JsonObject, join: ProjectJoin, read: Pick<Edi
     value: next,
     repos: { from: own.length, count: repos.length },
     notes: [
-      added.length === 0 ? `Nothing was copied from ${from.name}.` : `Settings copied from ${from.name}: ${listed(added)}.`,
+      added.length === 0 ? t('settings.copy.nothing.note', { name: from.name }) : t('settings.copy.done.note', { name: from.name, copied: listed(added) }),
       ...(names ? [`${join.machine} will be the project's managing environment.`] : []),
-      ...(added.length === 0 && !names ? [] : ['Nothing will be saved until you select "Save".']),
-      ...(repos.length === 0 ? [] : ['Enter the folder of each repository on this computer. Remove any repository you do not need on this computer.']),
-      ...(taken.length === 0 ? [] : [`These entries were not copied, because other projects on this environment already use the same names: ${taken.join(', ')}.`]),
-      ...(dependent.length === 0 ? [] : [`These entries were not copied, because each entry uses a repository or playbook that was not copied: ${dependent.join(', ')}.`]),
-      ...(missing.length === 0 ? [] : [`No plugin that is turned on supports these source kinds: ${missing.join(', ')}. Install or turn on a plugin for each source kind in Settings › Plugins.`]),
+      ...(added.length === 0 && !names ? [] : [t('settings.copy.unsaved.note')]),
+      ...(repos.length === 0 ? [] : [t('settings.copy.folders.note')]),
+      ...(taken.length === 0 ? [] : [t('settings.copy.namesTaken.note', { names: taken.join(', ') })]),
+      ...(dependent.length === 0 ? [] : [t('settings.copy.dependent.note', { names: dependent.join(', ') })]),
+      ...(missing.length === 0 ? [] : [t('settings.copy.kindsMissing.note', { kinds: missing.join(', ') })]),
     ],
   };
 }

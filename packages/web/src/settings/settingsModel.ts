@@ -16,7 +16,8 @@ import { SESSIONS } from './pages/sessions.js';
 import { SOURCES } from './pages/sources.js';
 import { PLUGINS } from './pages/plugins.js';
 import { TRIAGE } from './pages/triage.js';
-import { type Category, elsewhereErrors, type NamePart, type NavCategory, type PageView, type SettingsPage, named, pageOf } from './settingsPage.js';
+import { t } from '../language/pageTexts.js';
+import { CATEGORIES, elsewhereErrors, type NamePart, type NavCategory, type PageView, type SettingsPage, named, pageOf } from './settingsPage.js';
 import type { ProjectLook } from '../list/listState.js';
 
 /** The settings pages, in the navigation's order. */
@@ -199,7 +200,7 @@ export class EditorState {
 
   entryNameError(section: string, name: string): string | null {
     if (!SEGMENT.test(name)) {
-      return 'The name must be lowercase letters, digits and hyphens.';
+      return t('settings.nameInvalid.error');
     }
 
     return this.entryError(section, name);
@@ -215,7 +216,7 @@ export class EditorState {
       return `settings.json must hold an object with a ${section} object.`;
     }
 
-    return entries !== undefined && Object.hasOwn(entries, name) ? `A ${kind} named ${name} already exists.` : null;
+    return entries !== undefined && Object.hasOwn(entries, name) ? t('settings.nameTaken.error', { kind, name }) : null;
   }
 
   /**
@@ -394,7 +395,7 @@ export function typeNewName(state: EditorState, part: NamePart, text: string): v
 
 /** The navigation: the page's own environment's pages, the pages of the project the picker chooses, the pages for every project, then the app's. */
 export function nav(state: EditorState): NavCategory[] {
-  return (['This environment', 'Project', 'All projects', 'App'] as const satisfies readonly Category[]).map((label) => ({ label, entries: state.pages.filter((entry) => entry.category === label).flatMap((entry) => entry.entry(state) ?? []) }));
+  return CATEGORIES.map(({ id, label }) => ({ id, label: t(label), entries: state.pages.filter((entry) => entry.category === id).flatMap((entry) => entry.entry(state) ?? []) }));
 }
 
 /**
@@ -443,11 +444,11 @@ interface BarView {
 export function bar(state: EditorState): BarView {
   const count = state.errors.length;
   const status = state.saving
-    ? 'Saving…'
+    ? t('settings.saving.status')
     : state.value === null
-      ? 'settings.json cannot be read'
-      : [...(state.dirty ? ['Unsaved changes'] : state.saved ? ['Saved'] : []), ...(count === 0 ? [] : [count === 1 ? '1 error' : `${count} errors`])].join(' · ');
-  const warning = state.changedOnDisk ? 'settings.json changed on disk, so your changes cannot be saved. Discard them to load it.' : null;
+      ? t('settings.fileUnreadable.status')
+      : [...(state.dirty ? [t('settings.unsavedChanges.status')] : state.saved ? [t('settings.saved.status')] : []), ...(count === 0 ? [] : [t('settings.errorCount.status', { count })])].join(' · ');
+  const warning = state.changedOnDisk ? t('settings.changedOnDisk.note') : null;
 
   const buttons = state.dirty || state.changedOnDisk || state.saving;
   // After a Save the check stopped, the errors of pages other than the one shown, which shows its own.
@@ -463,5 +464,5 @@ export function pageView(state: EditorState): PageView {
 
 /** Whether the page shown belongs to the project Settings edits, so the bar names the project before it: not New project, nor a page for every project. */
 export function projectPage(state: EditorState): boolean {
-  return state.project !== null && state.page !== 'new-project' && pageOf(state, state.page)?.category === 'Project';
+  return state.project !== null && state.page !== 'new-project' && pageOf(state, state.page)?.category === 'project';
 }

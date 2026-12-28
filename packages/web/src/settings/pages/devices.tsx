@@ -2,7 +2,7 @@ import qrcode from 'qrcode-generator';
 import { DEVICE_NAME_CHARS, deviceName, relayedSwitch } from '@volant/shared/routes/deviceRoutes';
 import type { DeviceView, Pairing } from '@volant/shared/routes/deviceRoutes';
 import { WEB_FIELDS } from '@volant/domain/settings/sections';
-import { timeAt } from '../../language/pageTexts.js';
+import { timeAt, t } from '../../language/pageTexts.js';
 import { type Section, declaredAt } from '../fields.js';
 import { fixedPage } from '../settingsPage.js';
 import { CopyValue, PairCode } from '../../dialogs/copyValue.js';
@@ -13,14 +13,14 @@ import { showWorking } from '../../shell/working.js';
 /** The Devices page: the paired devices, which Settings draws, then remote access. */
 function devicesFields(): Section[] {
   return [
-    { heading: 'Paired devices', block: 'devices', fields: [] },
-    { heading: 'Environments', block: 'links', fields: [] },
-    { heading: 'Remote access', fields: [declaredAt(WEB_FIELDS, 'web', 'tailscale'), declaredAt(WEB_FIELDS, 'web', 'autoPair')] },
-    { heading: 'Advanced', advanced: true, fields: [declaredAt(WEB_FIELDS, 'web', 'allowedHosts'), declaredAt(WEB_FIELDS, 'web', 'allowedLogins')] },
+    { heading: t('settings.pairedDevices.label'), block: 'devices', fields: [] },
+    { heading: t('settings.environments.label'), block: 'links', fields: [] },
+    { heading: t('settings.remoteAccess.label'), fields: [declaredAt(WEB_FIELDS, 'web', 'tailscale'), declaredAt(WEB_FIELDS, 'web', 'autoPair')] },
+    { heading: t('settings.advanced.page.label'), advanced: true, fields: [declaredAt(WEB_FIELDS, 'web', 'allowedHosts'), declaredAt(WEB_FIELDS, 'web', 'allowedLogins')] },
   ];
 }
 
-export const DEVICES = fixedPage('This environment', 'devices', 'Devices', 'The browsers and phones that open this server\'s page, and the other Volant Code servers paired with it, through your tailnet. Changes to the devices and environments apply at once; Remote access waits for Save.', devicesFields);
+export const DEVICES = fixedPage('environment', 'devices', 'settings.devices.page.label', 'settings.devices.page.help', devicesFields);
 
 /** The paired devices as the server last listed them, or null before Devices asked; the pairing link shown, or null; and a refusal. */
 export interface RemoteView {
@@ -35,9 +35,6 @@ export interface RemoteView {
 }
 
 export const NO_REMOTE = (): RemoteView => ({ devices: null, pairing: null, busy: false, error: null, naming: null, highlight: null });
-
-/** Why the device in use has its switch off limits. */
-const OWN_DEVICE = 'The device you are using cannot turn itself off.';
 
 /** A device's name field: Enter or Save keeps the name typed, Esc or Cancel drops it; empty gives the device its label again. */
 function DeviceNameField({ device, text, on }: { device: DeviceView; text: string; on: Handlers }) {
@@ -54,8 +51,8 @@ function DeviceNameField({ device, text, on }: { device: DeviceView; text: strin
         class="settings-text device-name-input"
         value={text}
         maxLength={DEVICE_NAME_CHARS}
-        placeholder={device.label || 'Unknown device'}
-        aria-label="Device name"
+        placeholder={device.label || t('settings.device.unnamed.label')}
+        aria-label={t('settings.device.name.label')}
         onInput={(event) => on.typeDeviceName((event.currentTarget as HTMLInputElement).value)}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
@@ -67,18 +64,15 @@ function DeviceNameField({ device, text, on }: { device: DeviceView; text: strin
       />
       <span class="control-group">
         <button type="submit" class="dialog-button primary">
-          Save
+          {t('common.save.label')}
         </button>
         <button type="button" class="dialog-button" onClick={on.cancelDeviceName}>
-          Cancel
+          {t('common.cancel.label')}
         </button>
       </span>
     </form>
   );
 }
-
-/** Why a device turned off here is also turned off where it paired through this environment. */
-const RELAYS = 'Turns it off here, and within an hour on the environments it paired with through this one.';
 
 /**
  * A device's On switch: off limits, with why, for the device in use and for a device relayed through another environment, whose Devices list
@@ -86,7 +80,7 @@ const RELAYS = 'Turns it off here, and within an hour on the environments it pai
  */
 function DeviceSwitch({ device, busy, relays, on }: { device: DeviceView; busy: boolean; relays: boolean; on: Handlers }) {
   const name = deviceName(device);
-  const title = device.current ? OWN_DEVICE : device.via !== null ? relayedSwitch(device.via) : `${name} is ${device.enabled ? 'on' : 'off'}${relays ? `. ${RELAYS}` : ''}`;
+  const title = device.current ? t('settings.device.own.note') : device.via !== null ? relayedSwitch(device.via) : [device.enabled ? t('settings.device.isOn.tip', { name }) : t('settings.device.isOff.tip', { name }), ...(relays ? [t('settings.device.relays.note')] : [])].join('. ');
 
   return (
     <label class="settings-switch settings-harness-switch" data-tip={title}>
@@ -95,7 +89,7 @@ function DeviceSwitch({ device, busy, relays, on }: { device: DeviceView; busy: 
         role="switch"
         checked={device.enabled}
         disabled={busy || device.current || device.via !== null}
-        aria-label={`${name} on`}
+        aria-label={t('settings.device.on.label', { name })}
         aria-describedby={device.current || device.via !== null ? `device-${device.id}-own` : undefined}
         onChange={(event) => on.enableDevice(device.id, (event.currentTarget as HTMLInputElement).checked)}
       />
@@ -140,7 +134,7 @@ function QrCode({ text }: { text: string }) {
   }
 
   return (
-    <svg class="pair-qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label="QR code of the pairing link" shape-rendering="crispEdges">
+    <svg class="pair-qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={t('settings.pairing.qr.label')} shape-rendering="crispEdges">
       <rect width={size} height={size} fill="#ffffff" />
       <path d={path} fill="#000000" />
     </svg>
@@ -162,7 +156,7 @@ export function PairDialog({ remote, on }: { remote: RemoteView; on: Handlers })
 
   return (
     <ModalFrame
-      title="Pair a device"
+      title={t('settings.pairing.label')}
       titleId="settings-pair-title"
       dismiss={on.closePairing}
       escape={on.closePairing}
@@ -170,23 +164,23 @@ export function PairDialog({ remote, on }: { remote: RemoteView; on: Handlers })
       close
       buttons={
         <>
-          <button type="button" class="dialog-button emphasis" data-tip="Show a new one-time link and code" disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, on.pair)}>
-            New code
+          <button type="button" class="dialog-button emphasis" data-tip={t('settings.pairing.newCode.tip')} disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, on.pair)}>
+            {t('settings.pairing.newCode.label')}
           </button>
           <button type="button" class="dialog-button primary" data-dismiss onClick={on.closePairing}>
-            Close
+            {t('common.close.label')}
           </button>
         </>
       }
     >
       <div class="pair" data-key="pair">
         <QrCode text={pairing.url} />
-        <p class="settings-help">For a browser or phone: scan this with its camera, or open this address on it and type the code below. It needs Tailscale, connected to the same tailnet as this computer.</p>
+        <p class="settings-help">{t('settings.pairing.help')}</p>
         <span class="pair-address">
-          <CopyValue value={`https://${pairing.host}/`} label="the address" />
+          <CopyValue value={`https://${pairing.host}/`} label={t('settings.address.label')} />
         </span>
         <PairCode code={pairing.code} />
-        <p class="settings-help">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired. Choose New code.'}</p>
+        <p class="settings-help">{minutes > 0 ? t('settings.pairing.minutesLeft.status', { count: minutes }) : t('settings.pairing.expired.status')}</p>
         {remote.error === null ? null : (
           <p class="dialog-error" role="alert">
             {remote.error}
@@ -205,11 +199,11 @@ export function PairDialog({ remote, on }: { remote: RemoteView; on: Handlers })
 export function DevicesBlock({ remote, relays = false, setUp = false, on }: { remote: RemoteView; relays?: boolean; setUp?: boolean; on: Handlers }) {
   return (
     <div class="settings-devices" data-key="settings-devices">
-      <p class="settings-help">Browsers and phones that open this server's page.</p>
+      <p class="settings-help">{t('settings.pairedDevices.help')}</p>
       {remote.devices === null ? (
-        <p class="settings-help">Loading…</p>
+        <p class="settings-help">{t('common.loading.status')}</p>
       ) : remote.devices.length === 0 ? (
-        <p class="settings-help">No device is signed in.</p>
+        <p class="settings-help">{t('settings.pairedDevices.none.empty')}</p>
       ) : (
         <ul class="device-list">
           {remote.devices.map((one) => (
@@ -220,30 +214,30 @@ export function DevicesBlock({ remote, relays = false, setUp = false, on }: { re
                 ) : (
                   <span class="device-name">
                     {deviceName(one)}
-                    {one.current ? ' (this browser)' : ''}
+                    {one.current ? ` ${t('settings.device.thisBrowser.label')}` : ''}
                   </span>
                 )}
                 <span class="device-detail">
                   {one.name === null || one.label === '' ? '' : `${one.label} · `}
-                  {one.host === null ? 'This computer' : `${one.host} as ${one.login ?? ''}`}
-                  {one.via !== null ? ` · via ${one.via}` : one.pageOrigin === null ? '' : ` · for the page at ${one.pageOrigin}`} · {one.enabled ? '' : 'turned off · '}last used {timeAt(one.usedAt, Date.now())}
+                  {one.host === null ? t('settings.device.thisComputer.label') : t('settings.device.hostAs.label', { host: one.host, login: one.login ?? '' })}
+                  {one.via !== null ? ` · ${t('settings.device.via.label', { machine: one.via })}` : one.pageOrigin === null ? '' : ` · ${t('settings.device.forPage.label', { page: one.pageOrigin })}`} · {one.enabled ? '' : `${t('settings.device.turnedOff.status')} · `}{t('settings.device.lastUsed.status', { time: timeAt(one.usedAt, Date.now()) })}
                 </span>
                 {/* Why its switch is off limits, which its tooltip shows too, read with the switch. */}
                 {one.current || one.via !== null ? (
                   <span class="settings-hidden-text" id={`device-${one.id}-own`}>
-                    {one.current ? OWN_DEVICE : relayedSwitch(one.via!)}
+                    {one.current ? t('settings.device.own.note') : relayedSwitch(one.via!)}
                   </span>
                 ) : null}
               </span>
               <span class="control-group">
                 <DeviceSwitch device={one} busy={remote.busy} relays={relays} on={on} />
                 {remote.naming?.id === one.id ? null : (
-                  <button type="button" class="dialog-button device-rename" data-tip="Give this device a name" disabled={remote.busy} onClick={() => on.renameDevice(one.id)}>
-                    Rename
+                  <button type="button" class="dialog-button device-rename" data-tip={t('settings.device.rename.tip')} disabled={remote.busy} onClick={() => on.renameDevice(one.id)}>
+                    {t('common.rename.label')}
                   </button>
                 )}
-                <button type="button" class="dialog-button danger" data-tip="Sign this device out of Volant Code" disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, () => on.signOut(one.id))}>
-                  Sign out
+                <button type="button" class="dialog-button danger" data-tip={t('settings.device.signOut.tip')} disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, () => on.signOut(one.id))}>
+                  {t('settings.signOut.label')}
                 </button>
               </span>
             </li>
@@ -251,12 +245,12 @@ export function DevicesBlock({ remote, relays = false, setUp = false, on }: { re
         </ul>
       )}
       <span class="control-group">
-        <button type="button" class="dialog-button emphasis device-pair" data-tip="Show a one-time link and code to sign in a browser or phone to this server." disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, on.pair)}>
-          Pair a device…
+        <button type="button" class="dialog-button emphasis device-pair" data-tip={t('settings.pairDevice.tip')} disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, on.pair)}>
+          {t('settings.pairDevice.label')}
         </button>
         {setUp ? (
-          <button type="button" class="dialog-button tailscale-setup" data-tip="Serve this page to your own devices with tailscale serve, and turn on Tailscale below." disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, on.setUpTailscale)}>
-            Set up Tailscale
+          <button type="button" class="dialog-button tailscale-setup" data-tip={t('settings.setUpTailscale.tip')} disabled={remote.busy} onClick={(event) => showWorking(event.currentTarget, on.setUpTailscale)}>
+            {t('settings.setUpTailscale.label')}
           </button>
         ) : null}
       </span>

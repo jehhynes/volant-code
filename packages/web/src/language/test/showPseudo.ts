@@ -10,3 +10,25 @@ export function showPseudo(): void {
   startLanguage(createTexts(PSEUDO, Object.fromEntries(Object.entries(ENGLISH_MESSAGES).map(([key, text]) => [key, pseudoText(text)])), 'en-US'));
   onTestFinished(() => startLanguage(english));
 }
+
+/**
+ * The texts and names `root` shows that hold a word outside every message's brackets, so that no language file holds: all but those inside
+ * `data`, a selector of what the operator's own data or the server fills.
+ */
+export function untranslated(root: Element, data: string): string[] {
+  const shown: string[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+
+  while (walker.nextNode()) if (walker.currentNode.parentElement!.closest(data) === null) shown.push(walker.currentNode.textContent!);
+  for (const element of root.querySelectorAll('*')) {
+    if (element.closest(data) === null) for (const name of ['aria-label', 'data-tip', 'placeholder', 'title', 'alt']) shown.push(element.getAttribute(name) ?? '');
+  }
+
+  return shown.filter((text) => {
+    let rest = text;
+
+    // A message can hold another as a value.
+    while (/\[[^[\]]*\]/.test(rest)) rest = rest.replace(/\[[^[\]]*\]/g, '');
+    return /\p{L}{2}/u.test(rest);
+  });
+}

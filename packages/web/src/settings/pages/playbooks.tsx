@@ -1,9 +1,10 @@
 import { playbookOptions, reportTools } from '@volant/domain/reports/reports';
 import { type Json, type JsonObject, clone } from '@volant/shared/routes/settingsRoutes';
+import { t } from '../../language/pageTexts.js';
 import { Errors } from '../fieldRows.js';
 import { type Field, SEGMENT, type Section, type SectionView, defaultHarness, fieldView, getAt, isObject, json, readField, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
-import { AUTO_START_HELD, autoStartAllowed } from './sessions.js';
+import { autoStartAllowed } from './sessions.js';
 import { type NavEntry, type PageButton, type PageView, type SettingsPage, add, fieldMessage, group, item, named, newPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
 import { modelRefOf, storedModelRef } from '@volant/shared/models';
@@ -244,7 +245,7 @@ function tableColumns(playbooks: readonly PlaybookFields[], autoStart: boolean):
   const columns: TableColumn[] = [];
 
   if (kinds.has('task')) {
-    columns.push({ path: 'autoStart', label: 'Auto-start', help: autoStart ? AUTO_START_HELP : AUTO_START_HELD, group: 'Start' });
+    columns.push({ path: 'autoStart', label: 'Auto-start', help: autoStart ? AUTO_START_HELP : t('settings.autoStartHeld.note'), group: 'Start' });
     columns.push({ path: 'requiresWorktree', label: 'Needs a worktree', help: REQUIRES_WORKTREE_HELP, group: 'Start' });
 
     for (const report of REPORT_FIELDS) {
@@ -457,7 +458,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
   const modes = declared?.permissionModes ?? [];
 
   // Each on/off setting is a switch row with its description, as on every other page.
-  fields.push({ path: 'autoStart', label: 'Auto-start', kind: 'boolean', ...(autoStartAllowed(state) ? { help: AUTO_START_HELP } : { help: AUTO_START_HELD, disabled: true }) });
+  fields.push({ path: 'autoStart', label: 'Auto-start', kind: 'boolean', ...(autoStartAllowed(state) ? { help: AUTO_START_HELP } : { help: t('settings.autoStartHeld.note'), disabled: true }) });
   fields.push({ path: 'requiresWorktree', label: 'Needs a worktree', kind: 'boolean', help: REQUIRES_WORKTREE_HELP });
   fields.push({ path: 'concurrency', label: 'Session concurrency', kind: 'integer', help: CONCURRENCY_HELP, hint: 'No limit' });
   fields.push(...REPORT_FIELDS.map((report): Field => ({ path: `reports.${report.kind}`, label: report.label, kind: 'boolean', help: report.help })));
@@ -591,7 +592,7 @@ export function setPlaybook(current: EditorState | null, name: string, changeOf:
 }
 
 export const PLAYBOOKS: SettingsPage = {
-  category: 'Project',
+  category: 'project',
   key: 'playbooks',
   holds: (page) => page === 'new-playbook' || named(page, 'playbook:') !== null || named(page, 'namespace:') !== null,
   entry: (state) => {
@@ -606,7 +607,7 @@ export const PLAYBOOKS: SettingsPage = {
     );
 
     entries.push(add(state, 'New playbook', 'new-playbook'));
-    return group(state, 'playbooks', 'Playbooks', entries, undefined, 'playbooks');
+    return group(state, 'playbooks', t('settings.playbooks.page.label'), entries, undefined, 'playbooks');
   },
   view: (state, page) => {
     const space = named(page, 'namespace:');

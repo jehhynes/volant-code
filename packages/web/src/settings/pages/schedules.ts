@@ -1,4 +1,5 @@
 import { SCHEDULE_FIELDS } from '@volant/domain/settings/sections';
+import { t } from '../../language/pageTexts.js';
 import { type Field, type Section, declaredAt, getAt, setAt, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { repoOptions } from './repos.js';
@@ -12,7 +13,7 @@ function scheduleFields(state: EditorState, name: string): Section[] {
   const every = typeof period === 'string' ? period : '';
   const tasks = state.playbookNames.filter((entry) => state.playbookValue(entry)?.kind === 'task').map((entry) => ({ value: entry, label: entry }));
   const fields: Field[] = [
-    { ...declaredAt(SCHEDULE_FIELDS, path, 'playbook'), kind: 'select', required: true, options: withCurrent([{ value: '', label: 'None' }, ...tasks], getAt(value, `${path}.playbook`)) },
+    { ...declaredAt(SCHEDULE_FIELDS, path, 'playbook'), kind: 'select', required: true, options: withCurrent([{ value: '', label: t('settings.none.label') }, ...tasks], getAt(value, `${path}.playbook`)) },
     { ...declaredAt(SCHEDULE_FIELDS, path, 'repo'), kind: 'select', required: true, options: repoOptions(state, getAt(value, `${path}.repo`)) },
     { ...declaredAt(SCHEDULE_FIELDS, path, 'every'), required: true },
   ];
@@ -29,27 +30,27 @@ function scheduleFields(state: EditorState, name: string): Section[] {
     fields.push({ ...declaredAt(SCHEDULE_FIELDS, path, 'at'), required: true });
   }
 
-  return [{ heading: 'Schedule', fields }];
+  return [{ heading: t('settings.schedules.schedule.label'), fields }];
 }
 
 export const SCHEDULES: SettingsPage = {
-  category: 'Project',
+  category: 'project',
   key: 'schedules',
   holds: (page) => page === 'new-schedule' || named(page, 'schedule:') !== null,
-  entry: (state) => group(state, 'schedules', 'Schedules', [...state.scheduleNames.map((name) => item(state, `schedule:${name}`, name)), add(state, 'New schedule', 'new-schedule')], undefined, 'schedules'),
+  entry: (state) => group(state, 'schedules', t('settings.schedules.page.label'), [...state.scheduleNames.map((name) => item(state, `schedule:${name}`, name)), add(state, t('settings.schedules.new.label'), 'new-schedule')], undefined, 'schedules'),
   ...entryPages('schedules', (state) => state.scheduleNames, scheduleFields),
   view: (state, page) => {
     const name = named(page, 'schedule:');
 
     if (name !== null) {
       return state.scheduleNames.includes(name)
-        ? settingsPage(state, name, scheduleFields(state, name), [{ command: 'remove-schedule', label: 'Remove schedule', argument: name, danger: true }], [])
-        : { title: name, lede: null, buttons: [], notes: [], errors: [], message: 'This schedule no longer exists.', sections: [] };
+        ? settingsPage(state, name, scheduleFields(state, name), [{ command: 'remove-schedule', label: t('settings.schedules.remove.label'), argument: name, danger: true }], [])
+        : { title: name, lede: null, buttons: [], notes: [], errors: [], message: t('settings.schedules.gone.note'), sections: [] };
     }
 
     const typed = state.newSchedule.name;
 
-    return { ...newPage('New schedule'), newName: { label: 'Name', help: 'Lowercase letters, digits and hyphens. Create adds the schedule to settings.json when you save.', placeholder: 'cleanup-worktrees', name: typed, error: state.waits('new-schedule', true) ? null : state.entryNameError('schedules', typed.trim()) } };
+    return { ...newPage(t('settings.schedules.new.label')), newName: { label: t('settings.newEntry.name.label'), help: t('settings.schedules.new.help'), placeholder: t('settings.schedules.new.placeholder'), name: typed, error: state.waits('new-schedule', true) ? null : state.entryNameError('schedules', typed.trim()) } };
   },
   create: (state, value) => {
     if (state.entryNameError('schedules', state.newSchedule.name.trim()) !== null) {

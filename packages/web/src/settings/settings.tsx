@@ -9,6 +9,7 @@ import { SET_UP_TAILSCALE } from '@volant/shared/routes/tailscaleRoutes';
 import { clone, type Json, type JsonObject, PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SECRET, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, PROJECT_MANAGER_SET, SETTINGS_CHECK, SETTINGS_PROJECT_AUTO_START, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
+import { t } from '../language/pageTexts.js';
 import type { Machine } from '../connection/machineIcon.js';
 import { call, type Called } from '../connection/call.js';
 import { mount } from '../shell/island.js';
@@ -222,10 +223,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     remote.busy = false;
     remote.devices = 'value' in listed ? listed.value.devices : (remote.devices ?? []);
-    remote.error = 'value' in listed ? null : String(listed.failed.body['error'] ?? 'Volant Code did not list the devices.');
+    remote.error = 'value' in listed ? null : String(listed.failed.body['error'] ?? t('settings.devicesNotListed.error'));
 
     if (first !== null && 'failed' in first) {
-      remote.error = String(first.failed.body['error'] ?? (action.pair === true ? 'Volant Code did not give a code.' : (action.failed ?? 'Volant Code did not change the device.')));
+      remote.error = String(first.failed.body['error'] ?? (action.pair === true ? t('settings.pairingCodeNotGiven.error') : (action.failed ?? t('settings.deviceNotChanged.error'))));
     }
 
     if (action.pair === true) {
@@ -264,7 +265,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         done = 'value' in answer;
         return answer;
       },
-      failed: 'Volant Code did not set up Tailscale.',
+      failed: t('settings.tailscaleNotSetUp.error'),
     });
 
     if (done && state === current) await load();
@@ -299,13 +300,13 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     shown.busy = false;
     shown.view = 'value' in listed ? listed.value : shown.view;
     shown.highlight = before === null ? null : (shown.view?.paired.find((one) => !before.includes(one.environment))?.environment ?? null);
-    shown.error = 'value' in listed ? null : String(listed.failed.body['error'] ?? 'Volant Code did not list the paired environments.');
+    shown.error = 'value' in listed ? null : String(listed.failed.body['error'] ?? t('settings.environmentsNotListed.error'));
 
     if (code && shown.panel !== null && acted !== null) {
       // A refused code, as while remote access is off, shows in the code's half; the other half still pairs.
-      shown.panel = 'failed' in acted ? { ...shown.panel, code: null, codeError: String(acted.failed.body['error'] ?? 'No code was given.') } : { ...shown.panel, code: acted.value as LinkCode, codeError: null };
+      shown.panel = 'failed' in acted ? { ...shown.panel, code: null, codeError: String(acted.failed.body['error'] ?? t('settings.linkCodeNotGiven.error')) } : { ...shown.panel, code: acted.value as LinkCode, codeError: null };
     } else if (acted !== null && 'failed' in acted) {
-      shown.error = String(acted.failed.body['error'] ?? 'That did not work.');
+      shown.error = String(acted.failed.body['error'] ?? t('common.noReason.error'));
     }
 
     draw();
@@ -365,7 +366,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     shown.busy = false;
 
     if ('failed' in answer) {
-      shown.error = String(answer.failed.body['error'] ?? 'Volant Code did not say how the harnesses are.');
+      shown.error = String(answer.failed.body['error'] ?? t('settings.harnessesNotRead.error'));
     } else {
       shown.error = null;
       shown.states = answer.value.harnesses;
@@ -536,7 +537,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
 
     if ('failed' in answer) {
-      view.error = String(answer.failed.body['error'] ?? 'The server did not answer.');
+      view.error = String(answer.failed.body['error'] ?? t('common.serverNoAnswer.error'));
       draw();
       return;
     }
@@ -706,8 +707,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       if ('value' in answer) dialog.result = answer.value;
       else if (answer.failed.status === 409) {
         dialog.replace = true;
-        dialog.error = `${String(answer.failed.body['error'] ?? 'A theme of its name is in the themes folder.')} Replace it?`;
-      } else dialog.error = String(answer.failed.body['error'] ?? 'The theme was not imported.');
+        dialog.error = t('settings.replaceTheme.question', { why: String(answer.failed.body['error'] ?? t('settings.themeNameTaken.error')) });
+      } else dialog.error = String(answer.failed.body['error'] ?? t('settings.themeNotImported.error'));
       draw();
       return;
     }
@@ -776,7 +777,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       if (view.pluginAdd !== dialog) return;
       dialog.busy = false;
-      if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? 'Volant Code did not read the folder.');
+      if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? t('settings.pluginFolderNotRead.error'));
       else if (isObject(named) && Object.hasOwn(named, answer.value.plugin.id)) dialog.error = `settings.json already names the plugin ${answer.value.plugin.id}.`;
       // Its saved folder could be loaded from the new one before Save.
       else if (isObject(saved) && Object.hasOwn(saved, answer.value.plugin.id)) dialog.error = `settings.json still names the plugin ${answer.value.plugin.id}; save its removal first.`;
@@ -792,7 +793,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (view.pluginAdd !== dialog) return;
     dialog.busy = false;
     if ('failed' in linked || value === null) {
-      dialog.error = 'failed' in linked ? String(linked.failed.body['error'] ?? 'The link was not made.') : 'settings.json holds no object to add the plugin to.';
+      dialog.error = 'failed' in linked ? String(linked.failed.body['error'] ?? t('settings.pluginNotLinked.error')) : t('settings.pluginNowhereToAdd.error');
       draw();
       return;
     }
@@ -852,7 +853,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       dialog.busy = false;
       dialog.outcome = null;
       dialog.saves = current.dirty;
-      if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? 'Volant Code did not read the release.');
+      if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? t('settings.releaseNotRead.error'));
       else dialog.found = answer.value;
       draw();
       return;
@@ -876,7 +877,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (view.pluginInstall !== dialog) return;
     dialog.busy = false;
     if ('failed' in answer) {
-      dialog.error = String(answer.failed.body['error'] ?? 'The server did not answer.');
+      dialog.error = String(answer.failed.body['error'] ?? t('common.serverNoAnswer.error'));
       // The staged release is gone, as when another inspection replaced it: the listing reads it again for the next Install….
       if (dialog.opener === 'install-listing') listingOpened(true);
       draw();
@@ -904,7 +905,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     if (state !== current || current === null) return;
     current.pluginIndex = 'failed' in answer ? null : answer.value.plugins;
-    current.pluginIndexError = 'failed' in answer ? String(answer.failed.body['error'] ?? 'Could not read the plugin index.') : null;
+    current.pluginIndexError = 'failed' in answer ? String(answer.failed.body['error'] ?? t('settings.pluginIndexNotRead.error')) : null;
     redraw();
     listingOpened();
   };
@@ -918,7 +919,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     // A read an Add, Remove or later read superseded says nothing.
     if (state !== current || current === null || read !== repositoryReads) return;
     current.pluginAdded = 'failed' in answer ? [] : answer.value.plugins;
-    current.pluginAddedError = 'failed' in answer ? String(answer.failed.body['error'] ?? 'The added repositories were not read.') : null;
+    current.pluginAddedError = 'failed' in answer ? String(answer.failed.body['error'] ?? t('settings.addedRepositoriesNotRead.error')) : null;
     redraw();
     listingOpened();
   };
@@ -947,7 +948,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       const answer = await call(deps.post, PLUGIN_RELEASE_INSPECT, { repository: listing.repository });
 
       if (state !== current || current.pluginListing !== opened) return;
-      current.pluginListing = { ...opened, busy: false, ...('failed' in answer ? { error: String(answer.failed.body['error'] ?? 'Volant Code did not read the release.') } : { inspection: answer.value }) };
+      current.pluginListing = { ...opened, busy: false, ...('failed' in answer ? { error: String(answer.failed.body['error'] ?? t('settings.releaseNotRead.error')) } : { inspection: answer.value }) };
       // A confirm open on this listing's refused install takes the release read again.
       const dialog = view.pluginInstall;
 
@@ -1007,7 +1008,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (view.pluginRepositoryAdd !== dialog) return;
     dialog.busy = false;
     if ('failed' in answer) {
-      dialog.error = String(answer.failed.body['error'] ?? 'The repository was not added.');
+      dialog.error = String(answer.failed.body['error'] ?? t('settings.pluginRepositoryNotAdded.error'));
       draw();
       return;
     }
@@ -1036,7 +1037,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     if (state !== current || current === null) return;
     if ('failed' in answer) {
-      current.barErrors = [String(answer.failed.body['error'] ?? 'The repository was not removed.')];
+      current.barErrors = [String(answer.failed.body['error'] ?? t('settings.pluginRepositoryNotRemoved.error'))];
       draw();
       return;
     }
@@ -1065,7 +1066,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     const answer = await call(deps.post, PLUGIN_SOURCE, { id, source });
 
     if (state !== current || current === null) return;
-    if ('failed' in answer) current.barErrors = [String(answer.failed.body['error'] ?? 'The source was not changed.')];
+    if ('failed' in answer) current.barErrors = [String(answer.failed.body['error'] ?? t('settings.sourceNotChanged.error'))];
     else {
       takePlugins(current, answer.value.plugins);
       current.barErrors = answer.value.problem === null ? [] : [answer.value.problem];
@@ -1079,7 +1080,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     const answer = await call(deps.post, PLUGIN_ENABLE, { id, on });
 
     if (state !== current || current === null) return;
-    if ('failed' in answer) current.barErrors = [String(answer.failed.body['error'] ?? 'The plugin was not turned on or off.')];
+    if ('failed' in answer) current.barErrors = [String(answer.failed.body['error'] ?? t('settings.pluginNotSwitched.error'))];
     else {
       takePlugins(current, answer.value.plugins);
       current.barErrors = answer.value.problem === null ? [] : [answer.value.problem];
@@ -1119,7 +1120,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     const answer = await call(deps.post, PLUGIN_RELOAD, {});
 
     if (state !== current || current === null) return;
-    if ('failed' in answer) current.barErrors = [String(answer.failed.body['error'] ?? 'The plugins were not reloaded.')];
+    if ('failed' in answer) current.barErrors = [String(answer.failed.body['error'] ?? t('settings.pluginsNotReloaded.error'))];
     else {
       takePlugins(current, answer.value.plugins);
       current.barErrors = answer.value.problem === null ? [] : [answer.value.problem];
@@ -1248,18 +1249,18 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     const answer = await call(deps.post, SETTINGS_READ, { shape: SETTINGS_SHAPE });
     const inUse = 'value' in answer ? answer.value.inUse : current.config.inUse;
     const count = inUse[name] ?? 0;
-    const removed = 'Save removes it from settings.json.';
+    const removed = t('settings.removedOnSave.note');
 
     if (state !== current || current.page !== `playbook:${name}`) {
       return;
     }
 
-    view.ask = { kind: 'delete', name, detail: count === 0 ? removed : `${count} open work ${count === 1 ? 'item uses' : 'items use'} it. ${removed}` };
+    view.ask = { kind: 'delete', name, detail: count === 0 ? removed : t('settings.playbookInUse.note', { count, removed }) };
     draw();
     host.querySelector<HTMLElement>('.settings-ask [data-dismiss]')?.focus();
   };
 
-  const NOT_SAVED = 'Your changes were not saved, so nothing else was done; the bar says why.';
+  const NOT_SAVED = t('settings.notSaved.error');
 
   /** Rename key: the server renames the project's tickets and settings.json together; the dialog shows a refusal and stays open. */
   const renameKey = async (from: string, to: string): Promise<void> => {
@@ -1294,7 +1295,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if ('failed' in answer) {
       const { body } = answer.failed;
 
-      view.ask = { ...view.ask, busy: false, error: Array.isArray(body['errors']) ? (body['errors'] as unknown[]).map(String).join(' ') : String(body['error'] ?? 'The server did not answer.') };
+      view.ask = { ...view.ask, busy: false, error: Array.isArray(body['errors']) ? (body['errors'] as unknown[]).map(String).join(' ') : String(body['error'] ?? t('common.serverNoAnswer.error')) };
       draw();
       return;
     }
@@ -1341,7 +1342,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if ('failed' in answer) {
       const { body } = answer.failed;
 
-      view.ask = { ...view.ask, busy: false, error: Array.isArray(body['errors']) ? (body['errors'] as unknown[]).map(String).join(' ') : String(body['error'] ?? 'The server did not answer.') };
+      view.ask = { ...view.ask, busy: false, error: Array.isArray(body['errors']) ? (body['errors'] as unknown[]).map(String).join(' ') : String(body['error'] ?? t('common.serverNoAnswer.error')) };
       draw();
       return;
     }
@@ -1409,7 +1410,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       draw();
     };
 
-    if (current.dirty) return said('The managing environment was not changed. Select "Cancel", then select "Save" or "Discard" before you try again.');
+    if (current.dirty) return said(t('settings.manager.unsavedChanges.error'));
 
     const own = { address: here.address, id: here.id, name: ownName(here), managedBy: managerOf(current, key).id, takes: true };
     const others = current.runners(key);
@@ -1417,20 +1418,20 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     const chosen = all.find((one) => one.id === id);
 
     // The question stays as asked, with the chosen name, until the chosen one is back.
-    if (chosen === undefined) return said(`This page cannot reach ${asked.name}, or ${asked.name} no longer runs ${asked.project}. The managing environment was not changed.`);
+    if (chosen === undefined) return said(t('settings.manager.unreachable.error', { name: asked.name, project: asked.project }));
 
     const lost = new Map([...asked.lost, ...asked.others].filter(([one]) => !others.some((each) => each.id === one)));
 
     // One that ran the project when the operator was asked may still manage it, so the question is asked again with its name.
     if ([...lost.keys()].some((one) => !asked.lost.has(one))) {
       askManager(key, id, lost);
-      return said(`This page can no longer confirm that ${asked.project} runs on ${[...lost].filter(([one]) => !asked.lost.has(one)).map(([, name]) => name).join(', ')}. The managing environment was not changed.`);
+      return said(t('settings.manager.runnersLost.error', { project: asked.project, names: [...lost].filter(([one]) => !asked.lost.has(one)).map(([, name]) => name).join(', ') }));
     }
 
     const changes = [...all.filter((one) => one !== chosen), chosen].filter((one) => one.takes || one.managedBy !== id);
     const older = changes.filter((one) => !one.takes);
 
-    if (older.length > 0) return said(`The managing environment was not changed. First update Volant Code on ${older.map((one) => one.name).join(', ')}.`);
+    if (older.length > 0) return said(t('settings.manager.olderBuild.error', { names: older.map((one) => one.name).join(', ') }));
 
     said(null);
 
@@ -1442,7 +1443,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       const answer = post === null ? null : await call(post, PROJECT_MANAGER_SET, { project: key, managedBy });
 
       if (answer === null || 'failed' in answer) {
-        return said(`${done.length === 0 ? '' : `The managing environment was changed on ${done.join(', ')}. `}Volant Code could not confirm the change on ${one.name}: ${answer === null ? `this page cannot reach ${one.name}.` : String(answer.failed.body['error'] ?? `${one.name} did not answer.`)}`);
+        return said([...(done.length === 0 ? [] : [t('settings.manager.changedOn.note', { names: done.join(', ') })]), t('settings.manager.unconfirmed.error', { name: one.name, why: answer === null ? t('settings.manager.cannotReach.error', { name: one.name }) : String(answer.failed.body['error'] ?? t('settings.manager.noAnswer.error', { name: one.name })) })].join(' '));
       }
 
       done.push(one.name);
@@ -1487,14 +1488,14 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       const invalid = read?.settings.error ?? read?.problem ?? null;
       const why =
         invalid !== null ? `settings.json on ${name} has an error: ${invalid}`
-        : answer === null ? `This page cannot reach ${name}.`
+        : answer === null ? t('settings.copy.unreachable.error', { name })
         : 'failed' in answer && answer.failed.status !== 409 ? String(answer.failed.body['error'] ?? `${name} did not answer.`)
         : read !== null && read.problem === undefined ? `${name} did not confirm that the settings on ${name} are in use. Update Volant Code on ${name}, then try again.`
         : read !== null && !isObject(read.settings.value) ? `settings.json on ${name} must contain a JSON object.`
-        : read !== null ? 'The settings on this environment changed during the copy. Try again.'
-        : `Update Volant Code on this environment and on ${name} to the same version, then try again.`;
+        : read !== null ? t('settings.copy.settingsChanged.error')
+        : t('settings.copy.olderBuild.error', { name });
 
-      current.copied = { key, error: `Nothing was copied from ${name}. ${why}` };
+      current.copied = { key, error: t('settings.copy.failed.error', { name, why }) };
       draw();
       return;
     }
@@ -1721,7 +1722,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if ('failed' in answer) {
       const { body } = answer.failed;
 
-      current.barErrors = Array.isArray(body['errors']) ? (body['errors'] as unknown[]).map(String) : [String(body['error'] ?? 'The server did not answer.')];
+      current.barErrors = Array.isArray(body['errors']) ? (body['errors'] as unknown[]).map(String) : [String(body['error'] ?? t('common.serverNoAnswer.error'))];
       draw();
       return false;
     }
@@ -2038,7 +2039,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       const { update } = read.config.environment;
 
       view.checkingUpdate = false;
-      if (update !== undefined) read.config.environment.update = 'value' in answer ? answer.value : { ...update, error: String(answer.failed.body['error'] ?? 'The server did not answer.') };
+      if (update !== undefined) read.config.environment.update = 'value' in answer ? answer.value : { ...update, error: String(answer.failed.body['error'] ?? t('common.serverNoAnswer.error')) };
       draw();
     },
     connectProcess: () => deps.connectProcess?.(),
@@ -2064,7 +2065,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         if ('value' in answer) dialog.found = answer.value;
         else {
           dialog.found = { themes: [], searched: [] };
-          dialog.error = String(answer.failed.body['error'] ?? "VS Code's themes were not listed.");
+          dialog.error = String(answer.failed.body['error'] ?? t('settings.vsCodeThemesNotListed.error'));
         }
         draw();
       });
@@ -2183,7 +2184,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         return;
       }
 
-      return devices({ act: () => call(deps.post, DEVICE_REVOKE, { id }), failed: 'The device was not signed out.' });
+      return devices({ act: () => call(deps.post, DEVICE_REVOKE, { id }), failed: t('settings.deviceNotSignedOut.error') });
     },
     renameDevice: (id) => {
       const device = view.remote.devices?.find((one) => one.id === id);
@@ -2206,7 +2207,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       view.remote.naming = null;
       // Rename takes the focus once the list is back, as it is disabled while the name is saved.
-      void devices({ act: () => call(deps.post, DEVICE_NAME, { id: naming.id, name: naming.text }), failed: 'The device was not renamed.' }).then(() =>
+      void devices({ act: () => call(deps.post, DEVICE_NAME, { id: naming.id, name: naming.text }), failed: t('settings.deviceNotRenamed.error') }).then(() =>
         focusLater(() => document.querySelector<HTMLButtonElement>(`[data-key="device-${naming.id}"] .device-rename`)),
       );
     },
@@ -2230,7 +2231,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       if ('failed' in answer) view.remote.devices = before;
       return answer;
-    }, failed: enabled ? 'The device was not turned on.' : 'The device was not turned off.' }),
+    }, failed: enabled ? t('settings.deviceNotTurnedOn.error') : t('settings.deviceNotTurnedOff.error') }),
     pickProject: (key) => {
       if (state === null || state.project === key) return;
 
@@ -2287,7 +2288,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
           view.ask = waiting;
           draw();
 
-          const done = waiting.kind === 'close' ? await save() : await devices({ act: () => call(deps.post, DEVICE_REVOKE, { id: waiting.id }), failed: 'The device was not signed out.' });
+          const done = waiting.kind === 'close' ? await save() : await devices({ act: () => call(deps.post, DEVICE_REVOKE, { id: waiting.id }), failed: t('settings.deviceNotSignedOut.error') });
 
           if (view.ask !== waiting) return;
 

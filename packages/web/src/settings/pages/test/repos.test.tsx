@@ -79,7 +79,7 @@ describe('Settings › Repositories', () => {
 
     const names = inputs().map((input) => input.getAttribute('aria-label')!);
 
-    expect(names).toHaveLength(REPOS.length * 3);
+    expect(names).toHaveLength(REPOS.length * 4);
     expect(names.filter((name) => !name.startsWith('['))).toEqual([]);
     expect(inputs().map((input) => input.placeholder).filter((hint) => !hint.startsWith('['))).toEqual([]);
   });
@@ -94,7 +94,7 @@ describe('Settings › Repositories', () => {
   it("comes after General, here New project, in the project's section and lists each repository with its name and folder to edit, add and remove", async () => {
     await open();
 
-    expect(texts('[data-category="Project"] .settings-nav-entry .settings-nav-label').slice(0, 2)).toEqual(['+ New project', 'Repositories']);
+    expect(texts('[data-category="project"] .settings-nav-entry .settings-nav-label').slice(0, 2)).toEqual(['+ New project', 'Repositories']);
     // Each column's label heads it, with its help behind an icon, which each input of the column names.
     expect(texts('.settings-row.repo.heading .settings-label-line > span[aria-hidden]')).toEqual(['Name', 'Folder', 'Base', 'Command folder']);
     expect(inputs()[1]!.getAttribute('aria-describedby')).toBe('settings-field-repos-folder-help');

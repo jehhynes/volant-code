@@ -170,6 +170,7 @@ The text of the converted parts of the UI is in `packages/shared/src/language/en
 | `status` | What is happening now |
 | `empty` | What shows where there is nothing to list |
 | `note` | Something the operator should know, with nothing to fix |
+| `question` | What a dialog asks before it acts |
 | `error` | What failed, and why |
 
 - After you add, remove or rename a key, or change the values a text takes, run `npm run texts:sync`, which writes each key's values as types to `messages.ts`. `npm run texts:list -- --kind error` prints each text with the code around its uses. The code writes a key whole, in single quotes, so that this list finds it.

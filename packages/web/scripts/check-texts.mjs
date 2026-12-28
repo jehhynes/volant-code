@@ -8,7 +8,9 @@ import { API } from 'typescript/sync';
 import * as ts from 'typescript/ast';
 
 /** The folders of src whose text is in the language files. */
-const CONVERTED = ['log', 'language'];
+const CONVERTED = ['language', 'log', 'settings'];
+/** Their files still to convert. */
+const REMAINING = new Set(['settings/pages/harnesses.tsx', 'settings/pages/playbooks.tsx', 'settings/pages/plugins.tsx', 'settings/pages/theme.tsx']);
 const TEXT_NAMES = new Set(['label', 'name', 'menuName', 'title', 'placeholder', 'aria-label', 'aria-description', 'data-tip', 'alt', 'text', 'note']);
 let compiler;
 
@@ -71,7 +73,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       const path = join(entry.parentPath, entry.name);
       const name = relative(src, path).replaceAll('\\', '/');
 
-      if (!entry.isFile() || !/\.tsx?$/.test(name) || name.split('/').includes('test')) continue;
+      if (!entry.isFile() || !/\.tsx?$/.test(name) || name.split('/').includes('test') || REMAINING.has(name)) continue;
       for (const at of codeTexts(name, readFileSync(path, 'utf8'))) found.push(`src/${name}:${at}`);
     }
   }

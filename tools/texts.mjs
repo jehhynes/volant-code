@@ -14,12 +14,12 @@ const FOLDER = 'packages/shared/src/language';
 const GENERATED = `${FOLDER}/messages.ts`;
 
 /** What a text is, the last part of its key (AGENTS.md § UI text keys). */
-export const KINDS = ['label', 'menuHead', 'help', 'tip', 'placeholder', 'status', 'empty', 'note', 'error'];
+export const KINDS = ['label', 'menuHead', 'help', 'tip', 'placeholder', 'status', 'empty', 'note', 'question', 'error'];
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 const PLACEHOLDER = /\{\{(\w+)\}\}/g;
 export const LABEL_CHARS = 40;
 /** The names a label may hold in capitals after its first word. */
-const NAMES = ['Volant Code', 'VS Code', 'GitHub', 'Node.js', 'Code Mode'];
+const NAMES = ['Volant Code', 'VS Code', 'GitHub', 'Node.js', 'Code Mode', 'Tailscale'];
 const CONTRACTION = /\b[a-z]+(?:n['’]t|['’](?:re|ve|ll|d|m))\b|\b(?:it|that|there|here|what|who|let|he|she)['’]s\b/i;
 
 const baseOf = (key) => key.replace(PLURAL, '');
@@ -161,7 +161,8 @@ function wordingProblem(kind, text) {
   if (CONTRACTION.test(text)) return 'holds a contraction';
   if (kind !== 'label') return null;
   if (/[^.]\.$/.test(text)) return 'is a label that ends with a period';
-  if (text.length > LABEL_CHARS) return `is a label longer than ${LABEL_CHARS} characters`;
+  // What its values and code marks add is not the wording's length.
+  if (text.replace(PLACEHOLDER, '').replace(/<\/?code>/g, '').length > LABEL_CHARS) return `is a label longer than ${LABEL_CHARS} characters`;
   return titleCase(text) ? 'is a label that is not in sentence case' : null;
 }
 

@@ -1,5 +1,6 @@
 // The project's General page's Identity card: its key with Rename…, and its managing environment: a choice among the environments the page reaches
 // that run the project, applied to all of them at once, or with no other, Use this environment while `managedBy` leaves it out or names it wrongly; and, while another environment manages it and this one is not paired with it, the code that pairs them.
+import { t } from '../../language/pageTexts.js';
 import { ValueRow } from '../fieldRows.js';
 import type { EditorState } from '../settingsModel.js';
 import { fieldMessage } from '../settingsPage.js';
@@ -8,9 +9,6 @@ import { CodeEntry, codeFrom, ErrorLine, pairedWith } from './links.js';
 import type { LinkState } from './links.js';
 import { managerOf } from './projects.js';
 import { showWorking } from '../../shell/working.js';
-
-/** Why the choice, which applies at once on every environment, waits. */
-const SAVE_FIRST = 'Select "Save" or "Discard" before you choose a managing environment.';
 
 export function ProjectIdentityBlock({ state, links, project, on }: { state: EditorState; links: LinkState; project: string; on: Handlers }) {
   const manager = managerOf(state, project);
@@ -26,30 +24,30 @@ export function ProjectIdentityBlock({ state, links, project, on }: { state: Edi
 
   return (
     <>
-      <ValueRow id="settings-project-key" label="Key" help="Environments that run the project know it by this key. Rename… changes it on this environment only." value={project} mono>
+      <ValueRow id="settings-project-key" label={t('settings.projectKey.label')} help={t('settings.projectKey.help')} value={project} mono>
         <button
           type="button"
           class="dialog-button"
           data-command="rename-project"
-          data-tip="Give the project a new key on this environment."
-          onClick={() => on.button({ command: 'rename-project', label: 'Rename…', argument: project })}
+          data-tip={t('settings.renameKey.tip')}
+          onClick={() => on.button({ command: 'rename-project', label: t('settings.renameKey.open.label'), argument: project })}
         >
-          Rename…
+          {t('settings.renameKey.open.label')}
         </button>
       </ValueRow>
       <ValueRow
         id="settings-project-manager"
-        label="Managing environment"
-        help={unpaired ? `${manager.help} Work started here still runs; it is reported to ${manager.value} once they are paired.` : manager.help}
+        label={t('settings.manager.label')}
+        help={unpaired ? t('settings.manager.startedHere.help', { duties: manager.help, manager: manager.value }) : manager.help}
         value={others.length === 0 ? manager.value : null}
         errors={errors}
       >
         {environment === undefined || others.length === 0 ? null : (
           <select
             class="dialog-select settings-select"
-            aria-label="Managing environment"
+            aria-label={t('settings.manager.label')}
             disabled={state.dirty}
-            data-tip={state.dirty ? SAVE_FIRST : undefined}
+            data-tip={state.dirty ? t('settings.manager.saveFirst.tip') : undefined}
             onChange={(event) => {
               const chosen = event.currentTarget.value;
 
@@ -60,11 +58,11 @@ export function ProjectIdentityBlock({ state, links, project, on }: { state: Edi
           >
             {[environment.id, ...others.map((one) => one.id)].includes(manager.id) ? null : (
               <option value={manager.id} selected disabled>
-                {manager.id === '' ? 'Not named' : manager.value}
+                {manager.id === '' ? t('settings.manager.unnamed.label') : manager.value}
               </option>
             )}
             <option value={environment.id} selected={manager.id === environment.id}>
-              This environment
+              {t('settings.nav.environment.label')}
             </option>
             {others.map((one) => (
               <option value={one.id} selected={manager.id === one.id}>
@@ -74,24 +72,24 @@ export function ProjectIdentityBlock({ state, links, project, on }: { state: Edi
           </select>
         )}
         {environment === undefined || !(others.length === 0 ? manager.stale : oldAddress) ? null : (
-          <button type="button" class="dialog-button" data-command="manage-here" data-tip="Name this environment's ID and address as the project's managing environment." onClick={() => on.button({ command: 'manage-here', label: 'Use this environment', argument: project })}>
-            Use this environment
+          <button type="button" class="dialog-button" data-command="manage-here" data-tip={t('settings.manager.useThis.tip')} onClick={() => on.button({ command: 'manage-here', label: t('settings.manager.useThis.label'), argument: project })}>
+            {t('settings.manager.useThis.label')}
           </button>
         )}
         {differ.length === 0 ? null : (
           <>
-            <span class="settings-value-text warning">{differ.map((one) => (one.managedBy === null ? `Not set on ${one.name}` : `Set to ${nameOf(one.managedBy)} on ${one.name}`)).join(', ')}</span>
-            <button type="button" class="dialog-button" data-command="manager-everywhere" disabled={state.dirty} data-tip={state.dirty ? SAVE_FIRST : undefined} onClick={() => on.chooseManager(project, manager.id)}>
-              Set on every environment
+            <span class="settings-value-text warning">{differ.map((one) => (one.managedBy === null ? t('settings.manager.notSetOn.status', { name: one.name }) : t('settings.manager.setTo.status', { manager: nameOf(one.managedBy), name: one.name }))).join(', ')}</span>
+            <button type="button" class="dialog-button" data-command="manager-everywhere" disabled={state.dirty} data-tip={state.dirty ? t('settings.manager.saveFirst.tip') : undefined} onClick={() => on.chooseManager(project, manager.id)}>
+              {t('settings.manager.setEverywhere.label')}
             </button>
           </>
         )}
-        {unpaired ? <span class="settings-value-text warning">Not paired</span> : null}
-        {unpaired && manager.address !== null ? <CodeEntry label={codeFrom(manager.value)} value={links.typed[project] ?? ''} busy={links.busy} go="Pair" type={(text) => on.typeLinkCode(project, text)} press={() => on.pairManager(project)} /> : null}
+        {unpaired ? <span class="settings-value-text warning">{t('settings.manager.notPaired.status')}</span> : null}
+        {unpaired && manager.address !== null ? <CodeEntry label={codeFrom(manager.value)} value={links.typed[project] ?? ''} busy={links.busy} go={t('settings.link.pair.label')} type={(text) => on.typeLinkCode(project, text)} press={() => on.pairManager(project)} /> : null}
         {unpaired || (manager.other && links.view === null) ? <ErrorLine error={links.error} /> : null}
         {manager.other && links.view === null && links.error !== null ? (
           <button type="button" class="dialog-button" disabled={links.busy} onClick={(event) => showWorking(event.currentTarget, on.reloadLinks)}>
-            Try again
+            {t('common.tryAgain.label')}
           </button>
         ) : null}
       </ValueRow>

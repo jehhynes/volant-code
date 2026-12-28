@@ -1,4 +1,6 @@
 import { EXTENSION_DOWNLOAD } from '@volant/shared/routes/pageRoutes';
+import { t } from '../../language/pageTexts.js';
+import { WithCode } from '../../language/withCode.js';
 import { AppShortcut } from '../../list/appShortcut.js';
 import { Caption } from '../fieldRows.js';
 import { getAt } from '../fields.js';
@@ -20,25 +22,25 @@ export function BrowserBlock({ state, local }: { state: EditorState; local: bool
       <div class="settings-browser-block" data-key="settings-extension">
         <Caption
           id="settings-extension"
-          label="Get the browser extension"
+          label={t('settings.extension.label')}
           help={
             remote
-              ? 'The extension shows Volant Code on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Volant Code through this page, signed in as this browser is, so load it in this browser.'
-              : 'The extension shows Volant Code on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Volant Code on this computer.'
+              ? t('settings.extension.remote.help')
+              : t('settings.extension.local.help')
           }
         />
         <ol class="settings-help extension-steps">
-          <li>Download the extension and extract the zip.</li>
+          <li>{t('settings.extension.unzip.note')}</li>
           <li>
-            Open <code>chrome://extensions</code> in Chrome or <code>edge://extensions</code> in Edge, and turn on Developer mode.
+            <WithCode text={t('settings.extension.developerMode.note')} />
           </li>
           <li>
-            Select Load unpacked and choose the extracted <code>volant-extension</code> folder.
+            <WithCode text={t('settings.extension.loadUnpacked.note')} />
           </li>
         </ol>
         <div class="settings-browser-actions">
           <a class="dialog-button primary" href={EXTENSION_DOWNLOAD.path} download={EXTENSION_DOWNLOAD.filename}>
-            Download
+            {t('common.download.label')}
           </a>
         </div>
       </div>

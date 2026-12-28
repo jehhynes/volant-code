@@ -2,6 +2,8 @@ import type { VNode } from 'preact';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import type { Json } from '@volant/shared/routes/settingsRoutes';
 import type { ModelPreference } from '@volant/shared/models';
+import { t } from '../language/pageTexts.js';
+import { WithCode } from '../language/withCode.js';
 import { Confirm } from '../dialogs/confirm.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { NameFields } from './fieldRows.js';
@@ -213,11 +215,11 @@ function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers })
       </div>
       {shown.buttons ? (
         <div class="settings-bar-buttons">
-          <button type="button" class="dialog-button danger" data-tip="Drop every unsaved change" disabled={!shown.canDiscard} onClick={on.discard}>
-            Discard
+          <button type="button" class="dialog-button danger" data-tip={t('settings.discard.tip')} disabled={!shown.canDiscard} onClick={on.discard}>
+            {t('settings.discard.label')}
           </button>
-          <button type="button" class="dialog-button primary" data-tip="Save settings (Ctrl+S)" disabled={!shown.canSave} onClick={(event) => showWorking(event.currentTarget, on.save)}>
-            Save
+          <button type="button" class="dialog-button primary" data-tip={t('settings.save.tip')} disabled={!shown.canSave} onClick={(event) => showWorking(event.currentTarget, on.save)}>
+            {t('common.save.label')}
           </button>
         </div>
       ) : null}
@@ -233,13 +235,13 @@ export function renderSettingsSideHead(state: EditorState | null, view: View, on
   return (
     <div class="settings-head settings-side-head" data-drill={view.drill} data-depth={view.navPath.length}>
       {view.navPath.length > 0 ? (
-        <button type="button" class="icon settings-back" aria-label="All settings" data-tip="All settings" onClick={on.back}>
+        <button type="button" class="icon settings-back" aria-label={t('settings.allSettings.label')} data-tip={t('settings.allSettings.label')} onClick={on.back}>
           <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
         </button>
       ) : null}
       {/* Focusable, so the focus has a place while the index reads the settings. */}
       <h1 id="settings-title" class="settings-title" tabIndex={-1}>
-        Settings
+        {t('settings.window.label')}
         <EnvironmentLabel state={state} />
       </h1>
     </div>
@@ -249,9 +251,9 @@ export function renderSettingsSideHead(state: EditorState | null, view: View, on
 /** Settings navigation list in `.side` (`#list`), with the Save/Discard bar at the bottom on a phone when showing the nav list. */
 export function renderSettingsSideNav(state: EditorState | null, view: View, on: Handlers, showBar: boolean): VNode {
   return (
-    <SideNav label="Settings pages" foot={showBar ? <SettingsBar state={state} on={on} /> : null}>
+    <SideNav label={t('settings.pages.label')} foot={showBar ? <SettingsBar state={state} on={on} /> : null}>
       {state === null ? (
-        view.error !== null ? <p class="settings-message settings-nav-message">{view.error}</p> : <DelayedRead class="settings-message settings-nav-message">Reading the settings…</DelayedRead>
+        view.error !== null ? <p class="settings-message settings-nav-message">{view.error}</p> : <DelayedRead class="settings-message settings-nav-message">{t('settings.reading.status')}</DelayedRead>
       ) : (
         <Nav state={state} view={view} on={on} />
       )}
@@ -274,7 +276,7 @@ function EnvironmentLabel({ state }: { state: EditorState | null }) {
 export function renderSettingsMainHead(state: EditorState | null, view: View, on: Handlers): VNode {
   return (
     <div class="settings-head settings-main-head" data-drill={view.drill} data-depth={view.navPath.length}>
-      <button type="button" class={`icon settings-back${state !== null && pageView(state).back === true ? ' shown' : ''}`} aria-label="All settings" data-tip="All settings" onClick={on.back}>
+      <button type="button" class={`icon settings-back${state !== null && pageView(state).back === true ? ' shown' : ''}`} aria-label={t('settings.allSettings.label')} data-tip={t('settings.allSettings.label')} onClick={on.back}>
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
       <PageTitle state={state} view={view} />
@@ -286,7 +288,7 @@ export function renderSettingsMainHead(state: EditorState | null, view: View, on
 function PageTitle({ state, view }: { state: EditorState | null; view: View }) {
   const page = state === null ? null : pageView(state);
   const look = state !== null && projectPage(state) ? projectLook(state, state.project!) : null;
-  const machine = state !== null && view.machine !== null && pageOf(state, state.page)?.category === 'This environment' ? shownMachine(state, view.machine()) : null;
+  const machine = state !== null && view.machine !== null && pageOf(state, state.page)?.category === 'environment' ? shownMachine(state, view.machine()) : null;
   const crumb = look !== null ? { name: look.name, icon: <ProjectTile project={look} size="menu" /> } : machine === null ? null : { name: machine.name, icon: <MachineIcon icon={machine.icon} /> };
 
   return (
@@ -303,7 +305,7 @@ function PageTitle({ state, view }: { state: EditorState | null; view: View }) {
           <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
         </span>
       )}
-      <span class="settings-title">{page?.title ?? 'Settings'}</span>
+      <span class="settings-title">{page?.title ?? t('settings.window.label')}</span>
       {page?.lede == null ? null : (
         <HelpTip id="settings-page-lede" label={page.title}>
           {page.lede}
@@ -322,7 +324,7 @@ export function renderSettingsMainBody(state: EditorState | null, view: View, on
       <div class="settings-page">
         <div class="settings-page-inner">
           {page === null ? (
-            view.error !== null ? <p class="settings-message">{view.error}</p> : <DelayedRead class="settings-message">Reading the settings…</DelayedRead>
+            view.error !== null ? <p class="settings-message">{view.error}</p> : <DelayedRead class="settings-message">{t('settings.reading.status')}</DelayedRead>
           ) : (
             <Page key={state!.page} state={state!} page={page} view={view} on={on} />
           )}
@@ -348,21 +350,21 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
     <div class="settings-backdrop" onClick={(event) => event.target === event.currentTarget && on.close()}>
       <div class="settings" data-drill={view.drill} data-depth={view.navPath.length} role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <div class="settings-head">
-          <button type="button" class={`icon settings-back${page?.back === true ? ' shown' : ''}`} aria-label="All settings" data-tip="All settings" onClick={on.back}>
+          <button type="button" class={`icon settings-back${page?.back === true ? ' shown' : ''}`} aria-label={t('settings.allSettings.label')} data-tip={t('settings.allSettings.label')} onClick={on.back}>
             <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
           </button>
           <h1 id="settings-title" class="settings-title">
-            Settings
+            {t('settings.window.label')}
             <EnvironmentLabel state={state} />
           </h1>
-          <button type="button" class="icon settings-close" aria-label="Close settings" data-tip="Close settings" onClick={on.close}>
+          <button type="button" class="icon settings-close" aria-label={t('settings.close.label')} data-tip={t('settings.close.label')} onClick={on.close}>
             <span class="codicon codicon-close" aria-hidden="true"></span>
           </button>
         </div>
         <div class="settings-body">
-          <nav class="settings-nav" aria-label="Settings pages">
+          <nav class="settings-nav" aria-label={t('settings.pages.label')}>
             {state === null ? (
-              view.error !== null ? <p class="settings-message settings-nav-message">{view.error}</p> : <DelayedRead class="settings-message settings-nav-message">Reading the settings…</DelayedRead>
+              view.error !== null ? <p class="settings-message settings-nav-message">{view.error}</p> : <DelayedRead class="settings-message settings-nav-message">{t('settings.reading.status')}</DelayedRead>
             ) : (
               <Nav state={state} view={view} on={on} />
             )}
@@ -373,7 +375,7 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
             </div>
             <div class="settings-page-inner">
               {page === null ? (
-                view.error !== null ? <p class="settings-message">{view.error}</p> : <DelayedRead class="settings-message">Reading the settings…</DelayedRead>
+                view.error !== null ? <p class="settings-message">{view.error}</p> : <DelayedRead class="settings-message">{t('settings.reading.status')}</DelayedRead>
               ) : (
                 <Page key={state!.page} state={state!} page={page} view={view} on={on} />
               )}
@@ -413,7 +415,7 @@ function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNo
   const picked = state.project;
 
   if (picked === null) {
-    return <h2 class="settings-nav-heading">Project</h2>;
+    return <h2 class="settings-nav-heading">{t('settings.nav.project.label')}</h2>;
   }
 
   const look = projectLook(state, picked);
@@ -430,7 +432,7 @@ function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNo
 
   return (
     <div class="settings-nav-project">
-    <MenuButton as="span" anchor="menu-anchor settings-project-anchor" look="quiet" action="settings-project" title={name} name={`Project: ${name}`} menuName="Project" icon={<ProjectTile project={look} size="menu" />} label={name} menu="project-menu">
+    <MenuButton as="span" anchor="menu-anchor settings-project-anchor" look="quiet" action="settings-project" title={name} name={t('settings.projectShown.label', { name })} menuName={t('settings.nav.project.label')} icon={<ProjectTile project={look} size="menu" />} label={name} menu="project-menu">
       {(close) => [
         choices.map((key) => (
           <MenuRow
@@ -451,7 +453,7 @@ function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNo
               <MenuRow
                 action="settings-new-project"
                 icon="add"
-                label="New project…"
+                label={t('settings.addProject.label')}
                 onClick={() => {
                   close(true);
                   on.navigate('new-project');
@@ -495,8 +497,8 @@ function Nav({ state, view, on }: { state: EditorState; view: View; on: Handlers
   return (
     <>
       {categories.map((category) => (
-        <div class="settings-nav-category" data-category={category.label}>
-          {category.label === 'Project' ? <ProjectPicker state={state} on={on} /> : <h2 class="settings-nav-heading">{category.label}</h2>}
+        <div class="settings-nav-category" data-category={category.id}>
+          {category.id === 'project' ? <ProjectPicker state={state} on={on} /> : <h2 class="settings-nav-heading">{category.label}</h2>}
           <div class="settings-nav-list">
             {category.entries.map((entry) => (
               <NavRow entry={entry} view={view} on={on} />
@@ -546,17 +548,17 @@ function NavButton({ entry, open, on }: { entry: NavEntry; open: boolean; on: Ha
       <span class="settings-nav-label">{entry.kind === 'add' ? `+ ${entry.label}` : entry.label}</span>
       {entry.note === undefined ? null : <span class="settings-nav-note">{entry.note}</span>}
       {isGroup && (entry.count ?? 0) > 0 ? (
-        <span class="settings-nav-count" aria-label={`${entry.count} pages`}>
+        <span class="settings-nav-count" aria-label={t('settings.pageCount.label', { count: entry.count! })}>
           {entry.count}
         </span>
       ) : null}
       {entry.dirty ? (
-        <span class={`settings-dirty${isGroup ? ' settings-group-mark' : ''}`} data-tip="Unsaved changes" aria-label="Unsaved changes">
+        <span class={`settings-dirty${isGroup ? ' settings-group-mark' : ''}`} data-tip={t('settings.unsavedChanges.status')} aria-label={t('settings.unsavedChanges.status')}>
           ●
         </span>
       ) : null}
       {entry.errors ? (
-        <span class={`settings-errors${isGroup ? ' settings-group-mark' : ''}`} data-tip="Errors" aria-label="Errors">
+        <span class={`settings-errors${isGroup ? ' settings-group-mark' : ''}`} data-tip={t('settings.errors.label')} aria-label={t('settings.errors.label')}>
           ⚠
         </span>
       ) : null}
@@ -593,7 +595,7 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
           {error}
         </p>
       ))}
-      {page.message === null ? null : page.message.startsWith('Reading ') ? <DelayedRead class="settings-message">{page.message}</DelayedRead> : <p class="settings-message">{page.message}</p>}
+      {page.message === null ? null : page.reading === true ? <DelayedRead class="settings-message">{page.message}</DelayedRead> : <p class="settings-message">{page.message}</p>}
       {page.newName === undefined ? null : <NameFields names={page.newName} on={on} />}
       {page.table === undefined ? null : <Table table={page.table} on={on} />}
       {page.sections.map((section) => (
@@ -624,17 +626,17 @@ function JoinBlock({ state, links, on }: { state: EditorState; links: LinkState;
           <div class="join-row-text">
             <span class="settings-label">{one.name}</span>
             <span class="settings-help">
-              <code>{one.key}</code>, managed by {one.machine}
+              <WithCode text={t('settings.join.managedBy.label', { key: one.key, machine: one.machine })} />
             </span>
           </div>
           {links.joining === one.key ? (
             <div class="join-row-pair">
-              <CodeEntry label={codeFrom(one.machine)} value={links.typed[one.key] ?? ''} busy={links.busy} go="Pair and join" type={(text) => on.typeLinkCode(one.key, text)} press={() => on.pairAndJoin(one.key)} cancel={on.cancelJoin} />
+              <CodeEntry label={codeFrom(one.machine)} value={links.typed[one.key] ?? ''} busy={links.busy} go={t('settings.pairAndJoin.label')} type={(text) => on.typeLinkCode(one.key, text)} press={() => on.pairAndJoin(one.key)} cancel={on.cancelJoin} />
               <ErrorLine error={links.error} />
             </div>
           ) : (
-            <button type="button" class="dialog-button" data-action="join-project" disabled={links.busy} onClick={(event) => showWorking(event.currentTarget, () => on.button({ command: 'join-project', label: 'Join', argument: one.key }))}>
-              Join
+            <button type="button" class="dialog-button" data-action="join-project" disabled={links.busy} onClick={(event) => showWorking(event.currentTarget, () => on.button({ command: 'join-project', label: t('settings.join.label'), argument: one.key }))}>
+              {t('settings.join.label')}
             </button>
           )}
           <ErrorLine error={state.copyError(one.key)} />
@@ -743,29 +745,29 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
 function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
   if (ask.kind === 'remove-project') {
     return (
-      <Confirm title={`Remove project ${ask.name}?`} titleId="settings-ask-title" backdrop="settings-ask" go="Remove" action="remove-project-confirm" danger busy={ask.busy} error={ask.error} onGo={() => on.answer('remove-project')} onKeep={() => on.answer('keep')}>
-        <p class="dialog-detail">Removes it from settings.json on this environment; its done work stays stored.{ask.saves ? ' Your other changes are saved first.' : ''}</p>
+      <Confirm title={t('settings.removeProject.question', { name: ask.name })} titleId="settings-ask-title" backdrop="settings-ask" go={t('common.remove.label')} action="remove-project-confirm" danger busy={ask.busy} error={ask.error} onGo={() => on.answer('remove-project')} onKeep={() => on.answer('keep')}>
+        <p class="dialog-detail">{t('settings.removeProject.note')}{ask.saves ? ` ${t('settings.otherChangesSaved.note')}` : ''}</p>
       </Confirm>
     );
   }
 
   if (ask.kind === 'manager') {
     return (
-      <Confirm title={`Make ${ask.name} the managing environment?`} titleId="settings-ask-title" backdrop="settings-ask" go="Change" action="manager-confirm" busy={ask.busy} error={ask.error} onGo={() => on.answer('manager')} onKeep={() => on.answer('keep')}>
+      <Confirm title={t('settings.makeManager.question', { name: ask.name })} titleId="settings-ask-title" backdrop="settings-ask" go={t('settings.makeManager.label')} action="manager-confirm" busy={ask.busy} error={ask.error} onGo={() => on.answer('manager')} onKeep={() => on.answer('keep')}>
         <p class="dialog-detail">
-          {ask.name} will check {ask.project}'s sources for new tickets, triage new tickets and run {ask.project}'s schedules. When "Auto-start" is on, {ask.name} can also start work automatically. Every other environment will run only the work you start on that environment. Turn on {ask.project}'s sources on {ask.name}, or {ask.name} will find no tickets.
+          {t('settings.makeManager.note', { name: ask.name, project: ask.project })}
         </p>
-        {ask.takes ? <p class="dialog-detail">"Auto-start" for {ask.project} will turn off on {ask.name}. Otherwise, {ask.name} could start tickets that another environment is already working on. After the change, check the "Not started" list for tickets that another environment is already working on, then turn "Auto-start" on if you want {ask.name} to start work automatically.</p> : null}
-        {ask.unreached === null ? null : <p class="dialog-detail settings-note">This page cannot reach {ask.unreached}, and {ask.unreached} may still be managing {ask.project}. Make sure Volant Code is stopped on {ask.unreached} before you select "Change".</p>}
+        {ask.takes ? <p class="dialog-detail">{t('settings.makeManager.autoStartOff.note', { project: ask.project, name: ask.name })}</p> : null}
+        {ask.unreached === null ? null : <p class="dialog-detail settings-note">{t('settings.makeManager.unreached.note', { unreached: ask.unreached, project: ask.project })}</p>}
       </Confirm>
     );
   }
 
   if (ask.kind === 'remove-plugin') {
     return (
-      <Confirm title={`Remove ${ask.name}?`} titleId="settings-ask-title" backdrop="settings-ask" go="Remove" action="remove-plugin-confirm" danger onGo={() => on.answer('remove-plugin')} onKeep={() => on.answer('keep')}>
+      <Confirm title={t('settings.removePlugin.question', { name: ask.name })} titleId="settings-ask-title" backdrop="settings-ask" go={t('common.remove.label')} action="remove-plugin-confirm" danger onGo={() => on.answer('remove-plugin')} onKeep={() => on.answer('keep')}>
         <p class="dialog-detail">
-          {ask.release ? 'Removes it, its release pin and its settings from settings.json when you save; the release installed on this computer is deleted then.' : 'Removes it and its settings from settings.json when you save; its folder stays.'}
+          {ask.release ? t('settings.removePlugin.release.note') : t('settings.removePlugin.folder.note')}
         </p>
       </Confirm>
     );
@@ -774,7 +776,7 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
   if (ask.kind === 'rename') {
     return (
       <ModalFrame
-        title={`Rename key ${ask.from}`}
+        title={t('settings.renameKey.label', { key: ask.from })}
         titleId="settings-ask-title"
         dismiss={() => on.answer('keep')}
         escape={() => on.answer('keep')}
@@ -783,18 +785,18 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
         buttons={
           <>
             <button type="button" class="dialog-button" data-dismiss onClick={() => on.answer('keep')}>
-              Cancel
+              {t('common.cancel.label')}
             </button>
             <button type="button" class="dialog-button primary" data-action="rename-project-confirm" disabled={ask.busy || ask.to.trim() === ''} onClick={(event) => showWorking(event.currentTarget, () => on.answer('rename'))}>
-              Rename
+              {t('common.rename.label')}
             </button>
           </>
         }
       >
-        <p class="dialog-detail">Environments that share this key stop sharing it. Its tickets and settings take the new key on this environment only.{ask.saves ? ' Your other changes are saved first.' : ''}</p>
+        <p class="dialog-detail">{t('settings.renameKey.note')}{ask.saves ? ` ${t('settings.otherChangesSaved.note')}` : ''}</p>
         <div class="dialog-field">
           <label class="dialog-label" for="settings-rename-key">
-            New key
+            {t('settings.renameKey.newKey.label')}
           </label>
           <input type="text" id="settings-rename-key" class="dialog-input" data-action="rename-project-key" value={ask.to} placeholder={ask.from} autocomplete="off" spellcheck={false} onInput={(event) => on.renameTyped(event.currentTarget.value)} />
           {ask.error === null ? null : (
@@ -809,9 +811,9 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
 
   if (ask.kind === 'sign-out') {
     return (
-      <Confirm title={`Sign out ${ask.name}?`} titleId="settings-ask-title" backdrop="settings-ask" go="Sign out" action="sign-out-confirm" danger busy={ask.busy} onGo={() => on.answer('sign-out')} onKeep={() => on.answer('keep')}>
+      <Confirm title={t('settings.signOut.question', { name: ask.name })} titleId="settings-ask-title" backdrop="settings-ask" go={t('settings.signOut.label')} action="sign-out-confirm" danger busy={ask.busy} onGo={() => on.answer('sign-out')} onKeep={() => on.answer('keep')}>
         <p class="dialog-detail">
-          Auto pairing is on, so its next page on {ask.via} pairs it here again. To keep it out, turn it off in {ask.via}'s Devices list.
+          {t('settings.signOut.autoPairing.note', { via: ask.via })}
         </p>
       </Confirm>
     );
@@ -819,7 +821,7 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
 
   if (ask.kind === 'delete') {
     return (
-      <Confirm title={`Remove playbook ${ask.name}?`} titleId="settings-ask-title" backdrop="settings-ask" go="Remove" danger onGo={() => on.answer('delete')} onKeep={() => on.answer('keep')}>
+      <Confirm title={t('settings.removePlaybook.question', { name: ask.name })} titleId="settings-ask-title" backdrop="settings-ask" go={t('common.remove.label')} danger onGo={() => on.answer('delete')} onKeep={() => on.answer('keep')}>
         <p class="dialog-detail">{ask.detail}</p>
       </Confirm>
     );
@@ -827,7 +829,7 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
 
   return (
     <ModalFrame
-      title="Save changes to settings?"
+      title={t('settings.saveChanges.question')}
       titleId="settings-ask-title"
       dismiss={() => on.answer('keep')}
       escape={() => on.answer('keep')}
@@ -836,18 +838,18 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
       buttons={
         <>
           <button type="button" class="dialog-button danger" disabled={ask.busy} onClick={() => on.answer('discard')}>
-            Discard
+            {t('settings.discard.label')}
           </button>
           <button type="button" class="dialog-button" data-dismiss disabled={ask.busy} onClick={() => on.answer('keep')}>
-            Keep editing
+            {t('settings.keepEditing.label')}
           </button>
           <button type="button" class="dialog-button primary" disabled={ask.busy} onClick={(event) => showWorking(event.currentTarget, () => on.answer('save'))}>
-            Save
+            {t('common.save.label')}
           </button>
         </>
       }
     >
-      <p class="dialog-detail">Your changes are lost if you do not save them.</p>
+      <p class="dialog-detail">{t('settings.saveChanges.note')}</p>
     </ModalFrame>
   );
 }
