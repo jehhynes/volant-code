@@ -84,16 +84,21 @@ describe('Settings › Repositories', () => {
 
     expect(texts('[data-category="Project"] .settings-nav-entry .settings-nav-label').slice(0, 2)).toEqual(['+ New project', 'Repositories']);
     // Each column's label heads it, with its help behind an icon, which each input of the column names.
-    expect(texts('.settings-row.repo.heading .settings-label-line > span[aria-hidden]')).toEqual(['Name', 'Folder', 'Base']);
+    expect(texts('.settings-row.repo.heading .settings-label-line > span[aria-hidden]')).toEqual(['Name', 'Folder', 'Base', 'Command folder']);
     expect(inputs()[1]!.getAttribute('aria-describedby')).toBe('settings-field-repos-folder-help');
     expect(document.getElementById('settings-field-repos-folder-help')?.textContent).toBe("The repository's main checkout, as an absolute path.");
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Repositories');
-    expect(inputs().map((box) => box.value)).toEqual(['acme/app', 'D:/git/app', '', 'notes', 'D:/notes', '']);
+    expect(inputs().map((box) => box.value)).toEqual(['acme/app', 'D:/git/app', '', '', 'notes', 'D:/notes', '', '']);
 
-    type(inputs()[4]!, 'E:/notes');
+    type(inputs()[5]!, 'E:/notes');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().repos).toEqual([REPOS[0], { name: 'notes', folder: 'E:/notes' }]);
     expect(host.querySelector('.settings-nav-entry[data-page="repos"] .settings-dirty')).not.toBeNull();
+
+    type(inputs()[3]!, 'D:/commands');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().repos).toEqual([{ ...REPOS[0], commandFolder: 'D:/commands' }, { name: 'notes', folder: 'E:/notes' }]);
+    type(inputs()[3]!, '');
 
     press('Add repository');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
@@ -138,10 +143,10 @@ describe('Settings › Repositories', () => {
     expect([rowErrors(), status(), host.querySelector('.settings-nav-entry[data-page="repos"] .settings-errors')]).toEqual([[], 'Unsaved changes', null]);
 
     // Typed in, the Name waits until the operator leaves it; then its error shows, and the Folder's still waits.
-    type(inputs()[6]!, 'Acme App');
+    type(inputs()[8]!, 'Acme App');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(rowErrors()).toEqual([]);
-    inputs()[6]!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    inputs()[8]!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     await vi.advanceTimersByTimeAsync(0);
     expect([rowErrors(), status()]).toEqual([['Use lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.'], 'Unsaved changes · 1 error']);
 
@@ -213,7 +218,7 @@ describe('Settings › Repositories', () => {
     const base = inputs()[2]!;
 
     expect([base.placeholder, [...host.querySelectorAll(`#${base.getAttribute('list')!} option`)].map((one) => (one as HTMLOptionElement).value)]).toEqual(['origin default', ['origin/develop', 'origin/main']]);
-    expect(inputs()[5]!.getAttribute('list')).toBeNull();
+    expect(inputs()[6]!.getAttribute('list')).toBeNull();
 
     type(base, 'upstream/release');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);

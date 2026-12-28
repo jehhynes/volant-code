@@ -285,7 +285,7 @@ describe("Settings › a project's General page", () => {
     // With no source here, the one warning asks for them; that the folder was copied is in This environment's Environment ID help.
     expect(texts('.settings-note')).toEqual([JOINED_SOURCES]);
     // The key is a row of its own, not a field.
-    expect([...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['projects.acme-storefront.name', 'projects.acme-storefront.color', 'projects.acme-storefront.abbreviation', 'projects.acme-storefront.messagesFrom', 'projects.acme-storefront.autoStart']);
+    expect([...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['projects.acme-storefront.name', 'projects.acme-storefront.color', 'projects.acme-storefront.abbreviation', 'projects.acme-storefront.messagesFrom', 'projects.acme-storefront.commandFolder', 'projects.acme-storefront.autoStart']);
 
     // Use this environment sits in its row, a quiet button.
     expect(host.querySelector('[data-key="settings-project-manager"] [data-command="manage-here"]')?.classList.contains('primary')).toBe(false);
@@ -483,7 +483,7 @@ describe("Settings › a project's General page", () => {
 
       expect(asked).toEqual([OTHER.address]);
       expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Repositories');
-      expect([...host.querySelectorAll<HTMLInputElement>('.settings-row.repo input')].map((one) => one.value)).toEqual(['acme/app', '', '']);
+      expect([...host.querySelectorAll<HTMLInputElement>('.settings-row.repo input')].map((one) => one.value)).toEqual(['acme/app', '', '', '']);
       expect(texts('.settings-note')[0]).toBe('Settings copied from laptop: 1 source and 1 repository.');
       expect(checked()).toMatchObject({ projects: { harbor: {}, 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } }, sources: { board: { kind: 'github' } } });
 

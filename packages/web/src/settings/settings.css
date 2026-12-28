@@ -164,9 +164,10 @@
 .pair-code-entry { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline);
   & .settings-text { width: 14ch; }
 }
-/* Repositories: a row per entry, its name, folder and base side by side with Remove repository, under a head of each column's label and help; on
+/* Repositories: a row per entry, its name, folder, base and command folder side by side with Remove repository, under a head of each column's label and help; on
    a phone each input takes its own line, its label over it, and the head goes. */
 .settings-card:has(> .settings-row.repo) { display: grid; grid-template-columns: minmax(7em, 1fr) minmax(11em, 1.6fr) minmax(9em, 1fr) auto; }
+.settings-card:has(> .settings-row.repo.with-commands) { grid-template-columns: minmax(7em, 1fr) minmax(8em, 1.3fr) minmax(8em, 1fr) minmax(8em, 1.3fr) auto; }
 .settings-row.repo { grid-column: 1 / -1; grid-template-columns: subgrid;
   & .settings-text { width: 100%; }
   &.heading { padding-bottom: 0; }
@@ -179,7 +180,8 @@
 :where(html.phone) .settings-row.repo .dialog-button.danger { justify-self: start; }
 /* A base this clone lacks: a warning under its row, which never refuses a save. */
 .settings-row.repo .field-warning { grid-column: 1 / -1; display: flex; gap: calc(var(--vc-space) * 1.5); align-items: center; color: var(--vc-warning); font-size: var(--vc-text-secondary); }
-:where(html.phone) .settings-card:has(> .settings-row.repo) { grid-template-columns: minmax(0, 1fr); }
+:where(html.phone) .settings-card:has(> .settings-row.repo),
+:where(html.phone) .settings-card:has(> .settings-row.repo.with-commands) { grid-template-columns: minmax(0, 1fr); }
 .settings-caption { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 0.5); min-width: 0; overflow-wrap: break-word; font-size: var(--vc-text-body); }
 .settings-input { display: flex; flex-direction: column; align-items: flex-end; gap: var(--vc-space); min-width: 0; }
 .settings-help { margin: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted);

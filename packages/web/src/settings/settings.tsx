@@ -619,8 +619,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     return Array.isArray(repos) ? repos.map((entry) => (isObject(entry) ? clone(entry) : {})) : [];
   };
 
-  /** A `repos` entry's name, folder or base as typed; an empty base is left out, for the remote's default branch. */
-  const editRepo = (index: number, key: 'name' | 'folder' | 'base', text: string): void => {
+  /** A `repos` entry's field as typed; an empty base or command folder is left out. */
+  const editRepo = (index: number, key: 'name' | 'folder' | 'base' | 'commandFolder', text: string): void => {
     const value = state?.value ?? null;
 
     if (state === null || value === null) {
@@ -631,7 +631,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     const { [key]: _was, ...rest } = rows[index] ?? {};
 
-    rows[index] = key === 'base' && text === '' ? rest : { ...rest, [key]: text };
+    rows[index] = (key === 'base' || key === 'commandFolder') && text === '' ? rest : { ...rest, [key]: text };
     state.typed(`repos[${index}].${key}`);
     state.setDraft(withRepos(value, rows));
     edited();

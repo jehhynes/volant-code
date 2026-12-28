@@ -109,7 +109,7 @@ export interface Handlers {
   pickProject(key: string): void;
   editCell(name: string, path: string, checked: boolean): void;
   /** A `repos` entry's name or folder as typed. */
-  editRepo(index: number, key: 'name' | 'folder' | 'base', text: string): void;
+  editRepo(index: number, key: 'name' | 'folder' | 'base' | 'commandFolder', text: string): void;
   pair(): Promise<unknown> | void;
   /** Set up Tailscale: serves the page to the tailnet and turns web.tailscale on. */
   setUpTailscale(): Promise<unknown> | void;

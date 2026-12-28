@@ -13,6 +13,8 @@ export interface RepoRow {
   folder: string;
   /** The branch its changes are compared against; empty for the remote's default branch. */
   base: string;
+  /** The folder of its prompt files; empty for none. */
+  commandFolder: string;
   /** Its place in `repos`, which its fields' paths and errors name. */
   index: number;
 }
@@ -21,13 +23,14 @@ const LEDE = 'The repositories sessions run in, each with its main checkout and 
 
 const BASE_HELP = "A branch as git names it, such as origin/develop or upstream/main. Empty uses the remote's default branch: origin/HEAD, else origin/main, else origin/master. Nothing is fetched.";
 
-const [NAME, FOLDER, BASE] = REPO_FIELDS;
+const [NAME, FOLDER, BASE, COMMAND_FOLDER] = REPO_FIELDS;
 
 /** Each column: its field, its help, and the help's ID, which each input of the column names. */
 const COLUMNS = [
   { key: 'name', field: NAME!, help: NAME!.help as string, id: 'settings-field-repos-name-help' },
   { key: 'folder', field: FOLDER!, help: FOLDER!.help as string, id: 'settings-field-repos-folder-help' },
   { key: 'base', field: BASE!, help: BASE_HELP, id: 'settings-field-repos-base-help' },
+  { key: 'commandFolder', field: COMMAND_FOLDER!, help: COMMAND_FOLDER!.help as string, id: 'settings-field-repos-command-folder-help' },
 ] as const;
 
 /**
@@ -36,14 +39,14 @@ const COLUMNS = [
  */
 export function repoRows(state: EditorState): RepoRow[] {
   if (!state.local) {
-    return (state.config.repos ?? []).flatMap((entry, index) => (state.inEdited(entry as Json) ? [{ name: entry.name, folder: entry.folder, base: entry.base ?? '', index }] : []));
+    return (state.config.repos ?? []).flatMap((entry, index) => (state.inEdited(entry as Json) ? [{ name: entry.name, folder: entry.folder, base: entry.base ?? '', commandFolder: '', index }] : []));
   }
 
   const repos = state.value?.['repos'];
   const text = (value: Json | undefined): string => (typeof value === 'string' ? value : '');
 
   return Array.isArray(repos)
-    ? repos.flatMap((entry, index) => (!state.inEdited(entry) ? [] : [isObject(entry) ? { name: text(entry['name']), folder: text(entry['folder']), base: text(entry['base']), index } : { name: '', folder: '', base: '', index }]))
+    ? repos.flatMap((entry, index) => (!state.inEdited(entry) ? [] : [isObject(entry) ? { name: text(entry['name']), folder: text(entry['folder']), base: text(entry['base']), commandFolder: text(entry['commandFolder']), index } : { name: '', folder: '', base: '', commandFolder: '', index }]))
     : [];
 }
 
@@ -75,7 +78,7 @@ export const REPOS: SettingsPage = {
 };
 
 /**
- * The list: a row of Name, Folder and Base for each repository, with Remove repository, the errors of that entry and a warning for a base this
+ * The list: a row of Name, Folder, Base and Command folder for each repository, with Remove repository, the errors of that entry and a warning for a base this
  * clone lacks; Base suggests the repository's remote branches. Each column's label and help head it; on a phone, where each repository's
  * inputs stack, each input carries its label. Read-only on a paired device.
  */
@@ -93,11 +96,14 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
   const errors = state.errors;
   const warnings = state.issues.filter((issue) => issue.scope === 'warning' && /^repos\[\d+\]\.base$/.test(issue.path));
   const branches = state.config.repoBranches ?? {};
+  // A paired device does not read the command folders, which only this computer's page sets.
+  const columns = state.local ? COLUMNS : COLUMNS.filter((column) => column.key !== 'commandFolder');
+  const line = `settings-row repo with-base${state.local ? ' with-commands' : ''}`;
 
   return (
     <>
-      <div class="settings-row repo with-base heading">
-        {COLUMNS.map((column) => (
+      <div class={`${line} heading`}>
+        {columns.map((column) => (
           <span class="settings-label settings-label-line">
             <span aria-hidden="true">{column.field.label}</span>
             <HelpTip id={column.id} label={column.field.label}>
@@ -113,10 +119,10 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
         const suggested = branches[row.folder] ?? [];
 
         return (
-          <div class="settings-row repo with-base" data-path={`repos[${index}]`}>
+          <div class={line} data-path={`repos[${index}]`}>
             {state.local ? (
               <>
-                {COLUMNS.map((column) => (
+                {columns.map((column) => (
                   <label class="repo-cell">
                     <span class="repo-cell-label" aria-hidden="true">
                       {column.field.label}
@@ -147,7 +153,7 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
               </>
             ) : (
               <>
-                {COLUMNS.map((column) => (
+                {columns.map((column) => (
                   <span class="repo-cell">
                     <span class="repo-cell-label">{column.field.label}</span>
                     <span class={column.key === 'name' ? 'settings-label' : `settings-help${column.key === 'folder' ? ' settings-file' : ''}`}>{column.key === 'base' && row.base === '' ? 'origin default' : row[column.key]}</span>

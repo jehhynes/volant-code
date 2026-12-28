@@ -45,6 +45,8 @@ A project keeps work that belongs together: its repositories, sources, playbooks
 
 Changes are compared with the repository's default branch. To use another, set **Base**, such as `origin/develop`.
 
+**Command folder** adds [your own slash commands](conversations.md#use-a-slash-command) to a repository's sessions. The same field on the project's **General** page adds them to every session of the project. Set both on the computer itself, not on a paired device.
+
 **Remove project…** removes the project from Volant Code's settings. Your repositories stay.
 
 ## Models and harnesses
