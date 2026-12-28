@@ -1,8 +1,8 @@
 // The settings.json sections the server owns: one declaration of each key, which the server's parse and the web page's Settings
-// both read. Sources' and harnesses' own keys come from their declarations (`SourcePlugin.settings.fields`, `HarnessSettings.fields`).
+// both read. Each text is a key of the language files, which the page shows in its language. Sources' and harnesses' own keys come from their declarations (`SourcePlugin.settings.fields`, `HarnessSettings.fields`).
 import { BACKGROUND_SCHEMES, SCHEME_CHOICES } from '@volant/shared/settings/backgroundScheme';
-import { LANGUAGE_CHOICES, LANGUAGES } from '@volant/shared/language/language';
-import type { Field } from '@volant/shared/settings/field';
+import { LANGUAGE_CHOICES } from '@volant/shared/language/language';
+import type { OwnField } from '@volant/shared/settings/field';
 import { DEFAULT_HOLD_KEY } from '@volant/shared/settings/keyCombo';
 
 /** Weekday names in `Date.getDay()` order. */
@@ -15,161 +15,161 @@ export const SCHEDULE_PERIODS = ['day', 'week', 'month'] as const;
 export type SchedulePeriod = (typeof SCHEDULE_PERIODS)[number];
 
 /** `models.default`'s keys. `harness`'s choices are the registered harnesses. */
-export const MODELS_DEFAULT_FIELDS: readonly Field[] = [{ key: 'harness', label: 'Harness', type: 'select', help: 'The harness playbook and ad-hoc sessions run in.' }];
+export const MODELS_DEFAULT_FIELDS: readonly OwnField[] = [{ key: 'harness', label: 'settings.models.harness.label', type: 'select', help: 'settings.models.harness.help' }];
 
 /** `ui`: how the selectors look on every device. */
-export const UI_FIELDS: readonly Field[] = [
+export const UI_FIELDS: readonly OwnField[] = [
   {
     key: 'extremeEffort',
-    label: 'Show extreme effort levels',
+    label: 'settings.ui.extremeEffort.label',
     type: 'boolean',
-    help: 'Offer the effort levels above High, such as Max, in every Model and harness selector. Off by default.',
+    help: 'settings.ui.extremeEffort.help',
     default: false,
   },
 ];
 
 /** `updates`: Volant Code's own. */
-export const UPDATES_FIELDS: readonly Field[] = [
+export const UPDATES_FIELDS: readonly OwnField[] = [
   {
     key: 'check',
-    label: 'Check for updates',
+    label: 'settings.updates.check.label',
     type: 'boolean',
-    help: 'Asks the npm registry once a day for a newer version, which the bell then offers. It installs nothing by itself, and the request says nothing of you or your work. On by default.',
+    help: 'settings.updates.check.help',
     default: true,
   },
 ];
 
 /** The `sessions` keys every harness shares; each harness declares its own under `harnesses.<id>`. */
-export const SESSIONS_FIELDS: readonly Field[] = [
-  { key: 'concurrency', label: 'Session concurrency', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run; an approved work item’s start does not.', default: 2, min: 1, max: 10 },
+export const SESSIONS_FIELDS: readonly OwnField[] = [
+  { key: 'concurrency', label: 'settings.sessions.concurrency.label', type: 'integer', help: 'settings.sessions.concurrency.help', default: 2, min: 1, max: 10 },
   {
     key: 'autoStart',
-    label: 'Auto-start',
+    label: 'settings.sessions.autoStart.label',
     type: 'boolean',
-    help: "Lets work from triage or a schedule start by itself on this environment, for each project and playbook that turns it on. Off, it waits in Not started, and the list header's switch hides unless another environment allows it. On by default.",
+    help: 'settings.sessions.autoStart.help',
     default: true,
   },
-  { key: 'nodePath', label: 'Node.js path', type: 'path', help: 'The Node.js that hooks and session reports run: its full path, with no spaces, when the agents’ PATH does not include it.', default: 'node' },
+  { key: 'nodePath', label: 'settings.sessions.nodePath.label', type: 'path', help: 'settings.sessions.nodePath.help', default: 'node' },
   {
     key: 'artifactsFolder',
-    label: 'Artifact folder',
+    label: 'settings.sessions.artifactsFolder.label',
     type: 'text',
-    help: 'Where a session writes an artifact nobody gave a place, each work item in w<ID> under it, which every session may read. Empty for ~/.volant/artifacts. A relative folder, such as .wip/artifacts, is in the session’s working folder, so only sessions in the same worktree share it.',
+    help: 'settings.sessions.artifactsFolder.help',
     default: '',
   },
 ];
 
-export const TRIAGE_FIELDS: readonly Field[] = [
-  { key: 'harness', label: 'Harness', type: 'text', help: 'The harness triage runs in; empty for the one in Models and harnesses.', default: '' },
+export const TRIAGE_FIELDS: readonly OwnField[] = [
+  { key: 'harness', label: 'settings.triage.harness.label', type: 'text', help: 'settings.triage.harness.help', default: '' },
   {
     key: 'model',
-    label: 'Model and harness',
+    label: 'settings.triage.model.label',
     type: 'model',
-    help: 'The model and harness triage runs with. Each part left unset takes the harness, model and effort in Models and harnesses.',
+    help: 'settings.triage.model.help',
     default: '',
     companions: { harness: 'harness', effort: 'effort' },
   },
-  { key: 'effort', label: 'Effort', type: 'text', default: '' },
-  { key: 'concurrency', label: 'Triage concurrency', type: 'integer', help: 'At least 1. A triage waits while this many run.', default: 2, min: 1 },
-  { key: 'timeoutSeconds', label: 'Triage timeout', type: 'integer', help: 'A triage that takes longer fails, and its ticket waits for the next poll.', default: 180, min: 1, unit: 's' },
+  { key: 'effort', label: 'settings.triage.effort.label', type: 'text', default: '' },
+  { key: 'concurrency', label: 'settings.triage.concurrency.label', type: 'integer', help: 'settings.triage.concurrency.help', default: 2, min: 1 },
+  { key: 'timeoutSeconds', label: 'settings.triage.timeoutSeconds.label', type: 'integer', help: 'settings.triage.timeoutSeconds.help', default: 180, min: 1, unit: 's' },
 ];
 
 /** `web`; `allowedHosts` and `allowedLogins` also hold only host names and logins. */
-export const WEB_FIELDS: readonly Field[] = [
+export const WEB_FIELDS: readonly OwnField[] = [
   // Set only in settings.json: Settings shows no field for it.
-  { key: 'port', label: 'Web UI port', type: 'integer', help: 'The port the web UI is served on, read at server start; 0 serves it only on the local control port.', default: 47616, min: 0, max: 65535 },
+  { key: 'port', label: 'settings.web.port.label', type: 'integer', help: 'settings.web.port.help', default: 47616, min: 0, max: 65535 },
   {
     key: 'iframeBrowser',
-    label: 'Embedded browser tabs',
+    label: 'settings.web.iframeBrowser.label',
     type: 'boolean',
-    help: 'Open links in tabs inside the page, in Chrome or Edge 145 or later with the browser extension. Reload the page after a change.',
+    help: 'settings.web.iframeBrowser.help',
     default: false,
   },
   {
     key: 'allowedHosts',
-    label: 'Allowed hosts',
+    label: 'settings.web.allowedHosts.label',
     type: 'list',
-    help: "One per line, such as pc.tailnet.ts.net: other names the page answers to. Without Tailscale they are needed; with it, this computer's name needs no line. A change that drops a device ends its streams.",
+    help: 'settings.web.allowedHosts.help',
   },
   {
     key: 'allowedLogins',
-    label: 'Allowed logins',
+    label: 'settings.web.allowedLogins.label',
     type: 'list',
-    help: "One per line, such as you@example.com: the Tailscale logins whose devices may pair; others on your tailnet are refused. With Tailscale, this computer's owner needs no line.",
+    help: 'settings.web.allowedLogins.help',
   },
   {
     key: 'tailscale',
-    label: 'Tailscale',
+    label: 'settings.web.tailscale.label',
     type: 'boolean',
-    help: 'Let your devices open the page through your tailnet, with tailscale serve pointing to its port; never Tailscale Funnel. Read again on each change.',
+    help: 'settings.web.tailscale.help',
     default: false,
   },
   {
     key: 'autoPair',
-    label: 'Auto pairing',
+    label: 'settings.web.autoPair.label',
     type: 'boolean',
-    help: 'Give a pairing code to any paired environment that asks for one of its devices, so the device signs in here without typing a code.',
+    help: 'settings.web.autoPair.help',
     default: false,
   },
   {
     key: 'messageTimes',
-    label: 'Show message times and notes',
+    label: 'settings.web.messageTimes.label',
     type: 'boolean',
-    help: 'Every message shows its time, Copy and marks, such as dictated. When off, they show only while the message is hovered or has the focus, except under a message whose delivery is held or not confirmed.',
+    help: 'settings.web.messageTimes.help',
     default: false,
   },
-  { key: 'focusMode', label: 'Focus mode', type: 'boolean', help: "Collapse each reply's details and each finished turn's updates to one line until you open them; the newest reply shows in full.", default: true },
+  { key: 'focusMode', label: 'settings.web.focusMode.label', type: 'boolean', help: 'settings.web.focusMode.help', default: true },
   {
     key: 'dictation',
-    label: 'Dictation',
+    label: 'settings.web.dictation.label',
     type: 'text',
-    help: "What turns speech into words for the mics on every device: a dictation plugin that is on, or Off for no mics. A page whose environment does not run the plugin chosen shows no mics.",
+    help: 'settings.web.dictation.help',
     default: 'browser-dictation',
   },
   {
     key: 'holdToTalk',
-    label: 'Hold to talk (experimental)',
+    label: 'settings.web.holdToTalk.label',
     type: 'boolean',
-    help: 'On a touch screen, a round mic in the bottom right corner while the message box is hidden: hold it and speak, release to send. Off by default.',
+    help: 'settings.web.holdToTalk.help',
     default: false,
   },
   {
     key: 'holdToTalkKey',
-    label: 'Hold to talk key',
+    label: 'settings.web.holdToTalkKey.label',
     type: 'key',
-    help: 'Hold it and speak, release to send; a quick press turns dictation on or off. Click the field and press the keys to change it. Ctrl+Space by default.',
+    help: 'settings.web.holdToTalkKey.help',
     default: DEFAULT_HOLD_KEY,
   },
   {
     key: 'language',
-    label: 'Language',
+    label: 'settings.web.language.label',
     type: 'select',
-    help: "The language every device shows; a page changes when it reloads. System follows each browser's language.",
+    help: 'settings.web.language.help',
     default: 'system',
     options: LANGUAGE_CHOICES,
-    optionLabels: { system: 'System', ...LANGUAGES },
+    optionLabels: { system: 'settings.web.language.system.label', en: 'settings.web.language.en.label', 'en-XA': 'settings.web.language.pseudo.label' },
   },
 ];
 
 /** `web.appearance`: the color scheme every device shows. */
-export const APPEARANCE_FIELDS: readonly Field[] = [
+export const APPEARANCE_FIELDS: readonly OwnField[] = [
   {
     key: 'scheme',
-    label: 'Color scheme',
+    label: 'settings.appearance.scheme.label',
     type: 'select',
-    help: "System follows each device's light or dark setting, live.",
+    help: 'settings.appearance.scheme.help',
     default: 'system',
     options: SCHEME_CHOICES,
-    optionLabels: { system: 'System', light: 'Light', dark: 'Dark' },
+    optionLabels: { system: 'settings.appearance.scheme.system.label', light: 'settings.appearance.scheme.light.label', dark: 'settings.appearance.scheme.dark.label' },
   },
 ];
 
 /** `web.appearance.theme.light` and `.dark`: the theme each color scheme shows by ID; empty for 2026's. */
-export const THEME_FIELDS: readonly Field[] = BACKGROUND_SCHEMES.map((scheme) => ({
+export const THEME_FIELDS: readonly OwnField[] = BACKGROUND_SCHEMES.map((scheme) => ({
   key: scheme,
-  label: scheme === 'light' ? 'Light theme' : 'Dark theme',
+  label: scheme === 'light' ? 'settings.appearance.lightTheme.label' : 'settings.appearance.darkTheme.label',
   type: 'text',
-  help: `The theme every device shows in the ${scheme} scheme: a bundled one, or a .css file in the themes folder beside settings.json, which you can edit; Reload shows an edit.`,
+  help: scheme === 'light' ? 'settings.appearance.lightTheme.help' : 'settings.appearance.darkTheme.help',
   default: '',
 }));
 
@@ -177,38 +177,35 @@ export const THEME_FIELDS: readonly Field[] = BACKGROUND_SCHEMES.map((scheme) =>
  * `web.background.light` and `web.background.dark`: how each color scheme's background image shows behind the page on every device. The
  * defaults keep muted text readable over a light or a dark picture (theme.test.ts); lower values show more of it.
  */
-export const BACKGROUND_FIELDS: readonly Field[] = [
-  { key: 'dim', label: 'Dim', type: 'integer', help: "Fades the image toward the page's color.", default: 60, min: 0, max: 90, unit: '%' },
-  { key: 'blur', label: 'Blur', type: 'integer', help: "Softens the image's detail, so it does not compete with text.", default: 24, min: 0, max: 48, unit: 'px' },
+export const BACKGROUND_FIELDS: readonly OwnField[] = [
+  { key: 'dim', label: 'settings.background.dim.label', type: 'integer', help: 'settings.background.dim.help', default: 60, min: 0, max: 90, unit: '%' },
+  { key: 'blur', label: 'settings.background.blur.label', type: 'integer', help: 'settings.background.blur.help', default: 24, min: 0, max: 48, unit: 'px' },
 ];
 
-/** The help of `commandFolder`, on a repository and on a project. */
-export const COMMAND_FOLDER_HELP = 'A folder of prompt files, such as fix-bug.md or fix-bug/SKILL.md, that a session\'s message box lists when you type /.';
-
 /** A `repos` entry's keys: how work names the repository, its main checkout, and the branch its changes are compared against. */
-export const REPO_FIELDS: readonly Field[] = [
-  { key: 'name', label: 'Name', type: 'text', help: 'owner/name as the source names the repository, such as acme/app; any short name for one no source names.', hint: 'e.g. acme/app' },
-  { key: 'folder', label: 'Folder', type: 'text', help: "The repository's main checkout, as an absolute path.", hint: 'e.g. D:\\git\\app' },
-  { key: 'base', label: 'Base', type: 'text', help: 'The branch changes are compared against; empty for the remote\'s default branch.', hint: 'origin default', default: '' },
-  { key: 'commandFolder', label: 'Command folder', type: 'text', help: COMMAND_FOLDER_HELP, hint: 'none', default: '' },
+export const REPO_FIELDS: readonly OwnField[] = [
+  { key: 'name', label: 'settings.repos.name.label', type: 'text', help: 'settings.repos.name.help', hint: 'settings.repos.name.placeholder' },
+  { key: 'folder', label: 'settings.repos.folder.label', type: 'text', help: 'settings.repos.folder.help', hint: 'settings.repos.folder.placeholder' },
+  { key: 'base', label: 'settings.repos.base.label', type: 'text', help: 'settings.repos.base.help', hint: 'settings.repos.base.placeholder', default: '' },
+  { key: 'commandFolder', label: 'settings.commandFolder.label', type: 'text', help: 'settings.commandFolder.help', hint: 'settings.commandFolder.placeholder', default: '' },
 ];
 
 /**
  * The keys every source has, in the order they are checked; each source kind declares the rest. `kind` names a loaded source kind, `triagePlaybook` a triage playbook,
  * `namespace` a playbook namespace and `repository` a `repos` entry, which Settings offers as choices.
  */
-export const SOURCE_FIELDS: readonly Field[] = [
-  { key: 'repository', label: 'Repository', type: 'text', help: 'The repository its tickets run in when they have no worktree, for a source whose tickets name none.', default: '' },
-  { key: 'kind', label: 'Kind', type: 'text', help: "The plugin that reads the source. Changing it drops the old plugin's settings.", default: '' },
-  { key: 'pollIntervalSeconds', label: 'Poll every', type: 'integer', help: 'At least 10.', default: 300, min: 10, unit: 's' },
-  { key: 'triagePlaybook', label: 'Triage playbook', type: 'text', default: '' },
-  { key: 'setupPrompt', label: 'Worktree setup prompt', type: 'text', help: 'Runs before a playbook that requires a worktree, when the ticket has none.', default: '' },
-  { key: 'namespace', label: 'Namespace', type: 'text', help: 'Triage chooses among this namespace’s task playbooks.', default: '' },
+export const SOURCE_FIELDS: readonly OwnField[] = [
+  { key: 'repository', label: 'settings.sources.repository.label', type: 'text', help: 'settings.sources.repository.help', default: '' },
+  { key: 'kind', label: 'settings.sources.kind.label', type: 'text', help: 'settings.sources.kind.help', default: '' },
+  { key: 'pollIntervalSeconds', label: 'settings.sources.pollIntervalSeconds.label', type: 'integer', help: 'settings.sources.pollIntervalSeconds.help', default: 300, min: 10, unit: 's' },
+  { key: 'triagePlaybook', label: 'settings.sources.triagePlaybook.label', type: 'text', default: '' },
+  { key: 'setupPrompt', label: 'settings.sources.setupPrompt.label', type: 'text', help: 'settings.sources.setupPrompt.help', default: '' },
+  { key: 'namespace', label: 'settings.sources.namespace.label', type: 'text', help: 'settings.sources.namespace.help', default: '' },
   {
     key: 'explorerFolders',
-    label: 'Ignored folders to show',
+    label: 'settings.sources.explorerFolders.label',
     type: 'list',
-    help: "One per line, relative to the worktree, such as out/reports: folders git ignores whose files the Files tab still lists, muted. .wip always shows, and so does a folder a session named an artifact in; .git and node_modules never do.",
+    help: 'settings.sources.explorerFolders.help',
   },
 ];
 
@@ -216,25 +213,25 @@ export const SOURCE_FIELDS: readonly Field[] = [
  * A schedule's keys. `day` is a weekday for a weekly schedule and a day of the month for a monthly one, so it is declared in both
  * forms; `playbook` names a task playbook and `repo` a `repos` entry, which Settings offers as choices.
  */
-export const SCHEDULE_FIELDS: readonly Field[] = [
-  { key: 'playbook', label: 'Playbook', type: 'text', help: 'The task playbook each run starts. It cannot need a worktree.' },
-  { key: 'repo', label: 'Repository', type: 'text', help: 'The repository its sessions run in.' },
+export const SCHEDULE_FIELDS: readonly OwnField[] = [
+  { key: 'playbook', label: 'settings.schedules.playbook.label', type: 'text', help: 'settings.schedules.playbook.help' },
+  { key: 'repo', label: 'settings.schedules.repo.label', type: 'text', help: 'settings.schedules.repo.help' },
   {
     key: 'every',
-    label: 'Runs',
+    label: 'settings.schedules.every.label',
     type: 'select',
-    help: 'A schedule without a period does not run.',
+    help: 'settings.schedules.every.help',
     options: SCHEDULE_PERIODS,
-    optionLabels: { day: 'Every day', week: 'Every week', month: 'Every month' },
+    optionLabels: { day: 'settings.schedules.every.day.label', week: 'settings.schedules.every.week.label', month: 'settings.schedules.every.month.label' },
   },
   {
     key: 'day',
-    label: 'Day',
+    label: 'settings.schedules.day.label',
     type: 'select',
     // Listed from Monday, in the order people read a week.
     options: [...WEEKDAYS.slice(1), WEEKDAYS[0]],
-    optionLabels: { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' },
+    optionLabels: { mon: 'settings.schedules.day.mon.label', tue: 'settings.schedules.day.tue.label', wed: 'settings.schedules.day.wed.label', thu: 'settings.schedules.day.thu.label', fri: 'settings.schedules.day.fri.label', sat: 'settings.schedules.day.sat.label', sun: 'settings.schedules.day.sun.label' },
   },
-  { key: 'day', label: 'Day of the month', type: 'integer', help: '1 to 31. A month without that day runs on its last day.', hint: 'e.g. 1', min: 1, max: 31 },
-  { key: 'at', label: 'Time', type: 'text', help: 'Local time, 24-hour. A run missed while the server was stopped starts once when it starts again.', hint: 'e.g. 09:00' },
+  { key: 'day', label: 'settings.schedules.dayOfMonth.label', type: 'integer', help: 'settings.schedules.dayOfMonth.help', hint: 'settings.schedules.dayOfMonth.placeholder', min: 1, max: 31 },
+  { key: 'at', label: 'settings.schedules.at.label', type: 'text', help: 'settings.schedules.at.help', hint: 'settings.schedules.at.placeholder' },
 ];

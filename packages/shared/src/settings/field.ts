@@ -1,3 +1,5 @@
+import type { PlainKey } from '../language/texts.js';
+
 /**
  * A setting a source kind, a harness or the server's own section declares: checked by its type, and drawn by Settings as a field, but for a
  * `map` of strings by key, such as GitHub's `labels`, which only settings.json sets. Settings chooses the page and section a field goes on.
@@ -31,4 +33,12 @@ export interface Field {
   companions?: { readonly harness?: string; readonly effort?: string; readonly speed?: string };
   /** Rarely changed: Settings draws it apart from the owner's everyday fields. */
   advanced?: boolean;
+}
+
+/** A field Volant Code itself declares: its texts are keys, which the page shows in its language (`declaredAt`). A plugin's `Field` holds text. */
+export interface OwnField extends Field {
+  label: PlainKey;
+  help?: PlainKey;
+  hint?: PlainKey;
+  optionLabels?: Readonly<Record<string, PlainKey>>;
 }

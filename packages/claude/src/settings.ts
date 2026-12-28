@@ -1,3 +1,4 @@
+import { english } from '@volant/shared/language/texts';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { HarnessValues } from '@volant/domain/contract/harness';
 import { MODEL_COMPANIONS, modelFields, PERMISSION_MODES, programFields } from '@volant/domain/harnesses/harness';
@@ -7,16 +8,16 @@ import type { SessionMode } from '@volant/shared/sessionMode';
 /** Claude's settings in settings.json's `harnesses.claude` object. */
 export const CLAUDE_SETTINGS: HarnessSettings = {
   fields: [
-    { key: 'model', label: 'Default model', type: 'model', default: '', companions: MODEL_COMPANIONS },
+    { key: 'model', label: english.t('settings.claude.model.label'), type: 'model', default: '', companions: MODEL_COMPANIONS },
     ...modelFields(),
-    { key: 'permissionMode', label: 'Permission mode', type: 'select', default: 'auto', options: PERMISSION_MODES },
-    { key: 'mode', label: 'Mode', type: 'select', default: 'structured', options: SESSION_MODES, help: 'New Claude sessions run in this mode, and each keeps the mode it started in.' },
+    { key: 'permissionMode', label: english.t('settings.claude.permissionMode.label'), type: 'select', default: 'auto', options: PERMISSION_MODES },
+    { key: 'mode', label: english.t('settings.claude.mode.label'), type: 'select', default: 'structured', options: SESSION_MODES, help: english.t('settings.claude.mode.help') },
     ...programFields('Claude Code'),
     {
       key: 'codeMode',
-      label: 'Code Mode',
+      label: english.t('settings.claude.codeMode.label'),
       type: 'boolean',
-      help: 'New Claude sessions use Claude Code’s Code Mode, with your subscription sign-in rather than your Claude settings’ gateway. Sessions already started keep their mode.',
+      help: english.t('settings.claude.codeMode.help'),
       default: false,
       advanced: true,
     },

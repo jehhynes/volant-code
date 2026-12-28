@@ -1,3 +1,4 @@
+import { english } from '@volant/shared/language/texts';
 import { isAbsolute } from 'node:path';
 import type { Field } from '@volant/shared/settings/field';
 import type { SourceIdentity, SourceOptionsParse, SourceSettingsSchema } from '@volant/domain/contract/source';
@@ -29,20 +30,20 @@ const REPO = /^[\w.-]+\/[\w.-]+$/;
 
 /** A GitHub source's settings, in the order the Settings editor shows them. */
 export const GITHUB_FIELDS: readonly Field[] = [
-  { key: 'repo', label: 'Repository', type: 'text', hint: 'e.g. owner/name' },
-  { key: 'labels', label: 'Labels', type: 'map' },
-  { key: 'logins', label: 'Logins', type: 'list', help: 'One per line. Your GitHub logins: comments and commits by them are yours, and with Require assignee on, an issue assigned to any of them is yours.' },
-  { key: 'requireAssignee', label: 'Require assignee', type: 'boolean', help: 'An issue in an assigned status is yours only while one of your logins is assigned. When off, its status alone decides, whoever is assigned.', default: true },
-  { key: 'waitForBlockers', label: 'Wait for blockers', type: 'boolean', help: "An issue's work starts only once the issues blocking it close. Leave it off to start stacked work from a blocker's branch.", default: false },
-  { key: 'includeClosed', label: 'Include closed issues', type: 'boolean', help: 'A closed issue in an assigned status is still yours, for a team that closes issues before they merge.', default: false },
-  { key: 'project.owner', label: 'Project owner', type: 'text' },
-  { key: 'project.number', label: 'Project number', type: 'integer' },
-  { key: 'project.statusField', label: 'Status field', type: 'text', default: 'Status' },
-  { key: 'assignedStatuses', label: 'Assigned statuses', type: 'list', help: 'One per line. An issue in one of these project statuses is yours. Empty, an issue in any status, or none, is yours.' },
-  { key: 'rolesFile', label: 'Roles file', type: 'path', help: 'A JSON file of {"login": {"roles": ["tester"]}}. Triage shows each comment author\'s roles. Starts with ~ or is absolute.', advanced: true },
-  { key: 'branchPattern', label: 'Branch pattern', type: 'text', help: 'A regular expression whose first group is the issue number a worktree branch names.', default: '^(\\d+)-', advanced: true },
-  { key: 'ghPath', label: 'gh path', type: 'path', default: 'gh', advanced: true },
-  { key: 'maxPages', label: 'Page limit', type: 'integer', help: 'A poll that needs more pages of 100 issues fails.', default: 5, advanced: true },
+  { key: 'repo', label: english.t('settings.github.repo.label'), type: 'text', hint: english.t('settings.github.repo.placeholder') },
+  { key: 'labels', label: english.t('settings.github.labels.label'), type: 'map' },
+  { key: 'logins', label: english.t('settings.github.logins.label'), type: 'list', help: english.t('settings.github.logins.help') },
+  { key: 'requireAssignee', label: english.t('settings.github.requireAssignee.label'), type: 'boolean', help: english.t('settings.github.requireAssignee.help'), default: true },
+  { key: 'waitForBlockers', label: english.t('settings.github.waitForBlockers.label'), type: 'boolean', help: english.t('settings.github.waitForBlockers.help'), default: false },
+  { key: 'includeClosed', label: english.t('settings.github.includeClosed.label'), type: 'boolean', help: english.t('settings.github.includeClosed.help'), default: false },
+  { key: 'project.owner', label: english.t('settings.github.projectOwner.label'), type: 'text' },
+  { key: 'project.number', label: english.t('settings.github.projectNumber.label'), type: 'integer' },
+  { key: 'project.statusField', label: english.t('settings.github.projectStatusField.label'), type: 'text', default: 'Status' },
+  { key: 'assignedStatuses', label: english.t('settings.github.assignedStatuses.label'), type: 'list', help: english.t('settings.github.assignedStatuses.help') },
+  { key: 'rolesFile', label: english.t('settings.github.rolesFile.label'), type: 'path', help: english.t('settings.github.rolesFile.help'), advanced: true },
+  { key: 'branchPattern', label: english.t('settings.github.branchPattern.label'), type: 'text', help: english.t('settings.github.branchPattern.help'), default: '^(\\d+)-', advanced: true },
+  { key: 'ghPath', label: english.t('settings.github.ghPath.label'), type: 'path', default: 'gh', advanced: true },
+  { key: 'maxPages', label: english.t('settings.github.maxPages.label'), type: 'integer', help: english.t('settings.github.maxPages.help'), default: 5, advanced: true },
 ];
 
 const KEYS = new Set(GITHUB_FIELDS.map((field) => field.key.split('.')[0]!));

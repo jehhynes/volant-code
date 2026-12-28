@@ -1,3 +1,4 @@
+import { english } from '@volant/shared/language/texts';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { HarnessValues } from '@volant/domain/contract/harness';
 import { modelFields, MODEL_COMPANIONS, PERMISSION_MODES, programFields } from '@volant/domain/harnesses/harness';
@@ -8,15 +9,15 @@ export function isCodexPermissionMode(mode: string): mode is PermissionModeId {
 }
 
 /** Codex's sessions default to its sandbox; gh and git work there only with the operator's own Codex and git settings. */
-const SANDBOX_HELP = 'On Windows, commands in Codex’s sandbox cannot read your stored sign-ins: gh needs GH_TOKEN passed through Codex’s shell environment, and git needs OpenSSL with gh as its credential helper. Use bypassPermissions for a skill that needs more.';
+const SANDBOX_HELP = english.t('settings.codex.permissionMode.help');
 
 /** Codex's settings in settings.json's `harnesses.codex` object. */
 export const CODEX_SETTINGS: HarnessSettings = {
   fields: [
     ...programFields('Codex'),
-    { key: 'model', label: 'Default model', type: 'model', default: '', companions: MODEL_COMPANIONS },
+    { key: 'model', label: english.t('settings.codex.model.label'), type: 'model', default: '', companions: MODEL_COMPANIONS },
     ...modelFields(),
-    { key: 'permissionMode', label: 'Permission mode', type: 'select', help: SANDBOX_HELP, default: 'auto', options: PERMISSION_MODES },
+    { key: 'permissionMode', label: english.t('settings.codex.permissionMode.label'), type: 'select', help: SANDBOX_HELP, default: 'auto', options: PERMISSION_MODES },
   ],
   permissionModes: PERMISSION_MODES,
   launch: { permissionMode: 'permissionMode', model: 'model' },

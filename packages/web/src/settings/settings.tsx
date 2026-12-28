@@ -22,7 +22,7 @@ import { NO_REMOTE } from './pages/devices.js';
 import { NO_LINKS, pairedWith } from './pages/links.js';
 import type { PluginAddAction, PluginInstallAction, PluginRepositoryAddAction } from './pages/plugins.js';
 import { hasPluginPage, installedOf, listings } from './pages/plugins.js';
-import { THEME_SCHEME_FIELDS, type ThemeDialogAction, type ThemeImport } from './pages/theme.js';
+import { themeField, type ThemeDialogAction, type ThemeImport } from './pages/theme.js';
 import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINK_TAKE_MESSAGES, LINK_TAKE_WORK, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
 import { applyPlaybookField, setPlaybook, withPlaybook, withPlaybookChoice } from './pages/playbooks.js';
@@ -679,7 +679,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       }
 
       // A bundled theme of its ID shows in its place; else the scheme goes back to 2026, as Save keeps.
-      if (!answer.value.bundled) edit(THEME_SCHEME_FIELDS[dialog.scheme], '');
+      if (!answer.value.bundled) edit(themeField(dialog.scheme), '');
       closeThemeDialog(dialog.scheme);
       return;
     }
@@ -687,7 +687,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (action.kind === 'use' && dialog.result !== null) {
       const scheme = dialog.result.theme.scheme ?? 'dark';
 
-      edit(THEME_SCHEME_FIELDS[scheme], dialog.result.theme.id);
+      edit(themeField(scheme), dialog.result.theme.id);
       closeThemeDialog(scheme);
       return;
     }

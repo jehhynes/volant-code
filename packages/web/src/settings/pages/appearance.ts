@@ -3,8 +3,8 @@ import { BACKGROUND_SCHEMES } from '@volant/shared/settings/backgroundScheme';
 import { hiddenLanguage } from '../../language/pageTexts.js';
 import { declaredAt, type Field, type Section } from '../fields.js';
 import { fixedPage } from '../settingsPage.js';
-import { BACKGROUND_SCHEME_FIELDS } from './background.js';
-import { THEME_SCHEME_FIELDS } from './theme.js';
+import { backgroundFields } from './background.js';
+import { themeField } from './theme.js';
 
 /** `web.language`, without the languages a release does not offer. */
 function languageField(): Field {
@@ -20,8 +20,8 @@ function languageField(): Field {
 function appearanceFields(): Section[] {
   return [
     { heading: '', fields: [languageField()] },
-    { heading: 'Theme', block: 'themes', fields: [declaredAt(APPEARANCE_FIELDS, 'web.appearance', 'scheme'), THEME_SCHEME_FIELDS.light, THEME_SCHEME_FIELDS.dark] },
-    { heading: 'Background image', block: 'background', fields: BACKGROUND_SCHEMES.flatMap((scheme) => [BACKGROUND_SCHEME_FIELDS[scheme].dim, BACKGROUND_SCHEME_FIELDS[scheme].blur]) },
+    { heading: 'Theme', block: 'themes', fields: [declaredAt(APPEARANCE_FIELDS, 'web.appearance', 'scheme'), themeField('light'), themeField('dark')] },
+    { heading: 'Background image', block: 'background', fields: BACKGROUND_SCHEMES.flatMap((scheme) => [backgroundFields(scheme).dim, backgroundFields(scheme).blur]) },
   ];
 }
 

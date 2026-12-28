@@ -66,6 +66,14 @@ describe('textProblems', () => {
   });
 });
 
+describe('declared fields', () => {
+  it('refuses text written in a field the server sends, and passes a key and other text', () => {
+    problems({ 'log.pause.label': 'Pause' });
+    write('packages/codex/src/settings.ts', "const a = { key: 'path', type: 'text', label: 'Path' };\nconst b = { key: 'mode', type: 'select', label: english.t('log.pause.label'), default: 'Auto' };\nconst c = { label: 'Codex', icon: 'x' };\n");
+    expect(textProblems(root)).toEqual([expect.stringContaining("packages/codex/src/settings.ts:1 writes a field's label in code")]);
+  });
+});
+
 describe('readTexts', () => {
   it("refuses a key of another file, a nested text and a key written twice", () => {
     const refused = (text: string): void => {

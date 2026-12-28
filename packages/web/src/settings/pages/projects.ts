@@ -1,9 +1,9 @@
 import type { EnvironmentInfo, JsonObject } from '@volant/shared/routes/settingsRoutes';
 import { PROJECT_MANAGER } from '@volant/shared/routes/settingsRoutes';
-import { COMMAND_FOLDER_HELP } from '@volant/domain/settings/sections';
 import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
 import { type Section, getAt, isObject, setAt } from '../fields.js';
 import type { PageHeader, PageProject } from '@volant/shared/routes/listHeaderRoutes';
+import { t } from '../../language/pageTexts.js';
 import { environmentName } from '../../connection/environment.js';
 import { projectColor, projectInitials } from '../../list/projectsMenu.js';
 import { isTileColor } from '@volant/shared/list/workLook';
@@ -108,7 +108,7 @@ function projectFields(state: EditorState, key: string): Section[] {
           help: `The keys of other projects whose sessions on paired environments may message this project's sessions, one per line; this environment need not run them. Settings › Devices must also let that environment's sessions message here.${others.length === 0 ? '' : ` Projects on the environments this page reaches: ${others.join(', ')}.`}`,
           hint: 'Only this project',
         },
-        { path: `projects.${key}.commandFolder`, label: 'Command folder', kind: 'text', help: COMMAND_FOLDER_HELP, placeholder: 'none' },
+        { path: `projects.${key}.commandFolder`, label: t('settings.commandFolder.label'), kind: 'text', help: t('settings.commandFolder.help'), placeholder: t('settings.commandFolder.placeholder') },
       ],
       block: 'project-auto-start',
       project: key,

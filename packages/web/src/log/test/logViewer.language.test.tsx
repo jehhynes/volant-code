@@ -1,11 +1,8 @@
-import { ENGLISH_MESSAGES } from '@volant/shared/language/messages';
-import { PSEUDO } from '@volant/shared/language/language';
 import { pseudoText } from '@volant/shared/language/pseudo';
-import { createTexts, english } from '@volant/shared/language/texts';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startLanguage } from '../../language/pageTexts.js';
+import { showPseudo } from '../../language/test/showPseudo.js';
 import { LogViewer } from '../logViewer.js';
 
 const TEXT = '2026-11-26T10:00:03.000Z error server: boom\n2026-11-26T10:00:04.000Z info  server: listening\n';
@@ -46,12 +43,11 @@ beforeEach(() => {
   vi.useFakeTimers();
   host = document.createElement('div');
   document.body.replaceChildren(host);
-  startLanguage(createTexts(PSEUDO, Object.fromEntries(Object.entries(ENGLISH_MESSAGES).map(([key, text]) => [key, pseudoText(text)])), 'en-US'));
+  showPseudo();
 });
 
 afterEach(() => {
   act(() => render(null, host));
-  startLanguage(english);
   vi.useRealTimers();
 });
 

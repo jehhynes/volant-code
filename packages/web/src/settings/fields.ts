@@ -1,4 +1,6 @@
 import { clone, type Field as Declared, type Json, type JsonObject } from '@volant/shared/routes/settingsRoutes';
+import type { OwnField } from '@volant/shared/settings/field';
+import { t } from '../language/pageTexts.js';
 import type { EditorState } from './settingsModel.js';
 
 /** `color` is a tile color's swatches, its placeholder the color that applies while unset; `letter` a tile's one or two characters. */
@@ -160,9 +162,18 @@ export const harnessName = (state: EditorState, harness: string): string => stat
 /** The harness sessions run in when `models.default.harness` is unset: the server's first harness. */
 export const defaultHarness = (state: EditorState): string | undefined => state.config.harnesses[0];
 
+/** A field Volant Code declares, with its texts in the page's language. */
+export const inWords = (entry: OwnField): Declared => ({
+  ...entry,
+  label: t(entry.label),
+  ...(entry.help === undefined ? {} : { help: t(entry.help) }),
+  ...(entry.hint === undefined ? {} : { hint: t(entry.hint) }),
+  ...(entry.optionLabels === undefined ? {} : { optionLabels: Object.fromEntries(Object.entries(entry.optionLabels).map(([option, label]) => [option, t(label)])) }),
+});
+
 /** A section's declared field at `key` as the editor draws it at `prefix.key`; a schedule's `day` is found by its `type` too. */
-export const declaredAt = (fields: readonly Declared[], prefix: string, key: string, type?: Declared['type']): Field =>
-  declaredField(fields.find((entry) => entry.key === key && (type === undefined || entry.type === type))!, `${prefix}.${key}`);
+export const declaredAt = (fields: readonly OwnField[], prefix: string, key: string, type?: Declared['type']): Field =>
+  declaredField(inWords(fields.find((entry) => entry.key === key && (type === undefined || entry.type === type))!), `${prefix}.${key}`);
 
 /**
  * A declared setting as the editor's field: a default shows in an empty field, or is a checkbox's state or a list's lines. A select's choices

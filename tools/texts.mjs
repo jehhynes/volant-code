@@ -19,7 +19,7 @@ const PLURAL = /_(zero|one|two|few|many|other)$/;
 const PLACEHOLDER = /\{\{(\w+)\}\}/g;
 export const LABEL_CHARS = 40;
 /** The names a label may hold in capitals after its first word. */
-const NAMES = ['Volant Code', 'VS Code', 'GitHub', 'Node.js'];
+const NAMES = ['Volant Code', 'VS Code', 'GitHub', 'Node.js', 'Code Mode'];
 const CONTRACTION = /\b[a-z]+(?:n['’]t|['’](?:re|ve|ll|d|m))\b|\b(?:it|that|there|here|what|who|let|he|she)['’]s\b/i;
 
 const baseOf = (key) => key.replace(PLURAL, '');
@@ -121,6 +121,32 @@ function usesByKey(texts, files) {
   return uses;
 }
 
+/** The files outside the page that declare settings fields the server sends as finished text: their texts come from `english.t(...)`. Volant Code's own section fields hold keys, which their type checks. */
+const FIELD_FILES = ['packages/domain/src/harnesses/harness.ts', 'packages/claude/src/settings.ts', 'packages/codex/src/settings.ts', 'packages/antigravity/src/settings.ts', 'packages/github/src/config.ts'];
+
+/** Each text written in the code of a declared field in `file`: an object with a `key` and a `type`. */
+function fieldLiterals(file) {
+  const text = file.lines.join('\n');
+  const found = [];
+  const visit = (node) => {
+    if (ts.isObjectLiteralExpression(node)) {
+      const given = new Map(node.properties.filter(ts.isPropertyAssignment).map((one) => [one.name.text, one.initializer]));
+
+      if (given.has('key') && given.has('type')) {
+        for (const name of ['label', 'help', 'hint']) {
+          const value = given.get(name);
+
+          if (value !== undefined && (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value) || ts.isTemplateExpression(value))) found.push(`${file.path}:${text.slice(0, value.end).split('\n').length} writes a field's ${name} in code: put it in ${FOLDER}/en and give it with english.t(<key>)`);
+        }
+      }
+    }
+    node.forEachChild(visit);
+  };
+
+  visit(parse(file.path, text));
+  return found;
+}
+
 /** Whether a label writes a word after its first with a capital, names and abbreviations aside. */
 function titleCase(text) {
   const words = NAMES.reduce((rest, name) => rest.replaceAll(name, ''), text).trim().split(/\s+/).slice(1);
@@ -131,7 +157,7 @@ function titleCase(text) {
 /** Why `text` breaks a rule of its kind, or null. */
 function wordingProblem(kind, text) {
   if (text.trim() === '') return 'is empty';
-  if (/[{}]/.test(text.replace(PLACEHOLDER, ''))) return 'holds a brace outside a value, which is written {{name}} with no spaces';
+  if (text.replace(PLACEHOLDER, '').includes('{{')) return 'holds a brace outside a value, which is written {{name}} with no spaces';
   if (CONTRACTION.test(text)) return 'holds a contraction';
   if (kind !== 'label') return null;
   if (/[^.]\.$/.test(text)) return 'is a label that ends with a period';
@@ -156,7 +182,10 @@ export function textProblems(root) {
     if (why !== null) problems.push(`${key} ${why}: ${JSON.stringify(text)}`);
   }
 
-  for (const [key, uses] of usesByKey(texts, sources(root))) if (uses.length === 0) problems.push(`${key} is used nowhere in the code: remove it, or write it whole in single quotes where it is used`);
+  const files = sources(root);
+
+  for (const file of files) if (FIELD_FILES.includes(file.path)) problems.push(...fieldLiterals(file));
+  for (const [key, uses] of usesByKey(texts, files)) if (uses.length === 0) problems.push(`${key} is used nowhere in the code: remove it, or write it whole in single quotes where it is used`);
 
   const generated = join(root, GENERATED);
 

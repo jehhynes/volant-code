@@ -1,7 +1,7 @@
 import { REPO_FIELDS } from '@volant/domain/settings/sections';
 import type { Issue, Json } from '@volant/shared/routes/settingsRoutes';
 import { Errors } from '../fieldRows.js';
-import { type FieldOption, isObject, withCurrent } from '../fields.js';
+import { type FieldOption, inWords, isObject, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { type SettingsPage, fieldMessage, item, settingsPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
@@ -23,15 +23,17 @@ const LEDE = 'The repositories sessions run in, each with its main checkout and 
 
 const BASE_HELP = "A branch as git names it, such as origin/develop or upstream/main. Empty uses the remote's default branch: origin/HEAD, else origin/main, else origin/master. Nothing is fetched.";
 
-const [NAME, FOLDER, BASE, COMMAND_FOLDER] = REPO_FIELDS;
-
 /** Each column: its field, its help, and the help's ID, which each input of the column names. */
-const COLUMNS = [
-  { key: 'name', field: NAME!, help: NAME!.help as string, id: 'settings-field-repos-name-help' },
-  { key: 'folder', field: FOLDER!, help: FOLDER!.help as string, id: 'settings-field-repos-folder-help' },
-  { key: 'base', field: BASE!, help: BASE_HELP, id: 'settings-field-repos-base-help' },
-  { key: 'commandFolder', field: COMMAND_FOLDER!, help: COMMAND_FOLDER!.help as string, id: 'settings-field-repos-command-folder-help' },
-] as const;
+function allColumns() {
+  const [name, folder, base, commandFolder] = REPO_FIELDS.map(inWords);
+
+  return [
+    { key: 'name', field: name!, help: name!.help, id: 'settings-field-repos-name-help' },
+    { key: 'folder', field: folder!, help: folder!.help, id: 'settings-field-repos-folder-help' },
+    { key: 'base', field: base!, help: BASE_HELP, id: 'settings-field-repos-base-help' },
+    { key: 'commandFolder', field: commandFolder!, help: commandFolder!.help, id: 'settings-field-repos-command-folder-help' },
+  ] as const;
+}
 
 /**
  * The repositories of the project Settings edits, each with its place in `repos`; on a paired device, which reads no `repos`, the file's as the
@@ -97,7 +99,7 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
   const warnings = state.issues.filter((issue) => issue.scope === 'warning' && /^repos\[\d+\]\.base$/.test(issue.path));
   const branches = state.config.repoBranches ?? {};
   // A paired device does not read the command folders, which only this computer's page sets.
-  const columns = state.local ? COLUMNS : COLUMNS.filter((column) => column.key !== 'commandFolder');
+  const columns = state.local ? allColumns() : allColumns().filter((column) => column.key !== 'commandFolder');
   const line = `settings-row repo with-base${state.local ? ' with-commands' : ''}`;
 
   return (

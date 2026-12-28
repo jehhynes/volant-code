@@ -6,6 +6,9 @@ import type { Messages } from './messages.js';
 
 export type MessageKey = keyof Messages;
 
+/** A key whose message takes no values, as a declaration holds it for the page to show later. */
+export type PlainKey = { [K in MessageKey]: Messages[K] extends null ? K : never }[MessageKey];
+
 /** The arguments after a key: its values, or none for a message that takes none. */
 export type ValuesOf<K extends MessageKey> = Messages[K] extends null ? [] : [values: Messages[K]];
 

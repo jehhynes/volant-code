@@ -7,6 +7,7 @@ import { type Answer, CHECK_DELAY_MS, settings } from '../settings.js';
 import { config, issue } from './settingsConfig.js';
 import { OUTSIDE_HOST_HELP } from '../pages/embeddedBrowser.js';
 import { COPIED_MS } from '../../shell/clipboard.js';
+import { showPseudo } from '../../language/test/showPseudo.js';
 import { expectWorking } from '../../test/working.js';
 
 /** Whether an SVG's dark squares are the modules of a QR code of `text`, at any error correction level and centered in any quiet zone. */
@@ -198,6 +199,20 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-note')).toBeNull();
     await go('sessions');
     expect(host.querySelector('[data-key="settings-file"]')).toBeNull();
+  });
+
+  it("shows the fields Volant Code declares in the page's language on the pages that draw them", async () => {
+    showPseudo();
+    await opened();
+
+    for (const [page, labels] of [['sessions', '.settings-section .settings-caption label'], ['appearance', '.settings-section .settings-caption label'], ['display', '.settings-section .settings-caption :is(label, .settings-switch-label)']] as const) {
+      await go(page);
+
+      const shown = texts(labels).filter((text) => /\p{L}{2}/u.test(text ?? ''));
+
+      expect(shown, page).not.toEqual([]);
+      expect(shown.filter((text) => !text!.startsWith('[')), page).toEqual([]);
+    }
   });
 
   // A Model and harness selector's key is set through it: a model picked on the head's Codex segment, or on a card.

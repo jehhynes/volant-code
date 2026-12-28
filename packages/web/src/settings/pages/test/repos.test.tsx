@@ -1,5 +1,6 @@
 import type { Issue } from '@volant/shared/routes/settingsRoutes';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { showPseudo } from '../../../language/test/showPseudo.js';
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
 import { harnessSettings } from '../../test/harnessSettings.js';
 
@@ -72,6 +73,17 @@ describe('Settings › Repositories', () => {
   };
   const texts = (selector: string) => [...host.querySelectorAll(selector)].map((node) => node.textContent);
   const inputs = () => [...host.querySelectorAll<HTMLInputElement>('.settings-row.repo input')];
+  it("names each column's inputs and hints in the page's language", async () => {
+    showPseudo();
+    await open();
+
+    const names = inputs().map((input) => input.getAttribute('aria-label')!);
+
+    expect(names).toHaveLength(REPOS.length * 3);
+    expect(names.filter((name) => !name.startsWith('['))).toEqual([]);
+    expect(inputs().map((input) => input.placeholder).filter((hint) => !hint.startsWith('['))).toEqual([]);
+  });
+
   const checked = () => posts.filter((one) => one.name === 'page-settings-check').at(-1)!.body['settings'] as { repos?: unknown };
   const press = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((one) => one.textContent?.trim() === label)!.click();
   const type = (box: HTMLInputElement, text: string) => {

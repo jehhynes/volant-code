@@ -26,10 +26,11 @@ export const backgroundAddress = (scheme: BackgroundScheme, version: string): st
 /** The file types Choose image… offers, which the server checks by their first bytes. */
 const ACCEPT = 'image/png,image/jpeg,image/webp';
 
-/** Each scheme's Dim and Blur, at `web.background.<scheme>`. */
-export const BACKGROUND_SCHEME_FIELDS = Object.fromEntries(
-  BACKGROUND_SCHEMES.map((scheme) => [scheme, { dim: declaredAt(BACKGROUND_FIELDS, `web.background.${scheme}`, 'dim'), blur: declaredAt(BACKGROUND_FIELDS, `web.background.${scheme}`, 'blur') }]),
-) as Readonly<Record<BackgroundScheme, { readonly dim: Field; readonly blur: Field }>>;
+/** A scheme's Dim and Blur, at `web.background.<scheme>`. */
+export const backgroundFields = (scheme: BackgroundScheme): { readonly dim: Field; readonly blur: Field } => ({
+  dim: declaredAt(BACKGROUND_FIELDS, `web.background.${scheme}`, 'dim'),
+  blur: declaredAt(BACKGROUND_FIELDS, `web.background.${scheme}`, 'blur'),
+});
 
 /** A declared integer's default, which the page uses while the key is unset. */
 const defaultOf = (key: string): number => BACKGROUND_FIELDS.find((field) => field.key === key)!.default as number;
@@ -42,7 +43,7 @@ export function backgroundValues(value: unknown, scheme: BackgroundScheme): { di
     return typeof set === 'number' ? set : defaultOf(key);
   };
 
-  return { dim: read(BACKGROUND_SCHEME_FIELDS[scheme].dim, 'dim'), blur: read(BACKGROUND_SCHEME_FIELDS[scheme].blur, 'blur') };
+  return { dim: read(backgroundFields(scheme).dim, 'dim'), blur: read(backgroundFields(scheme).blur, 'blur') };
 }
 
 /** One slider: its label and help, the range, its value with its unit, and the errors that name it. */
@@ -75,7 +76,7 @@ function Slider({ field, value, min, max, unit, errors, on }: { field: Field; va
  */
 function BackgroundCard({ state, scheme, background, fields, on }: { state: EditorState; scheme: BackgroundScheme; background: BackgroundSlot; fields: readonly FieldView[]; on: Handlers }) {
   const { dim, blur } = backgroundValues(state.value, scheme);
-  const declared = BACKGROUND_SCHEME_FIELDS[scheme];
+  const declared = backgroundFields(scheme);
   const errors = (field: Field): readonly string[] => fields.find((shown) => shown.field.path === field.path)?.errors ?? [];
   const range = (key: string) => BACKGROUND_FIELDS.find((field) => field.key === key)!;
   const screen = window.innerWidth > 0 ? window.innerWidth : 1920;

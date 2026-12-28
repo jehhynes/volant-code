@@ -11,8 +11,8 @@ import { Caption, Errors, FieldRow } from '../fieldRows.js';
 import type { EditorState } from '../settingsModel.js';
 import type { Handlers, View } from '../settingsView.js';
 
-/** Each scheme's theme select, at `web.appearance.theme.<scheme>`. */
-export const THEME_SCHEME_FIELDS = Object.fromEntries(BACKGROUND_SCHEMES.map((scheme) => [scheme, declaredAt(THEME_FIELDS, 'web.appearance.theme', scheme)])) as Readonly<Record<BackgroundScheme, Field>>;
+/** A scheme's theme select, at `web.appearance.theme.<scheme>`. */
+export const themeField = (scheme: BackgroundScheme): Field => declaredAt(THEME_FIELDS, 'web.appearance.theme', scheme);
 
 const builtIn = (scheme: BackgroundScheme): string => `2026 ${scheme === 'light' ? 'Light' : 'Dark'}`;
 const ratio = (value: number): string => `${value.toFixed(1)}:1`;
@@ -281,7 +281,7 @@ function ThemeDetails({ theme, scheme }: { theme: ThemeView; scheme: BackgroundS
  * Remove… for a themes folder file.
  */
 function ThemeRow({ state, scheme, error, fieldErrors, on }: { state: EditorState; scheme: BackgroundScheme; error: string | null; fieldErrors: readonly string[]; on: Handlers }) {
-  const field = THEME_SCHEME_FIELDS[scheme];
+  const field = themeField(scheme);
   const id = `settings-theme-${scheme}`;
   const themes = state.config.themes ?? [];
   const value = getAt(state.value, field.path);
@@ -345,7 +345,7 @@ export function ThemesBlock({ state, fields, view, on }: { state: EditorState; f
     <>
       <FieldRow field={fields[0]!} view={view} on={on} />
       {BACKGROUND_SCHEMES.map((scheme) => (
-        <ThemeRow state={state} scheme={scheme} error={view.themeError[scheme]} fieldErrors={errors(THEME_SCHEME_FIELDS[scheme])} on={on} />
+        <ThemeRow state={state} scheme={scheme} error={view.themeError[scheme]} fieldErrors={errors(themeField(scheme))} on={on} />
       ))}
       <div class="settings-row">
         <span class="settings-label">Use a theme from VS Code</span>
