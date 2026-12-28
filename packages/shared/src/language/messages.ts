@@ -1,5 +1,6 @@
 // Written by `npm run texts:sync` from en/*.json. Change the text there.
 import common from './en/common.json' with { type: 'json' };
+import history from './en/history.json' with { type: 'json' };
 import log from './en/log.json' with { type: 'json' };
 import settings from './en/settings.json' with { type: 'json' };
 
@@ -35,7 +36,57 @@ export interface Messages {
   'common.retry.label': null;
   'common.save.label': null;
   'common.serverNoAnswer.error': null;
+  'common.serverStatus.error': { status: string | number };
+  'common.today.label': null;
   'common.tryAgain.label': null;
+  'common.yesterday.label': null;
+  'history.collapseAll.label': null;
+  'history.entries.status': { count: number };
+  'history.expandAll.label': null;
+  'history.filter.label': null;
+  'history.filter.placeholder': null;
+  'history.filters.label': null;
+  'history.filters.tip': null;
+  'history.filtersHidden.label': { count: number };
+  'history.groups.label': null;
+  'history.lastState.label': null;
+  'history.matches.status': { shown: string | number; total: string | number };
+  'history.namedSessionEnded.status': { age: string | number; session: string | number; time: string | number };
+  'history.namedSessionState.status': { age: string | number; session: string | number };
+  'history.noMatches.empty': null;
+  'history.noState.empty': null;
+  'history.noTicket.empty': null;
+  'history.nothingRecorded.empty': null;
+  'history.now.label': null;
+  'history.openFolder.tip': null;
+  'history.page.label': { ticket: string | number };
+  'history.progressUpdates.label': null;
+  'history.prompt.label': null;
+  'history.refused.status': null;
+  'history.reports.label': null;
+  'history.resetFilters.label': null;
+  'history.sessionEnded.status': { age: string | number; time: string | number };
+  'history.sessionState.status': { age: string | number };
+  'history.sessions.label': null;
+  'history.show.label': null;
+  'history.show.menuHead': null;
+  'history.showSession.label': null;
+  'history.showSession.tip': null;
+  'history.stageReport.label': null;
+  'history.stageReport.status': null;
+  'history.stateAge.status': { age: string | number };
+  'history.stateChanges.label': { count: number; from: string | number; to: string | number };
+  'history.tab.label': null;
+  'history.ticket.label': null;
+  'history.timeline.label': null;
+  'history.triage.label': null;
+  'history.typesHidden.tip': { count: number };
+  'history.waitsForApproval.status': null;
+  'history.waitsForPermission.status': null;
+  'history.waitsForQuestion.status': null;
+  'history.waitsForQuestions.status': { count: number };
+  'history.waitsForReview.status': null;
+  'history.you.label': null;
   'log.allAreas.label': null;
   'log.area.label': null;
   'log.area.menuHead': null;
@@ -865,4 +916,4 @@ export interface Messages {
 }
 
 /** The English text by key, a plural form's with its suffix. */
-export const ENGLISH_MESSAGES: Readonly<Record<string, string>> = { ...common, ...log, ...settings };
+export const ENGLISH_MESSAGES: Readonly<Record<string, string>> = { ...common, ...history, ...log, ...settings };

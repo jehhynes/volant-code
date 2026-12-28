@@ -8,7 +8,7 @@ import { API } from 'typescript/sync';
 import * as ts from 'typescript/ast';
 
 /** The folders of src whose text is in the language files. */
-const CONVERTED = ['language', 'log', 'settings'];
+const CONVERTED = ['history', 'language', 'log', 'settings'];
 const TEXT_NAMES = new Set(['label', 'name', 'menuName', 'title', 'placeholder', 'aria-label', 'aria-description', 'data-tip', 'alt', 'text', 'note']);
 let compiler;
 

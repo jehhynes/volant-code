@@ -1,6 +1,7 @@
 // The History view's model, which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
 // bundle can import it through `@volant/server/history`. Every event the server stores has a typed fact, worded by the fact's formatter,
 // and each change it recorded is worded by `changeLines`.
+import { english } from '@volant/shared/language/texts';
 import { shownTitle } from '@volant/domain/model';
 import type { Change, PlainField } from '../db/changes.js';
 import type { HistoryEvent, TicketHistory } from '../db/store.js';
@@ -32,12 +33,12 @@ export function outcomeText(detail: string): string {
 export type Category = HistoryCategory;
 
 export const CATEGORIES: readonly { key: Category; label: string; icon: string }[] = [
-  { key: 'state', label: 'Progress updates', icon: 'pulse' },
-  { key: 'you', label: 'You', icon: 'account' },
-  { key: 'session', label: 'Sessions', icon: 'terminal' },
-  { key: 'report', label: 'Reports', icon: 'comment' },
-  { key: 'triage', label: 'Triage', icon: 'filter' },
-  { key: 'ticket', label: 'Ticket', icon: 'issues' },
+  { key: 'state', label: english.t('history.progressUpdates.label'), icon: 'pulse' },
+  { key: 'you', label: english.t('history.you.label'), icon: 'account' },
+  { key: 'session', label: english.t('history.sessions.label'), icon: 'terminal' },
+  { key: 'report', label: english.t('history.reports.label'), icon: 'comment' },
+  { key: 'triage', label: english.t('history.triage.label'), icon: 'filter' },
+  { key: 'ticket', label: english.t('history.ticket.label'), icon: 'issues' },
 ];
 
 export type Tone = 'error' | 'warning' | 'success' | 'accent' | null;

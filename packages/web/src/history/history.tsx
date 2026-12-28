@@ -5,7 +5,8 @@ import type { SourceIcon, PageRow } from '@volant/shared/routes/listHeaderRoutes
 import type { StateView } from '@volant/shared/routes/conversationRoutes';
 import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, HistoryView } from '@volant/shared/routes/historyRoutes';
 import { fullTime } from '../shell/formatTime.js';
-import { timeAt, timeAgo as ago } from '../language/pageTexts.js';
+import type { PlainKey } from '@volant/shared/language/texts';
+import { t, timeAt, timeAgo as ago } from '../language/pageTexts.js';
 import { SourceLogo } from '../list/listHeader.js';
 import { dayLabel } from '../conversation/timelineText.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
@@ -64,6 +65,23 @@ export interface HistoryActions {
   open(target: HistoryTarget): Promise<void> | void;
 }
 
+/** Each filter's name, by its category's ID. */
+const CATEGORY_LABELS: Readonly<Record<string, PlainKey>> = {
+  state: 'history.progressUpdates.label',
+  you: 'history.you.label',
+  session: 'history.sessions.label',
+  report: 'history.reports.label',
+  triage: 'history.triage.label',
+  ticket: 'history.ticket.label',
+};
+
+/** A filter's name: the server's own for a category this page does not know. */
+function categoryLabel({ key, label }: HistoryCategory): string {
+  const known = CATEGORY_LABELS[key];
+
+  return known === undefined ? label : t(known);
+}
+
 export const HistoryActionsContext = handlersContext<HistoryActions>('History');
 
 /**
@@ -119,15 +137,15 @@ export function needsYou(row: Pick<PageRow, 'mark' | 'questions'> | null): strin
   const questions = row?.questions ?? 0;
 
   return kind === 'question'
-    ? 'a question'
+    ? t('history.waitsForQuestion.status')
     : kind === 'permission'
-      ? 'permission prompt'
+      ? t('history.waitsForPermission.status')
       : kind === 'send'
-        ? 'approval'
+        ? t('history.waitsForApproval.status')
         : kind === 'review'
-          ? 'review'
+          ? t('history.waitsForReview.status')
           : questions > 0
-            ? `${questions} ${questions === 1 ? 'question' : 'questions'}`
+            ? t('history.waitsForQuestions.status', { count: questions })
             : null;
 }
 
@@ -188,12 +206,12 @@ function Link({ link, local }: { link: HistoryLink; local: boolean }) {
   const target = historyTarget(link, local);
   const action = historyAction(link, local);
   // A session shows in the conversation here, not in the terminal or the panel the server's label names.
-  const label = target?.kind === 'session' ? 'Show session' : link.label;
+  const label = target?.kind === 'session' ? t('history.showSession.label') : link.label;
   const title =
     target?.kind === 'folder'
-      ? `${link.title}\nOpens the work item in VS Code.`
+      ? `${link.title}\n${t('history.openFolder.tip')}`
       : target?.kind === 'session'
-        ? `${link.title}\nShows the session here.`
+        ? `${link.title}\n${t('history.showSession.tip')}`
         : link.title;
 
   return target === null ? (
@@ -320,7 +338,7 @@ function FiltersSheet({ ui, categories }: { ui: HistoryUi; categories: readonly 
 
   return (
     <ModalFrame
-      title="Timeline filters"
+      title={t('history.filters.label')}
       titleId="hist-filters-title"
       dismiss={close}
       escape={close}
@@ -328,39 +346,40 @@ function FiltersSheet({ ui, categories }: { ui: HistoryUi; categories: readonly 
       buttons={
         <>
           <button type="button" class="dialog-button" disabled={ui.hidden.length === 0} onClick={() => actions.resetChips()}>
-            Reset
+            {t('common.reset.label')}
           </button>
           <button type="button" class="dialog-button primary" onClick={close}>
-            Done
+            {t('common.done.label')}
           </button>
         </>
       }
     >
       <fieldset class="dialog-field">
-        <legend>Show</legend>
+        <legend>{t('history.show.label')}</legend>
         <div class="hist-sheet-chips">
-          {categories.map(({ key: category, label, icon }) => {
+          {categories.map((shown) => {
+            const { key: category, icon } = shown;
             const on = !ui.hidden.includes(category);
 
             return (
               <button type="button" class="chip hist-chip" data-action="history-chip" data-category={category} aria-pressed={on} onClick={() => actions.chip(category)}>
                 <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-                <span>{label}</span>
+                <span>{categoryLabel(shown)}</span>
               </button>
             );
           })}
         </div>
       </fieldset>
       <fieldset class="dialog-field">
-        <legend>Groups</legend>
+        <legend>{t('history.groups.label')}</legend>
         <div class="dialog-buttons hist-sheet-all">
           <button type="button" class="dialog-button" data-action="history-all" data-all="open" onClick={() => all(true)}>
             <span class="codicon codicon-expand-all" aria-hidden="true"></span>
-            <span>Expand all</span>
+            <span>{t('history.expandAll.label')}</span>
           </button>
           <button type="button" class="dialog-button" data-action="history-all" data-all="close" onClick={() => all(false)}>
             <span class="codicon codicon-collapse-all" aria-hidden="true"></span>
-            <span>Collapse all</span>
+            <span>{t('history.collapseAll.label')}</span>
           </button>
         </div>
       </fieldset>
@@ -380,7 +399,7 @@ function Entry({ entry, pinned, local }: { entry: HistoryEntry; pinned: boolean;
     .join(' ');
   const details = [entry.refused, entry.detail].filter((text): text is string => text !== null && text !== '');
   // The pinned state's stage entry keeps its attribution and details, named as the report it was: its headline shows in the pinned state.
-  const text = pinned ? 'Stage report' : entry.text;
+  const text = pinned ? t('history.stageReport.label') : entry.text;
 
   return (
     <li class={classes} data-entry={entry.key}>
@@ -394,13 +413,13 @@ function Entry({ entry, pinned, local }: { entry: HistoryEntry; pinned: boolean;
       <div class="hist-entry-body">
         <div class="hist-text">
           <span class="hist-words">{text}</span>
-          {entry.stage && !pinned ? <span class="hist-tag">stage report</span> : null}
+          {entry.stage && !pinned ? <span class="hist-tag">{t('history.stageReport.status')}</span> : null}
           {entry.shortId === null || text.includes(entry.shortId) ? null : (
             <span class="hist-sid">
               {entry.shortId}
             </span>
           )}
-          {entry.refused === null ? null : <span class="hist-mark refused-mark">refused</span>}
+          {entry.refused === null ? null : <span class="hist-mark refused-mark">{t('history.refused.status')}</span>}
         </div>
         {details.map((one) => (
           <div class="hist-detail">{one}</div>
@@ -440,7 +459,7 @@ function Items({ items, ui, pinned, local }: { items: Item[]; ui: HistoryUi; pin
             <details data-run={item.key} open={ui.runs.includes(item.key)} onToggle={(event) => event.currentTarget.isConnected && actions.run(item.key, event.currentTarget.open)}>
               <summary>
                 <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
-                {`${item.entries.length} session state changes, ${clock(item.entries.at(-1)!.at)} to ${clock(item.entries[0]!.at)}`}
+                {t('history.stateChanges.label', { count: item.entries.length, from: clock(item.entries.at(-1)!.at), to: clock(item.entries[0]!.at) })}
               </summary>
               <ol class="hist-timeline">
                 {item.entries.map((entry) => (
@@ -476,21 +495,26 @@ function Pinned({ state, now }: { state: StateView | null; now: number }) {
             <span class="hist-dot">
               <span class="codicon codicon-pulse" aria-hidden="true"></span>
             </span>
-            <p class="hist-now-none">No state yet.</p>
+            <p class="hist-now-none">{t('history.noState.empty')}</p>
           </div>
         </div>
       </li>
     );
   }
 
-  const label = state.stale === 'session' ? 'Last state' : 'Now';
-  const short = state.shortId ?? null;
+  const label = t(state.stale === 'session' ? 'history.lastState.label' : 'history.now.label');
+  const short = state.shortId ?? '';
+  const age = ago(state.at, now);
   const sub =
     state.sessionId === null
-      ? `State from ${ago(state.at, now)}`
+      ? t('history.stateAge.status', { age })
       : state.stale === 'session' && state.endedAt != null
-        ? `Session ${short ?? ''} ended ${timeAt(state.endedAt, now)} · state from ${ago(state.at, now)}`.replace('Session  ended', 'The session ended')
-        : `State from session ${short ?? ''} · ${ago(state.at, now)}`.replace('session  ·', 'the session ·');
+        ? short === ''
+          ? t('history.sessionEnded.status', { time: timeAt(state.endedAt, now), age })
+          : t('history.namedSessionEnded.status', { session: short, time: timeAt(state.endedAt, now), age })
+        : short === ''
+          ? t('history.sessionState.status', { age })
+          : t('history.namedSessionState.status', { session: short, age });
 
   return (
     <li
@@ -525,13 +549,13 @@ function GroupHead({ group }: { group: Group }) {
 
   // A closed group's last state shows bare; its tooltip names it.
   if (!group.open && group.lastState !== null) {
-    facts.push(<span data-tip="Last state">{group.lastState}</span>);
+    facts.push(<span data-tip={t('history.lastState.label')}>{group.lastState}</span>);
   }
 
   if (filtering) {
-    facts.push(`${group.shown} of ${group.total} match`);
+    facts.push(t('history.matches.status', { shown: group.shown, total: group.total }));
   } else if (!group.open) {
-    facts.push(`${group.total} ${group.total === 1 ? 'entry' : 'entries'}`);
+    facts.push(t('history.entries.status', { count: group.total }));
   }
 
   return (
@@ -559,8 +583,8 @@ function FilterBox({ ui }: { ui: HistoryUi }) {
       <input
         type="search"
         class="hist-filter"
-        placeholder="Filter"
-        aria-label="Filter the timeline"
+        placeholder={t('history.filter.placeholder')}
+        aria-label={t('history.filter.label')}
         value={ui.query}
         autocomplete="off"
         spellcheck={false}
@@ -578,12 +602,12 @@ function FilterBox({ ui }: { ui: HistoryUi }) {
 function Toolbar({ ui, categories, phone }: { ui: HistoryUi; categories: readonly HistoryCategory[]; phone: boolean }) {
   const actions = HistoryActionsContext.use();
   const hidden = ui.hidden.length;
-  const filters = { ...filtersLook('filters-button', hidden, { label: 'Filters', name: hidden === 0 ? 'Filters' : `Filters, ${hidden} hidden` }), action: 'history-chips', title: hidden === 0 ? 'Choose the types of entry to show' : `${hidden} ${hidden === 1 ? 'type' : 'types'} of entry hidden` };
+  const filters = { ...filtersLook('filters-button', hidden, { label: t('common.filters.label'), name: hidden === 0 ? t('common.filters.label') : t('history.filtersHidden.label', { count: hidden }) }), action: 'history-chips', title: hidden === 0 ? t('history.filters.tip') : t('history.typesHidden.tip', { count: hidden }) };
 
   return (
     <div class="hist-toolbar">
       <h2 class="hist-tl-title">
-        Timeline
+        {t('history.timeline.label')}
       </h2>
       <div class="hist-filter-row">
         <FilterBox ui={ui} />
@@ -608,16 +632,16 @@ function FiltersMenu({ ui, categories, close }: { ui: HistoryUi; categories: rea
   };
 
   return (
-    <div class="menu glass hist-filters-menu aligns-right" role="menu" aria-label="Timeline filters">
-      <p class="menu-head">SHOW</p>
-      {categories.map(({ key: category, label, icon }) => (
-        <MenuRow check="box" checked={!ui.hidden.includes(category)} action="history-chip" data={{ 'data-category': category }} lead={<span class={`codicon codicon-${icon}`} aria-hidden="true"></span>} label={label} onClick={() => actions.chip(category)} />
+    <div class="menu glass hist-filters-menu aligns-right" role="menu" aria-label={t('history.filters.label')}>
+      <p class="menu-head">{t('history.show.menuHead')}</p>
+      {categories.map((shown) => (
+        <MenuRow check="box" checked={!ui.hidden.includes(shown.key)} action="history-chip" data={{ 'data-category': shown.key }} lead={<span class={`codicon codicon-${shown.icon}`} aria-hidden="true"></span>} label={categoryLabel(shown)} onClick={() => actions.chip(shown.key)} />
       ))}
       <div class="menu-separator" role="separator"></div>
-      <MenuRow action="history-all" data={{ 'data-all': 'open' }} icon="expand-all" label="Expand all" onClick={then(() => actions.all(true))} />
-      <MenuRow action="history-all" data={{ 'data-all': 'close' }} icon="collapse-all" label="Collapse all" onClick={then(() => actions.all(false))} />
+      <MenuRow action="history-all" data={{ 'data-all': 'open' }} icon="expand-all" label={t('history.expandAll.label')} onClick={then(() => actions.all(true))} />
+      <MenuRow action="history-all" data={{ 'data-all': 'close' }} icon="collapse-all" label={t('history.collapseAll.label')} onClick={then(() => actions.all(false))} />
       <div class="menu-separator" role="separator"></div>
-      <MenuRow action="history-reset" disabled={ui.hidden.length === 0} icon="discard" label="Reset filters" onClick={then(actions.resetChips)} />
+      <MenuRow action="history-reset" disabled={ui.hidden.length === 0} icon="discard" label={t('history.resetFilters.label')} onClick={then(actions.resetChips)} />
     </div>
   );
 }
@@ -626,7 +650,7 @@ function FiltersMenu({ ui, categories, close }: { ui: HistoryUi; categories: rea
 function GroupEmpty({ total }: { total: number }): VNode {
   const actions = HistoryActionsContext.use();
 
-  return <p class="hist-empty">{total === 0 ? 'Nothing recorded yet.' : <>No entries match. <button type="button" class="dialog-button" data-action="history-reset-all" onClick={() => (actions.filter(''), actions.resetChips())}>Reset filters</button></>}</p>;
+  return <p class="hist-empty">{total === 0 ? t('history.nothingRecorded.empty') : <>{t('history.noMatches.empty')} <button type="button" class="dialog-button" data-action="history-reset-all" onClick={() => (actions.filter(''), actions.resetChips())}>{t('history.resetFilters.label')}</button></>}</p>;
 }
 
 /**
@@ -653,7 +677,7 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
     head.needsYou !== null ? (
       <span class="hist-pill tone-warning hist-needs-you">
         <span class="codicon codicon-debug-pause" aria-hidden="true"></span>
-        {`Waiting on you · ${head.needsYou}`}
+        {head.needsYou}
       </span>
     ) : status === null || status === '' ? null : (
       <span class={`hist-pill${tone === null ? '' : ` tone-${tone}`}`}>
@@ -663,7 +687,7 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
     );
 
   return (
-    <section class="history-view hist-body" aria-label={`${key} History`}>
+    <section class="history-view hist-body" aria-label={t('history.page.label', { ticket: key })}>
       <header class="hist-head">
         <div class="hist-head-top">
           <span class="hist-key">
@@ -698,9 +722,9 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
         <>
           {pinned === null ? null : <ol class="hist-timeline hist-pinned">{pinned}</ol>}
           {open === null ? (
-            <p class="hist-empty">No History: this work item has no ticket.</p>
+            <p class="hist-empty">{t('history.noTicket.empty')}</p>
           ) : open.error === null ? (
-            <p class="hist-empty">Loading…</p>
+            <p class="hist-empty">{t('common.loading.status')}</p>
           ) : null}
         </>
       ) : (
@@ -712,7 +736,7 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
               <GroupHead group={group} />
               {group.open && group.section.prompt !== null ? (
                 <div class="hist-prompt">
-                  <div class="hist-prompt-label">Prompt</div>
+                  <div class="hist-prompt-label">{t('history.prompt.label')}</div>
                   <div class="hist-prompt-text">{group.section.prompt}</div>
                 </div>
               ) : null}

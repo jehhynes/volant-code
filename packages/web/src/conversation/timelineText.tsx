@@ -1,4 +1,4 @@
-import { dayAt } from '../language/pageTexts.js';
+import { dayAt, t } from '../language/pageTexts.js';
 
 /** A day as its divider names it: "Today", "Yesterday", the weekday and date this year, or the full date with the year. */
 export function dayLabel(at: number, now: number): string {
@@ -6,5 +6,5 @@ export function dayLabel(at: number, now: number): string {
   // Rounded, since a day with a daylight saving change is 23 or 25 hours long.
   const days = Math.round((midnight(now) - midnight(at)) / 86_400_000);
 
-  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : dayAt(at, now);
+  return days === 0 ? t('common.today.label') : days === 1 ? t('common.yesterday.label') : dayAt(at, now);
 }

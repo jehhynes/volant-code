@@ -1,4 +1,5 @@
 // The History kind of tab: open only once asked for (historyFeature.ts), with a close mark.
+import { t } from '../language/pageTexts.js';
 import { closableTab } from '../tabs/strip.js';
 import { MenuRow } from '../shell/menu.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
@@ -17,8 +18,8 @@ export interface HistoryStripInput {
  */
 export function historyStrip(input: HistoryStripInput, closeTab: (focused: boolean) => void): StripKind {
   return {
-    tabs: (context) => (input.open() ? [closableTab('history', 'History', 'history', context, 2, closeTab)] : []),
-    more: () => (input.open() || !input.available() ? [] : [{ unread: false, leads: true as const, tab: 'history', row: () => <MenuRow note="" action="open-history" icon="history" label="History" unread={false} onClick={input.ask} /> }]),
+    tabs: (context) => (input.open() ? [closableTab('history', t('history.tab.label'), 'history', context, 2, closeTab)] : []),
+    more: () => (input.open() || !input.available() ? [] : [{ unread: false, leads: true as const, tab: 'history', row: () => <MenuRow note="" action="open-history" icon="history" label={t('history.tab.label')} unread={false} onClick={input.ask} /> }]),
   };
 }
 

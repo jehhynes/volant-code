@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
-import { EMPTY_HISTORY_UI, entryShown, expandable, historyAction, historyUrl, needsYou, renderHistory, RUN_LIMIT } from '../history.js';
+import { EMPTY_HISTORY_UI, entryShown, expandable, historyAction, historyUrl, needsYou, renderHistory, renderFiltersSheet, RUN_LIMIT } from '../history.js';
 import type { HistoryHead, HistoryOpen } from '../history.js';
 import { html } from '../../test/html.js';
 import type { StateView } from '@volant/shared/routes/conversationRoutes';
 import type { HistoryCategory, HistoryEntry, HistoryView } from '@volant/shared/routes/historyRoutes';
 import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
+import { t } from '../../language/pageTexts.js';
+import { showPseudo, untranslated } from '../../language/test/showPseudo.js';
 import { expectWorking } from '../../test/working.js';
 import { rendered } from '../../test/rendered.js';
 import { extensionHost, GITHUB_ICON, resizeTo, serverAnswer, withoutWt } from '../../test/pageFixtures.js';
@@ -92,6 +94,32 @@ describe("the page's History", () => {
     expect(root.querySelector('[data-entry="o"] .hist-dot > *')!.className).toBe('codicon codicon-play');
   });
 
+  it('takes every text but the ticket and the entries the server words from the language files', () => {
+    showPseudo();
+
+    // The ticket's own text, and what the server words: its facts, statuses, entries and links.
+    const data = 'h1, .hist-key, .hist-repo, .hist-head-links, .hist-meta, .hist-group-toggle, .hist-group-facts, .hist-prompt-text, .hist-entry:not(.pinned-stage) .hist-words, .hist-sid, .hist-lines, .hist-detail, .hist-entry-links, .hist-now-headline, time';
+    const runs = Array.from({ length: RUN_LIMIT + 1 }, (_, at) => entry(`r${at}`, T0 + at * MINUTE, { category: 'session', stateChange: true }));
+    const stage = entry('stage', T0 + 60 * MINUTE, { stage: true, stateId: 'st-9', refused: 'Not now.' });
+    const run = view({ sections: [{ ...view().sections[0]!, prompt: 'Fix it', entries: [...runs, stage] }] });
+    const drawn = [
+      draw(open(), pinned()),
+      draw(open({ view: run }), pinned({ stale: 'session', endedAt: T0 })),
+      draw(open({ view: run }), pinned({ id: 'st-9', shortId: null })),
+      draw(open({ ui: { ...EMPTY_HISTORY_UI, query: 'nothing matches', hidden: ['you'] } })),
+      draw(open({ view: null })),
+      draw(null),
+    ];
+
+    for (const root of drawn) expect(untranslated(root, data)).toEqual([]);
+
+    const sheet = document.createElement('div');
+
+    sheet.innerHTML = html(renderFiltersSheet(open({ ui: { ...EMPTY_HISTORY_UI, chips: true } }), true)!);
+    expect(untranslated(sheet, 'none')).toEqual([]);
+    expect(needsYou({ mark: { kind: 'review', glyph: '', title: '' } })).toMatch(/^\[.*\]$/);
+  });
+
   it('heads the page with the key, repository, links, the title as its only h1, and one line of status, playbook and summary', () => {
     const root = draw(open());
     const headings = [...root.querySelectorAll('h1, h2, h3')];
@@ -134,16 +162,16 @@ describe("the page's History", () => {
   });
 
   it("replaces the status pill with Waiting on you while the row waits on the operator, and never names another group's status in the head", () => {
-    expect(needsYou({ mark: { kind: 'permission', glyph: '', title: 'Approve a permission' } })).toBe('permission prompt');
-    expect(needsYou({ mark: { kind: 'question', glyph: '', title: '' } })).toBe('a question');
+    expect(needsYou({ mark: { kind: 'permission', glyph: '', title: 'Approve a permission' } })).toBe('Waiting on you · permission prompt');
+    expect(needsYou({ mark: { kind: 'question', glyph: '', title: '' } })).toBe('Waiting on you · a question');
     // Approve sends the work on a send mark; a review mark may have nothing to approve.
-    expect(needsYou({ mark: { kind: 'send', glyph: '', title: '' } })).toBe('approval');
-    expect(needsYou({ mark: { kind: 'review', glyph: '', title: '' } })).toBe('review');
-    expect(needsYou({ mark: { kind: 'running', glyph: '', title: '' }, questions: 2 })).toBe('2 questions');
+    expect(needsYou({ mark: { kind: 'send', glyph: '', title: '' } })).toBe('Waiting on you · approval');
+    expect(needsYou({ mark: { kind: 'review', glyph: '', title: '' } })).toBe('Waiting on you · review');
+    expect(needsYou({ mark: { kind: 'running', glyph: '', title: '' }, questions: 2 })).toBe('Waiting on you · 2 questions');
     expect(needsYou({ mark: { kind: 'running', glyph: '', title: '' } })).toBeNull();
     expect(needsYou(null)).toBeNull();
 
-    let root = draw(open(), null, { needsYou: 'permission prompt' });
+    let root = draw(open(), null, { needsYou: 'Waiting on you · permission prompt' });
 
     expect(root.querySelector('.hist-meta .hist-pill')?.textContent).toBe('Waiting on you · permission prompt');
     expect(root.querySelector('.hist-meta .hist-pill')?.className).toContain('tone-warning');
@@ -434,7 +462,7 @@ describe("the page's History tab in use", () => {
     await rendered();
     expect(filters().getAttribute('aria-label')).toBe('Filters, 1 hidden');
     expect(filters().querySelector('.bar-dropdown-count')?.textContent).toBe('1');
-    [...sheet()!.querySelectorAll<HTMLElement>('.dialog-foot button')].find((one) => one.textContent?.trim() === 'Done')!.click();
+    [...sheet()!.querySelectorAll<HTMLElement>('.dialog-foot button')].find((one) => one.textContent?.trim() === t('common.done.label'))!.click();
     await rendered();
     expect(sheet()).toBeNull();
     expect(root.querySelector('[data-section="w1"] .hist-group-facts')?.textContent).toBe('Started 09:00 · 2 of 3 match');

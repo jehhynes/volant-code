@@ -29,5 +29,8 @@
   "common.retry.label": "Retry",
   "common.save.label": "Save",
   "common.serverNoAnswer.error": "The server did not answer.",
-  "common.tryAgain.label": "Try again"
+  "common.serverStatus.error": "The server did not answer (status {{status}}).",
+  "common.today.label": "Today",
+  "common.tryAgain.label": "Try again",
+  "common.yesterday.label": "Yesterday"
 }

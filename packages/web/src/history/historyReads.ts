@@ -4,6 +4,7 @@ import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
+import { t } from '../language/pageTexts.js';
 import type { HistorySlice, HistoryTicket } from './historySlice.js';
 
 /** How often an open History reads the server again, so its times stay current. */
@@ -36,7 +37,7 @@ export function historyReads(history: Pick<HistorySlice, 'ticket' | 'show' | 'an
 
     history.answered(
       asked.showing,
-      'value' in answer ? answer.value : { error: String(answer.failed.body['error'] ?? `The server did not answer (status ${answer.failed.status}).`) },
+      'value' in answer ? answer.value : { error: String(answer.failed.body['error'] ?? t('common.serverStatus.error', { status: answer.failed.status })) },
     );
   };
   const stop = (): void => {
