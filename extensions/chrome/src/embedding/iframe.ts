@@ -117,7 +117,10 @@ export interface IframeRulesDeps {
 }
 export const IFRAME_LEASE_MS = 90_000;
 
-/** Lifts the framing limits of `host` alone: one the operator did not open, as a sign-in redirect's, keeps its own (operator decision 2026-12-14). */
+/**
+ * Lifts the framing limits of `host` in the link tab. The page asks for each site a link tab opens or goes to (operator decision 2026-12-28); one
+ * that another site frames inside its page keeps its limits, since that site, not the extension or `host`, starts its load.
+ */
 export function iframeRule(tabId: number, host: string, id: number): IframeRule {
   const hostname = new URL(`http://${host}`).hostname;
   const escaped = host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

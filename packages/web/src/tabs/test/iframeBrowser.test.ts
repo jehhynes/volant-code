@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { IframeBrowser, canInstallExtension, colorAlpha, frameCover } from '../iframeBrowser.js';
+import { FOLLOW_MAX, IframeBrowser, canInstallExtension, colorAlpha, frameCover } from '../iframeBrowser.js';
 import { frameLink, frameUrl, frameLinks, typedAddress } from '../linkTab.js';
 import { linksSlice } from '../linksSlice.js';
 import { Store } from '../../shell/store.js';
@@ -487,6 +487,86 @@ describe('the address bar', () => {
       hold(); r.browser.visit(link, 'https://wiki.contoso.example/e'); r.browser.follow(acme(27)); r.browser.follow(acme()); answer({ ok: true });
       await vi.waitFor(() => expect(r.tabs.asking()).toBe(false));
       expect(r.sent()).toHaveLength(2);
+    } finally { r.done(); }
+  });
+  const moving = { back: true, forward: false, loading: false };
+  const refusedAt = (r: Awaited<ReturnType<typeof hosted>>, at: string) => r.browser.located(link, at, true, 'net::ERR_BLOCKED_BY_RESPONSE', moving);
+  it('follows a link tab to a site that refused it once the extension embeds that site, which renewals keep', async () => {
+    const r = await hosted();
+    try {
+      const login = 'https://login.contoso.example/authorize?id=4f1c';
+      refusedAt(r, login); r.draw(acme(), false);
+      // The frame stays while the extension takes the new site.
+      expect(r.browser.ready).toBe(true);
+      await vi.waitFor(() => expect(r.sent()).toEqual([{ type: 'volant-iframe-go', url: link, to: login }]));
+      expect(enabled(r).at(-1)?.['urls']).toContain(login);
+      // A site it reached without a refusal is embedded too, once, so its own pages load from then on.
+      const before = enabled(r).length;
+      r.browser.located(link, 'https://wiki.contoso.example/a', false, null, moving);
+      r.browser.located(link, 'https://wiki.contoso.example/b', false, null, moving);
+      await vi.waitFor(() => expect(r.tabs.asking()).toBe(false));
+      expect(enabled(r)).toHaveLength(before + 1);
+      await r.browser.renew();
+      expect(enabled(r).at(-1)?.['urls']).toEqual(expect.arrayContaining([login, 'https://wiki.contoso.example/a']));
+      expect(r.sent()).toHaveLength(1);
+    } finally { r.done(); }
+  });
+  it('follows no more than FOLLOW_MAX refused addresses in a row, counting again after a page shows, and no other failure or closed tab', async () => {
+    const r = await hosted();
+    try {
+      const chain = async (name: string, count: number) => {
+        for (let i = 0; i < count; i++) {
+          refusedAt(r, `https://${name}${i}.contoso.example/`);
+          await vi.waitFor(() => expect(r.tabs.asking()).toBe(false));
+        }
+      };
+      await chain('a', FOLLOW_MAX + 2);
+      expect(r.sent()).toHaveLength(FOLLOW_MAX);
+      r.browser.located(link, link, false, null, moving);
+      await chain('b', 1);
+      expect(r.sent()).toHaveLength(FOLLOW_MAX + 1);
+      r.browser.located(link, 'https://down.contoso.example/', true, 'net::ERR_CONNECTION_REFUSED', moving);
+      r.browser.located(link, 'https://late.contoso.example/', true, 'net::ERR_BLOCKED_BY_RESPONSE', { ...moving, loading: true });
+      r.browser.located('https://other.acme.example/', 'https://login.contoso.example/', true, 'net::ERR_BLOCKED_BY_RESPONSE', moving);
+      await vi.waitFor(() => expect(r.tabs.asking()).toBe(false));
+      expect(r.sent()).toHaveLength(FOLLOW_MAX + 1);
+    } finally { r.done(); }
+  });
+  it("gives way to the operator's Back, typed address or another page while the extension is asked", async () => {
+    const r = await hosted();
+    try {
+      let answer = (_: unknown): void => undefined;
+      const hold = () => r.send.mockImplementationOnce(() => new Promise((done) => { answer = done; }));
+      const settled = () => vi.waitFor(() => expect(r.tabs.asking()).toBe(false));
+      // Back, whose new location the host has not said yet.
+      hold(); refusedAt(r, 'https://a.contoso.example/'); r.browser.step(link, 'back'); answer({ ok: true }); await settled();
+      expect(r.sent()).toEqual([{ type: 'volant-iframe-step', url: link, step: 'back' }]);
+      hold(); refusedAt(r, 'https://b.contoso.example/'); r.browser.located(link, link, false, null, moving); answer({ ok: true }); await settled();
+      expect(r.sent()).toHaveLength(1);
+      hold(); refusedAt(r, 'https://c.contoso.example/'); r.browser.visit(link, 'https://wiki.contoso.example/'); answer({ ok: true });
+      await vi.waitFor(() => expect(r.sent()).toHaveLength(2));
+      await settled();
+      expect(r.sent().at(-1)).toEqual({ type: 'volant-iframe-go', url: link, to: 'https://wiki.contoso.example/' });
+      // A typed address waiting is not replaced by a refusal.
+      hold(); r.browser.visit(link, 'https://blog.contoso.example/'); refusedAt(r, 'https://d.contoso.example/'); answer({ ok: true });
+      await vi.waitFor(() => expect(r.sent()).toHaveLength(3));
+      await settled();
+      expect(r.sent().at(-1)?.['to']).toBe('https://blog.contoso.example/');
+    } finally { r.done(); }
+  });
+  it('follows two link tabs refused while the extension is asked', async () => {
+    const r = await hosted();
+    try {
+      const docs = 'https://docs.contoso.example/launch';
+      let answer = (_: unknown): void => undefined;
+      r.send.mockImplementationOnce(() => new Promise((done) => { answer = done; }));
+      refusedAt(r, 'https://login.contoso.example/a');
+      r.browser.located(docs, 'https://login.contoso.example/b', true, 'net::ERR_BLOCKED_BY_RESPONSE', moving);
+      answer({ ok: true });
+      await vi.waitFor(() => expect(r.sent()).toEqual([
+        { type: 'volant-iframe-go', url: link, to: 'https://login.contoso.example/a' },
+        { type: 'volant-iframe-go', url: docs, to: 'https://login.contoso.example/b' },
+      ]));
     } finally { r.done(); }
   });
   it('forgets where a frame was once its tab closes or another work item shows, and takes no location for a link with no open tab', async () => {

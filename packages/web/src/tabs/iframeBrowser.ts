@@ -1,7 +1,7 @@
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { BROWSER_EXTENSION_ID } from '@volant/shared/folders/serverRecord';
 import { FRAME_HOLES_MAX } from '@volant/shared/routes/embedding';
-import type { FrameHole, FrameLayers, FrameReport, FrameStep, PageMessage } from '@volant/shared/routes/embedding';
+import type { FrameControls, FrameHole, FrameLayers, FrameReport, FrameStep, PageMessage } from '@volant/shared/routes/embedding';
 import { frameUrl } from './linkTab.js';
 import type { FrameLink, LinkOwner, LinkSet } from './linkTab.js';
 import type { LinksSlice } from './linksSlice.js';
@@ -10,6 +10,8 @@ import { lightScheme } from '../shell/scheme.js';
 /** Must match the key-derived ID verified by extensions/chrome/src/test/manifest.test.ts. */
 export const IFRAME_EXTENSION_ID = BROWSER_EXTENSION_ID;
 export const IFRAME_RENEW_MS = 30_000;
+/** How many refused addresses in a row a link tab follows without a page shown between them: a sign-in can pass several sites, and a loop must end. */
+export const FOLLOW_MAX = 5;
 
 /** Posts to the extension's host page, this page's parent when the host shows it. */
 export function postToHost(message: PageMessage): void {
@@ -101,10 +103,15 @@ export class IframeBrowser {
   #enabled = false;
   #generation = 0;
   #requestedSites = '';
-  /** The addresses typed in the followed row's address bars: the extension embeds their sites too, for as long as the row is followed. */
+  /**
+   * The addresses typed in the followed row's address bars, and one of each other site its link tabs went to: the extension embeds their sites
+   * too, for as long as the row is followed.
+   */
   readonly #typed = new Set<string>();
-  /** The typed address to load in link tab `url` once the extension embeds its site. */
-  #visit: { readonly url: string; readonly to: string } | null = null;
+  /** Per link tab, the address to load once the extension embeds its site: a typed one, or with `follows` one the tab went to and was refused. */
+  readonly #visits = new Map<string, { readonly to: string; readonly follows: boolean }>();
+  /** Per link tab, the refused addresses it followed since it last showed a page or took a typed address. */
+  readonly #followed = new Map<string, number>();
   /** Every address whose site the extension embeds. */
   #urls(): string[] { return [...new Set([...this.tabs.map((link) => link.url), ...this.#typed])]; }
   #sites(): string { return JSON.stringify([...new Set(this.#urls().map((url) => new URL(url).host))].sort()); }
@@ -184,17 +191,32 @@ export class IframeBrowser {
     this.#requestedSites = sites;
     const ok = reply?.ok === true;
     this.deps.tabs.answered(ok, ok ? '' : String(reply?.error ?? 'Install the Volant Code browser extension in this browser, then select Retry.'));
-    this.#settleVisit(ok);
+    this.#settleVisits(ok);
   }
-  /** Loads the typed address waiting for the extension's answer, unless its tab closed meanwhile; a refusal, which the pane shows, drops it. */
-  #settleVisit(ok: boolean): void {
-    const visit = this.#visit;
-    this.#visit = null;
-    if (visit !== null && ok && this.tabs.some((link) => link.url === visit.url)) this.go(visit.url, visit.to);
+  /**
+   * Loads each address waiting for the extension's answer, unless its tab closed meanwhile, or for one the tab follows, went elsewhere; a refusal,
+   * which the pane shows, drops them.
+   */
+  #settleVisits(ok: boolean): void {
+    const visits = [...this.#visits];
+    this.#visits.clear();
+    if (!ok) return;
+    for (const [url, { to, follows }] of visits) {
+      if (this.tabs.some((link) => link.url === url) && (!follows || this.#refusedAt(url, to))) this.go(url, to);
+    }
+  }
+  #refusedAt(url: string, at: string): boolean {
+    const location = this.deps.tabs.location(url);
+    return location !== null && location.refused && location.controls?.loading !== true && location.at === at;
   }
   #forgetTyped(): void {
     this.#typed.clear();
-    this.#visit = null;
+    this.#visits.clear();
+    this.#followed.clear();
+  }
+  /** The operator moves link tab `url`'s frame: an address it was to follow no longer loads. */
+  #stopFollowing(url: string): void {
+    if (this.#visits.get(url)?.follows === true) this.#visits.delete(url);
   }
   /** Lets go of the tabs, kept for when their work item is followed again, as after the host's reconnect, which discards the frame. */
   #discard(): void {
@@ -217,23 +239,45 @@ export class IframeBrowser {
     return true;
   }
   /**
-   * Loads `to`, an address the operator typed, in link tab `url`'s frame, once the extension embeds its site: the operator opened that site, as
-   * with a link's; one it redirects to keeps its own framing limits. The website stays shown meanwhile.
+   * The extension's host said where link tab `url`'s frame is. A tab may go to any site, by a link, a redirect or a sign-in (operator decision
+   * 2026-12-28): the extension embeds the site it is on from then on, and a page refused for its framing limits loads again once it does.
    */
-  visit(url: string, to: string): void {
-    if (!this.#hosted) return;
-    this.#typed.add(to);
-    this.#visit = { url, to };
+  located(url: string, at: string, refused: boolean, error: string | null = null, controls: FrameControls | null = null): void {
+    this.deps.tabs.located(url, at, refused, error, controls);
+    if (!this.#hosted || !this.#enabled || controls?.loading === true || !this.tabs.some((link) => link.url === url)) return;
+    if (!refused) {
+      this.#followed.delete(url);
+      if (!this.#urls().some((one) => new URL(one).host === new URL(at).host)) this.#embed(at);
+      return;
+    }
+    const followed = this.#followed.get(url) ?? 0;
+    if (error !== 'net::ERR_BLOCKED_BY_RESPONSE' || this.#visits.has(url) || followed === FOLLOW_MAX) return;
+    this.#followed.set(url, followed + 1);
+    this.#visits.set(url, { to: at, follows: true });
+    this.#embed(at);
+  }
+  /** Has the extension embed `address`'s site too, with the website shown meanwhile. */
+  #embed(address: string): void {
+    this.#typed.add(address);
     // `follow` then does not take the frame down for the new site; an ask already under way asks again for it, or answers for it.
     this.#requestedSites = this.#sites();
     void this.renew();
   }
+  /** Loads `to`, an address the operator typed, in link tab `url`'s frame, once the extension embeds its site, as it does a link's. */
+  visit(url: string, to: string): void {
+    if (!this.#hosted) return;
+    this.#followed.delete(url);
+    this.#visits.set(url, { to, follows: false });
+    this.#embed(to);
+  }
   /** Goes back or forward in link tab `url`'s frame, or reloads or stops its page, for an extension that says its `FrameControls`. */
   step(url: string, step: FrameStep): void {
+    this.#stopFollowing(url);
     if (this.#hosted) postToHost({ type: 'volant-iframe-step', url, step });
   }
   /** Loads `to` in link tab `url`'s frame, as the address bar's Back to the link does, and its Reload with an extension before 0.0.3. */
   go(url: string, to: string): void {
+    this.#stopFollowing(url);
     if (this.#hosted) postToHost({ type: 'volant-iframe-go', url, to });
   }
   /** The slot the Browser pane gives the website frame while it shows one (`BrowserPane`), or null once it shows none. */

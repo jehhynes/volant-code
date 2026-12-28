@@ -35,6 +35,9 @@ function respond(request, response) {
     response.end('<p>Sign in</p>');
   } else if (url === 'http://wiki.contoso.example/redirect') {
     response.writeHead(302, { Location: refusing }).end();
+  } else if (url === website + '/nest') {
+    response.setHeader('Content-Type', 'text/html');
+    response.end(`<iframe src="${refusing}"></iframe>`);
   } else if (url === website + '/stuck') {
     response.setHeader('Content-Type', 'text/html');
     response.end('<p>Shown</p><script src="/slow?script"></script>');
@@ -255,6 +258,20 @@ async function checkControls(host, child) {
   await settled("A typed site's redirect", { at: refusing, refused: true });
   await step('back');
   await settled('Back to the typed address', { at: typed, forward: true });
+  // The page follows its link tab to a site that refused it: it has the site embedded and loads the address again.
+  await follow(typed, 'http://wiki.contoso.example/redirect');
+  await settled('The redirect refused again', { at: refusing, refused: true });
+  assert.deepEqual(await message(child, { type: 'iframe-enable', urls: [website, typed, refusing] }), { ok: true });
+  await go(refusing);
+  await settled('The site the tab went to', { at: refusing, refused: false });
+  await frame(refusing).getByText('Sign in').waitFor();
+  // Framed inside another site's page, the same site still refuses.
+  await go(website + '/nest');
+  await settled('A page that frames that site', { at: website + '/nest', refused: false });
+  await waitForExtension('The nested frame refused', async () => frame(website + '/nest').childFrames()[0]?.url() === 'chrome-error://chromewebdata/');
+  await go(typed);
+  await settled('The typed address again', { at: typed, refused: false });
+  console.log('A link tab follows a redirect to a site that refuses framing, which stays refused inside another site.');
   await go('http://login.contoso.example:1/');
   await settled('A page that is not there', { refused: true, back: true });
   assert.notEqual((await child.evaluate(() => window.locations)).at(-1).error, 'net::ERR_BLOCKED_BY_RESPONSE');

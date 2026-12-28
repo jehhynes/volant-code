@@ -20,7 +20,7 @@ You need to be at both computers.
 
 That pairs them in both directions. **End pairing** ends the pairing on both computers.
 
-If you use the [browser extension](install-browser-extension.md), download it again after either one, so that it knows which computers' pages to work with.
+If you use the [browser extension](install-browser-extension.md), download the extension again after you pair two computers or end a pairing. A downloaded copy works only on the pages of the computers that were paired at the download.
 
 Two switches let sessions on one computer send messages to sessions on the other, or start work there. Leave them off unless you want that.
 

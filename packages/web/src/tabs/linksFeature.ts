@@ -394,8 +394,8 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     if (message?.type === 'volant-iframe-resume') resumeIframe();
     if (message?.type === 'volant-iframe-focus') owners.seen.hostFocus(message.focused);
     if (message?.type === 'volant-iframe-location') {
-      if (message.back === undefined) tabs.located(message.url, message.at, message.refused);
-      else tabs.located(message.url, message.at, message.refused, message.error ?? null, { back: message.back, forward: message.forward, loading: message.loading });
+      if (message.back === undefined) iframe.located(message.url, message.at, message.refused);
+      else iframe.located(message.url, message.at, message.refused, message.error ?? null, { back: message.back, forward: message.forward, loading: message.loading });
     }
     if (message?.type === 'volant-iframe-select') {
       tabs.wait(message.workItemId, message.url);
