@@ -101,7 +101,13 @@ export class IframeBrowser {
   #enabled = false;
   #generation = 0;
   #requestedSites = '';
-  #sites(): string { return JSON.stringify([...new Set(this.tabs.map((link) => new URL(link.url).host))].sort()); }
+  /** The addresses typed in the followed row's address bars: the extension embeds their sites too, for as long as the row is followed. */
+  readonly #typed = new Set<string>();
+  /** The typed address to load in link tab `url` once the extension embeds its site. */
+  #visit: { readonly url: string; readonly to: string } | null = null;
+  /** Every address whose site the extension embeds. */
+  #urls(): string[] { return [...new Set([...this.tabs.map((link) => link.url), ...this.#typed])]; }
+  #sites(): string { return JSON.stringify([...new Set(this.#urls().map((url) => new URL(url).host))].sort()); }
   #sync(): void {
     const sites = this.#sites();
     if (this.#hosted && this.#enabled && sites !== this.#requestedSites) { this.#requestedSites = sites; this.deps.tabs.newSites(); void this.renew(); }
@@ -123,7 +129,7 @@ export class IframeBrowser {
   get tabs(): readonly FrameLink[] { return this.deps.tabs.tabs(); }
   get selected(): string { return this.deps.tabs.selected(); }
   follow(row: PageRow | null, review = false): void {
-    if (this.deps.tabs.follow(row, review)) this.#discardFrame();
+    if (this.deps.tabs.follow(row, review)) { this.#forgetTyped(); this.#discardFrame(); }
     this.#sync();
   }
   /**
@@ -162,7 +168,7 @@ export class IframeBrowser {
     this.deps.tabs.asks(true);
     const generation = this.#generation;
     const sites = this.#sites();
-    const urls = this.tabs.map((link) => link.url);
+    const urls = this.#urls();
     let reply: { ok?: unknown; error?: unknown } | null = null;
     try {
       reply = (await this.deps.send(this.#hosted ? { type: 'iframe-enable', urls } : { type: 'iframe-check' })) as { ok?: unknown; error?: unknown } | null;
@@ -178,10 +184,22 @@ export class IframeBrowser {
     this.#requestedSites = sites;
     const ok = reply?.ok === true;
     this.deps.tabs.answered(ok, ok ? '' : String(reply?.error ?? 'Install the Volant Code browser extension in this browser, then select Retry.'));
+    this.#settleVisit(ok);
+  }
+  /** Loads the typed address waiting for the extension's answer, unless its tab closed meanwhile; a refusal, which the pane shows, drops it. */
+  #settleVisit(ok: boolean): void {
+    const visit = this.#visit;
+    this.#visit = null;
+    if (visit !== null && ok && this.tabs.some((link) => link.url === visit.url)) this.go(visit.url, visit.to);
+  }
+  #forgetTyped(): void {
+    this.#typed.clear();
+    this.#visit = null;
   }
   /** Lets go of the tabs, kept for when their work item is followed again, as after the host's reconnect, which discards the frame. */
   #discard(): void {
     this.deps.tabs.leave();
+    this.#forgetTyped();
     this.#discardFrame();
   }
   #discardFrame(): void {
@@ -197,6 +215,18 @@ export class IframeBrowser {
     this.deps.tabs.open(url, item, name);
     this.#sync();
     return true;
+  }
+  /**
+   * Loads `to`, an address the operator typed, in link tab `url`'s frame, once the extension embeds its site: the operator opened that site, as
+   * with a link's; one it redirects to keeps its own framing limits. The website stays shown meanwhile.
+   */
+  visit(url: string, to: string): void {
+    if (!this.#hosted) return;
+    this.#typed.add(to);
+    this.#visit = { url, to };
+    // `follow` then does not take the frame down for the new site; an ask already under way asks again for it, or answers for it.
+    this.#requestedSites = this.#sites();
+    void this.renew();
   }
   /** Loads `to` in link tab `url`'s frame in place of its page, as the address bar's Reload and Back to the link do. */
   go(url: string, to: string): void {

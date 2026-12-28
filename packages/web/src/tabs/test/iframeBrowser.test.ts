@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { IframeBrowser, canInstallExtension, colorAlpha, frameCover } from '../iframeBrowser.js';
-import { frameLink, frameUrl, frameLinks } from '../linkTab.js';
+import { frameLink, frameUrl, frameLinks, typedAddress } from '../linkTab.js';
 import { linksSlice } from '../linksSlice.js';
 import { Store } from '../../shell/store.js';
 import { FRAME_HOLES_MAX, FRAME_URL_MAX } from '@volant/shared/routes/embedding';
@@ -239,6 +239,15 @@ describe("the Browser pane's Retry", () => {
 });
 
 describe('the address bar', () => {
+  it('reads a typed address: HTTPS without a scheme, HTTP for this computer, and no search or other scheme', () => {
+    expect(typedAddress(' docs.contoso.example/launch#a ')).toBe('https://docs.contoso.example/launch#a');
+    expect(typedAddress('http://docs.contoso.example')).toBe('http://docs.contoso.example/');
+    expect(typedAddress('localhost:5173/preview')).toBe('http://localhost:5173/preview');
+    expect(typedAddress('127.0.0.1')).toBe('http://127.0.0.1/');
+    expect(typedAddress('localhost.contoso.example')).toBe('https://localhost.contoso.example/');
+    expect(typedAddress('buildbox:8080')).toBe('https://buildbox:8080/');
+    for (const text of ['', 'rocket', 'fix the login', 'javascript:alert(1)', 'file:///etc/hosts', 'mailto:kim@acme.example', 'https://']) expect(typedAddress(text)).toBeNull();
+  });
   const link = 'https://git.acme.example/acme/rocket/issues/18';
   const acme = (id = 18): PageRow => ({ workItemId: id, ticket: `gh ${id}`, sourceKind: 'github', url: `https://git.acme.example/acme/rocket/issues/${id}`, links: [{ label: 'Docs', url: 'https://docs.contoso.example/launch' }] }) as PageRow;
   const bar = (host: HTMLElement) => {
@@ -249,7 +258,7 @@ describe('the address bar', () => {
       address: head?.querySelector<HTMLElement>('.address') ?? null,
       tools: [...(head?.querySelectorAll<HTMLElement>('.file-tools > button') ?? [])].map((one) => one.getAttribute('aria-label')),
       button,
-      labeled: [...(head?.querySelectorAll<HTMLButtonElement>(':scope > button') ?? [])].map((one) => one.textContent),
+      labeled: [...(head?.querySelectorAll<HTMLButtonElement>(':scope > button:not(.address)') ?? [])].map((one) => one.textContent),
     };
   };
   async function hosted() {
@@ -311,23 +320,107 @@ describe('the address bar', () => {
       expect(writeText.mock.calls).toEqual([[moved]]);
     } finally { r.done(); }
   });
-  it('marks a page another host refused to show, with a labeled Open in browser for that page and Back to the link, and no Reload', async () => {
+  it('marks a page that did not load, with a labeled Open in browser for that page, Back to the link and Reload', async () => {
     const r = await hosted();
     try {
-      const refused = 'https://login.contoso.example/oauth2/v2.0/authorize?client_id=4f1c2a90';
-      r.tabs.located(link, refused, true); r.draw(acme(), false);
+      const failed = 'https://login.contoso.example/oauth2/v2.0/authorize?client_id=4f1c2a90';
+      r.tabs.located(link, failed, true); r.draw(acme(), false);
       const shown = bar(r.host);
-      expect(shown.head?.querySelector('.address-warning')?.getAttribute('aria-label')).toBe('Refused to show here');
-      expect(shown.head?.querySelector('.address-note')?.textContent).toBe('Refused here');
+      expect(shown.head?.querySelector('.address-warning')?.getAttribute('aria-label')).toBe('Did not load');
+      expect(shown.head?.querySelector('.address-note')?.textContent).toBe('Did not load');
       expect(shown.address?.querySelector('.address-host')?.textContent).toBe('login.contoso.example');
       expect(shown.labeled).toEqual(['Open in browser']);
-      expect(shown.tools).toEqual(['Back to the link', 'Copy link']);
-      shown.head!.querySelector<HTMLButtonElement>(':scope > button')!.click();
-      expect(r.external.mock.calls).toEqual([[refused]]);
+      expect(shown.tools).toEqual(['Back to the link', 'Reload', 'Copy link']);
+      shown.head!.querySelector<HTMLButtonElement>('.address-open')!.click();
+      expect(r.external.mock.calls).toEqual([[failed]]);
+      shown.button('Reload')!.click();
+      expect(r.sent()).toEqual([{ type: 'volant-iframe-go', url: link, to: failed }]);
       // Once it loads again the mark goes.
       r.tabs.located(link, link, false); r.draw(acme(), false);
       expect(bar(r.host).head?.querySelector('.address-warning')).toBeNull();
       expect(bar(r.host).labeled).toEqual([]);
+    } finally { r.done(); }
+  });
+  /** Presses the address and gives its field. */
+  const edit = async (host: HTMLElement): Promise<HTMLInputElement> => {
+    bar(host).address!.click();
+    await vi.waitFor(() => expect(host.querySelector('input.address')).not.toBeNull());
+    return host.querySelector<HTMLInputElement>('input.address')!;
+  };
+  const type = async (field: HTMLInputElement, text: string): Promise<void> => {
+    field.value = text; field.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((done) => setTimeout(done));
+  };
+  const press = (field: HTMLElement, key: string) => field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  const enabled = (r: { send: { mock: { calls: [Record<string, unknown>][] } } }) => r.send.mock.calls.map(([message]) => message).filter((message) => message['type'] === 'iframe-enable');
+  it('shows the scheme of an HTTP page, and a press selects the whole address, which Escape or leaving it unchanged restores', async () => {
+    const r = await hosted();
+    try {
+      const local = 'http://localhost:5173/preview?theme=dark#top';
+      r.tabs.located(link, local, false); r.draw(acme(), false);
+      expect(bar(r.host).address?.textContent).toBe(local);
+      let field = await edit(r.host);
+      expect([field.value, field.selectionStart, field.selectionEnd]).toEqual([local, 0, local.length]);
+      field.dispatchEvent(new FocusEvent('blur'));
+      await vi.waitFor(() => expect(r.host.querySelector('input.address')).toBeNull());
+      r.tabs.located(link, link, false); r.draw(acme(), false);
+      field = await edit(r.host);
+      expect(field.value).toBe(link);
+      // Changed text stays when the focus leaves for another window.
+      await type(field, 'docs.contoso.example/ne'); field.dispatchEvent(new FocusEvent('blur'));
+      await new Promise((done) => setTimeout(done));
+      expect(r.host.querySelector<HTMLInputElement>('input.address')?.value).toBe('docs.contoso.example/ne');
+      press(field, 'Escape');
+      await vi.waitFor(() => expect(bar(r.host).address?.textContent).toBe('git.acme.example/acme/rocket/issues/18'));
+      expect(r.sent()).toEqual([]);
+    } finally { r.done(); }
+  });
+  it('loads a typed address once the extension embeds its site, which each renewal keeps until another work item shows', async () => {
+    const r = await hosted();
+    try {
+      const field = await edit(r.host);
+      await type(field, 'fix the login'); press(field, 'Enter');
+      await vi.waitFor(() => expect(r.host.querySelector('.address-error')?.textContent).toBe('Not a web address'));
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+      await type(field, `${location.origin}/page/`); press(field, 'Enter');
+      await vi.waitFor(() => expect(r.host.querySelector('.address-error')?.textContent).toBe('This address cannot open in a tab'));
+      expect(r.sent()).toEqual([]);
+      await type(field, 'wiki.contoso.example/launch'); press(field, 'Enter');
+      const wiki = 'https://wiki.contoso.example/launch';
+      // The website stays shown while the extension takes the new site's rule.
+      r.draw(acme(), false);
+      expect(r.browser.ready).toBe(true);
+      await vi.waitFor(() => expect(r.sent()).toEqual([{ type: 'volant-iframe-go', url: link, to: wiki }]));
+      expect(enabled(r).at(-1)?.['urls']).toContain(wiki);
+      await r.browser.renew();
+      expect(enabled(r).at(-1)?.['urls']).toContain(wiki);
+      expect(r.sent()).toHaveLength(1);
+      r.browser.follow(acme(27)); await r.browser.renew();
+      expect(enabled(r).at(-1)?.['urls']).not.toContain(wiki);
+    } finally { r.done(); }
+  });
+  it('ends each typed address: the latest of two for a site loads, one the extension refused never does, nor one whose work item left', async () => {
+    const r = await hosted();
+    try {
+      let answer = (_: unknown): void => undefined;
+      const hold = () => r.send.mockImplementationOnce(() => new Promise((done) => { answer = done; }));
+      hold();
+      r.browser.visit(link, 'https://wiki.contoso.example/a'); r.browser.visit(link, 'https://wiki.contoso.example/b');
+      answer({ ok: true });
+      await vi.waitFor(() => expect(r.sent().map((message) => message['to'])).toEqual(['https://wiki.contoso.example/b']));
+      // Another site typed while the extension is asked is asked for next.
+      hold();
+      r.browser.visit(link, 'https://wiki.contoso.example/c'); r.browser.visit(link, 'https://blog.contoso.example/');
+      answer({ ok: true });
+      await vi.waitFor(() => expect(r.sent().at(-1)?.['to']).toBe('https://blog.contoso.example/'));
+      expect(r.sent()).toHaveLength(2);
+      hold(); r.browser.visit(link, 'https://wiki.contoso.example/d'); answer({ error: 'No.' });
+      await vi.waitFor(() => expect(r.browser.ready).toBe(false));
+      await r.browser.renew();
+      expect(r.browser.ready).toBe(true);
+      hold(); r.browser.visit(link, 'https://wiki.contoso.example/e'); r.browser.follow(acme(27)); r.browser.follow(acme()); answer({ ok: true });
+      await vi.waitFor(() => expect(r.tabs.asking()).toBe(false));
+      expect(r.sent()).toHaveLength(2);
     } finally { r.done(); }
   });
   it('forgets where a frame was once its tab closes or another work item shows, and takes no location for a link with no open tab', async () => {

@@ -5,10 +5,13 @@
 }
 .scroll:has(> .pane-box > .iframe-browser.hosted) { padding: 0; overflow: hidden; }
 /* The address bar over a link tab's website (browserPane.tsx), in the head bar files and artifacts have: the host in the text color, the
-   rest of the address muted and cut at its end, selected whole by a click. */
+   rest of the address muted and cut at its end; a press makes it a field. */
 .address-bar { container-type: inline-size;
   & > .codicon { flex: none; font-size: var(--vc-icon); }
-  & .address { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vc-muted); user-select: all; cursor: text; }
+  & .address { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: none; font: inherit; text-align: start; color: var(--vc-muted); cursor: text; }
+  & input.address { align-self: stretch; color: var(--vc-foreground); outline: none; }
+  &:has(> input.address:focus) { box-shadow: inset 0 0 0 1px var(--vc-focus); }
+  & .address-error { flex: none; color: var(--vc-error); white-space: nowrap; }
   & .address-host { color: var(--vc-foreground); }
   & .address-warning { color: var(--vc-warning); }
   & .address-note { flex: none; color: var(--vc-muted); white-space: nowrap; }

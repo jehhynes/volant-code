@@ -11,6 +11,29 @@ export function frameUrl(url: string): boolean {
 }
 
 /**
+ * The web address typed in the address bar: with no scheme HTTPS, or HTTP for this computer, whose development servers seldom have a certificate;
+ * null for text that is no web address.
+ */
+export function typedAddress(text: string): string | null {
+  const typed = text.trim();
+  // A host and port, as in `localhost:3000`, is no scheme.
+  const scheme = /^[a-z][a-z\d+.-]*:(?!\d)/i.test(typed);
+  const local = /^(localhost|127(\.\d+){3}|\[::1\])(?=[:/?#]|$)/i.test(typed);
+
+  if (typed === '' || /\s/.test(typed)) return null;
+
+  try {
+    const url = new URL(scheme ? typed : `${local ? 'http' : 'https'}://${typed}`);
+    // One word is a search rather than a host.
+    const host = scheme || local || url.port !== '' || url.hostname.includes('.');
+
+    return host && (url.protocol === 'http:' || url.protocol === 'https:') ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A link tab: its URL; its label, which names the item rather than its kind; its full name, for its tooltip; and what its icon shows (`LinkIcon`
  * in header.tsx): its link kind's glyph in its color, the ticket's source's mark (`source`), else (null) the globe for any other web page.
  */
