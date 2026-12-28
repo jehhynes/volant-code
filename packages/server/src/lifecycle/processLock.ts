@@ -43,6 +43,12 @@ export interface Lock {
   release(): Promise<void>;
 }
 
+/**
+ * How long to try for a flock beside a socket file: `answers` (@volant/core) holds it shared for a moment to see whether a process has it, which
+ * the supervisor does throughout the start of the server that follows a crash.
+ */
+export const PROBE_WAIT_MS = 250;
+
 type Held = Server | number;
 
 function listen(address: string): Promise<Server | null> {

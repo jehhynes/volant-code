@@ -4,7 +4,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { answers } from '@volant/core/folders/answers';
 import { lockAddress } from '@volant/core/folders/hookFolders';
 import { volantFolderOf } from '@volant/core/folders/paths';
-import { takeLock } from './processLock.js';
+import { PROBE_WAIT_MS, takeLock } from './processLock.js';
 
 function listenOn(address: string): Promise<Server | null> {
   return new Promise((done, fail) => {
@@ -50,7 +50,7 @@ export async function holdServerLock(home: string, platform: NodeJS.Platform = p
 export async function guardedListen(folder: string, name: string, address: string, platform: NodeJS.Platform = process.platform): Promise<Server | null> {
   mkdirSync(folder, { recursive: true });
 
-  const guard = await takeLock(folder, name, 0, platform);
+  const guard = await takeLock(folder, name, PROBE_WAIT_MS, platform);
 
   if (guard === null) {
     return null;

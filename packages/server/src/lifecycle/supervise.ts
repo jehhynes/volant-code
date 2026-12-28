@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
 import { lockAddress } from '@volant/core/folders/hookFolders';
 import { volantFolderOf } from '@volant/core/folders/paths';
-import { lockAddress as folderLockAddress, namedLock, takeLock } from './processLock.js';
+import { lockAddress as folderLockAddress, namedLock, PROBE_WAIT_MS, takeLock } from './processLock.js';
 
 /** How often the supervisor checks the server lock. */
 export const SUPERVISE_CHECK_MS = 2_000;
@@ -128,7 +128,7 @@ export async function holdSupervisorLock(home: string, onStop: () => void, platf
   mkdirSync(folder, { recursive: true });
 
   const named = namedLock(platform);
-  const guard = named ? null : await takeLock(folder, 'supervisor', 0, platform);
+  const guard = named ? null : await takeLock(folder, 'supervisor', PROBE_WAIT_MS, platform);
 
   if (guard === null && !named) {
     return null;
