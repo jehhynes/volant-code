@@ -1,4 +1,4 @@
-import { english } from '@volant/shared/language/texts';
+import { t } from '@volant/shared/language/serverTexts';
 import { openReview } from '@volant/domain/list/group';
 import type { LinkReport } from '../link/linkSender.js';
 import type { HarnessDeclarations, HarnessSessionView } from '@volant/domain/contract/harness';
@@ -273,13 +273,13 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
     !namedManager(ticket) || item.status !== 'unstarted'
       ? null
       : ticket.snoozed
-        ? 'It is snoozed'
+        ? t('list.start.snoozed.note')
         : !ticket.assigned
-          ? 'It is not assigned to you'
+          ? t('list.start.notAssigned.note')
           : sessionCount > 0
-            ? 'It already had a session'
+            ? t('list.start.hadSession.note')
             : ticket.keyed !== true || !lookups.has(ticket.source) || settings.sources[ticket.source] === undefined
-              ? english.t('list.start.sourceCannot.note')
+              ? t('list.start.sourceCannot.note')
               : null;
   const workedIn = (ticket: Ticket): string | null => {
     const worked = own === undefined || !manages(ticket) ? null : store.link.ticketWork(ticket.id);

@@ -1,4 +1,4 @@
-import { CHOOSE_START_MODE } from '../../work-item-actions/builtInActions.js';
+import { t } from '@volant/shared/language/serverTexts';
 import { describe, expect, it } from 'vitest';
 import { PERMISSION_PROMPT, START_PROMPT, heldRecord } from '@volant/claude';
 import { PERMISSION_PROMPT as CODEX_APPROVAL, threadRecord } from '@volant/codex';
@@ -169,7 +169,7 @@ describe('the built-in work item actions', () => {
     expect(offered(item(7, { status: 'unstarted' }), 'change-start')).toBeUndefined();
     expect(sends(rowOf(queued), 'change-start', { choice: 'dev:other', text: 'Be brief.', model: { harness: 'codex', permission: { harness: 'codex', mode: 'auto' } }, mode: 'terminal' })).toEqual({ type: 'change-start', workItemId: 7, playbook: 'dev:other', guidance: 'Be brief.', choice: { harness: 'codex', permission: { harness: 'codex', mode: 'auto' } }, mode: 'terminal' });
     // The draft's picker always names a permission mode; a choice without one is refused, so the start never takes the playbook's.
-    expect(sends(rowOf(queued), 'change-start', { choice: 'dev:other', text: '', model: { harness: 'codex' }, mode: null })).toBe(CHOOSE_START_MODE);
+    expect(sends(rowOf(queued), 'change-start', { choice: 'dev:other', text: '', model: { harness: 'codex' }, mode: null })).toBe(t('row.chooseStartMode.error'));
     expect(sends(rowOf(queued), 'change-start', { choice: 'dev:develop', text: '', model: {}, mode: null })).toEqual({ type: 'change-start', workItemId: 7, playbook: 'dev:develop', guidance: '', choice: {}, mode: null });
     // A request that leaves a choice out is from a page with no draft.
     expect(sends(rowOf(queued), 'change-start', { choice: 'dev:develop' })).toBe('Change start… runs from the composer. Reload the page to use it.');

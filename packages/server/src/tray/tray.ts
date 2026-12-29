@@ -1,3 +1,4 @@
+import { setServerLanguage, t } from '@volant/shared/language/serverTexts';
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -13,6 +14,7 @@ import { postToServer } from '../lifecycle/client.js';
 import { findServer, readServerRecord, recordedServerPid } from '../lifecycle/discover.js';
 import { lockAddress, namedLock } from '../lifecycle/processLock.js';
 import { guardedListen } from '../lifecycle/serverLock.js';
+import { readSettingsFile } from '../settings/config.js';
 import { loadConfigFolder } from '../settings/configFolder.js';
 import type { HostCommand } from './hosts.js';
 import { bundleBuilds, readHolder, readServer } from './services.js';
@@ -340,10 +342,8 @@ export class Tray {
       }
       case 'end-holder':
         if (this.#holder.kind === 'not-answering') {
-          const pid = this.#holder.pid === null ? '' : ` (pid ${this.#holder.pid})`;
-
           // The ID names the process, so confirming ends no terminal host that has replaced it.
-          deps.host.send({ confirm: { id: `end-holder ${this.#holder.pid}`, title: 'Volant Code', text: `End the terminal host? It is not answering${pid}. The sessions it holds end, and the server starts a new terminal host with the next session.`, ok: 'End terminal host' } });
+          deps.host.send({ confirm: { id: `end-holder ${this.#holder.pid}`, title: t('common.product.label'), text: this.#holder.pid === null ? t('tray.holder.end.question') : t('tray.holder.endPid.question', { pid: String(this.#holder.pid) }), ok: t('tray.holder.endConfirm.label') } });
         }
 
         return;
@@ -407,6 +407,15 @@ export async function runTray(ports: TrayPorts): Promise<TrayEnd | null> {
   }
 
   const folder = volantFolderOf(home);
+  /** The config folder, found without the server, which may not run. */
+  const configFolder = (): string => {
+    const loaded = loadConfigFolder({ home }, null, { persist: false, running: readServerRecord(home)?.configDir ?? null });
+
+    return 'error' in loaded ? folder : loaded.dir;
+  };
+
+  setServerLanguage(String((readSettingsFile(configFolder()).value as { web?: { language?: unknown } } | null)?.web?.language ?? 'system'));
+
   const bundle = serverBundlePath(home);
   const builds = bundleBuilds();
   const own = builds(bundle);
@@ -452,11 +461,7 @@ export async function runTray(ports: TrayPorts): Promise<TrayEnd | null> {
         }
       },
       open: ports.open,
-      settingsFile: () => {
-        const loaded = loadConfigFolder({ home }, null, { persist: false, running: readServerRecord(home)?.configDir ?? null });
-
-        return join('error' in loaded ? folder : loaded.dir, 'settings.json');
-      },
+      settingsFile: () => join(configFolder(), 'settings.json'),
       serverLog: serverLogPath(home),
       holderLog: join(folder, LOG_FILE),
       folder,

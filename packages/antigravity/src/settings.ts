@@ -1,4 +1,4 @@
-import { english } from '@volant/shared/language/texts';
+import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import { hostPlatform } from '@volant/domain/git/pathCase';
 import { ENABLED_KEY, MODEL_COMPANIONS, modelFields, PERMISSION_MODES, programFields } from '@volant/domain/harnesses/harness';
@@ -33,16 +33,16 @@ export function agySettings(platform: string | undefined = hostPlatform()): Harn
 
   return {
     fields: [
-      { key: 'model', label: english.t('settings.antigravity.model.label'), type: 'model', default: '', companions: MODEL_COMPANIONS },
+      { key: 'model', label: t('settings.antigravity.model.label'), type: 'model', default: '', companions: MODEL_COMPANIONS },
       ...modelFields(),
-      { key: 'mode', label: english.t('settings.antigravity.mode.label'), type: 'select', default: 'structured', options: SESSION_MODES, help: english.t('settings.harness.mode.help', { harness: 'Antigravity' }) },
+      { key: 'mode', label: t('settings.antigravity.mode.label'), type: 'select', default: 'structured', options: SESSION_MODES, help: t('settings.harness.mode.help', { harness: 'Antigravity' }) },
       {
         key: 'permissionMode',
-        label: english.t('settings.antigravity.permissionMode.label'),
+        label: t('settings.antigravity.permissionMode.label'),
         type: 'select',
         default: AGY_MODE,
         options: PERMISSION_MODES,
-        help: english.t('settings.antigravity.permissionMode.help'),
+        help: t('settings.antigravity.permissionMode.help'),
       },
       ...program,
     ],

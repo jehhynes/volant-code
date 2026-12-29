@@ -1,4 +1,4 @@
-import { english } from '@volant/shared/language/texts';
+import { t } from '@volant/shared/language/serverTexts';
 import { shownTitle } from '@volant/domain/model';
 import { DEFAULT_TILE_COLOR } from '@volant/shared/list/workLook';
 import { workIconShapes } from './workIcons.js';
@@ -141,7 +141,7 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
 
   return {
     ...noticesOf(snapshot, now),
-    groups: keys.map((key) => ({ key, title: english.t(GROUP_KEYS[key]), glyph: GROUP_GLYPHS[key], empty: ((empty) => (empty === undefined ? null : english.t(empty)))(GROUP_EMPTY[key]), rows: groups[key].map(row(key)) })),
+    groups: keys.map((key) => ({ key, title: t(GROUP_KEYS[key]), glyph: GROUP_GLYPHS[key], empty: ((empty) => (empty === undefined ? null : t(empty)))(GROUP_EMPTY[key]), rows: groups[key].map(row(key)) })),
     sources: sourceGroups(snapshot.sourceStates),
     repos: snapshot.repos,
     autoStart: snapshot.autoStart,
@@ -400,7 +400,7 @@ export function itemMark(item: WorkItemView): PageRow['mark'] {
       kind,
       glyph: MARK_GLYPHS.failed,
       ...(kind === 'failed' ? {} : { icon: 'error', tone: 'error' as const }),
-      title: issue?.text ?? english.t(MARK_KEYS.failed),
+      title: issue?.text ?? t(MARK_KEYS.failed),
     };
   }
 
@@ -408,17 +408,17 @@ export function itemMark(item: WorkItemView): PageRow['mark'] {
     // A turn that ended without a done or review report, or a session work item whose session ended while its question card waited, blocks with neither
     // error nor warning, a routine stop.
     if (issue === null || issue.tone === 'muted') {
-      return { kind, glyph: MARK_GLYPHS.blocked, title: issue?.text ?? english.t(MARK_KEYS.blocked), tone: 'muted' };
+      return { kind, glyph: MARK_GLYPHS.blocked, title: issue?.text ?? t(MARK_KEYS.blocked), tone: 'muted' };
     }
 
     return { kind, glyph: WARNING_GLYPH, icon: 'warning', title: issue.text, tone: 'attention' };
   }
 
   if (issue?.tone === 'attention') {
-    return { kind, glyph: WARNING_GLYPH, icon: 'warning', title: `${english.t(MARK_KEYS[kind])}\n${issue.text}`, tone: 'attention' };
+    return { kind, glyph: WARNING_GLYPH, icon: 'warning', title: `${t(MARK_KEYS[kind])}\n${issue.text}`, tone: 'attention' };
   }
 
-  return { kind, glyph: MARK_GLYPHS[kind], title: issue === null ? english.t(MARK_KEYS[kind]) : `${english.t(MARK_KEYS[kind])}\n${issue.text}` };
+  return { kind, glyph: MARK_GLYPHS[kind], title: issue === null ? t(MARK_KEYS[kind]) : `${t(MARK_KEYS[kind])}\n${issue.text}` };
 }
 
 /** A work item's line 1 time and line 3; a row in Ready for review, `review`, is dimmed on the agent's turn. */
@@ -453,7 +453,7 @@ function itemLines(item: WorkItemView, now: number, review: boolean, keys: RepoK
 
 /** Line 3 with nothing but the mark names the mark in words, so the icon is never alone. */
 function orMarkTitle(kind: Mark | null, details: RowText[]): RowText[] {
-  return kind !== null && details.length === 0 ? [{ text: english.t(MARK_KEYS[kind]), title: null, tone: null }] : details;
+  return kind !== null && details.length === 0 ? [{ text: t(MARK_KEYS[kind]), title: null, tone: null }] : details;
 }
 
 function poolLines(entry: PoolView, now: number): RowLines {
@@ -461,13 +461,13 @@ function poolLines(entry: PoolView, now: number): RowLines {
   const triaging = triage !== null && triage.endedAt === null;
   const error = !triaging && triage?.error != null ? triage.error : null;
   const mark: PageRow['mark'] = triaging
-    ? { kind: 'triaging', glyph: MARK_GLYPHS.triaging, title: english.t(MARK_KEYS.triaging) }
+    ? { kind: 'triaging', glyph: MARK_GLYPHS.triaging, title: t(MARK_KEYS.triaging) }
     : error === null
       ? null
       : { kind: 'failed', glyph: MARK_GLYPHS.failed, title: error };
 
   return {
-    time: queuedTime(ticket.arrivedAt === null ? null : { since: ticket.arrivedAt, label: 'In the pool since' }, null, now),
+    time: queuedTime(ticket.arrivedAt === null ? null : { since: ticket.arrivedAt, label: t('row.time.inPoolSince.label') }, null, now),
     mark,
     details: orMarkTitle(mark?.kind ?? null, [
       ...blockerTexts(ticket, null).map(({ text, title }) => ({ text, title, tone: 'warning' as const })),
@@ -510,7 +510,7 @@ function clipped(text: string, max: number, tone: RowText['tone'] = null): RowTe
 
 /** A snoozed row's wake time, unless the snooze is indefinite. */
 function wake(ticket: { snoozed: boolean; snoozedUntil: number | null }): RowText[] {
-  return ticket.snoozed && ticket.snoozedUntil !== null ? [{ text: `Snoozed until ${wakeText(ticket.snoozedUntil)}`, title: null, tone: null }] : [];
+  return ticket.snoozed && ticket.snoozedUntil !== null ? [{ text: t('row.snoozedUntil.status', { time: wakeText(ticket.snoozedUntil) }), title: null, tone: null }] : [];
 }
 
 /** Line 2's comment icon: each comment under its time, oldest first. */
@@ -525,15 +525,15 @@ function commentOf(item: WorkItemView): PageRow['comment'] {
 function progress(item: WorkItemView, now: number): RowText[] {
   const state = item.state;
   const stale = staleSince(item, now);
-  const staleTitle = stale === null ? null : `No state for ${age(stale, now)}`;
+  const staleTitle = stale === null ? null : t('row.noStateFor.tip', { time: age(stale, now) });
 
   if (state === null) {
-    return stale === null ? [] : [{ text: `No state · ${age(stale, now)}`, title: staleTitle, tone: 'warning' }];
+    return stale === null ? [] : [{ text: t('row.noState.status', { time: age(stale, now) }), title: staleTitle, tone: 'warning' }];
   }
 
   const old = stateStale(state, item.sessions.at(-1)?.id ?? null);
   const { text, full } = clip(state.headline, CAPS.state);
-  const title = staleTitle ?? (old === 'session' ? `Last state: ${state.headline}` : full);
+  const title = staleTitle ?? (old === 'session' ? t('row.lastState.tip', { state: state.headline }) : full);
 
   return [{ text: `${text} · ${age(state.at, now)}`, title, tone: stale !== null ? 'warning' : old === null ? null : 'dim' }];
 }

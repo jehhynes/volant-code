@@ -1,5 +1,6 @@
 // The work item actions: one descriptor per action, which offers it on a row, parses what the page sends with it
 // and runs it. The composition root registers them in menu order.
+import { t } from '@volant/shared/language/serverTexts';
 import { registry } from '@volant/shared/registry';
 import type { RowControl, FormField as PageField, PageAction, PageForm } from '@volant/shared/routes/workItemActionRoutes';
 import type { Registry } from '@volant/shared/registry';
@@ -87,7 +88,6 @@ export function offersOn(actions: WorkActions, row: ActionRow): (ActionOffer & {
 }
 
 /** Why the server runs no action the row does not offer now. */
-const NOT_OFFERED = 'This work item can no longer do that.';
 
 /**
  * Runs the action `id` on `row` as it is now with what the page sent: 409 `not-offered` when the row does not offer it now, why not when the
@@ -98,7 +98,7 @@ export function runAction(actions: WorkActions, row: ActionRow, id: string, sent
   const offer = action?.offer(row) ?? null;
 
   if (action === undefined || offer === null) {
-    return { error: NOT_OFFERED, code: REFUSAL.notOffered };
+    return { error: t('row.notOffered.error'), code: REFUSAL.notOffered };
   }
 
   if (offer.disabled !== undefined) {

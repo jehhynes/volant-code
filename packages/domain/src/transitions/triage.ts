@@ -8,7 +8,7 @@ import type { Anchor, SourceLink } from '../contract/source.js';
 import { triagePrompt } from '../settings/template.js';
 import type { PlaybookChoice } from '../contract/harness.js';
 import { modelName } from '@volant/shared/models';
-import { english } from '@volant/shared/language/texts';
+import { t } from '@volant/shared/language/serverTexts';
 
 /**
  * Triage: its start, and its result, failure and cancellation, each keyed by its attempt, the triage row the start inserted. Each transition takes the records it declares and the event, and returns the changes the caller writes in the event's transaction.
@@ -58,21 +58,21 @@ export function triageLine(fact: TriageFact): HistoryLine {
   switch (fact.type) {
     case 'triaged': {
       const rating = [fact.immediacy, fact.severity].filter((part) => part !== null).join(' · ');
-      const chosen = rating === '' ? english.t('history.triageChose.event', { playbook: fact.playbook }) : english.t('history.triageRated.event', { playbook: fact.playbook, rating });
+      const chosen = rating === '' ? t('history.triageChose.event', { playbook: fact.playbook }) : t('history.triageRated.event', { playbook: fact.playbook, rating });
 
       return {
         category: 'triage',
         icon: 'filter',
-        text: fact.stale ? english.t('history.triageStale.event', { chosen }) : chosen,
-        detail: fact.model ? english.t('history.triageModel.event', { model: modelName(fact.model) }) : null,
+        text: fact.stale ? t('history.triageStale.event', { chosen }) : chosen,
+        detail: fact.model ? t('history.triageModel.event', { model: modelName(fact.model) }) : null,
         // A stale result's headline says why it waits; the row's note is the same text.
         says: fact.stale ? ['playbook', 'error'] : ['playbook'],
       };
     }
     case 'triage-failed':
-      return { category: 'triage', icon: 'error', text: english.t('history.triageFailed.event'), detail: fact.error, tone: 'error', says: ['error'] };
+      return { category: 'triage', icon: 'error', text: t('history.triageFailed.event'), detail: fact.error, tone: 'error', says: ['error'] };
     case 'triage-canceled':
-      return { category: 'triage', icon: 'circle-slash', text: english.t('history.triageCanceled.event'), says: ['error'] };
+      return { category: 'triage', icon: 'circle-slash', text: t('history.triageCanceled.event'), says: ['error'] };
   }
 }
 

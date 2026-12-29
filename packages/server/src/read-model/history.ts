@@ -1,8 +1,9 @@
 // The History view's model, which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
 // bundle can import it through `@volant/server/history`. Every event the server stores has a typed fact, worded by the fact's formatter,
 // and each change it recorded is worded by `changeLines`.
-import { english } from '@volant/shared/language/texts';
+import { t } from '@volant/shared/language/serverTexts';
 import { shownTitle } from '@volant/domain/model';
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { Change, PlainField } from '../db/changes.js';
 import type { HistoryEvent, TicketHistory } from '../db/store.js';
 import type { ConversationState } from '@volant/domain/conversation/conversation';
@@ -11,7 +12,7 @@ import type { HistoryFact } from '@volant/domain/transitions/facts';
 import type { Session, WorkItemStatus } from '@volant/domain/model';
 import type { HarnessSessionView, WaitKind } from '@volant/domain/contract/harness';
 import { factLine } from '@volant/domain/transitions/facts';
-import { SESSION_STATE_WORDS } from '@volant/domain/transitions/sessionHistory';
+import { SESSION_STATE_KEYS } from '@volant/domain/transitions/sessionHistory';
 import { builtInSource } from '@volant/domain/sources/builtInSources';
 import { DONE_KEYS } from '@volant/shared/list/marks';
 import { reportTools } from '@volant/domain/reports/reports';
@@ -27,19 +28,19 @@ const UNCONFIRMED_STORED = 'Waiting to read the ticket again';
 
 /** A session's outcome detail in History's words. */
 export function outcomeText(detail: string): string {
-  return detail.startsWith(UNCONFIRMED_STORED) ? `${english.t('history.checkingAssignment.event')}${detail.slice(UNCONFIRMED_STORED.length)}` : detail;
+  return detail.startsWith(UNCONFIRMED_STORED) ? `${t('history.checkingAssignment.event')}${detail.slice(UNCONFIRMED_STORED.length)}` : detail;
 }
 
 /** The filter chips of History. */
 export type Category = HistoryCategory;
 
-export const CATEGORIES: readonly { key: Category; label: string; icon: string }[] = [
-  { key: 'state', label: english.t('history.states.label'), icon: 'pulse' },
-  { key: 'you', label: english.t('history.you.label'), icon: 'account' },
-  { key: 'session', label: english.t('history.sessions.label'), icon: 'terminal' },
-  { key: 'report', label: english.t('history.reports.label'), icon: 'comment' },
-  { key: 'triage', label: english.t('history.triage.label'), icon: 'filter' },
-  { key: 'ticket', label: english.t('history.ticket.label'), icon: 'issues' },
+export const historyCategories = (): { key: Category; label: string; icon: string }[] => [
+  { key: 'state', label: t('history.states.label'), icon: 'pulse' },
+  { key: 'you', label: t('history.you.label'), icon: 'account' },
+  { key: 'session', label: t('history.sessions.label'), icon: 'terminal' },
+  { key: 'report', label: t('history.reports.label'), icon: 'comment' },
+  { key: 'triage', label: t('history.triage.label'), icon: 'filter' },
+  { key: 'ticket', label: t('history.ticket.label'), icon: 'issues' },
 ];
 
 export type Tone = 'error' | 'warning' | 'success' | 'accent' | null;
@@ -103,18 +104,22 @@ export interface HistoryView {
   sections: Section[];
 }
 
-export const STATUS_WORDS: Record<WorkItemStatus, string> = {
-  triaging: english.t('common.workItem.triaging.status'),
-  unstarted: english.t('common.workItem.notStarted.status'),
-  queued: english.t('common.workItem.queued.status'),
-  setup: english.t('common.workItem.preparingWorktree.status'),
-  running: english.t('common.workItem.running.status'),
-  'in-review': english.t('common.workItem.inReview.status'),
-  finished: english.t('common.workItem.finishedTurn.status'),
-  blocked: english.t('common.workItem.blocked.status'),
-  failed: english.t('common.workItem.failed.status'),
-  done: english.t('common.workItem.done.status'),
+/** The key of each status's name. */
+const STATUS_KEYS: Record<WorkItemStatus, PlainKey> = {
+  triaging: 'common.workItem.triaging.status',
+  unstarted: 'common.workItem.notStarted.status',
+  queued: 'common.workItem.queued.status',
+  setup: 'common.workItem.preparingWorktree.status',
+  running: 'common.workItem.running.status',
+  'in-review': 'common.workItem.inReview.status',
+  finished: 'common.workItem.finishedTurn.status',
+  blocked: 'common.workItem.blocked.status',
+  failed: 'common.workItem.failed.status',
+  done: 'common.workItem.done.status',
 };
+
+/** A status in words; one no build has, as it is. */
+export const statusWords = (status: WorkItemStatus): string => (status in STATUS_KEYS ? t(STATUS_KEYS[status]) : status);
 
 /** The statuses an earlier server logged, by the status that replaced them. */
 const EARLIER_STATUSES: Readonly<Record<string, WorkItemStatus>> = { 'awaiting-approval': 'in-review' };
@@ -342,7 +347,7 @@ class Builder {
     const parentId = sessionId === null ? null : (this.sessions.get(sessionId)?.parentId ?? null);
     const parent = parentId === null ? null : this.shortId(parentId);
 
-    return id === null ? english.t('history.unnamedSession.label') : parent === null ? english.t('history.session.label', { session: id }) : english.t('history.childSession.label', { session: id, parent });
+    return id === null ? t('history.unnamedSession.label') : parent === null ? t('history.session.label', { session: id }) : t('history.childSession.label', { session: id, parent });
   }
 
   sessionLink(sessionId: string | null): EntryLink[] {
@@ -359,8 +364,8 @@ class Builder {
     const mode = this.sessionMode(sessionId);
 
     return shown.console?.session !== undefined
-      ? [{ label: english.t('history.showSession.label'), icon: 'terminal', title: capital(mode === null ? sessionName : english.t('history.sessionInMode.label', { session: sessionName, mode })), open }]
-      : [{ label: english.t('history.openInHarness.label', { harness: name }), icon: 'comment-discussion', title: english.t('history.openInHarness.tip', { session: sessionName, harness: name }), open }];
+      ? [{ label: t('history.showSession.label'), icon: 'terminal', title: capital(mode === null ? sessionName : t('history.sessionInMode.label', { session: sessionName, mode })), open }]
+      : [{ label: t('history.openInHarness.label', { harness: name }), icon: 'comment-discussion', title: t('history.openInHarness.tip', { session: sessionName, harness: name }), open }];
   }
 
   /** A recorded change's lines, in plain words; fields in `skip` are already in the entry's text, and `*` says all but a session's start. */
@@ -370,65 +375,65 @@ class Builder {
 
     switch (change.type) {
       case 'ticket-added':
-        return all ? [] : [change.assigned ? english.t('history.ticketSeenAssigned.event') : change.pool ? english.t('history.ticketSeenInPool.event') : english.t('history.ticketSeen.event'), ...blockerLines([], change.blockers)];
+        return all ? [] : [change.assigned ? t('history.ticketSeenAssigned.event') : change.pool ? t('history.ticketSeenInPool.event') : t('history.ticketSeen.event'), ...blockerLines([], change.blockers)];
       case 'work-item-added':
-        return all ? [] : [change.playbook ? english.t('history.workItemCreatedAs.event', { status: STATUS_WORDS[change.status] ?? change.status, playbook: change.playbook }) : english.t('history.workItemCreated.event', { status: STATUS_WORDS[change.status] ?? change.status })];
+        return all ? [] : [change.playbook ? t('history.workItemCreatedAs.event', { status: statusWords(change.status), playbook: change.playbook }) : t('history.workItemCreated.event', { status: statusWords(change.status) })];
       case 'session-added':
-        return [change.kind === 'setup' ? english.t('history.setupStarting.event', { folder: change.cwd }) : change.kind === 'child' ? english.t('history.childStarting.event', { folder: change.cwd }) : english.t('history.taskStarting.event', { folder: change.cwd })];
+        return [change.kind === 'setup' ? t('history.setupStarting.event', { folder: change.cwd }) : change.kind === 'child' ? t('history.childStarting.event', { folder: change.cwd }) : t('history.taskStarting.event', { folder: change.cwd })];
       case 'triage-added':
-        return all ? [] : [change.workItemId === null ? english.t('history.poolTriageStarted.event') : english.t('history.triageStarted.event')];
+        return all ? [] : [change.workItemId === null ? t('history.poolTriageStarted.event') : t('history.triageStarted.event')];
       case 'worktree-added':
-        return all ? [] : [change.branch ? english.t('history.worktreeLinkedOnBranch.event', { path: change.path, branch: change.branch }) : english.t('history.worktreeLinked.event', { path: change.path })];
+        return all ? [] : [change.branch ? t('history.worktreeLinkedOnBranch.event', { path: change.path, branch: change.branch }) : t('history.worktreeLinked.event', { path: change.path })];
       case 'link-added':
-        return all ? [] : [english.t('history.linkAdded.event', { link: change.label })];
+        return all ? [] : [t('history.linkAdded.event', { link: change.label })];
       case 'triage-discarded':
-        return [english.t('history.poolTriageDiscarded.event')];
+        return [t('history.poolTriageDiscarded.event')];
       case 'claim':
-        return says('claimKey') ? [] : [change.key === null ? english.t('history.claimReleased.event') : english.t('history.claimedByAnother.event')];
+        return says('claimKey') ? [] : [change.key === null ? t('history.claimReleased.event') : t('history.claimedByAnother.event')];
       case 'status':
-        return says('status') ? [] : [change.to === 'done' ? english.t('history.workItemDone.event', { reason: change.doneReason === null || !(change.doneReason in DONE_KEYS) ? english.t('history.doneNoReason.event') : english.t(DONE_KEYS[change.doneReason]).toLowerCase() }) : english.t('history.statusChanged.event', { from: STATUS_WORDS[change.from], to: STATUS_WORDS[change.to] })];
+        return says('status') ? [] : [change.to === 'done' ? t('history.workItemDone.event', { reason: change.doneReason === null || !(change.doneReason in DONE_KEYS) ? t('history.doneNoReason.event') : t(DONE_KEYS[change.doneReason]).toLowerCase() }) : t('history.statusChanged.event', { from: statusWords(change.from), to: statusWords(change.to) })];
       case 'error':
-        return says('error') || change.error === null ? [] : [english.t('history.workItemError.event', { error: oneLine(change.error) })];
+        return says('error') || change.error === null ? [] : [t('history.workItemError.event', { error: oneLine(change.error) })];
       case 'warning':
-        return says('warning') || change.warning === null ? [] : [english.t('history.workItemWarning.event', { warning: oneLine(change.warning) })];
+        return says('warning') || change.warning === null ? [] : [t('history.workItemWarning.event', { warning: oneLine(change.warning) })];
       case 'playbook':
-        return says('playbook') ? [] : [change.from === null ? english.t('history.playbookSet.event', { playbook: str(change.to) }) : english.t('history.playbookChanged.event', { from: change.from, to: str(change.to) })];
+        return says('playbook') ? [] : [change.from === null ? t('history.playbookSet.event', { playbook: str(change.to) }) : t('history.playbookChanged.event', { from: change.from, to: str(change.to) })];
       case 'unassigned':
-        return says('unassignedAt') ? [] : [change.unassigned ? english.t('history.unassignedWhileActive.event') : english.t('history.assignedAgain.event')];
+        return says('unassignedAt') ? [] : [change.unassigned ? t('history.unassignedWhileActive.event') : t('history.assignedAgain.event')];
       case 'task-prompt':
-        return says('taskPrompt') || !change.written ? [] : [english.t('history.promptWritten.event')];
+        return says('taskPrompt') || !change.written ? [] : [t('history.promptWritten.event')];
       case 'session-state': {
         const detail = change.detail !== null && !skip.has('stateDetail') ? change.detail[1] : null;
 
-        return says('state') || change.state === null ? [] : [detail ? english.t('history.sessionStateChangedWith.event', { session: this.sessionName(change.sessionId), from: SESSION_STATE_WORDS[change.state[0]], to: SESSION_STATE_WORDS[change.state[1]], detail: oneLine(detail) }) : english.t('history.sessionStateChanged.event', { session: this.sessionName(change.sessionId), from: SESSION_STATE_WORDS[change.state[0]], to: SESSION_STATE_WORDS[change.state[1]] })];
+        return says('state') || change.state === null ? [] : [detail ? t('history.sessionStateChangedWith.event', { session: this.sessionName(change.sessionId), from: t(SESSION_STATE_KEYS[change.state[0]]), to: t(SESSION_STATE_KEYS[change.state[1]]), detail: oneLine(detail) }) : t('history.sessionStateChanged.event', { session: this.sessionName(change.sessionId), from: t(SESSION_STATE_KEYS[change.state[0]]), to: t(SESSION_STATE_KEYS[change.state[1]]) })];
       }
       case 'outcome': {
         const detail = skip.has('outcomeDetail') ? null : change.detail;
 
-        return says('outcome') || change.outcome?.[1] == null ? [] : [detail ? english.t('history.outcomeWith.event', { outcome: change.outcome[1], detail: oneLine(outcomeText(detail)) }) : english.t('history.outcome.event', { outcome: change.outcome[1] })];
+        return says('outcome') || change.outcome?.[1] == null ? [] : [detail ? t('history.outcomeWith.event', { outcome: change.outcome[1], detail: oneLine(outcomeText(detail)) }) : t('history.outcome.event', { outcome: change.outcome[1] })];
       }
       case 'released':
-        return says('released') ? [] : [change.released ? english.t('history.processReleased.event') : english.t('history.processHeld.event')];
+        return says('released') ? [] : [change.released ? t('history.processReleased.event') : t('history.processHeld.event')];
       case 'triage-attached':
-        return says('workItemId') ? [] : [english.t('history.poolTriageAttached.event')];
+        return says('workItemId') ? [] : [t('history.poolTriageAttached.event')];
       case 'triage-chose':
-        return says('playbook') ? [] : [english.t('history.triageChose.event', { playbook: str(change.playbook) })];
+        return says('playbook') ? [] : [t('history.triageChose.event', { playbook: str(change.playbook) })];
       case 'triage-error':
-        return says('error') || change.error === null ? [] : [english.t('history.triageError.event', { error: oneLine(change.error) })];
+        return says('error') || change.error === null ? [] : [t('history.triageError.event', { error: oneLine(change.error) })];
       case 'assigned':
-        return says('assigned') ? [] : [change.assigned ? english.t('history.assigned.event') : english.t('history.unassigned.event')];
+        return says('assigned') ? [] : [change.assigned ? t('history.assigned.event') : t('history.unassigned.event')];
       case 'pool':
-        return says('pool') ? [] : [change.pool ? english.t('history.poolEntered.event') : english.t('history.poolLeft.event')];
+        return says('pool') ? [] : [change.pool ? t('history.poolEntered.event') : t('history.poolLeft.event')];
       case 'title':
-        return says('title') ? [] : [english.t('history.titleChanged.event', { from: change.from, to: change.to })];
+        return says('title') ? [] : [t('history.titleChanged.event', { from: change.from, to: change.to })];
       case 'blockers':
         return says('blockers') ? [] : blockerLines(change.from, change.to);
       case 'snoozed':
-        return says('snoozed') || change.snoozed === null ? [] : [change.snoozed ? (change.until === null ? english.t('history.snoozedIndefinitely.event') : english.t('history.snoozedUntil.event', { time: timeText(change.until) })) : english.t('history.snoozeEnded.event')];
+        return says('snoozed') || change.snoozed === null ? [] : [change.snoozed ? (change.until === null ? t('history.snoozedIndefinitely.event') : t('history.snoozedUntil.event', { time: timeText(change.until) })) : t('history.snoozeEnded.event')];
       case 'worktree-moved':
-        return says('path') ? [] : [english.t('history.worktreeMoved.event', { path: change.path })];
+        return says('path') ? [] : [t('history.worktreeMoved.event', { path: change.path })];
       case 'link-renamed':
-        return says('label') ? [] : [english.t('history.linkRenamed.event', { from: change.from, to: change.to })];
+        return says('label') ? [] : [t('history.linkRenamed.event', { from: change.from, to: change.to })];
       case 'field':
         return says(change.field) ? [] : [fieldLine(change.field, change.from, change.to)];
       // Shown with the start, fact or event they belong to.
@@ -494,7 +499,7 @@ class Builder {
         return null;
       }
 
-      entry.text = first ?? english.t('history.refused.event');
+      entry.text = first ?? t('history.refused.event');
       entry.category = this.categoryOf(event, changes);
       entry.icon = entry.category === 'session' ? 'terminal' : entry.category === 'triage' ? 'filter' : 'issues';
     }
@@ -532,7 +537,7 @@ class Builder {
 
   claimReleasedHeadline(skip: Set<string>): Partial<Entry> {
     skip.add('claimKey');
-    return { category: 'ticket', icon: 'issues', text: english.t('history.claimReleasedAtEnd.event') };
+    return { category: 'ticket', icon: 'issues', text: t('history.claimReleasedAtEnd.event') };
   }
 
   /** The fact's headline; none for a fact of a type this build does not know, so its first change heads the entry, and with none there is no entry. */
@@ -569,7 +574,7 @@ class Builder {
     }
 
     const links = [
-      ...(line.folder === undefined ? [] : [{ label: english.t('history.openFolder.label'), icon: 'folder-opened', title: line.folder, open: { type: 'openFolder', path: line.folder } }]),
+      ...(line.folder === undefined ? [] : [{ label: t('history.openFolder.label'), icon: 'folder-opened', title: line.folder, open: { type: 'openFolder', path: line.folder } }]),
       ...(line.links ?? []).map((link) => targetLink(link.label, link.target)),
     ];
 
@@ -677,26 +682,26 @@ export function historyView(history: TicketHistory, now: number, harnesses: Hist
   const waiting = waitingTimes(history, builder, now);
   const sections: Section[] = history.workItems.map((item) => {
     // A moved ticket's ad-hoc work item is its first, because an ad-hoc ticket has one.
-    const playbook = item.playbook ?? (builtInSource(ticket.source)?.sessions === true || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? english.t('history.adhocSession.label') : english.t('history.noPlaybook.label'));
-    const facts = [english.t('history.created.status', { time: timeText(item.createdAt, now) })];
+    const playbook = item.playbook ?? (builtInSource(ticket.source)?.sessions === true || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? t('history.adhocSession.label') : t('history.noPlaybook.label'));
+    const facts = [t('history.created.status', { time: timeText(item.createdAt, now) })];
 
     if (item.doneAt !== null) {
-      facts.push(english.t('history.doneAt.status', { time: timeText(item.doneAt, now) }));
+      facts.push(t('history.doneAt.status', { time: timeText(item.doneAt, now) }));
     }
 
     if (item.sessions.length > 0) {
-      facts.push(english.t('history.sessionsTime.status', { count: item.sessions.length, duration: durationText(sessionTime(item.sessions, now)) }));
+      facts.push(t('history.sessionsTime.status', { count: item.sessions.length, duration: durationText(sessionTime(item.sessions, now)) }));
     }
 
     if ((waiting.get(item.id) ?? 0) > 0) {
-      facts.push(english.t('history.waitedLogged.status', { duration: durationText(waiting.get(item.id)!) }));
+      facts.push(t('history.waitedLogged.status', { duration: durationText(waiting.get(item.id)!) }));
     }
 
     return {
       key: `w${item.id}`,
       workItemId: item.id,
       title: playbook,
-      status: item.status === 'done' && item.doneReason !== null ? english.t(DONE_KEYS[item.doneReason]) : STATUS_WORDS[item.status],
+      status: item.status === 'done' && item.doneReason !== null ? t(DONE_KEYS[item.doneReason]) : statusWords(item.status),
       tone: statusTone(item.status),
       facts,
       prompt: item.prompt,
@@ -706,7 +711,7 @@ export function historyView(history: TicketHistory, now: number, harnesses: Hist
   const ticketEntries = byItem.get(null) ?? [];
 
   if (ticketEntries.length > 0 || sections.length === 0) {
-    sections.push({ key: 'ticket', workItemId: null, title: english.t('history.ticket.label'), status: '', tone: null, facts: [english.t('history.ticketGroup.note')], prompt: null, entries: ticketEntries });
+    sections.push({ key: 'ticket', workItemId: null, title: t('history.ticket.label'), status: '', tone: null, facts: [t('history.ticketGroup.note')], prompt: null, entries: ticketEntries });
   }
 
   const latest = history.workItems[0];
@@ -714,33 +719,33 @@ export function historyView(history: TicketHistory, now: number, harnesses: Hist
   const facts: string[] = [];
 
   if (ticket.arrivedAt !== null) {
-    facts.push(ticket.pool ? english.t('history.inPoolSince.status', { time: timeText(ticket.arrivedAt, now) }) : english.t('history.inQueueSince.status', { time: timeText(ticket.arrivedAt, now) }));
+    facts.push(ticket.pool ? t('history.inPoolSince.status', { time: timeText(ticket.arrivedAt, now) }) : t('history.inQueueSince.status', { time: timeText(ticket.arrivedAt, now) }));
   }
 
   const waited = [...waiting.values()].reduce((total, time) => total + time, 0);
 
   if (waited > 0) {
-    facts.push(english.t('history.waited.status', { duration: durationText(waited) }));
+    facts.push(t('history.waited.status', { duration: durationText(waited) }));
   }
 
   facts.push(
     [
-      english.t('history.workItems.status', { count: history.workItems.length }),
-      allSessions.length === 0 ? english.t('history.noSessions.status') : english.t('history.sessionsTime.status', { count: allSessions.length, duration: durationText(sessionTime(allSessions, now)) }),
+      t('history.workItems.status', { count: history.workItems.length }),
+      allSessions.length === 0 ? t('history.noSessions.status') : t('history.sessionsTime.status', { count: allSessions.length, duration: durationText(sessionTime(allSessions, now)) }),
     ].join(', '),
   );
 
   if (ticket.snoozed) {
-    facts.push(ticket.snoozedUntil === null ? english.t('history.snoozedIndefinitely.status') : english.t('history.snoozedUntil.status', { time: timeText(ticket.snoozedUntil, now) }));
+    facts.push(ticket.snoozedUntil === null ? t('history.snoozedIndefinitely.status') : t('history.snoozedUntil.status', { time: timeText(ticket.snoozedUntil, now) }));
   }
 
   const links: EntryLink[] = [];
 
   if (ticket.url !== '') {
-    links.push({ label: english.t('history.openTicket.label'), icon: 'link-external', title: ticket.url, open: { type: 'openUrl', url: ticket.url } });
+    links.push({ label: t('history.openTicket.label'), icon: 'link-external', title: ticket.url, open: { type: 'openUrl', url: ticket.url } });
   }
 
-  links.push(...history.worktrees.map((worktree) => ({ label: worktree.branch ?? english.t('history.worktree.label'), icon: 'repo', title: worktree.path, open: { type: 'openFolder', path: worktree.path } })));
+  links.push(...history.worktrees.map((worktree) => ({ label: worktree.branch ?? t('history.worktree.label'), icon: 'repo', title: worktree.path, open: { type: 'openFolder', path: worktree.path } })));
 
   links.push(...history.links.map((link) => targetLink(link.label, link.target)));
 
@@ -749,7 +754,7 @@ export function historyView(history: TicketHistory, now: number, harnesses: Hist
     title: oneLine(latest === undefined ? ticket.title : shownTitle(latest, ticket)),
     url: ticket.url,
     repo: ticket.repoRoot === null || ticket.repoRoot === undefined || ticket.repoRoot === '' ? null : (ticket.repoRoot.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1) ?? null),
-    status: latest === undefined ? (ticket.pool ? english.t('history.inPool.status') : english.t('history.noWorkItem.status')) : latest.status === 'done' && latest.doneReason !== null ? english.t(DONE_KEYS[latest.doneReason]) : STATUS_WORDS[latest.status],
+    status: latest === undefined ? (ticket.pool ? t('history.inPool.status') : t('history.noWorkItem.status')) : latest.status === 'done' && latest.doneReason !== null ? t(DONE_KEYS[latest.doneReason]) : statusWords(latest.status),
     tone: latest === undefined ? null : statusTone(latest.status),
     playbook: latest?.playbook ?? null,
     facts,
@@ -809,60 +814,62 @@ function withStates(entries: Entry[], states: readonly ConversationState[], buil
   return ranked.sort((a, b) => a.entry.at - b.entry.at || a.rank - b.rank || a.index - b.index).map(({ entry }) => entry);
 }
 
-/** What History calls each field it words as `name: before → after`. */
-const FIELD_NAMES: Record<PlainField, string> = {
-  ref: english.t('history.reference.label'),
-  number: english.t('history.number.label'),
-  repo: english.t('history.repository.label'),
-  url: english.t('history.url.label'),
-  repoRoot: english.t('history.folder.label'),
-  source: english.t('history.source.label'),
-  sourceKey: english.t('history.key.label'),
-  adhocKey: english.t('history.adhocKey.label'),
-  model: english.t('history.model.label'),
-  harness: english.t('history.harness.label'),
-  titleOrigin: english.t('history.titleFrom.label'),
-  lastHarnessName: english.t('history.harnessTitle.label'),
-  name: english.t('history.name.label'),
-  icon: english.t('common.icon.label'),
-  letter: english.t('history.letter.label'),
-  color: english.t('history.color.label'),
-  reports: english.t('history.reportsOffered.label'),
-  focus: english.t('history.readFirst.label'),
-  branch: english.t('history.branch.label'),
-  linkedBy: english.t('history.linkedBy.label'),
-  mentioned: english.t('history.namedInTicket.label'),
-  requested: english.t('history.modelRequested.label'),
-  launched: english.t('history.modelId.label'),
-  effort: english.t('history.effort.label'),
-  speed: english.t('history.speed.label'),
+/** The key of what History calls each field it words as `name: before → after`. */
+const FIELD_KEYS: Record<PlainField, PlainKey> = {
+  ref: 'history.reference.label',
+  number: 'history.number.label',
+  repo: 'history.repository.label',
+  url: 'history.url.label',
+  repoRoot: 'history.folder.label',
+  source: 'history.source.label',
+  sourceKey: 'history.key.label',
+  adhocKey: 'history.adhocKey.label',
+  model: 'history.model.label',
+  harness: 'history.harness.label',
+  titleOrigin: 'history.titleFrom.label',
+  lastHarnessName: 'history.harnessTitle.label',
+  name: 'history.name.label',
+  icon: 'common.icon.label',
+  letter: 'history.letter.label',
+  color: 'history.color.label',
+  reports: 'history.reportsOffered.label',
+  focus: 'history.readFirst.label',
+  branch: 'history.branch.label',
+  linkedBy: 'history.linkedBy.label',
+  mentioned: 'history.namedInTicket.label',
+  requested: 'history.modelRequested.label',
+  launched: 'history.modelId.label',
+  effort: 'history.effort.label',
+  speed: 'history.speed.label',
 };
 
-/** The words for the coded values of fields that have them. */
-const VALUE_WORDS: Partial<Record<PlainField, Readonly<Record<string, string>>>> = {
-  titleOrigin: { generated: english.t('history.titleFromMessage.event'), 'harness-manual': english.t('history.titleFromHarnessName.event'), 'harness-auto': english.t('history.titleFromHarness.event'), session: english.t('history.titleFromCreator.event'), reply: english.t('history.titleFromSession.event') },
-  linkedBy: { report: english.t('history.linkedByReport.event'), convention: english.t('history.linkedByBranch.event') },
+/** The keys of the words for the coded values of fields that have them. */
+const VALUE_KEYS: Partial<Record<PlainField, Readonly<Record<string, PlainKey>>>> = {
+  titleOrigin: { generated: 'history.titleFromMessage.event', 'harness-manual': 'history.titleFromHarnessName.event', 'harness-auto': 'history.titleFromHarness.event', session: 'history.titleFromCreator.event', reply: 'history.titleFromSession.event' },
+  linkedBy: { report: 'history.linkedByReport.event', convention: 'history.linkedByBranch.event' },
 };
 
 /** A model reference in words: its name (`modelName`), or "the newest <family>". */
 function modelWords(ref: Record<string, unknown>): string {
-  return typeof ref['id'] === 'string' ? modelName(ref['id']) : typeof ref['follow'] === 'string' ? english.t('history.newestModel.label', { family: ref['follow'] }) : str(ref);
+  return typeof ref['id'] === 'string' ? modelName(ref['id']) : typeof ref['follow'] === 'string' ? t('history.newestModel.label', { family: ref['follow'] }) : str(ref);
 }
 
 /** A field's change in words, such as `Title from: — → the first message`. */
 function fieldLine(field: PlainField, before: unknown, after: unknown): string {
   const value = (value: unknown): string => {
     if (typeof value === 'boolean') {
-      return value ? english.t('history.yes.event') : english.t('history.no.event');
+      return value ? t('history.yes.event') : t('history.no.event');
     }
 
     // A model as a reference names the model or the family it follows; an earlier change holds the ID as text.
     const text = Array.isArray(value) ? value.join(', ') : typeof value === 'object' && value !== null ? modelWords(value as Record<string, unknown>) : field === 'model' && typeof value === 'string' ? modelName(value) : str(value);
 
-    return VALUE_WORDS[field]?.[text] ?? (text || '—');
+    const word = VALUE_KEYS[field]?.[text];
+
+    return word === undefined ? text || '—' : t(word);
   };
 
-  return english.t('history.fieldChanged.event', { field: FIELD_NAMES[field], from: value(before), to: value(after) });
+  return t('history.fieldChanged.event', { field: t(FIELD_KEYS[field]), from: value(before), to: value(after) });
 }
 
 /** A change to the open issues blocking the ticket, or nothing when it has none before or after. */
@@ -871,8 +878,8 @@ function blockerLines(before: unknown, after: unknown): string[] {
   const now = refs(after);
 
   if (now.length > 0) {
-    return [english.t('history.blockers.event', { count: now.length, tickets: now.join(', ') })];
+    return [t('history.blockers.event', { count: now.length, tickets: now.join(', ') })];
   }
 
-  return refs(before).length > 0 ? [english.t('history.noBlockers.event')] : [];
+  return refs(before).length > 0 ? [t('history.noBlockers.event')] : [];
 }

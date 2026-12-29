@@ -1,4 +1,4 @@
-import { english } from '@volant/shared/language/texts';
+import { t } from '@volant/shared/language/serverTexts';
 import type { PlainKey } from '@volant/shared/language/texts';
 import { GROUP_KEYS } from '@volant/shared/list/marks';
 import { activeSession, blocksOnYou, groupOf, holdsSlot, retryOffered, reviewOrder, triageLabel, turnOf, waitingInBackground, waitsOnQuestion } from '@volant/domain/list/group';
@@ -82,12 +82,12 @@ export function deleteConfirm(item: WorkItemView, stops: boolean, keys: SourceKe
   const background = item.sessions.slice(0, -1).filter((one) => one.state !== 'ended' && isStoppableSession(one)).length;
   const running = (stops ? 1 : 0) + background;
   const detail = [
-    running === 0 ? null : running === 1 ? 'Its running session is stopped.' : `Its ${running} running sessions are stopped.`,
-    'Deletes the work item, its sessions and history; the ticket, worktree and session files stay.',
-    builtIn === null ? 'Volant Code will make a new work item only if the ticket is assigned to you again.' : null,
+    running === 0 ? null : t('row.delete.stops.help', { count: running }),
+    t('row.delete.help'),
+    builtIn === null ? t('row.delete.assignedAgain.help') : null,
   ];
 
-  return { question: `Delete ${shownKey(item.ticket, keys)}?`, detail: detail.filter((text) => text !== null).join(' '), action: 'Delete' };
+  return { question: t('row.delete.question', { ticket: shownKey(item.ticket, keys) }), detail: detail.filter((text) => text !== null).join(' '), action: t('row.delete.label') };
 }
 
 type ShownSession = WorkItemView['sessions'][number];
@@ -162,11 +162,11 @@ export function clockOf(item: WorkItemView): Clock {
 
   if (group === 'done') {
     // Never the ticket's arrivedAt: a ticket that returned after the work item was done has a later one.
-    return { since: item.arrivedAt ?? item.createdAt, label: 'In your queue from' };
+    return { since: item.arrivedAt ?? item.createdAt, label: t('row.time.inQueueFrom.label') };
   }
 
   if (item.ticket.snoozed || group === 'unstarted') {
-    return { since: item.ticket.arrivedAt ?? item.createdAt, label: 'In your queue since' };
+    return { since: item.ticket.arrivedAt ?? item.createdAt, label: t('row.time.inQueueSince.label') };
   }
 
   if (group === 'blocked') {
@@ -176,17 +176,17 @@ export function clockOf(item: WorkItemView): Clock {
     const background = waitingInBackground(item);
 
     return !byStatus && latest !== undefined && waitsOnQuestion(item)
-      ? { since: latest.stateAt, label: 'Waiting since' }
+      ? { since: latest.stateAt, label: t('row.time.waitingSince.label') }
       : !byStatus && background !== null
-        ? { since: background.stateAt, label: 'Waiting since' }
-        : { since: item.statusAt, label: item.status === 'blocked' ? 'Blocked since' : item.status === 'failed' ? 'Failed since' : 'Waiting since' };
+        ? { since: background.stateAt, label: t('row.time.waitingSince.label') }
+        : { since: item.statusAt, label: item.status === 'blocked' ? t('row.time.blockedSince.label') : item.status === 'failed' ? t('row.time.failedSince.label') : t('row.time.waitingSince.label') };
   }
 
   if (group === 'review') {
-    return { since: item.readyAt!, label: 'Ready since' };
+    return { since: item.readyAt!, label: t('row.time.readySince.label') };
   }
 
-  return { since: item.runStartedAt ?? item.statusAt, label: 'Started working' };
+  return { since: item.runStartedAt ?? item.statusAt, label: t('row.time.startedWorking.label') };
 }
 
 /** A row's time: its text, and what it counts from when (`at`), to `until` on a done row; the row's card names them in the device's time. */
@@ -375,11 +375,11 @@ export function startPromptText(item: WorkItemView): { text: string; title: stri
   }
 
   if (session.view.waitsOn === 'start-prompt') {
-    return [{ text: 'Waits for you in its terminal before starting', title: `${asks} Answer it on the page or in its Console tab.` }];
+    return [{ text: t('row.startPrompt.status'), title: t('row.startPrompt.tip', { asks }) }];
   }
 
   return isStoppableSession(session) && session.view.waitsOn === 'permission'
-    ? [{ text: 'Waits for your permission in its terminal', title: `${asks} Answer it on the page or in its Console tab; stopping the session would drop the prompt.` }]
+    ? [{ text: t('row.permissionPrompt.status'), title: t('row.permissionPrompt.tip', { asks }) }]
     : [];
 }
 
@@ -388,29 +388,24 @@ export function waitTexts(item: WorkItemView): { text: string; title: string }[]
   return item.waits.map((wait) => {
     switch (wait.kind) {
       case 'slot':
-        return { text: `Waits to start · ${wait.used} of ${wait.limit} sessions running`, title: `A start waits while ${wait.limit} sessions are running (Settings › Sessions); this one starts when fewer are. An approved work item continues without waiting.` };
+        return { text: t('row.waitsForSlot.status', { used: wait.used, limit: wait.limit }), title: t('row.waitsForSlot.tip', { limit: wait.limit }) };
       case 'playbook':
         return {
-          text: `Waits to start · ${wait.used} of ${wait.limit} ${wait.playbook} sessions running`,
-          title: `A ${wait.playbook} start waits while ${wait.limit} of its sessions are running (Settings › Playbooks); this one starts when fewer are. An approved work item continues without waiting.`,
+          text: t('row.waitsForPlaybook.status', { used: wait.used, limit: wait.limit, playbook: wait.playbook }),
+          title: t('row.waitsForPlaybook.tip', { playbook: wait.playbook, limit: wait.limit }),
         };
       case 'session':
-        return { text: 'Waits for its session to finish its turn', title: `Session ${wait.shortId ?? wait.sessionId} of this work item is running or waiting on a question. This starts when its turn ends.` };
+        return { text: t('row.waitsForTurn.status'), title: t('row.waitsForTurn.tip', { session: wait.shortId ?? wait.sessionId }) };
       case 'snoozed':
-        return { text: 'Starts after the snooze ends', title: 'The ticket is snoozed.' };
+        return { text: t('row.startsAfterSnooze.status'), title: t('row.startsAfterSnooze.tip') };
       case 'blockers':
-        return { text: `Starts when ${refList(wait.blockers)} ${wait.blockers.length === 1 ? 'closes' : 'close'}`, title: blockersTitle(wait.blockers) };
+        return { text: t('row.startsAfterBlockers.status', { count: wait.blockers.length, tickets: refList(wait.blockers) }), title: blockersTitle(wait.blockers) };
       case 'limit':
-        return { text: `Starts when the usage limit resets, ${limitTime(wait.until, null)}`, title: `A ${item.harnessLabels[wait.harness] ?? wait.harness} session stopped at a usage limit, so new ${item.harnessLabels[wait.harness] ?? wait.harness} sessions wait until it resets at ${limitTime(wait.until, null, true)}.` };
+        return { text: t('row.startsAfterLimit.status', { time: limitTime(wait.until, null) }), title: t('row.startsAfterLimit.tip', { harness: item.harnessLabels[wait.harness] ?? wait.harness, time: limitTime(wait.until, null, true) }) };
       case 'harness':
-        return { text: `Waits: ${wait.reason}`, title: `${wait.reason} It starts once ${item.harnessLabels[wait.harness] ?? wait.harness} is ready.` };
+        return { text: t('row.waits.status', { reason: wait.reason }), title: t('row.waitsForHarness.tip', { reason: wait.reason, harness: item.harnessLabels[wait.harness] ?? wait.harness }) };
     }
   });
-}
-
-/** A limit in words: a usage limit waits for its quota to reset, a throttle for the harness to accept requests again. */
-function limitWord(limit: { kind?: string }): string {
-  return limit.kind === 'throttle' ? 'Rate limited' : 'Usage limit';
 }
 
 /** A limit's time (`timeAt`): `1:20 PM` on `now`'s day, else with the day, `Mon, Nov 30, 4:00 AM`, as `full` always gives it. */
@@ -430,33 +425,31 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
     return [];
   }
 
-  const lines = [limit.message ?? (limit.kind === 'throttle' ? 'The harness is limiting requests.' : 'The session stopped at a usage limit.')];
+  const lines = [limit.message ?? (limit.kind === 'throttle' ? t('row.limit.rate.tip') : t('row.limit.usage.tip'))];
 
   // A session Volant Code does not hold, such as one an earlier server ran outside the holder, has nothing to continue; its blocked setup shows the
   // reset until it passes, while Retry is offered.
   if (!session.view.held) {
-    return session.kind !== 'setup' || limit.resetsAt === null || limit.resetsAt <= now || item.status !== 'blocked' || !retryOffered(item) ? [] : [{ text: `${limitWord(limit)} · resets ${limitTime(limit.resetsAt, now)}`, title: [...lines, 'Retry worktree setup after the reset.'].join('\n') }];
+    return session.kind !== 'setup' || limit.resetsAt === null || limit.resetsAt <= now || item.status !== 'blocked' || !retryOffered(item) ? [] : [{ text: t(limit.kind === 'throttle' ? 'row.limit.rateResets.status' : 'row.limit.usageResets.status', { time: limitTime(limit.resetsAt, now) }), title: [...lines, t('row.limit.retrySetup.tip')].join('\n') }];
   }
 
   if (!waitsOnLimit(session)) {
     return [];
   }
 
-  const attempts = limit.attempts === 0 ? [] : [`Volant Code sent continue ${limit.attempts} ${limit.attempts === 1 ? 'time' : 'times'}.`];
+  const attempts = limit.attempts === 0 ? [] : [t('row.limit.attempts.tip', { count: limit.attempts })];
   // The server's next attempt, only while it will make it: not for a work item that no longer runs the session, nor where its wait times out.
   const continues = continuesAfterLimit(session, item, session.id, item.ticket.snoozed) && !timedOut(limit, limit.nextAt);
 
   if (limit.cli && item.limitContinues !== null && limit.resetsAt !== null && limit.attempts === 0) {
-    return [{ text: `${limitWord(limit)} · resumes ${limitTime(limit.resetsAt, now)}`, title: [...lines, `${item.limitContinues} after the reset${continues ? `; Volant Code continues it at ${limitTime(limit.nextAt, now)} if it has not` : ''}.`].join('\n') }];
+    return [{ text: t(limit.kind === 'throttle' ? 'row.limit.rateResumes.status' : 'row.limit.usageResumes.status', { time: limitTime(limit.resetsAt, now) }), title: [...lines, continues ? t('row.limit.harnessContinuesElse.tip', { what: item.limitContinues, time: limitTime(limit.nextAt, now) }) : t('row.limit.harnessContinues.tip', { what: item.limitContinues })].join('\n') }];
   }
 
   if (!continues) {
     return [];
   }
 
-  const verb = limit.resetsAt === null || limit.attempts > 0 ? 'retries' : 'resumes';
-
-  return [{ text: `${limitWord(limit)} · ${verb} ${limitTime(limit.nextAt, now)}`, title: [...lines, `Volant Code continues it at ${limitTime(limit.nextAt, now, true)}.`, ...attempts].join('\n') }];
+  return [{ text: t(limit.resetsAt === null || limit.attempts > 0 ? (limit.kind === 'throttle' ? 'row.limit.rateRetries.status' : 'row.limit.usageRetries.status') : limit.kind === 'throttle' ? 'row.limit.rateResumes.status' : 'row.limit.usageResumes.status', { time: limitTime(limit.nextAt, now) }), title: [...lines, t('row.limit.continuesAt.tip', { time: limitTime(limit.nextAt, now, true) }), ...attempts].join('\n') }];
 }
 
 /** The open issues blocking a ticket whose work has not queued, for line 3 of an open work item's or pool ticket's row. */
@@ -464,18 +457,18 @@ export function blockerTexts(ticket: { blockers: TicketBlocker[] }, status: stri
   const blockers = ticket.blockers;
 
   // A queued row names them as a wait reason (waitTexts), and a done row needs no warning.
-  return blockers.length === 0 || status === 'queued' || status === 'done' ? [] : [{ text: `${blockers.length === 1 ? 'Blocker' : 'Blockers'}: ${refList(blockers)}`, title: `${blockersTitle(blockers)}\nA start waits until ${blockers.length === 1 ? 'it closes' : 'they close'}.` }];
+  return blockers.length === 0 || status === 'queued' || status === 'done' ? [] : [{ text: t('row.blockers.status', { count: blockers.length, tickets: refList(blockers) }), title: `${blockersTitle(blockers)}\n${t('row.blockers.waits.tip', { count: blockers.length })}` }];
 }
 
 /** `#12`, `#12 and #15`, or `#12, #15 and #20`. */
 function refList(blockers: TicketBlocker[]): string {
   const refs = blockers.map((blocker) => blocker.ref);
 
-  return refs.length === 1 ? refs[0]! : `${refs.slice(0, -1).join(', ')} and ${refs.at(-1)!}`;
+  return refs.length === 1 ? refs[0]! : t('common.namesAnd.label', { first: refs.slice(0, -1).join(', '), last: refs.at(-1)! });
 }
 
 function blockersTitle(blockers: TicketBlocker[]): string {
-  return ['Open issues that block this one:', ...blockers.map((blocker) => `${blocker.ref} ${blocker.title}`)].join('\n');
+  return [t('row.blockers.tip'), ...blockers.map((blocker) => `${blocker.ref} ${blocker.title}`)].join('\n');
 }
 
 /**
@@ -617,14 +610,14 @@ export function listGroups(snapshot: Snapshot): Record<RowGroup, (WorkItemView |
  * The settings, playbook, hook and source errors as the bell's notices: none can be dismissed, since each clears once fixed.
  */
 export function errorNotices(snapshot: Snapshot): Notice[] {
-  const settings: NoticeAction = { kind: 'settings', label: 'Open Settings' };
+  const settings: NoticeAction = { kind: 'settings', label: t('notice.openSettings.label') };
   const error = (id: string, text: string, action?: NoticeAction): Notice => ({ id, class: 'action', text, dismiss: null, ...(action === undefined ? {} : { action }) });
 
   return [
-    ...(snapshot.errors.settings === null ? [] : [error('settings', `Settings: ${snapshot.errors.settings}`, settings)]),
-    ...snapshot.errors.playbooks.map((text) => error(`playbook:${text.split(': ')[0]}`, `Playbook ${text}`, settings)),
-    ...(snapshot.errors.hooks === null ? [] : [error('hooks', `Hooks: ${snapshot.errors.hooks}`)]),
-    ...Object.entries(snapshot.errors.sources).map(([name, text]) => error(`source:${name}`, `${name}: ${text}`, { kind: 'poll', label: 'Check again' })),
+    ...(snapshot.errors.settings === null ? [] : [error('settings', t('notice.settingsError.error', { why: snapshot.errors.settings }), settings)]),
+    ...snapshot.errors.playbooks.map((text) => error(`playbook:${text.split(': ')[0]}`, t('notice.playbookError.error', { why: text }), settings)),
+    ...(snapshot.errors.hooks === null ? [] : [error('hooks', t('notice.hooksError.error', { why: snapshot.errors.hooks }))]),
+    ...Object.entries(snapshot.errors.sources).map(([name, text]) => error(`source:${name}`, `${name}: ${text}`, { kind: 'poll', label: t('common.checkAgain.label') })),
   ];
 }
 
@@ -632,7 +625,7 @@ export function errorNotices(snapshot: Snapshot): Notice[] {
 export function setupNotices(snapshot: Snapshot): Notice[] {
   // The path is joined with the separator the folder already uses.
   const settings = `${snapshot.configDir}${snapshot.configDir.includes('\\') ? '\\' : '/'}settings.json`;
-  const open: NoticeAction = { kind: 'settings', label: 'Open Settings' };
+  const open: NoticeAction = { kind: 'settings', label: t('notice.openSettings.label') };
   const notice = (id: string, text: string, action?: NoticeAction): Notice => ({ id, class: 'action', text, dismiss: null, ...(action === undefined ? {} : { action }) });
 
   return [
@@ -640,9 +633,9 @@ export function setupNotices(snapshot: Snapshot): Notice[] {
     ...(snapshot.sources.length > 0 || snapshot.sourceStates.some((source) => source.enabled)
       ? []
       : snapshot.sourceStates.length > 0
-        ? [notice('setup:sources', 'No source is on.', { kind: 'sources', label: 'Turn on a source…' })]
-        : [notice('setup:sources', `No source is configured. Add one in ${settings}.`, open)]),
-    ...(snapshot.playbooks.length === 0 ? [notice('setup:playbooks', `No task playbooks are loaded. Add them under playbooks in ${settings}.`, open)] : []),
+        ? [notice('setup:sources', t('notice.noSourceOn.note'), { kind: 'sources', label: t('notice.turnOnSource.label') })]
+        : [notice('setup:sources', t('notice.noSource.note', { file: settings }), open)]),
+    ...(snapshot.playbooks.length === 0 ? [notice('setup:playbooks', t('notice.noPlaybooks.note', { file: settings }), open)] : []),
   ];
 }
 
@@ -661,5 +654,5 @@ export function linkedKeys(entry: WorkItemView | PoolView, kinds: LinkKinds, rep
 
 /** What Go to Work Item matches besides the title and branch: the key, linked pull requests and issues, playbook and group. */
 export function searchDescription(entry: WorkItemView | PoolView, group: RowGroup, namespaces: Record<string, string>, kinds: LinkKinds, repoKeys: RepoKeys): string {
-  return [shownKey(entry.ticket, repoKeys), ...linkedKeys(entry, kinds, repoKeys), playbookText(entry, namespaces), english.t(GROUP_KEYS[group])].filter((part) => part !== '').join(' · ');
+  return [shownKey(entry.ticket, repoKeys), ...linkedKeys(entry, kinds, repoKeys), playbookText(entry, namespaces), t(GROUP_KEYS[group])].filter((part) => part !== '').join(' · ');
 }

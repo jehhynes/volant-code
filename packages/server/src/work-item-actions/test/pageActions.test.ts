@@ -1,4 +1,4 @@
-import { APPROVE_WAITS, CHOOSE_START_MODE } from '../builtInActions.js';
+import { t } from '@volant/shared/language/serverTexts';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -55,8 +55,8 @@ describe('pageActions', () => {
     const ship = { id: 'approve', label: 'Ship', icon: 'check', group: 'main', form: null };
 
     expect(shown(at('in-review', {}))).toEqual([ship, true]);
-    expect(shown(at('running', { state: 'pending' }))).toEqual([{ ...ship, disabled: APPROVE_WAITS }, true]);
-    expect(sendsOn(at('running', { state: 'pending' }), 'approve', {})).toMatchObject({ refused: APPROVE_WAITS });
+    expect(shown(at('running', { state: 'pending' }))).toEqual([{ ...ship, disabled: t('row.approveWaits.tip') }, true]);
+    expect(sendsOn(at('running', { state: 'pending' }), 'approve', {})).toMatchObject({ refused: t('row.approveWaits.tip') });
     expect(shown(at('running', { sending: 'm-1' }))).toEqual([undefined, false]);
   });
 
@@ -140,7 +140,7 @@ describe('pageActions', () => {
     // A start takes the page's harness, model and mode for its task session; another action ignores them.
     const model = { harness: 'codex', model: { follow: 'gpt' }, permission: { harness: 'codex', mode: 'auto' } } as const;
     expect(sendsOn(workItem, 'start', { until: null, model })).toEqual({ event: { type: 'start', workItemId: 1, choice: model } });
-    expect(sendsOn(workItem, 'start', { until: null, model: { harness: 'codex' } })).toEqual({ refused: CHOOSE_START_MODE });
+    expect(sendsOn(workItem, 'start', { until: null, model: { harness: 'codex' } })).toEqual({ refused: t('row.chooseStartMode.error') });
     expect(sendsOn(workItem, 'start', { until: null, mode: 'structured' })).toEqual({ event: { type: 'start', workItemId: 1, mode: 'structured' } });
     expect(sendsOn(workItem, 'comment', { until: null, text: 'Noted', model, mode: 'structured' })).toEqual({ event: { type: 'comment', workItemId: 1, text: 'Noted' } });
     expect(sendsOn(workItem, 'comment', { until: null, text: 'Asked Ana' })).toEqual({ event: { type: 'comment', workItemId: 1, text: 'Asked Ana' } });

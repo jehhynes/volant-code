@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 /** The server as the tray finds it. */
 export type ServerState =
   | { kind: 'running'; version: string; build: string; /** The installed bundle's build, which differs from `build` while an update waits. */ installed: string | null }
@@ -59,22 +60,22 @@ const clock = (at: number): string => {
 function serverWords(server: ServerState): string {
   switch (server.kind) {
     case 'running':
-      return server.installed !== null && server.installed !== server.build ? 'older build' : 'running';
+      return server.installed !== null && server.installed !== server.build ? t('tray.olderBuild.status') : t('tray.running.status');
     case 'starting':
-      return 'starting';
+      return t('tray.starting.status');
     case 'stopped':
-      return 'stopped';
+      return t('tray.stopped.status');
     case 'not-running':
-      return 'not running';
+      return t('tray.notRunning.status');
     case 'did-not-start':
-      return 'did not start';
+      return t('tray.didNotStart.status');
     case 'not-answering':
-      return 'not answering';
+      return t('tray.notAnswering.status');
   }
 }
 
 function holderWords(holder: HolderState): string {
-  return holder.kind === 'running' ? (holder.older ? 'older build' : 'running') : holder.kind === 'not-running' ? 'not running' : 'not answering';
+  return holder.kind === 'running' ? (holder.older ? t('tray.olderBuild.status') : t('tray.running.status')) : holder.kind === 'not-running' ? t('tray.notRunning.status') : t('tray.notAnswering.status');
 }
 
 /** The server's lines and actions. `log` is whether its log is offered here, so the menu's foot leaves it out. */
@@ -82,34 +83,34 @@ function serverItems(server: ServerState): { items: MenuItem[]; log: boolean } {
   switch (server.kind) {
     case 'running': {
       const waiting = server.installed !== null && server.installed !== server.build;
-      const line = waiting ? `Server: running · build ${short(server.build)}, ${short(server.installed!)} installed` : `Server: running · ${server.version} build ${short(server.build)}`;
+      const line = waiting ? t('tray.server.installed.status', { build: short(server.build), installed: short(server.installed!) }) : t('tray.server.running.status', { version: server.version, build: short(server.build) });
 
-      return { items: [status(line), { id: 'restart', label: 'Restart server' }, { id: 'stop', label: 'Stop server' }], log: false };
+      return { items: [status(line), { id: 'restart', label: t('tray.server.restart.label') }, { id: 'stop', label: t('tray.server.stop.label') }], log: false };
     }
     case 'starting':
-      return { items: [status('Server: starting…')], log: false };
+      return { items: [status(t('tray.server.starting.status'))], log: false };
     case 'stopped':
-      return { items: [status(`Server: stopped at ${clock(server.at)}`), { id: 'start', label: 'Start server' }], log: false };
+      return { items: [status(t('tray.server.stopped.status', { time: clock(server.at) })), { id: 'start', label: t('tray.server.start.label') }], log: false };
     case 'not-running':
-      return { items: [status('Server: not running'), { id: 'start', label: 'Start server' }, { id: 'server-log', label: 'Open server log' }], log: true };
+      return { items: [status(t('tray.server.notRunning.status')), { id: 'start', label: t('tray.server.start.label') }, { id: 'server-log', label: t('tray.server.log.label') }], log: true };
     case 'did-not-start':
       return {
-        items: [status('Server: did not start'), status(server.reason), { id: 'start', label: 'Start server' }, ...(server.settings ? [{ id: 'settings-file', label: 'Open settings.json' } as const] : []), { id: 'server-log', label: 'Open server log' }],
+        items: [status(t('tray.server.didNotStart.status')), status(server.reason), { id: 'start', label: t('tray.server.start.label') }, ...(server.settings ? [{ id: 'settings-file', label: t('tray.settingsFile.label') } as const] : []), { id: 'server-log', label: t('tray.server.log.label') }],
         log: true,
       };
     case 'not-answering':
-      return { items: [status(`Server: not answering${server.pid === null ? '' : ` (pid ${server.pid})`}`), { id: 'end-server', label: 'End server process and start again' }, { id: 'server-log', label: 'Open server log' }], log: true };
+      return { items: [status(server.pid === null ? t('tray.server.notAnswering.status') : t('tray.server.notAnsweringPid.status', { pid: String(server.pid) })), { id: 'end-server', label: t('tray.server.end.label') }, { id: 'server-log', label: t('tray.server.log.label') }], log: true };
   }
 }
 
 function holderItems(holder: HolderState): { items: MenuItem[]; log: boolean } {
   switch (holder.kind) {
     case 'running':
-      return { items: [status(`Terminal host: running · ${holder.older ? 'older ' : ''}build ${short(holder.build)}`)], log: false };
+      return { items: [status(t(holder.older ? 'tray.holder.older.status' : 'tray.holder.running.status', { build: short(holder.build) }))], log: false };
     case 'not-running':
-      return { items: [status('Terminal host: not running (starts with the first session)')], log: false };
+      return { items: [status(t('tray.holder.notRunning.status'))], log: false };
     case 'not-answering':
-      return { items: [status(`Terminal host: not answering${holder.pid === null ? '' : ` (pid ${holder.pid})`}`), { id: 'end-holder', label: 'End terminal host…' }, { id: 'holder-log', label: 'Open terminal host log' }], log: true };
+      return { items: [status(holder.pid === null ? t('tray.holder.notAnswering.status') : t('tray.holder.notAnsweringPid.status', { pid: String(holder.pid) })), { id: 'end-holder', label: t('tray.holder.end.label') }, { id: 'holder-log', label: t('tray.holder.log.label') }], log: true };
   }
 }
 
@@ -133,22 +134,22 @@ export function trayView(services: Services): TrayView {
 
   return {
     icon: iconOf(services),
-    tip: `Volant Code: server ${serverWords(services.server)} · terminal host ${holderWords(services.holder)}`,
+    tip: t('tray.tip', { server: serverWords(services.server), holder: holderWords(services.holder) }),
     menu: [
-      { id: 'open', label: 'Open Volant Code', default: true },
+      { id: 'open', label: t('tray.open.label'), default: true },
       SEPARATOR,
       ...server.items,
       SEPARATOR,
       ...holder.items,
       SEPARATOR,
-      { id: 'autostart', label: 'Start automatically', checked: services.autostart },
-      { id: 'settings', label: 'Open settings' },
-      ...(server.log ? [] : [{ id: 'server-log', label: 'Open server log' } as const]),
+      { id: 'autostart', label: t('tray.autostart.label'), checked: services.autostart },
+      { id: 'settings', label: t('tray.settings.label') },
+      ...(server.log ? [] : [{ id: 'server-log', label: t('tray.server.log.label') } as const]),
       // Before the first session no terminal host has written a log to open.
-      ...(holder.log || (services.holder.kind === 'not-running' && !services.holder.logged) ? [] : [{ id: 'holder-log', label: 'Open terminal host log' } as const]),
-      { id: 'folder', label: 'Open Volant Code folder' },
+      ...(holder.log || (services.holder.kind === 'not-running' && !services.holder.logged) ? [] : [{ id: 'holder-log', label: t('tray.holder.log.label') } as const]),
+      { id: 'folder', label: t('tray.folder.label') },
       SEPARATOR,
-      { id: 'quit', label: 'Quit tray' },
+      { id: 'quit', label: t('tray.quit.label') },
     ],
   };
 }

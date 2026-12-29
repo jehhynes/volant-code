@@ -1,5 +1,6 @@
 // The page's `start-draft` and `pool-start-draft` routes: the choices of the shown work item's or a pool ticket's start draft, and the prompt a playbook would send for it, filled as its
 // task session's start fills it (startsStore.ts).
+import { t } from '@volant/shared/language/serverTexts';
 import { POOL_START_DRAFT, START_DRAFT } from '@volant/shared/routes/startDraftRoutes';
 import type { StartDraft } from '@volant/shared/routes/startDraftRoutes';
 import type { TicketTriage } from '@volant/shared/routes/startTicketRoutes';
@@ -41,7 +42,7 @@ function playbookDraft(deps: Pick<StartDraftDeps, 'config'>, ticket: Ticket, tri
 
   if (playbook === null) {
     // A playbook settings moved to another project renders no prompt, and the draft offers the ticket's project's playbooks in its place.
-    return asked === null && choices.length > 0 ? draft(null) : { refused: `${name} is not a playbook this ticket can run.` };
+    return asked === null && choices.length > 0 ? draft(null) : { refused: t('row.start.badPlaybook.error', { playbook: name }) };
   }
 
   const given = prompt(name);
@@ -52,7 +53,7 @@ function playbookDraft(deps: Pick<StartDraftDeps, 'config'>, ticket: Ticket, tri
 
   const rendered = renderTaskPrompt(playbook.template, templateValues(ticket, repoOf(settings, ticket), context));
 
-  return 'error' in rendered ? { refused: `Playbook ${playbook.name}: ${rendered.error}` } : draft(rendered.text);
+  return 'error' in rendered ? { refused: t('row.start.playbookError.error', { playbook: playbook.name, why: rendered.error }) } : draft(rendered.text);
 }
 
 /**
@@ -64,7 +65,7 @@ export function startDraft(deps: StartDraftDeps, workItemId: number, asked: stri
   const ticket = item === null ? null : deps.ticket(item.ticketId);
 
   if (item === null || ticket === null) {
-    return { refused: 'The work item is gone.' };
+    return { refused: t('row.start.itemGone.error') };
   }
 
   const pending = { mode: item.mode ?? null, startChoice: item.startChoice ?? null, guidance: item.guidance };
@@ -89,12 +90,12 @@ export function poolStartDraft(deps: StartDraftDeps, ticketId: number, asked: st
   const ticket = deps.ticket(ticketId);
 
   if (ticket === null || !ticket.pool) {
-    return { refused: 'The ticket is not in the pool.' };
+    return { refused: t('row.start.notInPool.error') };
   }
 
   const triage = deps.poolTriage(ticketId);
 
-  return triage === null ? { refused: 'The ticket has no triage result yet.' } : playbookDraft(deps, ticket, triage.playbook!, asked, { mode: null, startChoice: null, guidance: null }, triage.context ?? '', () => undefined);
+  return triage === null ? { refused: t('row.start.noTriage.error') } : playbookDraft(deps, ticket, triage.playbook!, asked, { mode: null, startChoice: null, guidance: null }, triage.context ?? '', () => undefined);
 }
 
 /** What a start of the work item in another environment sends of its triage. */

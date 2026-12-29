@@ -1,4 +1,4 @@
-import { english } from '@volant/shared/language/texts';
+import { t } from '@volant/shared/language/serverTexts';
 import type { ModeSupport, HarnessDeclaration, HarnessSessionView, HarnessValues, HarnessDeclarations, SessionModes } from '../contract/harness.js';
 import type { ConversationAdapter } from '../contract/conversation.js';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
@@ -25,8 +25,8 @@ export const ENABLED_KEY = 'enabled';
 /** The fields every harness declares for its program: its on switch and its path override, which stays local-only (`advanced`). */
 export function programFields(name: string): Field[] {
   return [
-    { key: ENABLED_KEY, label: english.t('settings.harness.enabled.label'), type: 'boolean', default: true, help: english.t('settings.harness.enabled.help', { harness: name }) },
-    { key: PATH_KEY, label: english.t('settings.harness.path.label', { harness: name }), type: 'text', default: '', hint: english.t('settings.harness.path.placeholder'), help: english.t('settings.harness.path.help'), advanced: true },
+    { key: ENABLED_KEY, label: t('settings.harness.enabled.label'), type: 'boolean', default: true, help: t('settings.harness.enabled.help', { harness: name }) },
+    { key: PATH_KEY, label: t('settings.harness.path.label', { harness: name }), type: 'text', default: '', hint: t('settings.harness.path.placeholder'), help: t('settings.harness.path.help'), advanced: true },
   ];
 }
 
@@ -44,10 +44,10 @@ export const MODEL_COMPANIONS = { effort: EFFORT_KEY, speed: SPEED_KEY } as cons
 /** The fields every harness declares for its models: its effort and speed, and its Models shown switches, which only the cards and settings.json set. */
 export function modelFields(): Field[] {
   return [
-    { key: EFFORT_KEY, label: english.t('settings.harness.effort.label'), type: 'text', default: '' },
-    { key: SPEED_KEY, label: english.t('settings.harness.speed.label'), type: 'text', default: '' },
-    { key: PROVIDERS_KEY, label: english.t('settings.harness.providers.label'), type: 'map', options: SHOWN_VALUES },
-    { key: MODELS_KEY, label: english.t('settings.harness.models.label'), type: 'map', options: SHOWN_VALUES },
+    { key: EFFORT_KEY, label: t('settings.harness.effort.label'), type: 'text', default: '' },
+    { key: SPEED_KEY, label: t('settings.harness.speed.label'), type: 'text', default: '' },
+    { key: PROVIDERS_KEY, label: t('settings.harness.providers.label'), type: 'map', options: SHOWN_VALUES },
+    { key: MODELS_KEY, label: t('settings.harness.models.label'), type: 'map', options: SHOWN_VALUES },
   ];
 }
 

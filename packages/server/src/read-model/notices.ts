@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import { shownTitle } from '@volant/domain/model';
 import type { PageStateQueries } from '../db/pageState.js';
 import type { Snapshot } from './snapshot.js';
@@ -101,7 +102,7 @@ export class Notices {
       const dismissible = shown.filter((one) => one.dismiss !== null);
 
       if (dismissible.length === 0) {
-        return 'No notice can be dismissed.';
+        return t('notice.none.error');
       }
 
       dismissible.forEach((one) => this.#dismiss(one));
@@ -111,11 +112,11 @@ export class Notices {
     const notice = shown.find((one) => one.id === id);
 
     if (notice === undefined) {
-      return 'That notice is gone.';
+      return t('notice.gone.error');
     }
 
     if (notice.dismiss === null) {
-      return 'This notice clears once its cause is fixed, so it cannot be dismissed.';
+      return t('notice.staysUntilFixed.error');
     }
 
     this.#dismiss(notice);
@@ -229,8 +230,8 @@ function updateNotices({ update }: Pick<Snapshot, 'update'>): Notice[] {
   if (update === undefined) return [];
 
   return update.installed
-    ? [{ id: `update-installed:${update.version}`, class: 'transient', text: `Volant Code ${update.version} is installed. The server restarts onto it once it is quiet.`, dismiss: 'memory' }]
-    : [{ id: `update:${update.version}`, class: 'action', text: `Volant Code ${update.version} is available.`, dismiss: 'kept', action: { kind: 'update', label: 'Update…', version: update.version } }];
+    ? [{ id: `update-installed:${update.version}`, class: 'transient', text: t('notice.updateInstalled.note', { version: update.version }), dismiss: 'memory' }]
+    : [{ id: `update:${update.version}`, class: 'action', text: t('notice.updateAvailable.note', { version: update.version }), dismiss: 'kept', action: { kind: 'update', label: t('notice.update.label'), version: update.version } }];
 }
 
 /** Each plugin's notice under its name; a dismissal lasts until the text changes, since the ID names it. */
@@ -247,17 +248,17 @@ export const NOTICE_LATE_MS = 10 * 60_000;
  */
 export function linkNotices(snapshot: Pick<Snapshot, 'link'>, now: number): Notice[] {
   return (snapshot.link ?? []).flatMap((one): Notice[] => {
-    const machine = one.machine ?? `environment ${one.manager}`;
-    const title = `Environment ${one.manager}.`;
+    const machine = one.machine ?? t('notice.environmentId.label', { environment: one.manager });
+    const title = t('notice.environment.tip', { environment: one.manager });
 
     if (!one.paired) {
-      return [{ id: `link:unpaired:${one.manager}`, class: 'action', text: `Not paired with ${machine}: work started here is not reported to it.`, title, dismiss: null, action: { kind: 'settings', label: 'Pair…', page: `project:${one.project}` } }];
+      return [{ id: `link:unpaired:${one.manager}`, class: 'action', text: t('notice.notPaired.note', { environment: machine }), title, dismiss: null, action: { kind: 'settings', label: t('notice.pair.label'), page: `project:${one.project}` } }];
     }
 
     const minutes = one.waitingSince === null ? 0 : Math.floor((now - one.waitingSince) / 60_000);
 
     return one.waitingSince !== null && now - one.waitingSince >= NOTICE_LATE_MS
-      ? [{ id: `link:waiting:${one.manager}`, class: 'transient', text: `${plural(one.waiting, 'notice', 'notices')} of work started here ${one.waiting === 1 ? 'has' : 'have'} waited ${String(minutes)} minutes for ${machine}${one.lastError === null ? '.' : `: ${one.lastError}`}`, title, dismiss: 'memory' }]
+      ? [{ id: `link:waiting:${one.manager}`, class: 'transient', text: one.lastError === null ? t('notice.lateNotices.note', { count: one.waiting, minutes, environment: machine }) : t('notice.lateNoticesWhy.note', { count: one.waiting, minutes, environment: machine, why: one.lastError }), title, dismiss: 'memory' }]
       : [];
   });
 }
@@ -280,7 +281,7 @@ export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'work
   const restart = holder.restart;
 
   if (restart?.state === 'running') {
-    notices.push({ id: 'holder-restarting', class: 'transient', text: 'Restarting open sessions on the installed build…', dismiss: null });
+    notices.push({ id: 'holder-restarting', class: 'transient', text: t('notice.restarting.status'), dismiss: null });
   } else if (holder.older) {
     // A client terminal, such as a Console terminal, ends without its session, which the restart neither stops nor resumes.
     const live = (snapshot.held ?? []).filter((one) => one.exitedAt === null && !isClientTerminal(one));
@@ -296,29 +297,30 @@ export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'work
       return one.key === null ? title : `${title} (${one.key})`;
     };
     const parts = [
-      live.length === 0 && clients === 0 ? 'No open session is running.' : '',
-      resumed.length === 0 ? '' : `Restarting stops ${resumed.length === 1 ? 'the open session' : `the ${resumed.length} open sessions`} and resumes ${resumed.length === 1 ? 'it' : 'them'} on the installed build.`,
-      busy.length === 0 ? '' : `${busy.length === 1 ? 'This session is' : 'These sessions are'} not idle, so the restart interrupts ${busy.length === 1 ? 'its turn' : 'their turns'}: ${busy.map(name).join(', ')}.`,
-      others === 0 ? '' : `${plural(others, resumed.length === 0 ? 'open session' : 'other open session', resumed.length === 0 ? 'open sessions' : 'other open sessions')} ${others === 1 ? 'ends and is' : 'end and are'} not resumed.`,
-      clients === 0 ? '' : `${plural(clients, 'Console terminal ends', 'Console terminals end')}; ${clients === 1 ? 'its session keeps' : 'their sessions keep'} running.`,
+      live.length === 0 && clients === 0 ? t('notice.holder.noneRunning.help') : '',
+      resumed.length === 0 ? '' : t('notice.holder.resumes.help', { count: resumed.length }),
+      busy.length === 0 ? '' : t('notice.holder.busy.help', { count: busy.length, sessions: busy.map(name).join(', ') }),
+      others === 0 ? '' : t(resumed.length === 0 ? 'notice.holder.ends.help' : 'notice.holder.othersEnd.help', { count: others }),
+      clients === 0 ? '' : t('notice.holder.consoles.help', { count: clients }),
     ];
 
     notices.push({
       id: `holder-older:${holder.installed ?? ''}`,
       class: 'action',
-      text: 'Open sessions run an older build.',
+      text: t('notice.holder.older.note'),
       dismiss: 'kept',
-      action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart open sessions on the installed build?', detail: parts.filter((part) => part !== '').join(' '), action: 'Restart and resume' } },
+      action: { kind: 'holder-restart', label: t('notice.holder.restart.label'), confirm: { question: t('notice.holder.restart.question'), detail: parts.filter((part) => part !== '').join(' '), action: t('notice.holder.restart.label') } },
     });
   }
 
   if (restart?.state === 'done') {
-    const resumed = plural(restart.resumed, 'session', 'sessions');
-    const failed = restart.failed.length === 0 ? '' : ` ${plural(restart.failed.length, 'session', 'sessions')} did not resume: ${restart.failed.map((one) => `${one.key ?? one.session}: ${one.error}`).join(' ')}`;
+    const failed = restart.failed.length === 0 ? '' : ` ${t('notice.holder.notResumed.error', { count: restart.failed.length, why: restart.failed.map((one) => `${one.key ?? one.session}: ${one.error}`).join(' ') })}`;
     const text =
-      restart.error === null
-        ? `Open sessions restarted${restart.resumed === 0 ? '' : ` and ${resumed} resumed`}.`
-        : `Open sessions did not restart: ${restart.error}${restart.resumed === 0 ? '' : ` ${resumed} resumed.`}`;
+      restart.error !== null
+        ? `${t('notice.holder.restartFailed.error', { why: restart.error })}${restart.resumed === 0 ? '' : ` ${t('notice.holder.resumedToo.note', { count: restart.resumed })}`}`
+        : restart.resumed === 0
+          ? t('notice.holder.restarted.note')
+          : t('notice.holder.restartedResumed.note', { count: restart.resumed });
 
     if (restart.error === null && restart.failed.length === 0) {
       info.push({ id: `holder-restarted:${restart.at}`, text, at: restart.at, icon: 'debug-restart' });
@@ -336,5 +338,5 @@ function orphanNotices(held: HeldSession[]): Notice[] {
 
   return orphans.length === 0
     ? []
-    : [{ id: `orphans:${noticeHash(orphans.join(' '))}`, class: 'action', text: `${plural(orphans.length, 'open session', 'open sessions')} without a work item.`, dismiss: 'kept', action: { kind: 'held', label: 'Review' } }];
+    : [{ id: `orphans:${noticeHash(orphans.join(' '))}`, class: 'action', text: t('notice.orphans.note', { count: orphans.length }), dismiss: 'kept', action: { kind: 'held', label: t('notice.review.label') } }];
 }

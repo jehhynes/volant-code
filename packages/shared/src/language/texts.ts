@@ -63,5 +63,5 @@ export function createTexts(language: string, messages: Readonly<Record<string, 
   };
 }
 
-/** The English texts, with US numbers, as the server writes them. */
+/** The English texts, with US numbers. */
 export const english: Texts = createTexts(ENGLISH, {}, 'en-US');

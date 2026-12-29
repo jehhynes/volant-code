@@ -1,4 +1,4 @@
-import { english } from '@volant/shared/language/texts';
+import { t } from '@volant/shared/language/serverTexts';
 import { isAbsolute } from 'node:path';
 import type { Field } from '@volant/shared/settings/field';
 import type { SourceIdentity, SourceOptionsParse, SourceSettingsSchema } from '@volant/domain/contract/source';
@@ -29,25 +29,25 @@ export interface GithubConfig {
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 
 /** A GitHub source's settings, in the order the Settings editor shows them. */
-export const GITHUB_FIELDS: readonly Field[] = [
-  { key: 'repo', label: english.t('settings.github.repo.label'), type: 'text', hint: english.t('settings.github.repo.placeholder') },
-  { key: 'labels', label: english.t('settings.github.labels.label'), type: 'map' },
-  { key: 'logins', label: english.t('settings.github.logins.label'), type: 'list', help: english.t('settings.github.logins.help') },
-  { key: 'requireAssignee', label: english.t('settings.github.requireAssignee.label'), type: 'boolean', help: english.t('settings.github.requireAssignee.help'), default: true },
-  { key: 'waitForBlockers', label: english.t('settings.github.waitForBlockers.label'), type: 'boolean', help: english.t('settings.github.waitForBlockers.help'), default: false },
-  { key: 'includeClosed', label: english.t('settings.github.includeClosed.label'), type: 'boolean', help: english.t('settings.github.includeClosed.help'), default: false },
-  { key: 'project.owner', label: english.t('settings.github.projectOwner.label'), type: 'text' },
-  { key: 'project.number', label: english.t('settings.github.projectNumber.label'), type: 'integer' },
-  { key: 'project.statusField', label: english.t('settings.github.projectStatusField.label'), type: 'text', default: 'Status' },
-  { key: 'assignedStatuses', label: english.t('settings.github.assignedStatuses.label'), type: 'list', help: english.t('settings.github.assignedStatuses.help') },
-  { key: 'rolesFile', label: english.t('settings.github.rolesFile.label'), type: 'path', help: english.t('settings.github.rolesFile.help'), advanced: true },
-  { key: 'branchPattern', label: english.t('settings.github.branchPattern.label'), type: 'text', help: english.t('settings.github.branchPattern.help'), default: '^(\\d+)-', advanced: true },
-  { key: 'ghPath', label: english.t('settings.github.ghPath.label'), type: 'path', default: 'gh', advanced: true },
-  { key: 'maxPages', label: english.t('settings.github.maxPages.label'), type: 'integer', help: english.t('settings.github.maxPages.help'), default: 5, advanced: true },
+export const githubFields = (): readonly Field[] => [
+  { key: 'repo', label: t('settings.github.repo.label'), type: 'text', hint: t('settings.github.repo.placeholder') },
+  { key: 'labels', label: t('settings.github.labels.label'), type: 'map' },
+  { key: 'logins', label: t('settings.github.logins.label'), type: 'list', help: t('settings.github.logins.help') },
+  { key: 'requireAssignee', label: t('settings.github.requireAssignee.label'), type: 'boolean', help: t('settings.github.requireAssignee.help'), default: true },
+  { key: 'waitForBlockers', label: t('settings.github.waitForBlockers.label'), type: 'boolean', help: t('settings.github.waitForBlockers.help'), default: false },
+  { key: 'includeClosed', label: t('settings.github.includeClosed.label'), type: 'boolean', help: t('settings.github.includeClosed.help'), default: false },
+  { key: 'project.owner', label: t('settings.github.projectOwner.label'), type: 'text' },
+  { key: 'project.number', label: t('settings.github.projectNumber.label'), type: 'integer' },
+  { key: 'project.statusField', label: t('settings.github.projectStatusField.label'), type: 'text', default: 'Status' },
+  { key: 'assignedStatuses', label: t('settings.github.assignedStatuses.label'), type: 'list', help: t('settings.github.assignedStatuses.help') },
+  { key: 'rolesFile', label: t('settings.github.rolesFile.label'), type: 'path', help: t('settings.github.rolesFile.help'), advanced: true },
+  { key: 'branchPattern', label: t('settings.github.branchPattern.label'), type: 'text', help: t('settings.github.branchPattern.help'), default: '^(\\d+)-', advanced: true },
+  { key: 'ghPath', label: t('settings.github.ghPath.label'), type: 'path', default: 'gh', advanced: true },
+  { key: 'maxPages', label: t('settings.github.maxPages.label'), type: 'integer', help: t('settings.github.maxPages.help'), default: 5, advanced: true },
 ];
 
-const KEYS = new Set(GITHUB_FIELDS.map((field) => field.key.split('.')[0]!));
-const DEFAULTS: Readonly<Record<string, unknown>> = Object.fromEntries(GITHUB_FIELDS.flatMap((field) => (field.default === undefined ? [] : [[field.key, field.default]])));
+const KEYS = new Set(githubFields().map((field) => field.key.split('.')[0]!));
+const DEFAULTS: Readonly<Record<string, unknown>> = Object.fromEntries(githubFields().flatMap((field) => (field.default === undefined ? [] : [[field.key, field.default]])));
 
 function strings(value: unknown): string[] | null {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string' && entry !== '') ? (value as string[]) : null;
@@ -189,4 +189,9 @@ export function parseGithubConfig(options: Record<string, unknown>): SourceOptio
 }
 
 /** A GitHub source's settings: its fields and its parse. */
-export const GITHUB_SETTINGS: SourceSettingsSchema<GithubConfig> = { fields: GITHUB_FIELDS, parse: parseGithubConfig };
+export const GITHUB_SETTINGS: SourceSettingsSchema<GithubConfig> = {
+  get fields() {
+    return githubFields();
+  },
+  parse: parseGithubConfig,
+};

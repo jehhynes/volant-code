@@ -172,7 +172,7 @@ export const markdownHandlers = (): MarkdownLinks => ({ openFile: vi.fn(), openW
 /** Question card handlers that do nothing. */
 export const cardHandlers = (): CardActions => ({ pick: vi.fn(), step: vi.fn(), send: vi.fn(), dismissAll: vi.fn(), reopen: vi.fn(), comment: vi.fn(), dictate: vi.fn(), stopDictation: vi.fn(), typeOver: vi.fn(), key: vi.fn(), gotoCard: vi.fn(), gotoMessage: vi.fn() });
 export const artifact = (path: string, type: ArtifactView['type'], ext: string): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext, type, updatedAt: 1_500 });
-/** History's filter chips, as the server lists them (packages/server/src/read-model/history.ts CATEGORIES). */
+/** History's filter chips, as the server lists them (packages/server/src/read-model/history.ts historyCategories). */
 const HISTORY_CATEGORIES = [
   { key: 'state', label: 'States', icon: 'pulse' },
   { key: 'you', label: 'You', icon: 'account' },

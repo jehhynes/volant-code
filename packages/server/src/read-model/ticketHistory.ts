@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { HarnessSessionView } from '@volant/domain/contract/harness';
 import type { ReportTool } from '@volant/domain/reports/reports';
 import type { Session } from '@volant/domain/model';
@@ -7,7 +8,7 @@ import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
 import { isWorktree } from '../git/worktrees.js';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
-import { CATEGORIES, historyView } from './history.js';
+import { historyCategories, historyView } from './history.js';
 import type { KeyLabels } from './rows.js';
 
 export interface TicketHistoryDeps {
@@ -39,12 +40,12 @@ export function ticketHistoryRoute(deps: TicketHistoryDeps): RouteHandler {
     const stored = deps.history(ticketId);
 
     if (stored === null) {
-      return { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } };
+      return { status: 409, body: { error: t('history.unknownTicket.error', { ticket: String(ticketId) }) } };
     }
 
     const history = { ...stored, worktrees: stored.worktrees.filter((worktree) => live(worktree.path)) };
     const harnesses = { view: (session: Session) => deps.harnessView(session), label: (id: string) => harness(id)?.label ?? id };
 
-    return { status: 200, body: { view: historyView(history, deps.now(), harnesses, deps.keyLabels(), deps.reports), categories: [...CATEGORIES] } };
+    return { status: 200, body: { view: historyView(history, deps.now(), harnesses, deps.keyLabels(), deps.reports), categories: historyCategories() } };
   });
 }

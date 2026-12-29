@@ -1,4 +1,5 @@
 // The built-in work item actions, each an operator event the flow runs, in the row menu's order.
+import { t } from '@volant/shared/language/serverTexts';
 import { activeSession, groupOf, openReview, ownPrompt, retries, retryOffered } from '@volant/domain/list/group';
 import { startAllowed } from '@volant/domain/harnesses/detection';
 import { approvable } from '@volant/domain/transitions/approval';
@@ -16,9 +17,6 @@ import type { ModelPreference } from '@volant/shared/models';
 
 /** The fields an action's input sets on its event. */
 type Fields = Record<string, string | number | null | ModelPreference | ((workItemId: number) => string)>;
-
-/** Why Approve waits while the agent works on a message the operator sent instead. */
-export const APPROVE_WAITS = 'You can approve once the agent stops working.';
 
 /** Whether the row shows Approve: its review is open and has a prompt. It runs only while the work item waits in review (`approvable`). */
 const showsApprove = (item: WorkItemView): boolean => item.approval?.prompt != null && openReview(item, item.approval);
@@ -64,7 +62,7 @@ function formInput(sent: RowControl, offer: ActionOffer): { value: Fields } | { 
 
       if (choice !== null && choice !== field.value) {
         if (!field.values.includes(choice)) {
-          return { refused: `Choose one of the offered ${field.label.toLowerCase()}s.` };
+          return { refused: t('row.chooseOffered.error') };
         }
 
         value[field.sets] = choice;
@@ -82,7 +80,7 @@ function formInput(sent: RowControl, offer: ActionOffer): { value: Fields } | { 
     const named = fields.find((field) => field.kind === 'text')?.sets;
     const choice = fields.find((field) => field.kind === 'choice');
 
-    return { refused: named === undefined && choice?.kind === 'choice' ? `Choose another ${choice.label.toLowerCase()}.` : `Type the ${named === undefined || named === 'text' ? 'comment' : named} first.` };
+    return { refused: named === undefined && choice?.kind === 'choice' ? t('row.chooseAnother.error') : t('row.typeComment.error') };
   }
 
   return { value };
@@ -119,7 +117,7 @@ function flowAction(id: string, offer: (row: ActionRow) => Offered | null, event
       return offered === null ? null : { ...offered, main: mainOf(row) === id };
     },
     input: (sent, offer) => {
-      if (starts && pickedWithoutMode(sent.model)) return { refused: CHOOSE_START_MODE };
+      if (starts && pickedWithoutMode(sent.model)) return { refused: t('row.chooseStartMode.error') };
 
       const read = offer.form == null && starts ? { value: draftInput(sent) } : formInput(sent, offer);
 
@@ -129,10 +127,7 @@ function flowAction(id: string, offer: (row: ActionRow) => Offered | null, event
   });
 }
 
-/** Why a start the page's picker chose is refused without a permission mode: the picker always shows one, so the start never falls back to the playbook's. */
-export const CHOOSE_START_MODE = 'Choose a permission mode for the start.';
-
-/** Whether the page's picker sent a choice that names no permission mode; a start with no choice, as the row's own Start, takes the playbook's. */
+/** Whether the page's picker, which always shows a permission mode, sent a choice that names none: such a start is refused, never run with the playbook's. A start with no choice, as the row's own Start, takes the playbook's. */
 const pickedWithoutMode = (model: ModelPreference | null | undefined): boolean => model != null && Object.keys(model).length > 0 && model.permission === undefined;
 
 /** The row's work item, or null on a pool ticket's row. */
@@ -163,14 +158,14 @@ function retryInForm(item: WorkItemView): ActionForm | null {
   }
 
   return form({
-    question: 'Retry worktree setup in another harness',
-    detail: "Worktree setup starts now in the harness you choose. The task session that follows runs in the playbook's harness.",
-    action: 'Retry',
-    fields: [{ kind: 'choice', key: 'choice', sets: 'harness', label: 'Harness', value: labels.find((label) => label === item.harnessLabels[item.latestHarness]) ?? labels[0]!, values: labels }],
+    question: t('row.retrySetup.question'),
+    detail: t('row.retrySetup.help'),
+    action: t('common.retry.label'),
+    fields: [{ kind: 'choice', key: 'choice', sets: 'harness', label: t('row.harness.label'), value: labels.find((label) => label === item.harnessLabels[item.latestHarness]) ?? labels[0]!, values: labels }],
   });
 }
 
-const snoozeForm = (title: string): ActionForm => form({ question: 'Snooze', subtitle: title, action: 'Snooze', fields: [{ kind: 'wake', key: 'until', sets: 'until', label: 'Snooze until' }] });
+const snoozeForm = (title: string): ActionForm => form({ question: t('row.snooze.go.label'), subtitle: title, action: t('row.snooze.go.label'), fields: [{ kind: 'wake', key: 'until', sets: 'until', label: t('row.snooze.until.label') }] });
 
 /** Whether a pool ticket's row offers Start: once triage chose a playbook, unless triage failed. */
 const picks = (row: ActionRow): boolean => mainOf(row) === 'start' && 'pool' in row;
@@ -185,21 +180,21 @@ function customizeForm(item: WorkItemView, pins = false): ActionForm {
   const tiled = item.icon != null || item.letter != null;
   const resets = item.pinnedAt != null ? tiled && (named || item.color != null) : named || tiled || item.color != null;
   const tile: FormField[] = [
-    { kind: 'icon', key: 'icon', sets: 'icon', label: 'Tile', value: item.icon ?? null, shapes: item.icon == null ? null : workIconShapes(item.icon), required: pins },
+    { kind: 'icon', key: 'icon', sets: 'icon', label: t('row.tile.label'), value: item.icon ?? null, shapes: item.icon == null ? null : workIconShapes(item.icon), required: pins },
     { kind: 'letter', key: 'letter', sets: 'letter', value: item.letter ?? null },
-    { kind: 'color', key: 'color', sets: 'color', label: 'Color', value: item.color ?? null },
+    { kind: 'color', key: 'color', sets: 'color', label: t('row.color.label'), value: item.color ?? null },
   ];
 
   return pins
-    ? form({ question: 'Pin work item', subtitle: shownTitle(item, item.ticket), action: 'Pin', fields: tile })
+    ? form({ question: t('row.pin.question'), subtitle: shownTitle(item, item.ticket), action: t('row.pin.label'), fields: tile })
     : form({
-        question: 'Customize work item',
-        action: 'Save',
-        clear: resets ? 'Reset' : null,
+        question: t('row.customize.question'),
+        action: t('common.save.label'),
+        clear: resets ? t('common.reset.label') : null,
         fields: [
-          { kind: 'line', key: 'text', sets: 'name', label: 'Name', text: shownTitle(item, item.ticket), max: MAX_NAME_CHARS, ...(named ? { note: `Ticket title: ${item.ticket.title}` } : {}) },
+          { kind: 'line', key: 'text', sets: 'name', label: t('row.name.label'), text: shownTitle(item, item.ticket), max: MAX_NAME_CHARS, ...(named ? { note: t('row.customize.ticketTitle.note', { title: item.ticket.title }) } : {}) },
           ...tile,
-          { kind: 'check', key: 'pinned', sets: 'pinned', label: 'Pin to the side bar', value: item.pinnedAt != null },
+          { kind: 'check', key: 'pinned', sets: 'pinned', label: t('row.customize.pin.label'), value: item.pinnedAt != null },
         ],
       });
 }
@@ -228,9 +223,9 @@ const pinAction = (id: 'pin' | 'unpin'): WorkActionEntry =>
       const item = itemOf(row);
 
       if (item === null || (item.pinnedAt != null) !== (id === 'unpin')) return null;
-      if (id === 'unpin') return { label: 'Unpin', icon: 'pinned', group: 'notes', main: false };
+      if (id === 'unpin') return { label: t('row.unpin.label'), icon: 'pinned', group: 'notes', main: false };
 
-      return item.icon == null && item.letter == null ? { label: 'Pin…', icon: 'pin', group: 'notes', main: false, form: customizeForm(item, true) } : { label: 'Pin', icon: 'pin', group: 'notes', main: false };
+      return item.icon == null && item.letter == null ? { label: t('row.pinWith.label'), icon: 'pin', group: 'notes', main: false, form: customizeForm(item, true) } : { label: t('row.pin.label'), icon: 'pin', group: 'notes', main: false };
     },
     // Pin… takes the tile and color alone; Pin takes them too, so a Pin… form sent after another device gave the work item a tile keeps them.
     input: ({ text: _name, pinned: _pinned, ...tile }) => (id === 'pin' ? customized(tile) : { value: {} }),
@@ -242,16 +237,16 @@ const snoozes = (row: ActionRow): boolean => 'pool' in row || row.item.status !=
 
 /** The built-in work item actions, in the row menu's order within each group. */
 export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
-  flowAction('start', (row) => (itemOf(row)?.status === 'unstarted' || picks(row) ? { label: 'Start', icon: 'play', group: 'work' } : null), startEvent, true),
+  flowAction('start', (row) => (itemOf(row)?.status === 'unstarted' || picks(row) ? { label: t('common.start.label'), icon: 'play', group: 'work' } : null), startEvent, true),
   // Change start… on a queued work item that never had a session: the page's draft sends every choice whole (the playbook as `choice`, the
   // guidance as `text`, and the model and mode), so a blank or null one clears it; one that leaves any out is from a page that has no draft.
   workAction<Extract<RowOperatorEvent, { type: 'change-start' }>>('change-start', {
     offer: (row) => {
       const item = itemOf(row);
 
-      return item?.status === 'queued' && item.sessions.length === 0 ? { label: 'Change start…', icon: 'edit', group: 'work', main: false } : null;
+      return item?.status === 'queued' && item.sessions.length === 0 ? { label: t('row.changeStart.label'), icon: 'edit', group: 'work', main: false } : null;
     },
-    input: (sent) => pickedWithoutMode(sent.model) ? { refused: CHOOSE_START_MODE } : (sent.choice === undefined || sent.text === undefined || sent.model === undefined || sent.mode === undefined ? { refused: 'Change start… runs from the composer. Reload the page to use it.' } : { value: { type: 'change-start', workItemId: -1, playbook: sent.choice, guidance: sent.text ?? null, choice: sent.model ?? null, mode: sent.mode ?? null } }),
+    input: (sent) => pickedWithoutMode(sent.model) ? { refused: t('row.chooseStartMode.error') } : (sent.choice === undefined || sent.text === undefined || sent.model === undefined || sent.mode === undefined ? { refused: t('row.changeStart.oldPage.error') } : { value: { type: 'change-start', workItemId: -1, playbook: sent.choice, guidance: sent.text ?? null, choice: sent.model ?? null, mode: sent.mode ?? null } }),
     run: (event, row, ports) => ports.send({ ...event, workItemId: itemOf(row)!.id }),
   }),
   // The review's caption, such as ship, names the button; the action is still Approve.
@@ -262,7 +257,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       const caption = item?.approval?.caption ?? null;
 
       return item !== null && showsApprove(item)
-        ? { label: caption === null ? 'Approve' : caption.replace(/^\p{L}/u, (first) => first.toUpperCase()), icon: 'check', group: 'work', ...(approvable(item, item.approval) ? {} : { disabled: APPROVE_WAITS }) }
+        ? { label: caption === null ? t('row.approve.label') : caption.replace(/^\p{L}/u, (first) => first.toUpperCase()), icon: 'check', group: 'work', ...(approvable(item, item.approval) ? {} : { disabled: t('row.approveWaits.tip') }) }
         : null;
     },
     onItem('approve'),
@@ -278,7 +273,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       const starting = session?.state === 'starting' && session.view.held;
       const stops = item !== null && (isStoppableSession(session) || starting || session?.view.messageResumes === true || (session === null && ((item.leftovers?.length ?? 0) > 0 || item.resuming === true)));
 
-      return stops ? { label: 'Stop session', icon: 'debug-stop', group: 'work', form: form({ question: `Stop the session for ${row.ticket}?`, detail: "Volant Code stops the session's process. The work item then waits for you: as Stopped by you, or for your review if one was pending.", action: 'Stop session', danger: true }) } : null;
+      return stops ? { label: t('row.stop.label'), icon: 'debug-stop', group: 'work', form: form({ question: t('row.stop.question', { ticket: row.ticket }), detail: t('row.stop.help'), action: t('row.stop.label'), danger: true }) } : null;
     },
     onItem('stop'),
   ),
@@ -288,7 +283,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     (row) => {
       const item = itemOf(row);
 
-      return item !== null && retryOffered(item) ? { label: 'Retry', icon: 'refresh', group: 'work' } : null;
+      return item !== null && retryOffered(item) ? { label: t('common.retry.label'), icon: 'refresh', group: 'work' } : null;
     },
     onItem('retry'),
   ),
@@ -298,7 +293,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       const item = itemOf(row);
       const form = item === null ? null : retryInForm(item);
 
-      return form === null ? null : { label: 'Retry setup in another harness…', icon: 'refresh', group: 'work', main: false, form };
+      return form === null ? null : { label: t('row.retrySetup.label'), icon: 'refresh', group: 'work', main: false, form };
     },
     input: formInput,
     run: (fields, row, ports) => {
@@ -309,18 +304,18 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
     },
   }),
   // A pool ticket's triage again, after a failed triage.
-  flowAction('triage-again', (row) => (mainOf(row) === 'triage-again' ? { label: 'Triage again', icon: 'search', group: 'work' } : null), (row) => ({ type: 'retriage-pool', ticketId: ticketOf(row).id })),
-  flowAction('mark-done', (row) => (itemOf(row) !== null && itemOf(row)!.status !== 'done' ? { label: 'Mark done', icon: 'pass', group: 'state' } : null), onItem('mark-done')),
-  flowAction('reopen', (row) => (itemOf(row)?.status === 'done' && itemOf(row)!.reopenable ? { label: 'Reopen', icon: 'issue-reopened', group: 'state' } : null), onItem('reopen')),
+  flowAction('triage-again', (row) => (mainOf(row) === 'triage-again' ? { label: t('row.triageAgain.label'), icon: 'search', group: 'work' } : null), (row) => ({ type: 'retriage-pool', ticketId: ticketOf(row).id })),
+  flowAction('mark-done', (row) => (itemOf(row) !== null && itemOf(row)!.status !== 'done' ? { label: t('row.markDone.label'), icon: 'pass', group: 'state' } : null), onItem('mark-done')),
+  flowAction('reopen', (row) => (itemOf(row)?.status === 'done' && itemOf(row)!.reopenable ? { label: t('row.reopen.label'), icon: 'issue-reopened', group: 'state' } : null), onItem('reopen')),
   // Snooze… asks for the wake time; Unsnooze shows while snoozed, so a snoozed ticket can take a new wake time without waking first.
-  flowAction('snooze', (row) => (snoozes(row) ? { label: 'Snooze…', icon: 'clockface', group: 'state', form: snoozeForm('item' in row ? shownTitle(row.item, row.item.ticket) : row.pool.ticket.title) } : null), (row) => ({ type: 'snooze', ticketId: ticketOf(row).id })),
-  flowAction('unsnooze', (row) => (snoozes(row) && ticketOf(row).snoozed ? { label: 'Unsnooze', icon: 'debug-restart', group: 'state' } : null), (row) => ({ type: 'restore', ticketId: ticketOf(row).id })),
+  flowAction('snooze', (row) => (snoozes(row) ? { label: t('row.snooze.label'), icon: 'clockface', group: 'state', form: snoozeForm('item' in row ? shownTitle(row.item, row.item.ticket) : row.pool.ticket.title) } : null), (row) => ({ type: 'snooze', ticketId: ticketOf(row).id })),
+  flowAction('unsnooze', (row) => (snoozes(row) && ticketOf(row).snoozed ? { label: t('row.unsnooze.label'), icon: 'debug-restart', group: 'state' } : null), (row) => ({ type: 'restore', ticketId: ticketOf(row).id })),
   // The work item's name, which it shows in place of its ticket's title, its tile's icon or letter and color, and its pin to the side bar.
   workAction<Customized>('customize', {
     offer: (row) => {
       const item = itemOf(row);
 
-      return item === null ? null : { label: 'Customize…', icon: 'edit', group: 'notes', main: false, form: customizeForm(item) };
+      return item === null ? null : { label: t('row.customize.label'), icon: 'edit', group: 'notes', main: false, form: customizeForm(item) };
     },
     input: customized,
     run: (fields, row, ports) => ports.send({ type: 'customize', workItemId: itemOf(row)!.id, ...fields }),
@@ -328,7 +323,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
   pinAction('pin'),
   pinAction('unpin'),
   // A note on the work item, which its row shows in a tooltip on line 2.
-  flowAction('comment', (row) => (itemOf(row) === null ? null : { label: 'Add comment…', icon: 'comment', group: 'notes', form: form({ question: 'Add comment', detail: 'Shown on the work item only; it is not sent to the ticket.', action: 'Add', fields: [mainText('text')] }) }), onItem('comment')),
+  flowAction('comment', (row) => (itemOf(row) === null ? null : { label: t('row.comment.label'), icon: 'comment', group: 'notes', form: form({ question: t('row.comment.question'), detail: t('row.comment.help'), action: t('common.add.label'), fields: [mainText('text')] }) }), onItem('comment')),
   // A starting session has no short ID to stop yet, except one the server holds, which it ends once its start returns.
   flowAction(
     'delete',
@@ -337,7 +332,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
       const session = item === null ? null : activeSession(item);
       const heldStart = session?.state === 'starting' && session.view.held;
 
-      return item === null || (session?.state === 'starting' && !heldStart) ? null : { label: 'Delete', icon: 'trash', group: 'asking', form: form({ ...deleteConfirm(item, heldStart || isStoppableSession(session), { labels: 'item' in row ? row.labels : {} }), danger: true }) };
+      return item === null || (session?.state === 'starting' && !heldStart) ? null : { label: t('row.delete.label'), icon: 'trash', group: 'asking', form: form({ ...deleteConfirm(item, heldStart || isStoppableSession(session), { labels: 'item' in row ? row.labels : {} }), danger: true }) };
     },
     onItem('delete'),
   ),

@@ -1,3 +1,4 @@
+import { t } from '@volant/shared/language/serverTexts';
 import type { CodeWindow } from '../access/workspaces.js';
 import { ARTIFACT_NAME } from '../conversation/artifacts.js';
 
@@ -14,12 +15,6 @@ export interface PageOpen {
   file?: string;
 }
 
-/** The words of the row's open that starts VS Code on its window. */
-export const OPEN_IN_VSCODE = 'Open in VS Code';
-
-/** The words of the row's open that shows an in-review row's draft. */
-export const OPEN_REPORT = 'Open report';
-
 /**
  * What the row opens from the page: Open in VS Code when it has a window with a workspace file, then Open report when it has a draft, `draft`,
  * with or without a window, and the file of a draft that names an artifact, `file` (`draftFile`). The page shows History itself, and its
@@ -27,9 +22,9 @@ export const OPEN_REPORT = 'Open report';
  */
 export function pageOpens(window: CodeWindow | null, draft: string | null, file: string | null = null): PageOpen[] {
   const opened = draft === null || draft === '' ? null : ARTIFACT_NAME.test(draft) ? { artifact: draft, ...(file === null ? {} : { file }) } : { file: draft };
-  const report = opened === null ? [] : [{ label: OPEN_REPORT, icon: 'symbol-file', ...opened }];
+  const report = opened === null ? [] : [{ label: t('row.openReport.label'), icon: 'symbol-file', ...opened }];
 
-  return [...(window?.file == null ? [] : [{ label: OPEN_IN_VSCODE, icon: 'vscode' }]), ...report];
+  return [...(window?.file == null ? [] : [{ label: t('common.openInCode.label'), icon: 'vscode' }]), ...report];
 }
 
 /** The file of an approval's draft that names the work item's artifact: its kept path, by its ID among `artifacts`; null for a draft that names no artifact or is not found. */

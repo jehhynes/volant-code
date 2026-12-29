@@ -75,7 +75,7 @@ describe('textProblems', () => {
 describe('declared fields', () => {
   it('refuses text written in a field the server sends, and passes a key and other text', () => {
     problems({ 'log.pause.label': 'Pause' });
-    write('packages/codex/src/settings.ts', "const a = { key: 'path', type: 'text', label: 'Path' };\nconst b = { key: 'mode', type: 'select', label: english.t('log.pause.label'), default: 'Auto' };\nconst d = { key: 'speed', type: 'select', label: english.t('log.pause.label'), optionLabels: { fast: 'Fast' } };\nconst c = { label: 'Codex', icon: 'x' };\n");
+    write('packages/codex/src/settings.ts', "const a = { key: 'path', type: 'text', label: 'Path' };\nconst b = { key: 'mode', type: 'select', label: t('log.pause.label'), default: 'Auto' };\nconst d = { key: 'speed', type: 'select', label: t('log.pause.label'), optionLabels: { fast: 'Fast' } };\nconst c = { label: 'Codex', icon: 'x' };\n");
     expect(textProblems(root)).toEqual([expect.stringContaining("packages/codex/src/settings.ts:1 writes a field's label in code"), expect.stringContaining("packages/codex/src/settings.ts:3 writes a field's option fast in code")]);
   });
 });
@@ -83,7 +83,7 @@ describe('declared fields', () => {
 describe('History entries', () => {
   it('refuses an entry text written in code, in a choice too, and passes a key and a value', () => {
     problems({ 'log.pause.label': 'Pause' });
-    write('packages/domain/src/transitions/triage.ts', "const a = { icon: 'x', text: 'Triage failed' };\nconst b = { icon: 'x', text: on ? english.t('log.pause.label') : `Chose ${name}` };\nconst c = { icon: 'x', text: english.t('log.pause.label') };\nconst d = { text: '' };\n");
+    write('packages/domain/src/transitions/triage.ts', "const a = { icon: 'x', text: 'Triage failed' };\nconst b = { icon: 'x', text: on ? t('log.pause.label') : `Chose ${name}` };\nconst c = { icon: 'x', text: t('log.pause.label') };\nconst d = { text: '' };\n");
     expect(textProblems(root)).toEqual([expect.stringContaining('triage.ts:1 writes a History'), expect.stringContaining('triage.ts:2 writes a History')]);
   });
 });

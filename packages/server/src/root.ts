@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { arch, homedir, hostname, release, type, version } from 'node:os';
 import { dirname, join } from 'node:path';
+import { setServerLanguage } from '@volant/shared/language/serverTexts';
 import { registry } from '@volant/shared/registry';
 import { reportTools } from '@volant/domain/reports/reports';
 import { RepeatedLog } from '@volant/core/log';
@@ -535,6 +536,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const tools = reportTools();
   const config = await ConfigService.open({ configDir, harnesses, plugins, recorded, log });
   const settings = () => config.current().settings;
+
+  setServerLanguage(settings().web.language);
+
   const codeHosts = options.codeHosts(() => settings().sources);
   const now = options.deps?.now ?? Date.now;
   const exec = options.deps?.exec ?? spawnExec;
@@ -542,6 +546,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const environment = environmentIdentity({ store: store.environment, machineId: await readMachineId(exec), now: now(), log });
   // The first listener, so no poll or schedule of a file just loaded runs before each project's auto-start is right in the database.
   config.onReload((next, before) => {
+    setServerLanguage(next.settings.web.language);
     for (const [key, { managedBy }] of Object.entries(next.settings.projects)) {
       const manager = before.settings.projects[key]?.managedBy?.id ?? environment.id;
 

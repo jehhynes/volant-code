@@ -5,7 +5,7 @@ import type { Comment, Ticket, WorkItem } from '../model.js';
 import { timeAt } from '@volant/shared/time';
 import { isTileColor, MAX_PINNED, tileLetter } from '@volant/shared/list/workLook';
 import type { TileColor } from '@volant/shared/list/workLook';
-import { english } from '@volant/shared/language/texts';
+import { t } from '@volant/shared/language/serverTexts';
 
 /**
  * The operator's own actions on tickets and work items: snooze, restore, comment and customize.
@@ -49,20 +49,20 @@ export function operatorActionLine(fact: OperatorActionFact, now: number): Histo
 
   switch (fact.type) {
     case 'snoozed':
-      return { ...you, icon: 'bell-slash', text: fact.until === null ? english.t('history.youSnoozedIndefinitely.event') : english.t('history.youSnoozedUntil.event', { time: timeAt(fact.until, now) }), says: ['snoozed'] };
+      return { ...you, icon: 'bell-slash', text: fact.until === null ? t('history.youSnoozedIndefinitely.event') : t('history.youSnoozedUntil.event', { time: timeAt(fact.until, now) }), says: ['snoozed'] };
     case 'unsnoozed':
-      return { ...you, icon: 'bell', text: english.t('history.youUnsnoozed.event'), says: ['snoozed'] };
+      return { ...you, icon: 'bell', text: t('history.youUnsnoozed.event'), says: ['snoozed'] };
     case 'commented':
       // A refused comment's text is blank.
-      return { ...you, icon: 'comment', text: english.t('history.youCommented.event'), detail: fact.text === '' ? null : fact.text };
+      return { ...you, icon: 'comment', text: t('history.youCommented.event'), detail: fact.text === '' ? null : fact.text };
     case 'renamed':
-      return fact.name === null ? { ...you, icon: 'edit', text: english.t('history.youClearedName.event'), says: ['name'] } : { ...you, icon: 'edit', text: english.t('history.youRenamed.event'), detail: fact.name, says: ['name'] };
+      return fact.name === null ? { ...you, icon: 'edit', text: t('history.youClearedName.event'), says: ['name'] } : { ...you, icon: 'edit', text: t('history.youRenamed.event'), detail: fact.name, says: ['name'] };
     case 'customized':
       return customizedLine(fact);
     case 'moved':
-      return { ...you, icon: 'list-ordered', text: english.t('history.youMoved.event') };
+      return { ...you, icon: 'list-ordered', text: t('history.youMoved.event') };
     case 'position-reset':
-      return { ...you, icon: 'list-ordered', text: english.t('history.youResetPosition.event') };
+      return { ...you, icon: 'list-ordered', text: t('history.youResetPosition.event') };
   }
 }
 
@@ -75,17 +75,17 @@ function customizedLine(fact: Extract<OperatorActionFact, { type: 'customized' }
   const fields = Object.keys(changed);
 
   if (fields.length === 1 && fact.pinned !== undefined) {
-    return { ...you, icon: fact.pinned ? 'pinned' : 'pin', text: fact.pinned ? english.t('history.youPinned.event') : english.t('history.youUnpinned.event') };
+    return { ...you, icon: fact.pinned ? 'pinned' : 'pin', text: fact.pinned ? t('history.youPinned.event') : t('history.youUnpinned.event') };
   }
 
   if (fields.length === 1 && fact.name !== undefined) {
     return operatorActionLine({ type: 'renamed', name: fact.name }, 0);
   }
 
-  const set = (label: string, value: string | null | undefined): string[] => (value === undefined ? [] : [english.t('history.customizedField.event', { field: label, value: value ?? english.t('history.customizedNone.event') })]);
-  const detail = [...set(english.t('history.name.label'), fact.name), ...set(english.t('common.icon.label'), fact.icon), ...set(english.t('history.letter.label'), fact.letter), ...set(english.t('history.color.label'), fact.color), ...(fact.pinned === undefined ? [] : [fact.pinned ? english.t('history.customizedPinned.event') : english.t('history.customizedUnpinned.event')])].join(' · ');
+  const set = (label: string, value: string | null | undefined): string[] => (value === undefined ? [] : [t('history.customizedField.event', { field: label, value: value ?? t('history.customizedNone.event') })]);
+  const detail = [...set(t('history.name.label'), fact.name), ...set(t('common.icon.label'), fact.icon), ...set(t('history.letter.label'), fact.letter), ...set(t('history.color.label'), fact.color), ...(fact.pinned === undefined ? [] : [fact.pinned ? t('history.customizedPinned.event') : t('history.customizedUnpinned.event')])].join(' · ');
 
-  return { ...you, icon: 'symbol-color', text: english.t('history.youCustomized.event'), detail, says: fields.filter((field) => field !== 'pinned') };
+  return { ...you, icon: 'symbol-color', text: t('history.youCustomized.event'), detail, says: fields.filter((field) => field !== 'pinned') };
 }
 
 /** The event's ticket, or null when it does not exist. */

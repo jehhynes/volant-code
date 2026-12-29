@@ -1,5 +1,6 @@
 // The list rows' commands from the web page: a row's controls, a pool ticket's controls, Open in VS Code and a
 // link opened in the default browser.
+import { t } from '@volant/shared/language/serverTexts';
 import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowOpen } from '@volant/shared/routes/workItemActionRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
 import { AttachmentError, firstMessageFiles } from '../new-session/firstMessageFiles.js';
@@ -57,9 +58,9 @@ export class RowCommands {
 
   /** Start with files: `run` saves them under the work item with their mentions after the prompt, and starts; they are deleted when the start is refused. */
   #startWithFiles(id: string, sent: RowControl, files: NonNullable<RowAction['files']>, run: (saved: ReturnType<typeof firstMessageFiles>) => Why): RouteReply<{ done: true }> {
-    if (id !== 'start') return { status: 400, body: { error: 'Only Start takes files.' } };
+    if (id !== 'start') return { status: 400, body: { error: t('row.onlyStartFiles.error') } };
     // A start without a prompt runs its playbook's; files go only with a prompt the page shows.
-    if (sent.prompt == null || sent.prompt.trim() === '') return { status: 400, body: { error: 'Files go with a prompt.' } };
+    if (sent.prompt == null || sent.prompt.trim() === '') return { status: 400, body: { error: t('row.filesNeedPrompt.error') } };
 
     const attachments = firstMessageFiles(files, sent.prompt, this.deps.now?.() ?? Date.now(), this.deps.uploadDir);
     let why: Why;

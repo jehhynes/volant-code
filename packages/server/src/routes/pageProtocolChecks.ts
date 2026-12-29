@@ -12,7 +12,7 @@ import type { ScopeView as WireScopeView, WorkItemEntry as WireWorkItemEntry } f
 import type { SessionView as WireSessionView } from '@volant/shared/routes/sessionRoutes';
 import type { ArtifactView, MessageView, ReplyView, ScopeView, SessionView, StateView, WorkItemEntry } from '../conversation/conversation.js';
 import type { PageHeader, PageListGroup, SourceGroup } from '../read-model/readModel.js';
-import type { CATEGORIES, Entry, HistoryView, Section } from '../read-model/history.js';
+import type { historyCategories, Entry, HistoryView, Section } from '../read-model/history.js';
 import type { ChangeRow, ChangesView, DiffView, FileView } from '../changes/changes.js';
 
 /** `Sent`, which must carry every field `Read` has, with types the page accepts. */
@@ -29,7 +29,7 @@ export type PageProtocolChecks = [
   Carries<PageListGroup, WirePageGroup>,
   Carries<PageHeader, WirePageHeader>,
   Carries<SourceGroup, WireSourceGroup>,
-  Carries<(typeof CATEGORIES)[number], WireHistoryCategory>,
+  Carries<ReturnType<typeof historyCategories>[number], WireHistoryCategory>,
   Carries<HistoryView, WireHistoryView>,
   Carries<Section, WireHistorySection>,
   Carries<Entry, WireHistoryEntry>,

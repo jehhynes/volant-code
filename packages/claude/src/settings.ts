@@ -1,5 +1,5 @@
-import { english } from '@volant/shared/language/texts';
-import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
+import { t } from '@volant/shared/language/serverTexts';
+import type { Field, HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { HarnessValues } from '@volant/domain/contract/harness';
 import { MODEL_COMPANIONS, modelFields, PERMISSION_MODES, programFields } from '@volant/domain/harnesses/harness';
 import { SESSION_MODES } from '@volant/shared/sessionMode';
@@ -7,21 +7,23 @@ import type { SessionMode } from '@volant/shared/sessionMode';
 
 /** Claude's settings in settings.json's `harnesses.claude` object. */
 export const CLAUDE_SETTINGS: HarnessSettings = {
-  fields: [
-    { key: 'model', label: english.t('settings.claude.model.label'), type: 'model', default: '', companions: MODEL_COMPANIONS },
+  get fields(): readonly Field[] {
+    return [
+    { key: 'model', label: t('settings.claude.model.label'), type: 'model', default: '', companions: MODEL_COMPANIONS },
     ...modelFields(),
-    { key: 'permissionMode', label: english.t('settings.claude.permissionMode.label'), type: 'select', default: 'auto', options: PERMISSION_MODES },
-    { key: 'mode', label: english.t('settings.claude.mode.label'), type: 'select', default: 'structured', options: SESSION_MODES, help: english.t('settings.harness.mode.help', { harness: 'Claude Code' }) },
+    { key: 'permissionMode', label: t('settings.claude.permissionMode.label'), type: 'select', default: 'auto', options: PERMISSION_MODES },
+    { key: 'mode', label: t('settings.claude.mode.label'), type: 'select', default: 'structured', options: SESSION_MODES, help: t('settings.harness.mode.help', { harness: 'Claude Code' }) },
     ...programFields('Claude Code'),
     {
       key: 'codeMode',
-      label: english.t('settings.claude.codeMode.label'),
+      label: t('settings.claude.codeMode.label'),
       type: 'boolean',
-      help: english.t('settings.claude.codeMode.help'),
+      help: t('settings.claude.codeMode.help'),
       default: false,
       advanced: true,
     },
-  ],
+  ];
+  },
   permissionModes: PERMISSION_MODES,
   launch: { permissionMode: 'permissionMode', model: 'model', mode: 'mode' },
 };

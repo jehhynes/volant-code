@@ -21,7 +21,7 @@ const PLURAL = /_(zero|one|two|few|many|other)$/;
 const PLACEHOLDER = /\{\{(\w+)\}\}/g;
 export const LABEL_CHARS = 40;
 /** The names a label may hold in capitals after its first word. */
-const NAMES = ['Volant Code', 'VS Code', 'GitHub', 'Node.js', 'Code Mode', 'Tailscale', 'Browse', 'History', 'Models and harnesses', 'Your environments', 'Program Files', '2026 Light', '2026 Dark'];
+const NAMES = ['Volant Code', 'Settings', 'VS Code', 'GitHub', 'Node.js', 'Code Mode', 'Tailscale', 'Browse', 'History', 'Models and harnesses', 'Your environments', 'Program Files', '2026 Light', '2026 Dark'];
 const CONTRACTION = /\b[a-z]+(?:n['’]t|['’](?:re|ve|ll|d|m))\b|\b(?:it|that|there|here|what|who|let|he|she)['’]s\b/i;
 
 const baseOf = (key) => key.replace(PLURAL, '');
@@ -124,10 +124,10 @@ function usesByKey(texts, files) {
   return uses;
 }
 
-/** The files outside the page that declare settings fields the server sends as finished text: their texts come from `english.t(...)`. Volant Code's own section fields hold keys, which their type checks. */
+/** The files outside the page that declare settings fields the server sends as finished text: their texts come from `t(...)`. Volant Code's own section fields hold keys, which their type checks. */
 const FIELD_FILES = ['packages/domain/src/harnesses/harness.ts', 'packages/claude/src/settings.ts', 'packages/codex/src/settings.ts', 'packages/antigravity/src/settings.ts', 'packages/github/src/config.ts'];
 
-/** The files that word History's entries: their texts come from `english.t(...)`. */
+/** The files that word History's entries: their texts come from `t(...)`. */
 const HISTORY_FILES = [...['approval', 'assignmentHistory', 'commandHistory', 'facts', 'operatorActions', 'serverHistory', 'sessionHistory', 'triage'].map((name) => `packages/domain/src/transitions/${name}.ts`), 'packages/domain/src/reports/reports.ts', 'packages/server/src/read-model/history.ts'];
 
 /** Whether `node` is a text written in code, or a choice (`a ? 'b' : c`) with one. */
@@ -141,7 +141,7 @@ function historyLiterals(file) {
   const text = file.lines.join('\n');
   const found = [];
   const visit = (node) => {
-    if (ts.isPropertyAssignment(node) && node.name.text === 'text' && isLiteral(node.initializer)) found.push(`${file.path}:${text.slice(0, node.end).split('\n').length} writes a History entry's text in code: put it in ${FOLDER}/en and give it with english.t(<key>)`);
+    if (ts.isPropertyAssignment(node) && node.name.text === 'text' && isLiteral(node.initializer)) found.push(`${file.path}:${text.slice(0, node.end).split('\n').length} writes a History entry's text in code: put it in ${FOLDER}/en and give it with t(<key>)`);
     node.forEachChild(visit);
   };
 
@@ -166,7 +166,7 @@ function fieldLiterals(file) {
         for (const name of [...given.keys()].filter((one) => ['label', 'help', 'hint'].includes(one) || one.startsWith('option '))) {
           const value = given.get(name);
 
-          if (value !== undefined && isLiteral(value)) found.push(`${file.path}:${text.slice(0, value.end).split('\n').length} writes a field's ${name} in code: put it in ${FOLDER}/en and give it with english.t(<key>)`);
+          if (value !== undefined && isLiteral(value)) found.push(`${file.path}:${text.slice(0, value.end).split('\n').length} writes a field's ${name} in code: put it in ${FOLDER}/en and give it with t(<key>)`);
         }
       }
     }

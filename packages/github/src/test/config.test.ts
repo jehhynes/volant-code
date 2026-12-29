@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { describeGithub, GITHUB_FIELDS, parseGithubConfig } from '../config.js';
+import { describeGithub, githubFields, parseGithubConfig } from '../config.js';
 import { ghArgs, ghError } from '../gh.js';
 
 const VALID = { repo: 'acme/widgets', logins: ['work-login'], project: { owner: 'acme', number: 3 }, assignedStatuses: ['⚒️ Dev'] };
@@ -37,9 +37,9 @@ describe('parseGithubConfig', () => {
     const full = { ...VALID, labels: { 'acme/tools': 'tools' }, requireAssignee: false, waitForBlockers: true, includeClosed: true, ghPath: 'gh', branchPattern: '^(\\d+)-', maxPages: 2, rolesFile: '' };
 
     expect(parseGithubConfig(full)).toMatchObject({ issues: [] });
-    expect(new Set(GITHUB_FIELDS.map((field) => field.key.split('.')[0]))).toEqual(new Set(Object.keys(full)));
-    expect(GITHUB_FIELDS.filter((field) => field.key.startsWith('project.')).map((field) => field.key)).toEqual(['project.owner', 'project.number', 'project.statusField']);
-    expect(GITHUB_FIELDS.find((field) => field.key === 'labels')?.type).toBe('map');
+    expect(new Set(githubFields().map((field) => field.key.split('.')[0]))).toEqual(new Set(Object.keys(full)));
+    expect(githubFields().filter((field) => field.key.startsWith('project.')).map((field) => field.key)).toEqual(['project.owner', 'project.number', 'project.statusField']);
+    expect(githubFields().find((field) => field.key === 'labels')?.type).toBe('map');
   });
 
   it('keeps requireAssignee off', () => {

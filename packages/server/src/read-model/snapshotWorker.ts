@@ -1,5 +1,6 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import type { MessagePort } from 'node:worker_threads';
+import { setServerLanguage } from '@volant/shared/language/serverTexts';
 import { Store } from '../db/store.js';
 import type { Contributions } from '../contributions.js';
 import { readModel } from './readModel.js';
@@ -35,6 +36,8 @@ export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, da
 
   port.on('message', (request: SnapshotRequest) => {
     try {
+      // The worker is a thread with modules of its own, so it is told the language with each request.
+      setServerLanguage(request.inputs.settings.web.language);
       store ??= Store.openReadOnly(data.db);
 
       const reader = store;

@@ -1,10 +1,11 @@
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { HistoryLine } from './historyLine.js';
 import { MARK_ICONS } from '@volant/shared/list/marks';
 import type { WaitKind } from '../contract/harness.js';
 import type { LimitReading, SessionMode, SessionState } from '../model.js';
 import { timeAt } from '@volant/shared/time';
 import { modelName } from '@volant/shared/models';
-import { english } from '@volant/shared/language/texts';
+import { t } from '@volant/shared/language/serverTexts';
 
 // The facts a session's start, stop, usage limit and observed state record and their History entries, kept apart from the flow so History's
 // formatters import no settings or flow code.
@@ -93,17 +94,17 @@ const capital = (text: string): string => text.charAt(0).toUpperCase() + text.sl
 
 /** A usage limit's reset, and `continues`, who continues the session when its CLI waits for it itself, worded against `now`. */
 export function limitText(limit: Partial<LimitFact>, continues: string | null, now: number): string {
-  const reset = typeof limit.resetsAt === 'number' ? english.t('history.limitResets.event', { time: timeAt(limit.resetsAt, now) }) : english.t('history.limitNoReset.event');
+  const reset = typeof limit.resetsAt === 'number' ? t('history.limitResets.event', { time: timeAt(limit.resetsAt, now) }) : t('history.limitNoReset.event');
 
-  return limit.cli === true && continues !== null ? english.t('history.limitContinues.event', { reset, continues }) : reset;
+  return limit.cli === true && continues !== null ? t('history.limitContinues.event', { reset, continues }) : reset;
 }
 
 /** A model switch's fields as History words them, such as "Sonnet 5.5, effort medium". */
 function switchedText(fact: Extract<SessionFact, { type: 'model-switched' }>): string {
   const parts = [
     ...(fact.model == null ? [] : [modelName(fact.model)]),
-    ...(fact.effort == null ? [] : [english.t('history.switchedEffort.event', { effort: fact.effort })]),
-    ...(fact.speed == null ? [] : [english.t('history.switchedSpeed.event', { speed: fact.speed })]),
+    ...(fact.effort == null ? [] : [t('history.switchedEffort.event', { effort: fact.effort })]),
+    ...(fact.speed == null ? [] : [t('history.switchedSpeed.event', { speed: fact.speed })]),
   ];
 
   return parts.join(', ');
@@ -117,59 +118,59 @@ export function sessionLine(fact: SessionFact, session: SessionNames, now: numbe
 
   switch (fact.type) {
     case 'session-started':
-      return { category: 'session', icon: 'terminal', text: session.mode === null ? english.t('history.sessionStarted.event', { session: subject }) : english.t('history.sessionStartedInMode.event', { session: subject, mode: session.mode }), says: ['state', 'nativeSessionId', 'shortId'] };
+      return { category: 'session', icon: 'terminal', text: session.mode === null ? t('history.sessionStarted.event', { session: subject }) : t('history.sessionStartedInMode.event', { session: subject, mode: session.mode }), says: ['state', 'nativeSessionId', 'shortId'] };
     case 'session-start-failed':
-      return { category: 'session', icon: 'error', text: english.t('history.sessionStartFailed.event'), detail: fact.message, tone: 'error', says: ['state', 'outcome', 'outcomeDetail', 'released'] };
+      return { category: 'session', icon: 'error', text: t('history.sessionStartFailed.event'), detail: fact.message, tone: 'error', says: ['state', 'outcome', 'outcomeDetail', 'released'] };
     case 'session-start-unconfirmed':
-      return { category: 'session', icon: 'warning', text: english.t('history.sessionStartUnconfirmed.event'), detail: fact.message, tone: 'warning', says: ['error'] };
+      return { category: 'session', icon: 'warning', text: t('history.sessionStartUnconfirmed.event'), detail: fact.message, tone: 'warning', says: ['error'] };
     case 'stopped':
       return fact.reason === 'release'
-        ? { category: 'session', icon: 'debug-disconnect', text: english.t('history.sessionReleased.event', { session: name }), says: ['state', 'released'] }
-        : { category: 'session', icon: 'debug-stop', text: english.t('history.sessionStopped.event', { session: subject }), says: ['state', 'released'] };
+        ? { category: 'session', icon: 'debug-disconnect', text: t('history.sessionReleased.event', { session: name }), says: ['state', 'released'] }
+        : { category: 'session', icon: 'debug-stop', text: t('history.sessionStopped.event', { session: subject }), says: ['state', 'released'] };
     case 'stop-failed':
-      return { category: 'session', icon: 'error', text: fact.reason === 'release' ? english.t('history.sessionReleaseFailed.event') : english.t('history.sessionStopFailed.event'), detail: fact.message, tone: 'error', says: ['error'] };
+      return { category: 'session', icon: 'error', text: fact.reason === 'release' ? t('history.sessionReleaseFailed.event') : t('history.sessionStopFailed.event'), detail: fact.message, tone: 'error', says: ['error'] };
     case 'held-resumed':
-      return { category: 'session', icon: 'terminal', text: english.t('history.sessionResumed.event', { session: subject }), says: ['state', 'released', 'endedAt'] };
+      return { category: 'session', icon: 'terminal', text: t('history.sessionResumed.event', { session: subject }), says: ['state', 'released', 'endedAt'] };
     case 'limit-found':
-      return { category: 'session', icon: MARK_ICONS.limited, text: english.t('history.sessionLimited.event', { session: subject }), detail: limitText(fact.limit, session.continues, now), tone: 'warning' };
+      return { category: 'session', icon: MARK_ICONS.limited, text: t('history.sessionLimited.event', { session: subject }), detail: limitText(fact.limit, session.continues, now), tone: 'warning' };
     case 'limit-attempted':
       return fact.error === null
-        ? { category: 'session', icon: 'debug-continue', text: english.t('history.limitContinued.event', { session: name }), detail: english.t('history.limitAttempt.event', { attempt: fact.attempt }) }
-        : { category: 'session', icon: 'warning', text: english.t('history.limitContinueFailed.event', { session: name }), detail: fact.error, tone: 'warning' };
+        ? { category: 'session', icon: 'debug-continue', text: t('history.limitContinued.event', { session: name }), detail: t('history.limitAttempt.event', { attempt: fact.attempt }) }
+        : { category: 'session', icon: 'warning', text: t('history.limitContinueFailed.event', { session: name }), detail: fact.error, tone: 'warning' };
     case 'limit-skipped':
-      return { category: 'session', icon: 'circle-slash', text: english.t('history.limitNotContinued.event', { session: name }), says: ['status', 'error'] };
+      return { category: 'session', icon: 'circle-slash', text: t('history.limitNotContinued.event', { session: name }), says: ['status', 'error'] };
     case 'mode-switched':
-      return { category: 'session', icon: 'arrow-swap', text: fact.to === 'terminal' ? english.t('history.runsInTerminal.event', { session: subject }) : english.t('history.runsStructured.event', { session: subject }), says: ['launchId', 'harnessRecord'] };
+      return { category: 'session', icon: 'arrow-swap', text: fact.to === 'terminal' ? t('history.runsInTerminal.event', { session: subject }) : t('history.runsStructured.event', { session: subject }), says: ['launchId', 'harnessRecord'] };
     case 'mode-switch-failed':
-      return { category: 'session', icon: 'error', text: fact.to === 'terminal' ? english.t('history.terminalSwitchFailed.event', { session: name }) : english.t('history.structuredSwitchFailed.event', { session: name }), detail: fact.message, tone: 'error' };
+      return { category: 'session', icon: 'error', text: fact.to === 'terminal' ? t('history.terminalSwitchFailed.event', { session: name }) : t('history.structuredSwitchFailed.event', { session: name }), detail: fact.message, tone: 'error' };
     case 'child-started':
-      return { category: 'session', icon: 'type-hierarchy-sub', text: fact.model === null ? english.t('history.childStarted.event', { session: subject, harness: fact.harness, child: fact.child }) : english.t('history.childStartedOnModel.event', { session: subject, harness: fact.harness, child: fact.child, model: modelName(fact.model) }) };
+      return { category: 'session', icon: 'type-hierarchy-sub', text: fact.model === null ? t('history.childStarted.event', { session: subject, harness: fact.harness, child: fact.child }) : t('history.childStartedOnModel.event', { session: subject, harness: fact.harness, child: fact.child, model: modelName(fact.model) }) };
     case 'message-sent':
-      return { category: 'session', icon: 'comment', text: english.t('history.messageSent.event', { session: subject, other: fact.other, title: fact.title }) };
+      return { category: 'session', icon: 'comment', text: t('history.messageSent.event', { session: subject, other: fact.other, title: fact.title }) };
     case 'message-got':
-      return { category: 'session', icon: 'comment', text: english.t('history.messageGot.event', { session: subject, other: fact.other, title: fact.title }) };
+      return { category: 'session', icon: 'comment', text: t('history.messageGot.event', { session: subject, other: fact.other, title: fact.title }) };
     case 'model-switched':
-      return { category: 'session', icon: 'arrow-swap', text: english.t('history.modelSwitched.event', { session: subject, model: switchedText(fact) }), says: ['requested', 'launched', 'effort', 'speed'] };
+      return { category: 'session', icon: 'arrow-swap', text: t('history.modelSwitched.event', { session: subject, model: switchedText(fact) }), says: ['requested', 'launched', 'effort', 'speed'] };
   }
 }
 
-/** Each state in words, after a session's name. */
-export const SESSION_STATE_WORDS: Record<SessionState, string> = {
-  starting: english.t('history.sessionIsStarting.status'),
-  running: english.t('history.sessionIsWorking.status'),
-  waiting: english.t('history.sessionIsWaiting.status'),
-  idle: english.t('history.sessionIsIdle.status'),
-  failed: english.t('history.sessionIsFailed.status'),
-  ended: english.t('history.sessionIsEnded.status'),
+/** The key of each state in words, after a session's name. */
+export const SESSION_STATE_KEYS: Record<SessionState, PlainKey> = {
+  starting: 'history.sessionIsStarting.status',
+  running: 'history.sessionIsWorking.status',
+  waiting: 'history.sessionIsWaiting.status',
+  idle: 'history.sessionIsIdle.status',
+  failed: 'history.sessionIsFailed.status',
+  ended: 'history.sessionIsEnded.status',
 };
 
 /** Each state's entry. */
 const STATE_TEXTS: Partial<Record<SessionState, { text(session: string): string; icon: string }>> = {
-  running: { text: (session) => english.t('history.sessionWorking.event', { session }), icon: 'play-circle' },
-  waiting: { text: (session) => english.t('history.sessionWaiting.event', { session }), icon: 'question' },
-  idle: { text: (session) => english.t('history.turnFinished.event', { session }), icon: 'debug-pause' },
-  failed: { text: (session) => english.t('history.turnFailed.event', { session }), icon: 'error' },
-  ended: { text: (session) => english.t('history.sessionEnded.event', { session }), icon: 'circle-slash' },
+  running: { text: (session) => t('history.sessionWorking.event', { session }), icon: 'play-circle' },
+  waiting: { text: (session) => t('history.sessionWaiting.event', { session }), icon: 'question' },
+  idle: { text: (session) => t('history.turnFinished.event', { session }), icon: 'debug-pause' },
+  failed: { text: (session) => t('history.turnFailed.event', { session }), icon: 'error' },
+  ended: { text: (session) => t('history.sessionEnded.event', { session }), icon: 'circle-slash' },
 };
 
 /**
@@ -185,7 +186,7 @@ export function observedLine(fact: ObservedFact, workItemId: number | null, sess
 
   // The session continues under a new ID, as a held process does after `/clear`; the state it took shows as a line.
   if ('retired' in seen) {
-    return { category: 'session', icon: 'repo-forked', text: english.t('history.sessionReplaced.event', { session: seen.shortId }), detail: english.t('history.sessionRetired.event', { session: seen.retired }), says: ['nativeSessionId', 'shortId'] };
+    return { category: 'session', icon: 'repo-forked', text: t('history.sessionReplaced.event', { session: seen.shortId }), detail: t('history.sessionRetired.event', { session: seen.retired }), says: ['nativeSessionId', 'shortId'] };
   }
 
   const name = capital(sessions.name(seen.sessionId));
@@ -198,21 +199,21 @@ export function observedLine(fact: ObservedFact, workItemId: number | null, sess
   const waits = state === 'waiting' ? sessions.waitsOn(seen.sessionId, said) : null;
 
   if (waits === 'start-prompt') {
-    return { category: 'session', icon: 'question', text: english.t('history.waitsOnStartPrompt.event', { session: name }), detail: null, says };
+    return { category: 'session', icon: 'question', text: t('history.waitsOnStartPrompt.event', { session: name }), detail: null, says };
   }
 
   if (waits === 'permission') {
-    return { category: 'session', icon: 'shield', text: english.t('history.waitsOnPermission.event', { session: name }), detail: null, says };
+    return { category: 'session', icon: 'shield', text: t('history.waitsOnPermission.event', { session: name }), detail: null, says };
   }
 
   // A turn that ended at a usage or rate limit waits for its reset, so it is a warning, not a failure.
   if (fact.from === 'marker' && fact.limit !== null) {
-    return { category: 'session', icon: MARK_ICONS.limited, text: english.t('history.sessionLimited.event', { session: name }), detail: limitText(fact.limit, sessions.continues(seen.sessionId), now), tone: 'warning', says };
+    return { category: 'session', icon: MARK_ICONS.limited, text: t('history.sessionLimited.event', { session: name }), detail: limitText(fact.limit, sessions.continues(seen.sessionId), now), tone: 'warning', says };
   }
 
   const known = STATE_TEXTS[state];
 
-  return { category: 'session', icon: known?.icon ?? 'terminal', text: known === undefined ? english.t('history.sessionState.event', { session: name, state: SESSION_STATE_WORDS[state] }) : known.text(name), detail: said || null, says };
+  return { category: 'session', icon: known?.icon ?? 'terminal', text: known === undefined ? t('history.sessionState.event', { session: name, state: t(SESSION_STATE_KEYS[state]) }) : known.text(name), detail: said || null, says };
 }
 
 /**
