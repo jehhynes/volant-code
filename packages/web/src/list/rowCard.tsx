@@ -2,6 +2,7 @@
 // (tip.ts's timing) or the keyboard focuses, never on touch or a phone, and stays while the pointer heads for it, so its links can be clicked.
 import type { VNode } from 'preact';
 import { render } from 'preact';
+import type { PlainKey } from '@volant/shared/language/texts';
 import { stateText } from '@volant/shared/language/stateTexts';
 import { MARK_ICONS, MARK_KEYS, SPINNING_MARKS } from '@volant/shared/list/marks';
 import { modelName } from '@volant/shared/models';
@@ -18,8 +19,8 @@ import type { ListRow } from './listState.js';
 import { ProjectTile } from './projectsMenu.js';
 import { WorkTile } from './workIcon.js';
 
-/** A link's state on its host, in words. */
-const LINK_STATES: Record<LinkState, string> = { open: 'Open', draft: 'Draft', queued: 'In merge queue', merged: 'Merged', closed: 'Closed', completed: 'Completed', 'not-planned': 'Not planned' };
+/** The key of a link's state on its host, in words. */
+const LINK_STATES: Record<LinkState, PlainKey> = { open: 'list.card.open.status', draft: 'list.card.draft.status', queued: 'list.card.queued.status', merged: 'list.card.merged.status', closed: 'list.card.closed.status', completed: 'list.card.completed.status', 'not-planned': 'list.card.notPlanned.status' };
 /** A work item's error or warning tone as a line of the card shows it. */
 const ISSUE_TONES = { error: 'error', attention: 'warning', muted: 'dim' } as const;
 /** The most links the card lists, so it never needs scrolling; the rest are counted. */
@@ -89,7 +90,7 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
   const tone = kind === 'failed' || row.mark?.tone === 'error' ? 'error' : (row.mark?.tone ?? null);
   const time = row.time;
   const when =
-    time?.label === undefined || time.at === undefined ? null : time.until === undefined ? `${time.label} ${timeAt(time.at, now)} (${timeAgo(time.at, now)})` : `${time.label} ${timeAt(time.at, now)} to ${timeAt(time.until, now)}`;
+    time?.label === undefined || time.at === undefined ? null : time.until === undefined ? `${time.label} ${timeAt(time.at, now)} (${timeAgo(time.at, now)})` : t('list.card.span.label', { what: time.label, from: timeAt(time.at, now), until: timeAt(time.until, now) });
   // Line 3 with nothing but the mark names it in words, which the status says already; a detail that says the error or warning takes its tone.
   const issueTone = row.issue === undefined ? null : ISSUE_TONES[row.issue.tone];
   const says = (lines: readonly (string | null)[]): boolean => row.issue !== undefined && lines.some((line) => line?.includes(row.issue!.text));
@@ -116,12 +117,14 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
   const logo = icons[row.sourceKind];
   const tile = row.tile?.icon == null && row.tile?.letter == null ? (logo === undefined ? null : <SourceLogo enabled={true} icon={logo} />) : <WorkTile icon={row.tile.icon} letter={row.tile.letter} color={row.tile.color} class="row-tile" />;
   const place = [
-    fact('Environment', row.environmentName === undefined ? null : <><MachineIcon icon={row.environmentIcon ?? 'monitor'} /> {row.environmentName}</>),
-    fact('Project', row.shownProject === undefined ? null : <><ProjectTile project={row.shownProject} size="row" /> {row.shownProject.name}</>),
-    fact('Last worked in', workedIn),
-    fact('Starts only here', onlyHere),
-    fact('May run', row.playbooks === undefined ? null : row.playbooks.join(', ')),
+    fact(t('common.environment.label'), row.environmentName === undefined ? null : <><MachineIcon icon={row.environmentIcon ?? 'monitor'} /> {row.environmentName}</>),
+    fact(t('common.project.label'), row.shownProject === undefined ? null : <><ProjectTile project={row.shownProject} size="row" /> {row.shownProject.name}</>),
+    fact(t('list.card.workedIn.label'), workedIn),
+    fact(t('list.card.onlyHere.label'), onlyHere),
+    fact(t('list.card.mayRun.label'), row.playbooks === undefined ? null : row.playbooks.join(', ')),
   ].filter((one) => one !== null);
+
+  const ticketLink = row.url === '' ? null : anchor('ticket', row.url, 'rc-url rc-muted', bare(row.url)); // not UI text: class names
 
   return (
     <>
@@ -129,7 +132,7 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
         {tile === null ? null : <span class="rc-logo">{tile}</span>}
         <div>
           <div class="rc-title">{row.title}</div>
-          {row.sourceTitle === undefined ? null : <div class="rc-sub">Ticket title: {row.sourceTitle}</div>}
+          {row.sourceTitle === undefined ? null : <div class="rc-sub">{t('list.row.ticketTitle.label', { title: row.sourceTitle })}</div>}
         </div>
       </div>
       {word === null && when === null && details.length === 0 && issue === null && waiting === 0 ? null : (
@@ -151,8 +154,8 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
               <div class="rc-question">
                 <span class="rc-ask needs-you" aria-hidden="true">?</span>
                 <div>
-                  <b>{waiting === 1 ? 'A question waits' : `${waiting} questions wait`}</b>
-                  {row.questionSession === undefined || row.questionsInCurrent === true ? null : <span class="rc-muted"> in an earlier session</span>}
+                  <b>{t('list.card.questions.status', { count: waiting })}</b>
+                  {row.questionSession === undefined || row.questionsInCurrent === true ? null : <span class="rc-muted"> {t('list.card.earlierSession.note')}</span>}
                 </div>
               </div>
             )}
@@ -160,18 +163,18 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
         </div>
       )}
       <dl class="rc-facts">
-        {fact('Ticket', <><span>{row.ticket}</span>{row.url === '' ? null : anchor('ticket', row.url, 'rc-url rc-muted', bare(row.url))}</>)}
-        {fact('Repository', row.repo === undefined ? null : <>{row.repo.title}{repoFolder === null || repoFolder === row.repo.title ? null : <span class="rc-muted"> {repoFolder}</span>}</>)}
-        {fact('Branch', row.branch === undefined ? null : <><span class="codicon codicon-git-branch" aria-hidden="true"></span> {row.branch}</>)}
-        {fact('Playbook', row.playbook === '' || row.standIn === true ? null : <i>{row.playbook}</i>)}
-        {fact('Session', session === null ? null : <>{harness === undefined ? null : <HarnessMark harness={harness.id} mark={harness} tip={false} />} {session}<span class="rc-muted"> · {row.harness!.live ? 'running' : 'ended'}</span></>)}
-        {fact('Started', row.startedAt === undefined ? null : timeAt(row.startedAt, now))}
-        {fact('Created', row.createdAt === undefined ? null : timeAt(row.createdAt, now))}
-        {fact('Priority', row.priority === null ? null : row.priority.replace(/\s{2,}/g, ' · '))}
+        {fact(t('list.card.ticket.label'), <><span>{row.ticket}</span>{ticketLink}</>)}
+        {fact(t('list.card.repository.label'), row.repo === undefined ? null : <>{row.repo.title}{repoFolder === null || repoFolder === row.repo.title ? null : <span class="rc-muted"> {repoFolder}</span>}</>)}
+        {fact(t('list.card.branch.label'), row.branch === undefined ? null : <><span class="codicon codicon-git-branch" aria-hidden="true"></span> {row.branch}</>)}
+        {fact(t('list.card.playbook.label'), row.playbook === '' || row.standIn === true ? null : <i>{row.playbook}</i>)}
+        {fact(t('list.card.session.label'), session === null ? null : <>{harness === undefined ? null : <HarnessMark harness={harness.id} mark={harness} tip={false} />} {session}<span class="rc-muted"> · {t(row.harness!.live ? 'list.card.running.status' : 'list.card.ended.status')}</span></>)}
+        {fact(t('list.card.started.label'), row.startedAt === undefined ? null : timeAt(row.startedAt, now))}
+        {fact(t('list.card.created.label'), row.createdAt === undefined ? null : timeAt(row.createdAt, now))}
+        {fact(t('list.card.priority.label'), row.priority === null ? null : row.priority.replace(/\s{2,}/g, ' · '))}
       </dl>
       {row.links.length === 0 ? null : (
         <div class="rc-section">
-          <div class="rc-section-title">Links</div>
+          <div class="rc-section-title">{t('list.card.links.label')}</div>
           {linksShown.map((link, index) =>
             anchor(
               String(index),
@@ -180,14 +183,14 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
               [
                 link.icon === undefined ? <span class="codicon rc-link-icon" aria-hidden="true">{link.glyph}</span> : <span class="rc-link-icon"><SourceLogo enabled={true} icon={link.icon} /></span>,
                 <span class="rc-link-label">{link.label}</span>,
-                ...(link.state === undefined ? [] : [<span class="rc-state">{LINK_STATES[link.state]}</span>]),
-                ...(link.mentioned ? [<span class="rc-muted">named in the ticket</span>] : []),
+                ...(link.state === undefined ? [] : [<span class="rc-state">{t(LINK_STATES[link.state])}</span>]),
+                ...(link.mentioned ? [<span class="rc-muted">{t('list.card.mentioned.note')}</span>] : []),
                 ...(link.kind === 'url' ? [<span class="rc-muted">{bare(link.url)}</span>] : []),
               ],
               linkColor(link.color),
             ),
           )}
-          {row.links.length > linksShown.length ? <div class="rc-muted">+{row.links.length - linksShown.length} more</div> : null}
+          {row.links.length > linksShown.length ? <div class="rc-muted">{t('list.card.moreLinks.note', { more: row.links.length - linksShown.length })}</div> : null}
         </div>
       )}
       {row.comment === null && row.returned === 0 ? null : (
@@ -201,7 +204,7 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
           {row.returned === 0 ? null : (
             <div class="rc-note">
               <span class="codicon" aria-hidden="true">{RETURNED_GLYPH}</span>
-              <div>Rework: {row.returned} earlier {row.returned === 1 ? 'work item' : 'work items'} for this ticket started a session using this playbook or a playbook listed in Rework of</div>
+              <div>{t('list.card.rework.note', { count: row.returned })}</div>
             </div>
           )}
         </div>
@@ -209,7 +212,7 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
       {place.length === 0 ? null : <dl class="rc-facts rc-section">{place}</dl>}
       {row.adhocPrompt === undefined ? null : (
         <div class="rc-section">
-          <div class="rc-section-title">Prompt</div>
+          <div class="rc-section-title">{t('list.card.prompt.label')}</div>
           <div class="rc-prompt">{row.adhocPrompt}</div>
         </div>
       )}

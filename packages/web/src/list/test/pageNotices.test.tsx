@@ -98,7 +98,7 @@ describe("the page's own notices", () => {
     one.setProjects([{ key: 'acme', name: 'ACME', managedTwice: true, managerLeftOut: ['laptop'], unmanaged: false, managers: ['This computer', 'laptop'], unreachedManagers: [], ownDeclares: true }, { key: 'contoso', name: 'CONTOSO', managedTwice: false, managerLeftOut: [], unmanaged: true, managers: [], unreachedManagers: ['desk', 'laptop'], ownDeclares: true }]);
     expect(one.notices.notices().map(({ text }) => text).filter((text) => text.includes('more than one managing environment') || text.includes('managing environments,') || text.startsWith('CONTOSO'))).toEqual([
       'ACME has more than one managing environment set: This computer and laptop. Choose one managing environment on ACME\'s "General" page in Settings.',
-      "CONTOSO's managing environments, desk and laptop, are not reached; its sources can't be changed now.",
+      "CONTOSO's managing environments, desk and laptop, are not reached; its sources cannot be changed now.",
     ]);
     expect(one.notices.notices().map(({ id, action }) => [id, action?.kind ?? null])).toEqual([
       ['project:acme:managers', 'project-settings'],

@@ -2,6 +2,7 @@
 // found before the Done list, the sources it hides, and the commands that change it. Only this module writes the slice; the list reads it through `filtered`.
 import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { DONE_SEARCH } from '@volant/shared/routes/listHeaderRoutes';
+import { t } from '../language/pageTexts.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Store } from '../shell/store.js';
@@ -14,8 +15,8 @@ import type { ListRow } from './listState.js';
 export const SEARCH_MINIMUM = 3;
 /** And this long after the last key. */
 export const SEARCH_DELAY_MS = 250;
-/** The searched ranges, as the range menu names them; the first is the Done list's two weeks, which the page has, the others ask the server. */
-export const RANGES = ['Last 2 weeks', 'Last month', 'Last 3 months', 'All time'] as const;
+/** The keys of the searched ranges, as the range menu names them; the first is the Done list's two weeks, which the page has, the others ask the server. */
+export const RANGES = ['list.range.twoWeeks.label', 'list.range.month.label', 'list.range.threeMonths.label', 'list.range.all.label'] as const;
 
 /** Where this device keeps the sources unchecked in the filter, as a JSON array of keys, never pruned. */
 export const HIDDEN_SOURCES_KEY = 'volant.hiddenSources';
@@ -197,7 +198,7 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscrib
       return;
     }
 
-    const failed = answers.flatMap((answer, at) => ('failed' in answer ? [`${environments.length > 1 ? `${environments[at]!.name}: ` : ''}${String(answer.failed.body['error'] ?? 'no answer')}`] : []));
+    const failed = answers.flatMap((answer, at) => ('failed' in answer ? [`${environments.length > 1 ? `${environments[at]!.name}: ` : ''}${String(answer.failed.body['error'] ?? t('list.search.noAnswer.error'))}`] : []));
     // Each environment's rows, another's naming it, newest first by the done time each carries.
     const rows = answers.flatMap((answer, at) => {
       const one = environments[at]!;
@@ -210,7 +211,7 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscrib
 
     update({
       pending: false,
-      error: failed.length === 0 ? null : `Volant Code could not search further back: ${failed.join('; ')}`,
+      error: failed.length === 0 ? null : t('list.search.failed.error', { why: failed.join('; ') }),
       older: environments.length > 1 ? rows.sort((a, b) => (a.order?.[0] ?? 0) - (b.order?.[0] ?? 0)) : rows,
       more: answers.some((answer) => 'value' in answer && answer.value.more),
     });

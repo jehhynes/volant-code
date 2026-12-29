@@ -1,5 +1,6 @@
 // Where the page may start a ticket of the managing environment's row (docs/multi-environment.md § Starting a ticket in another environment):
 // the rule Start and its start draft follow, and the row as the list draws it with them.
+import { t } from '../language/pageTexts.js';
 import type { PageHeader, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 
 /** The capability an environment names when it starts another environment's ticket (`start-ticket`) and gives its own for one. */
@@ -64,9 +65,9 @@ export function startTargets(row: Pick<PageRow, 'workItemId' | 'startElsewhere' 
   const place = (one: ProjectEnvironment): StartPlace => ({ address: one.address, id: one.id ?? one.address, name: one.name, managing: one === managing });
   const others = environments.filter((one) => one !== managing);
   const leftOut = environments.filter((one) => one.managedBy !== manager).map((one) => one.name);
-  const only = leftOut.length > 0 ? `The managing environment is not set to ${managing.name} on ${leftOut.join(', ')}` : !managing.capabilities.includes(START_TICKET) ? `${managing.name} needs a newer Volant Code` : elsewhere === undefined ? (row.onlyHere ?? 'Its source cannot start it elsewhere') : null;
+  const only = leftOut.length > 0 ? t('list.start.managerUnset.note', { environment: managing.name, others: leftOut.join(', ') }) : !managing.capabilities.includes(START_TICKET) ? t('list.start.managerOld.note', { environment: managing.name }) : elsewhere === undefined ? (row.onlyHere ?? t('list.start.sourceCannot.note')) : null;
   const why = (one: ProjectEnvironment): string | null =>
-    one.id === null || !one.connected ? 'Offline' : !one.capabilities.includes(START_TICKET) ? 'Needs a newer Volant Code' : !looksUp(one.header, elsewhere!, project) ? `Cannot look up ${elsewhere!.source} tickets` : null;
+    one.id === null || !one.connected ? t('list.start.offline.status') : !one.capabilities.includes(START_TICKET) ? t('list.start.old.status') : !looksUp(one.header, elsewhere!, project) ? t('list.start.cannotLookUp.status', { source: elsewhere!.source }) : null;
   const peers = only === null ? others.filter((one) => why(one) === null) : [];
   const places = [place(managing), ...peers.map(place)];
   // Every other environment of the project shows in the Environment chip, the ones that cannot take the ticket disabled with why.
@@ -86,7 +87,7 @@ const starts = (action: { id: string }): boolean => action.id === 'start';
  */
 export function withStarts<R extends PageRow>(row: R, choice: StartChoice | null, starting: string | null): R & { startIn?: StartChoice } {
   if (starting !== null) {
-    return { ...row, main: row.main === 'start' ? null : row.main, actions: row.actions.filter((action) => !starts(action)), details: [{ text: `Starting in ${starting}…`, title: null, tone: 'dim' }, ...row.details] };
+    return { ...row, main: row.main === 'start' ? null : row.main, actions: row.actions.filter((action) => !starts(action)), details: [{ text: t('list.start.startingIn.status', { environment: starting }), title: null, tone: 'dim' }, ...row.details] };
   }
 
   if (choice === null) {

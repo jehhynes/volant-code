@@ -1,6 +1,9 @@
 // The left vertical icon strip (always visible outside the phone's layout): the pinned work items' icons, then one button per non-Done status group in sidebar order with count bubbles, and the main views' buttons pinned to the bottom.
+import { GROUP_KEYS } from '@volant/shared/list/marks';
+import type { PlainKey } from '@volant/shared/language/texts';
 import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { ComponentChild, VNode } from 'preact';
+import { t } from '../language/pageTexts.js';
 import { SourceLogo } from './listHeader.js';
 import { WorkTile } from './workIcon.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
@@ -10,13 +13,13 @@ import type { MainView } from '../shell/mainView.js';
 import { AppIcon } from '../plugins/pluginApps.js';
 import type { PluginApp } from '../plugins/pluginApps.js';
 
-/** The status groups shown in the icon strip, in sidebar fallback order, with fallback titles and codicon glyphs. */
+/** The status groups shown in the icon strip, in sidebar fallback order, with their names' keys and fallback codicon glyphs. */
 export const STRIP_GROUPS = [
-  { key: 'review', title: 'Ready for review', glyph: '\u{ea70}' },
-  { key: 'blocked', title: 'Blocked on you', glyph: '\u{eaa2}' },
-  { key: 'progress', title: 'In progress', glyph: '\u{eba6}' },
-  { key: 'unstarted', title: 'Not started', glyph: '\u{eb09}' },
-  { key: 'snoozed', title: 'Snoozed', glyph: '\u{ec75}' },
+  { key: 'review', title: GROUP_KEYS.review, glyph: '\u{ea70}' },
+  { key: 'blocked', title: GROUP_KEYS.blocked, glyph: '\u{eaa2}' },
+  { key: 'progress', title: GROUP_KEYS.progress, glyph: '\u{eba6}' },
+  { key: 'unstarted', title: GROUP_KEYS.unstarted, glyph: '\u{eb09}' },
+  { key: 'snoozed', title: GROUP_KEYS.snoozed, glyph: '\u{ec75}' },
 ] as const;
 
 export type StripBadgeTone = 'error' | 'attention' | 'review' | 'neutral';
@@ -60,7 +63,7 @@ export function pinnedEntries(groups: readonly PageGroup[]): PinnedEntry[] {
 export const pinnedNeedsYou = ({ row, group }: PinnedEntry): boolean => group.key === 'blocked' || (row.questions ?? 0) > 0;
 
 /** A pinned work item's tooltip: its title, its group and, while any wait on the operator, that questions are waiting. */
-export const pinnedLabel = ({ row, group }: PinnedEntry): string => `${row.title} · ${group.title}${(row.questions ?? 0) > 0 ? ' · Questions waiting' : ''}`;
+export const pinnedLabel = ({ row, group }: PinnedEntry): string => `${row.title} · ${group.title}${(row.questions ?? 0) > 0 ? ` · ${t('list.questionsWaiting.label')}` : ''}`;
 
 /** A badge's classes (list.css). */
 export const badgeClass = (tone: StripBadgeTone): string => `icon-strip-badge${tone === 'neutral' ? '' : ` ${tone}`}`;
@@ -119,7 +122,7 @@ function orderedStripEntries(groups: readonly PageGroup[]): StripEntry[] {
     seen.add(group.key);
     entries.push({
       key: group.key,
-      title: group.title || fallback?.title || group.key,
+      title: group.title || (fallback === undefined ? group.key : t(fallback.title)),
       glyph: group.glyph || fallback?.glyph || '',
       group,
     });
@@ -128,7 +131,7 @@ function orderedStripEntries(groups: readonly PageGroup[]): StripEntry[] {
   for (const fallback of STRIP_GROUPS) {
     if (!seen.has(fallback.key)) {
       seen.add(fallback.key);
-      entries.push({ key: fallback.key, title: fallback.title, glyph: fallback.glyph, group: undefined });
+      entries.push({ key: fallback.key, title: t(fallback.title), glyph: fallback.glyph, group: undefined });
     }
   }
 
@@ -144,10 +147,10 @@ function orderedStripEntries(groups: readonly PageGroup[]): StripEntry[] {
 }
 
 /** The main views' buttons, at the strip's bottom and after Work on the phone's bottom bar, with their codicons. */
-const VIEW_BUTTONS: ReadonlyArray<{ readonly view: MainView; readonly title: string; readonly icon: string }> = [
-  { view: 'worktrees', title: 'Worktrees', icon: 'repo' },
-  { view: 'task-manager', title: 'Server', icon: 'pulse' },
-  { view: 'settings', title: 'Settings', icon: 'settings-gear' },
+const VIEW_BUTTONS: ReadonlyArray<{ readonly view: MainView; readonly title: PlainKey; readonly icon: string }> = [
+  { view: 'worktrees', title: 'common.worktrees.label', icon: 'repo' },
+  { view: 'task-manager', title: 'common.serverView.label', icon: 'pulse' },
+  { view: 'settings', title: 'common.settings.label', icon: 'settings-gear' },
 ];
 
 export interface StatusIconStripProps {
@@ -183,9 +186,9 @@ export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpe
           <path d="M32 51 C27 34 17 21 3 13 C15 15 25 21 32 33 C39 21 49 15 61 13 C47 21 37 34 32 51 Z" />
         </svg>
         <span class="icon-strip-brand-name">
-          Volant
-          <br />
-          Code
+          {t('common.product.label')
+            .split(' ')
+            .map((word, at) => [at === 0 ? null : <br />, word])}
         </span>
       </div>
       {/* The pinned work items, in the order pinned, then a rule. */}
@@ -245,8 +248,8 @@ export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpe
               key={view}
               class={`icon-strip-button icon-strip-${view}${shown === view ? ' active' : ''}`}
               data-action={`icon-strip-${view}`}
-              aria-label={title}
-              data-tip={title}
+              aria-label={t(title)}
+              data-tip={t(title)}
               aria-pressed={shown === view}
               onClick={() => onToggle(view)}
             >
@@ -279,9 +282,9 @@ export function PhoneNavBar({ active, onWorkItems, onShow, app = null }: PhoneNa
 
   return (
     <>
-      {button('work', 'Work', <WorkItemIcon />, onWorkItems)}
+      {button('work', t('list.strip.work.label'), <WorkItemIcon />, onWorkItems)}
       {app === null ? null : button(`app:${app.id}`, app.name, <AppIcon icon={app.icon} />, () => onShow(`app:${app.id}`))}
-      {VIEW_BUTTONS.map(({ view, title, icon }) => button(view, title, <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>, () => onShow(view)))}
+      {VIEW_BUTTONS.map(({ view, title, icon }) => button(view, t(title), <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>, () => onShow(view)))}
     </>
   );
 }

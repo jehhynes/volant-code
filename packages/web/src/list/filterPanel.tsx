@@ -3,6 +3,7 @@
 import { createPortal } from 'preact';
 import type { ComponentChildren, Ref, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { isPhone } from '../shell/layout.js';
 import { MenuButton, MenuRow, PopupButton } from '../shell/menu.js';
@@ -47,7 +48,7 @@ function projectSources({ sources, hiddenSources, projects }: Pick<FilterProps, 
 function sourcesText(sources: readonly SourceChoice[], hidden: readonly string[]): string | null {
   const checked = sources.filter((one) => !hidden.includes(one.key));
 
-  return checked.length === sources.length ? null : checked.length === 1 ? checked[0]!.label : `${checked.length} of ${sources.length} sources`;
+  return checked.length === sources.length ? null : checked.length === 1 ? checked[0]!.label : t('list.filter.someSources.label', { checked: checked.length, all: sources.length });
 }
 
 /**
@@ -56,7 +57,7 @@ function sourcesText(sources: readonly SourceChoice[], hidden: readonly string[]
  */
 export function filterParts({ search, sources, hiddenSources, projects }: Omit<FilterProps, 'shown' | 'clear'>): string[] {
   const { query, filter } = search.get();
-  const text = filter.trim() === '' ? [] : [`“${query.trim()}”`];
+  const text = filter.trim() === '' ? [] : [t('list.filter.text.label', { text: query.trim() })];
 
   if (projects.choices.length < 2) {
     const only = sourcesText(sources, hiddenSources);
@@ -80,8 +81,6 @@ export function filterParts({ search, sources, hiddenSources, projects }: Omit<F
   ];
 }
 
-const WAITING = 'Work waiting on you';
-
 /** A filled circle with a dash, as large as the check rows' icons: some of a project's sources are checked. */
 const MIXED = (
   <svg class="filter-mixed" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -98,7 +97,7 @@ function CheckRow({ kind, value, on, last, lead, label, waiting, press }: { kind
       class="filter-check"
       action={`${kind}-check`}
       data={{ 'data-value': value, 'aria-disabled': String(last) }}
-      title={last ? `One ${kind} stays checked` : undefined}
+      title={last ? t(kind === 'source' ? 'list.filter.lastSource.tip' : 'list.filter.lastProject.tip') : undefined}
       icon={on === 'mixed' ? MIXED : on ? 'pass-filled' : 'circle-large'}
       lead={lead}
       label={label}
@@ -106,7 +105,7 @@ function CheckRow({ kind, value, on, last, lead, label, waiting, press }: { kind
         if (!last) press(event);
       }}
     >
-      {waiting && on === false ? <span class="project-waiting" data-tip={WAITING} aria-label={WAITING}></span> : null}
+      {waiting && on === false ? <span class="project-waiting" data-tip={t('list.filter.waiting.tip')} aria-label={t('list.filter.waiting.tip')}></span> : null}
     </MenuRow>
   );
 }
@@ -142,7 +141,7 @@ function ProjectRows({ search, sources, hiddenSources, projects, waiting }: Pick
     return [
       <CheckRow key={project.key} kind="project" value={project.key} on={mixed ? 'mixed' : on} last={on && !mixed && !several} lead={<ProjectTile project={project} size="menu" />} label={project.name} waiting={project.waiting} press={() => (mixed ? search.showSources(own.map((one) => one.key)) : toggle())} />,
       own.length === 0 ? null : (
-        <div key={`${project.key} sources`} class="filter-sources" role="group" aria-label={project.name}>
+        <div key={`sources:${project.key}`} class="filter-sources" role="group" aria-label={project.name}>
           {/* Unchecking a project's last source unchecks the project, whose choices come back with it. */}
           <SourceRows search={search} sources={own} hidden={hiddenSources} waiting={waiting} uncheckLast={several ? fold : undefined} />
         </div>
@@ -177,8 +176,8 @@ function FilterPanel({ search, sources, hiddenSources, projects, shown, clear, f
           ref={box}
           type="search"
           class="search-box"
-          placeholder="Title, key, PR, playbook, branch"
-          aria-label="Search title, key, PR, playbook, branch"
+          placeholder={t('list.filter.search.placeholder')}
+          aria-label={t('list.filter.search.label')}
           value={searched.query}
           autocomplete="off"
           spellcheck={false}
@@ -188,8 +187,8 @@ function FilterPanel({ search, sources, hiddenSources, projects, shown, clear, f
           type="button"
           class="icon"
           data-action="list-search-clear"
-          data-tip="Clear search"
-          aria-label="Clear search"
+          data-tip={t('common.clearSearch.label')}
+          aria-label={t('common.clearSearch.label')}
           onClick={() => {
             search.clear();
             box.current?.focus();
@@ -199,7 +198,7 @@ function FilterPanel({ search, sources, hiddenSources, projects, shown, clear, f
         </button>
       </div>
       <label class="filter-range">
-        Search range
+        {t('list.filter.range.label')}
         <select
           class="dialog-select"
           data-action="list-range"
@@ -211,23 +210,23 @@ function FilterPanel({ search, sources, hiddenSources, projects, shown, clear, f
           }}
         >
           {RANGES.map((label, index) => (
-            <option value={String(index)}>{label}</option>
+            <option value={String(index)}>{t(label)}</option>
           ))}
         </select>
       </label>
       {projects.choices.length > 1 ? (
-        <CheckList name="Projects and sources" class="project-menu">
+        <CheckList name={t('list.filter.projects.label')} class="project-menu">
           <ProjectRows search={search} sources={sources} hiddenSources={hiddenSources} projects={projects} waiting={waiting} />
           {/* The rows show a tile only while several projects are checked. */}
-          {projects.checked.length < 2 ? null : [<div class="menu-separator" role="separator"></div>, <MenuRow check="box" checked={projects.badges} action="project-badges" label="Show project badge" onClick={projects.toggleBadges} />]}
+          {projects.checked.length < 2 ? null : [<div class="menu-separator" role="separator"></div>, <MenuRow check="box" checked={projects.badges} action="project-badges" label={t('list.filter.projectBadge.label')} onClick={projects.toggleBadges} />]}
         </CheckList>
       ) : sources.length < 2 && hiddenSources.length === 0 ? null : (
-        <CheckList name="Sources" class="source-filter-menu">
+        <CheckList name={t('common.sources.label')} class="source-filter-menu">
           <SourceRows search={search} sources={sources} hidden={hiddenSources} waiting={waiting} />
         </CheckList>
       )}
       <div class="filter-foot">
-        <span role="status">{shown === 1 ? '1 work item shown' : `${shown} work items shown`}</span>
+        <span role="status">{t('list.filter.shown.status', { count: shown })}</span>
         <button
           type="button"
           class="link"
@@ -240,7 +239,7 @@ function FilterPanel({ search, sources, hiddenSources, projects, shown, clear, f
             else event.currentTarget.closest('.dialog')?.querySelector<HTMLElement>('.dialog-close')?.focus();
           }}
         >
-          Clear all
+          {t('list.filter.clearAll.label')}
         </button>
       </div>
     </>
@@ -257,7 +256,7 @@ export function FilterButton({ buttonRef, sheet, waiting, ...filter }: FilterPro
   const phone = isPhone();
   const inSheet = phone && sheetOpen;
   const sync = sheet?.sync;
-  const title = waiting === null ? 'Filter' : `Filter: ${waiting}`;
+  const title = waiting === null ? t('list.filter.open.label') : t('list.filter.openWaiting.label', { why: waiting });
   const button = {
     look: 'icon',
     class: 'search-toggle',
@@ -280,7 +279,7 @@ export function FilterButton({ buttonRef, sheet, waiting, ...filter }: FilterPro
     return (
       <MenuButton {...button} attrs={{ 'data-key': 'filter' }}>
         {() => (
-          <div class="glass menu filter-panel" role="dialog" aria-label="Filters">
+          <div class="glass menu filter-panel" role="dialog" aria-label={t('common.filters.label')}>
             <FilterPanel {...filter} focus />
           </div>
         )}
@@ -290,7 +289,7 @@ export function FilterButton({ buttonRef, sheet, waiting, ...filter }: FilterPro
 
   const shut = (): void => setSheetOpen(false);
   const frame = !inSheet ? null : (
-    <ModalFrame title="Filters" titleId="list-filters-title" dismiss={shut} escape={shut} close focus=".dialog-close" wide="filter-sheet">
+    <ModalFrame title={t('common.filters.label')} titleId="list-filters-title" dismiss={shut} escape={shut} close focus=".dialog-close" wide="filter-sheet">
       <FilterPanel {...filter} focus={false} />
     </ModalFrame>
   );
@@ -313,11 +312,11 @@ export function FilterLine({ parts, open, clear }: { parts: readonly string[]; o
 
   return (
     <div class="filter-line">
-      <button type="button" class="filter-line-open" data-action="filter-line-open" data-tip={text} aria-label={`Change the filters: ${text}`} onClick={open}>
+      <button type="button" class="filter-line-open" data-action="filter-line-open" data-tip={text} aria-label={t('list.filter.change.label', { filters: text })} onClick={open}>
         <span class="codicon codicon-filter" aria-hidden="true"></span>
         <span class="filter-line-text">{text}</span>
       </button>
-      <button type="button" class="icon" data-action="filter-line-clear" data-tip="Clear all filters" aria-label="Clear all filters" onClick={clear}>
+      <button type="button" class="icon" data-action="filter-line-clear" data-tip={t('list.filter.clearFilters.label')} aria-label={t('list.filter.clearFilters.label')} onClick={clear}>
         <span class="codicon codicon-close" aria-hidden="true"></span>
       </button>
     </div>

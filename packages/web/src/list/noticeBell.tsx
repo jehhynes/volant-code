@@ -1,7 +1,7 @@
 // The list header's bell: the page's own notices (pageNotices.ts), then the notices of every environment of a checked project, each with its
 // time, its machine while two or more run the project, its action and, where its server allows it, ×; then this device's alert switches.
 import type { NoticeAction, PageNotice } from '@volant/shared/routes/listHeaderRoutes';
-import { timeAgo, timeAt } from '../language/pageTexts.js';
+import { t, timeAgo, timeAt } from '../language/pageTexts.js';
 import { useState } from 'preact/hooks';
 import { MachineIcon } from '../connection/machineIcon.js';
 import { device } from '../shell/deviceStorage.js';
@@ -88,11 +88,11 @@ function DeviceAlertSwitches() {
   );
 
   return (
-    <section class="notice-device" aria-label="This device">
-      <h3 class="notice-device-title">This device</h3>
-      {row('inApp', 'In-app alerts', alerts.inApp, (on) => set({ ...alerts, inApp: on }))}
-      {row('sound', 'Alert sound', alerts.sound, (on) => set({ ...alerts, sound: on }))}
-      {row('notify', 'Notifications', notifyOn, (on) => void notify(on), blocked)}
+    <section class="notice-device" aria-label={t('list.bell.device.label')}>
+      <h3 class="notice-device-title">{t('list.bell.device.label')}</h3>
+      {row('inApp', t('list.bell.inApp.label'), alerts.inApp, (on) => set({ ...alerts, inApp: on }))}
+      {row('sound', t('list.bell.sound.label'), alerts.sound, (on) => set({ ...alerts, sound: on }))}
+      {row('notify', t('list.bell.notifications.label'), notifyOn, (on) => void notify(on), blocked)}
     </section>
   );
 }
@@ -103,15 +103,15 @@ function DeviceAlertSwitches() {
  */
 export function NoticeBell({ notices, local = [], actLocal = () => {}, opened, now, act, dismiss }: NoticeBellProps) {
   const count = local.length + notices.filter((one) => one.notice.class === 'action').length;
-  const label = count === 0 ? 'Notices' : `Notices: ${count}`;
+  const label = count === 0 ? t('common.notices.label') : t('list.bell.count.label', { count });
 
   return (
     <MenuButton anchor="menu-anchor notice-anchor" attrs={{ 'data-key': 'notices' }} {...(opened === undefined ? {} : { openOn: opened.asked, focusOnOpen: opened.focus === null ? '.notice' : `.notice[data-id="${opened.focus}"]`, openers: '[data-action="hidden-work-why"]' })} look="icon" class="notice-bell" action="list-notices" popup="dialog" title={label} name={label} icon="bell" after={count === 0 ? null : <span class="unread-dot" aria-hidden="true"></span>}>
       {(close) => (
-        <div class="glass menu notice-panel" role="dialog" aria-label="Notices">
+        <div class="glass menu notice-panel" role="dialog" aria-label={t('common.notices.label')}>
           <div class="notice-head">
             <span class="codicon codicon-bell" aria-hidden="true"></span>
-            <h2 class="notice-title">Notices</h2>
+            <h2 class="notice-title">{t('common.notices.label')}</h2>
             {notices.some((one) => one.notice.dismissible) ? (
               <button type="button" class="notice-link" data-action="list-notice-dismiss-all"
                 onClick={() => {
@@ -119,14 +119,14 @@ export function NoticeBell({ notices, local = [], actLocal = () => {}, opened, n
                   void dismiss(null);
                 }}
               >
-                Dismiss all
+                {t('list.bell.dismissAll.label')}
               </button>
             ) : null}
           </div>
-          {notices.length + local.length === 0 ? <p class="notice-empty">No notices</p> : null}
+          {notices.length + local.length === 0 ? <p class="notice-empty">{t('list.bell.none.empty')}</p> : null}
           <ul class="notice-list">
             {local.map((notice) => (
-              <li key={`page ${notice.id}`} class="notice action" data-id={notice.id} tabIndex={-1}>
+              <li key={`page:${notice.id}`} class="notice action" data-id={notice.id} tabIndex={-1}>
                 <span class="codicon codicon-warning notice-icon" aria-hidden="true"></span>
                 <div class="notice-body">
                   <p class="notice-text">{notice.text}</p>
@@ -186,7 +186,7 @@ export function NoticeBell({ notices, local = [], actLocal = () => {}, opened, n
                     </p>
                   </div>
                   {notice.dismissible ? (
-                    <button type="button" class="icon dismiss" data-action="list-notice-dismiss" data-id={notice.id} data-tip="Dismiss" aria-label="Dismiss" onClick={(event) => showWorking(event.currentTarget, () => dismiss(entry))}>
+                    <button type="button" class="icon dismiss" data-action="list-notice-dismiss" data-id={notice.id} data-tip={t('common.dismiss.label')} aria-label={t('common.dismiss.label')} onClick={(event) => showWorking(event.currentTarget, () => dismiss(entry))}>
                       <span class="codicon codicon-close" aria-hidden="true"></span>
                     </button>
                   ) : null}

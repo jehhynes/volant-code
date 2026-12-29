@@ -83,7 +83,6 @@
   "settings.copy.from.tip": "Add the sources, playbooks, schedules and repositories that are missing from this environment. Settings already on this environment will stay the same.",
   "settings.copy.kindOfSource.label": "{{kind}} (source {{name}})",
   "settings.copy.kindsMissing.note": "No plugin that is turned on supports these source kinds: {{kinds}}. Install or turn on a plugin for each source kind in Settings › Plugins.",
-  "settings.copy.list.label": "{{first}} and {{last}}",
   "settings.copy.namesTaken.note": "These entries were not copied, because other projects on this environment already use the same names: {{names}}.",
   "settings.copy.notAnObject.error": "settings.json on {{name}} must contain a JSON object.",
   "settings.copy.nothing.note": "Nothing was copied from {{name}}.",

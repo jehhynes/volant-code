@@ -2,6 +2,7 @@
 // reach, the `127.0.0.1` page's paired environments, and the checked projects' managing environments; the bell lists them (noticeBell.tsx), and
 // the list's one line under its header says whose work items are not shown, with Why?, which opens the bell on them.
 import type { VNode } from 'preact';
+import { t } from '../language/pageTexts.js';
 import { environmentName } from '../connection/environment.js';
 import type { EnvironmentClient, PageEnvironments } from '../connection/environments.js';
 import { useSlice } from '../shell/store.js';
@@ -12,7 +13,7 @@ import type { ListSlice } from './listSlice.js';
 import type { LocalAction, LocalNotice } from './noticeBell.js';
 
 /** Names as a sentence lists them: `a`, `a and b`, `a, b and c`. */
-export const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`);
+export const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : t('common.namesAnd.label', { first: names.slice(0, -1).join(', '), last: names.at(-1)! }));
 
 /** The `127.0.0.1` page's notice's ID. */
 const UNREACHED = 'unreached';
@@ -48,10 +49,9 @@ export function pageNotices(store: Store, deps: PageNoticesDeps) {
   const machine = (client: EnvironmentClient) => ({ name: environmentName(client.environment), icon: client.link.icon() });
 
   const unreachedText = ({ names, page }: Unreached, here: string): string => {
-    const several = names.length > 1;
-    const start = `${listed(names)} ${several ? 'are' : 'is'} not reached from this page at ${here}, so ${several ? 'their' : 'its'} work items are not shown.`;
+    const start = t('list.unreached.note', { count: names.length, names: listed(names), address: here });
 
-    return page === null ? `${start} This computer's page has no tailnet name now: check that Tailscale runs here and is on in Settings › Devices, then reload this page.` : `${start} Open ${page} to see them.`;
+    return page === null ? t('list.unreached.noName.note', { start }) : t('list.unreached.open.note', { start, page });
   };
 
   const current = (): Array<Omit<LocalNotice, 'at'>> => {
@@ -62,23 +62,23 @@ export function pageNotices(store: Store, deps: PageNoticesDeps) {
         const relay = relayOf(client);
         const { label, fix } = environmentState(client.link.view());
         const why = relay !== undefined && 'error' in relay ? relay.error : fix === null ? label : `${label}. ${fix}`;
-        const action: LocalAction = { kind: 'environments', label: 'Open Your environments' };
+        const action: LocalAction = { kind: 'environments', label: t('list.notice.openEnvironments.label') };
 
-        return { id: idOf(client.environment.address), text: `${environmentName(client.environment)}'s work items are not shown. ${why}`, machine: machine(client), action };
+        return { id: idOf(client.environment.address), text: t('list.notice.notShown.note', { environment: environmentName(client.environment), why }), machine: machine(client), action };
       });
     const unreached = deps.dialog.unreached.get();
     const loopback =
       unreached.names.length === 0
         ? []
-        : [{ id: UNREACHED, text: unreachedText(unreached, own?.environment.address ?? ''), machine: null, action: unreached.page === null ? null : ({ kind: 'tailnet', label: 'Open' } as const) }];
+        : [{ id: UNREACHED, text: unreachedText(unreached, own?.environment.address ?? ''), machine: null, action: unreached.page === null ? null : ({ kind: 'tailnet', label: t('common.open.label') } as const) }];
     const local = own?.link.local() ?? false;
     const projects = deps.list.projectNotices().flatMap(({ key, name, managedTwice, managerLeftOut, unmanaged, managers, unreachedManagers, ownDeclares }) => {
-      const settings = (fixes: boolean): LocalAction | null => (fixes && local ? { kind: 'project-settings', label: 'Open project settings', project: key } : null);
+      const settings = (fixes: boolean): LocalAction | null => (fixes && local ? { kind: 'project-settings', label: t('list.notice.openSettings.label'), project: key } : null);
 
       return [
-        managedTwice ? { id: `project:${key}:managers`, text: `${name} has more than one managing environment set: ${listed(managers)}. Choose one managing environment on ${name}'s "General" page in Settings.`, machine: null, action: settings(ownDeclares) } : null,
-        managerLeftOut.length === 0 ? null : { id: `project:${key}:left-out`, text: `${name}'s managing environment is not set on ${listed(managerLeftOut)}, so work on ${name}'s tickets can start only on the managing environment. Choose the managing environment on ${name}'s "General" page in Settings.`, machine: null, action: settings(ownDeclares) },
-        unmanaged ? { id: `project:${key}:unmanaged`, text: `${name}'s managing environment${unreachedManagers.length > 1 ? 's' : ''}${unreachedManagers.length === 0 ? '' : `, ${listed(unreachedManagers)},`} ${unreachedManagers.length > 1 ? 'are' : 'is'} not reached; its sources can't be changed now.`, machine: null, action: { kind: 'environments', label: 'Open Your environments' } as const } : null,
+        managedTwice ? { id: `project:${key}:managers`, text: t('list.notice.twoManagers.note', { project: name, environments: listed(managers) }), machine: null, action: settings(ownDeclares) } : null,
+        managerLeftOut.length === 0 ? null : { id: `project:${key}:left-out`, text: t('list.notice.noManager.note', { project: name, environments: listed(managerLeftOut) }), machine: null, action: settings(ownDeclares) },
+        unmanaged ? { id: `project:${key}:unmanaged`, text: unreachedManagers.length === 0 ? t('list.notice.managerUnknown.note', { project: name }) : t('list.notice.managerNotReached.note', { count: unreachedManagers.length, project: name, environments: listed(unreachedManagers) }), machine: null, action: { kind: 'environments', label: t('list.notice.openEnvironments.label') } as const } : null,
       ].filter((one) => one !== null);
     });
 
@@ -140,15 +140,15 @@ export function HiddenWork({ notices, unreached }: { notices: Pick<PageNotices, 
 
   const connecting = line.pending.filter((one) => !one.pairing).map((one) => one.name);
   const pairing = line.pending.filter((one) => one.pairing).map((one) => one.name);
-  const waiting = [connecting.length === 0 ? '' : `Connecting to ${listed(connecting)}…`, pairing.length === 0 ? '' : `Pairing with ${listed(pairing)}…`].filter((one) => one !== '').join(' ');
+  const waiting = [connecting.length === 0 ? '' : t('list.hidden.connecting.status', { environments: listed(connecting) }), pairing.length === 0 ? '' : t('list.hidden.pairing.status', { environments: listed(pairing) })].filter((one) => one !== '').join(' ');
 
   return (
     <p class="hidden-work" role="status">
       {line.failed.length === 0 ? null : (
         <>
-          Work items from {listed(line.failed.map((one) => one.name))} are not shown.{' '}
+          {t('list.hidden.notShown.note', { environments: listed(line.failed.map((one) => one.name)) })}{' '}
           <button type="button" class="link" data-action="hidden-work-why" onClick={() => notices.why(line.failed[0]!.id)}>
-            Why?
+            {t('list.hidden.why.label')}
           </button>
           {waiting === '' ? null : ' '}
         </>

@@ -1,5 +1,6 @@
 // The Your environments dialog's Scan QR code…: the rear camera's picture, read for a QR code about 5 times a second on the page's own thread.
 import { useEffect, useRef } from 'preact/hooks';
+import { t } from '../language/pageTexts.js';
 import type { readQr } from './qrEntry.js';
 
 /** The camera the dialog scans with. */
@@ -48,7 +49,7 @@ function loadQrReader(): Promise<typeof readQr | null> {
 
 /** Why scanning stopped when the QR reader did not load. */
 class QrReaderError extends Error {
-  override name = 'QrReaderError';
+  override name = 'QrReaderError'; // not UI text: the error's name
 }
 
 /** The browser's camera. */
@@ -69,7 +70,7 @@ export const browserCamera: Camera = {
     const readQr = await loadQrReader();
 
     if (readQr === null) {
-      throw new QrReaderError('The QR reader did not load');
+      throw new QrReaderError('The QR reader did not load'); // not UI text: cameraError says it by the name
     }
 
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
@@ -111,17 +112,17 @@ export function cameraError(error: unknown): string {
 
   switch (name) {
     case 'QrReaderError':
-      return 'The QR reader did not load; type the address and code.';
+      return t('list.scan.noReader.error');
     case 'NotAllowedError':
     case 'SecurityError':
-      return "The browser did not allow the camera. Allow it in this site's settings and scan again, or type the address and code.";
+      return t('list.scan.notAllowed.error');
     case 'NotFoundError':
     case 'OverconstrainedError':
-      return 'This device has no camera. Type the address and code.';
+      return t('list.scan.noCamera.error');
     case 'NotReadableError':
-      return 'The camera is in use by another app. Close it and scan again.';
+      return t('list.scan.inUse.error');
     default:
-      return `The camera did not start${error instanceof Error && error.message !== '' ? `: ${error.message}` : ''}. Scan again, or type the address and code.`;
+      return error instanceof Error && error.message !== '' ? t('list.scan.failedWhy.error', { why: error.message }) : t('list.scan.failed.error');
   }
 }
 
@@ -172,9 +173,9 @@ export function ScanView({ camera, read, failed }: { camera: Camera; read: (text
 
   return (
     <div class="scan">
-      <p class="scan-help">Scan the code from Pair a device.</p>
+      <p class="scan-help">{t('list.scan.page.help')}</p>
       <div class="scan-view">
-        <video ref={video} autoplay muted playsInline aria-label="Camera picture" />
+        <video ref={video} autoplay muted playsInline aria-label={t('list.scan.picture.label')} />
         <div class="scan-frame" aria-hidden="true">
           <i />
           <i />

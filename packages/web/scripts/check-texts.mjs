@@ -10,7 +10,7 @@ import { API } from 'typescript/sync';
 import * as ts from 'typescript/ast';
 
 /** The folders and files of src whose text is not in the language files yet. Take one off when its text is; add none, so a new folder is checked. */
-const NOT_CONVERTED = ['changes', 'console', 'conversation', 'diff', 'documents', 'files', 'list', 'markdown', 'models', 'plugins', 'tabs', 'worktrees'];
+const NOT_CONVERTED = ['changes', 'console', 'conversation', 'diff', 'documents', 'files', 'markdown', 'models', 'plugins', 'tabs', 'worktrees'];
 /** What marks a string on its line that is no UI text though it reads as one, with the reason. */
 const MARK = /\/\/ not UI text: \S/;
 const TEXT_NAMES = new Set(['label', 'name', 'menuName', 'title', 'placeholder', 'aria-label', 'aria-description', 'data-tip', 'alt', 'text', 'note']);

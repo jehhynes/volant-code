@@ -3,6 +3,7 @@
 // made of each project's entries from its managing environment, and the row selectors other features read. Only this module writes it.
 import type { SourceGroup, SourceIcon, PageGroup, PageHeader, PageNotice, PageRow, ProjectEntry } from '@volant/shared/routes/listHeaderRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
+import { t } from '../language/pageTexts.js';
 import type { Machine } from '../connection/machineIcon.js';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { PageEvent } from '@volant/shared/routes/pageEvents';
@@ -510,7 +511,7 @@ export function listSlice(
     title: (): string => {
       const own = environments.all().find((one) => one.environment.own);
 
-      return own === undefined ? 'Volant Code' : `Volant Code · ${environmentName(own.environment)}`;
+      return own === undefined ? t('common.product.label') : t('list.windowTitle.label', { environment: environmentName(own.environment) });
     },
     /** The first row waiting on you in Blocked on you, which the empty conversation pane offers, with its environment (null for the page's own). */
     firstBlocked: (): { workItemId: number; title: string; environment: string | null } | null => {
@@ -519,7 +520,7 @@ export function listSlice(
       return blocked === undefined ? null : { workItemId: blocked.workItemId!, title: blocked.title, environment: blocked.environment ?? null };
     },
     /** A work item's title as its row shows it, in the shown environment, or "Work item" while the list lacks it. */
-    titleOf: (workItemId: number): string => rows().find((one) => one.workItemId === workItemId && inShown(one))?.title ?? 'Work item',
+    titleOf: (workItemId: number): string => rows().find((one) => one.workItemId === workItemId && inShown(one))?.title ?? t('list.workItem.label'),
     /** Whether the selected work item is in Ready for review. */
     review: (): boolean => {
       const selected = row();
@@ -614,7 +615,7 @@ export function listSlice(
         const nameById = (id: string): string => {
           const found = environments.all().find((one) => (one.link.id() ?? one.environment.id) === id);
 
-          return found === undefined ? `environment ${id}` : environmentName(found.environment);
+          return found === undefined ? t('settings.environmentNamed.label', { id }) : environmentName(found.environment);
         };
         const named = [...new Set(running.map((one) => namedBy(one, key)).filter((id): id is string => id !== null))].map(nameById);
 

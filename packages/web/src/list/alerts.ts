@@ -1,4 +1,5 @@
 import type { NeedsItem } from '@volant/shared/routes/pageEvents';
+import { t } from '../language/pageTexts.js';
 import type { DeviceStorage } from '../shell/deviceStorage.js';
 
 /** The two tones of the needs-you chime, in hertz and seconds. */
@@ -62,7 +63,7 @@ export function notifyNeeds(items: readonly NeedsItem[], show: (workItemId: numb
     const options = { body: needsText(item.message), tag: `volant-needs-${tagOf(item.workItemId)}`, silent: true, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png' };
 
     try {
-      const notice = new Notice('Volant Code', options);
+      const notice = new Notice(t('common.product.label'), options);
 
       notice.onclick = () => {
         window.focus();
@@ -70,7 +71,7 @@ export function notifyNeeds(items: readonly NeedsItem[], show: (workItemId: numb
         show(item.workItemId);
       };
     } catch {
-      void navigator.serviceWorker?.ready.then((worker) => worker.showNotification('Volant Code', { ...options, data: { url: urlOf(item.workItemId) } })).catch(() => {});
+      void navigator.serviceWorker?.ready.then((worker) => worker.showNotification(t('common.product.label'), { ...options, data: { url: urlOf(item.workItemId) } })).catch(() => {});
     }
   }
 }
@@ -106,11 +107,8 @@ export function keepDeviceAlerts(storage: Pick<DeviceStorage, 'writeJson'>, aler
 export function notificationsRefused(): string | null {
   const Notice = (globalThis as { Notification?: typeof Notification }).Notification;
 
-  return Notice === undefined ? NO_NOTIFICATIONS : Notice.permission === 'denied' ? NOTIFICATIONS_BLOCKED : null;
+  return Notice === undefined ? t('list.alerts.notSupported.note') : Notice.permission === 'denied' ? t('list.alerts.blocked.note') : null;
 }
-
-export const NO_NOTIFICATIONS = 'This browser shows no notifications here. On an iPhone or iPad, add Volant Code to the Home Screen first.';
-export const NOTIFICATIONS_BLOCKED = 'Blocked by the browser: allow notifications for this site in its settings.';
 
 /** Asks the browser to show notifications, in the press that turns them on: null once allowed, else why not. */
 export async function allowNotifications(): Promise<string | null> {
@@ -120,5 +118,5 @@ export async function allowNotifications(): Promise<string | null> {
     await Notice.requestPermission().catch(() => 'denied');
   }
 
-  return Notice?.permission === 'granted' ? null : (notificationsRefused() ?? NOTIFICATIONS_BLOCKED);
+  return Notice?.permission === 'granted' ? null : (notificationsRefused() ?? t('list.alerts.blocked.note'));
 }

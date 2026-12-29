@@ -1,6 +1,7 @@
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { createContext } from 'preact';
+import { t } from '../language/pageTexts.js';
 import type { StartChoice } from './startTargets.js';
 
 
@@ -65,7 +66,7 @@ export function savedKeys(text: string | null): readonly string[] | null {
 
 /** A row's title as its tooltip gives it: the title, with the ticket's title under it while the work item has a name. */
 export function titleTooltip(row: { title: string; sourceTitle?: string | undefined }): string {
-  return row.sourceTitle === undefined ? row.title : `${row.title}\nTicket title: ${row.sourceTitle}`;
+  return row.sourceTitle === undefined ? row.title : `${row.title}\n${t('list.row.ticketTitle.label', { title: row.sourceTitle })}`;
 }
 
 /** The groups the list shows collapsed until the operator opens them. */

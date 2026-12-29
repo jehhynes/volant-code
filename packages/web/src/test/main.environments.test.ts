@@ -859,7 +859,7 @@ describe('a page that reaches two environments', () => {
       await click('[data-action="list-search"]');
       await click('.project-menu [data-action="project-check"][data-value="contoso"]');
       await vi.waitFor(() => expect(switcher()?.disabled).toBe(true));
-      expect(switcher()!.dataset['tip']).toBe('Auto-start can’t be set: the environments that manage the selected projects are not connected or have Auto-start off in Settings › Sessions');
+      expect(switcher()!.dataset['tip']).toBe('Auto-start cannot be set: the environments that manage the selected projects are not connected or have Auto-start off in Settings › Sessions');
       switcher()!.click();
       await rendered();
       expect(sent()).toHaveLength(1);

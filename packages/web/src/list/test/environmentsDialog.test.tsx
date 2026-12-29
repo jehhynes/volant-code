@@ -10,7 +10,7 @@ import type { PageEnvironments } from '../../connection/environments.js';
 import { Store } from '../../shell/store.js';
 import { OWN } from '../../test/pageKeys.js';
 import { headerDialog } from '../headerDialog.js';
-import { environmentsDialog, EnvironmentsDialogView, environmentState, NOT_PAIRING } from '../environmentsDialog.js';
+import { environmentsDialog, EnvironmentsDialogView, environmentState } from '../environmentsDialog.js';
 import type { Camera } from '../qrScan.js';
 
 const view = (patch: Partial<ConnectionView>): ConnectionView => ({ state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: null, outdated: null, local: null, ...patch });
@@ -364,7 +364,7 @@ describe('the Your environments dialog', () => {
       await press('[data-action="environment-scan"]');
       act(() => camera.read('https://example.com/menu'));
       draw();
-      expect([camera.stop.mock.calls.length, host.querySelector('[role="alert"]')?.textContent, posted]).toEqual([1, NOT_PAIRING, []]);
+      expect([camera.stop.mock.calls.length, host.querySelector('[role="alert"]')?.textContent, posted]).toEqual([1, 'This QR code is not a pairing code from Volant Code. Scan the one in Pair a device.', []]);
 
       await press('[data-action="environment-scan"]');
       act(() => camera.read(LINK));

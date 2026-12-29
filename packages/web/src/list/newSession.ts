@@ -13,6 +13,7 @@ import type { HarnessDescriptor, HarnessList, FolderPlaces, SessionFile } from '
 import { FOLDERS, NEW_SESSION, HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { h } from 'preact';
 import type { VNode } from 'preact';
+import { t } from '../language/pageTexts.js';
 import { call } from '../connection/call.js';
 import { failureOf } from '../connection/request.js';
 import type { Post } from '../connection/call.js';
@@ -27,9 +28,6 @@ import { folderLabel, NewSessionChips, newSessionModel, NewSessionNote } from '.
 
 /** How long after the last key the draft asks the server about a typed folder. */
 export const FOLDER_CHECK_MS = 300;
-
-/** What a draft says when the server finds no harness's CLI and gives no reason. */
-export const NO_HARNESS = 'No harness is installed.';
 
 /**
  * The harness a new session starts at, of those offered: `wanted` (the shown session's, or the default) when offered, else the default when
@@ -49,7 +47,7 @@ export function harnessChoice(
   const chosen = offered(wanted) ?? (fallback !== undefined && ready(fallback) ? fallback : undefined) ?? installed.find(ready) ?? fallback ?? installed[0];
   const reason = unavailable[wanted];
 
-  return { harness: chosen?.id ?? '', note: reason === undefined || chosen === undefined || chosen.id === wanted ? null : `${reason} Using ${chosen.label} instead.` };
+  return { harness: chosen?.id ?? '', note: reason === undefined || chosen === undefined || chosen.id === wanted ? null : t('list.new.using.note', { reason, harness: chosen.label }) };
 }
 
 
@@ -267,7 +265,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
   let readFor: string | null = null;
   /** The address the draft starts in: the one chosen, else the project's first. */
   const addressOf = (form: NewSessionForm): string => form.environment ?? where.places(projectOf(form))[0]?.address ?? owners.own();
-  const nameOf = (address: string): string => where.places(null).find((one) => one.address === address)?.name ?? 'That environment';
+  const nameOf = (address: string): string => where.places(null).find((one) => one.address === address)?.name ?? t('list.new.thatEnvironment.label');
   /** The repositories the draft offers: those the server's folders list, else its project's in its environment's header while they load. */
   const reposOf = (form: NewSessionForm): ReadonlyArray<{ name: string; folder: string }> =>
     form.places?.repos ?? (list.headerOf(addressOf(form))?.repos ?? []).filter((repo) => repo.project === undefined || repo.project === projectOf(form));
@@ -289,7 +287,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       }
 
       void call(post, FOLDERS, { path, ...inProject(form === null ? null : projectOf(form)) }).then((answer) => {
-        if (run === folderCheck) update({ folderError: 'failed' in answer ? String(answer.failed.body['error'] ?? 'Volant Code did not check the folder.') : null });
+        if (run === folderCheck) update({ folderError: 'failed' in answer ? String(answer.failed.body['error'] ?? t('list.new.folderNotChecked.error')) : null });
       });
     }, FOLDER_CHECK_MS);
   };
@@ -323,7 +321,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const post = where.post(address);
 
     if (post === null) {
-      update({ listed: { harnesses: [], lists: {}, defaults: {}, warnings: {}, unavailable: {}, base: '', baseNote: null, error: `${nameOf(address)} is not reached now. Choose another environment.` }, places: NO_PLACES });
+      update({ listed: { harnesses: [], lists: {}, defaults: {}, warnings: {}, unavailable: {}, base: '', baseNote: null, error: t('list.new.notReachedChoose.error', { environment: nameOf(address) }) }, places: NO_PLACES });
       return;
     }
 
@@ -360,7 +358,10 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     if (!('value' in harnesses) || !('value' in places) || 'folders' in places.value) {
       const reason = 'failed' in harnesses ? harnesses.failed.body['error'] : 'failed' in places ? places.failed.body['error'] : undefined;
 
-      update({ listed: null, failed: `${nameOf(address)} did not list its ${'value' in harnesses ? 'folders' : 'harnesses'}${reason === undefined ? '.' : `: ${String(reason)}`}` });
+      const environment = nameOf(address);
+      const folders = 'value' in harnesses;
+
+      update({ listed: null, failed: reason === undefined ? t(folders ? 'list.new.foldersNotListed.error' : 'list.new.harnessesNotListed.error', { environment }) : t(folders ? 'list.new.foldersNotListedWhy.error' : 'list.new.harnessesNotListedWhy.error', { environment, why: String(reason) }) });
       return;
     }
 
@@ -378,7 +379,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
 
     update({
       choice,
-      ...(gone === null ? {} : { notice: [`${nameOf(address)} does not offer ${moved!.label}.`, offered?.unavailable?.[gone], `Using ${installed.find((one) => one.id === base.harness)?.label ?? base.harness} instead.`].filter((one) => one !== undefined).join(' ') }),
+      ...(gone === null ? {} : { notice: [t('list.new.notOffered.note', { environment: nameOf(address), harness: moved!.label }), offered?.unavailable?.[gone], t('list.new.usingInstead.note', { harness: installed.find((one) => one.id === base.harness)?.label ?? base.harness })].filter((one) => one !== undefined).join(' ') }),
       listed: {
         sessionFiles: offered?.sessionFiles === true,
         harnesses: installed,
@@ -389,7 +390,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
         unavailable: offered?.unavailable ?? {},
         base: base.harness,
         baseNote: base.note,
-        error: installed.length === 0 ? (offered?.error ?? NO_HARNESS) : null,
+        error: installed.length === 0 ? (offered?.error ?? t('list.new.noHarness.error')) : null,
       },
     });
 
@@ -404,7 +405,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const post = where.post(addressOf(form));
 
     if (path === null || post === null) {
-      update({ browser: { path: null, parent: null, folders: [], more: false, busy: false, error: post === null ? `${nameOf(addressOf(form))} is not reached now.` : null } });
+      update({ browser: { path: null, parent: null, folders: [], more: false, busy: false, error: post === null ? t('list.new.notReached.error', { environment: nameOf(addressOf(form)) }) : null } });
       return;
     }
 
@@ -418,7 +419,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     if (slice.get()?.browser !== browser) return;
 
     if ('failed' in answer) {
-      update({ browser: { ...browser, busy: false, error: String(answer.failed.body['error'] ?? 'Volant Code did not list the folder.') } });
+      update({ browser: { ...browser, busy: false, error: String(answer.failed.body['error'] ?? t('list.new.folderNotListed.error')) } });
     } else if ('folders' in answer.value) {
       update({ browser: { ...browser, busy: false, path: answer.value.path, parent: answer.value.parent, folders: answer.value.folders, more: answer.value.more } });
     } else {
@@ -439,7 +440,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
 
     const harness = harnessOf(form);
 
-    if (!form.listed.harnesses.some((one) => one.id === harness)) return `${form.listed.unavailable[harness] ?? `${harness} is not a harness on ${nameOf(addressOf(form))}.`} Choose another harness.`;
+    if (!form.listed.harnesses.some((one) => one.id === harness)) return t('list.new.chooseHarness.error', { why: form.listed.unavailable[harness] ?? t('list.new.notAHarness.error', { harness, environment: nameOf(addressOf(form)) }) });
     if (form.folder.trim() === '') return '';
     return form.folderError;
   };
@@ -458,13 +459,13 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const form = slice.get()!;
     const project = projectOf(form);
 
-    if (project === null) return { refused: 'Choose a project.' };
+    if (project === null) return { refused: t('list.new.chooseProject.error') };
 
-    if (files.length > 0 && form.listed?.sessionFiles !== true) return { refused: 'Update Volant Code on this environment to attach files to the first message.' };
+    if (files.length > 0 && form.listed?.sessionFiles !== true) return { refused: t('list.new.noFiles.error') };
     const address = addressOf(form);
     const post = where.post(address);
 
-    if (post === null) return { refused: `${nameOf(address)} is not reached now.` };
+    if (post === null) return { refused: t('list.new.notReached.error', { environment: nameOf(address) }) };
 
     const unbound = await where.bound(address);
 
@@ -479,10 +480,10 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const answer = await call(post, files.length === 0 ? NEW_SESSION : { ...NEW_SESSION, timeoutMs: UPLOAD_MS }, { opId: draft.opId, folder: form.folder.trim(), harness, ...inProject(project), ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(permission === null ? {} : { permissionMode: permission }), ...(message === '' ? {} : { prompt: message }), ...(files.length === 0 ? {} : { files }) });
 
     if ('failed' in answer) {
-      const error = String(answer.failed.body['error'] ?? 'The server did not answer.');
+      const error = String(answer.failed.body['error'] ?? t('common.serverNoAnswer.error'));
 
       // Only the server's refusal (4xx) says nothing was made; any other failure, such as an answer the page could not read, may follow one.
-      return answer.failed.status >= 400 && answer.failed.status < 500 ? { refused: error } : { unknown: `${error} It may have been made; the list shows whether it was.` };
+      return answer.failed.status >= 400 && answer.failed.status < 500 ? { refused: error } : { unknown: t('list.new.mayBeMade.error', { error }) };
     }
 
     // A send's choices apply to it alone: the next draft starts at the defaults.
@@ -501,10 +502,10 @@ export function newSession(store: Store, owners: NewSessionOwners) {
 
   const spec: DraftKindSpec = {
     kind: 'new-work-item',
-    label: 'First message',
-    placeholder: () => 'First message…',
+    label: () => t('list.new.message.label'),
+    placeholder: () => t('list.new.message.placeholder'),
     // Send's arrow, named by its tooltip (operator decision 2026-12-19).
-    button: (draft) => ({ label: 'Start', title: 'Start (Enter with a message)', hidden: draft.phase !== 'editing', arrow: true }),
+    button: (draft) => ({ label: t('common.start.label'), title: t('list.new.start.tip'), hidden: draft.phase !== 'editing', arrow: true }),
     note: (draft) => (slice.get() === null ? null : (h(NewSessionNote, { session: api, form: slice.get()!, draft }) as VNode)),
     chips: (draft) => (slice.get() === null ? null : (h(NewSessionChips, { session: api, form: slice.get()!, frozen: draft.phase !== 'editing' }) as VNode)),
     model: (draft) => (slice.get() === null ? null : newSessionModel(api, slice.get()!, draft.phase !== 'editing')),

@@ -2,6 +2,7 @@
 // answer is out. It is sent once under one request ID, as a local Start is; whatever came of it shows in the merged list. Only this module
 // writes the slice.
 import type { StartTicket } from '@volant/shared/routes/startTicketRoutes';
+import { t } from '../language/pageTexts.js';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { Store } from '../shell/store.js';
@@ -33,7 +34,7 @@ const refused = (status: number): boolean => (status >= 400 && status < 500) || 
 export function remoteStarts(store: Store, deps: RemoteStartsDeps) {
   const slice = store.own<'remoteStarts', readonly RemoteStart[]>('remoteStarts', []);
   const done = (opId: string): void => slice.set(slice.get().filter((one) => one.input.opId !== opId));
-  const lostText = (start: RemoteStart): string => `${start.machine} did not answer; its list shows whether the work started.`;
+  const lostText = (start: RemoteStart): string => t('list.remote.noAnswer.error', { environment: start.machine });
   const lost = (start: RemoteStart): void => deps.toast.show(lostText(start), 'danger');
 
   return {
@@ -51,13 +52,13 @@ export function remoteStarts(store: Store, deps: RemoteStartsDeps) {
     start: async (start: RemoteStart): Promise<RemoteOutcome> => {
       // Start is withheld from the row while one is out, so a second press of the ticket sends nothing.
       if (slice.get().some((one) => one.input.project === start.input.project && one.input.url === start.input.url)) {
-        return { refused: `A start of ${start.ref} is already on its way.` };
+        return { refused: t('list.remote.onItsWay.error', { ticket: start.ref }) };
       }
 
       const asked = deps.send(start.destination, start.input);
 
       if (asked === null) {
-        const why = `${start.machine} is not connected, so work on ${start.ref} did not start.`;
+        const why = t('list.remote.notConnected.error', { environment: start.machine, ticket: start.ref });
 
         deps.toast.show(why, 'danger');
         return { refused: why };
@@ -76,7 +77,7 @@ export function remoteStarts(store: Store, deps: RemoteStartsDeps) {
         }
 
         if (refused(answer.failed.status)) {
-          const why = `${start.machine} did not start work on ${start.ref}: ${String(answer.failed.body['error'] ?? `status ${answer.failed.status}`)}`;
+          const why = t('list.remote.refused.error', { environment: start.machine, ticket: start.ref, why: String(answer.failed.body['error'] ?? t('list.remote.status.error', { status: String(answer.failed.status) })) });
 
           deps.toast.show(why, 'danger');
           return { refused: why };

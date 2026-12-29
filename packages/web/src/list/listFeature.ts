@@ -1,5 +1,6 @@
 // The list: its groups and rows, the list's focus and Tab stop, each row's menu, its controls and their forms, and the
 // drawer it is outside the phone's layout. The page reaches it through what `listFeature` returns.
+import { t } from '../language/pageTexts.js';
 import { mainViews } from '../shell/mainView.js';
 import type { PluginApps } from '../plugins/pluginApps.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
@@ -303,7 +304,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const rowTarget = (row: PageRow): { workItemId: number } | { ticketId: number } => (row.workItemId !== null ? { workItemId: row.workItemId } : { ticketId: row.ticketId ?? -1 });
   /** Opens a row's link in this computer's default browser, or shows why not. */
   const openOnComputer = (row: ListRow, url: string): void =>
-    void (ports.clientOf?.(row.environment ?? null) ?? ports).callRoute(ROW_OPEN, { opId: ports.newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || toast.show(String(answer.failed.body['error'] ?? `The link did not open (status ${answer.failed.status}).`)));
+    void (ports.clientOf?.(row.environment ?? null) ?? ports).callRoute(ROW_OPEN, { opId: ports.newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || toast.show(String(answer.failed.body['error'] ?? t('list.row.linkFailed.error', { status: String(answer.failed.status) }))));
   /** Shows a pool ticket's start draft in the conversation's place, with its ticket, at `url` for one of its links; the list's focus moves to its row. */
   const showPool = (key: string, url: string | null = null): void => {
     // A typed message in a New session draft goes only once the operator discards it, which shows the pool ticket again.
@@ -449,12 +450,14 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       const row = rowOf(key);
       const item = draftKey(row);
 
-      if (item === null) return 'Start';
+      if (item === null) return t('common.start.label');
 
       // Start names the machine it starts in when that is not the row's own environment.
       const machine = starting!.draft.machine(item, row!);
 
-      return `${machine === null ? 'Start' : `Start in ${machine}`}${startOpens(row!, item, list) ? '…' : ''}`;
+      const opens = startOpens(row!, item, list);
+
+      return machine === null ? t(opens ? 'list.startOpen.label' : 'common.start.label') : t(opens ? 'list.startInOpen.label' : 'list.startIn.label', { environment: machine });
     },
     startPending: (key) => {
       const item = draftKey(rowOf(key));

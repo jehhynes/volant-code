@@ -1,4 +1,5 @@
 // The end of a search's results, after the list while the search filters it (search.ts).
+import { t } from '../language/pageTexts.js';
 import { RANGES } from './search.js';
 import type { ListSearch } from './search.js';
 
@@ -16,18 +17,22 @@ export function SearchEnd({ search, empty }: { search: ListSearch; empty: boolea
   // The server caps what it returns before the page leaves out the hidden sources' rows, so a shown source's matches can be missing.
   const selected = search.hiddenSources().length > 0;
   const incomplete = shown.more && selected;
-  const where = incomplete ? ' in the results returned' : shown.range === last ? '' : ` in the ${RANGES[shown.range]!.toLowerCase()}`;
-  const noneText = `No matches for “${filter}”${selected ? ' from the selected sources' : ''}${where}.`;
-  const note = shown.error ?? (shown.pending ? 'Searching…' : incomplete ? 'There are more older matches than the search returned. Add words to the search to narrow it.' : shown.more ? `Newest ${shown.older.length} older matches shown.` : null);
+  const range = t(RANGES[shown.range]!).toLowerCase();
+  const noneText = incomplete
+    ? t('list.search.noneReturned.empty', { text: filter })
+    : shown.range === last
+      ? t(selected ? 'list.search.noneInSources.empty' : 'list.search.none.empty', { text: filter })
+      : t(selected ? 'list.search.noneInSourcesRange.empty' : 'list.search.noneInRange.empty', { text: filter, range });
+  const note = shown.error ?? (shown.pending ? t('common.searching.status') : incomplete ? t('list.search.incomplete.note') : shown.more ? t('list.search.more.note', { shown: shown.older.length }) : null);
   const links = [
     shown.range < last ? (
       <button type="button" class="link" data-action="list-search-further" onClick={() => search.setRange(shown.range + 1)}>
-        Search further back
+        {t('list.search.further.label')}
       </button>
     ) : null,
     none && shown.range < last - 1 ? (
       <button type="button" class="link" data-action="list-search-all" onClick={() => search.setRange(last)}>
-        All time
+        {t('list.range.all.label')}
       </button>
     ) : null,
     none ? (
@@ -36,7 +41,7 @@ export function SearchEnd({ search, empty }: { search: ListSearch; empty: boolea
         // The link goes with the search it clears; the filter's button takes the focus.
         event.currentTarget.ownerDocument.querySelector<HTMLElement>('.search-toggle')?.focus();
       }}>
-        Clear search
+        {t('common.clearSearch.label')}
       </button>
     ) : null,
   ].filter((one) => one !== null);

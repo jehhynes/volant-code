@@ -1,6 +1,7 @@
 // Updating Volant Code, from the bell's Update… or Settings': the `updateDialog` slice, which holds the version asked about, whether its install
 // is on its way and why it failed, and the dialog. Only this module writes the slice.
 import { UPDATE_INSTALL } from '@volant/shared/routes/updateRoutes';
+import { t } from '../language/pageTexts.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import { useReadDelay, WORKING_MS } from '../shell/readDelay.js';
@@ -44,7 +45,7 @@ export function updateDialog(store: Store, post: (address: string | null) => Pos
 
       const answer = await call(post(address), UPDATE_INSTALL, { version });
 
-      slice.set({ ...slice.get(), busy: false, error: 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The server did not answer.') });
+      slice.set({ ...slice.get(), busy: false, error: 'value' in answer ? null : String(answer.failed.body['error'] ?? t('common.serverNoAnswer.error')) });
 
       if ('value' in answer) {
         installed();
@@ -63,21 +64,21 @@ export function UpdateDialogView({ update }: { update: UpdateDialog }) {
 
   return (
     <Frame
-      title={`Update to Volant Code ${version}?`}
+      title={t('list.update.question', { version })}
       dismiss={update.close}
       focus=".dialog-button"
       buttons={
         <>
           <button type="button" class="dialog-button" data-action="list-dialog-cancel" data-dismiss onClick={update.close}>
-            Close
+            {t('common.close.label')}
           </button>
           <button type="button" class="dialog-button primary" data-action="list-dialog-go" disabled={busy} aria-busy={working ? 'true' : undefined} onClick={() => void update.go()}>
-            Update
+            {t('list.update.install.label')}
           </button>
         </>
       }
     >
-      <p class="dialog-detail">It is downloaded from npm and installed. The server then restarts onto it once it is quiet; open sessions keep running.</p>
+      <p class="dialog-detail">{t('list.update.install.help')}</p>
       {error === null ? null : <p class="dialog-error" role="alert">{error}</p>}
     </Frame>
   );

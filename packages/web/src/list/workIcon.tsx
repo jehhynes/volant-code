@@ -1,11 +1,12 @@
 // Work item tiles: a work item's tile, its chosen Lucide icon or its letter in white on its color, and Customize's Tile field. A row carries
 // its own icon's shapes, so the page draws tiles without the icon set, which loads only when the picker opens (`loadWorkIcons`).
+import type { PlainKey } from '@volant/shared/language/texts';
 import { h } from 'preact';
 import type { VNode } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { characters, COMMON_ICONS, DEFAULT_TILE_COLOR, TILE_COLORS, tileLetter } from '@volant/shared/list/workLook';
 import type { IconShapes, TileColor, WorkIconFile } from '@volant/shared/list/workLook';
-import { formatNumber } from '../language/pageTexts.js';
+import { t } from '../language/pageTexts.js';
 import { IconGrid } from '../shell/iconGrid.js';
 import type { IconChoice } from '../shell/iconGrid.js';
 
@@ -42,6 +43,9 @@ export function WorkTile({ icon, letter = null, color, fallback = null, class: c
   );
 }
 
+/** The key of each tile color's name. */
+const COLOR_KEYS = { blue: 'list.color.blue.label', green: 'list.color.green.label', amber: 'list.color.amber.label', red: 'list.color.red.label', purple: 'list.color.purple.label', teal: 'list.color.teal.label', pink: 'list.color.pink.label', gray: 'list.color.gray.label' } as const satisfies Record<TileColor, PlainKey>;
+
 /**
  * A tile color's swatches, one radio per color, `chosen` marked, each marked `data-field` with `field`. With `auto`, they start with Auto, drawn
  * in the color that applies while none is chosen, which `choose(null)` picks.
@@ -50,12 +54,12 @@ export function ColorSwatches({ chosen, choose, labeledBy, field, auto }: { chos
   return (
     <div class="color-swatches" role="radiogroup" aria-labelledby={labeledBy}>
       {auto === undefined ? null : (
-        <button type="button" role="radio" class={`color-swatch auto tile-${auto}${chosen === '' ? ' on' : ''}`} data-field={field} data-color="" aria-checked={chosen === ''} data-tip={`Auto: ${auto}`} onClick={() => choose(null)}>
-          Auto
+        <button type="button" role="radio" class={`color-swatch auto tile-${auto}${chosen === '' ? ' on' : ''}`} data-field={field} data-color="" aria-checked={chosen === ''} data-tip={t('list.tile.auto.tip', { color: t(COLOR_KEYS[auto]) })} onClick={() => choose(null)}>
+          {t('list.tile.auto.label')}
         </button>
       )}
       {TILE_COLORS.map((color) => (
-        <button type="button" role="radio" class={`color-swatch tile-${color}${chosen === color ? ' on' : ''}`} data-field={field} data-color={color} aria-checked={chosen === color} aria-label={color} data-tip={color} onClick={() => choose(color)}></button>
+        <button type="button" role="radio" class={`color-swatch tile-${color}${chosen === color ? ' on' : ''}`} data-field={field} data-color={color} aria-checked={chosen === color} aria-label={t(COLOR_KEYS[color])} data-tip={t(COLOR_KEYS[color])} onClick={() => choose(color)}></button>
       ))}
     </div>
   );
@@ -88,7 +92,7 @@ export function loadWorkIcons(): Promise<WorkIconFile> {
   const from = loader;
 
   if (from === null) {
-    return Promise.reject(new Error('The page has not started.'));
+    return Promise.reject(new Error('The page has not started.')); // not UI text: the picker says that the icons did not load
   }
 
   from.load ??= (async () => {
@@ -96,7 +100,7 @@ export function loadWorkIcons(): Promise<WorkIconFile> {
     const body: unknown = response.ok ? await response.json() : null;
 
     if (!isIconFile(body)) {
-      throw new Error(`The icons did not load (status ${response.status}).`);
+      throw new Error(`The icons did not load (status ${response.status}).`); // not UI text: the picker says it without the status
     }
 
     return body;
@@ -195,7 +199,7 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, req
   const shapesOf = (name: string): IconShapes | null => file?.icons[name]?.[0] ?? (name === value ? shapes : null);
   const chosen = kind === 'letter' || value === null ? null : shapesOf(value);
   const shown = kind === 'letter' ? letter : null;
-  const none = required ? 'None: choose one to pin' : 'None: the source logo';
+  const none = t(required ? 'list.tile.noneRequired.note' : 'list.tile.none.note');
   const choice = (name: string): IconChoice => ({ id: name, label: name, icon: <IconSvg shapes={shapesOf(name) ?? []} /> });
 
   const side = (one: TileKind, text: string): VNode => (
@@ -212,9 +216,9 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, req
         {/* The preview tile shows what is chosen; text only says what an empty tile means. */}
         {(kind === 'letter' ? shown : value) === null ? <span class="icon-chosen-name">{none}</span> : null}
         {chooseLetter === null ? null : (
-          <span class="file-toggle tile-kind" role="group" aria-label="Tile shows">
-            {side('icon', 'Icon')}
-            {side('letter', 'Letter')}
+          <span class="file-toggle tile-kind" role="group" aria-label={t('list.tile.shows.label')}>
+            {side('icon', t('common.icon.label'))}
+            {side('letter', t('list.tile.letter.label'))}
           </span>
         )}
       </div>
@@ -224,9 +228,9 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, req
             ref={letterBox}
             type="text"
             class="dialog-input tile-letter-input"
-            aria-label="Letter"
-            placeholder="Aa"
-            data-tip={`One or two characters: a letter, digits or an emoji. ${required ? 'A pin needs an icon or a letter.' : 'Empty shows the source logo.'}`}
+            aria-label={t('list.tile.letter.label')}
+            placeholder={t('list.tile.letter.placeholder')}
+            data-tip={t(required ? 'list.tile.letterRequired.tip' : 'list.tile.letter.tip')}
             autocomplete="off"
             autocapitalize="characters"
             spellcheck={false}
@@ -244,17 +248,17 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, req
           />
         </div>
       ) : failed ? (
-        <p class="dialog-error">The icons did not load.</p>
+        <p class="dialog-error">{t('list.tile.notLoaded.error')}</p>
       ) : file === null ? (
-        <p class="icon-loading">Loading icons…</p>
+        <p class="icon-loading">{t('list.tile.loading.status')}</p>
       ) : (
         <IconGrid
           icons={COMMON_ICONS.filter((name) => name in file.icons).map(choice)}
           value={value}
-          label="Icons"
+          label={t('list.tile.icons.label')}
           choose={choose}
           search={{
-            placeholder: `Search ${formatNumber(Object.keys(file.icons).length)} icons…`,
+            placeholder: t('list.tile.search.placeholder', { icons: Object.keys(file.icons).length }),
             find: (query) => {
               const matches = iconMatches(file.icons, query);
 

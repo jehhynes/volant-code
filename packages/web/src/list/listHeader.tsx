@@ -1,6 +1,7 @@
 // The list's header: its title row of source icons, the auto-start switch, the bell, the filter, New session, More actions and the
 // pin, which never wraps (headerFit.ts), and the filter line under it, with their menus (menu.tsx), each holding whether it is open; the search,
 // the dialogs and the sources are the server's and the slices'.
+import { t } from '../language/pageTexts.js';
 import { useSlice } from '../shell/store.js';
 import type { EnvironmentsDialog } from './environmentsDialog.js';
 import type { PageNotices } from './pageNotices.js';
@@ -105,7 +106,7 @@ function SourceButton({ group, turn, named }: { group: SourceGroup; turn(source:
   return (
     <MenuButton attrs={attrs} look="icon" class="source-toggle" action="list-source" data={{ 'data-kind': group.kind }} title={group.title} name={group.label ?? group.kind} face={logo}>
       {() => (
-        <ul class="glass menu source-menu" role="menu" aria-label={`${group.label ?? group.kind} sources`}>
+        <ul class="glass menu source-menu" role="menu" aria-label={t('list.header.sources.label', { kind: group.label ?? group.kind })}>
           {group.sources.map((one) => (
             <li role="none">
               <SourceRow source={one} turn={turn} label={named(one)} />
@@ -127,9 +128,6 @@ function SourceStandIn({ group }: { group: SourceGroup }) {
     </div>
   );
 }
-
-/** What auto-start's tooltip says while no checked project's managing environment is reached and allows it. */
-export const AUTO_START_HELD = 'Auto-start can’t be set: the environments that manage the selected projects are not connected or have Auto-start off in Settings › Sessions';
 
 /** What a press on the auto-start switch sets: on from all off, else off, so no press starts work the operator stopped. */
 export const autoStartPress = (state: AutoStartState): boolean => state === 'off';
@@ -192,7 +190,7 @@ function AutoStartSwitch({ state, set }: { state: AutoStartState | null; set(on:
 
     pressed.press('', next ? 'on' : 'off', () => set(next));
   };
-  const title = state === null ? AUTO_START_HELD : shown === 'on' ? 'Auto-start is on: new work starts by itself' : shown === 'off' ? 'Auto-start is off: new work waits in Not started' : 'On for some selected projects';
+  const title = t(state === null ? 'list.autoStart.held.tip' : shown === 'on' ? 'list.autoStart.on.tip' : shown === 'off' ? 'list.autoStart.off.tip' : 'list.autoStart.mixed.tip');
 
   return (
     <button
@@ -201,7 +199,7 @@ function AutoStartSwitch({ state, set }: { state: AutoStartState | null; set(on:
       // A switch has no mixed state, so the mixed one reads as a checkbox.
       role={shown === 'mixed' ? 'checkbox' : 'switch'}
       aria-checked={shown === 'mixed' ? 'mixed' : shown === 'on'}
-      aria-label="Auto-start"
+      aria-label={t('list.autoStart.label')}
       data-action="list-auto-start"
       data-tip={title}
       disabled={state === null}
@@ -252,15 +250,15 @@ function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHe
   );
 
   return (
-    <ul class={`glass menu more-menu${folded ? ' folded' : ''}`} role="menu" aria-label="More actions">
+    <ul class={`glass menu more-menu${folded ? ' folded' : ''}`} role="menu" aria-label={t('common.moreActions.label')}>
       {sources.length === 0 ? null : [...sources, <Separator classes="menu-separator more-source" />]}
       <li role="none">
-        <MenuRow check="box" checked={showItemNumbers} action="list-item-numbers" label="Show item numbers" onClick={actions.toggleItemNumbers} />
+        <MenuRow check="box" checked={showItemNumbers} action="list-item-numbers" label={t('list.more.numbers.label')} onClick={actions.toggleItemNumbers} />
       </li>
       <Separator />
-      <MoreRow action="list-poll" icon="refresh" label="Check sources now" run={actions.poll} />
-      <MoreRow action="list-environments" icon="server-environment" label="Your environments…" run={actions.environments} />
-      {actions.openInExtension === undefined ? null : <MoreRow action="list-open-in-extension" icon="link-external" label="Open in the extension" run={actions.openInExtension} />}
+      <MoreRow action="list-poll" icon="refresh" label={t('list.more.checkSources.label')} run={actions.poll} />
+      <MoreRow action="list-environments" icon="server-environment" label={t('list.environments.open.label')} run={actions.environments} />
+      {actions.openInExtension === undefined ? null : <MoreRow action="list-open-in-extension" icon="link-external" label={t('list.more.inExtension.label')} run={actions.openInExtension} />}
     </ul>
   );
 }
@@ -353,7 +351,7 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
   const waitingSources = search.waitingSources();
   const waitingIn = projectsHidden(projectsMenu).waiting ? 'project' : hiddenSources.some((one) => waitingSources.has(one)) ? 'source' : null;
   /** What the filter button's amber dot says; null while no hidden project or source has work waiting. */
-  const waiting = waitingIn === null ? null : `A hidden ${waitingIn} has work waiting on you`;
+  const waiting = waitingIn === null ? null : t(waitingIn === 'project' ? 'list.filter.hiddenProject.note' : 'list.filter.hiddenSource.note');
   /** Runs a server command; its refusal shows in the toast. */
   const command = async (run: () => Promise<{ failed: { body: Record<string, unknown> } } | { value: unknown }>, failed: string): Promise<boolean> => {
     refused(null);
@@ -373,7 +371,7 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
   const turn = (source: HeaderSource): void => {
     const held = heldSource(sourceKey(source));
 
-    if (held !== undefined) turned.press(sourceKey(held), !held.enabled, () => command(() => call(postFor(held.project), SOURCE_SET, { name: held.name, enabled: !held.enabled }), 'Could not change the source.'));
+    if (held !== undefined) turned.press(sourceKey(held), !held.enabled, () => command(() => call(postFor(held.project), SOURCE_SET, { name: held.name, enabled: !held.enabled }), t('list.source.failed.error')));
   };
   const named = (source: HeaderSource): string => (source.project === undefined || list.checked().length < 2 ? source.name : `${source.name} (${list.nameOf(source.project)})`);
   /**
@@ -382,7 +380,7 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
    * Whether every server took it.
    */
   const setAutoStart = (keys: readonly string[]) => async (enabled: boolean): Promise<boolean> => {
-    const sent = keys.map((key) => command(() => call(postOf(key), AUTO_START_SET, key.startsWith('@') ? { enabled } : { enabled, project: key }), 'Could not change "Auto-start".'));
+    const sent = keys.map((key) => command(() => call(postOf(key), AUTO_START_SET, key.startsWith('@') ? { enabled } : { enabled, project: key }), t('list.autoStart.failed.error')));
 
     return (await Promise.all(sent)).every((taken) => taken);
   };
@@ -398,15 +396,15 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
     const posts = at !== undefined ? [at] : [...new Set(list.checked().map((key) => postOf(key)))];
 
     // Before the first list comes, no project is known.
-    if (posts.length === 0) return refused('The sources were not checked: no project is connected yet.');
+    if (posts.length === 0) return refused(t('list.poll.noProject.error'));
     polling.current = true;
     refused(null);
 
-    const card = toast.working('Source check requested');
+    const card = toast.working(t('list.poll.requested.status'));
     const failed = (await Promise.all(posts.map((one) => call(one, SOURCES_POLL, {})))).find((answer) => 'failed' in answer);
 
     polling.current = false;
-    if (failed !== undefined && 'failed' in failed) card.failed(String(failed.failed.body['error'] ?? 'The sources were not checked.'));
+    if (failed !== undefined && 'failed' in failed) card.failed(String(failed.failed.body['error'] ?? t('list.poll.failed.error')));
     else card.done();
   };
   /** Opens Volant Code in the extension's host; why it could not shows in the toast. */
@@ -423,7 +421,7 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
   const dismiss = (one: BellNotice | null): Promise<unknown> => {
     const at = one === null ? [...new Set(list.notices().filter((entry) => entry.notice.dismissible).map((entry) => entry.address))] : [one.address];
 
-    return Promise.all(at.map((address) => command(() => call(postAt(address), NOTICE_DISMISS, one === null ? { all: true } : { id: one.notice.id }), 'The notice was not dismissed.')));
+    return Promise.all(at.map((address) => command(() => call(postAt(address), NOTICE_DISMISS, one === null ? { all: true } : { id: one.notice.id }), t('list.notice.notDismissed.error'))));
   };
   /** A notice's action, on the environment that sent it. */
   const act = (action: NoticeAction, address: string): void => {
@@ -448,7 +446,7 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
           {/* Shown only in the phone's layout (list.css), where the list is its own view and no window title names the app. */}
           <span class="list-title">
             <img class="list-title-icon" src="icons/icon-32.png" srcset="icons/icon-72.png 2x, icons/icon-96.png 3x" alt="" width="28" height="28" />
-            <span class="list-title-text">Volant Code</span>
+            <span class="list-title-text">{t('common.product.label')}</span>
             <ConnectionDot dot={connection.dot()} />
           </span>
           {/* Folded, stand-ins out of sight keep the icons' width measured; their menus close as the buttons go. */}
@@ -462,10 +460,10 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
           {sources.length === 0 ? null : <span class="header-separator" aria-hidden="true"></span>}
           <NoticeBell notices={list.notices()} local={local?.notices()} actLocal={local?.act} opened={local === undefined ? undefined : opened} now={now} act={act} dismiss={dismiss} />
           <FilterButton {...filter} waiting={waiting} buttonRef={toggleButton} sheet={filterSheet} />
-          <button type="button" class="icon" data-action="list-new-session" data-tip="New session" aria-label="New session" onClick={() => void newSession.open()}>
+          <button type="button" class="icon" data-action="list-new-session" data-tip={t('common.newSession.label')} aria-label={t('common.newSession.label')} onClick={() => void newSession.open()}>
             <span class="codicon codicon-add" aria-hidden="true"></span>
           </button>
-          <MenuButton attrs={{ 'data-key': 'more' }} look="icon" class="more-actions" action="list-more" title="More actions" name="More actions" icon="ellipsis" onPress={() => setSourcesAsked(false)}>
+          <MenuButton attrs={{ 'data-key': 'more' }} look="icon" class="more-actions" action="list-more" title={t('common.moreActions.label')} name={t('common.moreActions.label')} icon="ellipsis" onPress={() => setSourcesAsked(false)}>
             {(close) => {
               /** A row that is done with the menu closes it first. */
               const then = (run: () => void) => (): void => {
@@ -492,7 +490,7 @@ export function ListHeader({ projectsMenu, filterSheet, list, connection, now, p
           </MenuButton>
           {/* Outside the phone's layout (list.css), as VS Code's pin: pinned, the list is a column; unpinned, a drawer. Left out where it changes nothing (pageTree.tsx). */}
           {pinned === undefined ? null : (
-            <button type="button" class="icon list-pin" data-action="list-pin" data-tip={pinned ? 'Unpin list' : 'Pin list'} aria-label={pinned ? 'Unpin list' : 'Pin list'} aria-controls="list" onClick={togglePin}>
+            <button type="button" class="icon list-pin" data-action="list-pin" data-tip={t(pinned ? 'list.unpin.label' : 'list.pin.label')} aria-label={t(pinned ? 'list.unpin.label' : 'list.pin.label')} aria-controls="list" onClick={togglePin}>
               <span class={`codicon codicon-${pinned ? 'pinned' : 'pin'}`} aria-hidden="true"></span>
             </button>
           )}

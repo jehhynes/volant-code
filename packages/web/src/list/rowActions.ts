@@ -4,6 +4,7 @@ import type { PageAction, RowControl } from '@volant/shared/routes/workItemActio
 import type { Route as Declared } from '@volant/shared/routes/route';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND } from '@volant/shared/routes/workItemActionRoutes';
+import { t } from '../language/pageTexts.js';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
@@ -82,16 +83,16 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
 
     const answer =
       row === null
-        ? { failed: { status: 409, body: { error: 'This work item is no longer in the list.' } } }
+        ? { failed: { status: 409, body: { error: t('list.row.gone.error') } } }
         : row.workItemId !== null
           ? await clientOf(row).callRoute(ROW_ACTION, { scopeGen: session.scope()?.scopeGen ?? -1, opId: ports.newOp(), workItemId: row.workItemId, id, ...extra })
           : await clientOf(row).callRoute(POOL_ACTION, { opId: ports.newOp(), ticketId: row.ticketId ?? -1, id, ...extra });
 
     slice.set({ dialog: null, acting: false });
-    if ('failed' in answer) ended(String(answer.failed.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.failed.status}).`), answer.failed.body, card);
+    if ('failed' in answer) ended(String(answer.failed.body['error'] ?? t('list.row.actionFailed.error', { action: label.replace(/…$/, ''), status: String(answer.failed.status) })), answer.failed.body, card);
     else ended(null, undefined, card ?? cardOf(row!, action));
   };
-  const commandText = (row: ListRow): string => `Open in VS Code · ${row.title}`;
+  const commandText = (row: ListRow): string => `${t('common.openInCode.label')} · ${row.title}`;
 
   return {
     // ---- Selectors ----
@@ -139,7 +140,7 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
 
       slice.set({ ...slice.get(), acting: false });
       if ('value' in answer) ended(null, undefined, card);
-      else ended(String(answer.failed.body['error'] ?? `Open in VS Code did not work (status ${answer.failed.status}).`), undefined, card);
+      else ended(String(answer.failed.body['error'] ?? t('list.row.actionFailed.error', { action: t('common.openInCode.label'), status: String(answer.failed.status) })), undefined, card);
     },
     /** The card of a row's VS Code control, shown before its work item is selected. */
     commandCard: (key: string): ToastWork | null => {

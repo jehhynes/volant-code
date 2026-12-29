@@ -1,5 +1,6 @@
 // The list header's New session draft's chips, model chip and note (newSession.ts): in the row above the composer Project while several are
 // checked, Environment and Folder; in the composer Model and harness; the note says what stops the draft, warns, or how its send is going.
+import { t } from '../language/pageTexts.js';
 import { LaunchStage } from '../shell/launchStage.js';
 import type { ComponentProps, VNode } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
@@ -30,7 +31,7 @@ function shownFolderOf(session: Pick<NewSessionApi, 'repos'>, form: NewSessionFo
 }
 
 /** The Folder menu's groups, each folder once, filtered by what is typed unless it is a folder of the list. */
-export function folderGroups(places: Readonly<FolderPlaces> | null, typed: string, knownRepos: ReadonlyArray<{ folder: string }> = []): Array<{ label: string; folders: string[] }> {
+export function folderGroups(places: Readonly<FolderPlaces> | null, typed: string, knownRepos: ReadonlyArray<{ folder: string }> = []): Array<{ key: 'repositories' | 'worktrees' | 'recent'; label: string; folders: string[] }> {
   const repos = (places?.repos ?? knownRepos).map((entry) => entry.folder);
   const all = [...repos, ...(places?.worktrees ?? []), ...(places?.recent ?? [])];
   const text = typed.trim().toLocaleLowerCase();
@@ -40,9 +41,9 @@ export function folderGroups(places: Readonly<FolderPlaces> | null, typed: strin
   const once = (folders: string[]) => folders.filter((one) => !seen.has(one) && seen.add(one) !== undefined);
 
   return [
-    { label: 'Repositories', folders: once(keep(repos)) },
-    { label: 'Worktrees', folders: once(keep(places?.worktrees ?? [])) },
-    { label: 'Recent folders', folders: once(keep(places?.recent ?? [])) },
+    { key: 'repositories' as const, label: t('common.repositories.label'), folders: once(keep(repos)) },
+    { key: 'worktrees' as const, label: t('common.worktrees.label'), folders: once(keep(places?.worktrees ?? [])) },
+    { key: 'recent' as const, label: t('list.folders.recentFolders.label'), folders: once(keep(places?.recent ?? [])) },
   ].filter((group) => group.folders.length > 0);
 }
 
@@ -57,15 +58,15 @@ function FolderMenu({ session, form, close }: { session: NewSessionApi; form: Ne
   };
 
   return (
-    <div class="menu glass start-choice-menu folder-menu" role="menu" aria-label="Folder">
+    <div class="menu glass start-choice-menu folder-menu" role="menu" aria-label={t('common.folder.label')}>
       <input
         class="folder-path"
         data-field="folder"
         value={typed}
-        placeholder="Type a path…"
+        placeholder={t('list.folders.path.placeholder')}
         autocomplete="off"
         spellcheck={false}
-        aria-label="Folder path"
+        aria-label={t('list.folders.path.label')}
         onInput={(event) => setTyped(event.currentTarget.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && typed.trim() !== '') {
@@ -78,18 +79,18 @@ function FolderMenu({ session, form, close }: { session: NewSessionApi; form: Ne
         <>
           <div class="menu-head">{group.label}</div>
           {group.folders.map((folder) => (
-            <MenuRow check="radio" checked={folder === shownFolderOf(session, form)} action="new-folder-pick" data={{ 'data-path': folder }} title={folder} label={group.label === 'Repositories' ? folderLabel(folder, repos) : folder} note={group.label === 'Repositories' ? folder : undefined} onClick={() => pick(folder)} />
+            <MenuRow check="radio" checked={folder === shownFolderOf(session, form)} action="new-folder-pick" data={{ 'data-path': folder }} title={folder} label={group.key === 'repositories' ? folderLabel(folder, repos) : folder} note={group.key === 'repositories' ? folder : undefined} onClick={() => pick(folder)} />
           ))}
         </>
       ))}
       {addRepository === null ? null : (
-        <MenuRow action="new-add-repository" label="Add repository…" onClick={() => (close(), addRepository())} />
+        <MenuRow action="new-add-repository" label={t('list.folders.addRepository.label')} onClick={() => (close(), addRepository())} />
       )}
       <div class="menu-separator" role="separator"></div>
       <MenuRow
         action="new-folder-browse"
         icon="ellipsis"
-        label="Other folder…"
+        label={t('list.folders.other.label')}
         onClick={() => {
           close();
           session.browseFolders();
@@ -107,10 +108,10 @@ function FolderChip({ session, form, frozen }: { session: NewSessionApi; form: N
   // With no repository in the header to show while the folders load, the chip waits for them rather than flash "Choose a folder".
   if (folder === '' && form.places === null) return null;
 
-  const label = folder === '' ? 'Choose a folder' : folderLabel(folder, repos);
+  const label = folder === '' ? t('list.folders.page.label') : folderLabel(folder, repos);
 
   return (
-    <MenuButton as="span" anchor="menu-anchor start-choice" look="bar" class="start-chip" action="new-folder" disabled={frozen} name="Folder" title={folder === '' ? 'Folder' : folder} icon="repo" label={label} sheet={{ title: 'Folder', class: 'start-choice-sheet' }}>
+    <MenuButton as="span" anchor="menu-anchor start-choice" look="bar" class="start-chip" action="new-folder" disabled={frozen} name={t('common.folder.label')} title={folder === '' ? t('common.folder.label') : folder} icon="repo" label={label} sheet={{ title: t('common.folder.label'), class: 'start-choice-sheet' }}>
       {(close) => <FolderMenu session={session} form={form} close={() => close(true)} />}
     </MenuButton>
   );
@@ -136,12 +137,12 @@ export function NewSessionStage({
   const folder = form === null || projectKey === null ? '' : shownFolderOf(session, form);
   const frozen = (session.shown()?.phase ?? 'editing') !== 'editing';
   // The Project chip names the project, so the heading says only where the session runs.
-  const sub = projectKey === null ? 'Choose a project' : folder;
+  const sub = projectKey === null ? t('list.new.project.placeholder') : folder;
 
   return (
-    <LaunchStage title="New session" sub={sub}>
+    <LaunchStage title={t('common.newSession.label')} sub={sub}>
       {projectKey === null && projects.length > 0 ? (
-        <div class="new-session-projects" role="group" aria-label="Project">
+        <div class="new-session-projects" role="group" aria-label={t('common.project.label')}>
           {projects.map((one) => (
             <button
               type="button"
@@ -188,10 +189,10 @@ export function NewSessionChips({ session, form, frozen }: { session: NewSession
     <>
       {projects.length === 0 ? null : (
         <ChoiceChip
-          name="Project"
+          name={t('common.project.label')}
           icon="project"
           action="new-project"
-          placeholder="Choose a project"
+          placeholder={t('list.new.project.placeholder')}
           values={projects.map((one) => ({ value: one.key, label: one.name, note: null, icon: <ProjectTile project={one} size="menu" /> }))}
           chosen={chosenProject}
           frozen={frozen}
@@ -210,13 +211,13 @@ function ProjectChips({ session, form, frozen }: { session: NewSessionApi; form:
   const environments: ChipValue[] = places.map((one) => ({ value: one.address, label: one.name, note: null, icon: <MachineIcon icon={one.icon ?? 'monitor'} /> }));
 
   // A kept environment the page no longer reaches still names the chip, so another can be chosen.
-  if (!places.some((one) => one.address === address)) environments.push({ value: address, label: session.nameOf(address), note: null, disabled: 'Not reached now' });
+  if (!places.some((one) => one.address === address)) environments.push({ value: address, label: session.nameOf(address), note: null, disabled: t('list.new.notReachedNow.status') });
 
   return (
     <>
       {/* With one environment there is nothing to choose, and the page shows none (operator decision 2026-12-12). */}
       {environments.length < 2 ? null : (
-        <ChoiceChip name="Environment" icon="vm" action="new-environment" values={environments} chosen={address} frozen={frozen} onChoose={session.chooseEnvironment} />
+        <ChoiceChip name={t('common.environment.label')} icon="vm" action="new-environment" values={environments} chosen={address} frozen={frozen} onChoose={session.chooseEnvironment} />
       )}
       <FolderChip session={session} form={form} frozen={frozen} />
     </>
@@ -231,7 +232,7 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
   const harnesses: PickerHarness[] = (listed?.harnesses ?? []).map((mark) => ({ id: mark.id, mark, ...(listed?.warnings[mark.id] === undefined ? {} : { warning: listed.warnings[mark.id] }), list: listed?.lists[mark.id] ?? null }));
   const base = listed?.base ?? '';
   const address = session.addressOf(form);
-  const reading = listed === null && form.failed === null ? (session.places().length > 1 ? `Reading ${session.nameOf(address)}…` : 'Reading harnesses and folders…') : undefined;
+  const reading = listed === null && form.failed === null ? (session.places().length > 1 ? t('list.new.readingEnvironment.status', { environment: session.nameOf(address) }) : t('list.new.reading.status')) : undefined;
   const harness = session.harnessOf(form);
   const mark = listed?.harnesses.find((one) => one.id === harness);
   const mode = draftMode(mark, form.choice);
@@ -258,8 +259,8 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
 export function NewSessionNote({ session, form, draft }: { session: NewSessionApi; form: NewSessionForm; draft: ShownDraft }) {
   const chosen = session.projectOf(form) !== null;
 
-  if (draft.phase === 'sending') return <Note class="new-session-note" icon="loading" spin text="Starting…" />;
-  if (draft.phase === 'unknown') return <Note class="new-session-note" icon="warning" tone="attention" text={draft.error ?? 'No answer: it may have been made.'} />;
+  if (draft.phase === 'sending') return <Note class="new-session-note" icon="loading" spin text={t('list.new.starting.status')} />;
+  if (draft.phase === 'unknown') return <Note class="new-session-note" icon="warning" tone="attention" text={draft.error ?? t('list.new.noAnswer.error')} />;
 
   const failed = form.failed;
   // A list read failed after a refused send, and a refusal in another project or environment no longer applies, so neither hides the draft's
@@ -272,7 +273,7 @@ export function NewSessionNote({ session, form, draft }: { session: NewSessionAp
     <Note class="new-session-note" icon="warning" tone="attention" text={problem ?? warning}>
       {failed !== null ? (
         <button type="button" class="session-resume" data-action="new-retry" onClick={() => session.retry()}>
-          Retry
+          {t('common.retry.label')}
         </button>
       ) : null}
     </Note>

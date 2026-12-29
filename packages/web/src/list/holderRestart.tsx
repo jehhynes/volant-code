@@ -2,6 +2,7 @@
 // holds whether the restart is on its way and why the server refused it, its commands, and the dialog. Only this module writes the slice.
 import type { NoticeAction, PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import { HOLDER_RESTART } from '@volant/shared/routes/heldRoutes';
+import { t } from '../language/pageTexts.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Store } from '../shell/store.js';
@@ -52,7 +53,7 @@ export function restartHolder(store: Store, post: (address: string | null) => Po
 
       const answer = await call(post(slice.get().address), HOLDER_RESTART, { detail });
 
-      slice.set({ ...slice.get(), busy: false, error: 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The server did not answer.') });
+      slice.set({ ...slice.get(), busy: false, error: 'value' in answer ? null : String(answer.failed.body['error'] ?? t('common.serverNoAnswer.error')) });
 
       if ('value' in answer && dialogs.shown() === 'holder') {
         dialogs.close();
@@ -71,8 +72,8 @@ export function RestartHolderDialog({ restart, header }: { restart: RestartHolde
   const refusal = error === null ? null : <p class="dialog-error" role="alert">{error}</p>;
 
   return confirm === null ? (
-    <Frame title="Restart open sessions" close dismiss={dismiss} focus=".dialog-button">
-      <p class="dialog-detail">{header?.notices.find((one) => one.id === 'holder-restarting')?.text ?? 'Open sessions run the installed build.'}</p>
+    <Frame title={t('list.holder.page.label')} close dismiss={dismiss} focus=".dialog-button">
+      <p class="dialog-detail">{header?.notices.find((one) => one.id === 'holder-restarting')?.text ?? t('list.holder.done.note')}</p>
       {refusal}
     </Frame>
   ) : (
@@ -83,7 +84,7 @@ export function RestartHolderDialog({ restart, header }: { restart: RestartHolde
       buttons={
         <>
           <button type="button" class="dialog-button" data-action="list-dialog-cancel" data-dismiss disabled={busy} onClick={dismiss}>
-            Cancel
+            {t('common.cancel.label')}
           </button>
           <button type="button" class="dialog-button primary" data-action="list-dialog-go" disabled={busy} onClick={(event) => showWorking(event.currentTarget, () => restart.go(confirm.detail))}>
             {confirm.action}

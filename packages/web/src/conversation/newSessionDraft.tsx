@@ -7,8 +7,9 @@ import type { ModelPreference } from '@volant/shared/models';
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
 import { UPLOAD_MS } from '@volant/shared/routes/route';
 import { START_DRAFT } from '@volant/shared/routes/startDraftRoutes';
+import { t } from '../language/pageTexts.js';
 import { transient } from '../connection/request.js';
-import { harnessChoice, NO_HARNESS } from '../list/newSession.js';
+import { harnessChoice } from '../list/newSession.js';
 import type { ModelPicker } from '../models/modelPicker.js';
 import { inheritedChoice } from '../models/pickerRows.js';
 import type { PickerHarness } from '../models/pickerRows.js';
@@ -104,7 +105,7 @@ export function newSessionDraft(
     const preset = slice.get()!.preset;
     const base = harnessChoice(preset === '' ? value.defaultHarness : preset, value.defaultHarness, value.harnesses, value.statuses ?? {}, value.unavailable ?? {});
 
-    update({ listed: { sessionFiles: value.sessionFiles === true, harnesses: value.harnesses, base: base.harness, baseNote: base.note, lists: value.lists ?? {}, defaults: value.defaults ?? {}, extremeEffort: value.extremeEffort === true, warnings: value.warnings ?? {}, error: value.harnesses.length === 0 ? (value.error ?? NO_HARNESS) : null } });
+    update({ listed: { sessionFiles: value.sessionFiles === true, harnesses: value.harnesses, base: base.harness, baseNote: base.note, lists: value.lists ?? {}, defaults: value.defaults ?? {}, extremeEffort: value.extremeEffort === true, warnings: value.warnings ?? {}, error: value.harnesses.length === 0 ? (value.error ?? t('list.new.noHarness.error')) : null } });
   };
 
   const spec: DraftKindSpec = {

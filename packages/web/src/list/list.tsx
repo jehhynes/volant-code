@@ -1,5 +1,6 @@
 // The page's list of work items.
 import type { ComponentChildren, VNode } from 'preact';
+import { t } from '../language/pageTexts.js';
 import { MachineIcon } from '../connection/machineIcon.js';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MARK_ICONS, SPINNING_MARKS } from '@volant/shared/list/marks';
@@ -181,13 +182,13 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
       <span
         class="returned"
         role="img"
-        aria-label={`Rework: ${row.returned} earlier ${row.returned === 1 ? 'work item' : 'work items'}`}
+        aria-label={t('list.row.rework.label', { count: row.returned })}
       >
         <span class="codicon" aria-hidden="true">{RETURNED_GLYPH}</span>
         {row.returned > 1 ? <span class="returned-count">{row.returned}</span> : null}
       </span>
     ) : null;
-  const comment = row.comment === null ? null : <span class="codicon comment" role="img" aria-label="Comments">{row.comment.glyph}</span>;
+  const comment = row.comment === null ? null : <span class="codicon comment" role="img" aria-label={t('list.row.comments.label')}>{row.comment.glyph}</span>;
   // The comment and Returned end the line, so the repository starts every line 2 at the same place.
   const end =
     comment === null && returned === null ? null : (
@@ -200,7 +201,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
   const environment = (row as ListRow).environmentName;
   const runsIn =
     environment === undefined ? null : (
-      <span class="row-environment" aria-label={`Runs in ${environment}`}>
+      <span class="row-environment" aria-label={t('list.row.runsIn.label', { environment })}>
         <MachineIcon icon={(row as ListRow).environmentIcon ?? 'monitor'} />
         <span class="row-environment-name">{environment}</span>
       </span>
@@ -243,7 +244,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
           <div
             role="group"
             aria-label={row.title}
-            aria-description="Press Enter to open"
+            aria-description={t('list.row.open.tip')}
             tabIndex={0}
             class={classes}
             data-row={key}
@@ -311,7 +312,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                 {mark}
                 {details.length === 0 ? null : <span class="row-detail-list">{details}</span>}
                 {!waiting ? harness : (
-                  <span class="questions" role="button" tabIndex={-1} aria-label="Questions waiting" aria-description="Opens the work item at its questions" data-action="goto-questions" data-work-item={String(row.workItemId)} onClick={(event) => {
+                  <span class="questions" role="button" tabIndex={-1} aria-label={t('list.questionsWaiting.label')} aria-description={t('list.row.questions.tip')} data-action="goto-questions" data-work-item={String(row.workItemId)} onClick={(event) => {
                       event.stopPropagation();
                       actions.questions(key, row.workItemId!);
                     }}>
@@ -341,7 +342,7 @@ function OpenRowMenu({ row, point, menuState, close }: { row: PageRow; point: { 
 
   return (
     <div ref={anchor} class="row-menu-anchor" data-x={point === undefined ? undefined : String(point.x)} data-y={point === undefined ? undefined : String(point.y)} onContextMenu={(event) => event.preventDefault()}>
-      <RowMenu row={row} menuState={menuState} close={close} class="glass menu row-menu" label={`Actions for ${row.title}`} focusable list />
+      <RowMenu row={row} menuState={menuState} close={close} class="glass menu row-menu" label={t('list.row.actions.label', { title: row.title })} focusable list />
     </div>
   );
 }
@@ -373,7 +374,7 @@ export function placeAtRow(entry: HTMLElement): void {
 export function pinnedGroup(groups: readonly PageGroup[]): PageGroup | null {
   const rows = pinnedEntries(groups).map((entry) => entry.row);
 
-  return rows.length === 0 ? null : { key: 'pinned', title: 'Pinned', glyph: '\u{eba0}', empty: null, rows };
+  return rows.length === 0 ? null : { key: 'pinned', title: t('list.pinned.label'), glyph: '\u{eba0}', empty: null, rows };
 }
 
 /** The source kinds' logos for every row, or for each row by the environment that supplied it. */
@@ -434,7 +435,7 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  */
 export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: RowIcons = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false, harnesses: RowHarnesses = [], showProjectBadges = true): VNode | null {
   if (groups.every((group) => group.rows.length === 0)) {
-    return filtering ? null : <p class="empty">No work items yet.</p>;
+    return filtering ? null : <p class="empty">{t('list.none.empty')}</p>;
   }
 
   return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} showItemNumbers={showItemNumbers} showProjectBadges={showProjectBadges} harnesses={harnesses} />;
@@ -450,7 +451,7 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
   const pinnedListed = groups.some((group) => group.key === 'pinned');
 
   return (
-    <nav class="work-list" aria-label="Work items">
+    <nav class="work-list" aria-label={t('list.page.label')}>
       {groups.map((group) => {
         const open = filtering || !collapsed.has(group.key);
         const isSelected = (row: PageRow): boolean => (typeof selected === 'string' ? rowKey(row) === selected : row.workItemId !== null && row.workItemId === selected);
@@ -477,7 +478,7 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
 
         return (
           <section class="group" data-group={group.key} key={group.key}>
-            <GroupHead group={group.key} action="group" open={open} icon={{ glyph: group.glyph }} title={group.title} count={count} countLabel={`${count} work items`} toggle={() => actions.group(group.key)} />
+            <GroupHead group={group.key} action="group" open={open} icon={{ glyph: group.glyph }} title={group.title} count={count} countLabel={t('list.count.label', { count })} toggle={() => actions.group(group.key)} />
             {!banded
               ? rowList(rows)
               : bandRuns(rows).map((run) => {
@@ -493,7 +494,7 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
                       <button type="button" class="band-head" data-action="band" data-band={key} aria-expanded={shown} onClick={() => actions.band(key)}>
                         <span class={`codicon codicon-chevron-${shown ? 'down' : 'right'}`} aria-hidden="true"></span>
                         <span class="band-title">{run.band}</span>
-                        <span class="band-count" aria-label={`${run.rows.length} work items`}>
+                        <span class="band-count" aria-label={t('list.count.label', { count: run.rows.length })}>
                           {run.rows.length}
                         </span>
                         <span class="band-rule" aria-hidden="true"></span>

@@ -16,7 +16,7 @@ export interface ProjectCopy {
   notes: string[];
 }
 
-const listed = (parts: readonly string[]): string => (parts.length < 2 ? parts.join('') : t('settings.copy.list.label', { first: parts.slice(0, -1).join(', '), last: parts.at(-1)! }));
+const listed = (parts: readonly string[]): string => (parts.length < 2 ? parts.join('') : t('common.namesAnd.label', { first: parts.slice(0, -1).join(', '), last: parts.at(-1)! }));
 
 /**
  * Adds to `value` what it lacks of the project `join` as `read`, the settings of the environment `join.from`, holds it. An entry that exists
