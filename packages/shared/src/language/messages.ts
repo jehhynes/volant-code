@@ -2,8 +2,10 @@
 import app from './en/app.json' with { type: 'json' };
 import common from './en/common.json' with { type: 'json' };
 import history from './en/history.json' with { type: 'json' };
+import list from './en/list.json' with { type: 'json' };
 import log from './en/log.json' with { type: 'json' };
 import settings from './en/settings.json' with { type: 'json' };
+import state from './en/state.json' with { type: 'json' };
 
 /** The values each message takes, by its key; null for none. */
 export interface Messages {
@@ -469,6 +471,9 @@ export interface Messages {
   'history.youStartedHereAs.event': { choice: string | number; playbook: string | number };
   'history.youUnpinned.event': null;
   'history.youUnsnoozed.event': null;
+  'list.progressGroup.empty': null;
+  'list.reviewGroup.empty': null;
+  'list.unstartedGroup.empty': null;
   'log.allAreas.label': null;
   'log.area.label': null;
   'log.area.menuHead': null;
@@ -1306,7 +1311,29 @@ export interface Messages {
   'settings.web.tailscale.help': null;
   'settings.web.tailscale.label': null;
   'settings.window.label': null;
+  'state.done.operator.status': null;
+  'state.done.session.status': null;
+  'state.done.unassigned.status': null;
+  'state.group.blocked.label': null;
+  'state.group.done.label': null;
+  'state.group.progress.label': null;
+  'state.group.review.label': null;
+  'state.group.snoozed.label': null;
+  'state.group.unstarted.label': null;
+  'state.mark.blocked.status': null;
+  'state.mark.failed.status': null;
+  'state.mark.finished.status': null;
+  'state.mark.idle.status': null;
+  'state.mark.limited.status': null;
+  'state.mark.permission.status': null;
+  'state.mark.question.status': null;
+  'state.mark.queued.status': null;
+  'state.mark.review.status': null;
+  'state.mark.running.status': null;
+  'state.mark.send.status': null;
+  'state.mark.setup.status': null;
+  'state.mark.triaging.status': null;
 }
 
 /** The English text by key, a plural form's with its suffix. */
-export const ENGLISH_MESSAGES: Readonly<Record<string, string>> = { ...app, ...common, ...history, ...log, ...settings };
+export const ENGLISH_MESSAGES: Readonly<Record<string, string>> = { ...app, ...common, ...history, ...list, ...log, ...settings, ...state };

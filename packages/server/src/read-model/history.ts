@@ -13,7 +13,7 @@ import type { HarnessSessionView, WaitKind } from '@volant/domain/contract/harne
 import { factLine } from '@volant/domain/transitions/facts';
 import { SESSION_STATE_WORDS } from '@volant/domain/transitions/sessionHistory';
 import { builtInSource } from '@volant/domain/sources/builtInSources';
-import { DONE_WORDS } from '@volant/shared/list/marks';
+import { DONE_KEYS } from '@volant/shared/list/marks';
 import { reportTools } from '@volant/domain/reports/reports';
 import type { Registry } from '@volant/shared/registry';
 import type { ReportTool } from '@volant/domain/reports/reports';
@@ -386,7 +386,7 @@ class Builder {
       case 'claim':
         return says('claimKey') ? [] : [change.key === null ? english.t('history.claimReleased.event') : english.t('history.claimedByAnother.event')];
       case 'status':
-        return says('status') ? [] : [change.to === 'done' ? english.t('history.workItemDone.event', { reason: (change.doneReason === null ? undefined : DONE_WORDS[change.doneReason]?.toLowerCase()) ?? english.t('history.doneNoReason.event') }) : english.t('history.statusChanged.event', { from: STATUS_WORDS[change.from], to: STATUS_WORDS[change.to] })];
+        return says('status') ? [] : [change.to === 'done' ? english.t('history.workItemDone.event', { reason: change.doneReason === null || !(change.doneReason in DONE_KEYS) ? english.t('history.doneNoReason.event') : english.t(DONE_KEYS[change.doneReason]).toLowerCase() }) : english.t('history.statusChanged.event', { from: STATUS_WORDS[change.from], to: STATUS_WORDS[change.to] })];
       case 'error':
         return says('error') || change.error === null ? [] : [english.t('history.workItemError.event', { error: oneLine(change.error) })];
       case 'warning':
@@ -696,7 +696,7 @@ export function historyView(history: TicketHistory, now: number, harnesses: Hist
       key: `w${item.id}`,
       workItemId: item.id,
       title: playbook,
-      status: item.status === 'done' && item.doneReason !== null ? DONE_WORDS[item.doneReason] : STATUS_WORDS[item.status],
+      status: item.status === 'done' && item.doneReason !== null ? english.t(DONE_KEYS[item.doneReason]) : STATUS_WORDS[item.status],
       tone: statusTone(item.status),
       facts,
       prompt: item.prompt,
@@ -749,7 +749,7 @@ export function historyView(history: TicketHistory, now: number, harnesses: Hist
     title: oneLine(latest === undefined ? ticket.title : shownTitle(latest, ticket)),
     url: ticket.url,
     repo: ticket.repoRoot === null || ticket.repoRoot === undefined || ticket.repoRoot === '' ? null : (ticket.repoRoot.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1) ?? null),
-    status: latest === undefined ? (ticket.pool ? english.t('history.inPool.status') : english.t('history.noWorkItem.status')) : latest.status === 'done' && latest.doneReason !== null ? DONE_WORDS[latest.doneReason] : STATUS_WORDS[latest.status],
+    status: latest === undefined ? (ticket.pool ? english.t('history.inPool.status') : english.t('history.noWorkItem.status')) : latest.status === 'done' && latest.doneReason !== null ? english.t(DONE_KEYS[latest.doneReason]) : STATUS_WORDS[latest.status],
     tone: latest === undefined ? null : statusTone(latest.status),
     playbook: latest?.playbook ?? null,
     facts,

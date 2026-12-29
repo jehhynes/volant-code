@@ -1,34 +1,46 @@
-// The list's group and mark descriptors: what each group and mark is called and how the page and the extension draw it.
+// The list's group and mark descriptors: the key of what each group and mark is called, and how the page and the extension draw it.
+import type { StateKey } from '../language/stateTexts.js';
 
 export type DoneReason = 'session' | 'operator' | 'unassigned';
 
-export const DONE_WORDS: Record<DoneReason, string> = { session: 'Finished by the session', operator: 'Marked done', unassigned: 'No longer yours' };
+/** The key of how work ended, in words. */
+export const DONE_KEYS = { session: 'state.done.session.status', operator: 'state.done.operator.status', unassigned: 'state.done.unassigned.status' } as const satisfies Record<DoneReason, StateKey>;
 
 /** The list's groups: Blocked on you, Ready for review, In progress, Unstarted and Done; Snoozed is the list's own. */
 export type Group = 'blocked' | 'review' | 'progress' | 'unstarted' | 'done';
 
+/** The key of each group's name. */
+export const GROUP_KEYS = {
+  blocked: 'state.group.blocked.label',
+  review: 'state.group.review.label',
+  progress: 'state.group.progress.label',
+  unstarted: 'state.group.unstarted.label',
+  done: 'state.group.done.label',
+  snoozed: 'state.group.snoozed.label',
+} as const satisfies Record<Group | 'snoozed', StateKey>;
+
 /** What differs between rows of one group: what the operator must do, the working phase, or how the work ended. */
 export type Mark = 'question' | 'permission' | 'send' | 'review' | 'finished' | 'blocked' | 'failed' | 'queued' | 'setup' | 'running' | 'limited' | 'idle' | 'triaging' | 'done-session' | 'done-operator' | 'done-unassigned';
 
-/** Each mark in words, for its tooltip. */
-export const MARK_TITLES: Record<Mark, string> = {
-  question: 'Answer a question',
-  permission: 'Approve a permission',
-  send: 'Approve to send',
-  review: 'Ready for review',
-  finished: 'Review the work',
-  blocked: 'Blocked',
-  failed: 'Failed',
-  queued: 'Queued',
-  setup: 'Preparing worktree',
-  running: 'Working',
-  limited: 'Usage limit',
-  idle: 'Idle',
-  triaging: 'Triaging',
-  'done-session': DONE_WORDS.session,
-  'done-operator': DONE_WORDS.operator,
-  'done-unassigned': DONE_WORDS.unassigned,
-};
+/** The key of each mark in words, for its tooltip. */
+export const MARK_KEYS = {
+  question: 'state.mark.question.status',
+  permission: 'state.mark.permission.status',
+  send: 'state.mark.send.status',
+  review: 'state.mark.review.status',
+  finished: 'state.mark.finished.status',
+  blocked: 'state.mark.blocked.status',
+  failed: 'state.mark.failed.status',
+  queued: 'state.mark.queued.status',
+  setup: 'state.mark.setup.status',
+  running: 'state.mark.running.status',
+  limited: 'state.mark.limited.status',
+  idle: 'state.mark.idle.status',
+  triaging: 'state.mark.triaging.status',
+  'done-session': DONE_KEYS.session,
+  'done-operator': DONE_KEYS.operator,
+  'done-unassigned': DONE_KEYS.unassigned,
+} as const satisfies Record<Mark, StateKey>;
 
 /**
  * Each mark's glyph in codicon.ttf, or in volant-icons.ttf for an extra icon (`icons.ts`), for the Chrome extension's pills; Queued's `clock`

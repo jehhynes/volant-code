@@ -1,6 +1,7 @@
+import { english } from '@volant/shared/language/texts';
 import { shownTitle } from '@volant/domain/model';
 import { markOf, needsYou } from '@volant/domain/list/group';
-import { MARK_ICONS, MARK_TITLES, MARK_TONES } from '@volant/shared/list/marks';
+import { MARK_ICONS, MARK_KEYS, MARK_TONES } from '@volant/shared/list/marks';
 import type { IconTone, Mark } from '@volant/shared/list/marks';
 import { itemMark } from '../read-model/readModel.js';
 import type { Snapshot, WorkItemView } from '../read-model/snapshot.js';
@@ -28,7 +29,7 @@ export function newlyNeeding(previous: Snapshot | null, next: Snapshot): WorkIte
 /** Why a work item that started needing the operator needs them: its mark's tooltip, such as `Approve to send`. */
 export function needsReason(item: WorkItemView): string {
   // A work item on the operator's turn always has a mark; only Unstarted rows can have none.
-  return MARK_TITLES[markOf(item) as Mark];
+  return english.t(MARK_KEYS[markOf(item) as Mark]);
 }
 
 /** The icon a needs-you message shows: its list row's, a warning's or error's included, in the row's tone or else its mark's. */

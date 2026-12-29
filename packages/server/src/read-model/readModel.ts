@@ -1,3 +1,4 @@
+import { english } from '@volant/shared/language/texts';
 import { shownTitle } from '@volant/domain/model';
 import { DEFAULT_TILE_COLOR } from '@volant/shared/list/workLook';
 import { workIconShapes } from './workIcons.js';
@@ -11,7 +12,7 @@ import { stateStale } from '@volant/domain/conversation/conversation';
 import { markOf, openReview, ownPrompt, turnOf, waitingInBackground } from '@volant/domain/list/group';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
 import { AUTO_START_OFF, NOTHING_NEW } from '@volant/domain/transitions/triage';
-import { MARK_GLYPHS, MARK_TITLES } from '@volant/shared/list/marks';
+import { GROUP_KEYS, MARK_GLYPHS, MARK_KEYS } from '@volant/shared/list/marks';
 import type { IconTone, Mark } from '@volant/shared/list/marks';
 import { wakeText } from '@volant/shared/list/snooze';
 import { linkKey, linkView, type LinkKinds } from '@volant/domain/links/linkKinds';
@@ -26,7 +27,7 @@ import { noticesOf } from './notices.js';
 import type { Notice } from './notices.js';
 import { windowOf } from '../access/workspaces.js';
 import type { RowTarget } from './rowTarget.js';
-import { age, CAPS, clip, CONTROL_GLYPHS, doneBand, GROUP_EMPTY, GROUP_TITLES, linkContext, listGroups, externalRef, rowOrder, playbookText, priorityTitle, realPlaybook, rowRepo, queuedTime, rowTime, searchDescription, staleSince, startPromptText, stripeOf, ticketKey, shownKey, waitTexts, limitTexts, blockerTexts } from './rows.js';
+import { age, CAPS, clip, CONTROL_GLYPHS, doneBand, GROUP_EMPTY, linkContext, listGroups, externalRef, rowOrder, playbookText, priorityTitle, realPlaybook, rowRepo, queuedTime, rowTime, searchDescription, staleSince, startPromptText, stripeOf, ticketKey, shownKey, waitTexts, limitTexts, blockerTexts } from './rows.js';
 import type { KeyLabels, RepoKeys, RowGroup } from './rows.js';
 import { SESSION_ENDED_MESSAGE } from '../transitions/statusStore.js';
 import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
@@ -140,7 +141,7 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
 
   return {
     ...noticesOf(snapshot, now),
-    groups: keys.map((key) => ({ key, title: GROUP_TITLES[key], glyph: GROUP_GLYPHS[key], empty: GROUP_EMPTY[key] ?? null, rows: groups[key].map(row(key)) })),
+    groups: keys.map((key) => ({ key, title: english.t(GROUP_KEYS[key]), glyph: GROUP_GLYPHS[key], empty: ((empty) => (empty === undefined ? null : english.t(empty)))(GROUP_EMPTY[key]), rows: groups[key].map(row(key)) })),
     sources: sourceGroups(snapshot.sourceStates),
     repos: snapshot.repos,
     autoStart: snapshot.autoStart,
@@ -399,7 +400,7 @@ export function itemMark(item: WorkItemView): PageRow['mark'] {
       kind,
       glyph: MARK_GLYPHS.failed,
       ...(kind === 'failed' ? {} : { icon: 'error', tone: 'error' as const }),
-      title: issue?.text ?? MARK_TITLES.failed,
+      title: issue?.text ?? english.t(MARK_KEYS.failed),
     };
   }
 
@@ -407,17 +408,17 @@ export function itemMark(item: WorkItemView): PageRow['mark'] {
     // A turn that ended without a done or review report, or a session work item whose session ended while its question card waited, blocks with neither
     // error nor warning, a routine stop.
     if (issue === null || issue.tone === 'muted') {
-      return { kind, glyph: MARK_GLYPHS.blocked, title: issue?.text ?? MARK_TITLES.blocked, tone: 'muted' };
+      return { kind, glyph: MARK_GLYPHS.blocked, title: issue?.text ?? english.t(MARK_KEYS.blocked), tone: 'muted' };
     }
 
     return { kind, glyph: WARNING_GLYPH, icon: 'warning', title: issue.text, tone: 'attention' };
   }
 
   if (issue?.tone === 'attention') {
-    return { kind, glyph: WARNING_GLYPH, icon: 'warning', title: `${MARK_TITLES[kind]}\n${issue.text}`, tone: 'attention' };
+    return { kind, glyph: WARNING_GLYPH, icon: 'warning', title: `${english.t(MARK_KEYS[kind])}\n${issue.text}`, tone: 'attention' };
   }
 
-  return { kind, glyph: MARK_GLYPHS[kind], title: issue === null ? MARK_TITLES[kind] : `${MARK_TITLES[kind]}\n${issue.text}` };
+  return { kind, glyph: MARK_GLYPHS[kind], title: issue === null ? english.t(MARK_KEYS[kind]) : `${english.t(MARK_KEYS[kind])}\n${issue.text}` };
 }
 
 /** A work item's line 1 time and line 3; a row in Ready for review, `review`, is dimmed on the agent's turn. */
@@ -452,7 +453,7 @@ function itemLines(item: WorkItemView, now: number, review: boolean, keys: RepoK
 
 /** Line 3 with nothing but the mark names the mark in words, so the icon is never alone. */
 function orMarkTitle(kind: Mark | null, details: RowText[]): RowText[] {
-  return kind !== null && details.length === 0 ? [{ text: MARK_TITLES[kind], title: null, tone: null }] : details;
+  return kind !== null && details.length === 0 ? [{ text: english.t(MARK_KEYS[kind]), title: null, tone: null }] : details;
 }
 
 function poolLines(entry: PoolView, now: number): RowLines {
@@ -460,7 +461,7 @@ function poolLines(entry: PoolView, now: number): RowLines {
   const triaging = triage !== null && triage.endedAt === null;
   const error = !triaging && triage?.error != null ? triage.error : null;
   const mark: PageRow['mark'] = triaging
-    ? { kind: 'triaging', glyph: MARK_GLYPHS.triaging, title: MARK_TITLES.triaging }
+    ? { kind: 'triaging', glyph: MARK_GLYPHS.triaging, title: english.t(MARK_KEYS.triaging) }
     : error === null
       ? null
       : { kind: 'failed', glyph: MARK_GLYPHS.failed, title: error };

@@ -1,6 +1,6 @@
-import { MARK_GLYPHS, MARK_TITLES } from '@volant/shared/list/marks';
+import { stateText } from '@volant/shared/language/stateTexts';
+import { GROUP_KEYS, MARK_GLYPHS, MARK_KEYS } from '@volant/shared/list/marks';
 import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
-import type { Group } from '@volant/shared/list/marks';
 import { BOARD_TICKETS } from '@volant/shared/routes/extensionRoutes';
 import { issueKey, itemHref, tableRows } from './board.js';
 import type { BoardDecoration } from './board.js';
@@ -8,7 +8,6 @@ import { LOCAL_ROUTES, parsedAnswer, withinDeadline } from '../bridge/server.js'
 import type { FetchWithSignal, ServerRoutes } from '../bridge/server.js';
 
 export const PILL = 'volant-pill';
-const GROUPS: Record<Group, string> = { blocked: 'Blocked on you', review: 'Ready for review', progress: 'In progress', unstarted: 'Not started', done: 'Done' };
 
 /**
  * The server's board tickets (`GET /cards`), or null when the server does not answer by the route's deadline or answers with something else, such
@@ -37,7 +36,7 @@ export function boardTicketsByIssue(tickets: readonly BoardTicket[]): Map<string
 
 function pill(doc: Document, ticket: BoardTicket): HTMLElement {
   const element = doc.createElement('span');
-  const label = ticket.playbook ?? GROUPS[ticket.group];
+  const label = ticket.playbook ?? stateText(GROUP_KEYS[ticket.group]);
   const colon = label.indexOf(':');
   const namespace = doc.createElement('span');
 
@@ -52,8 +51,8 @@ function pill(doc: Document, ticket: BoardTicket): HTMLElement {
     element.dataset['volantTone'] = ticket.stripe;
   }
 
-  const group = ticket.snoozed ? 'Snoozed' : GROUPS[ticket.group];
-  const mark = ticket.mark == null ? null : MARK_TITLES[ticket.mark];
+  const group = stateText(GROUP_KEYS[ticket.snoozed ? 'snoozed' : ticket.group]);
+  const mark = ticket.mark == null ? null : stateText(MARK_KEYS[ticket.mark]);
 
   // The group and the mark, each once and only where the pill does not show it already, as its label.
   const said = [...new Set([group, mark])].filter((one) => one !== null && one !== label).join(' · ');

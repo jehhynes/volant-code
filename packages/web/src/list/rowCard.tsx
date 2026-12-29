@@ -2,11 +2,12 @@
 // (tip.ts's timing) or the keyboard focuses, never on touch or a phone, and stays while the pointer heads for it, so its links can be clicked.
 import type { VNode } from 'preact';
 import { render } from 'preact';
-import { MARK_ICONS, MARK_TITLES, SPINNING_MARKS } from '@volant/shared/list/marks';
+import { stateText } from '@volant/shared/language/stateTexts';
+import { MARK_ICONS, MARK_KEYS, SPINNING_MARKS } from '@volant/shared/list/marks';
 import { modelName } from '@volant/shared/models';
 import type { LinkState, PageHeader, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
-import { timeAgo, timeAt } from '../language/pageTexts.js';
+import { t, timeAgo, timeAt } from '../language/pageTexts.js';
 import { MachineIcon } from '../connection/machineIcon.js';
 import { effortLabel } from '../models/pickerRows.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
@@ -84,7 +85,7 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
     </a>
   );
   const kind = row.mark?.kind;
-  const word = kind === undefined ? null : MARK_TITLES[kind];
+  const word = kind === undefined ? null : t(MARK_KEYS[kind]);
   const tone = kind === 'failed' || row.mark?.tone === 'error' ? 'error' : (row.mark?.tone ?? null);
   const time = row.time;
   const when =
@@ -95,7 +96,7 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
   const details = row.details.flatMap((detail) => {
     const lines = detailLines(detail);
 
-    return detail.text === word ? [] : [{ tone: detail.tone ?? (says(lines) ? issueTone : null), lines }];
+    return kind !== undefined && detail.text === stateText(MARK_KEYS[kind]) ? [] : [{ tone: detail.tone ?? (says(lines) ? issueTone : null), lines }];
   });
   const issue = row.issue !== undefined && !details.some((one) => says(one.lines)) ? row.issue : null;
   const waiting = row.workItemId !== null && (row.questions ?? 0) > 0 ? row.questions! : 0;

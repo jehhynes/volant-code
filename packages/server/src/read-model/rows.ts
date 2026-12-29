@@ -1,3 +1,6 @@
+import { english } from '@volant/shared/language/texts';
+import type { PlainKey } from '@volant/shared/language/texts';
+import { GROUP_KEYS } from '@volant/shared/list/marks';
 import { activeSession, blocksOnYou, groupOf, holdsSlot, retryOffered, reviewOrder, triageLabel, turnOf, waitingInBackground, waitsOnQuestion } from '@volant/domain/list/group';
 import type { FlowEvent } from '../flow/flow.js';
 import { pathSeparators } from '../files/pathRules.js';
@@ -574,20 +577,11 @@ function snoozedRows(items: WorkItemView[]): WorkItemView[] {
 
 export type RowGroup = Group | 'snoozed';
 
-export const GROUP_TITLES: Record<RowGroup, string> = {
-  blocked: 'Blocked on you',
-  review: 'Ready for review',
-  progress: 'In progress',
-  unstarted: 'Not started',
-  done: 'Done',
-  snoozed: 'Snoozed',
-};
-
-/** What an empty group says; Blocked on you is hidden when empty, and Done and Snoozed say nothing. */
-export const GROUP_EMPTY: Partial<Record<RowGroup, string>> = {
-  review: 'Nothing to review.',
-  progress: 'Nothing in progress.',
-  unstarted: 'Nothing to start.',
+/** The key of what an empty group says; Blocked on you is hidden when empty, and Done and Snoozed say nothing. */
+export const GROUP_EMPTY: Partial<Record<RowGroup, PlainKey>> = {
+  review: 'list.reviewGroup.empty',
+  progress: 'list.progressGroup.empty',
+  unstarted: 'list.unstartedGroup.empty',
 };
 
 /**
@@ -667,5 +661,5 @@ export function linkedKeys(entry: WorkItemView | PoolView, kinds: LinkKinds, rep
 
 /** What Go to Work Item matches besides the title and branch: the key, linked pull requests and issues, playbook and group. */
 export function searchDescription(entry: WorkItemView | PoolView, group: RowGroup, namespaces: Record<string, string>, kinds: LinkKinds, repoKeys: RepoKeys): string {
-  return [shownKey(entry.ticket, repoKeys), ...linkedKeys(entry, kinds, repoKeys), playbookText(entry, namespaces), GROUP_TITLES[group]].filter((part) => part !== '').join(' · ');
+  return [shownKey(entry.ticket, repoKeys), ...linkedKeys(entry, kinds, repoKeys), playbookText(entry, namespaces), english.t(GROUP_KEYS[group])].filter((part) => part !== '').join(' · ');
 }

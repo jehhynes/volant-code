@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { groupOf, holdsSlot, markOf } from '../../../../domain/src/list/group.js';
-import { MARK_TITLES } from '@volant/shared/list/marks';
+import { stateText } from '@volant/shared/language/stateTexts';
+import { MARK_KEYS } from '@volant/shared/list/marks';
 import { PERMISSION_PROMPT, START_PROMPT } from '../../../../claude/src/view.js';
 import { Rig, issue, settings } from './flowRig.js';
 import { sessionViewOf } from '../../../../domain/src/harnesses/harness.js';
@@ -103,7 +104,7 @@ describe('a session waiting on a permission prompt', () => {
     h.act({ type: 'state-observed', sessionId: session, state: 'waiting', detail: PERMISSION_PROMPT });
     expect(h.store.sessions.session(session)).toMatchObject({ state: 'waiting', stateDetail: PERMISSION_PROMPT });
     expect(shown(h, item)).toEqual({ group: 'blocked', mark: 'permission', holdsSlot: false });
-    expect(MARK_TITLES.permission).toBe('Approve a permission');
+    expect(stateText(MARK_KEYS.permission)).toBe('Approve a permission');
 
     h.act({ type: 'state-observed', sessionId: session, state: 'running', detail: null });
     expect(shown(h, item)).toEqual({ group: 'progress', mark: 'running', holdsSlot: true });

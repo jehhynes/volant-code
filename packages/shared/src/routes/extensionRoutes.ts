@@ -1,6 +1,6 @@
 // The browser extension's routes, each served on the server's extension port under its name and
 // on the web page's origin under `/v1/browser/`. The extension's service worker calls them; the page does not.
-import { MARK_TITLES } from '../list/marks.js';
+import { MARK_KEYS } from '../list/marks.js';
 import type { Group, Mark } from '../list/marks.js';
 import { READ_MS } from './route.js';
 import type { Route } from './route.js';
@@ -38,7 +38,7 @@ const boardTicket = objectOf<BoardTicket>({
   url: stringSchema,
   playbook: nullOr(stringSchema),
   group: oneOf<Group>('blocked', 'review', 'progress', 'unstarted', 'done'),
-  mark: nullOr(oneOf<Mark>(...(Object.keys(MARK_TITLES) as Mark[]))),
+  mark: nullOr(oneOf<Mark>(...(Object.keys(MARK_KEYS) as Mark[]))),
   snoozed: booleanSchema,
   stripe: nullOr(oneOf('error', 'warning', 'turn')),
   links: arrayOf(stringSchema),
