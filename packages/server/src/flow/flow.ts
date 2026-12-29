@@ -17,7 +17,6 @@ import type { FlowView, ObservationEvent } from '@volant/domain/transitions/obse
 import { isStartEvent } from '@volant/domain/transitions/sessionStart';
 import { applyDoneChecked, applyLimitsDue, applyModeSwitch, applyModelSwitched, applyObservation, applyStart, applyStop, applyStopResult, settleAfterChildren } from '../transitions/observationStore.js';
 import type { ObservationContext } from '../transitions/observationStore.js';
-import { SESSION_ENDED_MESSAGE } from '../transitions/statusStore.js';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
 import type { StopEvent, StopResultEvent, StopSession } from '@volant/domain/transitions/sessionStop';
 import type { DoneCheckedEvent } from '@volant/domain/transitions/doneCheck';
@@ -55,10 +54,6 @@ export const MESSAGES = {
   },
   get limitTimedOut() {
     return t('session.limit.timedOut.error');
-  },
-  sessionEnded: SESSION_ENDED_MESSAGE,
-  get sessionEndedWithoutReview() {
-    return t('work.endedWithoutReview.error');
   },
   get noTaskPlaybooks() {
     return t('work.triage.noTaskPlaybooks.error');

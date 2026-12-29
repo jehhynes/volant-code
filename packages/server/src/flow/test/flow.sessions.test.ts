@@ -264,7 +264,7 @@ describe('sessions', () => {
     const c = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const d = running(c, '3', 'dev:finish');
     c.act({ type: 'roster', sessions: [] });
-    expect(c.item(d.item)).toMatchObject({ status: 'blocked', error: 'The session ended without reporting done.' });
+    expect(c.item(d.item)).toMatchObject({ status: 'blocked', error: null });
     expect(c.store.sessions.session(d.session)).toMatchObject({ state: 'ended', endedAt: T0 });
   });
 

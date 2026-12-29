@@ -1,4 +1,3 @@
-import { t } from '@volant/shared/language/serverTexts';
 import { activeChild, awaitsRecheck, usedReview } from '@volant/domain/list/group';
 import type { Approval, ApprovalState, Session, WorkItem } from '@volant/domain/model';
 import type { StopReason, StopTarget } from '@volant/domain/contract/harness';
@@ -34,8 +33,6 @@ export interface StatusContext {
   stopTarget(session: Session): StopTarget | null;
   actions: { push(action: StopSession): void };
 }
-
-export const SESSION_ENDED_MESSAGE = 'The session ended without reporting done.';
 
 /**
  * The status changes the areas share come here, so statusAt, runStartedAt and readyAt stay true. A change of status sets whether a run holds the work
@@ -100,14 +97,12 @@ function workLeft(store: SettledStore, context: SettleContext, item: WorkItem, a
 }
 
 /**
- * A run that ended without a report: `finished` for review when the prompt offered neither done nor review, else blocked. A turn that ends
- * without the done or review report its prompt offered blocks with no error, so neither the row nor the conversation shows a note for it.
+ * A run that ended without a report: `finished` for review when the prompt offered neither done nor review, else blocked. The block has no error,
+ * whether the turn or the session ended, so neither the row nor the conversation shows a note for it (operator decision, 2026-12-29).
  */
-export function endRun(store: StatusWork, now: number, id: number, session: Session, turn: boolean): void {
-  if (session.reports.includes('done')) {
-    block(store, now, id, turn ? null : SESSION_ENDED_MESSAGE);
-  } else if (session.reports.includes('review')) {
-    block(store, now, id, turn ? null : t('work.endedWithoutReview.error'));
+export function endRun(store: StatusWork, now: number, id: number, session: Session): void {
+  if (session.reports.includes('done') || session.reports.includes('review')) {
+    block(store, now, id, null);
   } else {
     setStatus(store, now, id, { status: 'finished', error: null });
   }

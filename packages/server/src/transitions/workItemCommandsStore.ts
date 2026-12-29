@@ -367,6 +367,6 @@ function settleOnPicked(store: PickStore, context: StatusContext & SettleContext
   } else if (cause !== null) {
     block(store, context.now, item.id, cause);
   } else if (!settled(store, context, item).staysOpen) {
-    endRun(store, context.now, item.id, picked, picked.state !== 'ended');
+    endRun(store, context.now, item.id, picked);
   }
 }

@@ -600,6 +600,18 @@ export const MIGRATIONS: readonly string[] = [
   `UPDATE tickets SET claimKey = NULL,
     assigned = CASE WHEN EXISTS (SELECT 1 FROM workItems w WHERE w.ticketId = tickets.id AND w.status != 'done') THEN assigned ELSE 0 END
     WHERE EXISTS (SELECT 1 FROM claims c WHERE c.ticketId = tickets.id AND c.key = tickets.claimKey AND c.environment IS NULL);`,
+  // 168: a session that ends without its report leaves no error either, so work items blocked that way before lose the sentence they kept, in each
+  // wording earlier builds wrote.
+  `UPDATE workItems SET error = NULL WHERE error IN (
+    'The session ended without reporting done.',
+    'The session ended without reporting review.',
+    'The session ended without a done report.',
+    'The turn ended without a done report.',
+    'The session finished its turn without asking for approval.',
+    'The session ended without asking for approval.',
+    'The turn ended without an approval report.',
+    'The session ended without an approval report.'
+  );`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */

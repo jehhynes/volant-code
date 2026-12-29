@@ -13,7 +13,6 @@
   "work.deleteWhileStarting.error": "The session is starting. Delete the work item once the session has started.",
   "work.done.stillAssigned.error": "The session reported done, but the ticket is still assigned to you.",
   "work.done.unchecked.error": "The session reported done, but Volant Code could not check whether the ticket is still assigned to you. {{why}}",
-  "work.endedWithoutReview.error": "The session ended without reporting review.",
   "work.hasActiveSession.error": "The work item has an active session.",
   "work.icon.both.error": "Choose an icon or a letter, not both.",
   "work.icon.unknown.error": "There is no icon named {{icon}}.",

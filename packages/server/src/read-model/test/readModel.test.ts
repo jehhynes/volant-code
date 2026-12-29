@@ -4,7 +4,6 @@ import { PERMISSION_PROMPT, heldRecord } from '@volant/claude';
 import { MESSAGES } from '../../flow/flow.js';
 import { QUESTION_CARD, turnOf } from '@volant/domain/list/group';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
-import { SESSION_ENDED_MESSAGE } from '../../transitions/statusStore.js';
 import { wakeText } from '@volant/shared/list/snooze';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pageHeader, pageList, readModel, sourceGroups } from '../readModel.js';
@@ -181,7 +180,7 @@ describe('readModel', () => {
   });
 
   it('shows three calm severity tiers for work item errors, warnings and routine stops', () => {
-    // A turn that ended without a done or review report blocks with no error: the muted pause mark titled Blocked, progress on line 3 and no issue for a note.
+    // A run that ended without a done or review report blocks with no error: the muted pause mark titled Blocked, progress on line 3 and no issue for a note.
     const turnEnded = row(item(1, { status: 'blocked', error: null, state: workState('checking tests', NOW - 60_000), sessions: [session({ state: 'idle' })] }));
     expect(turnEnded.mark).toEqual({ kind: 'blocked', glyph: '\u{ead1}', title: 'Blocked', tone: 'muted' });
     expect(turnEnded.details).toEqual([{ text: 'checking tests · 1m', title: null, tone: null }]);
@@ -194,20 +193,11 @@ describe('readModel', () => {
     expect(stopped.details).toEqual([{ text: 'Blocked', title: null, tone: null }]);
     expect(stopped.issue).toEqual({ tone: 'muted', text: STOPPED });
 
-    const sessionEnded = row(item(3, { status: 'blocked', error: SESSION_ENDED_MESSAGE }));
-    expect(sessionEnded.mark).toEqual({ kind: 'blocked', glyph: '\u{ead1}', title: SESSION_ENDED_MESSAGE, tone: 'muted' });
-    expect(sessionEnded.issue).toEqual({ tone: 'muted', text: SESSION_ENDED_MESSAGE });
-
     // Needs attention: warning icon with full sentence in tooltip, line 3 shows only progress/state (no yellow prose).
     const stillAssigned = row(item(4, { status: 'blocked', error: t('work.done.stillAssigned.error'), state: workState('opened PR', NOW - 120_000), sessions: [session({ state: 'idle' })] }));
     expect(stillAssigned.mark).toEqual({ kind: 'blocked', glyph: '\u{ea6c}', icon: 'warning', title: t('work.done.stillAssigned.error'), tone: 'attention' });
     expect(stillAssigned.details).toEqual([{ text: 'opened PR · 2m', title: null, tone: null }]);
     expect(stillAssigned.issue).toEqual({ tone: 'attention', text: t('work.done.stillAssigned.error') });
-
-    const withoutReview = row(item(5, { status: 'blocked', error: t('work.endedWithoutReview.error') }));
-    expect(withoutReview.mark).toEqual({ kind: 'blocked', glyph: '\u{ea6c}', icon: 'warning', title: t('work.endedWithoutReview.error'), tone: 'attention' });
-    expect(withoutReview.details).toEqual([{ text: 'Blocked', title: null, tone: null }]);
-    expect(withoutReview.issue).toEqual({ tone: 'attention', text: t('work.endedWithoutReview.error') });
 
     const agentBlocked = row(item(6, { status: 'blocked', error: 'Needs staging credentials.' }));
     expect(agentBlocked.mark).toEqual({ kind: 'blocked', glyph: '\u{ea6c}', icon: 'warning', title: 'Needs staging credentials.', tone: 'attention' });

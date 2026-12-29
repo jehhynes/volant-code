@@ -4038,7 +4038,6 @@ export interface Messages {
   'work.deleteWhileStarting.error': null;
   'work.done.stillAssigned.error': null;
   'work.done.unchecked.error': { why: string | number };
-  'work.endedWithoutReview.error': null;
   'work.hasActiveSession.error': null;
   'work.icon.both.error': null;
   'work.icon.unknown.error': { icon: string | number };

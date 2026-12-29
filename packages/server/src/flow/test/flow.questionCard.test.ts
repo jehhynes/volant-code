@@ -119,6 +119,21 @@ describe('a turn that ends with an unanswered question card', () => {
     h.store.close();
   });
 
+  it('blocks a playbook work item with no error when its session is released while it waits on a card', () => {
+    const h = rig();
+    const id = heldTask(h);
+
+    h.questionCards.add(id);
+    h.act({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
+    expect(h.item(1)).toMatchObject({ status: 'running', error: null });
+
+    h.act({ type: 'idle-release', sessionId: id });
+    h.act({ type: 'stop-succeeded', sessionId: id, reason: 'release', shortId: `${id}-short` });
+    expect(h.store.sessions.session(id)?.state).toBe('ended');
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: null });
+    h.store.close();
+  });
+
   it('leaves the work item running with the Answer a question mark in Blocked on you, holding no slot, until the next message runs a turn', () => {
     const h = rig();
     const id = heldTask(h);

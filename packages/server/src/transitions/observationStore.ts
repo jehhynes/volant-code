@@ -106,7 +106,7 @@ function write(store: ObservationStore, context: ObservationContext, steps: read
             markDone(store, context, step.item.id, 'session', null);
             break;
           case 'end-run':
-            endRun(store, context.now, step.item.id, step.step.session, true);
+            endRun(store, context.now, step.item.id, step.step.session);
             break;
           case 'finish-setup':
             finishSetup(store, context, step.item, step.step.session);
@@ -168,7 +168,7 @@ export function ended(store: ObservationStore, context: ObservationContext, sess
     if (held) {
       restoreApproval(store, context.now, item.id, null);
     } else if (!open) {
-      endRun(store, context.now, item.id, session, false);
+      endRun(store, context.now, item.id, session);
     }
   }
 }

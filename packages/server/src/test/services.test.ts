@@ -441,8 +441,8 @@ describe('Services', () => {
     expect([...codeMode.stops, ...codexAppServer.stops]).toEqual([]);
     // Their work items block as for any session that ended without its report.
     expect([1, 2].map((id) => store.work.workItem(id))).toMatchObject([
-      { status: 'blocked', error: 'The session ended without reporting done.' },
-      { status: 'blocked', error: 'The session ended without reporting done.' },
+      { status: 'blocked', error: null },
+      { status: 'blocked', error: null },
     ]);
     services.stop();
   });

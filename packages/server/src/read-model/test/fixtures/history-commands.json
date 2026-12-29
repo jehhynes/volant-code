@@ -361,8 +361,7 @@
               "icon": "debug-disconnect",
               "text": "Volant Code ended session fff00000 after its turn",
               "lines": [
-                "Status: Running → Blocked",
-                "Error: The session ended without reporting review."
+                "Status: Running → Blocked"
               ],
               "detail": null,
               "shortId": "fff00000",

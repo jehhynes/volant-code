@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
 import { Rig, issue } from './flowRig.js';
 import { usedSlots } from '../../../../domain/src/transitions/starts.js';
-import { SESSION_ENDED_MESSAGE } from '../../transitions/statusStore.js';
 import { QUESTION_CARD } from '../../../../domain/src/list/group.js';
 import { queueRecords } from '../../transitions/startsStore.js';
 
@@ -54,7 +53,7 @@ describe('a reply in an earlier session (pick-session)', () => {
     expect(h.store.sessions.session(first)!.currents!.at(-1)).toBe(h.now);
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'pick-session', refused: null, fact: { type: 'session-picked', session: 'first111', previous: 'second22' } });
     // The work item follows the first session, which has ended, not the second's run: until the reply resumes it, as when a resume fails.
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: SESSION_ENDED_MESSAGE });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: null });
     // Only the current session holds a concurrency slot: the first has ended, and the second runs in the background.
     expect(usedSlots(queueRecords(h.store, 1, h.playbooks, {}).live)).toBe(0);
 
@@ -62,7 +61,7 @@ describe('a reply in an earlier session (pick-session)', () => {
     const ended = h.act({ type: 'state-observed', sessionId: second, state: 'idle', detail: null });
 
     expect(stops(ended)).toEqual([[second, 'release']]);
-    expect(h.item(1)).toMatchObject({ status: 'blocked', error: SESSION_ENDED_MESSAGE });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: null });
 
     // The reply's resume runs the first session's turn, which the work item follows.
     h.act({ type: 'resumed', sessionId: first, launchId: 'launch-2' });
